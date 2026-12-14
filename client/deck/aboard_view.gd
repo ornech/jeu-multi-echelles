@@ -6,7 +6,6 @@ extends SubViewportContainer
 ## is named here: all come from the message and from `client/data/bord.json`.
 
 signal move_requested(room: String)
-signal station_entered
 ## An interactive piece of the plan was used: its interaction identifier, the screen it opens
 ## (empty when it opens none), its rank among the objects of that interaction, and the page of
 ## that screen when it names one.
@@ -177,7 +176,6 @@ var _composite_grid: WalkGrid
 var _vessel_grid: WalkGrid
 var _station_drawing: DeckDrawing
 var _station_plan: DeckPlan
-var _in_station := false
 var _star_layer: Layer
 var _background_fill: ColorRect
 var docked := true
@@ -1148,20 +1146,8 @@ func _process(delta: float) -> void:
 	if not frozen and has_focus_in_tree():
 		heading = _input_heading()
 	advance(delta, heading)
-	_follow_station_entry()
 	_advance_shot(delta)
 	_age_bubbles(delta)
-
-
-## Announced once each time the character steps into the docked station; the open dock, where
-## cargo is handled, does not count.
-func _follow_station_entry() -> void:
-	var inside := station_accessible() and _station_plan != null \
-			and _station_plan.pieces.any(func(piece: Dictionary) -> bool:
-				return not bool(piece.get("open_deck", false)) and piece.rect.has_point(position_m))
-	if inside and not _in_station:
-		station_entered.emit()
-	_in_station = inside
 
 
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:

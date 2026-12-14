@@ -26,7 +26,7 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 - On part du centre du port. Déplacement : flèches ou ZQSD ; Maj pour aller quatre fois plus vite ; molette pour le zoom ; Échap pour revenir à la liste.
 - Station ou relais : l'anneau boucle, un bord ramène à l'autre ; dans la pièce de l'ascenseur ou dans le moyeu, Entrée ou Espace mène à l'autre bout. Seule la zone où l'on est, anneau ou moyeu, est dessinée.
 - Des bornes « vous êtes ici » sont placées au centre du port, au moyeu d'une station et aux carrefours des circulations (au moins trois raccords joints), à 30 m au moins les unes des autres. Près d'une borne, Entrée ou Espace ouvre le plan de tout le port : salles colorées par rôle, lieux d'autorité et services numérotés avec leur légende, quais, position du marcheur. On ne marche pas pendant la lecture ; Entrée ou Échap referme. Le marcheur passe à travers une borne.
-- Depuis le jeu : à quai, passer du vaisseau dans la station ouvre le port ; le quai à ciel ouvert, où l'on manie le fret, ne l'ouvre pas. Après Échap, les salles de la station restent parcourables (guichets), et un marquage au sol du vestibule propose E pour rouvrir le port. Le port du poste d'amarrage s'ouvre sans liste, le marcheur au premier quai du plan ; Échap ramène à bord. On revient aussi à bord si le vaisseau quitte le quai. Un poste sans plan affiche « Aucun plan de ce port ». Dans la visite, E vaut Entrée.
+- Depuis le jeu : à quai, un marquage au sol du vestibule de la station propose E pour entrer dans le port. Le port du poste d'amarrage s'ouvre sans liste, le marcheur au premier quai du plan ; Échap ramène à bord. On revient aussi à bord si le vaisseau quitte le quai. Un poste sans plan affiche « Aucun plan de ce port ». Dans la visite, E vaut Entrée.
 - Vitesse de marche, rayon du marcheur et épaisseur des murs sont des réglages d'affichage, pas des valeurs du monde.
 
 ## 4. Critères d'acceptation
@@ -45,7 +45,7 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 | `VP-T10` | La visite prend les couleurs du plan et son enseigne nomme le port et qui le contrôle. | `client/tests/port_visit_test.gd` |
 | `VP-T11` | Chaque établissement a une borne à son centre, chaque station une au moyeu ; toutes sont libres et atteintes. | `client/tests/port_visit_test.gd` |
 | `VP-T12` | Près d'une borne, Entrée ouvre le plan avec la position du marcheur ; on ne marche pas tant qu'il est ouvert ; Échap le referme sans quitter le port. Loin d'une borne, pas de plan. | `client/tests/port_visit_test.gd` |
-| `VP-T13` | À quai, entrer dans la station annonce une fois l'ouverture du port ; le vestibule de la station propose l'entrée dans le port ; la visite s'ouvre sur le port du poste, le marcheur à un quai ; Échap demande le retour à bord. | `client/tests/run_tests.gd`, `client/tests/port_visit_test.gd` |
+| `VP-T13` | À quai, le vestibule de la station propose l'entrée dans le port ; la visite s'ouvre sur le port du poste, le marcheur à un quai ; Échap demande le retour à bord. | `client/tests/run_tests.gd`, `client/tests/port_visit_test.gd` |
 
 SIMPLIFICATION provisoire : le plan est assemblé sur le poste du joueur avec la racine 1, et non reçu du serveur ; on arrive au premier quai du plan, quel que soit le poste occupé. Les remplaceront : le plan envoyé par le serveur et le quai attribué à l'accostage.
 

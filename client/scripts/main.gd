@@ -253,7 +253,6 @@ func _enter_aboard() -> void:
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
 	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
-	aboard.station_entered.connect(_open_port)
 	aboard.hide()
 	aboard.frozen = true
 	pilot = PilotView.new(texts)
