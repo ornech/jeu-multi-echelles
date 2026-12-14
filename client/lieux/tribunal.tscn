@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://lieux/module.gd" id="1"]
 [ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
 [ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
 
 [node name="Module" type="Node2D"]
 script = ExtResource("1")
@@ -23,3 +24,39 @@ offset_right = 96.0
 offset_bottom = 480.0
 script = ExtResource("3")
 exterior = "door_1"
+
+[node name="counter_1" type="Node2D" parent="room"]
+position = Vector2(672, 384)
+script = ExtResource("4")
+kind = "counter"
+size = Vector2(0.9, 3.6)
+
+[node name="seat_1" type="Node2D" parent="room"]
+position = Vector2(787.2, 384)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.7, 0.7)
+
+[node name="desk_1" type="Node2D" parent="room"]
+position = Vector2(499.2, 163.2)
+script = ExtResource("4")
+kind = "desk"
+size = Vector2(0.8, 1.6)
+
+[node name="desk_2" type="Node2D" parent="room"]
+position = Vector2(499.2, 604.8)
+script = ExtResource("4")
+kind = "desk"
+size = Vector2(0.8, 1.6)
+
+[node name="banquette_1" type="Node2D" parent="room"]
+position = Vector2(249.6, 134.4)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(0.6, 2)
+
+[node name="banquette_2" type="Node2D" parent="room"]
+position = Vector2(249.6, 633.6)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(0.6, 2)

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://lieux/module.gd" id="1"]
 [ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
 [ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
 
 [node name="Module" type="Node2D"]
 script = ExtResource("1")
@@ -23,3 +24,21 @@ offset_right = 96.0
 offset_bottom = 384.0
 script = ExtResource("3")
 exterior = "door_1"
+
+[node name="lockers_1" type="Node2D" parent="room"]
+position = Vector2(336, 48)
+script = ExtResource("4")
+kind = "lockers"
+size = Vector2(5, 0.6)
+
+[node name="shelf_1" type="Node2D" parent="room"]
+position = Vector2(336, 528)
+script = ExtResource("4")
+kind = "shelf"
+size = Vector2(4, 0.6)
+
+[node name="counter_1" type="Node2D" parent="room"]
+position = Vector2(537.6, 288)
+script = ExtResource("4")
+kind = "counter"
+size = Vector2(0.7, 2.4)

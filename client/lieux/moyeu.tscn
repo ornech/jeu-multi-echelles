@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://lieux/module.gd" id="1"]
 [ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
 [ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
 
 [node name="Module" type="Node2D"]
 script = ExtResource("1")
@@ -79,3 +80,54 @@ offset_right = 2784.0
 offset_bottom = 3072.0
 script = ExtResource("3")
 exterior = "door_8"
+
+[node name="container_1" type="Node2D" parent="room"]
+position = Vector2(864, 864)
+script = ExtResource("4")
+kind = "container"
+size = Vector2(3, 2)
+
+[node name="container_2" type="Node2D" parent="room"]
+position = Vector2(864, 2208)
+script = ExtResource("4")
+kind = "container"
+size = Vector2(3, 2)
+variant = 2
+
+[node name="container_3" type="Node2D" parent="room"]
+position = Vector2(2208, 864)
+script = ExtResource("4")
+kind = "container"
+size = Vector2(3, 2)
+variant = 2
+
+[node name="container_4" type="Node2D" parent="room"]
+position = Vector2(2208, 2208)
+script = ExtResource("4")
+kind = "container"
+size = Vector2(3, 2)
+variant = 1
+
+[node name="crate_1" type="Node2D" parent="room"]
+position = Vector2(1113.6, 864)
+script = ExtResource("4")
+kind = "crate"
+size = Vector2(1, 1)
+
+[node name="crate_2" type="Node2D" parent="room"]
+position = Vector2(1113.6, 2208)
+script = ExtResource("4")
+kind = "crate"
+size = Vector2(1, 1)
+
+[node name="crate_3" type="Node2D" parent="room"]
+position = Vector2(1958.4, 864)
+script = ExtResource("4")
+kind = "crate"
+size = Vector2(1, 1)
+
+[node name="crate_4" type="Node2D" parent="room"]
+position = Vector2(1958.4, 2208)
+script = ExtResource("4")
+kind = "crate"
+size = Vector2(1, 1)

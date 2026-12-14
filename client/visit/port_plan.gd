@@ -1,5 +1,5 @@
 extends RefCounted
-## The rooms, walls and doorways of one port of a layout (specs/noyau/visite-d-un-port.md), built
+## The rooms, walls, doorways and furniture of one port of a layout (specs/noyau/visite-d-un-port.md), built
 ## from the module scenes of `res://lieux`. All lengths are metres.
 
 const PX := 96.0
@@ -15,6 +15,8 @@ var rooms: Array = []
 ## `{function: String, centre: Vector2, rect: Rect2}` of each module, the first being the centre of the port.
 var modules: Array = []
 var walls: Array[Rect2] = []
+## `{kind: String, variant: int, solid: bool, rect: Rect2}` of each piece of furniture.
+var furniture: Array = []
 ## `{axis: "v" | "h", line: float, lo: float, hi: float}` of each open doorway.
 var doorways: Array = []
 var bounds := Rect2()
@@ -64,8 +66,8 @@ func across_lift(point: Vector2) -> Vector2:
 
 
 func _clear(point: Vector2) -> bool:
-	for wall: Rect2 in _buckets.get(Vector2i((point / BUCKET).floor()), []):
-		var nearest := point.clamp(wall.position, wall.end)
+	for obstacle: Rect2 in _buckets.get(Vector2i((point / BUCKET).floor()), []):
+		var nearest := point.clamp(obstacle.position, obstacle.end)
 		if point.distance_squared_to(nearest) < RADIUS * RADIUS:
 			return false
 	return true
@@ -107,6 +109,7 @@ func _add_module(placed: Dictionary) -> void:
 		if "genre" in child:
 			pieces[str(child.name)] = local
 			rooms.append({"rect": local, "role": str(placed.role)})
+			_add_furniture(child, rect, size, turns)
 		elif "between" in child:
 			doors.append({"rect": local, "between": child.between})
 	root.free()
@@ -120,6 +123,21 @@ func _add_module(placed: Dictionary) -> void:
 			_open_between(pieces[names[0]], pieces[names[1]], door.rect)
 		else:
 			_open_outside(rect, door.rect, joined)
+
+
+## The furniture nodes of `piece`, in a module of `size` placed on `rect`.
+func _add_furniture(piece: Control, rect: Rect2, size: Vector2, turns: int) -> void:
+	for prop in piece.get_children():
+		if not prop.has_method("footprint"):
+			continue
+		var spot: Rect2 = prop.footprint()
+		spot.position += Vector2(piece.offset_left, piece.offset_top) / PX
+		spot = _turned(spot, size, turns)
+		spot.position += rect.position
+		furniture.append({"kind": str(prop.kind), "variant": int(prop.variant),
+				"solid": bool(prop.solid), "rect": spot})
+		if prop.solid:
+			_block(spot)
 
 
 ## The modules of the ring come before those of the hub.
@@ -222,11 +240,16 @@ func _add_edge(lines: Dictionary, axis: String, line: float, lo: float, hi: floa
 
 func _add_wall(wall: Rect2) -> void:
 	walls.append(wall)
-	var reach := wall.grow(RADIUS)
+	_block(wall)
+
+
+## Walls and solid furniture stop the walker.
+func _block(obstacle: Rect2) -> void:
+	var reach := obstacle.grow(RADIUS)
 	var first := Vector2i((reach.position / BUCKET).floor())
 	var last := Vector2i((reach.end / BUCKET).floor())
 	for x in range(first.x, last.x + 1):
 		for y in range(first.y, last.y + 1):
 			if not _buckets.has(Vector2i(x, y)):
 				_buckets[Vector2i(x, y)] = []
-			_buckets[Vector2i(x, y)].append(wall)
+			_buckets[Vector2i(x, y)].append(obstacle)

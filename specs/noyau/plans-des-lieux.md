@@ -39,7 +39,7 @@ La scène Godot d'un module est la seule source de sa géométrie, comme la scè
 
 Une commande explicite lit les scènes et écrit la fiche de chaque module : fonction, dimensions (entiers, en millimètres), points de raccordement et somme de contrôle de la scène. La fiche est générée, jamais éditée à la main. L'outil et, plus tard, le serveur ne lisent que les fiches : rien ne lit `client/` à l'exécution, le serveur peut donc tourner sur une autre machine sans le client.
 
-Les modules de départ sont ceux de la section 3.2. Plusieurs modules peuvent remplir une même fonction : le tirage choisit entre eux. Claude écrit des scènes d'ébauche, que JF retouche dans Godot.
+Les modules de départ sont ceux de la section 3.2. Plusieurs modules peuvent remplir une même fonction : le tirage choisit entre eux. Claude écrit des scènes d'ébauche, que JF retouche dans Godot. Une scène peut aussi porter des meubles (`client/deck/interior_prop.gd`, enfants d'une pièce) : ils ne figurent pas dans la fiche, seule la somme de contrôle change (`specs/noyau/visite-d-un-port.md`).
 
 ### 3.2 Recette du port
 

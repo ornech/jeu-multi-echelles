@@ -3,6 +3,7 @@ extends Node2D
 ## a layout, walk in its plan. Run with the layout file as argument, after `--`.
 
 const PortPlan := preload("res://visit/port_plan.gd")
+const FurnitureDrawing := preload("res://visit/furniture_drawing.gd")
 const Texts := preload("res://scripts/texts.gd")
 
 ## Pixels per metre of the drawing.
@@ -140,6 +141,9 @@ func _draw_zone(ringed: bool) -> void:
 	for wall: Rect2 in _plan.walls:
 		if _plan.on_ring(wall.get_center()) == ringed:
 			draw_rect(_pixels(wall), Color("d8dee4"))
+	for item: Dictionary in _plan.furniture:
+		if _plan.on_ring((item.rect as Rect2).get_center()) == ringed:
+			FurnitureDrawing.paint(self, item.kind, _pixels(item.rect), item.variant)
 	var font := ThemeDB.fallback_font
 	for module: Dictionary in _plan.modules:
 		if _plan.on_ring(module.centre) != ringed:

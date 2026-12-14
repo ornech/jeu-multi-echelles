@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://lieux/module.gd" id="1"]
 [ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
 [ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
 
 [node name="Module" type="Node2D"]
 script = ExtResource("1")
@@ -23,3 +24,87 @@ offset_right = 96.0
 offset_bottom = 480.0
 script = ExtResource("3")
 exterior = "door_1"
+
+[node name="counter_1" type="Node2D" parent="room"]
+position = Vector2(672, 384)
+script = ExtResource("4")
+kind = "counter"
+size = Vector2(0.7, 5)
+
+[node name="galley_1" type="Node2D" parent="room"]
+position = Vector2(806.4, 384)
+script = ExtResource("4")
+kind = "galley"
+size = Vector2(0.7, 5)
+
+[node name="dining_table_1" type="Node2D" parent="room"]
+position = Vector2(268.8, 172.8)
+script = ExtResource("4")
+kind = "dining_table"
+size = Vector2(1.8, 0.9)
+
+[node name="banquette_1" type="Node2D" parent="room"]
+position = Vector2(268.8, 72)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="banquette_2" type="Node2D" parent="room"]
+position = Vector2(268.8, 273.6)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="dining_table_2" type="Node2D" parent="room"]
+position = Vector2(518.4, 172.8)
+script = ExtResource("4")
+kind = "dining_table"
+size = Vector2(1.8, 0.9)
+
+[node name="banquette_3" type="Node2D" parent="room"]
+position = Vector2(518.4, 72)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="banquette_4" type="Node2D" parent="room"]
+position = Vector2(518.4, 273.6)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="dining_table_3" type="Node2D" parent="room"]
+position = Vector2(268.8, 595.2)
+script = ExtResource("4")
+kind = "dining_table"
+size = Vector2(1.8, 0.9)
+
+[node name="banquette_5" type="Node2D" parent="room"]
+position = Vector2(268.8, 494.4)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="banquette_6" type="Node2D" parent="room"]
+position = Vector2(268.8, 696)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="dining_table_4" type="Node2D" parent="room"]
+position = Vector2(518.4, 595.2)
+script = ExtResource("4")
+kind = "dining_table"
+size = Vector2(1.8, 0.9)
+
+[node name="banquette_7" type="Node2D" parent="room"]
+position = Vector2(518.4, 494.4)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)
+
+[node name="banquette_8" type="Node2D" parent="room"]
+position = Vector2(518.4, 696)
+script = ExtResource("4")
+kind = "banquette"
+size = Vector2(1.8, 0.45)

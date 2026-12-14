@@ -3,6 +3,7 @@ extends SceneTree
 ## `godot --headless --path client -s res://tests/port_visit_test.gd -- <layout.json>`.
 
 const PortPlan := preload("res://visit/port_plan.gd")
+const FurnitureDrawing := preload("res://visit/furniture_drawing.gd")
 ## Side of the cells walked over, in metres.
 const CELL := 0.5
 
@@ -14,6 +15,7 @@ func _initialize() -> void:
 	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[0])) \
 			if not args.is_empty() else null
 	_check(layout is Dictionary and not layout.bases.is_empty(), "a layout with bases")
+	_furnished_scenes()
 	if layout is Dictionary:
 		for base: Dictionary in layout.bases:
 			_walk_everywhere(base)
@@ -21,6 +23,58 @@ func _initialize() -> void:
 	if _failures == 0:
 		print("port visit tests: OK")
 	quit(mini(_failures, 1))
+
+
+## `VP-T07`: in every module scene, the furniture is of a drawn kind, stays inside its room and
+## leaves free the entry of each door and the centre of the module.
+func _furnished_scenes() -> void:
+	for file: String in DirAccess.get_files_at("res://lieux"):
+		if file.get_extension() != "tscn":
+			continue
+		var module: Node = (load("res://lieux/" + file) as PackedScene).instantiate()
+		var entries: Array[Rect2] = []
+		var bounds := Rect2()
+		for child in module.get_children():
+			var local := Rect2(child.offset_left, child.offset_top,
+					child.offset_right - child.offset_left, child.offset_bottom - child.offset_top)
+			local = Rect2(local.position / PortPlan.PX, local.size / PortPlan.PX)
+			if "genre" in child:
+				bounds = local if not bounds.has_area() else bounds.merge(local)
+			else:
+				entries.append(local.grow(0.5))
+		entries.append(Rect2(bounds.get_center() - Vector2(0.5, 0.5), Vector2.ONE))
+		for piece in module.get_children():
+			if not "genre" in piece:
+				continue
+			var floor_of_piece := Rect2(Vector2.ZERO,
+					Vector2(piece.offset_right - piece.offset_left,
+					piece.offset_bottom - piece.offset_top) / PortPlan.PX)
+			var origin := Vector2(piece.offset_left, piece.offset_top) / PortPlan.PX
+			for prop in piece.get_children():
+				var where := "%s: %s" % [file, prop.name]
+				var spot: Rect2 = prop.footprint()
+				_check(prop.kind in FurnitureDrawing.KINDS, where + " is of a drawn kind")
+				_check(floor_of_piece.grow(-PortPlan.WALL * 0.5).encloses(spot),
+						where + " stays inside its room")
+				spot.position += origin
+				_check(not prop.solid or not entries.any(func(entry: Rect2) -> bool:
+						return entry.intersects(spot)), where + " leaves doors and centre free")
+		module.free()
+
+
+## `VP-T08`: every shop, service and authority is furnished, and solid furniture stops the walker.
+func _furniture_stops(base: Dictionary, plan: PortPlan) -> void:
+	for module: Dictionary in base.modules:
+		if not str(module.role) in ["service", "authority"]:
+			continue
+		var at: Array = module.rect
+		var rect := Rect2(float(at[0]), float(at[1]), float(at[2]), float(at[3]))
+		rect = Rect2(rect.position / 1000.0, rect.size / 1000.0)
+		_check(plan.furniture.any(func(item: Dictionary) -> bool:
+				return rect.encloses(item.rect)), "%s: %s is furnished" % [base.name, module.function])
+	for item: Dictionary in plan.furniture:
+		_check(not item.solid or not plan.is_free((item.rect as Rect2).get_center()),
+				"%s: a %s stops the walker" % [base.name, item.kind])
 
 
 ## `VP-T04`: choose the first base, walk with a key, go back to the list. `VP-T06`: in a station,
@@ -69,6 +123,7 @@ func _press(code: Key, frames: int) -> void:
 ## and the lift, no path leaves the rooms, and the ring of a station is walked past its ends.
 func _walk_everywhere(base: Dictionary) -> void:
 	var plan := PortPlan.new(base)
+	_furniture_stops(base, plan)
 	var start := Vector2i((plan.modules[0].centre / CELL).floor())
 	var seen := {start: true}
 	var queue: Array[Vector2i] = [start]
