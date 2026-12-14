@@ -30,6 +30,37 @@ cargo test -p places
 - **Aucune mine** : les mines ne sont pas des lieux dans les données. Seules les équipes minières existent, comme organisations (`data/monde-depart/peuplement.toml`).
 - **Rien n'est dans le jeu.** La station où l'on accoste reste l'ancienne station dessinée à la main.
 
+## Fichiers à analyser
+
+| Sujet | Fichiers |
+| --- | --- |
+| Règles de génération | `docs/decisions/2026-11-20-generation-des-lieux.md`, `docs/decisions/2026-11-20-etablissements.md`, `docs/decisions/2026-11-20-frontiere-client.md` |
+| Gabarits de fiches | `specs/_gabarit-etablissement.md`, `specs/_gabarit-quartier.md`, `specs/_gabarit-archetype-lieu.md` |
+| Données des lieux | `data/monde-depart/lieux.toml`, `etats.toml`, `peuplement.toml`, `ravitaillement.toml` |
+| Catalogues utiles | `data/catalogue/lieu_de_travail.json`, `journee_type.json`, `modele_de_mine.json`, `asteroide.json` |
+| Lecture des établissements | `crates/starting_world/src/settlements.rs`, `crates/starting_world/src/lib.rs` |
+| Production minière | `crates/kernel/src/mine.rs` |
+| Station actuelle dans le jeu | `client/deck/aboard_view.gd`, `client/deck/deck_plan.gd`, `client/data/stations.json`, `station_kourou.json`, `station_provisional.json` |
+
+## Fichiers à transformer ou à créer
+
+- `crates/places/src/` (`recipe.rs`, `assemble.rs`, `module.rs`, `style.rs`, `page.rs`) et `crates/places/tests/ports.rs`.
+- `data/lieux/port.json` et `styles.json`. Les fiches de `data/lieux/modules/` sont produites par `places sheets` et ne se modifient pas à la main.
+- `client/lieux/` : les scènes des nouveaux modules.
+- `schemas/lieux/` : à créer (phase 3 selon la décision de génération).
+- Avant tout code : la spécification dans `specs/noyau/`, la dérogation, et les termes nouveaux dans `docs/glossaire.md`.
+
+## Lieux manquants
+
+| Manque | État des données | À décider par JF |
+| --- | --- | --- |
+| 4 habitats sans quai (Cérès, Vesta, Pallas, Hygie) | établissements présents | comment on y entre, leur recette |
+| Les autres quartiers des 46 établissements | aucun quartier n'est décrit dans les données | liste des quartiers et de leurs archétypes |
+| Les mines | ni lieu ni position ; seules les équipes minières existent | combien, où, rattachées à quoi |
+| Un repère fait main par quartier | absent | lesquels |
+
+Les archétypes cités par la décision des établissements (section 8) : quai ou sas, capitainerie, marché, entrepôt, chantier, taverne, casino, dortoir, clinique, poste de police, tribunal, banque, coursive de service, ruelle. À comparer aux 35 modules du port.
+
 ## Ce qui a été retiré
 
 La vue de visite séparée (`client/visit/`, son test, sa porte dans le vestibule de la station, ses traductions) est retirée à la demande de JF (commit `a937400`). Le code reste lisible dans l'historique, par exemple `git show a937400^:client/visit/port_visit.gd`. Ont disparu avec elle le dessin des meubles des modules et les plans « vous êtes ici », que JF avait demandés.
