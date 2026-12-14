@@ -39,7 +39,7 @@ La scène Godot d'un module est la seule source de sa géométrie, comme la scè
 
 Une commande explicite lit les scènes et écrit la fiche de chaque module : fonction, dimensions (entiers, en millimètres), points de raccordement et somme de contrôle de la scène. La fiche est générée, jamais éditée à la main. L'outil et, plus tard, le serveur ne lisent que les fiches : rien ne lit `client/` à l'exécution, le serveur peut donc tourner sur une autre machine sans le client.
 
-Les modules de départ sont ceux de la section 3.2. Plusieurs modules peuvent remplir une même fonction : le tirage choisit entre eux. Claude écrit des scènes d'ébauche, que JF retouche dans Godot. Une scène peut aussi porter des meubles (`client/deck/interior_prop.gd`, enfants d'une pièce) : ils ne figurent pas dans la fiche, seule la somme de contrôle change (`specs/noyau/visite-d-un-port.md`).
+Les modules de départ sont ceux de la section 3.2. Plusieurs modules peuvent remplir une même fonction : le tirage choisit entre eux. Claude écrit des scènes d'ébauche, que JF retouche dans Godot. Une scène peut aussi porter des meubles (`client/deck/interior_prop.gd`, enfants d'une pièce) : ils ne figurent pas dans la fiche, seule la somme de contrôle change.
 
 ### 3.2 Recette du port
 
@@ -93,6 +93,12 @@ Une commande unique, avec la racine de hasard et le chemin de sortie. La page mo
 
 Squelette, recette du port, aile, aire de pose, manchon d'accès, allée marchande, guichet, socle, tirage de boutiques, moyeu, anneau, ascenseur.
 
+### 3.6 Plan en données
+
+`places layout <racine> <fichier.json>` écrit les mêmes ports en données. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le centre du port. Pour une station ou un relais, le fichier donne en plus les deux bords de l'anneau et les deux pièces de l'ascenseur. Rien ne lit ce fichier dans le client.
+
+Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.json` avec la racine de hasard : un matériau (couleurs des murs et du sol), une couleur d'accent et une usure ; deux ports n'ont jamais à la fois le même matériau et le même accent. DÉCISION DE CONCEPTION, provisoire.
+
 ## 4. Invariants
 
 - `LX-I1` : un plan est une fonction pure des données et de la racine de hasard.
@@ -122,6 +128,8 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
 | `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |
 | `LX-T11` | `LX-I8` | Sur les 28 établissements en orbite et 100 racines, l'anneau est fermé et les zones ne se touchent que par l'ascenseur. | propriété |
+| `LX-T13` | section 3.6 | Le plan en données nomme la scène et les quarts de tour de chaque module. | exemple |
+| `LX-T14` | section 3.6 | Chaque port a une identité tirée des données, la même à racine égale ; aucune paire matériau et accent n'est partagée. | exemple |
 
 Le jugement des formes par JF n'est pas un test : c'est le but de l'outil.
 
@@ -132,7 +140,7 @@ Le jugement des formes par JF n'est pas un test : c'est le but de l'outil.
 - Deux ailes qui se recouvrent sur un squelette : le validateur refuse, le tirage suivant est essayé.
 - Aucun module pour une fonction demandée par la recette : erreur de chargement qui nomme la fonction.
 
-Hors périmètre : la signature d'établissement (matériaux, palette, usure, signalétique), le repère fait main par quartier, les occupants, les objets et leurs accès, les schémas `schemas/lieux/`, le raccordement au serveur et au client. Tout cela reste dû avant qu'un lieu généré entre dans le jeu. La visite a sa propre identité provisoire (`specs/noyau/visite-d-un-port.md`).
+Hors périmètre : la signature d'établissement (matériaux, palette, usure, signalétique), le repère fait main par quartier, les occupants, les objets et leurs accès, les schémas `schemas/lieux/`, le raccordement au serveur et au client. Tout cela reste dû avant qu'un lieu généré entre dans le jeu.
 
 ## 7. Questions ouvertes
 

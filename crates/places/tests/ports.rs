@@ -530,7 +530,7 @@ fn a_broken_scene_is_refused() {
     );
 }
 
-/// `VP-T01` (`specs/noyau/visite-d-un-port.md`): each module of the layout is a scene of the
+/// `LX-T13` (`specs/noyau/plans-des-lieux.md`): each module of the layout is a scene of the
 /// repository which, turned as said, has the rectangle said.
 #[test]
 fn layout_names_the_scene_and_turns_of_each_module() {
@@ -554,7 +554,7 @@ fn layout_names_the_scene_and_turns_of_each_module() {
     }
 }
 
-/// `VP-T09`
+/// `LX-T14`
 #[test]
 fn every_port_has_a_look_of_its_own() {
     let (modules, bases, file) = (modules(), bases(), style_file());

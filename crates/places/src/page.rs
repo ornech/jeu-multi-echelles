@@ -77,8 +77,8 @@ pub fn page(
 /// The first bytes of a layout, by which the tool knows what it may overwrite.
 const LAYOUT_MARK: &str = "{\"places\":\"layout\",";
 
-/// The same ports as data, for the visit of a port (`specs/noyau/visite-d-un-port.md`): which
-/// module stands where, turned how, and which of its doors are joined.
+/// The same ports as data (`specs/noyau/plans-des-lieux.md`, section 3.6): which module stands
+/// where, turned how, and which of its doors are joined.
 pub fn layout(
     bases: &[Settlement],
     recipe: &Recipe,
