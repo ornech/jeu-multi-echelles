@@ -1,0 +1,19 @@
+{
+  "statut": "DÉCISION DE CONCEPTION",
+  "provisoire": true,
+  "remplace_par": "la signature d'établissement de la phase 3",
+  "materiaux": [
+    { "murs": "#d8dee4", "sol": "#2b333b" },
+    { "murs": "#c9b89a", "sol": "#322c24" },
+    { "murs": "#9aa0a8", "sol": "#1f2126" },
+    { "murs": "#eef1f2", "sol": "#3a4044" },
+    { "murs": "#c98a62", "sol": "#2e2320" },
+    { "murs": "#8fa6c4", "sol": "#1e2733" },
+    { "murs": "#9fbfae", "sol": "#202d28" },
+    { "murs": "#c07a66", "sol": "#2f201d" }
+  ],
+  "accents": [
+    "#e5484d", "#f2a33a", "#f5d547", "#5bc46b", "#35c2c1", "#4d8ef7", "#a472e8", "#ef6ab4"
+  ],
+  "usures": [0, 5, 15]
+}

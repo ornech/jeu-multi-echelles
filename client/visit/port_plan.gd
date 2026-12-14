@@ -20,7 +20,12 @@ var furniture: Array = []
 ## `{axis: "v" | "h", line: float, lo: float, hi: float}` of each open doorway.
 var doorways: Array = []
 var bounds := Rect2()
-## The unrolled ring of a station, empty on the ground: going past one of its ends along x comes
+## `{walls: Color, floor: Color, accent: Color, wear: int}`: the look of the port, `wear` being the
+## stains per 100 m² of floor.
+var style: Dictionary = {}
+## The lines of the sign of the port: its name, then who holds it.
+var sign_lines := PackedStringArray()
+## The unrolled ring ring of a station, empty on the ground: going past one of its ends along x comes
 ## back by the other.
 var ring := Rect2()
 ## The room of the lift in the ring and the one in the hub, empty on the ground.
@@ -30,6 +35,12 @@ var _buckets := {}
 
 ## `port` is one entry of the `bases` of a layout.
 func _init(port: Dictionary) -> void:
+	var look: Dictionary = port.style
+	style = {"walls": Color(str(look.walls)), "floor": Color(str(look.floor)),
+			"accent": Color(str(look.accent)), "wear": int(look.wear)}
+	sign_lines.append(str(port.name))
+	if port.get("authority") != null:
+		sign_lines.append(str(port.authority))
 	for placed: Dictionary in port.modules:
 		_add_module(placed)
 	_build_walls()

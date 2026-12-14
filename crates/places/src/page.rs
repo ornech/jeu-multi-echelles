@@ -1,6 +1,6 @@
 //! The page of the port plans (section 3.4): the data of the drawing, poured into a template.
 
-use crate::{Error, Module, Recipe, assemble, refuse};
+use crate::{Error, Module, Recipe, Styles, assemble, refuse};
 use serde_json::{Value, json};
 use starting_world::settlements::Settlement;
 use std::collections::BTreeMap;
@@ -82,12 +82,15 @@ const LAYOUT_MARK: &str = "{\"places\":\"layout\",";
 pub fn layout(
     bases: &[Settlement],
     recipe: &Recipe,
+    styles: &Styles,
     modules: &[Module],
     root: u64,
 ) -> Result<String, Error> {
     let mut ports = Vec::new();
     let drawable = |base: &&Settlement| base.docks.is_some_and(|docks| docks > 0);
-    for base in bases.iter().filter(drawable) {
+    let drawn: Vec<&Settlement> = bases.iter().filter(drawable).collect();
+    let looks = styles.assign(&drawn, root)?;
+    for (base, look) in drawn.into_iter().zip(looks) {
         let port = assemble(base, recipe, modules, root)?;
         let placed: Vec<Value> = port
             .modules
@@ -114,6 +117,13 @@ pub fn layout(
             "name": base.name,
             "docks": base.docks,
             "population": base.population,
+            "authority": base.authority,
+            "style": {
+                "walls": look.walls,
+                "floor": look.floor,
+                "accent": look.accent,
+                "wear": look.wear,
+            },
             "modules": placed,
         });
         if let Some(ring) = &port.ring {

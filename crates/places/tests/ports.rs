@@ -2,7 +2,7 @@
 //! here: they are read from the recipe and the sheets of the repository.
 
 use places::{
-    Module, Port, Recipe, assemble, layout, page, stale_sheets, write_page, write_sheets,
+    Module, Port, Recipe, Styles, assemble, layout, page, stale_sheets, write_page, write_sheets,
 };
 use serde_json::{Value, json};
 use starting_world::Sources;
@@ -33,6 +33,15 @@ fn modules() -> Vec<Module> {
 
 fn recipe_file() -> Value {
     serde_json::from_str(&fs::read_to_string(repository("data/lieux/port.json")).unwrap()).unwrap()
+}
+
+fn style_file() -> Value {
+    serde_json::from_str(&fs::read_to_string(repository("data/lieux/styles.json")).unwrap())
+        .unwrap()
+}
+
+fn styles() -> Styles {
+    Styles::parse(&style_file().to_string()).unwrap()
 }
 
 fn recipe(file: &Value, modules: &[Module]) -> Recipe {
@@ -463,7 +472,8 @@ fn a_broken_scene_is_refused() {
 fn layout_names_the_scene_and_turns_of_each_module() {
     let (modules, bases) = (modules(), bases());
     let recipe = recipe(&recipe_file(), &modules);
-    let data: Value = serde_json::from_str(&layout(&bases, &recipe, &modules, 1).unwrap()).unwrap();
+    let data: Value =
+        serde_json::from_str(&layout(&bases, &recipe, &styles(), &modules, 1).unwrap()).unwrap();
     let ports = data["bases"].as_array().unwrap();
     assert_eq!(ports.len(), bases.len());
     for placed in ports.iter().flat_map(|p| p["modules"].as_array().unwrap()) {
@@ -478,4 +488,50 @@ fn layout_names_the_scene_and_turns_of_each_module() {
         assert_eq!(placed["rect"][2], size[0]);
         assert_eq!(placed["rect"][3], size[1]);
     }
+}
+
+/// `VP-T09`
+#[test]
+fn every_port_has_a_look_of_its_own() {
+    let (modules, bases, file) = (modules(), bases(), style_file());
+    let recipe = recipe(&recipe_file(), &modules);
+    let looks = |root: u64| -> Vec<Value> {
+        let text = layout(&bases, &recipe, &styles(), &modules, root).unwrap();
+        let data: Value = serde_json::from_str(&text).unwrap();
+        data["bases"].as_array().unwrap().clone()
+    };
+    let ports = looks(1);
+    let mut pairs = std::collections::BTreeSet::new();
+    for (port, base) in ports.iter().zip(&bases) {
+        let style = &port["style"];
+        assert!(
+            file["materiaux"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|m| m["murs"] == style["walls"] && m["sol"] == style["floor"])
+        );
+        assert!(
+            file["accents"]
+                .as_array()
+                .unwrap()
+                .contains(&style["accent"])
+        );
+        assert!(file["usures"].as_array().unwrap().contains(&style["wear"]));
+        assert_eq!(port["authority"], json!(base.authority));
+        let pair = format!("{} {}", style["walls"], style["accent"]);
+        assert!(pairs.insert(pair), "{}", base.id);
+    }
+    assert_eq!(ports, looks(1));
+    let styles_of =
+        |ports: &[Value]| -> Vec<Value> { ports.iter().map(|p| p["style"].clone()).collect() };
+    assert_ne!(styles_of(&ports), styles_of(&looks(2)));
+}
+
+#[test]
+fn an_unreadable_colour_is_refused() {
+    let mut file = style_file();
+    file["accents"] = json!(["red"]);
+    let refused = Styles::parse(&file.to_string()).unwrap_err();
+    assert_eq!(refused.reason, "places.style_invalid");
 }

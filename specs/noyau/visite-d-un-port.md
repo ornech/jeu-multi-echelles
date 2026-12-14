@@ -1,6 +1,6 @@
 # Visite d'un port : parcourir à pied le plan d'un établissement
 
-- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide »)
+- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide ») ; identité des lieux ajoutée le même jour après le choix « identité des lieux » de JF (texte non relu)
 - Date : 2026-12-14
 - Porte visée : aucune (autorisée par anticipation : `docs/decisions/2026-12-14-derogation-visite-d-un-port.md`)
 
@@ -20,6 +20,7 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 
 - Les murs sont les côtés des pièces. Une porte intérieure les ouvre ; une porte extérieure ne les ouvre que si son raccord est joint à un autre module.
 - Les meubles sont dessinés vus de dessus, d'après leur genre ; un meuble plein arrête le marcheur, un marquage au sol ou un tapis non. Ils laissent libres l'entrée de chaque porte et le centre du module. Boutiques, services et autorités sont meublés, ainsi que le hall, les aires de pose et le moyeu ; les circulations restent vides. Ce décor est une DÉCISION DE CONCEPTION provisoire : ni action ni occupant.
+- Chaque port a son identité : un matériau (couleurs des murs et du sol), une couleur d'accent (portes, liseré des salles, enseigne) et une usure (taches au sol). L'outil les tire de `data/lieux/styles.json` avec la racine de hasard et les écrit dans le plan ; deux ports n'ont jamais à la fois le même matériau et le même accent. Une enseigne au centre du port donne son nom et l'organisation qui le contrôle. Ces valeurs sont des DÉCISIONS DE CONCEPTION provisoires, pour l'affichage seul.
 - On part du centre du port. Déplacement : flèches ou ZQSD ; Maj pour aller quatre fois plus vite ; molette pour le zoom ; Échap pour revenir à la liste.
 - Station ou relais : l'anneau boucle, un bord ramène à l'autre ; dans la pièce de l'ascenseur ou dans le moyeu, Entrée ou Espace mène à l'autre bout. Seule la zone où l'on est, anneau ou moyeu, est dessinée.
 - Vitesse de marche, rayon du marcheur et épaisseur des murs sont des réglages d'affichage, pas des valeurs du monde.
@@ -36,6 +37,8 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 | `VP-T06` | Dans une pièce de l'ascenseur, Entrée mène à l'autre bout, et inversement. | `client/tests/port_visit_test.gd` |
 | `VP-T07` | Dans chaque scène, les meubles sont d'un genre dessiné, tiennent dans leur pièce et laissent libres les entrées et le centre. | `client/tests/port_visit_test.gd` |
 | `VP-T08` | Chaque boutique, service et autorité est meublé ; un meuble plein arrête le marcheur. | `client/tests/port_visit_test.gd` |
+| `VP-T09` | Le plan écrit donne à chaque port une identité tirée des données, la même à racine égale ; aucune paire matériau et accent n'est partagée. | `crates/places/tests/ports.rs` |
+| `VP-T10` | La visite prend les couleurs du plan et son enseigne nomme le port et qui le contrôle. | `client/tests/port_visit_test.gd` |
 
 ## 5. Lancer
 

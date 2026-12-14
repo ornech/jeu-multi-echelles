@@ -19,6 +19,7 @@ func _initialize() -> void:
 	if layout is Dictionary:
 		for base: Dictionary in layout.bases:
 			_walk_everywhere(base)
+			_looks_its_own(base)
 		await _drive_the_scene(layout.bases)
 	if _failures == 0:
 		print("port visit tests: OK")
@@ -60,6 +61,19 @@ func _furnished_scenes() -> void:
 				_check(not prop.solid or not entries.any(func(entry: Rect2) -> bool:
 						return entry.intersects(spot)), where + " leaves doors and centre free")
 		module.free()
+
+
+## `VP-T10`: the port takes the colours of the layout, and its sign names it and who holds it.
+func _looks_its_own(base: Dictionary) -> void:
+	var plan := PortPlan.new(base)
+	var look: Dictionary = base.style
+	_check(plan.style.walls == Color(str(look.walls)) and plan.style.floor == Color(str(look.floor))
+			and plan.style.accent == Color(str(look.accent)) and plan.style.wear == int(look.wear),
+			"%s: the plan takes the look of the layout" % base.name)
+	var lines := PackedStringArray([str(base.name)])
+	if base.get("authority") != null:
+		lines.append(str(base.authority))
+	_check(plan.sign_lines == lines, "%s: the sign names the port and who holds it" % base.name)
 
 
 ## `VP-T08`: every shop, service and authority is furnished, and solid furniture stops the walker.

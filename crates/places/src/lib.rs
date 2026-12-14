@@ -5,6 +5,7 @@ mod assemble;
 mod module;
 mod page;
 mod recipe;
+mod style;
 
 pub use assemble::{Placed, Port, Ring, Skeleton, assemble};
 pub use module::{
@@ -12,6 +13,7 @@ pub use module::{
 };
 pub use page::{layout, page, write_layout, write_page};
 pub use recipe::Recipe;
+pub use style::{Style, Styles};
 
 /// Why the tool stopped: a stable key and what it is about.
 #[derive(Clone, Debug, PartialEq, Eq)]

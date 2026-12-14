@@ -77,7 +77,8 @@ func _enter(index: int) -> void:
 	_camera.zoom = Vector2.ONE
 	_list.hide()
 	_list.release_focus()
-	_title.text = str(_bases[index].name)
+	_title.text = " · ".join(_plan.sign_lines)
+	_title.add_theme_color_override("font_color", _plan.style.accent)
 
 
 func _move_to(at: Vector2) -> void:
@@ -120,6 +121,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2(turn * _plan.ring.size.x * PPM, 0.0))
 		_draw_zone(ringed)
 	draw_set_transform(Vector2.ZERO)
+	if _plan.on_ring(_plan.modules[0].centre) == ringed:
+		_draw_sign(_plan.modules[0].centre)
 	var centre := _at * PPM
 	draw_circle(centre, PortPlan.RADIUS * PPM, Color("5fe0f0"))
 	draw_line(centre, centre + _heading * PortPlan.RADIUS * PPM * 1.8, Color("5fe0f0"), 3.0)
@@ -131,16 +134,22 @@ func _draw_zone(ringed: bool) -> void:
 		if _plan.on_ring((room.rect as Rect2).get_center()) != ringed:
 			continue
 		var colour: Color = ROLE_COLOURS.get(room.role, Color.GRAY)
-		draw_rect(_pixels(room.rect), colour.darkened(0.65))
+		# The material of the port, tinted by what the room is for.
+		var ground: Color = _plan.style.floor
+		draw_rect(_pixels(room.rect), ground.lerp(colour, 0.22))
+		_draw_wear(room.rect)
+		var stripe := _pixels(room.rect).grow(-0.2 * PPM)
+		if stripe.has_area():
+			draw_rect(stripe, Color(_plan.style.accent, 0.55), false, 3.0)
 	for door: Dictionary in _plan.doorways:
 		var vertical: bool = door.axis == "v"
 		var from := Vector2(door.line, door.lo) if vertical else Vector2(door.lo, door.line)
 		var to := Vector2(door.line, door.hi) if vertical else Vector2(door.hi, door.line)
 		if _plan.on_ring((from + to) * 0.5) == ringed:
-			draw_line(from * PPM, to * PPM, Color("e2a04b"), 2.0)
+			draw_line(from * PPM, to * PPM, _plan.style.accent, 4.0)
 	for wall: Rect2 in _plan.walls:
 		if _plan.on_ring(wall.get_center()) == ringed:
-			draw_rect(_pixels(wall), Color("d8dee4"))
+			draw_rect(_pixels(wall), _plan.style.walls)
 	for item: Dictionary in _plan.furniture:
 		if _plan.on_ring((item.rect as Rect2).get_center()) == ringed:
 			FurnitureDrawing.paint(self, item.kind, _pixels(item.rect), item.variant)
@@ -151,6 +160,37 @@ func _draw_zone(ringed: bool) -> void:
 		var width := font.get_string_size(module.function, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		draw_string(font, module.centre * PPM - Vector2(width * 0.5, 0.0), module.function,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.55))
+
+
+## Stains of a worn floor: their places come from the square of the floor, so they never move.
+func _draw_wear(room: Rect2) -> void:
+	for x in range(floori(room.position.x), floori(room.end.x)):
+		for y in range(floori(room.position.y), floori(room.end.y)):
+			var mark := posmod(hash(Vector2i(x, y)), 10000)
+			if mark % 100 >= int(_plan.style.wear):
+				continue
+			var spot := Vector2(x, y) + Vector2(mark / 100 % 10, mark / 1000) * 0.08 + Vector2(0.14, 0.14)
+			draw_circle(spot * PPM, (0.08 + 0.02 * (mark % 7)) * PPM, Color(0, 0, 0, 0.28))
+
+
+## The name of the port and who holds it, above the centre of the port.
+func _draw_sign(centre: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	var sizes: Array[int] = [36, 18]
+	var widths: Array[float] = []
+	for line in _plan.sign_lines.size():
+		widths.append(font.get_string_size(_plan.sign_lines[line], HORIZONTAL_ALIGNMENT_LEFT, -1,
+				sizes[line]).x)
+	var plate := Vector2(float(widths.max()) + 32.0, 76.0 if widths.size() > 1 else 52.0)
+	var at := centre * PPM - Vector2(plate.x * 0.5, plate.y + 1.0 * PPM)
+	draw_rect(Rect2(at, plate), Color(0.05, 0.06, 0.08, 0.85))
+	draw_rect(Rect2(at, plate), _plan.style.accent, false, 3.0)
+	var down := 0.0
+	for line in _plan.sign_lines.size():
+		down += sizes[line] + 6.0
+		draw_string(font, at + Vector2((plate.x - widths[line]) * 0.5, down), _plan.sign_lines[line],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, sizes[line],
+				_plan.style.accent if line == 0 else Color(1, 1, 1, 0.8))
 
 
 func _pixels(rect: Rect2) -> Rect2:

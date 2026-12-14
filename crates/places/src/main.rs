@@ -8,6 +8,7 @@ use std::process::ExitCode;
 const SCENES: &str = "client/lieux";
 const SHEETS: &str = "data/lieux/modules";
 const RECIPE: &str = "data/lieux/port.json";
+const STYLES: &str = "data/lieux/styles.json";
 const WORLD: &str = "data/monde-depart";
 const CATALOGUE: &str = "data/catalogue";
 
@@ -49,7 +50,9 @@ fn draw(root: &str, target: &Path, as_data: bool) -> Result<(), String> {
     let text = std::fs::read_to_string(RECIPE).map_err(|e| format!("{RECIPE}: {e}"))?;
     let recipe = places::Recipe::parse(&text, &modules).map_err(tool)?;
     if as_data {
-        let layout = places::layout(&bases, &recipe, &modules, root).map_err(tool)?;
+        let text = std::fs::read_to_string(STYLES).map_err(|e| format!("{STYLES}: {e}"))?;
+        let styles = places::Styles::parse(&text).map_err(tool)?;
+        let layout = places::layout(&bases, &recipe, &styles, &modules, root).map_err(tool)?;
         return places::write_layout(target, &layout).map_err(tool);
     }
     let page = places::page(&bases, &recipe, &modules, root).map_err(tool)?;

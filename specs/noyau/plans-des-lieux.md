@@ -127,7 +127,7 @@ Le jugement des formes par JF n'est pas un test : c'est le but de l'outil.
 - Deux ailes qui se recouvrent sur un squelette : le validateur refuse, le tirage suivant est essayé.
 - Aucun module pour une fonction demandée par la recette : erreur de chargement qui nomme la fonction.
 
-Hors périmètre : la signature d'établissement (matériaux, palette, usure, signalétique), le repère fait main par quartier, les occupants, les objets et leurs accès, les schémas `schemas/lieux/`, le raccordement au serveur et au client. Tout cela reste dû avant qu'un lieu généré entre dans le jeu.
+Hors périmètre : la signature d'établissement (matériaux, palette, usure, signalétique), le repère fait main par quartier, les occupants, les objets et leurs accès, les schémas `schemas/lieux/`, le raccordement au serveur et au client. Tout cela reste dû avant qu'un lieu généré entre dans le jeu. La visite a sa propre identité provisoire (`specs/noyau/visite-d-un-port.md`).
 
 ## 7. Questions ouvertes
 
