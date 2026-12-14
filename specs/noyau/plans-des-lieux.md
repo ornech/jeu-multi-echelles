@@ -81,6 +81,10 @@ Une station, un relais ou une capitale orbitale a deux zones.
 
 Le dessin place le moyeu au-dessus de l'anneau, séparé de lui. Le plan ne fixe ni rayon ni vitesse de rotation.
 
+#### Dégagement des postes d'accostage (demande de JF, 2026-12-14 ; texte non relu)
+
+La rampe cargo d'un vaisseau à quai ne doit toucher aucun bâtiment. Chaque poste réserve une bande libre autour de la face où le vaisseau présente sa porte : l'entrée de l'aire de pose au sol, le bout du manchon en orbite. Seuls les modules du poste y sont admis, et deux bandes ne se recouvrent pas ; une galerie laisse donc un tronçon sur deux sans poste d'un même côté. Dimensions dans la recette (DÉCISION DE CONCEPTION, provisoire) : 18 m de large, 7 m vers la station, 8 m vers le vaisseau.
+
 ### 3.4 Commande et page
 
 Une commande unique, avec la racine de hasard et le chemin de sortie. La page montre pour chaque établissement à quais son nom, son nombre de quais et d'habitants, l'organisation qui tient le guichet, le squelette tiré et le plan à l'échelle. Chaque module porte le nom de sa fonction ; la couleur dit son rôle (poste d'aire, circulation, autorité, commerces et services). En tête : le nombre de formes distinctes (étendue des sorties du générateur) et la liste des bases de forme identique. Deux plans ont la même forme quand ils ont le même squelette et la même suite de fonctions raccordées.
@@ -116,6 +120,7 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | `LX-T08` | `LX-I7` | Sur les 46 établissements et 100 racines, chaque lieu donne sur le hall ou sur une allée. | propriété |
 | `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucune police ; sans organisation au contrôle, aucun guichet. | exemple |
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
+| `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |
 | `LX-T11` | `LX-I8` | Sur les 28 établissements en orbite et 100 racines, l'anneau est fermé et les zones ne se touchent que par l'ascenseur. | propriété |
 
 Le jugement des formes par JF n'est pas un test : c'est le but de l'outil.

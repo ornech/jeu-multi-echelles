@@ -214,6 +214,70 @@ fn every_establishment_has_one_berth_per_dock_and_no_overlap() {
     }
 }
 
+/// LX-T12: the ground where a docked ship lowers its cargo ramp holds no building and no
+/// neighbouring dock.
+#[test]
+fn nothing_stands_in_the_clearance_of_a_dock() {
+    let (bases, modules, file) = (bases(), modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let side = |name: &str| file["degagement_mm"][name].as_i64().unwrap();
+    let (half, back, forward) = (side("largeur") / 2, side("recul"), side("avancee"));
+    for root in 0..20 {
+        for base in &bases {
+            let port = assemble(base, &recipe, &modules, root).unwrap();
+            let berth = entries(if base.on_ground {
+                &file["poste"]
+            } else {
+                &file["orbite"]["poste"]
+            })
+            .len();
+            let pad = pad(&file, base);
+            let mut zones: Vec<places::Rect> = Vec::new();
+            for (end, module) in port.modules.iter().enumerate() {
+                if json!(module.function) != pad {
+                    continue;
+                }
+                let (entry, _) = module.joints.iter().find(|j| j.1.is_some()).unwrap();
+                // The way in as a unit vector, and the way across.
+                let (dx, dy) = [(0i64, 1i64), (-1, 0), (0, -1), (1, 0)][entry.side as usize];
+                // In orbit the ship meets the far end of the module.
+                let length = if base.on_ground {
+                    0
+                } else {
+                    module.rect.w * dx.abs() + module.rect.h * dy.abs()
+                };
+                let corner = |d: i64, a: i64| {
+                    let d = d + length;
+                    (entry.x + d * dx - a * dy, entry.y + d * dy + a * dx)
+                };
+                let (one, two) = (corner(-back, -half), corner(forward, half));
+                let zone = places::Rect {
+                    x: one.0.min(two.0),
+                    y: one.1.min(two.1),
+                    w: (one.0 - two.0).abs(),
+                    h: (one.1 - two.1).abs(),
+                };
+                let (mut own, mut at) = (vec![end], end);
+                while own.len() < berth {
+                    let peers = port.modules[at].joints.iter().filter_map(|j| j.1);
+                    at = peers.filter(|p| !own.contains(p)).next().unwrap();
+                    own.push(at);
+                }
+                for (i, other) in port.modules.iter().enumerate() {
+                    let free = own.contains(&i) || !other.rect.overlaps(&zone);
+                    assert!(free, "root {root}, {}: {}", base.id, other.function);
+                }
+                assert!(
+                    zones.iter().all(|z| !z.overlaps(&zone)),
+                    "root {root}, {}",
+                    base.id
+                );
+                zones.push(zone);
+            }
+        }
+    }
+}
+
 /// LX-T11: the ring closes on itself, holds no dock, and touches the hub by the lift alone.
 #[test]
 fn a_ring_closes_and_meets_its_hub_by_the_lift_alone() {

@@ -4,6 +4,19 @@ use crate::{Error, Module, refuse};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+/// In millimetres, around the face where the ship's door meets the dock: `width` across, centred
+/// on the door, from `back` on the port side of the face to `forward` beyond it. The cargo ramp of
+/// a docked ship comes down there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Clearance {
+    pub(crate) width: i64,
+    pub(crate) back: i64,
+    pub(crate) forward: i64,
+    /// In orbit the ship meets the far end of the last module; on the ground it stands on the
+    /// pad, its door at the near end.
+    pub(crate) far_end: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
     /// The function every wing hangs from.
@@ -16,6 +29,8 @@ pub struct Recipe {
     pub(crate) berths_per_wing: u64,
     /// The functions of one dock in orbit, from the gallery outwards.
     pub(crate) orbit_berth: Vec<String>,
+    /// The ground kept free around the end of every dock.
+    pub(crate) clearance: Clearance,
     /// The centre of the hub of a station, where its docks are.
     pub(crate) hub: String,
     /// The place of the ring that leads to the hub.
@@ -72,7 +87,17 @@ impl Recipe {
         if orbit_berth.is_empty() {
             return Err(invalid("orbite"));
         }
+        let side = |name: &str| {
+            let value = positive(&file["degagement_mm"][name], "degagement_mm")?;
+            i64::try_from(value).map_err(|_| invalid("degagement_mm"))
+        };
         Ok(Recipe {
+            clearance: Clearance {
+                width: side("largeur")?,
+                back: side("recul")?,
+                forward: side("avancee")?,
+                far_end: false,
+            },
             orbit_berth,
             hub: function(&file["orbite"]["moyeu"], "orbite")?,
             lift: function(&file["orbite"]["liaison"], "orbite")?,

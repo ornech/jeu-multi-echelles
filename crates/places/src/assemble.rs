@@ -5,6 +5,7 @@
 //! holding the docks, reached by a lift. Every draw is a counter-based draw keyed by the
 //! establishment alone, so another one never changes a plan.
 
+use crate::recipe::Clearance;
 use crate::{Connector, Error, Module, Recipe, Rect, Side, fingerprint, refuse};
 use kernel::{Context, ContextKind, DrawKey, DrawType, EntityId, bounded};
 use starting_world::settlements::Settlement;
@@ -166,6 +167,8 @@ struct Arm {
 struct Builder<'a> {
     modules: &'a [Module],
     plan: Vec<Placed>,
+    /// The clearances of the docks already placed.
+    reserved: Vec<Rect>,
     draws: Draws,
 }
 
@@ -251,12 +254,14 @@ impl Builder<'_> {
         mut arms: Vec<Arm>,
         skeleton: Skeleton,
         berth: &[String],
+        clearance: Clearance,
         docks: u64,
         gallery: &str,
     ) -> Option<()> {
         // The side of the docks of a comb, relative to the heading of each arm.
         let quarter = if self.draws.below(2) == 0 { 1 } else { 3 };
-        let longest = docks as usize + 4;
+        // Docks further apart than a segment leave every other side of a gallery empty.
+        let longest = docks as usize * 2 + 4;
         let count = arms.len();
         for dock in 0..docks as usize {
             let arm = &mut arms[dock % count];
@@ -275,7 +280,7 @@ impl Builder<'_> {
                     .draws
                     .shuffled(open)
                     .into_iter()
-                    .any(|at| self.berth(at, berth).is_some());
+                    .any(|at| self.berth(at, berth, clearance).is_some());
                 if placed {
                     break;
                 }
@@ -421,7 +426,11 @@ impl Builder<'_> {
                 w: module.width,
                 h: module.height,
             };
-            if self.plan.iter().any(|placed| placed.rect.overlaps(&rect)) {
+            let taken = self.plan.iter().map(|placed| &placed.rect);
+            if taken
+                .chain(&self.reserved)
+                .any(|taken| taken.overlaps(&rect))
+            {
                 continue;
             }
             let new = self.plan.len();
@@ -466,8 +475,8 @@ impl Builder<'_> {
         Some(())
     }
 
-    /// The modules of one dock from a side connector, all or none.
-    fn berth(&mut self, at: Free, functions: &[String]) -> Option<()> {
+    /// The modules of one dock from a side connector, all or none, with their clearance.
+    fn berth(&mut self, at: Free, functions: &[String], clearance: Clearance) -> Option<()> {
         let kept = self.plan.clone();
         let mut free = vec![at];
         'functions: for function in functions {
@@ -480,7 +489,51 @@ impl Builder<'_> {
             self.plan = kept;
             return None;
         }
+        // The clearance holds none but the modules of this dock, and meets no other clearance.
+        let zone = self.zone(clearance)?;
+        let others = self.plan[..kept.len()].iter().map(|placed| &placed.rect);
+        if others
+            .chain(&self.reserved)
+            .any(|taken| taken.overlaps(&zone))
+        {
+            self.plan = kept;
+            return None;
+        }
+        self.reserved.push(zone);
         Some(())
+    }
+
+    /// The clearance of the module placed last, the end of a dock.
+    fn zone(&self, clearance: Clearance) -> Option<Rect> {
+        let end = self.plan.len().checked_sub(1)?;
+        let (entry, _) = self.plan[end]
+            .joints
+            .iter()
+            .find(|(_, peer)| peer.is_some())?;
+        let Clearance {
+            width,
+            back,
+            forward,
+            far_end,
+        } = clearance;
+        let size = self.plan[end].rect;
+        let (mut at_x, mut at_y) = (entry.x, entry.y);
+        if far_end {
+            match entry.side {
+                Side::North => at_y += size.h,
+                Side::South => at_y -= size.h,
+                Side::West => at_x += size.w,
+                Side::East => at_x -= size.w,
+            }
+        }
+        let (deep, half) = (back + forward, width / 2);
+        let (x, y, w, h) = match entry.side {
+            Side::North => (at_x - half, at_y - back, width, deep),
+            Side::South => (at_x - half, at_y - forward, width, deep),
+            Side::West => (at_x - back, at_y - half, deep, width),
+            Side::East => (at_x - forward, at_y - half, deep, width),
+        };
+        Some(Rect { x, y, w, h })
     }
 }
 
@@ -539,7 +592,8 @@ fn ground(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) ->
     let others = builder.draws.shuffled(wanted.others.clone());
     let places = wanted.public.iter().copied().chain(others).collect();
     builder.places(places, &mut lanes, &recipe.concourse)?;
-    builder.docks(arms, skeleton, &recipe.berth, docks, &recipe.gallery)?;
+    let (berth, clearance) = (&recipe.berth, recipe.clearance);
+    builder.docks(arms, skeleton, berth, clearance, docks, &recipe.gallery)?;
     Some(Port {
         skeleton,
         modules: builder.plan,
@@ -579,7 +633,12 @@ fn orbit(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) -> 
     builder.centre(&recipe.hub)?;
     let tips = builder.free(0);
     let arms = builder.galleries(tips, skeleton, docks, recipe)?;
-    builder.docks(arms, skeleton, &recipe.orbit_berth, docks, &recipe.gallery)?;
+    let berth = &recipe.orbit_berth;
+    let clearance = Clearance {
+        far_end: true,
+        ..recipe.clearance
+    };
+    builder.docks(arms, skeleton, berth, clearance, docks, &recipe.gallery)?;
 
     // The hub goes above the ring, in its middle, on the metre grid.
     let hub = modules.len();
@@ -671,6 +730,7 @@ pub fn assemble(
         let builder = Builder {
             modules,
             plan: Vec::new(),
+            reserved: Vec::new(),
             draws: draws(number),
         };
         let attempt = if base.on_ground { ground } else { orbit };

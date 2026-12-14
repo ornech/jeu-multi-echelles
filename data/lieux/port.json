@@ -7,6 +7,7 @@
   "allee": "allée marchande",
   "poste": ["sas", "manchon d'accès", "aire de pose"],
   "postes_par_aile": 6,
+  "degagement_mm": { "largeur": 18000, "recul": 7000, "avancee": 8000 },
   "orbite": {
     "poste": ["sas", "manchon d'accès"],
     "moyeu": "moyeu",
