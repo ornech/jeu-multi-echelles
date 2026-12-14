@@ -2081,6 +2081,12 @@ func test_port_gate() -> bool:
 			view.position_m = gates[0].rect.get_center()
 			expect(view.interaction_near().get("screen", "") == "port_visit",
 					"%s: the entry into the port is not offered" % berth)
+			var entries := [0]
+			view.station_entered.connect(func() -> void: entries[0] += 1)
+			view.access_state = view.AccessState.DOCKED
+			view._follow_station_entry()
+			view._follow_station_entry()
+			expect(entries[0] == 1, "%s: %d announcements on entering" % [berth, entries[0]])
 		view.free()
 	return true
 
