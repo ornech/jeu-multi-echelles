@@ -9,10 +9,20 @@ const RADIUS := 0.26
 const STRIDE := 0.1
 const BUCKET := 4.0
 const EPSILON := 0.001
+## Colours of the roles of a layout, those of the page of the plans.
+const ROLE_COLOURS := {"circulation": Color("8c99a6"), "authority": Color("e8a35c"),
+		"service": Color("7fc8a9"), "berth": Color("7e9fd6")}
+## A passage module with this many joined connectors is a crossroads.
+const CROSSROADS := 3
+## Least distance between two plan boards of a zone.
+const BOARD_SPACING := 30.0
+## How close one stands to read a plan board.
+const BOARD_REACH := 2.0
 
 ## `{rect: Rect2, role: String}` of each room.
 var rooms: Array = []
-## `{function: String, centre: Vector2, rect: Rect2}` of each module, the first being the centre of the port.
+## `{function: String, role: String, centre: Vector2, rect: Rect2, joined: int, landmark: bool}` of
+## each module, the first being the centre of the port; a plan board names the landmarks.
 var modules: Array = []
 var walls: Array[Rect2] = []
 ## `{kind: String, variant: int, solid: bool, rect: Rect2}` of each piece of furniture.
@@ -30,6 +40,8 @@ var sign_lines := PackedStringArray()
 var ring := Rect2()
 ## The room of the lift in the ring and the one in the hub, empty on the ground.
 var lift: Array[Rect2] = []
+## Where the plan boards stand.
+var boards: Array[Vector2] = []
 var _buckets := {}
 
 
@@ -46,6 +58,8 @@ func _init(port: Dictionary) -> void:
 	_build_walls()
 	if port.has("ring"):
 		_close_ring(port)
+	_mark_landmarks(port)
+	_place_boards(port)
 
 
 func is_free(point: Vector2) -> bool:
@@ -74,6 +88,18 @@ func across_lift(point: Vector2) -> Vector2:
 		if lift[end].has_point(point):
 			return lift[1 - end].get_center()
 	return point
+
+
+## Length of the shortest way in a straight line, round the ring when both are on it.
+func distance(a: Vector2, b: Vector2) -> float:
+	var way := b - a
+	if on_ring(a) and on_ring(b):
+		way.x = wrapf(way.x, -ring.size.x * 0.5, ring.size.x * 0.5)
+	return way.length()
+
+
+func board_near(point: Vector2) -> bool:
+	return boards.any(func(board: Vector2) -> bool: return distance(point, board) <= BOARD_REACH)
 
 
 func _clear(point: Vector2) -> bool:
@@ -124,7 +150,9 @@ func _add_module(placed: Dictionary) -> void:
 		elif "between" in child:
 			doors.append({"rect": local, "between": child.between})
 	root.free()
-	modules.append({"function": str(placed.function), "centre": rect.get_center(), "rect": rect})
+	modules.append({"function": str(placed.function), "role": str(placed.role),
+			"centre": rect.get_center(), "rect": rect, "joined": placed.doors.size(),
+			"landmark": str(placed.role) in ["authority", "service"]})
 	bounds = rect if modules.size() == 1 else bounds.merge(rect)
 	var joined: Array = placed.doors.map(func(at: Array) -> Vector2:
 		return Vector2(float(at[0]), float(at[1])) / 1000.0)
@@ -160,6 +188,38 @@ func _close_ring(port: Dictionary) -> void:
 	var from := float(port.ring[0]) / 1000.0
 	ring = Rect2(from, around.position.y, float(port.ring[1]) / 1000.0 - from, around.size.y)
 	lift = [modules[int(port.lift[0])].rect, modules[hub].rect]
+
+
+## The centre of the port and the two ends of the lift are landmarks too.
+func _mark_landmarks(port: Dictionary) -> void:
+	modules[0].landmark = true
+	for end: Variant in port.get("lift", []):
+		modules[int(end)].landmark = true
+
+
+## The plan boards: at the centre of the port, at the hub of a station, and at the crossroads of
+## the passages, BOARD_SPACING apart at least.
+func _place_boards(port: Dictionary) -> void:
+	var spots: Array[int] = [0]
+	if port.has("lift"):
+		spots.append(int(port.lift[1]))
+	for i in modules.size():
+		if modules[i].role == "circulation" and modules[i].joined >= CROSSROADS:
+			spots.append(i)
+	for i: int in spots:
+		var centre: Vector2 = modules[i].centre
+		if not boards.any(func(board: Vector2) -> bool:
+				return on_ring(board) == on_ring(centre) and distance(board, centre) < BOARD_SPACING):
+			boards.append(_beside(centre))
+
+
+## A free corner near `centre`, which stays clear for who passes.
+func _beside(centre: Vector2) -> Vector2:
+	for offset: Vector2 in [Vector2(1.5, 1.5), Vector2(-1.5, 1.5), Vector2(1.5, -1.5),
+			Vector2(-1.5, -1.5)]:
+		if is_free(centre + offset):
+			return wrapped(centre + offset)
+	return centre
 
 
 ## An exterior door is open when its side of the module carries a joined connector.

@@ -3,6 +3,7 @@ extends Node2D
 ## a layout, walk in its plan. Run with the layout file as argument, after `--`.
 
 const PortPlan := preload("res://visit/port_plan.gd")
+const PlanBoard := preload("res://visit/plan_board.gd")
 const FurnitureDrawing := preload("res://visit/furniture_drawing.gd")
 const Texts := preload("res://scripts/texts.gd")
 
@@ -13,9 +14,6 @@ const HASTE := 4.0
 const ZOOM_STEP := 1.15
 const ZOOM_MIN := 0.15
 const ZOOM_MAX := 4.0
-## Colours of the roles of a layout, those of the page of the plans.
-const ROLE_COLOURS := {"circulation": Color("8c99a6"), "authority": Color("e8a35c"),
-		"service": Color("7fc8a9"), "berth": Color("7e9fd6")}
 
 var _texts := Texts.new()
 var _bases: Array = []
@@ -27,6 +25,7 @@ var _heading := Vector2.UP
 @onready var _list: ItemList = $Screen/Bases
 @onready var _title: Label = $Screen/Title
 @onready var _hint: Label = $Screen/Hint
+@onready var _board: PlanBoard = $Screen/Board
 
 
 func _ready() -> void:
@@ -48,7 +47,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _plan == null:
+	if _plan == null or _board.visible:
 		return
 	var way := Vector2(_axis(KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT),
 			_axis(KEY_W, KEY_UP, KEY_S, KEY_DOWN))
@@ -61,14 +60,27 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
-		_leave()
+		if _board.visible:
+			_board.close()
+		else:
+			_leave()
 	elif _plan != null and event.is_action_pressed("ui_accept"):
-		_move_to(_plan.across_lift(_at))
-	elif event is InputEventMouseButton and event.pressed:
+		_use()
+	elif not _board.visible and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(ZOOM_STEP)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(1.0 / ZOOM_STEP)
+
+
+## Reads the plan board within reach, else takes the lift.
+func _use() -> void:
+	if _board.visible:
+		_board.close()
+	elif _plan.board_near(_at):
+		_board.show_plan(_plan, _at)
+	else:
+		_move_to(_plan.across_lift(_at))
 
 
 func _enter(index: int) -> void:
@@ -84,12 +96,16 @@ func _enter(index: int) -> void:
 func _move_to(at: Vector2) -> void:
 	_at = at
 	_camera.position = at * PPM
-	_hint.text = _texts.text("client.port_visit.lift") if _plan.across_lift(at) != at else ""
+	if _plan.board_near(at):
+		_hint.text = _texts.text("client.port_visit.consult")
+	else:
+		_hint.text = _texts.text("client.port_visit.lift") if _plan.across_lift(at) != at else ""
 	queue_redraw()
 
 
 func _leave() -> void:
 	_plan = null
+	_board.close()
 	_title.text = ""
 	_hint.text = ""
 	_camera.position = Vector2.ZERO
@@ -133,7 +149,7 @@ func _draw_zone(ringed: bool) -> void:
 	for room: Dictionary in _plan.rooms:
 		if _plan.on_ring((room.rect as Rect2).get_center()) != ringed:
 			continue
-		var colour: Color = ROLE_COLOURS.get(room.role, Color.GRAY)
+		var colour: Color = PortPlan.ROLE_COLOURS.get(room.role, Color.GRAY)
 		# The material of the port, tinted by what the room is for.
 		var ground: Color = _plan.style.floor
 		draw_rect(_pixels(room.rect), ground.lerp(colour, 0.22))
@@ -153,6 +169,9 @@ func _draw_zone(ringed: bool) -> void:
 	for item: Dictionary in _plan.furniture:
 		if _plan.on_ring((item.rect as Rect2).get_center()) == ringed:
 			FurnitureDrawing.paint(self, item.kind, _pixels(item.rect), item.variant)
+	for board: Vector2 in _plan.boards:
+		if _plan.on_ring(board) == ringed:
+			_draw_board(board)
 	var font := ThemeDB.fallback_font
 	for module: Dictionary in _plan.modules:
 		if _plan.on_ring(module.centre) != ringed:
@@ -171,6 +190,22 @@ func _draw_wear(room: Rect2) -> void:
 				continue
 			var spot := Vector2(x, y) + Vector2(mark / 100 % 10, mark / 1000) * 0.08 + Vector2(0.14, 0.14)
 			draw_circle(spot * PPM, (0.08 + 0.02 * (mark % 7)) * PPM, Color(0, 0, 0, 0.28))
+
+
+## A plan board: a post bearing a small plan.
+func _draw_board(at: Vector2) -> void:
+	var post := _pixels(Rect2(at - Vector2(0.55, 0.55), Vector2(1.1, 1.1)))
+	draw_rect(post, Color(0.05, 0.06, 0.08))
+	draw_rect(post, _plan.style.accent, false, 3.0)
+	for cell: Rect2 in [Rect2(0.16, 0.16, 0.34, 0.46), Rect2(0.58, 0.16, 0.34, 0.2),
+			Rect2(0.58, 0.44, 0.34, 0.18)]:
+		draw_rect(Rect2(post.position + cell.position * post.size, cell.size * post.size),
+				Color(_plan.style.accent, 0.7))
+	var word := _texts.text("client.port_visit.plan_sign")
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	draw_string(font, post.position + Vector2((post.size.x - width) * 0.5, post.size.y - 3.0), word,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
 
 ## The name of the port and who holds it, above the centre of the port.

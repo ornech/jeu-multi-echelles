@@ -1,6 +1,6 @@
 # Visite d'un port : parcourir à pied le plan d'un établissement
 
-- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide ») ; identité des lieux ajoutée le même jour après le choix « identité des lieux » de JF (texte non relu)
+- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide ») ; identité des lieux ajoutée le même jour après le choix « identité des lieux » de JF (texte non relu) ; bornes de plan demandées par JF le 2026-12-14 (texte non relu)
 - Date : 2026-12-14
 - Porte visée : aucune (autorisée par anticipation : `docs/decisions/2026-12-14-derogation-visite-d-un-port.md`)
 
@@ -23,6 +23,7 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 - Chaque port a son identité : un matériau (couleurs des murs et du sol), une couleur d'accent (portes, liseré des salles, enseigne) et une usure (taches au sol). L'outil les tire de `data/lieux/styles.json` avec la racine de hasard et les écrit dans le plan ; deux ports n'ont jamais à la fois le même matériau et le même accent. Une enseigne au centre du port donne son nom et l'organisation qui le contrôle. Ces valeurs sont des DÉCISIONS DE CONCEPTION provisoires, pour l'affichage seul.
 - On part du centre du port. Déplacement : flèches ou ZQSD ; Maj pour aller quatre fois plus vite ; molette pour le zoom ; Échap pour revenir à la liste.
 - Station ou relais : l'anneau boucle, un bord ramène à l'autre ; dans la pièce de l'ascenseur ou dans le moyeu, Entrée ou Espace mène à l'autre bout. Seule la zone où l'on est, anneau ou moyeu, est dessinée.
+- Des bornes « vous êtes ici » sont placées au centre du port, au moyeu d'une station et aux carrefours des circulations (au moins trois raccords joints), à 30 m au moins les unes des autres. Près d'une borne, Entrée ou Espace ouvre le plan de tout le port : salles colorées par rôle, lieux d'autorité et services numérotés avec leur légende, quais, position du marcheur. On ne marche pas pendant la lecture ; Entrée ou Échap referme. Le marcheur passe à travers une borne.
 - Vitesse de marche, rayon du marcheur et épaisseur des murs sont des réglages d'affichage, pas des valeurs du monde.
 
 ## 4. Critères d'acceptation
@@ -39,6 +40,8 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 | `VP-T08` | Chaque boutique, service et autorité est meublé ; un meuble plein arrête le marcheur. | `client/tests/port_visit_test.gd` |
 | `VP-T09` | Le plan écrit donne à chaque port une identité tirée des données, la même à racine égale ; aucune paire matériau et accent n'est partagée. | `crates/places/tests/ports.rs` |
 | `VP-T10` | La visite prend les couleurs du plan et son enseigne nomme le port et qui le contrôle. | `client/tests/port_visit_test.gd` |
+| `VP-T11` | Chaque établissement a une borne à son centre, chaque station une au moyeu ; toutes sont libres et atteintes. | `client/tests/port_visit_test.gd` |
+| `VP-T12` | Près d'une borne, Entrée ouvre le plan avec la position du marcheur ; on ne marche pas tant qu'il est ouvert ; Échap le referme sans quitter le port. Loin d'une borne, pas de plan. | `client/tests/port_visit_test.gd` |
 
 ## 5. Lancer
 

@@ -106,6 +106,7 @@ func _drive_the_scene(bases: Array) -> void:
 	_check(camera.position.x < before.x and camera.position.y == before.y, "a key walks")
 	await _press(KEY_ESCAPE, 2)
 	_check(list.visible, "Escape goes back to the list")
+	await _read_a_board(visit, bases)
 	for index in bases.size():
 		if not bases[index].has("ring"):
 			continue
@@ -120,6 +121,34 @@ func _drive_the_scene(bases: Array) -> void:
 		_check(camera.position == plan.lift[0].get_center() * visit.PPM, "the lift leads back")
 		return
 	_check(false, "a layout with a station")
+
+
+## `VP-T12`: by a board, Enter shows the plan with the walker on it, who no longer moves; Escape
+## closes the plan only. Away from a board, Enter shows nothing.
+func _read_a_board(visit: Node, bases: Array) -> void:
+	var list: ItemList = visit.get_node("Screen/Bases")
+	var camera: Camera2D = visit.get_node("Camera")
+	var board: Control = visit.get_node("Screen/Board")
+	# Without a screen the window is tiny: give it the size of the game.
+	root.size = Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"),
+			ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var plan := PortPlan.new(bases[0])
+	list.select(0)
+	await _press(KEY_ENTER, 2)
+	await _press(KEY_ENTER, 2)
+	_check(not board.visible, "no plan away from a board")
+	visit._move_to(plan.boards[0])
+	await _press(KEY_ENTER, 2)
+	_check(board.visible, "Enter by a board opens the plan")
+	var here: Vector2 = board.spot_of(plan.boards[0])
+	_check(board.get_rect().has_point(here), "the walker is on the plan")
+	_check(here != board.spot_of(plan.boards[-1]), "two places are two spots on the plan")
+	var before := camera.position
+	await _press(KEY_A, 10)
+	_check(camera.position == before, "one does not walk while reading")
+	await _press(KEY_ESCAPE, 2)
+	_check(not board.visible and not list.visible, "Escape closes the plan, not the port")
+	await _press(KEY_ESCAPE, 2)
 
 
 func _press(code: Key, frames: int) -> void:
@@ -176,6 +205,15 @@ func _walk_everywhere(base: Dictionary) -> void:
 			for y in range(-1, 2):
 				found = found or reached.has(near + Vector2i(x, y))
 		_check(found, "%s: %s is reached" % [base.name, module.function])
+	# `VP-T11`: a board at the centre of the port and one in the hub of a station, all reached.
+	_check(not plan.boards.is_empty()
+			and plan.distance(plan.boards[0], plan.modules[0].centre) <= 2.5,
+			"%s: a board at the centre" % base.name)
+	_check(plan.lift.is_empty() or plan.boards.any(func(board: Vector2) -> bool:
+			return plan.lift[1].has_point(board)), "%s: a board in the hub" % base.name)
+	for board: Vector2 in plan.boards:
+		_check(plan.is_free(board) and reached.has(Vector2i(board.floor())),
+				"%s: the board at %s is reached" % [base.name, board])
 
 
 func _check(condition: bool, what: String) -> void:

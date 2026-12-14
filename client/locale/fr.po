@@ -2394,3 +2394,27 @@ msgstr "R : fermer la rampe"
 
 msgid "client.port_visit.lift"
 msgstr "Entrée : prendre l'ascenseur"
+
+msgid "client.port_visit.consult"
+msgstr "Entrée : consulter le plan"
+
+msgid "client.port_visit.plan_sign"
+msgstr "PLAN"
+
+msgid "client.port_visit.plan_title"
+msgstr "{port} — plan"
+
+msgid "client.port_visit.here"
+msgstr "Vous êtes ici"
+
+msgid "client.port_visit.ring"
+msgstr "Anneau"
+
+msgid "client.port_visit.hub"
+msgstr "Moyeu"
+
+msgid "client.port_visit.berths"
+msgstr "Quais"
+
+msgid "client.port_visit.close"
+msgstr "Entrée ou Échap : refermer"
