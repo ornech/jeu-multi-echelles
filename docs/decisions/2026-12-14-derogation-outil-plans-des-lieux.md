@@ -1,7 +1,7 @@
 # Décision : dérogation de phase pour l'outil des plans des lieux
 
 - **Date** : 2026-12-14
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-14)
 - **Origine** : demande de JF du 2026-12-14 (« comment faire de manière intelligente les plans des stations et bases où l'on peut se poser ? ») et réponses aux questions fermées du même jour ; rédaction de Claude
 - **Gel** : dérogation accordée par JF le 2026-12-14, consignée dans `docs/feuille-de-route.md`
 - **Raison** : juger sur pièces la forme des ports avant de spécifier la génération des lieux de la phase 3
