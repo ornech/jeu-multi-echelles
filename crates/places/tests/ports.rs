@@ -37,14 +37,29 @@ fn recipe(file: &Value, modules: &[Module]) -> Recipe {
     Recipe::parse(&file.to_string(), modules).unwrap()
 }
 
+/// A base of the first kind the recipe gives police to, under a state.
 fn base(id: &str, docks: i64, population: i64) -> Settlement {
+    let file = recipe_file();
+    let kind = file["par_genre"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap();
     Settlement {
         id: id.to_string(),
         name: id.to_string(),
+        kind: kind.clone(),
         population,
         docks: Some(docks),
         on_ground: true,
+        authority: Some("power".to_string()),
+        under_state: true,
     }
+}
+
+fn entries(value: &Value) -> &Vec<Value> {
+    value.as_array().unwrap()
 }
 
 fn count(port: &Port, function: &Value) -> usize {
@@ -118,7 +133,9 @@ fn another_establishment_does_not_change_a_plan() {
 fn every_base_has_one_pad_per_dock_and_no_overlap() {
     let (bases, modules, file) = (bases(), modules(), recipe_file());
     let recipe = recipe(&file, &modules);
-    let pad = file["poste"].as_array().unwrap().last().unwrap();
+    let pad = entries(&file["poste"]).last().unwrap();
+    let ways = [&file["centre"], &file["allee"]];
+    let gallery = &file["galerie"];
     assert!(!bases.is_empty());
     for root in 0..100 {
         for base in &bases {
@@ -138,6 +155,22 @@ fn every_base_has_one_pad_per_dock_and_no_overlap() {
                 }
             }
             assert!(reached.into_iter().all(|r| r), "root {root}, {}", base.id);
+            // LX-T08: every place opens on the centre or on a concourse.
+            for module in &port.modules {
+                let function = json!(module.function);
+                if ways.contains(&&function)
+                    || function == *gallery
+                    || entries(&file["poste"]).contains(&function)
+                {
+                    continue;
+                }
+                let way = module
+                    .joints
+                    .iter()
+                    .filter_map(|(_, peer)| *peer)
+                    .any(|peer| ways.contains(&&json!(port.modules[peer].function)));
+                assert!(way, "root {root}, {}: {}", base.id, module.function);
+            }
         }
     }
 }
@@ -165,14 +198,82 @@ fn a_large_base_gets_what_the_recipe_says() {
 #[test]
 fn an_impossible_recipe_is_refused_with_the_base() {
     let (modules, mut file) = (modules(), recipe_file());
-    let one = file["par_port"][0].clone();
-    file["par_port"] = json!(vec![one; 20]);
+    // A gallery with a single door cannot carry anything further.
+    file["galerie"] = file["socle"][0].clone();
     let recipe = recipe(&file, &modules);
     let refused = page(&[base("cramped", 6, 100)], &recipe, &modules, 1).unwrap_err();
     assert_eq!(
         (refused.reason, refused.detail.as_str()),
         ("places.no_port", "cramped")
     );
+}
+
+/// LX-T09: police by kind under a state only, one counter where an organisation is in control.
+#[test]
+fn police_and_counter_follow_the_control_of_the_base() {
+    let (modules, file) = (modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let by_kind = file["par_genre"].as_object().unwrap();
+    for (kind, police) in by_kind {
+        let mut held = base("held", 6, 2_000);
+        held.kind = kind.clone();
+        let port = assemble(&held, &recipe, &modules, 2).unwrap();
+        for function in entries(police) {
+            assert_eq!(count(&port, function), 1, "{kind}");
+        }
+        assert_eq!(count(&port, &file["guichet"]), 1);
+
+        let mut council = held.clone();
+        council.under_state = false;
+        let port = assemble(&council, &recipe, &modules, 2).unwrap();
+        for function in entries(police) {
+            assert_eq!(count(&port, function), 0, "{kind}");
+        }
+        assert_eq!(count(&port, &file["guichet"]), 1);
+
+        let mut free = council.clone();
+        free.authority = None;
+        let port = assemble(&free, &recipe, &modules, 2).unwrap();
+        assert_eq!(count(&port, &file["guichet"]), 0);
+    }
+}
+
+/// LX-T10: the core everywhere, a drawn share of the pool that grows with the population.
+#[test]
+fn a_larger_base_draws_more_places() {
+    let (modules, file) = (modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let pool = entries(&file["tirage"]["fonctions"]);
+    let least = file["tirage"]["au_moins"].as_i64().unwrap();
+    let slice = file["tirage"]["un_de_plus_par"].as_i64().unwrap();
+    let mut drawn_before = 0;
+    for population in [1_000, 9_000] {
+        let port = assemble(&base("any", 6, population), &recipe, &modules, 5).unwrap();
+        for function in entries(&file["socle"]) {
+            assert_eq!(count(&port, function), 1);
+        }
+        let drawn: Vec<usize> = pool.iter().map(|f| count(&port, f)).collect();
+        assert!(drawn.iter().all(|n| *n <= 1));
+        let total = drawn.iter().sum::<usize>() as i64;
+        let expected = (least + (population + slice - 1) / slice).min(pool.len() as i64);
+        assert_eq!(total, expected, "{population}");
+        assert!(total > drawn_before);
+        drawn_before = total;
+    }
+}
+
+/// The page names who holds the counter; every ground base of the world has one and its police.
+#[test]
+fn every_ground_base_has_an_authority_and_police() {
+    let (bases, modules, file) = (bases(), modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let drawn = page(&bases, &recipe, &modules, 1).unwrap();
+    for base in &bases {
+        let authority = base.authority.as_ref().unwrap();
+        assert!(drawn.contains(authority.as_str()), "{authority}");
+        assert!(base.under_state, "{}", base.id);
+        assert!(file["par_genre"].get(&base.kind).is_some(), "{}", base.kind);
+    }
 }
 
 /// A function of the recipe without module is named at load.

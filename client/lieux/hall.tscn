@@ -11,55 +11,103 @@ module_function = "hall"
 [node name="room" type="Control" parent="."]
 offset_left = 0.0
 offset_top = 0.0
-offset_right = 1920.0
-offset_bottom = 1536.0
+offset_right = 3072.0
+offset_bottom = 2688.0
 script = ExtResource("2")
 genre = "station_room"
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0
-offset_top = 672.0
+offset_top = 288.0
 offset_right = 96.0
-offset_bottom = 864.0
+offset_bottom = 480.0
 script = ExtResource("3")
 exterior = "door_1"
 
 [node name="door_2" type="Control" parent="."]
-offset_left = 1824.0
-offset_top = 672.0
-offset_right = 1920.0
-offset_bottom = 864.0
+offset_left = 0.0
+offset_top = 1248.0
+offset_right = 96.0
+offset_bottom = 1440.0
 script = ExtResource("3")
 exterior = "door_2"
 
 [node name="door_3" type="Control" parent="."]
-offset_left = 288.0
-offset_top = 0.0
-offset_right = 480.0
-offset_bottom = 96.0
+offset_left = 0.0
+offset_top = 2208.0
+offset_right = 96.0
+offset_bottom = 2400.0
 script = ExtResource("3")
 exterior = "door_3"
 
 [node name="door_4" type="Control" parent="."]
+offset_left = 2976.0
+offset_top = 288.0
+offset_right = 3072.0
+offset_bottom = 480.0
+script = ExtResource("3")
+exterior = "door_4"
+
+[node name="door_5" type="Control" parent="."]
+offset_left = 2976.0
+offset_top = 1248.0
+offset_right = 3072.0
+offset_bottom = 1440.0
+script = ExtResource("3")
+exterior = "door_5"
+
+[node name="door_6" type="Control" parent="."]
+offset_left = 2976.0
+offset_top = 2208.0
+offset_right = 3072.0
+offset_bottom = 2400.0
+script = ExtResource("3")
+exterior = "door_6"
+
+[node name="door_7" type="Control" parent="."]
+offset_left = 288.0
+offset_top = 0.0
+offset_right = 480.0
+offset_bottom = 96.0
+script = ExtResource("3")
+exterior = "door_7"
+
+[node name="door_8" type="Control" parent="."]
 offset_left = 1440.0
 offset_top = 0.0
 offset_right = 1632.0
 offset_bottom = 96.0
 script = ExtResource("3")
-exterior = "door_4"
+exterior = "door_8"
 
-[node name="door_5" type="Control" parent="."]
+[node name="door_9" type="Control" parent="."]
+offset_left = 2592.0
+offset_top = 0.0
+offset_right = 2784.0
+offset_bottom = 96.0
+script = ExtResource("3")
+exterior = "door_9"
+
+[node name="door_10" type="Control" parent="."]
 offset_left = 288.0
-offset_top = 1440.0
+offset_top = 2592.0
 offset_right = 480.0
-offset_bottom = 1536.0
+offset_bottom = 2688.0
 script = ExtResource("3")
-exterior = "door_5"
+exterior = "door_10"
 
-[node name="door_6" type="Control" parent="."]
+[node name="door_11" type="Control" parent="."]
 offset_left = 1440.0
-offset_top = 1440.0
+offset_top = 2592.0
 offset_right = 1632.0
-offset_bottom = 1536.0
+offset_bottom = 2688.0
 script = ExtResource("3")
-exterior = "door_6"
+exterior = "door_11"
+
+[node name="door_12" type="Control" parent="."]
+offset_left = 2592.0
+offset_top = 2592.0
+offset_right = 2784.0
+offset_bottom = 2688.0
+script = ExtResource("3")
+exterior = "door_12"

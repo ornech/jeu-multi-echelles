@@ -1,0 +1,14 @@
+{
+  "controle": "deeee4cb5a998ac7",
+  "fonction": "électronique",
+  "genere_depuis": "electronique.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

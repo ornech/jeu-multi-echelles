@@ -567,6 +567,8 @@ struct Places {
 struct Establishment {
     id: String,
     name: String,
+    /// `genre`: capital, secondary base, station...
+    kind: String,
     zone: String,
     body: String,
     state: Option<String>,
@@ -814,6 +816,7 @@ fn read_places(src: &Sources) -> Result<Places, LoadError> {
             Ok(Establishment {
                 id: text(t, "id")?.to_string(),
                 name: text(t, "nom")?.to_string(),
+                kind: text(t, "genre")?.to_string(),
                 zone: text(t, "zone")?.to_string(),
                 body: text(t, "astre")?.to_string(),
                 state: t.get("etat").and_then(Value::as_str).map(str::to_string),

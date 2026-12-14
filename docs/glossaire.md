@@ -300,6 +300,10 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | aire de pose | `LandingPad` |
 | manchon d'accès | `AccessSleeve` |
 | repère | `Landmark` |
+| allée marchande (galerie de commerces partant du hall) | `Concourse` |
+| guichet (accès aux services de l'organisation qui contrôle le lieu) | `ControlCounter` |
+| socle (commerces et services présents dans toute base) | `CoreServices` |
+| tirage de boutiques (commerces propres à une base) | `DrawnServices` |
 | signature d'établissement | `SettlementStyle` |
 | trace | `Trace` |
 | étendue des sorties d'un générateur | `ExpressiveRange` |

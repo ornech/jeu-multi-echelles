@@ -1,0 +1,14 @@
+{
+  "controle": "19850afae9d9e0bb",
+  "fonction": "clinique",
+  "genere_depuis": "clinique.tscn",
+  "hauteur_mm": 8000,
+  "largeur_mm": 8000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}

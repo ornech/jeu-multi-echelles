@@ -4,9 +4,25 @@
   "remplace_par": "la génération des lieux de la phase 3",
   "centre": "hall",
   "galerie": "galerie",
+  "allee": "allée marchande",
   "poste": ["sas", "manchon d'accès", "aire de pose"],
   "postes_par_aile": 6,
   "par_port": ["capitainerie"],
+  "guichet": "guichet",
+  "par_genre": {
+    "capitale": ["commissariat", "tribunal"],
+    "secondaire": ["poste de police"]
+  },
+  "socle": ["marché", "cantine", "clinique", "dortoir", "fournitures de bord"],
+  "tirage": {
+    "fonctions": [
+      "banque", "casino", "armurerie", "combinaisons", "électronique", "atelier de robots",
+      "prêteur sur gages", "barbier", "tatoueur", "bains", "chapelle", "salle de sport",
+      "bureau des nouvelles", "étal hydroponique"
+    ],
+    "au_moins": 3,
+    "un_de_plus_par": 4000
+  },
   "par_aile": ["comptoir", "atelier"],
   "par_habitants": [{ "fonction": "bar", "tranche": 10000 }],
   "essais_au_plus": 32

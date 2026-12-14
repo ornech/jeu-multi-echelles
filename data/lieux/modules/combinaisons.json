@@ -1,0 +1,14 @@
+{
+  "controle": "0a4f809ccccb9120",
+  "fonction": "combinaisons",
+  "genere_depuis": "combinaisons.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 7000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

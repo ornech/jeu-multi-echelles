@@ -11,8 +11,9 @@
   p { margin: 4px 0; color: #9aa7b2; }
   #legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 20px; }
   #legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: var(--c); }
-  section { margin-bottom: 20px; padding: 16px; background: #1b2127; border: 1px solid #2c353e; border-radius: 8px; }
-  svg { display: block; margin-top: 8px; }
+  section { margin-bottom: 20px; padding: 16px; background: #1b2127; border: 1px solid #2c353e; border-radius: 8px; overflow-x: auto; }
+  svg { display: block; margin-top: 8px; max-width: 100%; height: auto; cursor: zoom-in; }
+  svg.large { max-width: none; cursor: zoom-out; }
   text { fill: #0c0f12; font-size: 10px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 </style>
 </head>
@@ -24,8 +25,14 @@
 <script>
 const DATA = /*DATA*/null;
 const SKELETONS = { comb: "peigne", double_comb: "double peigne", star: "étoile" };
-const SCALE = 0.008; // pixels per millimetre: 8 px per metre
-const colour = (name) => `hsl(${Math.round(DATA.functions.indexOf(name) * 360 / DATA.functions.length)} 55% 65%)`;
+const SCALE = 0.01; // pixels per millimetre: 10 px per metre
+const ROLES = {
+  circulation: ["hall et galeries", "#8c99a6"],
+  authority: ["autorités", "#e8a35c"],
+  service: ["commerces et services", "#7fc8a9"],
+  berth: ["postes d'aire", "#7e9fd6"],
+};
+const colour = (name) => ROLES[DATA.roles[name]][1];
 const add = (parent, tag, text) => {
   const node = parent.appendChild(document.createElement(tag));
   if (text !== undefined) node.textContent = text;
@@ -38,28 +45,50 @@ const svg = (parent, tag, attributes) => {
 };
 
 const head = document.getElementById("head");
-add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.bases.length} bases.`);
+add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.bases.length} bases. Cliquer sur un plan pour l'agrandir.`);
 for (const names of DATA.identical) add(head, "p", `Forme identique : ${names.join(", ")}.`);
 if (DATA.without_dock.length) add(head, "p", `Sans quai, non dessinées : ${DATA.without_dock.join(", ")}.`);
-for (const name of DATA.functions) add(document.getElementById("legend"), "span", name).style.setProperty("--c", colour(name));
+for (const [name, shade] of Object.values(ROLES)) add(document.getElementById("legend"), "span", name).style.setProperty("--c", shade);
+
+// The words of a name on as few lines as the width allows.
+const CHARACTER = 5.2; // pixels, on average
+const lines = (name, width) => {
+  const most = Math.floor((width - 4) / CHARACTER);
+  const out = [];
+  for (const word of name.split(" ")) {
+    if (out.length && out[out.length - 1].length + word.length < most) out[out.length - 1] += ` ${word}`;
+    else out.push(word);
+  }
+  return out;
+};
 
 for (const base of DATA.bases) {
   const section = add(document.getElementById("bases"), "section");
   add(section, "h2", base.name);
   add(section, "p", `${base.docks} quais, ${base.population.toLocaleString("fr-FR")} habitants, ${SKELETONS[base.skeleton]}.`);
+  if (base.authority) add(section, "p", `Guichet tenu par : ${base.authority}.`);
   const rects = base.modules.map((m) => m.rect);
   const left = Math.min(...rects.map((r) => r[0])), top = Math.min(...rects.map((r) => r[1]));
   const width = Math.max(...rects.map((r) => r[0] + r[2])) - left, height = Math.max(...rects.map((r) => r[1] + r[3])) - top;
   const size = [width * SCALE + 2, height * SCALE + 2];
-  const drawing = svg(section, "svg", { width: size[0], viewBox: `0 0 ${size[0]} ${size[1]}`, style: "max-width:100%;height:auto" });
+  const drawing = svg(section, "svg", { width: size[0], viewBox: `0 0 ${size[0]} ${size[1]}`, height: size[1] });
+  drawing.addEventListener("click", () => drawing.classList.toggle("large"));
   for (const module of base.modules) {
     const [x, y, w, h] = module.rect;
     const at = { x: (x - left) * SCALE + 1, y: (y - top) * SCALE + 1 };
     const box = svg(drawing, "rect", { ...at, width: w * SCALE, height: h * SCALE, fill: colour(module.function), stroke: "#14181c" });
     svg(box, "title", {}).textContent = module.function;
-    if (Math.min(w, h) * SCALE >= 24 && w * SCALE >= module.function.length * 5) {
-      svg(drawing, "text", { x: at.x + w * SCALE / 2, y: at.y + h * SCALE / 2 }).textContent = module.function;
-    }
+    const name = lines(module.function, w * SCALE);
+    name.forEach((line, i) => {
+      const y = at.y + h * SCALE / 2 + (i - (name.length - 1) / 2) * 11;
+      const label = svg(drawing, "text", { x: at.x + w * SCALE / 2, y });
+      label.textContent = line;
+      // A word wider than its room is squeezed into it.
+      if (line.length * CHARACTER > w * SCALE - 4) {
+        label.setAttribute("textLength", w * SCALE - 4);
+        label.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    });
   }
   for (const module of base.modules) {
     for (const [x, y] of module.doors) {

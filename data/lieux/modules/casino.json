@@ -1,0 +1,14 @@
+{
+  "controle": "076ef0f7cfa13093",
+  "fonction": "casino",
+  "genere_depuis": "casino.tscn",
+  "hauteur_mm": 8000,
+  "largeur_mm": 9000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}

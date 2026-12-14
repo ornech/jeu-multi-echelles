@@ -45,17 +45,20 @@ pub fn page(
         drawn.push(json!({
             "name": base.name,
             "docks": base.docks,
+            "authority": base.authority,
             "population": base.population,
             "skeleton": port.skeleton.key(),
             "modules": placed,
         }));
     }
-    let functions: std::collections::BTreeSet<&str> =
-        modules.iter().map(|m| m.function.as_str()).collect();
+    let roles: BTreeMap<&str, &str> = modules
+        .iter()
+        .map(|m| (m.function.as_str(), recipe.role(&m.function)))
+        .collect();
     let identical: Vec<&Vec<&str>> = shapes.values().filter(|names| names.len() > 1).collect();
     let data = json!({
         "root": root,
-        "functions": functions,
+        "roles": roles,
         "shapes": shapes.len(),
         "identical": identical,
         "without_dock": without_dock,

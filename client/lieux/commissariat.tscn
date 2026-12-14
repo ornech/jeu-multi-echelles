@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://lieux/module.gd" id="1"]
+[ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
+[ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+
+[node name="Module" type="Node2D"]
+script = ExtResource("1")
+module_function = "commissariat"
+
+[node name="room" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 480.0
+offset_bottom = 864.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="cell_1" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 0.0
+offset_right = 864.0
+offset_bottom = 288.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="inner_cell_1" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 96.0
+offset_right = 576.0
+offset_bottom = 192.0
+script = ExtResource("3")
+between = PackedStringArray("room", "cell_1")
+
+[node name="cell_2" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 288.0
+offset_right = 864.0
+offset_bottom = 576.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="inner_cell_2" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 384.0
+offset_right = 576.0
+offset_bottom = 480.0
+script = ExtResource("3")
+between = PackedStringArray("room", "cell_2")
+
+[node name="cell_3" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 576.0
+offset_right = 864.0
+offset_bottom = 864.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="inner_cell_3" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 672.0
+offset_right = 576.0
+offset_bottom = 768.0
+script = ExtResource("3")
+between = PackedStringArray("room", "cell_3")
+
+[node name="door_1" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 288.0
+offset_right = 96.0
+offset_bottom = 480.0
+script = ExtResource("3")
+exterior = "door_1"

@@ -1,9 +1,9 @@
 {
-  "controle": "30329b7a75d9f58e",
+  "controle": "564e73bbcdbf3751",
   "fonction": "hall",
   "genere_depuis": "hall.tscn",
-  "hauteur_mm": 16000,
-  "largeur_mm": 20000,
+  "hauteur_mm": 28000,
+  "largeur_mm": 32000,
   "raccords": [
     {
       "cote": "nord",
@@ -16,24 +16,54 @@
       "y_mm": 0
     },
     {
+      "cote": "nord",
+      "x_mm": 28000,
+      "y_mm": 0
+    },
+    {
       "cote": "est",
-      "x_mm": 20000,
-      "y_mm": 8000
+      "x_mm": 32000,
+      "y_mm": 4000
+    },
+    {
+      "cote": "est",
+      "x_mm": 32000,
+      "y_mm": 14000
+    },
+    {
+      "cote": "est",
+      "x_mm": 32000,
+      "y_mm": 24000
     },
     {
       "cote": "sud",
       "x_mm": 4000,
-      "y_mm": 16000
+      "y_mm": 28000
     },
     {
       "cote": "sud",
       "x_mm": 16000,
-      "y_mm": 16000
+      "y_mm": 28000
+    },
+    {
+      "cote": "sud",
+      "x_mm": 28000,
+      "y_mm": 28000
     },
     {
       "cote": "ouest",
       "x_mm": 0,
-      "y_mm": 8000
+      "y_mm": 4000
+    },
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 14000
+    },
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 24000
     }
   ]
 }

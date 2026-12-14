@@ -1,5 +1,6 @@
-//! The assembly of one port (sections 3.3 and 4): a centre, galleries leaving it, docks on their
-//! sides, the other places on the free connectors. Every draw is a counter-based draw keyed by
+//! The assembly of one port (sections 3.3 and 4): a centre, galleries with the docks leaving two
+//! opposite sides of it, short concourses leaving the other two, and every place on the centre or
+//! on a concourse, the nearest to the centre first. Every draw is a counter-based draw keyed by
 //! the base alone, so another base never changes a plan.
 
 use crate::{Connector, Error, Module, Recipe, Rect, Side, fingerprint, refuse};
@@ -139,6 +140,59 @@ impl Builder<'_> {
             .collect()
     }
 
+    /// A gallery not yet started from a free connector.
+    fn arm(&self, tip: Free) -> Arm {
+        Arm {
+            heading: self.joint(tip).0.side,
+            tip,
+            sides: Vec::new(),
+            segments: 0,
+        }
+    }
+
+    /// On each side of the centre, the connectors farthest from its middle.
+    fn outer(&self) -> Vec<Free> {
+        let rect = self.plan[0].rect;
+        let offset = |at: Free| {
+            let (c, _) = self.joint(at);
+            match c.side {
+                Side::North | Side::South => (2 * c.x - 2 * rect.x - rect.w).abs(),
+                Side::East | Side::West => (2 * c.y - 2 * rect.y - rect.h).abs(),
+            }
+        };
+        let free = self.free(0);
+        free.iter()
+            .copied()
+            .filter(|at| {
+                let side = self.joint(*at).0.side;
+                free.iter()
+                    .filter(|other| self.joint(**other).0.side == side)
+                    .all(|other| offset(*other) <= offset(*at))
+            })
+            .collect()
+    }
+
+    /// Puts a place on the centre or on a concourse, as near the centre as it fits.
+    fn place(&mut self, function: &str, lanes: &[Arm]) -> bool {
+        let mut open = self.free(0);
+        for lane in lanes {
+            open.extend(
+                lane.sides
+                    .iter()
+                    .copied()
+                    .filter(|at| self.joint(*at).1.is_none()),
+            );
+        }
+        let rect = self.plan[0].rect;
+        let mut open = self.draws.shuffled(open);
+        open.sort_by_key(|at| {
+            let (c, _) = self.joint(*at);
+            (2 * c.x - 2 * rect.x - rect.w).abs() + (2 * c.y - 2 * rect.y - rect.h).abs()
+        });
+        open.into_iter()
+            .any(|at| self.attach(at, function, false).is_some())
+    }
+
     /// Puts a module of `function` on a free connector without covering another one; `straight`
     /// requires a second connector continuing in the same direction, the module lengthwise.
     fn attach(&mut self, at: Free, function: &str, straight: bool) -> Option<usize> {
@@ -233,11 +287,44 @@ impl Builder<'_> {
     }
 }
 
+/// The places of one port besides its docks.
+struct Wanted<'a> {
+    /// Placed first, as near the centre as they can be.
+    public: Vec<&'a str>,
+    /// Placed in a drawn order.
+    others: Vec<&'a str>,
+}
+
+/// What a base asks of the recipe. The pool is drawn once, so that a new attempt keeps it.
+fn wanted<'a>(base: &Settlement, recipe: &'a Recipe, mut draws: Draws, wings: u64) -> Wanted<'a> {
+    let population = base.population.max(0) as u64;
+    let mut public: Vec<&str> = recipe.per_port.iter().map(String::as_str).collect();
+    if base.authority.is_some() {
+        public.push(&recipe.counter);
+    }
+    if base.under_state
+        && let Some(police) = recipe.per_kind.get(&base.kind)
+    {
+        public.extend(police.iter().map(String::as_str));
+    }
+    let mut others: Vec<&str> = recipe.core.iter().map(String::as_str).collect();
+    let pool = draws.shuffled(recipe.pool.iter().map(String::as_str).collect());
+    others.extend(pool.into_iter().take(recipe.pool_size(population)));
+    for _ in 0..wings {
+        others.extend(recipe.per_wing.iter().map(String::as_str));
+    }
+    for (function, slice) in &recipe.per_inhabitants {
+        let count = population.div_ceil(*slice);
+        others.extend((0..count).map(|_| function.as_str()));
+    }
+    Wanted { public, others }
+}
+
 /// One attempt; `None` when the drawn shape does not fit.
 fn attempt(
-    base: &Settlement,
     recipe: &Recipe,
     modules: &[Module],
+    wanted: &Wanted,
     draws: Draws,
     docks: u64,
 ) -> Option<Port> {
@@ -263,39 +350,72 @@ fn attempt(
         },
         joints: centre.connectors.iter().map(|c| (*c, None)).collect(),
     });
-    for function in &recipe.per_port {
-        let free = builder.free(0);
-        builder
-            .draws
-            .shuffled(free)
-            .into_iter()
-            .find_map(|at| builder.attach(at, function, false))?;
-    }
 
+    // Two opposite sides of the centre are for the docks, the other two for the places.
+    let docking = builder.draws.below(2);
+    let (dock_side, place_side): (Vec<Free>, Vec<Free>) = builder
+        .outer()
+        .into_iter()
+        .partition(|at| builder.joint(*at).0.side as usize % 2 == docking);
     let wings = docks.div_ceil(recipe.berths_per_wing);
-    let free = builder.free(0);
-    let mut starts = builder.draws.shuffled(free);
     let count = match skeleton {
-        Skeleton::Star => starts.len().min(docks as usize),
+        Skeleton::Star => dock_side.len().min(docks as usize),
         Skeleton::Comb | Skeleton::DoubleComb => wings as usize,
     };
-    if count == 0 || count > starts.len() {
+    if count == 0 || count > dock_side.len() {
         return None;
     }
-    starts.truncate(count);
-    let mut arms: Vec<Arm> = starts
-        .into_iter()
-        .map(|tip| Arm {
-            heading: builder.joint(tip).0.side,
-            tip,
-            sides: Vec::new(),
-            segments: 0,
+    let mut starts = builder.draws.shuffled(dock_side);
+    // One start on each side before a second one on the same side.
+    let ranked: Vec<(usize, Free)> = starts
+        .iter()
+        .enumerate()
+        .map(|(i, at)| {
+            let side = builder.joint(*at).0.side;
+            let before = starts[..i].iter();
+            let rank = before.filter(|b| builder.joint(**b).0.side == side).count();
+            (rank, *at)
         })
         .collect();
+    starts = {
+        let mut ranked = ranked;
+        ranked.sort_by_key(|(rank, _)| *rank);
+        ranked.into_iter().map(|(_, at)| at).take(count).collect()
+    };
+    // The first segments reserve the way out before the places take room.
+    let mut arms = Vec::new();
+    for tip in starts {
+        let mut arm = builder.arm(tip);
+        builder.extend(&mut arm, &recipe.gallery)?;
+        arms.push(arm);
+    }
+    let mut lanes = Vec::new();
+    for tip in place_side {
+        let mut lane = builder.arm(tip);
+        builder.extend(&mut lane, &recipe.concourse)?;
+        lanes.push(lane);
+    }
+
+    let others = builder.draws.shuffled(wanted.others.clone());
+    let places: Vec<&str> = wanted.public.iter().copied().chain(others).collect();
+    let longest_lane = places.len() + lanes.len();
+    for function in places {
+        loop {
+            if builder.place(function, &lanes) {
+                break;
+            }
+            let mut growable: Vec<usize> = builder.draws.shuffled((0..lanes.len()).collect());
+            growable.retain(|i| lanes[*i].segments < longest_lane);
+            growable.sort_by_key(|i| lanes[*i].segments);
+            growable
+                .into_iter()
+                .find_map(|i| builder.extend(&mut lanes[i], &recipe.concourse))?;
+        }
+    }
+
     // The side of the docks of a comb, relative to the heading of each arm.
     let quarter = if builder.draws.below(2) == 0 { 1 } else { 3 };
-    let services: usize = recipe.per_wing.len() * wings as usize;
-    let longest = docks as usize + services + 4;
+    let longest = docks as usize + 4;
     for dock in 0..docks as usize {
         let arm = &mut arms[dock % count];
         loop {
@@ -321,42 +441,6 @@ fn attempt(
                 return None;
             }
             builder.extend(arm, &recipe.gallery)?;
-        }
-    }
-
-    let mut others: Vec<&str> = Vec::new();
-    for _ in 0..wings {
-        others.extend(recipe.per_wing.iter().map(String::as_str));
-    }
-    for (function, slice) in &recipe.per_inhabitants {
-        let count = (base.population.max(0) as u64).div_ceil(*slice);
-        others.extend((0..count).map(|_| function.as_str()));
-    }
-    for function in builder.draws.shuffled(others) {
-        loop {
-            let mut open = builder.free(0);
-            for arm in &arms {
-                open.extend(
-                    arm.sides
-                        .iter()
-                        .copied()
-                        .filter(|at| builder.joint(*at).1.is_none()),
-                );
-            }
-            let placed = builder
-                .draws
-                .shuffled(open)
-                .into_iter()
-                .any(|at| builder.attach(at, function, false).is_some());
-            if placed {
-                break;
-            }
-            let growable: Vec<usize> = (0..arms.len())
-                .filter(|i| arms[*i].segments < longest)
-                .collect();
-            let drawn = builder.draws.below(growable.len());
-            let arm = *growable.get(drawn)?;
-            builder.extend(&mut arms[arm], &recipe.gallery)?;
         }
     }
     Some(Port {
@@ -399,19 +483,21 @@ pub fn assemble(
     let (Some(docks), Ok(context)) = (docks, Context::new(ContextKind::Region, 0)) else {
         return refuse("places.no_port", &base.id);
     };
+    // Each attempt has its own range of draws; the range after the last one is for the pool.
+    let draws = |range: u64| Draws {
+        key: DrawKey {
+            seed: root,
+            entity: EntityId(fingerprint(&base.id)),
+            context,
+            local_tick: 0,
+            draw_type: DrawType::PlaceLayout,
+        },
+        next: range << 16,
+    };
+    let wings = docks.div_ceil(recipe.berths_per_wing);
+    let wanted = wanted(base, recipe, draws(recipe.attempts), wings);
     for number in 0..recipe.attempts {
-        let draws = Draws {
-            key: DrawKey {
-                seed: root,
-                entity: EntityId(fingerprint(&base.id)),
-                context,
-                local_tick: 0,
-                draw_type: DrawType::PlaceLayout,
-            },
-            // Each attempt has its own range of draws.
-            next: number << 16,
-        };
-        if let Some(port) = attempt(base, recipe, modules, draws, docks)
+        if let Some(port) = attempt(recipe, modules, &wanted, draws(number), docks)
             && valid(&port, recipe, docks)
         {
             return Ok(port);

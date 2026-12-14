@@ -1,0 +1,14 @@
+{
+  "controle": "e21e0c97423be821",
+  "fonction": "chapelle",
+  "genere_depuis": "chapelle.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 8000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

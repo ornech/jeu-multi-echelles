@@ -1,0 +1,14 @@
+{
+  "controle": "3a60a79823f74723",
+  "fonction": "fournitures de bord",
+  "genere_depuis": "avitaillement.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 8000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

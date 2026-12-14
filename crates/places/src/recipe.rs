@@ -2,16 +2,29 @@
 
 use crate::{Error, Module, refuse};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
     /// The function every wing hangs from.
     pub(crate) centre: String,
     pub(crate) gallery: String,
+    /// The short galleries of places leaving the centre.
+    pub(crate) concourse: String,
     /// The functions of one dock, from the gallery outwards; the last one is the landing pad.
     pub(crate) berth: Vec<String>,
     pub(crate) berths_per_wing: u64,
     pub(crate) per_port: Vec<String>,
+    /// One where an organisation controls the place.
+    pub(crate) counter: String,
+    /// For each kind of establishment under a state.
+    pub(crate) per_kind: BTreeMap<String, Vec<String>>,
+    /// One of each, everywhere.
+    pub(crate) core: Vec<String>,
+    /// Each base draws some of these, more where more people live.
+    pub(crate) pool: Vec<String>,
+    pool_at_least: u64,
+    pool_one_more_per: u64,
     pub(crate) per_wing: Vec<String>,
     /// (function, slice): one for each started slice of inhabitants.
     pub(crate) per_inhabitants: Vec<(String, u64)>,
@@ -34,10 +47,11 @@ impl Recipe {
                 refuse("places.no_module", name)
             }
         };
-        let list = |field: &str| file[field].as_array().ok_or_else(|| invalid(field));
-        let functions = |field: &str| -> Result<Vec<String>, Error> {
-            list(field)?.iter().map(|v| function(v, field)).collect()
+        let list = |value: &Value, field: &str| -> Result<Vec<String>, Error> {
+            let entries = value.as_array().ok_or_else(|| invalid(field))?;
+            entries.iter().map(|v| function(v, field)).collect()
         };
+        let functions = |field: &str| list(&file[field], field);
         let positive = |value: &Value, field: &str| {
             value
                 .as_u64()
@@ -53,9 +67,23 @@ impl Recipe {
             gallery: function(&file["galerie"], "galerie")?,
             berth,
             berths_per_wing: positive(&file["postes_par_aile"], "postes_par_aile")?,
+            concourse: function(&file["allee"], "allee")?,
             per_port: functions("par_port")?,
+            counter: function(&file["guichet"], "guichet")?,
+            per_kind: file["par_genre"]
+                .as_object()
+                .ok_or_else(|| invalid("par_genre"))?
+                .iter()
+                .map(|(kind, entry)| Ok((kind.clone(), list(entry, "par_genre")?)))
+                .collect::<Result<_, Error>>()?,
+            core: functions("socle")?,
+            pool: list(&file["tirage"]["fonctions"], "tirage")?,
+            pool_at_least: positive(&file["tirage"]["au_moins"], "tirage")?,
+            pool_one_more_per: positive(&file["tirage"]["un_de_plus_par"], "tirage")?,
             per_wing: functions("par_aile")?,
-            per_inhabitants: list("par_habitants")?
+            per_inhabitants: file["par_habitants"]
+                .as_array()
+                .ok_or_else(|| invalid("par_habitants"))?
                 .iter()
                 .map(|entry| {
                     Ok((
@@ -66,5 +94,32 @@ impl Recipe {
                 .collect::<Result<_, Error>>()?,
             attempts: positive(&file["essais_au_plus"], "essais_au_plus")?,
         })
+    }
+
+    /// How many places of the pool a base of `population` draws.
+    pub(crate) fn pool_size(&self, population: u64) -> usize {
+        let more = population.div_ceil(self.pool_one_more_per);
+        let size = self.pool_at_least.saturating_add(more);
+        usize::try_from(size).map_or(self.pool.len(), |n| n.min(self.pool.len()))
+    }
+
+    /// What a function is for, as the page colours it.
+    pub(crate) fn role(&self, function: &str) -> &'static str {
+        let is = |name: &String| name == function;
+        if self.berth.iter().any(is) {
+            "berth"
+        } else if [&self.centre, &self.gallery, &self.concourse]
+            .into_iter()
+            .any(is)
+        {
+            "circulation"
+        } else if is(&self.counter)
+            || self.per_port.iter().any(is)
+            || self.per_kind.values().flatten().any(is)
+        {
+            "authority"
+        } else {
+            "service"
+        }
     }
 }

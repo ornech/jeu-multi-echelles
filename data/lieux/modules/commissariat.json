@@ -1,0 +1,14 @@
+{
+  "controle": "369dab374993d479",
+  "fonction": "commissariat",
+  "genere_depuis": "commissariat.tscn",
+  "hauteur_mm": 9000,
+  "largeur_mm": 9000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}
