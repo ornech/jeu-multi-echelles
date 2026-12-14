@@ -25,9 +25,8 @@ cargo test -p places
 
 ## Ce que le générateur couvre, et ne couvre pas
 
-- 46 des 50 établissements de `data/monde-depart/lieux.toml` : 18 bases au sol et 28 établissements en orbite à anneau et moyeu. Les 4 habitats sans quai (Cérès, Vesta, Pallas, Hygie) sont hors périmètre.
+- Les 50 établissements de `data/monde-depart/lieux.toml` (18 bases au sol, 32 en orbite, habitats compris) et 600 mines à un quai, une par équipe minière. Claude a repris le travail le 2026-12-14 (`docs/decisions/2026-12-14-docks-des-habitats-et-des-mines.md`).
 - Le **quartier du port seulement** : ni logements, ni industrie, ni fermes, ni usines.
-- **Aucune mine** : les mines ne sont pas des lieux dans les données. Seules les équipes minières existent, comme organisations (`data/monde-depart/peuplement.toml`).
 - **Rien n'est dans le jeu.** La station où l'on accoste reste l'ancienne station dessinée à la main.
 
 ## Fichiers à analyser

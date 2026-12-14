@@ -58,6 +58,8 @@ sieges = { vaisseaux = 1000 }
 
 [[type]]
 id = "equipe_miniere"
+# Un seul dock par mine : DÉCISION DE CONCEPTION (JF, 2026-12-14).
+docks = 1
 famille = "commerce_industrie"
 nombre = 600
 membres = 25

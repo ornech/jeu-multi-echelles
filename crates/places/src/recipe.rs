@@ -50,6 +50,8 @@ pub struct Recipe {
     /// (function, slice): one for each started slice of inhabitants.
     pub(crate) per_inhabitants: Vec<(String, u64)>,
     pub(crate) attempts: u64,
+    /// The kinds of establishment that have a recipe of their own.
+    own: BTreeMap<String, Recipe>,
 }
 
 impl Recipe {
@@ -60,6 +62,30 @@ impl Recipe {
             detail: field.to_string(),
         };
         let file: Value = serde_json::from_str(text).map_err(|_| invalid("json"))?;
+        let mut recipe = Recipe::read(&file, modules)?;
+        if let Some(own) = file.get("recettes_propres") {
+            let own = own.as_object().ok_or_else(|| invalid("recettes_propres"))?;
+            for (kind, changes) in own {
+                let changes = changes
+                    .as_object()
+                    .ok_or_else(|| invalid("recettes_propres"))?;
+                // The keys of a kind replace those of the port; the others are kept.
+                let mut merged = file.clone();
+                for (key, value) in changes {
+                    merged[key.as_str()] = value.clone();
+                }
+                let read = Recipe::read(&merged, modules)?;
+                recipe.own.insert(kind.clone(), read);
+            }
+        }
+        Ok(recipe)
+    }
+
+    fn read(file: &Value, modules: &[Module]) -> Result<Recipe, Error> {
+        let invalid = |field: &str| Error {
+            reason: "places.recipe_invalid",
+            detail: field.to_string(),
+        };
         let function = |value: &Value, field: &str| {
             let name = value.as_str().ok_or_else(|| invalid(field))?;
             if modules.iter().any(|module| module.function == name) {
@@ -131,7 +157,18 @@ impl Recipe {
                 })
                 .collect::<Result<_, Error>>()?,
             attempts: positive(&file["essais_au_plus"], "essais_au_plus")?,
+            own: BTreeMap::new(),
         })
+    }
+
+    /// The recipe of an establishment of this kind.
+    pub(crate) fn of(&self, kind: &str) -> &Recipe {
+        self.own.get(kind).unwrap_or(self)
+    }
+
+    /// Whether this kind has a recipe of its own.
+    pub(crate) fn has_own(&self, kind: &str) -> bool {
+        self.own.contains_key(kind)
     }
 
     /// How many places of the pool a base of `population` draws.

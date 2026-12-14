@@ -24,10 +24,10 @@ provisoire = "40 % des habitants d'un État au sol hors stations dans ses deux �
 remplace_par = "répartition issue de la préhistoire et de la géographie des établissements"
 
 [[simplification]]
-id = "habitats_sans_dock"
-statut = "CHOIX FICTIF"
-provisoire = "habitats de la ceinture sans dock ; leurs vaisseaux attendent près de la station voisine (`voisin`, la station L1 du même astre)"
-remplace_par = "docks des habitats, selon leur conception"
+id = "docks_des_habitats"
+statut = "DÉCISION DE CONCEPTION"
+provisoire = "6 docks par habitat de la ceinture, comme une base secondaire de population comparable ; `voisin` reste le repli de leurs vaisseaux en attente"
+remplace_par = "docks selon la conception de chaque habitat"
 
 [[simplification]]
 id = "sieges_ports_et_docks_occupes"
@@ -508,6 +508,7 @@ zone = "ceinture"
 astre = "ceres"
 position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
+docks = 6
 voisin = "ceres-l1"
 
 [[etablissement]]
@@ -541,6 +542,7 @@ zone = "ceinture"
 astre = "vesta"
 position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
+docks = 6
 voisin = "vesta-l1"
 
 [[etablissement]]
@@ -574,6 +576,7 @@ zone = "ceinture"
 astre = "pallas"
 position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
+docks = 6
 voisin = "pallas-l1"
 
 [[etablissement]]
@@ -607,4 +610,5 @@ zone = "ceinture"
 astre = "hygiea"
 position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
+docks = 6
 voisin = "hygie-l1"

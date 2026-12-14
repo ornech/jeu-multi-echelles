@@ -8,7 +8,7 @@
 
 Un outil dessine, à partir des données, le plan du quartier du port de chaque établissement qui a des quais. JF juge les formes à l'œil avant qu'un module de lieu soigné soit écrit. L'outil n'écrit rien dans le monde, ne matérialise aucun lieu et ne touche ni au serveur ni au client.
 
-Il couvre les 46 établissements à quais de `data/monde-depart/lieux.toml` : au sol (position de la forme `sol`), 12 bases secondaires à 6 quais et 6 capitales à 12 quais ; en orbite, 2 capitales, 22 stations et 4 relais. Les 4 habitats, sans quai, sont hors périmètre.
+Il couvre les 50 établissements de `data/monde-depart/lieux.toml` : au sol (position de la forme `sol`), 12 bases secondaires à 6 quais et 6 capitales à 12 quais ; en orbite, 2 capitales, 22 stations, 4 relais et les 4 habitats de la ceinture à 6 quais. Il couvre aussi les 600 mines, une par équipe minière de `peuplement.toml`, à un seul quai (`2026-12-14-docks-des-habitats-et-des-mines.md`, proposée). Aucun quartier hors du port.
 
 ## 2. Exigences couvertes
 
@@ -26,6 +26,7 @@ Toutes viennent de `docs/decisions/2026-11-20-generation-des-lieux.md` (accepté
 | Sens | Donnée | Origine ou destination |
 | --- | --- | --- |
 | Entrée | établissements : identifiant, nom, genre, habitants, quais, position, État ou conseil | `data/monde-depart/lieux.toml`, lu par le chargeur existant |
+| Entrée | équipes dont le type déclare des quais (les mines) | `data/monde-depart/peuplement.toml`, lu par le chargeur existant ; leur nom dépend de la racine de hasard |
 | Entrée | noms des États et des conseils | `data/monde-depart/etats.toml`, lu par le chargeur existant |
 | Entrée | scènes des modules de lieu | `client/lieux/<module>.tscn` |
 | Entrée | recette du port | `data/lieux/port.json` |
@@ -63,6 +64,8 @@ Les lieux sans État (stations de la ceinture) n'ont pas de police dessinée ; c
 
 Exemples : une base secondaire de 2 400 habitants a 4 boutiques tirées ; une capitale de 31 950 habitants en a 11 ; un relais de 250 habitants en a 4.
 
+Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, le hall, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord, atelier de robots et bains ; ni capitainerie ni bar. Choix de Claude, provisoire.
+
 ### 3.3 Disposition et squelettes
 
 #### Au sol
@@ -87,7 +90,7 @@ La rampe cargo d'un vaisseau à quai ne doit toucher aucun bâtiment. Chaque pos
 
 ### 3.4 Commande et page
 
-Une commande unique, avec la racine de hasard et le chemin de sortie. La page montre pour chaque établissement à quais son nom, son nombre de quais et d'habitants, l'organisation qui tient le guichet, le squelette tiré et le plan à l'échelle. Chaque module porte le nom de sa fonction ; la couleur dit son rôle (poste d'aire, circulation, autorité, commerces et services). En tête : le nombre de formes distinctes (étendue des sorties du générateur) et la liste des bases de forme identique. Deux plans ont la même forme quand ils ont le même squelette et la même suite de fonctions raccordées.
+Une commande unique, avec la racine de hasard et le chemin de sortie. La page montre pour chaque établissement à quais, puis pour chaque mine, son nom, son nombre de quais et d'habitants, l'organisation qui tient le guichet, le squelette tiré et le plan à l'échelle. Chaque module porte le nom de sa fonction ; la couleur dit son rôle (poste d'aire, circulation, autorité, commerces et services). En tête : le nombre de formes distinctes (étendue des sorties du générateur) et la liste des bases de forme identique, mines non comprises (elles sont trop nombreuses pour se distinguer par la forme). Deux plans ont la même forme quand ils ont le même squelette et la même suite de fonctions raccordées.
 
 ### 3.5 Termes à ajouter au glossaire avant le code
 
@@ -97,7 +100,7 @@ Squelette, recette du port, aile, aire de pose, manchon d'accès, allée marchan
 
 `places layout <racine> <fichier.json>` écrit les mêmes ports en données. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le centre du port. Pour une station ou un relais, le fichier donne en plus les deux bords de l'anneau et les deux pièces de l'ascenseur. Rien ne lit ce fichier dans le client.
 
-Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.json` avec la racine de hasard : un matériau (couleurs des murs et du sol), une couleur d'accent et une usure ; deux ports n'ont jamais à la fois le même matériau et le même accent. DÉCISION DE CONCEPTION, provisoire.
+Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.json` avec la racine de hasard : un matériau (couleurs des murs et du sol), une couleur d'accent et une usure ; deux ports n'ont jamais à la fois le même matériau et le même accent ; les mines tirent librement. DÉCISION DE CONCEPTION, provisoire.
 
 ## 4. Invariants
 
@@ -118,18 +121,19 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | --- | --- | --- | --- |
 | `LX-T01` | `LX-I1` | Deux exécutions sur les mêmes données et la même racine donnent la même page, octet pour octet. | automatique |
 | `LX-T02` | `LX-I2` | Sur des établissements de test, en retirer un laisse les plans des autres identiques. | exemple |
-| `LX-T03` | `LX-I3`, `LX-I4` | Sur les 46 établissements et 100 racines, chaque port passe les validateurs. | propriété |
+| `LX-T03` | `LX-I3`, `LX-I4` | Sur les 50 établissements et 100 racines, chaque port passe les validateurs. | propriété |
 | `LX-T04` | recette | Une base de test à 12 quais et 25 000 habitants a 12 aires, deux ailes, un hall, une capitainerie, trois bars. | exemple |
 | `LX-T05` | validateurs | Une recette impossible à satisfaire échoue avec l'identifiant de la base, après un nombre borné de tirages, sans page partielle. | exemple |
 | `LX-T06` | `LX-I5` | Renommer un module de test (scène et fiche) ne demande aucune retouche du code. | exemple |
 | `LX-T07` | section 3.1 | Une fiche dont la somme de contrôle ne correspond plus à sa scène fait échouer les tests. | automatique |
-| `LX-T08` | `LX-I7` | Sur les 46 établissements et 100 racines, chaque lieu donne sur le hall ou sur une allée. | propriété |
+| `LX-T08` | `LX-I7` | Sur les 50 établissements et 100 racines, chaque lieu donne sur le hall ou sur une allée. | propriété |
 | `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucune police ; sans organisation au contrôle, aucun guichet. | exemple |
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
 | `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |
-| `LX-T11` | `LX-I8` | Sur les 28 établissements en orbite et 100 racines, l'anneau est fermé et les zones ne se touchent que par l'ascenseur. | propriété |
+| `LX-T11` | `LX-I8` | Sur les 32 établissements en orbite et 100 racines, l'anneau est fermé et les zones ne se touchent que par l'ascenseur. | propriété |
 | `LX-T13` | section 3.6 | Le plan en données nomme la scène et les quarts de tour de chaque module. | exemple |
 | `LX-T14` | section 3.6 | Chaque port a une identité tirée des données, la même à racine égale ; aucune paire matériau et accent n'est partagée. | exemple |
+| `LX-T15` | section 3.2, mines | Chaque équipe d'un genre à quais a son plan : un seul quai, le socle de sa recette, pas de capitainerie ; même racine, mêmes mines. | exemple |
 
 Le jugement des formes par JF n'est pas un test : c'est le but de l'outil.
 

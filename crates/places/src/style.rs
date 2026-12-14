@@ -62,14 +62,21 @@ impl Styles {
         })
     }
 
-    /// The style of each of `bases`, in their order.
-    pub fn assign(&self, bases: &[&Settlement], root: u64) -> Result<Vec<Style>, Error> {
+    /// The style of each of `bases`, in their order. No two of the bases for which `unique`
+    /// holds share their material and accent; the others draw freely.
+    pub fn assign(
+        &self,
+        bases: &[&Settlement],
+        root: u64,
+        unique: impl Fn(&Settlement) -> bool,
+    ) -> Result<Vec<Style>, Error> {
         let pairs = self.materials.len() * self.accents.len();
         let Ok(context) = Context::new(ContextKind::Region, 0) else {
             return refuse("places.style_invalid", "context");
         };
-        if bases.len() > pairs {
-            return refuse("places.style_exhausted", bases.len().to_string());
+        let distinct = bases.iter().filter(|base| unique(base)).count();
+        if distinct > pairs {
+            return refuse("places.style_exhausted", distinct.to_string());
         }
         let mut taken = BTreeSet::new();
         let mut styles = Vec::new();
@@ -85,7 +92,7 @@ impl Styles {
                 bounded(&key, index, range as u64).map_or(0, |v| v as usize)
             };
             let mut pair = below(0, pairs);
-            while !taken.insert(pair) {
+            while unique(base) && !taken.insert(pair) {
                 pair = (pair + 1) % pairs;
             }
             let (walls, floor) = self.materials[pair / self.accents.len()].clone();

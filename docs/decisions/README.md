@@ -193,4 +193,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-12-manutention-geste-local-fait-unique.md | Manutention : geste local, un fait par transfert | acceptée |
 | 2026-12-13-plan-de-pont-source-unique-client.md | Plan de pont : la scène du client est la source unique, le noyau ne garde qu'un graphe généré (remplace IJ4 de 2026-11-30-plan-du-vaisseau-a-l-ecran.md) | acceptée |
 | 2026-12-14-derogation-outil-plans-des-lieux.md | Dérogation de phase : l'outil des plans des ports est codé avant la phase 3, sans raccordement au jeu | acceptée |
+| 2026-12-14-docks-des-habitats-et-des-mines.md | 6 docks par habitat de la ceinture (364 au total), un dock par mine, plans limités au quartier du port (modifie lieux-et-classes-du-depart) | proposée |
 | 2026-12-14-derogation-visite-d-un-port.md | Dérogation de phase : la visite à pied d'un port est codée dans le client avant la phase 3, sans personnages ni serveur | acceptée |

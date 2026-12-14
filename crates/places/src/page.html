@@ -45,7 +45,7 @@ const svg = (parent, tag, attributes) => {
 };
 
 const head = document.getElementById("head");
-add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.bases.length} établissements. Cliquer sur un plan pour l'agrandir.`);
+add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.compared} établissements, plus ${DATA.bases.length - DATA.compared} mines. Cliquer sur un plan pour l'agrandir.`);
 for (const names of DATA.identical) add(head, "p", `Forme identique : ${names.join(", ")}.`);
 if (DATA.without_dock.length) add(head, "p", `Sans quai, non dessinées : ${DATA.without_dock.join(", ")}.`);
 for (const [name, shade] of Object.values(ROLES)) add(document.getElementById("legend"), "span", name).style.setProperty("--c", shade);
@@ -65,7 +65,7 @@ const lines = (name, width) => {
 for (const base of DATA.bases) {
   const section = add(document.getElementById("bases"), "section");
   add(section, "h2", base.name);
-  add(section, "p", `${base.docks} quais, ${base.population.toLocaleString("fr-FR")} habitants, ${SKELETONS[base.skeleton]}.`);
+  add(section, "p", `${base.docks} quai${base.docks > 1 ? "s" : ""}, ${base.population.toLocaleString("fr-FR")} habitants, ${SKELETONS[base.skeleton]}.`);
   if (base.ring) add(section, "p", `Station : en haut le moyeu immobile avec les quais ; en bas l'anneau tournant déroulé (${(base.ring[1] - base.ring[0]) / 1000} m), dont les deux bords pointillés se rejoignent.`);
   if (base.authority) add(section, "p", `Guichet tenu par : ${base.authority}.`);
   const rects = base.modules.map((m) => m.rect);

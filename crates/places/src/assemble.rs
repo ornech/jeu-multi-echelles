@@ -709,6 +709,7 @@ pub fn assemble(
     modules: &[Module],
     root: u64,
 ) -> Result<Port, Error> {
+    let recipe = recipe.of(&base.kind);
     let docks = base.docks.and_then(|docks| u64::try_from(docks).ok());
     let (Some(docks), Ok(context)) = (docks, Context::new(ContextKind::Region, 0)) else {
         return refuse("places.no_port", &base.id);

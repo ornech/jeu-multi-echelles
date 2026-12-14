@@ -1,7 +1,11 @@
 //! The establishments of the starting world as the port plans read them
 //! (`specs/noyau/plans-des-lieux.md`, section 3).
 
-use crate::{LoadError, Position, Sources, read_places, read_states};
+use crate::{
+    Levels, LoadError, Position, Sources, number, parse, read_families, read_places,
+    read_settlement, read_states, strings, tables, text,
+};
+use std::collections::BTreeMap;
 
 /// One establishment.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +51,38 @@ pub fn settlements(src: &Sources) -> Result<Vec<Settlement>, LoadError> {
                 population: place.population,
                 docks: place.docks,
             }
+        })
+        .collect())
+}
+
+/// The crews of the settlement file whose kind declares docks: each one stands on a site of its
+/// own, a port with no town around it. Their names are those of the world of `root`.
+pub fn sites(src: &Sources, root: u64) -> Result<Vec<Settlement>, LoadError> {
+    let places = read_places(src)?;
+    let attitudes = parse(&src.attitudes, "attitudes")?;
+    let levels = Levels(strings(&attitudes, "niveaux")?);
+    let (families, _, _) = read_families(src, &levels)?;
+    let mut docks = BTreeMap::new();
+    for kind in tables(&parse(&src.settlement, "peuplement")?, "type")? {
+        if kind.contains_key("docks") {
+            docks.insert(text(kind, "id")?.to_string(), number(kind, "docks")?);
+        }
+    }
+    let crews = read_settlement(src, root, &places, &families)?.orgs;
+    Ok(crews
+        .into_iter()
+        .filter_map(|crew| {
+            let docks = *docks.get(&crew.kind)?;
+            Some(Settlement {
+                id: crew.id,
+                name: crew.name,
+                kind: crew.kind,
+                population: crew.members,
+                docks: Some(docks),
+                on_ground: true,
+                authority: None,
+                under_state: false,
+            })
         })
         .collect())
 }

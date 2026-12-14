@@ -33,5 +33,18 @@
   },
   "par_aile": ["comptoir", "atelier"],
   "par_habitants": [{ "fonction": "bar", "tranche": 10000 }],
+  "recettes_propres": {
+    "equipe_miniere": {
+      "par_port": [],
+      "socle": ["cantine", "dortoir", "combinaisons", "atelier"],
+      "tirage": {
+        "fonctions": ["clinique", "fournitures de bord", "atelier de robots", "bains"],
+        "au_moins": 1,
+        "un_de_plus_par": 4000
+      },
+      "par_aile": [],
+      "par_habitants": []
+    }
+  },
   "essais_au_plus": 32
 }

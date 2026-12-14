@@ -6,7 +6,7 @@ use places::{
 };
 use serde_json::{Value, json};
 use starting_world::Sources;
-use starting_world::settlements::{Settlement, settlements};
+use starting_world::settlements::{Settlement, settlements, sites};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -598,4 +598,43 @@ fn an_unreadable_colour_is_refused() {
     file["accents"] = json!(["red"]);
     let refused = Styles::parse(&file.to_string()).unwrap_err();
     assert_eq!(refused.reason, "places.style_invalid");
+}
+
+/// LX-T15: each crew of a kind that declares docks has its site, drawn with its own recipe.
+#[test]
+fn every_mine_has_one_dock_and_the_rooms_of_its_own_recipe() {
+    let sources = Sources::read(
+        &repository("data/monde-depart"),
+        &repository("data/catalogue"),
+    )
+    .unwrap();
+    let (modules, file) = (modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let mines = sites(&sources, 1).unwrap();
+    assert_eq!(mines, sites(&sources, 1).unwrap());
+    assert!(!mines.is_empty());
+    for mine in &mines {
+        let own = &file["recettes_propres"][&mine.kind];
+        let port = assemble(mine, &recipe, &modules, 1).unwrap();
+        let count = |function: &Value| {
+            port.modules
+                .iter()
+                .filter(|m| json!(m.function) == *function)
+                .count()
+        };
+        assert_eq!(mine.docks, Some(1));
+        assert_eq!(count(&pad(&file, mine)), 1, "{}", mine.name);
+        assert!(all_reached(&port), "{}", mine.name);
+        for function in own["socle"].as_array().unwrap() {
+            assert!(count(function) >= 1, "{}: {function}", mine.name);
+        }
+        // Nothing of the town of a port: no captaincy.
+        for function in file["par_port"].as_array().unwrap() {
+            assert_eq!(count(function), 0, "{}: {function}", mine.name);
+        }
+    }
+    // The mines are not held to a look of their own: there are more of them than looks.
+    let text = layout(&mines, &recipe, &styles(), &modules, 1).unwrap();
+    let data: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(data["bases"].as_array().unwrap().len(), mines.len());
 }

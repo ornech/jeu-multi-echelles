@@ -44,8 +44,9 @@ fn draw(root: &str, target: &Path, as_data: bool) -> Result<(), String> {
     let tool = |e: places::Error| format!("{}: {}", e.reason, e.detail);
     let world = |e: starting_world::LoadError| format!("{}: {}", e.reason, e.detail);
     let sources = starting_world::Sources::read(Path::new(WORLD), Path::new(CATALOGUE));
-    let bases =
-        starting_world::settlements::settlements(&sources.map_err(world)?).map_err(world)?;
+    let sources = sources.map_err(world)?;
+    let mut bases = starting_world::settlements::settlements(&sources).map_err(world)?;
+    bases.extend(starting_world::settlements::sites(&sources, root).map_err(world)?);
     let modules = places::read_sheets(Path::new(SHEETS)).map_err(tool)?;
     let text = std::fs::read_to_string(RECIPE).map_err(|e| format!("{RECIPE}: {e}"))?;
     let recipe = places::Recipe::parse(&text, &modules).map_err(tool)?;

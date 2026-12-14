@@ -27,7 +27,10 @@ pub fn page(
             continue;
         }
         let port = assemble(base, recipe, modules, root)?;
-        shapes.entry(port.shape()).or_default().push(&base.name);
+        // Kinds with a recipe of their own are too many to be told apart by their shape.
+        if !recipe.has_own(&base.kind) {
+            shapes.entry(port.shape()).or_default().push(&base.name);
+        }
         let placed: Vec<Value> = port
             .modules
             .iter()
@@ -65,6 +68,7 @@ pub fn page(
         "root": root,
         "roles": roles,
         "shapes": shapes.len(),
+        "compared": shapes.values().map(Vec::len).sum::<usize>(),
         "identical": identical,
         "without_dock": without_dock,
         "bases": drawn,
@@ -89,7 +93,7 @@ pub fn layout(
     let mut ports = Vec::new();
     let drawable = |base: &&Settlement| base.docks.is_some_and(|docks| docks > 0);
     let drawn: Vec<&Settlement> = bases.iter().filter(drawable).collect();
-    let looks = styles.assign(&drawn, root)?;
+    let looks = styles.assign(&drawn, root, |base| !recipe.has_own(&base.kind))?;
     for (base, look) in drawn.into_iter().zip(looks) {
         let port = assemble(base, recipe, modules, root)?;
         let placed: Vec<Value> = port
