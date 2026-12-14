@@ -259,8 +259,8 @@ fn nothing_stands_in_the_clearance_of_a_dock() {
                 };
                 let (mut own, mut at) = (vec![end], end);
                 while own.len() < berth {
-                    let peers = port.modules[at].joints.iter().filter_map(|j| j.1);
-                    at = peers.filter(|p| !own.contains(p)).next().unwrap();
+                    let mut peers = port.modules[at].joints.iter().filter_map(|j| j.1);
+                    at = peers.find(|p| !own.contains(p)).unwrap();
                     own.push(at);
                 }
                 for (i, other) in port.modules.iter().enumerate() {
