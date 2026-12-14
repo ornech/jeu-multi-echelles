@@ -55,7 +55,7 @@ La recette, elle aussi en données, dit ce qu'un port contient. Toutes les valeu
 | police | selon le genre de la base, si elle dépend d'un État : commissariat (avec cellules) et tribunal dans une capitale, poste de police dans une base secondaire | JF, 2026-12-14 |
 | guichet | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
 | socle : marché, cantine, clinique, dortoir, fournitures de bord | un par base | JF, 2026-12-14 |
-| tirage : banque, casino, armurerie, vêtements et combinaisons, électronique, atelier de robots, prêteur sur gages, barbier, tatoueur, bains, chapelle, salle de sport, bureau des nouvelles, étal hydroponique | sans doublon ; 3, plus un par tranche entamée de 4 000 habitants, dans la limite des 14 | liste : JF, 2026-12-14 ; nombres : proposés par Claude, à confirmer |
+| tirage : banque, casino, armurerie, vêtements et combinaisons, électronique, atelier de robots, prêteur sur gages, barbier, tatoueur, bains, chapelle, salle de sport, bureau des nouvelles, étal hydroponique | sans doublon ; 3, plus un par tranche entamée de 4 000 habitants, dans la limite des 14 | JF, 2026-12-14 |
 
 La police des habitats de la ceinture sans État n'est pas décidée ; aucune base au sol n'est dans ce cas. Les commerces tirés sont propres à la base : un nouvel essai d'assemblage ne les change pas.
 
@@ -114,7 +114,7 @@ Hors périmètre : la signature d'établissement (matériaux, palette, usure, si
 
 ## 7. Questions ouvertes
 
-Les nombres du tirage de boutiques (3, puis un par tranche de 4 000 habitants) sont à confirmer par JF. Réponses de JF le 2026-12-14 : les modules sont des scènes Godot ; la recette va dans `data/lieux/port.json` ; l'outil est codé maintenant, par dérogation ; police dans tout État, selon la taille de la base ; un guichet par base pour l'organisation qui contrôle le lieu ; un socle partout et le reste tiré.
+Aucune en attente. Réponses de JF le 2026-12-14 : les modules sont des scènes Godot ; la recette va dans `data/lieux/port.json` ; l'outil est codé maintenant, par dérogation ; police dans tout État, selon la taille de la base ; un guichet par base pour l'organisation qui contrôle le lieu ; un socle partout et le reste tiré ; 3 boutiques tirées, plus une par tranche entamée de 4 000 habitants.
 
 ## 8. Sources
 
