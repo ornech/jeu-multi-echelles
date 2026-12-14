@@ -76,6 +76,8 @@ var datapad_view: DatapadView
 var _datapad_thread: Thread
 var _datapad_clock := 0.0
 var _datapad_poll := 0.0
+@export_range(0.1, 30.0, 0.1) var follow_retry_seconds := 2.0
+var _follow_retry := Timer.new()
 
 
 func _trace_connection(text: String) -> void:
@@ -84,6 +86,9 @@ func _trace_connection(text: String) -> void:
 
 func _ready() -> void:
 	get_window().title = texts.text("window.title")
+	_follow_retry.one_shot = true
+	_follow_retry.timeout.connect(_retry_follow)
+	add_child(_follow_retry)
 	add_child(follow_feed)
 	follow_feed.image.connect(_radar_image)
 	follow_feed.aboard.connect(_aboard_message)
@@ -778,6 +783,9 @@ func _aboard_message(message: Dictionary) -> void:
 		message.get("tick", "?"), message.get("state", "?"),
 		message.get("me", {}).get("room", "?")])
 	if aboard != null:
+		if aboard.state == "ended":
+			_trace_connection("follow resumed on aboard tick=%s" % message.get("tick", "?"))
+		_follow_retry.stop()
 		aboard.receive(message)
 		if loading != null and not "aboard" in received:
 			_received("aboard", _aboard_details(message))
@@ -864,12 +872,23 @@ func _pilot_details(message: Dictionary) -> Array:
 ## The agent has ended: the aboard view and the pilot view say so; while loading, the gauge
 ## stays, the reason under it.
 func _feed_ended() -> void:
+	_trace_connection("follow ended; retry in %.1f s" % follow_retry_seconds)
 	if aboard != null:
 		aboard.end()
 	if pilot != null:
 		pilot.end()
 	if loading != null:
 		loading_notice.text = texts.text("client.feed_ended")
+	if aboard != null and feed.configured():
+		_follow_retry.start(follow_retry_seconds)
+
+
+func _retry_follow() -> void:
+	if aboard == null or follow_feed.running() or not feed.configured():
+		return
+	_trace_connection("follow retry")
+	if not follow_feed.start(feed.agent, feed.follow_arguments()):
+		_follow_retry.start(follow_retry_seconds)
 
 
 func _load_connection_config() -> void:

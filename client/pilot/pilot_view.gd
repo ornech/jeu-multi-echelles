@@ -176,6 +176,8 @@ func take_sky(message: Dictionary) -> void:
 
 ## A `pilot` message: kept; `unavailable` while the view is open closes it.
 func take_pilot(message: Dictionary, now_ms: int) -> void:
+	if message.get("state") == "on":
+		_resume_feed()
 	sky.take_pilot(message, now_ms)
 	_refresh_throttle()
 	if message.get("state") != "on" and visible:
@@ -183,7 +185,15 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 
 
 func take_systems(message: Dictionary, now_ms: int) -> void:
+	if message.get("state") == "on":
+		_resume_feed()
 	sky.take_systems(message, now_ms)
+
+
+func _resume_feed() -> void:
+	sky.stopped = false
+	for unit in units:
+		unit.screen.ended = false
 
 
 func _refresh_throttle() -> void:

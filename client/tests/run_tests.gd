@@ -38,7 +38,7 @@ const TESTS := [
 	"test_datapad_model", "test_datapad_view", "test_datapad_pages",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
-	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
+	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_polo_engine_rooms", "test_crew_common_room",
@@ -769,6 +769,94 @@ printf '%%s\\n' '%s'
 	var radar: RadarPanel = main.pilot.radar
 	expect(radar.state == "ended", "the radar did not end")
 	expect(radar.status.text == main.texts.text("client.radar.feed_ended"), "the end is not shown")
+	main.free()
+	return true
+
+
+## RC-T01/02/04: a finished follow process reconnects and the same aboard view accepts G and
+## Space again. The second process stays open so the assertions run during a live stream.
+func test_follow_resume_actions() -> bool:
+	var stream := folder.get_current_dir().path_join("resume_stream.jsonl")
+	var file := FileAccess.open(stream, FileAccess.WRITE)
+	for message: Dictionary in [_sky_message(), _aboard_message(),
+			_pilot_message(0, 0), _radar_message(1, [])]:
+		file.store_line(JSON.stringify(message))
+	file.close()
+	var launches := folder.get_current_dir().path_join("resume_launches.txt")
+	var agent := _stub("resume_follow", """#!/bin/sh
+if [ "$1" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+echo x >> '%s'
+cat '%s'
+if [ "$(wc -l < '%s')" -gt 1 ]; then
+  exec sleep 5
+fi
+""" % [launches, stream, launches])
+	var main := Main.new()
+	main.follow_retry_seconds = 0.2
+	main.connection_config_path = folder.get_current_dir().path_join("resume.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "ended")
+	expect(main.loading == null and main.aboard.state == "ended",
+			"the first stream did not stop after the playable view")
+	var view: AboardView = main.aboard
+	var gun := InputEventKey.new()
+	gun.pressed = true
+	gun.physical_keycode = KEY_G
+	view._unhandled_input(gun)
+	expect(not view.pistol_drawn, "G acted while the follow stream was disconnected")
+	await _until(func() -> bool: return view.state == "aboard" \
+			and FileAccess.file_exists(launches) \
+			and FileAccess.get_file_as_string(launches).count("x") >= 2)
+	expect(view.state == "aboard" and main.aboard == view and not view.frozen,
+			"the same view did not recover after the new aboard message")
+	expect(not main.pilot.sky.stopped and main.pilot.radar.state != "ended",
+			"the pilot display stayed stopped after reconnection")
+	view._unhandled_input(gun)
+	expect(view.pistol_drawn, "G is still inactive after reconnection")
+	var space := InputEventKey.new()
+	space.pressed = true
+	space.physical_keycode = KEY_SPACE
+	var ammunition := view.pistol_loaded
+	view._unhandled_input(space)
+	expect(view.pistol_loaded == ammunition - 1,
+			"Space is still inactive after reconnection")
+	main.free()
+	return true
+
+
+## RC-T03: a repeatedly ending agent is restarted after a pause, one process at a time.
+func test_follow_retry_spacing() -> bool:
+	var launches := folder.get_current_dir().path_join("retry_launches.txt")
+	var agent := _stub("retry_follow", """#!/bin/sh
+if [ "$1" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+echo x >> '%s'
+exit 0
+""" % launches)
+	var main := Main.new()
+	main.follow_retry_seconds = 0.3
+	main.connection_config_path = folder.get_current_dir().path_join("retry.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "ended")
+	expect(main.aboard != null and main.aboard.state == "ended",
+			"the repeatedly ending stream was not reported")
+	var first_count := FileAccess.get_file_as_string(launches).count("x")
+	expect(first_count == 1, "unexpected follow processes before the first retry")
+	await create_timer(0.1).timeout
+	expect(FileAccess.get_file_as_string(launches).count("x") == first_count,
+			"follow restarted before the retry interval")
+	await _until(func() -> bool: return FileAccess.get_file_as_string(launches).count("x") >= 2)
+	expect(FileAccess.get_file_as_string(launches).count("x") == 2,
+			"the first retry did not start exactly one process")
+	expect(main.aboard.state == "ended" and main.aboard._status.visible,
+			"the interruption notice vanished while the stream was still unavailable")
 	main.free()
 	return true
 

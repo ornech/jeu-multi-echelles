@@ -17,6 +17,7 @@ var skipped := 0
 var _pid := -1
 var _thread: Thread
 var _stopping := false
+var _generation := 0
 
 
 ## Starts `agent` with `arguments`; false if it cannot be launched.
@@ -29,9 +30,10 @@ func start(agent: String, arguments: PackedStringArray) -> bool:
 		return false
 	_pid = process["pid"]
 	_stopping = false
+	_generation += 1
 	_trace("follow %s" % String(" ").join(arguments))
 	_thread = Thread.new()
-	_thread.start(_read.bind(process["stdio"]))
+	_thread.start(_read.bind(process["stdio"], _generation))
 	return true
 
 
@@ -41,6 +43,7 @@ func running() -> bool:
 
 ## Stops the agent and waits for the reading thread.
 func stop() -> void:
+	_generation += 1
 	if _thread == null:
 		return
 	_stopping = true
@@ -55,17 +58,19 @@ func _exit_tree() -> void:
 	stop()
 
 
-func _read(stdio: FileAccess) -> void:
+func _read(stdio: FileAccess, generation: int) -> void:
 	while true:
 		var line := stdio.get_line()
 		if not line.is_empty():
-			_take.call_deferred(line)
+			_take.call_deferred(line, generation)
 		if stdio.get_error() != OK:
 			break
-	_finish.call_deferred()
+	_finish.call_deferred(generation)
 
 
-func _take(line: String) -> void:
+func _take(line: String, generation: int) -> void:
+	if generation != _generation or _stopping:
+		return
 	_trace(line)
 	var json := JSON.new()
 	var kind: Variant = json.data.get("type") if json.parse(line) == OK \
@@ -85,8 +90,8 @@ func _take(line: String) -> void:
 		printerr("follow feed: line skipped")
 
 
-func _finish() -> void:
-	if _stopping:
+func _finish(generation: int) -> void:
+	if generation != _generation or _stopping:
 		return
 	_thread.wait_to_finish()
 	_thread = null

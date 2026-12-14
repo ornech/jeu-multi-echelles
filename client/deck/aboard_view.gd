@@ -313,6 +313,7 @@ func receive(message: Dictionary) -> void:
 		_clear_world()
 		_show_state()
 		return
+	_sky.stopped = false
 	_set_access(str(message.get("access", "docked")))
 	var class_key := str(message.get("vessel_class", ""))
 	var vessel_received := _interior_plan(message.plan, class_key)
@@ -1795,8 +1796,9 @@ func _show_crew(crew: Array) -> void:
 		if not seen.has(name):
 			crew_avatars[name].queue_free()
 			crew_avatars.erase(name)
-			_crew_tags[name].queue_free()
-			_crew_tags.erase(name)
+			if _crew_tags.has(name):
+				_crew_tags[name].queue_free()
+				_crew_tags.erase(name)
 			crowd.forget(name)
 			homes.erase(name)
 			strolls.erase(name)
@@ -2462,7 +2464,8 @@ func _set_docked(value: bool) -> void:
 		var room := plan.piece_named(rooms.get(name, ""))
 		var visible := docked or not bool(room.get("local_only", false))
 		crew_avatars[name].visible = visible
-		_crew_tags[name].visible = visible
+		if _crew_tags.has(name):
+			_crew_tags[name].visible = visible
 
 
 func _lock_station_access() -> void:
