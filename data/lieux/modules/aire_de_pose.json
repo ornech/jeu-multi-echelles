@@ -1,0 +1,14 @@
+{
+  "controle": "918f1868c4087585",
+  "fonction": "aire de pose",
+  "genere_depuis": "aire_de_pose.tscn",
+  "hauteur_mm": 12000,
+  "largeur_mm": 12000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 6000
+    }
+  ]
+}

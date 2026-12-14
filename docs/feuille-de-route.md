@@ -217,6 +217,7 @@ Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technolog
 - **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable est mesuré par M12 ; le schéma définitif reste à décider par JF.)
 - **Travaux anticipés sous dérogation** (hors porte G2) : vues du client Godot, puis connexion au serveur (`2026-11-26-client-godot.md`).
 - **Travaux anticipés sous dérogation** (hors porte G2) : carte du système, stations et vaisseaux sur la carte, persistance minimale du FactLog (`2026-11-26-carte-3d-et-priorites.md`).
+- **Travaux anticipés sous dérogation** : outil de dessin des plans des ports, sans raccordement au jeu (`2026-12-14-derogation-outil-plans-des-lieux.md`).
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** (franchie le 2026-11-27 ; preuve, réserves et restes : `docs/decisions/2026-11-27-franchissement-porte-g2.md`) :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, motifs comptés par cas) ;

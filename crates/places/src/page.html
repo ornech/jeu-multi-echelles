@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plans des ports</title>
+<style>
+  body { margin: 0; padding: 24px; background: #14181c; color: #d8dee4; font: 14px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  h2 { margin: 0; font-size: 15px; }
+  p { margin: 4px 0; color: #9aa7b2; }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 20px; }
+  #legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: var(--c); }
+  section { margin-bottom: 20px; padding: 16px; background: #1b2127; border: 1px solid #2c353e; border-radius: 8px; }
+  svg { display: block; margin-top: 8px; }
+  text { fill: #0c0f12; font-size: 10px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>Plans des ports</h1>
+<div id="head"></div>
+<div id="legend"></div>
+<div id="bases"></div>
+<script>
+const DATA = /*DATA*/null;
+const SKELETONS = { comb: "peigne", double_comb: "double peigne", star: "étoile" };
+const SCALE = 0.008; // pixels per millimetre: 8 px per metre
+const colour = (name) => `hsl(${Math.round(DATA.functions.indexOf(name) * 360 / DATA.functions.length)} 55% 65%)`;
+const add = (parent, tag, text) => {
+  const node = parent.appendChild(document.createElement(tag));
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const svg = (parent, tag, attributes) => {
+  const node = parent.appendChild(document.createElementNS("http://www.w3.org/2000/svg", tag));
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+};
+
+const head = document.getElementById("head");
+add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.bases.length} bases.`);
+for (const names of DATA.identical) add(head, "p", `Forme identique : ${names.join(", ")}.`);
+if (DATA.without_dock.length) add(head, "p", `Sans quai, non dessinées : ${DATA.without_dock.join(", ")}.`);
+for (const name of DATA.functions) add(document.getElementById("legend"), "span", name).style.setProperty("--c", colour(name));
+
+for (const base of DATA.bases) {
+  const section = add(document.getElementById("bases"), "section");
+  add(section, "h2", base.name);
+  add(section, "p", `${base.docks} quais, ${base.population.toLocaleString("fr-FR")} habitants, ${SKELETONS[base.skeleton]}.`);
+  const rects = base.modules.map((m) => m.rect);
+  const left = Math.min(...rects.map((r) => r[0])), top = Math.min(...rects.map((r) => r[1]));
+  const width = Math.max(...rects.map((r) => r[0] + r[2])) - left, height = Math.max(...rects.map((r) => r[1] + r[3])) - top;
+  const size = [width * SCALE + 2, height * SCALE + 2];
+  const drawing = svg(section, "svg", { width: size[0], viewBox: `0 0 ${size[0]} ${size[1]}`, style: "max-width:100%;height:auto" });
+  for (const module of base.modules) {
+    const [x, y, w, h] = module.rect;
+    const at = { x: (x - left) * SCALE + 1, y: (y - top) * SCALE + 1 };
+    const box = svg(drawing, "rect", { ...at, width: w * SCALE, height: h * SCALE, fill: colour(module.function), stroke: "#14181c" });
+    svg(box, "title", {}).textContent = module.function;
+    if (Math.min(w, h) * SCALE >= 24 && w * SCALE >= module.function.length * 5) {
+      svg(drawing, "text", { x: at.x + w * SCALE / 2, y: at.y + h * SCALE / 2 }).textContent = module.function;
+    }
+  }
+  for (const module of base.modules) {
+    for (const [x, y] of module.doors) {
+      svg(drawing, "circle", { cx: (x - left) * SCALE + 1, cy: (y - top) * SCALE + 1, r: 2, fill: "#fff" });
+    }
+  }
+}
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ mod amendment;
 mod catalogue;
 mod fleet;
 mod game;
+pub mod settlements;
 mod supply;
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -292,6 +292,13 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | version du générateur | `GeneratorVersion` |
 | générateur de décor | `SceneAssembler` |
 | module (de lieu) | `PlaceModule` |
+| fiche de module (générée depuis sa scène) | `ModuleSheet` |
+| raccord (point d'un module où un autre se branche) | `Connector` |
+| recette du port | `PortRecipe` |
+| squelette (forme d'ensemble d'un plan de port) | `Skeleton` |
+| aile (les aires de pose d'une même galerie) | `Wing` |
+| aire de pose | `LandingPad` |
+| manchon d'accès | `AccessSleeve` |
 | repère | `Landmark` |
 | signature d'établissement | `SettlementStyle` |
 | trace | `Trace` |

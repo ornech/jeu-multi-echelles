@@ -1,0 +1,76 @@
+//! The page of the port plans (section 3.4): the data of the drawing, poured into a template.
+
+use crate::{Error, Module, Recipe, assemble, refuse};
+use serde_json::{Value, json};
+use starting_world::settlements::Settlement;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+/// The first bytes of a page, by which the tool knows what it may overwrite.
+const MARK: &str = "<!-- places:page -->\n";
+const TEMPLATE: &str = include_str!("page.html");
+const SLOT: &str = "/*DATA*/null";
+
+/// The page of the ports of the ground bases among `bases`.
+pub fn page(
+    bases: &[Settlement],
+    recipe: &Recipe,
+    modules: &[Module],
+    root: u64,
+) -> Result<String, Error> {
+    let (mut drawn, mut without_dock) = (Vec::new(), Vec::new());
+    let mut shapes: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for base in bases.iter().filter(|base| base.on_ground) {
+        if base.docks.is_none_or(|docks| docks <= 0) {
+            without_dock.push(base.name.as_str());
+            continue;
+        }
+        let port = assemble(base, recipe, modules, root)?;
+        shapes.entry(port.shape()).or_default().push(&base.name);
+        let placed: Vec<Value> = port
+            .modules
+            .iter()
+            .map(|m| {
+                let r = m.rect;
+                let doors: Vec<Value> = m
+                    .joints
+                    .iter()
+                    .filter(|(_, peer)| peer.is_some())
+                    .map(|(c, _)| json!([c.x, c.y]))
+                    .collect();
+                json!({"function": m.function, "rect": [r.x, r.y, r.w, r.h], "doors": doors})
+            })
+            .collect();
+        drawn.push(json!({
+            "name": base.name,
+            "docks": base.docks,
+            "population": base.population,
+            "skeleton": port.skeleton.key(),
+            "modules": placed,
+        }));
+    }
+    let functions: std::collections::BTreeSet<&str> =
+        modules.iter().map(|m| m.function.as_str()).collect();
+    let identical: Vec<&Vec<&str>> = shapes.values().filter(|names| names.len() > 1).collect();
+    let data = json!({
+        "root": root,
+        "functions": functions,
+        "shapes": shapes.len(),
+        "identical": identical,
+        "without_dock": without_dock,
+        "bases": drawn,
+    });
+    // No "<" in the data: it cannot close the script element that holds it.
+    let data = data.to_string().replace('<', "\\u003c");
+    Ok(format!("{MARK}{}", TEMPLATE.replace(SLOT, &data)))
+}
+
+/// Writes the page, never over a file the tool did not write (`LX-I6`).
+pub fn write_page(path: &Path, page: &str) -> Result<(), Error> {
+    let name = path.display().to_string();
+    if path.exists() && !fs::read_to_string(path).is_ok_and(|old| old.starts_with(MARK)) {
+        return refuse("places.output_not_ours", name);
+    }
+    fs::write(path, page).or_else(|_| refuse("places.unwritable", name))
+}

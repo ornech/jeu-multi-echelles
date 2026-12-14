@@ -1,0 +1,19 @@
+{
+  "controle": "2f3f22b6bda4d252",
+  "fonction": "manchon d'accès",
+  "genere_depuis": "manchon.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 8000,
+  "raccords": [
+    {
+      "cote": "est",
+      "x_mm": 8000,
+      "y_mm": 2000
+    },
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

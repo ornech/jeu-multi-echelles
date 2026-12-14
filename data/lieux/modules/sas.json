@@ -1,0 +1,19 @@
+{
+  "controle": "040f99e7608863ab",
+  "fonction": "sas",
+  "genere_depuis": "sas.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
+  "raccords": [
+    {
+      "cote": "est",
+      "x_mm": 4000,
+      "y_mm": 2000
+    },
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

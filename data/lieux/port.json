@@ -1,0 +1,13 @@
+{
+  "statut": "DÉCISION DE CONCEPTION",
+  "provisoire": true,
+  "remplace_par": "la génération des lieux de la phase 3",
+  "centre": "hall",
+  "galerie": "galerie",
+  "poste": ["sas", "manchon d'accès", "aire de pose"],
+  "postes_par_aile": 6,
+  "par_port": ["capitainerie"],
+  "par_aile": ["comptoir", "atelier"],
+  "par_habitants": [{ "fonction": "bar", "tranche": 10000 }],
+  "essais_au_plus": 32
+}

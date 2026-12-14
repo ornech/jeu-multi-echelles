@@ -51,6 +51,8 @@ pub enum DrawType {
     /// Damage to the unsecured containers of a departing vessel
     /// (`specs/noyau/manutention-et-chargement.md`).
     Stowage,
+    /// Shape of the port plan of a ground base (`specs/noyau/plans-des-lieux.md`, 3.3).
+    PlaceLayout,
 }
 
 impl DrawType {
@@ -62,6 +64,7 @@ impl DrawType {
             DrawType::Utterance => 3,
             DrawType::Pause => 4,
             DrawType::Stowage => 5,
+            DrawType::PlaceLayout => 6,
         }
     }
 
@@ -73,6 +76,7 @@ impl DrawType {
             3 => Ok(DrawType::Utterance),
             4 => Ok(DrawType::Pause),
             5 => Ok(DrawType::Stowage),
+            6 => Ok(DrawType::PlaceLayout),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }
