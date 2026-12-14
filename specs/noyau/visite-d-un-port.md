@@ -1,6 +1,6 @@
 # Visite d'un port : parcourir à pied le plan d'un établissement
 
-- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF (texte non relu)
+- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide »)
 - Date : 2026-12-14
 - Porte visée : aucune (autorisée par anticipation : `docs/decisions/2026-12-14-derogation-visite-d-un-port.md`)
 
