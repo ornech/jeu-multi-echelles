@@ -1,7 +1,9 @@
 //! Acceptance tests of `specs/noyau/plans-des-lieux.md`. No function or module name is written
 //! here: they are read from the recipe and the sheets of the repository.
 
-use places::{Module, Port, Recipe, assemble, page, stale_sheets, write_page, write_sheets};
+use places::{
+    Module, Port, Recipe, assemble, layout, page, stale_sheets, write_page, write_sheets,
+};
 use serde_json::{Value, json};
 use starting_world::Sources;
 use starting_world::settlements::{Settlement, settlements};
@@ -371,4 +373,27 @@ fn a_broken_scene_is_refused() {
         places::read_scene(&name, &apart).unwrap_err().reason,
         "places.piece_unreachable"
     );
+}
+
+/// `VP-T01` (`specs/noyau/visite-d-un-port.md`): each module of the layout is a scene of the
+/// repository which, turned as said, has the rectangle said.
+#[test]
+fn layout_names_the_scene_and_turns_of_each_module() {
+    let (modules, bases) = (modules(), bases());
+    let recipe = recipe(&recipe_file(), &modules);
+    let data: Value = serde_json::from_str(&layout(&bases, &recipe, &modules, 1).unwrap()).unwrap();
+    let ports = data["bases"].as_array().unwrap();
+    assert_eq!(ports.len(), bases.len());
+    for placed in ports.iter().flat_map(|p| p["modules"].as_array().unwrap()) {
+        let module = modules
+            .iter()
+            .find(|m| placed["module"] == m.name.as_str())
+            .unwrap();
+        let mut size = [module.width, module.height];
+        if placed["turns"].as_u64().unwrap() % 2 == 1 {
+            size.reverse();
+        }
+        assert_eq!(placed["rect"][2], size[0]);
+        assert_eq!(placed["rect"][3], size[1]);
+    }
 }

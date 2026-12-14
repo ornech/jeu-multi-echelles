@@ -10,7 +10,7 @@ pub use assemble::{Placed, Port, Skeleton, assemble};
 pub use module::{
     Connector, Module, Rect, Side, read_scene, read_sheets, sheet_text, stale_sheets, write_sheets,
 };
-pub use page::{page, write_page};
+pub use page::{layout, page, write_layout, write_page};
 pub use recipe::Recipe;
 
 /// Why the tool stopped: a stable key and what it is about.

@@ -69,11 +69,69 @@ pub fn page(
     Ok(format!("{MARK}{}", TEMPLATE.replace(SLOT, &data)))
 }
 
+/// The first bytes of a layout, by which the tool knows what it may overwrite.
+const LAYOUT_MARK: &str = "{\"places\":\"layout\",";
+
+/// The same ports as data, for the visit of a port (`specs/noyau/visite-d-un-port.md`): which
+/// module stands where, turned how, and which of its doors are joined.
+pub fn layout(
+    bases: &[Settlement],
+    recipe: &Recipe,
+    modules: &[Module],
+    root: u64,
+) -> Result<String, Error> {
+    let mut ports = Vec::new();
+    let drawable = |base: &&Settlement| base.on_ground && base.docks.is_some_and(|docks| docks > 0);
+    for base in bases.iter().filter(drawable) {
+        let port = assemble(base, recipe, modules, root)?;
+        let placed: Vec<Value> = port
+            .modules
+            .iter()
+            .map(|m| {
+                let r = m.rect;
+                let doors: Vec<Value> = m
+                    .joints
+                    .iter()
+                    .filter(|(_, peer)| peer.is_some())
+                    .map(|(c, _)| json!([c.x, c.y]))
+                    .collect();
+                json!({
+                    "module": m.module,
+                    "turns": m.turns,
+                    "function": m.function,
+                    "role": recipe.role(&m.function),
+                    "rect": [r.x, r.y, r.w, r.h],
+                    "doors": doors,
+                })
+            })
+            .collect();
+        ports.push(json!({
+            "name": base.name,
+            "docks": base.docks,
+            "population": base.population,
+            "modules": placed,
+        }));
+    }
+    let ports = Value::Array(ports);
+    Ok(format!(
+        "{LAYOUT_MARK}\"root\":{root},\"bases\":{ports}}}\n"
+    ))
+}
+
+/// Writes a layout, never over a file the tool did not write.
+pub fn write_layout(path: &Path, layout: &str) -> Result<(), Error> {
+    replace(path, layout, LAYOUT_MARK)
+}
+
 /// Writes the page, never over a file the tool did not write (`LX-I6`).
 pub fn write_page(path: &Path, page: &str) -> Result<(), Error> {
+    replace(path, page, MARK)
+}
+
+fn replace(path: &Path, content: &str, mark: &str) -> Result<(), Error> {
     let name = path.display().to_string();
-    if path.exists() && !fs::read_to_string(path).is_ok_and(|old| old.starts_with(MARK)) {
+    if path.exists() && !fs::read_to_string(path).is_ok_and(|old| old.starts_with(mark)) {
         return refuse("places.output_not_ours", name);
     }
-    fs::write(path, page).or_else(|_| refuse("places.unwritable", name))
+    fs::write(path, content).or_else(|_| refuse("places.unwritable", name))
 }

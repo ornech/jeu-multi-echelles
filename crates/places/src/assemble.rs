@@ -34,6 +34,9 @@ impl Skeleton {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placed {
     pub function: String,
+    /// The module drawn, and its clockwise quarter turns.
+    pub module: String,
+    pub turns: u64,
     pub rect: Rect,
     /// Its connectors in the plan, each with the module it joins, if any.
     pub joints: Vec<(Connector, Option<usize>)>,
@@ -213,12 +216,12 @@ impl Builder<'_> {
                     };
                     let passes = !straight || (continues && along >= across);
                     if c.side == from.side.opposite() && passes {
-                        options.push((turned.clone(), index));
+                        options.push((turned.clone(), turn, index));
                     }
                 }
             }
         }
-        for (module, index) in self.draws.shuffled(options) {
+        for (module, turns, index) in self.draws.shuffled(options) {
             let entry = module.connectors[index];
             let rect = Rect {
                 x: from.x - entry.x,
@@ -246,6 +249,8 @@ impl Builder<'_> {
             self.plan[at.0].joints[at.1].1 = Some(new);
             self.plan.push(Placed {
                 function: module.function,
+                module: module.name,
+                turns,
                 rect,
                 joints,
             });
@@ -339,9 +344,12 @@ fn attempt(
         .filter(|m| m.function == recipe.centre)
         .collect();
     let chosen = builder.draws.below(centres.len());
-    let centre = centres.get(chosen)?.turned(builder.draws.below(4) as u64);
+    let turns = builder.draws.below(4) as u64;
+    let centre = centres.get(chosen)?.turned(turns);
     builder.plan.push(Placed {
         function: centre.function.clone(),
+        module: centre.name.clone(),
+        turns,
         rect: Rect {
             x: 0,
             y: 0,
