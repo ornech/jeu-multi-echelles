@@ -137,8 +137,7 @@ fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
     };
     assert_eq!(where_of("navigation"), Some("bridge"));
     assert_eq!(where_of("cargo"), Some("hold"));
-    assert_eq!(plan.hull, [60, 18]);
-    assert_eq!((plan.pieces.len(), plan.doors.len()), (15, 14));
+    assert_eq!(plan.pieces.len(), 15);
 }
 
 /// VV-T06: the refusal of the kernel travels as its reason.
@@ -208,6 +207,38 @@ fn a_character_field_in_the_payload_is_malformed() {
     let reply = submit(&mut c, 1, "a1", payload);
     assert_eq!(reply.send, refusal(1, reason::MALFORMED));
     assert!(!r.probe.calls().contains(&"submit_intent"));
+}
+
+#[test]
+fn a_projectile_hit_report_uses_the_session_character_and_refuses_ashore() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let before = r.probe.fact_count();
+    let report = |request, id: &str, payload| {
+        Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: id.into(),
+            intent: IntentBody {
+                kind: "character.projectile.hit.report".into(),
+                type_version: 1,
+                payload,
+            },
+        })
+    };
+    assert_eq!(
+        send(&mut c, &report(1, "hit-1", json!({"member": 999}))).send,
+        rejected(1, "projectile.not_aboard")
+    );
+    assert_eq!(r.probe.fact_count(), before);
+    assert_eq!(
+        send(
+            &mut c,
+            &report(2, "hit-2", json!({"member": 1, "character": 4}))
+        )
+        .send,
+        refusal(2, reason::MALFORMED)
+    );
+    assert_eq!(r.probe.fact_count(), before);
 }
 
 // MM-4: the server refuses what it does not know before the kernel is called.

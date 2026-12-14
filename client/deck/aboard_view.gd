@@ -22,9 +22,14 @@ signal container_placement_requested(container: int, slot: int)
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
 signal intercom_order_requested(member: int, kind: String, room: String)
+signal projectile_hit_requested(member: int, name: String)
+signal clerk_hit_requested(counter: int)
+signal uniform_take_requested(member: int)
+signal outfit_wear_requested(uniform: int)
 
 const TraceLog := preload("res://scripts/trace_log.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
+const PortPlan := preload("res://deck/port_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
@@ -45,6 +50,7 @@ const Bubble := preload("res://deck/bubble.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
 const TrainingTarget := preload("res://deck/training_target.gd")
+const Wardrobe := preload("res://deck/wardrobe.gd")
 
 const SETTINGS := "res://data/bord.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
@@ -70,9 +76,13 @@ const SHOT_TARGET_RADIUS := 0.25
 const PISTOL_MAGAZINE := 12
 const PISTOL_RESERVE := 48
 const PISTOL_RELOAD_SECONDS := 1.0
+const CORPSE_LIFETIME_SECONDS := 120.0
 const AMBIENT := Color(0.44, 0.49, 0.60)
 const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
 		Color("7a5a7f"), Color("9c5a4a")]
+
+## Minimum visible length; placement extends it when the port would cover the vessel.
+@export_range(2.0, 20.0, 0.5) var port_gangway_length_m := 6.0
 
 var texts: Texts
 ## `waiting`, `aboard`, `ashore` or `ended`.
@@ -93,6 +103,7 @@ var notice := ""
 var frozen := false
 var avatar: Avatar
 var station_clerk: Avatar
+var _clerk_counter := 0
 ## Avatars of the other crew members, by name.
 var crew_avatars := {}
 ## The crew members walking (specs/noyau/marche-de-l-equipage.md), by name.
@@ -106,6 +117,7 @@ var order_by_intercom := false
 var _rooms_from := 0
 ## The last entry of each crew member in the message `aboard`, by name.
 var _crew_entries := {}
+var _crew_handles := {}
 var cargo := []
 ## The contract containers the station has put on its drop zone for the character (R17): drawn
 ## at the foot of the cargo ramp, as many as received.
@@ -120,6 +132,20 @@ var pistol_drawn := false
 var pistol_loaded := PISTOL_MAGAZINE
 var pistol_reserve := PISTOL_RESERVE
 var pistol_reload_left := 0.0
+@export var server_hit_reporting := false
+## Clothing and crew fatalities follow the server projection in a connected game.
+var wardrobe: Wardrobe = Wardrobe.new()
+var _uniform_handles := {}
+var _uniform_order: Array[int] = []
+var _npc_hp := {}
+var _dead_npcs := {}
+var _corpse_positions := {}
+var _corpse_uniforms := {}
+var _corpse_types := {}
+var _corpse_looks := {}
+var _corpse_age := {}
+var _server_corpses := {}
+var _corpse_avatars := {}
 ## A brief local shot trace. Damage needs a world intent and is not decided by this view.
 var _shot_from := Vector2.ZERO
 var _shot_to := Vector2.ZERO
@@ -162,6 +188,9 @@ var _interaction_time := 0.0
 const RAMP_OPEN_SECONDS := 2.8
 ## Share of the movement spent opening the hatch door before the ramp slides out.
 const RAMP_DOOR_SHARE := 0.3
+## Size of a room of the default rendering, in metres.
+const DEFAULT_ROOM := Vector2i(8, 6)
+
 ## Length of the ramp plate once out of the hull, in metres.
 const RAMP_LENGTH_M := 1.8
 ## Hazard marking colour: a worn ochre, not a bright yellow (JF, 2026-12-11).
@@ -176,11 +205,15 @@ var _composite_grid: WalkGrid
 var _vessel_grid: WalkGrid
 var _station_drawing: DeckDrawing
 var _station_plan: DeckPlan
+var _portals: Array = []
+var _port_dock_markings: Array = []
 var _star_layer: Layer
 var _background_fill: ColorRect
 var docked := true
 var access_state: AccessState = AccessState.DOCKED
 var dock_name := ""
+var _port_layout := {}
+var _port_dock := 0
 ## The berth whose station rooms are joined to the plan being shown; empty when the plan is the
 ## vessel alone (in flight, or holding before the docking).
 var _joined_berth := ""
@@ -267,6 +300,7 @@ func _hands_state() -> String:
 
 func _ready() -> void:
 	stretch = true
+	wardrobe.start("equipage")
 	_settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
 	_find_interiors(INTERIORS)
 	_viewport = SubViewport.new()
@@ -315,6 +349,11 @@ func receive(message: Dictionary) -> void:
 		return
 	_sky.stopped = false
 	_set_access(str(message.get("access", "docked")))
+	var clerk: Dictionary = message.get("clerk", {})
+	var incoming_counter := int(clerk.get("counter", 0))
+	if _clerk_counter > 0 and incoming_counter != _clerk_counter:
+		_forget_clerk()
+	_clerk_counter = incoming_counter
 	var class_key := str(message.get("vessel_class", ""))
 	var vessel_received := _interior_plan(message.plan, class_key)
 	var key := JSON.stringify([class_key, vessel_received])
@@ -335,7 +374,28 @@ func receive(message: Dictionary) -> void:
 		_build(received_plan, class_key)
 		_plan_key = key
 	state = "aboard"
+	if not clerk.is_empty() and station_clerk != null:
+		var clerk_hp := int(clerk.get("hp", 3))
+		_npc_hp["delivery_clerk"] = clerk_hp
+		if clerk_hp <= 0:
+			_declare_npc_dead(station_clerk)
+			if not bool(clerk.get("corpse_visible", true)):
+				_expire_corpse("delivery_clerk")
 	var me: Dictionary = message.get("me", {})
+	var affiliation := str(me.get("affiliation", ""))
+	if not affiliation.is_empty() and wardrobe.true_affiliation == "equipage":
+		wardrobe.start(affiliation, str(me.get("affiliation_type", "")))
+		_apply_outfit()
+	if me.has("outfit"):
+		_uniform_handles.clear()
+		_uniform_order.clear()
+		for uniform: Dictionary in me.get("uniforms", []):
+			var handle := int(uniform.get("handle", 0))
+			_uniform_handles[str(uniform.get("name", ""))] = handle
+			_uniform_order.append(handle)
+		wardrobe.sync(me.get("uniforms", []), str(me.get("outfit", "")),
+				str(me.get("outfit_type", "")))
+		_apply_outfit()
 	var previous_server_room := server_room
 	server_room = str(me.get("room", ""))
 	if first:
@@ -360,6 +420,7 @@ func receive(message: Dictionary) -> void:
 						shown_room, server_room])
 				_ask(shown_room, server_room)
 	_crew_entries.clear()
+	_crew_handles.clear()
 	cargo = message.get("cargo", [])
 	handling = message.get("handling", [])
 	_keep_presumed_placement()
@@ -385,7 +446,10 @@ func receive(message: Dictionary) -> void:
 	if _slot_layer != null:
 		_slot_layer.queue_redraw()
 	for member: Dictionary in message.get("crew", []):
-		_crew_entries[str(member.get("name", ""))] = member
+		var crew_key := _crew_key(member, message.get("crew", []))
+		_crew_handles[crew_key] = int(member.get("handle", 0))
+		if int(member.get("hp", 1)) > 0:
+			_crew_entries[crew_key] = member
 	_show_crew(message.get("crew", []))
 	_show_speech(message.get("speech", []), message.get("crew", []))
 	_show_state()
@@ -461,6 +525,11 @@ func _refusal_text(answer: Dictionary) -> String:
 	if reason.is_empty():
 		reason = "client.feed_failed"
 	return texts.text(reason, answer.get("params", {}))
+
+
+func show_action_refusal(answer: Dictionary) -> void:
+	notice = _refusal_text(answer)
+	_show_state()
 
 
 ## The nearest visible crew member in the room the character is walking through. If the server
@@ -961,6 +1030,14 @@ func interaction_near() -> Dictionary:
 				candidates.append({"action": "return", "distance":
 						position_m.distance_to(_station_hatch_centre()), "priority": 70})
 		else:
+			for portal: Dictionary in _portals:
+				if str(portal.get("piece", "")) != shown_room:
+					continue
+				var portal_distance := position_m.distance_to(Vector2(portal.at))
+				if portal_distance < CONSOLE_REACH:
+					candidates.append({"action": "port_lift", "distance": portal_distance,
+						"priority": 70, "target": portal.target,
+						"target_piece": portal.target_piece, "point": portal.at})
 			# Every piece of furniture the plan declares interactive is offered under its own
 			# identifier and screen; the client never names a piece of the world.
 			var console_declared := false
@@ -971,6 +1048,8 @@ func interaction_near() -> Dictionary:
 				if str(prop.get("piece", "")) != shown_room:
 					continue
 				var declared := str(prop.get("interaction_id", ""))
+				if declared == "delivery_clerk" and not clerk_available():
+					continue
 				if declared.is_empty() or declared == "cargo_container":
 					continue
 				var apart := position_m.distance_to(prop.rect.get_center())
@@ -1096,6 +1175,7 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	_age_corpses(delta * _sky.time_rate)
 	_sync_pistol()
 	if pistol_reload_left > 0.0:
 		pistol_reload_left = maxf(0.0, pistol_reload_left - delta)
@@ -1109,7 +1189,7 @@ func _process(delta: float) -> void:
 	_shot_mark_left = maxf(0.0, _shot_mark_left - delta)
 	_shot_cooldown_left = maxf(0.0, _shot_cooldown_left - delta)
 	_tick_shot_reaction(delta)
-	if _shot_layer != null and had_shot:
+	if _shot_layer != null and (had_shot or not _corpse_uniforms.is_empty()):
 		_shot_layer.queue_redraw()
 	_tick_holding(delta)
 	if _drawing != null:
@@ -1300,6 +1380,25 @@ func _ask(room: String, from: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_V and state == "aboard" and plan != null \
+			and not frozen:
+		if server_hit_reporting:
+			var current := int(_uniform_handles.get(wardrobe.worn_uniform, 0))
+			var next := _uniform_order.find(current) + 1
+			var number := 0 if next >= _uniform_order.size() else _uniform_order[next]
+			outfit_wear_requested.emit(number)
+		else:
+			wardrobe.toggle_civilian()
+			_apply_outfit()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_H and state == "aboard" and plan != null \
+			and not frozen:
+		_loot_uniform_near()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_T and state == "aboard" and plan != null \
 			and not frozen and pistol_drawn:
 		_reload_pistol()
@@ -1334,6 +1433,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event is InputEventKey and event.pressed and not event.echo else {}
 	if event is InputEventKey and event.pressed and not event.echo \
 			and _order_key(_event_key(event)):
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E \
+			and str(interaction.get("action", "")) == "port_lift":
+		position_m = Vector2(interaction.target)
+		shown_room = str(interaction.target_piece)
+		avatar.position = position_m * PX
+		camera.position = avatar.position
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "screen":
@@ -1510,8 +1617,24 @@ func _finish_shot(kind: int, at: Vector2, hit: Avatar = null) -> void:
 		_shot_hit_avatar = hit
 		_shot_hit_left = 0.18
 		_hit_reaction_color()
+		var name := _npc_name(hit)
+		var member := int(_crew_entries.get(name, {}).get("handle", 0))
+		if server_hit_reporting:
+			if hit == station_clerk and _clerk_counter > 0:
+				clerk_hit_requested.emit(_clerk_counter)
+			elif hit != station_clerk and member > 0:
+				projectile_hit_requested.emit(member, name)
+		else:
+			_damage_npc(hit)
 	if _shot_layer != null:
 		_shot_layer.queue_redraw()
+
+
+## Applies local presentation damage only after the server accepted the reported hit.
+func confirm_projectile_hit(name: String) -> void:
+	var shown: Avatar = crew_avatars.get(name)
+	if shown != null:
+		_damage_npc(shown)
 
 
 func _tick_shot_reaction(delta: float) -> void:
@@ -1569,7 +1692,168 @@ func _shot_character_at(at: Vector2) -> Avatar:
 	return null
 
 
+func _apply_outfit() -> void:
+	if avatar != null:
+		avatar.wear_uniform(wardrobe.worn_uniform, wardrobe.worn_type)
+	_show_state()
+
+
+func _npc_name(shown: Avatar) -> String:
+	for name: String in crew_avatars:
+		if crew_avatars[name] == shown:
+			return name
+	return "delivery_clerk" if shown == station_clerk else ""
+
+
+func _damage_npc(shown: Avatar) -> void:
+	var name := _npc_name(shown)
+	if name.is_empty() or _dead_npcs.has(name):
+		return
+	var entry: Dictionary = _crew_entries.get(name, {})
+	var hp := int(_npc_hp.get(name, maxi(1, int(entry.get("hp", 3))))) - 1
+	_npc_hp[name] = hp
+	if hp > 0:
+		return
+	_declare_npc_dead(shown)
+
+
+func _forget_clerk() -> void:
+	var name := "delivery_clerk"
+	_npc_hp.erase(name)
+	_dead_npcs.erase(name)
+	_corpse_positions.erase(name)
+	_corpse_uniforms.erase(name)
+	_corpse_types.erase(name)
+	_corpse_looks.erase(name)
+	_corpse_age.erase(name)
+	if station_clerk != null:
+		station_clerk.visible = docked
+	if _corpse_avatars.has(name):
+		_corpse_avatars[name].queue_free()
+		_corpse_avatars.erase(name)
+	if _shot_layer != null:
+		_shot_layer.queue_redraw()
+
+
+func _declare_npc_dead(shown: Avatar) -> void:
+	var name := _npc_name(shown)
+	if name.is_empty() or _dead_npcs.has(name):
+		return
+	_npc_hp[name] = 0
+	_dead_npcs[name] = true
+	_corpse_positions[name] = shown.position / PX
+	_corpse_uniforms[name] = shown.uniform_faction
+	_corpse_types[name] = shown.uniform_type
+	_corpse_looks[name] = {"suit": shown.suit, "accent": shown.accent,
+			"badge": shown.badge, "emblem": shown.emblem,
+			"faction": shown.uniform_faction, "greyscale": shown.greyscale,
+			"rotation": shown.rotation}
+	_corpse_age[name] = 0.0
+	shown.visible = false
+	_spawn_corpse(name)
+	if crowd != null:
+		crowd.forget(name)
+	if _crew_tags.has(name):
+		_crew_tags[name].visible = false
+	if _shot_layer != null:
+		_shot_layer.queue_redraw()
+	_show_state()
+
+
+func _spawn_corpse(name: String) -> void:
+	if _world == null or _corpse_avatars.has(name) or not _corpse_positions.has(name):
+		return
+	var look: Dictionary = _corpse_looks.get(name, {})
+	var body := Avatar.new()
+	body.wear_uniform(str(look.get("faction", "")))
+	body.suit = look.get("suit", Color("72828c"))
+	body.accent = look.get("accent", Color("bbc5c8"))
+	body.badge = look.get("badge", Color("e2a04b"))
+	body.emblem = str(look.get("emblem", "bar"))
+	body.greyscale = bool(look.get("greyscale", false))
+	body.dead = true
+	body.rotation = float(look.get("rotation", 0.0)) + 0.45
+	body.position = _corpse_positions[name] * PX
+	body.z_index = 9
+	body.light_mask = 2
+	body.self_modulate = Color(0.84, 0.84, 0.86)
+	_world.add_child(body)
+	_corpse_avatars[name] = body
+	if name == "delivery_clerk":
+		body.visible = docked
+
+
+func _age_corpses(delta: float) -> void:
+	for name: String in _corpse_age.keys():
+		if _server_corpses.has(name):
+			continue
+		_corpse_age[name] += delta
+		if _corpse_age[name] < CORPSE_LIFETIME_SECONDS:
+			continue
+		_expire_corpse(name)
+
+
+func _expire_corpse(name: String) -> void:
+	_server_corpses.erase(name)
+	_corpse_age.erase(name)
+	_corpse_positions.erase(name)
+	_corpse_uniforms.erase(name)
+	_corpse_types.erase(name)
+	_corpse_looks.erase(name)
+	if _corpse_avatars.has(name):
+		_corpse_avatars[name].queue_free()
+		_corpse_avatars.erase(name)
+	if _shot_layer != null:
+		_shot_layer.queue_redraw()
+	_show_state()
+
+
+func _corpse_near() -> String:
+	var nearest := ""
+	var distance := 1.0
+	for name: String in _corpse_uniforms:
+		if str(_corpse_uniforms[name]).is_empty():
+			continue
+		var at: Vector2 = _corpse_positions[name]
+		var apart := position_m.distance_to(at)
+		if apart < distance:
+			nearest = name
+			distance = apart
+	return nearest
+
+
+func _loot_uniform_near() -> void:
+	var name := _corpse_near()
+	if name.is_empty():
+		return
+	if server_hit_reporting:
+		var member := int(_crew_handles.get(name, 0))
+		if member > 0:
+			uniform_take_requested.emit(member)
+		return
+	var affiliation := str(_corpse_uniforms[name])
+	if wardrobe.take_from_dead(affiliation, _dead_npcs.has(name),
+			str(_corpse_types.get(name, ""))):
+		wardrobe.wear(affiliation)
+		if _corpse_avatars.has(name):
+			var body: Avatar = _corpse_avatars[name]
+			body.wear_uniform("")
+			var look: Dictionary = _corpse_looks[name]
+			look["faction"] = ""
+			look["suit"] = body.suit
+			look["accent"] = body.accent
+			look["emblem"] = body.emblem
+		_corpse_uniforms.erase(name)
+		_corpse_types.erase(name)
+		if _shot_layer != null:
+			_shot_layer.queue_redraw()
+		_apply_outfit()
+
+
 func _paint_shot(canvas: CanvasItem) -> void:
+	for name: String in _corpse_positions:
+		if _corpse_uniforms.has(name) and not str(_corpse_uniforms[name]).is_empty():
+			_draw_interaction_ring(canvas, _corpse_positions[name] * PX)
 	var end := _shot_to * PX
 	if _shot_mark_left > 0.0 and _shot_impact_kind == 1:
 		var heat := _shot_mark_left / IMPACT_MARK
@@ -1738,7 +2022,40 @@ func _show_crew(crew: Array) -> void:
 	var ordered := crew.duplicate()
 	ordered.sort_custom(func(x, y): return int(x.get("handle", 0)) < int(y.get("handle", 0)))
 	for member: Dictionary in ordered:
-		var name := str(member.get("name", ""))
+		var name := _crew_key(member, crew)
+		if member.has("hp"):
+			_npc_hp[name] = int(member.get("hp", 0))
+			if int(member.get("hp", 0)) == 0:
+				if not _dead_npcs.has(name):
+					var fallen: Avatar = crew_avatars.get(name)
+					if fallen == null:
+						fallen = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
+						crew_avatars[name] = fallen
+						var death_room := crew_display_room(str(member.get("room", "")))
+						fallen.position = _place_for(name, death_room, "", []) * PX
+						fallen.wear_uniform(str(member.get("affiliation", wardrobe.true_affiliation)),
+								str(member.get("affiliation_type", wardrobe.true_type)))
+					_declare_npc_dead(fallen)
+				_server_corpses[name] = true
+				if not bool(member.get("corpse_visible", false)) and _corpse_positions.has(name):
+					_expire_corpse(name)
+		if _dead_npcs.has(name):
+			if bool(member.get("corpse_visible", false)) and _corpse_positions.has(name) \
+					and not _corpse_avatars.has(name):
+				_spawn_corpse(name)
+			if member.has("uniform_available") and not bool(member.get("uniform_available", false)):
+				_corpse_uniforms.erase(name)
+				_corpse_types.erase(name)
+				if _corpse_looks.has(name):
+					_corpse_looks[name]["faction"] = ""
+				if _corpse_avatars.has(name):
+					_corpse_avatars[name].wear_uniform("")
+			seen[name] = true
+			if crew_avatars.has(name):
+				crew_avatars[name].visible = false
+			if _crew_tags.has(name):
+				_crew_tags[name].visible = false
+			continue
 		var source_room := str(member.get("room", ""))
 		var room := crew_display_room(source_room)
 		var activity := str(member.get("activity", ""))
@@ -1778,7 +2095,7 @@ func _show_crew(crew: Array) -> void:
 			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
 			crew_avatars[name] = shown
 			var tag := Label.new()
-			tag.text = name
+			tag.text = str(member.get("name", name))
 			tag.size = Vector2(160, 22)
 			tag.z_index = 6
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1789,6 +2106,8 @@ func _show_crew(crew: Array) -> void:
 			_crew_tags[name] = tag
 		else:
 			shown.visible = true
+		shown.wear_uniform(str(member.get("affiliation", wardrobe.true_affiliation)),
+				str(member.get("affiliation_type", wardrobe.true_type)))
 		if _crew_tags.has(name):
 			_crew_tags[name].visible = true
 		seen[name] = true
@@ -1811,6 +2130,16 @@ func _show_crew(crew: Array) -> void:
 			activities.erase(name)
 			_place_of.erase(name)
 	_move_crew(0.0)
+
+
+## The handle distinguishes homonyms while preserving existing labels for unique names.
+func _crew_key(member: Dictionary, crew: Array) -> String:
+	var name := str(member.get("name", ""))
+	var duplicate := 0
+	for other: Dictionary in crew:
+		if str(other.get("name", "")) == name:
+			duplicate += 1
+	return "%s [%d]" % [name, int(member.get("handle", 0))] if duplicate > 1 else name
 
 
 ## Each crew member's avatar, name and bubble where it walks.
@@ -1895,7 +2224,7 @@ func _start_talks() -> void:
 func _show_speech(speech: Array, crew: Array) -> void:
 	var names := {}
 	for member: Dictionary in crew:
-		names[int(member.get("handle", 0))] = str(member.get("name", ""))
+		names[int(member.get("handle", 0))] = _crew_key(member, crew)
 	for line: Dictionary in speech:
 		var name: String = names.get(int(line.get("from", 0)), "")
 		if name.is_empty() or not _crew_tags.has(name):
@@ -2005,13 +2334,20 @@ func _add_station_clerk() -> void:
 		if prop.get("interaction_id", "") != "delivery_clerk":
 			continue
 		station_clerk = _add_avatar(Color("395b72"))
+		station_clerk.wear_uniform("station")
 		station_clerk.name = "DeliveryClerk"
 		station_clerk.greyscale = true
 		station_clerk.z_index = 2
 		station_clerk.position = (prop.rect.get_center() + Vector2(0.0, -0.75)) * PX
 		station_clerk.facing = Vector2.DOWN
 		station_clerk.pose = "tablet"
+		station_clerk.visible = not _dead_npcs.has("delivery_clerk")
 		return
+
+
+func clerk_available() -> bool:
+	return station_clerk != null and station_clerk.visible \
+			and not _dead_npcs.has("delivery_clerk")
 
 
 ## Mounts one practice plate on a clear wall of the largest cargo room of this vessel.
@@ -2085,6 +2421,7 @@ func _clear_world() -> void:
 	_shot_mark_left = 0.0
 	_shot_impact_kind = 0
 	_shot_cooldown_left = 0.0
+	_corpse_avatars.clear()
 	if _world != null:
 		_world.queue_free()
 		_world = null
@@ -2154,17 +2491,81 @@ func _find_interiors(folder: String) -> void:
 ## rectangle. Server-only piece metadata is retained by identifier.
 func _interior_plan(source: Dictionary, vessel_class: String) -> Dictionary:
 	if not interiors.has(vessel_class):
-		return source
+		return _default_plan(source)
 	var visible: Dictionary = interiors[vessel_class].aboard_plan()
 	var server_pieces := {}
 	for piece: Dictionary in source.get("pieces", []):
 		server_pieces[str(piece.get("piece", piece.get("id", "")))] = piece
+	var drawn := {}
+	for piece: Dictionary in visible.get("pieces", []):
+		drawn[str(piece.get("piece", ""))] = true
+	for id: String in server_pieces:
+		if not drawn.has(id):
+			_report("interior %s: the piece %s of the server is not in the scene" % [vessel_class, id])
 	for piece: Dictionary in visible.get("pieces", []):
 		var server: Dictionary = server_pieces.get(str(piece.get("piece", "")), {})
 		for key: Variant in server:
 			if not ["piece", "id", "kind", "rect"].has(str(key)):
 				piece[key] = server[key]
 	return visible
+
+
+## The default rendering of a class without a scene (docs/decisions/2026-12-13-plan-de-pont-source-
+## unique-client.md, PS6): the pieces in the order of their identifiers, on a grid of touching
+## rooms, a door on each wall shared by two neighbours. It carries no value of the world.
+func _default_plan(source: Dictionary) -> Dictionary:
+	var ids: Array = []
+	var received := {}
+	for piece: Dictionary in source.get("pieces", []):
+		var id := str(piece.get("piece", ""))
+		ids.append(id)
+		received[id] = piece
+	ids.sort()
+	var columns := ceili(sqrt(float(ids.size())))
+	var cell := Vector2i(DEFAULT_ROOM.x, DEFAULT_ROOM.y)
+	var pieces: Array = []
+	var doors: Array = []
+	for index in ids.size():
+		var column := index % columns
+		var row := index / columns
+		var at := Vector2i(column * cell.x, row * cell.y)
+		var piece: Dictionary = received[ids[index]].duplicate(true)
+		piece["rect"] = [at.x, at.y, cell.x, cell.y]
+		pieces.append(piece)
+		if column > 0:
+			doors.append({"between": [ids[index - 1], ids[index]],
+					"rect": [at.x, at.y + cell.y / 2 - 1, 1, 2]})
+		if row > 0:
+			doors.append({"between": [ids[index - columns], ids[index]],
+					"rect": [at.x + cell.x / 2 - 1, at.y, 2, 1]})
+	return {"pieces": pieces, "doors": doors, "exterior_doors": []}
+
+
+## The ground a cargo ramp unloads onto, in metres: from the hatch outward over the ramp, the
+## drop zone and the width of the hatch (specs/noyau/placement-a-quai.md, PQ-R3).
+func ramp_zone() -> Rect2:
+	var hatches := _cargo_hatches() if plan != null else []
+	if hatches.is_empty():
+		return Rect2()
+	var hatch: Dictionary = hatches[0]
+	var outward := _hatch_outward(hatch)
+	var across := Vector2(absf(outward.y), absf(outward.x))
+	var start: Vector2 = hatch.rect.get_center() + outward * absf(hatch.rect.size.dot(outward)) * 0.5
+	var reach: float = RAMP_LENGTH_M + 0.6 + absf(outward.x) * _crate_size_m().x + absf(outward.y) * _crate_size_m().y
+	var half_width: float = (absf(across.x) * hatch.rect.size.x + absf(across.y) * hatch.rect.size.y) * 0.5
+	return Rect2(start, Vector2.ZERO).expand(start + outward * reach).grow_individual(
+			half_width * across.x, half_width * across.y, half_width * across.x, half_width * across.y)
+
+
+## A station room on the ground of the ramp is a defect of the scenes, reported and left as it is.
+func _report_ramp_overlap(vessel_class: String) -> void:
+	var zone := ramp_zone()
+	if zone.size == Vector2.ZERO:
+		return
+	for piece: Dictionary in _station_plan.pieces:
+		if piece.rect.intersects(zone) and not bool(piece.get("open_deck", false)):
+			_report("berth %s, class %s: the room %s lies on the ground of the cargo ramp"
+					% [dock_name, vessel_class, piece.piece])
 
 
 func _report(problem: String) -> void:
@@ -2188,12 +2589,16 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	var kept_activities := activities.duplicate()
 	_clear_world()
 	_vessel_pieces = vessel_pieces
+	_apply_port_style()
 	var layout := {}
 	if interiors.has(vessel_class):
 		layout = interiors[vessel_class].layout()
 	plan = DeckPlan.new(received, _settings, layout)
-	var station_source := _station_source_for(dock_name, received)
+	_portals = received.get("portals", [])
+	var station_source := _station_source_for(dock_name,
+		_vessel_source.get("plan", received))
 	_station_plan = DeckPlan.new(station_source, _settings)
+	_port_dock_markings = station_source.get("dock_markings", [])
 	for problem: String in plan.reports:
 		_report("interior %s: %s" % [vessel_class, problem])
 	var walk: Dictionary = _settings.walk
@@ -2240,6 +2645,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_station_drawing = DeckDrawing.new()
 	_world.add_child(_station_drawing)
 	_station_drawing.build(_station_plan)
+	_report_ramp_overlap(vessel_class)
 	_add_station_clerk()
 	for data: Dictionary in plan.doors:
 		var door := Door.new()
@@ -2266,6 +2672,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	DeckLights.light_rooms(_world, plan, _settings.get("default", {}).get("light", "#ffffff"), layout)
 	_remove_open_deck_lights()
 	avatar = _add_avatar(Color("a7b1bb"))
+	avatar.wear_uniform(wardrobe.worn_uniform, wardrobe.worn_type)
 	avatar.accent = Color("c8893b")
 	avatar.lamp = Color("5fe0f0")
 	var carried := DeckLights.lamp(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
@@ -2278,6 +2685,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	shot_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_shot_layer.material = shot_material
 	_world.add_child(_shot_layer)
+	for name: String in _corpse_positions:
+		_spawn_corpse(name)
 	camera = Camera2D.new()
 	camera.zoom = Vector2.ONE * ZOOM_START
 	_world.add_child(camera)
@@ -2287,7 +2696,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_dock_layer.painter = _paint_dock
 	_world.add_child(_dock_layer)
 	_dock_detail_layer = Layer.new()
-	_dock_detail_layer.z_index = -7
+	_dock_detail_layer.z_index = 1
 	_dock_detail_layer.painter = _paint_dock_details
 	var detail_material := CanvasItemMaterial.new()
 	detail_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -2334,12 +2743,18 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 			_vessel_pieces[piece_name] = true
 	combined.get("pieces", []).append_array(station.get("pieces", []))
 	combined.get("doors", []).append_array(station.get("doors", []))
+	combined["portals"] = station.get("portals", [])
 	return combined
 
 
 ## The station plan of the berth, moved so that its joining door lies right under the exterior
 ## door of the vessel room it names: the gangway meets the airlock whatever the vessel layout.
 func _station_source_for(berth: String, vessel: Dictionary) -> Dictionary:
+	if not _port_layout.is_empty() and _port_dock > 0:
+		var generated := PortPlan.attach(PortPlan.build(_port_layout, _port_dock, vessel), vessel,
+			port_gangway_length_m)
+		if not generated.is_empty():
+			return generated
 	var catalog: Dictionary = JSON.parse_string(
 			FileAccess.get_file_as_string(STATION_CATALOG))
 	var path := str(catalog.get(berth, PROVISIONAL_STATION))
@@ -2353,6 +2768,34 @@ func _station_source_for(berth: String, vessel: Dictionary) -> Dictionary:
 			if rect.size() == 4:
 				item["rect"] = [float(rect[0]) + shift.x, float(rect[1]) + shift.y, rect[2], rect[3]]
 	return source
+
+
+## The plan is injected by the network owner. The next aboard projection rebuilds the view.
+func take_port_layout(message: Dictionary) -> void:
+	var incoming: Dictionary = message.get("layout", {})
+	if incoming.is_empty() or int(message.get("dock", 0)) <= 0:
+		return
+	_port_layout = incoming.duplicate(true)
+	_port_dock = int(message.dock)
+	_plan_key = ""
+
+
+func _apply_port_style() -> void:
+	if _port_layout.is_empty():
+		return
+	var style: Dictionary = _port_layout.get("style", {})
+	if style.is_empty():
+		return
+	var materials: Dictionary = _settings.get("materials", {})
+	var seed_value := str(_port_layout.get("id", "")).hash()
+	var wear := float(style.get("wear", 0))
+	materials["port_floor"] = {"base": str(style.get("floor", "#303840")),
+		"pattern": "plates", "size": 96, "grime": 0.02 + wear / 1000.0,
+		"seed": seed_value}
+	materials["port_wall"] = {"base": str(style.get("walls", "#c7d4d1")),
+		"pattern": "plates", "size": 48, "grime": 0.02 + wear / 1000.0,
+		"seed": seed_value + 1}
+	_settings["materials"] = materials
 
 
 ## Offset that puts the station door leading to a vessel room just outside that room's exterior
@@ -2443,7 +2886,9 @@ func _set_docked(value: bool) -> void:
 	if _station_drawing != null:
 		_station_drawing.visible = docked
 	if station_clerk != null:
-		station_clerk.visible = docked
+		station_clerk.visible = docked and not _dead_npcs.has("delivery_clerk")
+	if _corpse_avatars.has("delivery_clerk"):
+		_corpse_avatars["delivery_clerk"].visible = docked
 	if _dock_layer != null:
 		_dock_layer.visible = docked
 	if _dock_detail_layer != null:
@@ -2462,7 +2907,7 @@ func _set_docked(value: bool) -> void:
 					and not bool(second.get("local_only", false)))
 	for name: String in crew_avatars:
 		var room := plan.piece_named(rooms.get(name, ""))
-		var visible := docked or not bool(room.get("local_only", false))
+		var visible := not _dead_npcs.has(name) and (docked or not bool(room.get("local_only", false)))
 		crew_avatars[name].visible = visible
 		if _crew_tags.has(name):
 			_crew_tags[name].visible = visible
@@ -2547,22 +2992,27 @@ func take_pilot(message: Dictionary) -> void:
 
 
 func _paint_dock(c: CanvasItem) -> void:
-	var tarmac := _px_rect(Rect2(-40, -40, 80, 80))
-	c.draw_rect(tarmac, Color("#aeb6b0"))
-	for x in range(int(tarmac.position.x) + 192, int(tarmac.end.x), 384):
-		c.draw_line(Vector2(x, tarmac.position.y),
+	var cfg := TarmacMarks.config()
+	if _port_layout.is_empty():
+		var tarmac := _px_rect(Rect2(-40, -40, 80, 80))
+		c.draw_rect(tarmac, Color("#aeb6b0"))
+		for x in range(int(tarmac.position.x) + 192, int(tarmac.end.x), 384):
+			c.draw_line(Vector2(x, tarmac.position.y),
 				Vector2(x, tarmac.end.y), Color("#858f8d", 0.55), 2.0)
-	for y in range(int(tarmac.position.y) + 192, int(tarmac.end.y), 384):
-		c.draw_line(Vector2(tarmac.position.x, y),
+		for y in range(int(tarmac.position.y) + 192, int(tarmac.end.y), 384):
+			c.draw_line(Vector2(tarmac.position.x, y),
 				Vector2(tarmac.end.x, y), Color("#858f8d", 0.55), 2.0)
+	_paint_port_footprints(c, cfg)
 	_paint_tarmac_marks(c)
-	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
-	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
+	c.draw_rect(_px_rect(delivery_area), Color(str(cfg.colors.delivery_fill), 0.65))
+	c.draw_rect(_px_rect(delivery_area), Color(str(cfg.colors.delivery_outline)), false, 3.0)
 
 
 func _paint_dock_details(c: CanvasItem) -> void:
 	for piece: Dictionary in _station_plan.pieces:
 		if not bool(piece.get("open_deck", false)):
+			continue
+		if not _port_layout.is_empty() and str(piece.get("piece", "")) != "port_gangway":
 			continue
 		var gangway: Rect2 = piece.rect
 		var r := _px_rect(gangway)
@@ -2592,6 +3042,69 @@ func _paint_dock_details(c: CanvasItem) -> void:
 			for x in [r.position.x + 5.0, r.end.x - 5.0]:
 				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
 				c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d", glow))
+	_paint_port_dock_numbers(c)
+
+
+## Every numbered terminal receives its own floor stencil.
+func _paint_port_dock_numbers(c: CanvasItem) -> void:
+	if _port_dock_markings.is_empty():
+		return
+	var cfg := TarmacMarks.config()
+	var font := ThemeDB.fallback_font
+	var size := int(cfg.port_number_px)
+	var paint := Color(str(cfg.colors.main))
+	var stroke := float(cfg.line_m) * PX
+	for mark: Dictionary in _port_dock_markings:
+		var label := "D%d" % int(mark.number)
+		var pixels := Vector2(mark.at) * PX
+		var extent := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size)
+		c.draw_string(font, pixels + Vector2(-extent.x * 0.5, extent.y * 0.35), label,
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, paint)
+		var half_width := extent.x * 0.5 + stroke
+		var top := pixels.y - extent.y * 0.55
+		var bottom := pixels.y + extent.y * 0.55
+		for side: float in [-1.0, 1.0]:
+			var edge := pixels.x + side * half_width
+			c.draw_line(Vector2(edge, top), Vector2(edge, bottom), paint, stroke)
+
+
+## The same tarmac recipe draws every numbered stand, including unoccupied ones.
+func _paint_port_footprints(c: CanvasItem, cfg: Dictionary) -> void:
+	var paint := Color(str(cfg.colors.main))
+	var stop_paint := Color(str(cfg.colors.stop))
+	var width := maxf(2.0, float(cfg.line_m) * PX)
+	for mark: Dictionary in _port_dock_markings:
+		var dimensions: Array = mark.get("footprint", [])
+		if dimensions.size() != 4:
+			continue
+		var hull := Rect2(float(dimensions[0]), float(dimensions[1]),
+			float(dimensions[2]), float(dimensions[3]))
+		var geometry := TarmacMarks.compute(hull, Vector2(mark.nose), {}, {}, cfg)
+		var frame := _px_rect(geometry.frame)
+		c.draw_rect(frame, paint, false, width)
+		for corner: Vector2 in [frame.position, Vector2(frame.end.x, frame.position.y),
+				frame.end, Vector2(frame.position.x, frame.end.y)]:
+			c.draw_circle(corner, width * 2.0, paint)
+		var axis: Array = geometry.axis
+		c.draw_dashed_line((axis[0] as Vector2) * PX, (axis[1] as Vector2) * PX,
+			paint, width, width * 4.0)
+		var nose: Vector2 = geometry.axis[1] - geometry.axis[0]
+		nose = nose.normalized()
+		var side := Vector2(absf(nose.y), absf(nose.x))
+		var arrow := float(cfg.arrow_m) * PX
+		var tip := (axis[1] as Vector2) * PX - nose * float(cfg.margin_m) * PX * 0.5
+		for wing: float in [-1.0, 1.0]:
+			c.draw_line(tip, tip - nose * arrow + side * arrow * 0.5 * wing,
+				paint, width)
+		var bar: Array = geometry.stop_bar
+		c.draw_line((bar[0] as Vector2) * PX, (bar[1] as Vector2) * PX,
+			stop_paint, width * 3.0)
+		c.draw_string(ThemeDB.fallback_font,
+			(bar[1] as Vector2) * PX + Vector2(8.0, 8.0),
+			tr("client.aboard.tarmac.stop"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28,
+			stop_paint)
+		_paint_hatched(c, geometry.exclusion, stop_paint,
+			Color(str(cfg.colors.light)), cfg)
 
 
 func _airlock_hatch() -> Dictionary:
@@ -2638,6 +3151,8 @@ func _paint_airlock_indicator(c: CanvasItem) -> void:
 
 
 func _dock_mark() -> String:
+	if not _port_layout.is_empty() and _port_dock > 0:
+		return "D%d" % _port_dock
 	var digits := ""
 	for character in dock_name:
 		if character >= "0" and character <= "9":
@@ -2685,7 +3200,8 @@ func _paint_tarmac_marks(c: CanvasItem) -> void:
 		return
 	var cfg := TarmacMarks.config()
 	var width := maxf(2.0, float(cfg.line_m) * PX)
-	var paint := Color("#d2b64f")
+	var paint := Color(str(cfg.colors.main))
+	var stop_paint := Color(str(cfg.colors.stop))
 	var frame := _px_rect(marks.frame)
 	c.draw_rect(frame, paint, false, width)
 	var nose: Vector2 = marks.nose
@@ -2702,13 +3218,14 @@ func _paint_tarmac_marks(c: CanvasItem) -> void:
 			frame.end, Vector2(frame.position.x, frame.end.y)]:
 		c.draw_circle(corner, width * 2.0, paint)
 	var bar: Array = marks.stop_bar
-	c.draw_line((bar[0] as Vector2) * PX, (bar[1] as Vector2) * PX, Color("#d94b3d"), width * 3.0)
+	c.draw_line((bar[0] as Vector2) * PX, (bar[1] as Vector2) * PX, stop_paint, width * 3.0)
 	var stop_text := tr("client.aboard.tarmac.stop")
 	c.draw_string(ThemeDB.fallback_font, (bar[1] as Vector2) * PX + Vector2(8.0, 8.0),
-			stop_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28, Color("#d94b3d"))
-	_paint_hatched(c, marks.handling, Color("#d2b64f"), Color("#3d4032"), cfg)
-	_paint_hatched(c, marks.gangway, Color("#4fa1d9"), Color("#e8eef0"), cfg)
-	_paint_hatched(c, marks.exclusion, Color("#d94b3d"), Color("#e8eef0"), cfg)
+			stop_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28, stop_paint)
+	_paint_hatched(c, marks.handling, paint, Color(str(cfg.colors.handling_background)), cfg)
+	_paint_hatched(c, marks.gangway, Color(str(cfg.colors.gangway)),
+		Color(str(cfg.colors.light)), cfg)
+	_paint_hatched(c, marks.exclusion, stop_paint, Color(str(cfg.colors.light)), cfg)
 	var number_at: Vector2 = marks.number_at
 	var mark := _dock_mark()
 	var font := ThemeDB.fallback_font
@@ -2719,9 +3236,10 @@ func _paint_tarmac_marks(c: CanvasItem) -> void:
 	var anchor := number_at * PX + nose * maxf(number_size.dot(run), name_size.dot(run)) * 0.5
 	if not mark.is_empty():
 		c.draw_string(font, anchor + Vector2(-number_size.x * 0.5, 0.0), mark,
-				HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.number_px), Color("#d2b64f", 0.85))
+				HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.number_px), Color(paint, 0.85))
 	c.draw_string(font, anchor + Vector2(-name_size.x * 0.5, 44.0), dock_name,
-			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.designation_px), Color("#3d4032", 0.85))
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.designation_px),
+			Color(str(cfg.colors.designation), 0.85))
 
 
 func _paint_hatched(c: CanvasItem, area: Rect2, one: Color, two: Color, cfg: Dictionary) -> void:
@@ -3279,14 +3797,17 @@ func drop_zone_points() -> Array[Vector2]:
 	return points
 
 
-## A fast expanding and fading ring marks the object currently usable with E.
+## The same expanding ring marks interactive objects and corpses with a uniform to take.
 func _paint_interaction(c: CanvasItem) -> void:
 	if plan == null or state != "aboard" or frozen or outside:
 		return
 	var interaction := interaction_near()
 	if interaction.is_empty() or not interaction.has("point"):
 		return
-	var centre: Vector2 = interaction.point * PX
+	_draw_interaction_ring(c, interaction.point * PX)
+
+
+func _draw_interaction_ring(c: CanvasItem, centre: Vector2) -> void:
 	var pulse := (sin(_interaction_time * TAU * 1.8) + 1.0) * 0.5
 	var radius := PX * lerpf(0.24, 0.52, pulse)
 	var alpha := lerpf(0.68, 0.08, pulse)
@@ -3332,6 +3853,8 @@ func _show_state() -> void:
 	if not notice.is_empty():
 		lines.append(notice)
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
+	lines.append(texts.text("client.aboard.civilian" if not wardrobe.worn_uniform.is_empty() \
+			else "client.aboard.uniform", {"faction": wardrobe.last_uniform}))
 	if order_menu.is_empty() and _hands_free_for_pistol():
 		lines.append(texts.text("client.aboard.pistol_hide" if pistol_drawn \
 				else "client.aboard.pistol_draw"))
@@ -3357,6 +3880,10 @@ func _show_state() -> void:
 		var near_member := listener()
 		if not near_member.is_empty():
 			shown.append(texts.text("client.aboard.order_prompt", {"name": near_member}))
+		var corpse := _corpse_near()
+		if not corpse.is_empty():
+			shown.append(texts.text("client.aboard.loot_uniform", {
+					"faction": str(_corpse_uniforms[corpse])}))
 	_prompt.text = "\n".join(shown)
 
 
@@ -3386,6 +3913,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.aboard.leave_ship")
 		"return":
 			return texts.text("client.cargo.return_to_ship")
+		"port_lift":
+			return texts.text("client.port.use_lift")
 		"intercom":
 			return texts.text("client.interaction.intercom")
 		"galley":

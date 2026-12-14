@@ -17,6 +17,8 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
+const Avatar := preload("res://deck/avatar.gd")
+const UniformLook := preload("res://deck/uniform_look.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
@@ -40,10 +42,13 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
+	"test_uniform_looks", "test_uniform_and_civilian", "test_uniform_taken_after_death",
+	"test_clerk_server_health",
+	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
 		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
@@ -256,12 +261,9 @@ func test_refusals() -> bool:
 		[["categories", 0, "systems", 0, "count"], 0],
 		[["modules", 0, "count"], 0.5], [["modules", 0, "designation"], ""],
 		[["screens", 0, "where"], ""],
-		[["plan", "hull"], [60]], [["plan", "hull"], [-1, 18]],
-		[["plan", "pieces", 0, "rect"], [46, 1, 7, -1]],
 		[["plan", "pieces", 0, "kind"], "zz_kind"],
 		[["plan", "pieces", 0, "module"], "zz_module"],
 		[["plan", "pieces", 7, "category"], "zz_category"],
-		[["plan", "doors", 0, "between"], ["bridge", "zz_absent"]],
 	]:
 		var faulty := vessel.duplicate(true)
 		_set_at(faulty, bound[0], bound[1])
@@ -399,7 +401,7 @@ func test_feed() -> bool:
 	var view_stub := _stub("view", """#!/bin/sh
 case "$4" in
   position) printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}' ;;
-  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","crew":[],"vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[],"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge","rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}' ;;
+  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","crew":[],"vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[],"screens":[],"plan":{"pieces":[{"piece":"bridge","kind":"bridge"},{"piece":"corridor","kind":"corridor"}]}}' ;;
   *) printf '{"type":"view","request":0,"view":"logbook","entries":[]}' ;;
 esac
 """)
@@ -505,8 +507,8 @@ func _vessel_stub() -> String:
 			+ '"crew":[],' \
 			+ '"vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter",' \
 			+ '"module_places":4,"properties":[],"categories":[],"modules":[],' \
-			+ '"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge",' \
-			+ '"rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}'
+			+ '"screens":[],"plan":{"pieces":[{"piece":"bridge","kind":"bridge"},' \
+			+ '{"piece":"corridor","kind":"corridor"}]}}'
 
 
 ## An executable shell script, the view agent of a test.
@@ -540,6 +542,17 @@ func _aboard_message() -> Dictionary:
 			{"handle": 4, "name": "Noor", "room": next}]}
 
 
+## An `aboard` message of the Polo, whose scene gives the geometry: the server names pieces only.
+func _polo_message() -> Dictionary:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var pieces := []
+	for piece: Dictionary in interior.aboard_plan().pieces:
+		pieces.append({"piece": piece.piece, "kind": piece.kind})
+	interior.free()
+	return {"type": "aboard", "tick": 1, "state": "aboard", "vessel_class": "vessel_class.polo",
+		"plan": {"pieces": pieces}, "me": {"room": "bridge"}, "crew": []}
+
+
 ## The room of the plan whose genre carries the console.
 func _console_room(plan: Dictionary) -> String:
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
@@ -551,11 +564,11 @@ func _console_room(plan: Dictionary) -> String:
 	return ""
 
 
-## A room joined to `room` by a door.
+## A room of the plan other than `room`.
 func _neighbour(plan: Dictionary, room: String) -> String:
-	for door: Dictionary in plan.doors:
-		if room in door.between:
-			return door.between[1] if door.between[0] == room else door.between[0]
+	for piece: Dictionary in plan.pieces:
+		if piece.piece != room:
+			return piece.piece
 	return ""
 
 
@@ -575,6 +588,216 @@ func _new_aboard() -> AboardView:
 	root.add_child(view)
 	view.size = Vector2(1200, 800)
 	return view
+
+
+func test_uniform_and_civilian() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["affiliation"] = "tycho"
+	view.receive(message)
+	expect(view.wardrobe.true_affiliation == "tycho" and view.avatar.uniform_faction == "tycho",
+			"the commander does not start in their faction uniform")
+	expect(view.wardrobe.seen_affiliation(true) == "tycho" \
+			and view.wardrobe.seen_affiliation(false).is_empty(),
+			"a first-time witness must see the uniform to infer its faction")
+	var key := InputEventKey.new()
+	key.keycode = KEY_V
+	key.pressed = true
+	view._unhandled_input(key)
+	expect(view.wardrobe.worn_uniform.is_empty() and view.avatar.uniform_faction.is_empty(),
+			"V does not change to civilian clothing")
+	expect(view.wardrobe.seen_affiliation(true).is_empty()
+			and view.wardrobe.true_affiliation == "tycho",
+			"civilian clothing revealed or changed the true faction")
+	view._unhandled_input(key)
+	expect(view.wardrobe.worn_uniform == "tycho", "V does not restore the uniform")
+	view.free()
+	return true
+
+
+func test_uniform_looks() -> bool:
+	var tycho := UniformLook.for_faction("tycho")
+	var serenitatis := UniformLook.for_faction("serenitatis")
+	var pirate := UniformLook.for_faction("bande_pirate-0001")
+	expect(tycho.emblem == "chevron" and serenitatis.emblem == "crescent"
+			and pirate.emblem == "slash", "the faction emblems are not data-driven")
+	expect(tycho.suit != serenitatis.suit and serenitatis.suit != pirate.suit,
+			"different factions have identical uniform palettes")
+	expect(UniformLook.for_faction("République de Tycho") == tycho
+			and UniformLook.for_faction("Équipage Aube", "equipage_independant") \
+			== UniformLook.for_faction("equipage"),
+			"the real organization name or type does not select its visual uniform")
+	var shown := Avatar.new()
+	shown.wear_uniform("bande_pirate-0001")
+	expect(shown.emblem == "slash" and shown.uniform_faction == "bande_pirate-0001",
+			"the avatar does not wear its faction's look")
+	shown.wear_uniform("")
+	expect(shown.emblem == "none" and shown.uniform_faction.is_empty(),
+			"the civilian outfit kept an insignia")
+	shown.free()
+	return true
+
+
+func test_uniform_taken_after_death() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["affiliation"] = "tycho"
+	message.crew[1]["affiliation"] = "serenitatis"
+	message.crew[1]["hp"] = 4
+	view.receive(message)
+	var target: Avatar = view.crew_avatars["Iris"]
+	expect(target.uniform_faction == "serenitatis", "the other faction's uniform is missing")
+	expect(not view.wardrobe.take_from_dead("serenitatis", false),
+			"a living person's uniform can be taken")
+	for shot in 3:
+		view._finish_shot(2, Vector2.ZERO, target)
+		expect(target.visible, "the NPC died before exhausting its health on shot %d" % shot)
+	view._finish_shot(2, Vector2.ZERO, target)
+	expect(not target.visible and view._dead_npcs.has("Iris"),
+			"four projectile impacts did not exhaust four health points")
+	expect(view._corpse_looks.has("Iris") and view._corpse_positions.has("Iris"),
+			"the dead NPC has no persistent body with its suit colours")
+	expect(view._corpse_avatars.has("Iris") and view._corpse_avatars["Iris"].dead,
+			"the fallen NPC is not rendered with the avatar's dead pose")
+	view.receive(message)
+	expect(not target.visible, "a new aboard view resurrected the locally dead NPC")
+	view.position_m = view._corpse_positions["Iris"]
+	var key := InputEventKey.new()
+	key.keycode = KEY_H
+	key.pressed = true
+	view._unhandled_input(key)
+	expect(view.wardrobe.worn_uniform == "serenitatis"
+			and view.wardrobe.true_affiliation == "tycho", "looting changed the true faction")
+	expect(view._corpse_uniforms.is_empty(), "the uniform can be taken twice")
+	expect(view._corpse_positions.has("Iris") and view._corpse_looks.has("Iris")
+			and view._corpse_near().is_empty(),
+			"taking the uniform removed the body or left its loot prompt active")
+	expect(view._corpse_avatars["Iris"].uniform_faction.is_empty(),
+			"the stolen uniform is still visible on the body")
+	view._age_corpses(119.9)
+	expect(view._corpse_avatars.has("Iris"), "the body disappeared before two minutes")
+	view._age_corpses(0.1)
+	expect(not view._corpse_avatars.has("Iris") and not view._corpse_positions.has("Iris")
+			and view._dead_npcs.has("Iris"),
+			"the body stayed after two minutes or its disappearance revived the NPC")
+	view.free()
+	return true
+
+
+func test_clerk_server_health() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
+	var message := _aboard_message()
+	message["clerk"] = {"counter": 912, "hp": 3}
+	view.receive(message)
+	view.server_hit_reporting = true
+	var reported: Array[int] = []
+	view.clerk_hit_requested.connect(func(counter: int) -> void: reported.append(counter))
+	view._finish_shot(2, Vector2.ZERO, view.station_clerk)
+	expect(reported == [912],
+			"the seller hit was not reported by its counter handle")
+	expect(view._npc_hp["delivery_clerk"] == 3 and view.station_clerk.visible,
+			"the client decided seller damage before the server")
+	message["clerk"] = {"counter": 912, "hp": 0}
+	view.receive(message)
+	expect(view._dead_npcs.has("delivery_clerk") and not view.clerk_available(),
+			"the seller did not die from the server's health")
+	message["clerk"] = {"counter": 913, "hp": 3}
+	view.receive(message)
+	expect(view.clerk_available() and not view._corpse_positions.has("delivery_clerk"),
+			"the dead seller of another station remained on the current counter")
+	view.free()
+	var later := _new_aboard()
+	later.dock_name = "Station capitale de Kourou"
+	message["clerk"] = {"counter": 912, "hp": 0, "corpse_visible": false}
+	later.receive(message)
+	expect(later._dead_npcs.has("delivery_clerk")
+			and not later._corpse_positions.has("delivery_clerk"),
+			"reconnecting made an expired seller corpse reappear")
+	later.free()
+	return true
+
+
+func test_projectile_hit_confirmation() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.crew[1]["hp"] = 3
+	view.receive(message)
+	view.server_hit_reporting = true
+	var reports: Array = []
+	view.projectile_hit_requested.connect(func(member: int, name: String) -> void:
+		reports.append([member, name]))
+	var target: Avatar = view.crew_avatars["Iris"]
+	view._finish_shot(2, Vector2.ZERO, target)
+	expect(reports == [[int(view._crew_entries["Iris"]["handle"]), "Iris"]],
+			"a hit on a known crew member was not reported by its visible number")
+	expect(int(view._npc_hp.get("Iris", 0)) == 3,
+			"a report changed health before the server projection")
+	message.crew[1]["hp"] = 2
+	view.receive(message)
+	expect(int(view._npc_hp.get("Iris", 0)) == 2,
+			"the server health was not applied")
+	view.free()
+	return true
+
+
+func test_shared_crew_death_and_uniform() -> bool:
+	var message := _aboard_message()
+	message.me["affiliation"] = "tycho"
+	message.me["affiliation_type"] = "republique"
+	message.me["outfit"] = ""
+	message.me["outfit_type"] = ""
+	message.me["uniforms"] = [{"handle": 1, "name": "tycho", "kind": "republique"}]
+	message.crew[1]["hp"] = 0
+	message.crew[1]["corpse_visible"] = true
+	message.crew[1]["uniform_available"] = true
+	message.crew[1]["affiliation"] = "serenitatis"
+	var view := _new_aboard()
+	view.server_hit_reporting = true
+	view.receive(message)
+	expect(view._dead_npcs.has("Iris") and view._corpse_avatars.has("Iris"),
+			"a newly connected client did not see the dead crew member")
+	expect(view.wardrobe.worn_uniform.is_empty(), "the civilian outfit was not restored")
+	var takes: Array[int] = []
+	view.uniform_take_requested.connect(func(member: int) -> void: takes.append(member))
+	view.position_m = view._corpse_positions["Iris"]
+	view._loot_uniform_near()
+	expect(takes == [2] and view._corpse_uniforms.has("Iris"),
+			"the client took a uniform without server acceptance")
+	message.crew[1]["uniform_available"] = false
+	view.receive(message)
+	expect(not view._corpse_uniforms.has("Iris") and view._corpse_avatars.has("Iris"),
+			"a taken uniform still appears as loot")
+	message.crew[1]["corpse_visible"] = false
+	view.receive(message)
+	expect(not view._corpse_avatars.has("Iris") and view._dead_npcs.has("Iris"),
+			"an expired body remained or revived")
+	message.me["uniforms"].append({"handle": 2, "name": "serenitatis", "kind": "republique"})
+	view.receive(message)
+	var wears: Array[int] = []
+	view.outfit_wear_requested.connect(func(uniform: int) -> void: wears.append(uniform))
+	var key := InputEventKey.new()
+	key.keycode = KEY_V
+	key.pressed = true
+	view._unhandled_input(key)
+	expect(wears == [1], "civilian clothing did not cycle to the first owned uniform")
+	message.me["outfit"] = "tycho"
+	view.receive(message)
+	view._unhandled_input(key)
+	expect(wears == [1, 2], "the stolen uniform cannot be selected")
+	view.free()
+	message.crew[0]["name"] = "Iris"
+	message.crew[0]["hp"] = 3
+	var homonyms := _new_aboard()
+	homonyms.receive(message)
+	expect(homonyms._crew_entries.has("Iris [1]")
+			and not homonyms._crew_entries.has("Iris [2]")
+			and int(homonyms._crew_handles.get("Iris [2]", 0)) == 2
+			and not homonyms._dead_npcs.has("Iris [1]")
+			and homonyms._dead_npcs.has("Iris [2]"),
+			"homonymous crew members share one death state")
+	homonyms.free()
+	return true
 
 
 func _new_host() -> PanelHost:
@@ -989,8 +1212,8 @@ func test_aboard_drawing() -> bool:
 		return true
 	expect(view.plan.pieces.size() == message.plan.pieces.size(),
 			"%d rooms for %d pieces" % [view.plan.pieces.size(), message.plan.pieces.size()])
-	expect(view.doors.size() == message.plan.doors.size(),
-			"%d doors for %d" % [view.doors.size(), message.plan.doors.size()])
+	expect(view.doors.size() >= message.plan.pieces.size() - 1,
+			"%d doors for %d rooms" % [view.doors.size(), message.plan.pieces.size()])
 	for door: Node2D in view.doors:
 		expect(door.z_index < view.avatar.z_index,
 				"a door is drawn over the character: %d >= %d" % [door.z_index, view.avatar.z_index])
@@ -1063,12 +1286,7 @@ func test_aboard_engine_jets() -> bool:
 func test_aboard_flight_locks_station() -> bool:
 	var view := _new_aboard()
 	view.dock_name = "Station capitale de Kourou"
-	var message := _aboard_message()
-	var exterior := []
-	for i in 4:
-		exterior.append({"piece": str(message.plan.pieces[0].piece),
-				"rect": [message.plan.pieces[0].rect[0], message.plan.pieces[0].rect[1], 1, 1]})
-	message.plan["exterior_doors"] = exterior
+	var message := _polo_message()
 	view.receive(message)
 	expect(not view.plan.piece_named("station_corridor").is_empty(), "the composite plan has no station")
 	expect(view._drawing.plan.piece_named("station_corridor").is_empty(),
@@ -1079,9 +1297,13 @@ func test_aboard_flight_locks_station() -> bool:
 	expect(not view._station_drawing.visible, "the station stays visible in flight")
 	expect(view.crowd.grid.plan == view._vessel_plan,
 			"the crowd still collides against the composite plan")
-	view.position_m = view.plan.console.point
-	expect(view.interaction_near().get("action", "") == "screen",
+	var plain := _new_aboard()
+	plain.receive(_aboard_message())
+	plain.take_pilot(_pilot_message(0, 0, flight))
+	plain.position_m = plain.plan.console.point
+	expect(plain.interaction_near().get("action", "") == "screen",
 			"an interior E interaction is unavailable in flight")
+	plain.free()
 	var station_centre := view.plan.centre_of("station_operations")
 	expect(not view._vessel_grid.is_free(station_centre),
 			"the invisible station remains walkable in flight")
@@ -1499,32 +1721,61 @@ func test_flight_room_sync() -> bool:
 
 # PE-T05 (specs/noyau/porte-exterieure.md, PE2, PE3): an exterior door of the plan is drawn on
 # the wall of its room, and the character walking at it stays in the room.
-func test_aboard_hatch() -> bool:
-	var message := _aboard_message()
+# PQ-T02: a station room on the ground of the cargo ramp is reported; one off it is not.
+func test_ramp_zone_overlap() -> bool:
 	var view := _new_aboard()
-	view.receive(message)
-	expect(view.plan.hatches.is_empty(), "an exterior door the view does not give")
+	view.receive(_polo_message())
+	var zone: Rect2 = view.ramp_zone()
+	expect(zone.size != Vector2.ZERO, "the Polo has no ramp zone")
+	view._reported.clear()
+	view._station_plan.pieces = [{"piece": "far", "rect": Rect2(zone.position + Vector2(200, 200), Vector2(4, 4))}]
+	view._report_ramp_overlap("vessel_class.polo")
+	expect(view._reported.is_empty(), "a room off the ramp is reported")
+	view._station_plan.pieces = [{"piece": "shop", "rect": zone}]
+	view._report_ramp_overlap("vessel_class.polo")
+	expect(view._reported.size() == 1, "a room on the ramp is not reported")
 	view.free()
-	# On the top edge of the topmost room, which no other room touches.
-	var top: Dictionary = message.plan.pieces[0]
-	for piece: Dictionary in message.plan.pieces:
-		if piece.rect[1] < top.rect[1]:
-			top = piece
-	var rect: Array = top.rect
-	message.plan["exterior_doors"] = [{"piece": top.piece,
-			"rect": [rect[0] + 1, rect[1], 2, 1]}]
-	view = _new_aboard()
+	return true
+
+
+# PG-T08: a class without a scene gets the default rendering, every piece of the message present.
+func test_aboard_default_rendering() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
 	view.receive(message)
-	expect(view.plan.hatches.size() == 1, "%d exterior doors drawn" % view.plan.hatches.size())
-	if view.plan.hatches.size() == 1:
-		var hatch: Rect2 = view.plan.hatches[0].rect
-		expect(is_equal_approx(hatch.get_center().y, float(rect[1])),
-				"the exterior door is off its wall: %s" % hatch)
-	var room := Rect2(rect[0], rect[1], rect[2], rect[3])
-	view.position_m = Vector2(rect[0] + 2.0, rect[1] + rect[3] * 0.5)
-	for frame in 300:
-		view.advance(1.0 / 30.0, Vector2.UP)
-	expect(room.has_point(view.position_m), "the character went out by the exterior door")
+	for piece: Dictionary in message.plan.pieces:
+		expect(not view.plan.piece_named(piece.piece).is_empty(), "%s is not drawn" % piece.piece)
+	expect(view.plan.pieces.size() == message.plan.pieces.size(), "%d rooms drawn" % view.plan.pieces.size())
+	view.free()
+	return true
+
+
+# PG-T09: a piece of the message that the scene does not have is not drawn.
+func test_aboard_piece_missing_from_scene() -> bool:
+	var view := _new_aboard()
+	var message := _polo_message()
+	message.plan.pieces.append({"piece": "ghost_room", "kind": "bridge"})
+	view.receive(message)
+	expect(view.plan.piece_named("ghost_room").is_empty(), "a piece absent from the scene is drawn")
+	expect(not view.plan.piece_named("bridge").is_empty(), "the bridge of the scene is not drawn")
+	view.free()
+	return true
+
+
+func test_aboard_hatch() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	expect(view.plan.hatches.is_empty(), "an exterior door in a class without a scene")
+	view.free()
+	view = _new_aboard()
+	view.receive(_polo_message())
+	expect(view.plan.hatches.size() == 2, "%d exterior doors drawn" % view.plan.hatches.size())
+	for hatch: Dictionary in view.plan.hatches:
+		var room: Rect2 = view.plan.piece_named(hatch.piece).rect
+		var edge: float = hatch.line
+		expect(is_equal_approx(edge, room.position.x) or is_equal_approx(edge, room.end.x)
+				or is_equal_approx(edge, room.position.y) or is_equal_approx(edge, room.end.y),
+				"the exterior door is off its wall: %s" % [hatch])
 	view.free()
 	return true
 
@@ -1551,7 +1802,7 @@ func test_aboard_walls() -> bool:
 	expect(checked == 3000, "only %d steps checked" % checked)
 	# Straight at a wall: it stops before it.
 	var room: Dictionary = view.plan.piece_named(view.shown_room)
-	view.position_m = view.plan.centre_of(view.shown_room)
+	view.position_m = view.plan.centre_of(view.shown_room) + Vector2(2.5, 0.0)
 	for frame in 300:
 		view.advance(1.0 / 30.0, Vector2.UP)
 	expect((room.rect as Rect2).has_point(view.position_m), "the character went through a wall")
@@ -1707,7 +1958,7 @@ func test_unload_then_airlock() -> bool:
 	var interior := scene.instantiate()
 	var view := _new_aboard()
 	var message := {"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
-		"vessel_class": _class_key(), "plan": interior.aboard_plan(), "me": {"room": "airlock"},
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(), "me": {"room": "airlock"},
 		"crew": [], "cargo": [{"id": 1, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 1},
 			{"id": 2, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 2}]}
 	view.receive(message)
@@ -1979,7 +2230,24 @@ func test_delivery_shop_interaction() -> bool:
 	expect(interaction.get("action", "") == "screen"
 			and interaction.get("screen", "") == "delivery_contracts",
 			"the delivery shop is not offered: %s" % [interaction])
+	for shot in 3:
+		view._damage_npc(view.station_clerk)
+	expect(view._dead_npcs.has("delivery_clerk") and not view.clerk_available(),
+			"the killed clerk is still available for dialogue")
+	expect(view.interaction_near().get("screen", "") != "delivery_contracts",
+			"the dead clerk still advertises a conversation")
+	view._set_docked(true)
+	expect(not view.clerk_available(), "docking revived the dead clerk")
 	view.free()
+	var reconnected := _new_aboard()
+	reconnected.dock_name = "Relais des Quais"
+	var restored := _aboard_message()
+	restored["clerk"] = {"counter": 123, "hp": 0}
+	reconnected.receive(restored)
+	expect(reconnected._dead_npcs.has("delivery_clerk")
+			and not reconnected.clerk_available(),
+			"the server's dead clerk reappeared after reconnecting")
+	reconnected.free()
 	return true
 
 
@@ -2063,6 +2331,13 @@ func test_counter_desk() -> bool:
 			func(prop: Dictionary) -> bool:
 				return prop.get("screen", "") == "commercial_terminal")
 	expect(terminals.size() == 1, "the station has no unique commercial terminal")
+	if not terminals.is_empty():
+		for shot in 3:
+			view._damage_npc(view.station_clerk)
+		view.shown_room = "station_workshop"
+		view.position_m = terminals[0].rect.get_center()
+		expect(view.interaction_near().get("screen", "") == "commercial_terminal",
+				"the terminal stopped working when the clerk died")
 	view.free()
 	return true
 
@@ -2326,6 +2601,8 @@ func test_aboard_texts() -> bool:
 	for path: String in scripts:
 		var source := FileAccess.get_file_as_string(path)
 		for name: String in names:
+			if path.ends_with("/port_plan.gd") and name == "station_gangway":
+				continue
 			expect(not source.contains('"%s"' % name), "%s names %s" % [path, name])
 	var view := _new_aboard()
 	for key: String in ["client.aboard.waiting", "client.aboard.ashore", "client.aboard.feed_ended",
@@ -2351,7 +2628,7 @@ func test_berth_from_systems() -> bool:
 	var interior := scene.instantiate()
 	var view := _new_aboard()
 	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
-		"vessel_class": _class_key(), "plan": interior.aboard_plan(), "me": {"room": "airlock"},
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(), "me": {"room": "airlock"},
 		"crew": [], "cargo": [], "drop_zone": []})
 	view.take_pilot({"type": "pilot", "tick": 1, "state": "unavailable"})
 	expect(view._airlock_hatch().is_empty() or view.tarmac_marks().is_empty(),
@@ -2374,7 +2651,7 @@ func test_airlock_docked_flow() -> bool:
 	view.dock_name = "Station capitale de Kourou"
 	var plan_message: Dictionary = interior.aboard_plan()
 	var message := {"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
-		"vessel_class": _class_key(), "plan": plan_message, "me": {"room": "airlock"},
+		"vessel_class": "vessel_class.polo", "plan": plan_message, "me": {"room": "airlock"},
 		"crew": [], "cargo": [{"id": 1, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 1}],
 		"drop_zone": [{"id": 7, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 0},
 			{"id": 8, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 0},
@@ -2386,6 +2663,11 @@ func test_airlock_docked_flow() -> bool:
 		view.free()
 		interior.free()
 		return true
+	var airlock_room: Rect2 = view.plan.piece_named("airlock").rect
+	expect(airlock_room.size == Vector2(3.0, 2.0),
+			"the compact airlock occupies %s instead of 3 x 2 m" % airlock_room.size)
+	expect(is_equal_approx(float(gate.line), airlock_room.end.y),
+			"the airlock exit no longer sits on the exterior wall")
 	var inside: Vector2 = gate.rect.get_center() + Vector2(0.0, -0.6)
 	view.position_m = inside
 	var offered: Dictionary = view.interaction_near()
@@ -2451,7 +2733,7 @@ func test_cargo_hatch_return() -> bool:
 	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
 	var view := _new_aboard()
 	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
-		"vessel_class": _class_key(), "plan": interior.aboard_plan(), "me": {"room": "cargo_hold"},
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(), "me": {"room": "cargo_hold"},
 		"crew": []})
 	view.ramp = 2
 	var hatch: Dictionary = view._cargo_hatches()[0]
@@ -3076,8 +3358,7 @@ sleep 5
 		var line: String = done.call(texts.text("client.loading.body", {"body": texts.text(body.body),
 				"km": roundi(float(body.radius_m) / 1000.0)}))
 		expect(lines.count(line) == 1, "the body %s: %d lines" % [body.body, lines.count(line)])
-	var plan: String = done.call(texts.text("client.loading.plan", {"pieces": aboard.plan.pieces.size(),
-			"doors": aboard.plan.doors.size()}))
+	var plan: String = done.call(texts.text("client.loading.plan", {"pieces": aboard.plan.pieces.size()}))
 	expect(lines.count(plan) == 1, "the plan: %s" % [lines])
 	expect(lines.has(done.call(texts.text("client.loading.crew", {"count": aboard.crew.size()}))),
 			"the crew: %s" % [lines])
@@ -3587,7 +3868,6 @@ func test_walk_out_of_reach() -> bool:
 func test_walk_door() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()
-	var plan: Dictionary = message.plan
 	var me: String = message.me.room
 	view.receive(message)
 	# A door between two rooms where the character is not, out of its reach.
@@ -3596,7 +3876,7 @@ func test_walk_door() -> bool:
 		if not me in door.between and view.position_m.distance_to(door.centre) > AboardView.DOOR_LEAVE + 1.0:
 			chosen = door
 			break
-	expect(not chosen.is_empty(), "no door away from the character in %s" % [plan.doors])
+	expect(not chosen.is_empty(), "no door away from the character in %s" % [view.plan.doors])
 	if chosen.is_empty():
 		view.free()
 		return true

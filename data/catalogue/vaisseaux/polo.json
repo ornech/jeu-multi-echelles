@@ -54,7 +54,7 @@
       { "id": "cabin_2", "genre": "quarters", "rect": [3, 5, 2, 2] },
       { "id": "corridor", "genre": "corridor", "rect": [3, 4, 7, 1] },
       { "id": "common", "genre": "common", "rect": [5, 1, 5, 3] },
-      { "id": "airlock", "genre": "airlock", "rect": [5, 5, 3, 4] },
+      { "id": "airlock", "genre": "airlock", "rect": [5, 5, 3, 2] },
       { "id": "reserve", "genre": "cargo_hold", "rect": [8, 5, 2, 4] },
       { "id": "cargo_hold", "genre": "cargo_hold", "rect": [10, 0, 4, 9] },
       { "id": "engine_room", "genre": "engine_room", "rect": [14, 1, 4, 3] },
@@ -72,8 +72,127 @@
       { "entre": ["cargo_hold", "engine_room_2"], "rect": [14, 6, 1, 1] }
     ],
     "portes_exterieures": [
-      { "piece": "airlock", "rect": [6, 8, 1, 1] },
+      { "piece": "airlock", "rect": [6, 6, 1, 1] },
       { "piece": "cargo_hold", "rect": [11, 8, 2, 1] }
     ]
+  },
+  "graphe": {
+    "genere": "généré depuis la scène, ne pas éditer à la main",
+    "pieces": [
+      {
+        "genre": "bridge",
+        "id": "bridge"
+      },
+      {
+        "genre": "quarters",
+        "id": "cabin_1"
+      },
+      {
+        "genre": "quarters",
+        "id": "cabin_2"
+      },
+      {
+        "genre": "corridor",
+        "id": "corridor"
+      },
+      {
+        "genre": "common",
+        "id": "common"
+      },
+      {
+        "genre": "airlock",
+        "id": "airlock"
+      },
+      {
+        "genre": "cargo_hold",
+        "id": "reserve"
+      },
+      {
+        "genre": "cargo_hold",
+        "id": "cargo_hold"
+      },
+      {
+        "genre": "engine_room",
+        "id": "engine_room"
+      },
+      {
+        "genre": "engine_room",
+        "id": "engine_room_2"
+      }
+    ],
+    "portes": [
+      {
+        "cout_mm": 5000,
+        "entre": [
+          "bridge",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 4000,
+        "entre": [
+          "cabin_1",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 4000,
+        "entre": [
+          "corridor",
+          "cabin_2"
+        ]
+      },
+      {
+        "cout_mm": 3000,
+        "entre": [
+          "common",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 1500,
+        "entre": [
+          "corridor",
+          "airlock"
+        ]
+      },
+      {
+        "cout_mm": 5000,
+        "entre": [
+          "corridor",
+          "reserve"
+        ]
+      },
+      {
+        "cout_mm": 5500,
+        "entre": [
+          "corridor",
+          "cargo_hold"
+        ]
+      },
+      {
+        "cout_mm": 6000,
+        "entre": [
+          "cargo_hold",
+          "engine_room"
+        ]
+      },
+      {
+        "cout_mm": 6000,
+        "entre": [
+          "cargo_hold",
+          "engine_room_2"
+        ]
+      }
+    ],
+    "portes_exterieures": [
+      {
+        "piece": "airlock"
+      },
+      {
+        "piece": "cargo_hold"
+      }
+    ],
+    "scene": "14a57d9e5bd92c3d"
   }
 }

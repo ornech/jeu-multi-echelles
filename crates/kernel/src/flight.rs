@@ -287,6 +287,7 @@ pub(crate) struct Around<'a> {
     pub(crate) catalog: &'a Catalog,
     pub(crate) cargo: &'a Cargo,
     pub(crate) space: &'a Space,
+    pub(crate) place_layouts: &'a BTreeMap<EntityId, (String, String)>,
 }
 
 /// The tanks and flights of a region.
@@ -322,6 +323,104 @@ fn dockable(vessel: EntityId, around: &Around) -> bool {
         .class_of(vessel)
         .and_then(|class| around.catalog.vessel_class(class))
         .is_none_or(|class| class.dockable)
+}
+
+fn vessel_hull(vessel: EntityId, around: &Around) -> Option<[u64; 2]> {
+    around
+        .cargo
+        .class_of(vessel)
+        .and_then(|class| around.catalog.vessel_class(class))
+        .map(|class| class.plan.hull)
+}
+
+fn dock_capacities(station: EntityId, around: &Around) -> Result<Option<Vec<[u64; 2]>>, ()> {
+    let Some((_, layout)) = around.place_layouts.get(&station) else {
+        return Ok(None);
+    };
+    let layout = serde_json::from_str::<serde_json::Value>(layout).map_err(|_| ())?;
+    let Some(capacities) = layout["dock_footprints"].as_array() else {
+        return Ok(None);
+    };
+    capacities
+        .iter()
+        .map(|size| Ok([size[0].as_u64().ok_or(())?, size[1].as_u64().ok_or(())?]))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+fn size_fits(hull: [u64; 2], capacity: [u64; 2]) -> bool {
+    hull[0] <= capacity[0] && hull[1] <= capacity[1]
+}
+
+fn best_compatible_dock(
+    hull: [u64; 2],
+    capacities: &[[u64; 2]],
+    free: impl Iterator<Item = u32>,
+) -> Option<u32> {
+    free.filter(|dock| {
+        capacities
+            .get((*dock - 1) as usize)
+            .is_some_and(|capacity| size_fits(hull, *capacity))
+    })
+    .min_by_key(|dock| {
+        let size = capacities[(*dock - 1) as usize];
+        (size[0].saturating_mul(size[1]), *dock)
+    })
+}
+
+fn footprint_fits(vessel: EntityId, station: EntityId, dock: u32, around: &Around) -> bool {
+    let Some(hull) = vessel_hull(vessel, around) else {
+        return true;
+    };
+    match dock_capacities(station, around) {
+        Ok(None) => true,
+        Ok(Some(capacities)) => capacities
+            .get((dock - 1) as usize)
+            .is_some_and(|capacity| size_fits(hull, *capacity)),
+        Err(()) => false,
+    }
+}
+
+fn free_compatible_dock(vessel: EntityId, station: EntityId, around: &Around) -> Option<u32> {
+    let Some(count) = around.entities.docks_of(station) else {
+        return around
+            .entities
+            .free_dock(station)
+            .filter(|dock| footprint_fits(vessel, station, *dock, around));
+    };
+    let free = (1..=count).filter(|dock| {
+        around
+            .entities
+            .check_dock(station, Some(*dock), true)
+            .is_ok()
+    });
+    match dock_capacities(station, around) {
+        Err(()) => None,
+        Ok(None) => free.min(),
+        Ok(Some(capacities)) => best_compatible_dock(
+            vessel_hull(vessel, around).unwrap_or([0, 0]),
+            &capacities,
+            free,
+        ),
+    }
+}
+
+#[cfg(test)]
+mod dock_capacity_tests {
+    use super::best_compatible_dock;
+
+    #[test]
+    fn a_large_vessel_skips_small_free_docks_and_uses_the_tightest_fit() {
+        let capacities = [[18, 9], [180, 54], [120, 36], [120, 36]];
+        assert_eq!(
+            best_compatible_dock([120, 36], &capacities, [1, 2, 3, 4].into_iter()),
+            Some(3)
+        );
+        assert_eq!(
+            best_compatible_dock([120, 36], &capacities, [1].into_iter()),
+            None
+        );
+    }
 }
 
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, FlightError> {
@@ -576,7 +675,11 @@ impl Flight {
                 Some(dock.map_err(FlightError::Dock)?),
                 dockable(vessel, around),
             )
-            .map_err(FlightError::Dock)
+            .map_err(FlightError::Dock)?;
+        if !footprint_fits(vessel, station, dock.map_err(FlightError::Dock)?, around) {
+            return Err(FlightError::Dock(DockError::FootprintTooLarge));
+        }
+        Ok(())
     }
 
     /// The station a vessel leaves: its berth, or the establishment it holds near (AD-T04).
@@ -590,13 +693,23 @@ impl Flight {
 
     /// A dock frees at `station`: the dockable vessel holding there longest, the smallest
     /// identifier first, is to dock at the same tick (AD-T05).
-    fn call_holder(&mut self, station: EntityId, cause: &str, tick: u64, around: &Around) {
+    fn call_holder(
+        &mut self,
+        station: EntityId,
+        freed_dock: Option<u32>,
+        cause: &str,
+        tick: u64,
+        around: &Around,
+    ) {
         let longest = self
             .courses
             .iter()
             .filter(|(vessel, course)| {
                 matches!(course, Course::Holding { station: near, cause: None } if *near == station)
                     && dockable(**vessel, around)
+                    && (freed_dock
+                        .is_some_and(|dock| footprint_fits(**vessel, station, dock, around))
+                        || free_compatible_dock(**vessel, station, around).is_some())
             })
             .map(|(vessel, _)| (self.since.get(vessel).copied().unwrap_or(0), *vessel))
             .min();
@@ -1033,11 +1146,16 @@ impl Flight {
                 let vessel = field(declared, "vessel_id").ok().and_then(entity);
                 let freed = vessel
                     .filter(|vessel| !self.courses.contains_key(vessel))
-                    .and_then(|vessel| around.entities.moored_at(vessel));
+                    .and_then(|vessel| {
+                        around
+                            .entities
+                            .moored_at(vessel)
+                            .map(|station| (station, around.entities.dock_of(vessel)))
+                    });
                 let berth = self.follow_flight(fact, declared, around);
                 // A vessel that leaves its dock frees it.
-                if let (Some(station), Some((_, None))) = (freed, berth) {
-                    self.call_holder(station, fact.id(), fact.tick(), around);
+                if let (Some((station, dock)), Some((_, None))) = (freed, berth) {
+                    self.call_holder(station, dock, fact.id(), fact.tick(), around);
                 }
                 return berth;
             }
@@ -1317,7 +1435,7 @@ impl Flight {
                 },
             ) => {
                 let mut fields = alloc::vec![("vessel_id", id), ("station", integer(*station))];
-                let free = around.entities.free_dock(*station);
+                let free = free_compatible_dock(vessel, *station, around);
                 match free.filter(|_| dockable(vessel, around)) {
                     Some(dock) => {
                         version = DOCKING_VERSION;

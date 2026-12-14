@@ -89,6 +89,8 @@ pub enum DockError {
     UnknownDock,
     /// The class of the vessel cannot occupy a dock (AD-T03).
     ClassNotDockable,
+    /// The vessel's footprint exceeds the capacity painted at this dock.
+    FootprintTooLarge,
     /// An establishment has at least one dock.
     NoDock,
 }
@@ -99,6 +101,7 @@ impl DockError {
             Self::DockOccupied => "docking.dock_occupied",
             Self::UnknownDock => "docking.unknown_dock",
             Self::ClassNotDockable => "docking.class_not_dockable",
+            Self::FootprintTooLarge => "docking.footprint_too_large",
             Self::NoDock => "docking.no_dock",
         }
     }
@@ -384,6 +387,10 @@ impl Entities {
             .iter()
             .find(|(_, constituted)| **constituted == place)
             .map(|(vessel, _)| *vessel)
+    }
+
+    pub(crate) fn vessel_place(&self, vessel: EntityId) -> Option<EntityId> {
+        self.vessel_places.get(&vessel).copied()
     }
 
     /// Moves a vessel: to the berth of a station, at a numbered dock or not, or away from

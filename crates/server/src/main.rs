@@ -264,6 +264,7 @@ fn run(
         time,
         notices,
         accounts,
+        layouts,
     } = server::starting::load(&data)?;
     let state = state_folder(&data, state, access.local, folder.as_ref());
     let (store, kernel, reached) = Store::open(&state, kernel, &zero_snapshot)?;
@@ -285,7 +286,7 @@ fn run(
         enrolments = enrolments.with_local_device(folder.join("device.pub"), account);
     }
     let clock = ResumedClock::new(reached, time.k, time.region_tick_ms)?;
-    let server = Server::with_restored_world(
+    let server = Server::with_restored_world_and_layouts(
         enrolments,
         Arc::new(clock),
         Box::new(SystemEntropy),
@@ -293,6 +294,7 @@ fn run(
         time,
         Some(store),
         reached,
+        Some(layouts),
     );
     let cert =
         rcgen::generate_simple_self_signed(["localhost".to_owned()]).map_err(|e| e.to_string())?;

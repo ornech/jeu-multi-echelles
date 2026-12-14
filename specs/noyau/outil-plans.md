@@ -53,6 +53,8 @@ Une erreur de format donne sa ligne et sa colonne dans le fichier ; rien n'est �
 
 Le moteur est le chargeur `world`, appelé par un exécutable `plans` : `cargo run -q -p world --bin plans -- <racine> [--catalogue <dossier>]` écrit sur la sortie standard, en JSON, le plan de chaque classe porté par son fait `vessel.class.defined`, ou le refus du chargement sur la sortie d'erreur, avec un code de sortie non nul.
 
+Le même exécutable génère le graphe de pont (`specs/noyau/graphe-de-pont.md`) : `plans <racine> --graphe` écrit la section `graphe` de chaque fiche de classe dont la scène `client/interieurs/<classe>.tscn` existe, et n'écrit rien si une scène est refusée (message sur la sortie d'erreur, code non nul) ; `plans <racine> --graphe --check` n'écrit rien et échoue si une fiche diffère de ce que sa scène donne (PG-T06).
+
 ## 4. Invariants
 
 - **OP-I1.** L'outil ne juge pas un plan : seul le chargeur l'accepte ou le refuse.

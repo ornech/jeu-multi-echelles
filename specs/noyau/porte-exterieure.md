@@ -37,7 +37,7 @@ Dans le monde de référence, la table `porte_exterieure` (MCD `7-catalogue.mcd`
 ### 2.2 Fait, vue et message
 
 - Le fait `vessel.class.defined` porte, dans `plan`, `exterior_doors` : liste de `{ piece, rect }`, triée par pièce puis par rectangle ; le champ est omis quand la liste est vide, pour que les classes sans porte extérieure gardent leur fait à l'identique.
-- La vue `vessel` et le message `aboard` portent le même champ dans leur `plan`, seulement pour une pièce montrée.
+- Remplacé le 2026-12-13 (PS4, `docs/decisions/2026-12-13-plan-de-pont-source-unique-client.md`) : la vue `vessel` et le message `aboard` ne portent plus de `exterior_doors` ; le fait de classe le garde pour le noyau.
 
 ### 2.3 Refus
 
@@ -47,7 +47,7 @@ Au chargement, `world.vessel_class_plan_invalid`, au chemin `plan/portes_exterie
 
 - **PE1.** Un trajet à bord ne passe jamais par une porte extérieure : le chemin de `presence-a-bord.md` (3.3) ne suit que les portes entre deux pièces.
 - **PE2.** Le client dessine la porte extérieure dans une **ouverture découpée dans la cloison** de la pièce (jamais posée par-dessus un mur continu), d'une apparence distincte d'une porte intérieure. Fermée, elle arrête le personnage comme une cloison. Elle ne s'ouvre qu'à quai (accès à la station), quand le personnage est à portée ; ouverte, le personnage la franchit à pied vers la station. Hors quai, l'ouverture reste fermée et le personnage ne passe pas.
-- **PE3.** Le client ne place aucune porte extérieure que la vue ne donne pas.
+- **PE3.** Le client place les portes extérieures de la scène de la classe ; une classe sans scène n'en a aucune (PS6).
 
 ## 4. Critères d'acceptation
 
@@ -56,8 +56,8 @@ Au chargement, `world.vessel_class_plan_invalid`, au chemin `plan/portes_exterie
 | PE-T01 | 2.3 | Une fiche dont une porte extérieure nomme une pièce absente, sort du cadre, n'est pas sur un bord de sa pièce, ou donne sur une autre pièce est refusée avec `world.vessel_class_plan_invalid` et son chemin. | négatif |
 | PE-T02 | 2.1, 2.2 | Le fait de la classe du Polo porte la porte cargo de sa fiche ; celui d'une classe sans porte extérieure n'a pas le champ. | exemple |
 | PE-T03 | PE1 | Sur un plan de test où une porte extérieure semblerait raccourcir un trajet, le chemin et la durée sont ceux du plan sans elle. | métamorphique |
-| PE-T04 | 2.2, PE3 | La vue `vessel` et le message `aboard` portent les portes extérieures du plan, et aucune pour une pièce non montrée. | exemple |
-| PE-T05 | PE2 | Le client dessine une porte extérieure par porte de la vue, dans une ouverture de la cloison de sa pièce, et le personnage ne la franchit pas tant qu'elle est fermée. | exemple |
+| PE-T04 | 2.2, PE3 | *(supprimé le 2026-12-13 : le serveur n'envoie plus aucune porte, la géométrie vit dans la scène du client — `docs/decisions/2026-12-13-plan-de-pont-source-unique-client.md`)* | — |
+| PE-T05 | PE2 | Le client dessine une porte extérieure par porte de la scène de la classe, dans une ouverture de la cloison de sa pièce, et le personnage ne la franchit pas tant qu'elle est fermée. | exemple |
 
 ## 5. Choix techniques (tranchés par Claude, signalés)
 

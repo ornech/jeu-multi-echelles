@@ -317,39 +317,18 @@ pub struct VesselScreen {
 pub struct VesselPiece {
     pub piece: String,
     pub kind: String,
-    pub rect: [u64; 4],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub module: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
 }
 
-/// A door of the deck plan, between two pieces the view gives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct VesselDoor {
-    pub between: [String; 2],
-    pub rect: [u64; 4],
-}
-
-/// The deck plan of the vessel's class, module bays filled.
+/// The pieces of the vessel's class that depend on the state of the world, module bays filled.
+/// No geometry: the client owns the shape of the deck (`specs/noyau/graphe-de-pont.md`, PG-I1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VesselPlan {
-    pub hull: [u64; 2],
     pub pieces: Vec<VesselPiece>,
-    pub doors: Vec<VesselDoor>,
-    /// Doors to the outside of the vessel (`specs/noyau/porte-exterieure.md`); omitted when
-    /// there is none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub exterior_doors: Vec<VesselExteriorDoor>,
-}
-
-/// A door from a piece to the outside of the vessel, through the hull.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VesselExteriorDoor {
-    pub piece: String,
-    pub rect: [u64; 4],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -550,6 +529,13 @@ pub enum ServerMessage {
         state: RadarState,
         blips: Vec<RadarBlip>,
     },
+    /// The fixed port of the berth, sent once when a connection first sees this dock.
+    #[serde(rename = "port_layout")]
+    PortLayout {
+        tick: u64,
+        dock: u32,
+        layout: serde_json::Value,
+    },
     /// What the character perceives of its vessel at a tick, sent without request
     /// (specs/noyau/bord-du-vaisseau.md, section 3.1). No entity identifier.
     #[serde(rename = "aboard")]
@@ -566,6 +552,9 @@ pub enum ServerMessage {
         me: Option<Whereabouts>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         crew: Vec<CrewWhereabouts>,
+        /// The station counter's clerk, when the vessel is at a station with a counter.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clerk: Option<CounterClerk>,
         /// Containers and market lines available at the vessel's berth.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         cargo: Vec<PilotContainer>,
@@ -733,6 +722,16 @@ pub struct PilotContainer {
     pub locked: bool,
 }
 
+/// Persistent status of the clerk assigned to a station counter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterClerk {
+    pub counter: u64,
+    pub hp: u32,
+    /// The corpse is still within its two minutes of world time.
+    pub corpse_visible: bool,
+}
+
 /// One market line available to an onboard cargo interaction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -836,6 +835,26 @@ pub enum AboardAccess {
 pub struct Whereabouts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+    /// The character's own organization, visible to that character alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliation_type: Option<String>,
+    /// Currently worn faction name; an empty string means civilian clothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outfit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outfit_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uniforms: Vec<UniformOption>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UniformOption {
+    pub handle: u64,
+    pub name: String,
+    pub kind: String,
 }
 
 /// A crew member perceived aboard (specs/noyau/marche-de-l-equipage.md, section 3.1): its crew
@@ -846,6 +865,17 @@ pub struct CrewWhereabouts {
     /// Crew number: rank from 1 in the crew by entity identifier, not an identifier.
     pub handle: u64,
     pub name: String,
+    /// Hit points in the shared world. Absent for worlds without crew health.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corpse_visible: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uniform_available: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliation_type: Option<String>,
     /// Key of the activity of its routine, or of its order; none for a character an account
     /// controls.
     #[serde(default, skip_serializing_if = "Option::is_none")]

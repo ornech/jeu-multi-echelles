@@ -317,6 +317,13 @@ func _paint_floors(c: CanvasItem) -> void:
 		if piece.look.has("cockpit_texture"):
 			continue
 		var r := _px(piece.rect)
+		if piece.look.has("airlock_texture"):
+			var art: Texture2D = piece.look.airlock_texture
+			var source_size := art.get_size()
+			# The hatch leaf is drawn on the door layer so it vanishes when the hatch opens.
+			c.draw_texture_rect_region(art, r,
+					Rect2(Vector2.ZERO, Vector2(source_size.x, source_size.y * 0.815)))
+			continue
 		if piece.look.has("floor_texture"):
 			_draw_plated_strip(c, piece.look.floor_texture, r, 2.0 * PX)
 			continue
@@ -359,7 +366,15 @@ func _paint_walls(c: CanvasItem) -> void:
 		var hatch: Dictionary = plan.hatches[index]
 		_hatch_frame(c, _px(hatch.rect), hatch.axis)
 		if not bool(open_hatches.get(index, false)):
-			_hatch(c, _px(hatch.rect), hatch.axis)
+			var room: Dictionary = plan.piece_named(str(hatch.piece))
+			var art: Texture2D = room.get("look", {}).get("airlock_texture")
+			if art != null and hatch.axis == "h":
+				var hatch_rect := _px(hatch.rect)
+				c.draw_texture_rect_region(art,
+						Rect2(hatch_rect.get_center() + Vector2(-61.0, -22.0), Vector2(122.0, 44.0)),
+						Rect2(438.0, 834.0, 660.0, 190.0))
+			else:
+				_hatch(c, _px(hatch.rect), hatch.axis)
 
 
 func _has_painted_cockpit() -> bool:

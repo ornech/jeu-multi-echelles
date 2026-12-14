@@ -466,26 +466,16 @@ pub struct VesselScreenView {
 pub struct VesselPieceView {
     pub piece: String,
     pub kind: String,
-    pub rect: [u64; 4],
     pub module: Option<String>,
     pub category: Option<String>,
 }
 
-/// A door of the deck plan, between two pieces the view gives.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VesselDoorView {
-    pub between: [String; 2],
-    pub rect: [u64; 4],
-}
-
-/// The deck plan of the vessel's class, its module bays filled (IJ4, IJ5).
+/// The pieces of the vessel's class that depend on the state of the world, its module bays
+/// filled (IJ4, IJ5). No geometry: the client owns the shape of the deck
+/// (`specs/noyau/graphe-de-pont.md`, PG-I1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VesselPlanView {
-    pub hull: [u64; 2],
     pub pieces: Vec<VesselPieceView>,
-    pub doors: Vec<VesselDoorView>,
-    /// The exterior doors of the pieces the view gives (`specs/noyau/porte-exterieure.md`).
-    pub exterior_doors: Vec<crate::ExteriorDoor>,
 }
 
 /// The sheet of a vessel: its class, its declared and computed properties, its onboard
@@ -675,7 +665,7 @@ pub(crate) fn vessel_view(
         .collect();
 
     // The plan of the class: a system room stays when its category has a system aboard; a bay
-    // takes the next module, by place identifier; a door stays when both its pieces do.
+    // takes the next module, by place identifier;
     let present: BTreeSet<&str> = categories.iter().map(|c| c.category.as_str()).collect();
     let mut kept: Vec<&crate::fact::DeckPiece> = class
         .plan
@@ -701,37 +691,11 @@ pub(crate) fn vessel_view(
         pieces.push(VesselPieceView {
             piece: piece.piece.clone(),
             kind: piece.kind.clone(),
-            rect: piece.rect,
             module,
             category: piece.category.clone(),
         });
     }
-    let drawn: BTreeSet<&str> = pieces.iter().map(|piece| piece.piece.as_str()).collect();
-    let doors = class
-        .plan
-        .doors
-        .iter()
-        .filter(|door| {
-            drawn.contains(door.between[0].as_str()) && drawn.contains(door.between[1].as_str())
-        })
-        .map(|door| VesselDoorView {
-            between: door.between.clone(),
-            rect: door.rect,
-        })
-        .collect();
-    let exterior_doors = class
-        .plan
-        .exterior_doors
-        .iter()
-        .filter(|door| drawn.contains(door.piece.as_str()))
-        .cloned()
-        .collect();
-    let plan = VesselPlanView {
-        hull: class.plan.hull,
-        pieces,
-        doors,
-        exterior_doors,
-    };
+    let plan = VesselPlanView { pieces };
 
     let crew = entities
         .crew_of(vessel)

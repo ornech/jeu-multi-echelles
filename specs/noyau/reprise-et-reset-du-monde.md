@@ -18,7 +18,7 @@ Le reset est global au monde de la partie, pas limité au vendeur ou au personna
 2. À chaque changement du monde, le serveur conserve les nouveaux faits avant de confirmer l'action au client ou de continuer à servir le monde. Une erreur de conservation arrête le service avec un motif stable.
 3. Au lancement suivant, le serveur réimporte l'état zéro et compare son empreinte avec le point de contrôle conservé. Il vérifie la chaîne du FactLog, puis rejoue les faits postérieurs au point de contrôle. Toute divergence refuse le lancement ; elle ne déclenche jamais un reset implicite.
 4. Le temps du monde reste arrêté pendant l'absence du serveur. L'origine de l'horloge est recalculée au lancement, conformément à `avance-du-monde.md` §3.5 ; elle n'est pas persistée.
-5. La commande de reset n'est disponible que lorsque le serveur ne sert aucune session. Elle archive durablement l'identifiant de partie, le FactLog et ses métadonnées, puis crée une nouvelle partie depuis l'état zéro au tick 0. Une interruption pendant l'opération laisse soit l'ancienne partie récupérable, soit la nouvelle partie complète, jamais un état partiel présenté comme valide.
+5. La commande de reset n'est disponible que lorsque le serveur ne sert aucune session. Elle archive durablement l'identifiant de partie, le FactLog et ses métadonnées, puis crée une nouvelle partie depuis l'état zéro au tick 0. Ce reset explicite reste possible lorsque les données de départ ont changé : l'ancienne partie est conservée telle quelle, et la nouvelle part des données actuelles. Une interruption pendant l'opération laisse soit l'ancienne partie récupérable, soit la nouvelle partie complète, jamais un état partiel présenté comme valide.
 6. La nouvelle partie possède un nouvel identifiant. Une session, un cache ou une demande liés à l'ancienne partie sont rejetés ou invalidés lors de la reconnexion.
 
 L'emplacement des fichiers, leur enveloppe versionnée et la commande exacte sont des choix techniques du serveur. Ils ne changent ni les données du monde ni les règles de jeu. Aucun instantané périodique ni migration de format n'est exigé pour ce premier incrément : l'état zéro est reconstruit, puis le FactLog conservé est rejoué.
@@ -41,6 +41,7 @@ L'emplacement des fichiers, leur enveloppe versionnée et la commande exacte son
 | RM-T04 | RM-I3 | Altérer un fait ou modifier les données de départ fait refuser la reprise avec un motif stable, sans créer de nouvelle partie. |
 | RM-T05 | RM-I3, RM-I4 | Interrompre un reset aux étapes d'archivage et de création permet un nouveau lancement cohérent, sans perte de l'archive. |
 | RM-T06 | RM-I5 | Une panne d'écriture après calcul d'un fait empêche sa confirmation et arrête le service ; la reprise retrouve seulement le dernier état durable. |
+| RM-T07 | RM-I2, RM-I4 | Avec des données de départ modifiées, la reprise refuse l'empreinte différente, mais un reset explicite archive l'ancienne partie et démarre à T0 avec la nouvelle empreinte. |
 
 ## 5. Tick de reprise
 

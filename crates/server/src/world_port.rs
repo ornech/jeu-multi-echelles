@@ -24,6 +24,9 @@ pub trait WorldPort: Send {
         None
     }
     fn controlled_character(&self, account: &str) -> Option<EntityId>;
+    fn initial_affiliation_display_of(&self, _character: EntityId) -> Option<(String, String)> {
+        None
+    }
     fn intent_status(&self, intent: &Intent) -> PortStatus;
     fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection>;
     /// Advances the world to `tick` (`specs/noyau/avance-du-monde.md`): the stable codes of the
@@ -101,6 +104,27 @@ pub trait WorldPort: Send {
     fn station_counter(&self, _station: EntityId) -> Option<EntityId> {
         None
     }
+    fn clerk_hp(&self, _counter: EntityId) -> Option<u32> {
+        None
+    }
+    fn clerk_dead_at(&self, _counter: EntityId) -> Option<u64> {
+        None
+    }
+    fn crew_hp(&self, _character: EntityId) -> Option<u32> {
+        None
+    }
+    fn crew_dead_at(&self, _character: EntityId) -> Option<u64> {
+        None
+    }
+    fn uniform_available(&self, _victim: EntityId) -> bool {
+        false
+    }
+    fn uniform_inventory(&self, _character: EntityId) -> Vec<(u64, String, String)> {
+        Vec::new()
+    }
+    fn worn_uniform_display(&self, _character: EntityId) -> Option<(String, String)> {
+        None
+    }
     /// Distance in metres between two places at `time_ms`, when the world can tell it.
     fn distance_between(&self, _from: EntityId, _to: EntityId, _time_ms: i64) -> Option<i64> {
         None
@@ -108,6 +132,22 @@ pub trait WorldPort: Send {
     /// Proper noun of a place, for the views that name a station (world data, not translated).
     fn place_name(&self, _place: EntityId) -> Option<String> {
         None
+    }
+
+    /// Effective geometry of a place after materialization, if it has one.
+    fn place_layout(&self, _place: EntityId) -> Option<String> {
+        None
+    }
+
+    /// Records a generated plan as a world fact, once for this place.
+    fn materialize_place_layout(
+        &mut self,
+        _tick: u64,
+        _place: EntityId,
+        _generator_version: String,
+        _layout_json: String,
+    ) -> Result<(), String> {
+        Err("places.materialization_unsupported".into())
     }
     /// Catalogue key of a good's designation, translated by the client (A12).
     fn good_designation(&self, _good: i64) -> Option<String> {
@@ -140,6 +180,9 @@ pub trait WorldPort: Send {
     }
     /// The access regime of the vessel carrying `character`.
     fn vessel_state(&self, _character: EntityId) -> Option<kernel::VesselState> {
+        None
+    }
+    fn dock_of(&self, _vessel: EntityId) -> Option<u32> {
         None
     }
     /// The key of what a crew member does at `tick`: the kind of its order, else the activity
@@ -262,6 +305,10 @@ impl WorldPort for Kernel {
         Kernel::controlled_character(self, account)
     }
 
+    fn initial_affiliation_display_of(&self, character: EntityId) -> Option<(String, String)> {
+        Kernel::initial_affiliation_display_of(self, character)
+    }
+
     fn intent_status(&self, intent: &Intent) -> PortStatus {
         match Kernel::intent_status(self, intent) {
             IntentStatus::Unknown => PortStatus::Unknown,
@@ -352,6 +399,45 @@ impl WorldPort for Kernel {
         Kernel::station_counter(self, station)
     }
 
+    fn clerk_hp(&self, counter: EntityId) -> Option<u32> {
+        Kernel::clerk_hp(self, counter)
+    }
+
+    fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
+        Kernel::clerk_dead_at(self, counter)
+    }
+
+    fn crew_hp(&self, character: EntityId) -> Option<u32> {
+        Kernel::crew_hp(self, character)
+    }
+
+    fn crew_dead_at(&self, character: EntityId) -> Option<u64> {
+        Kernel::crew_dead_at(self, character)
+    }
+
+    fn uniform_available(&self, victim: EntityId) -> bool {
+        Kernel::uniform_available(self, victim)
+    }
+
+    fn uniform_inventory(&self, character: EntityId) -> Vec<(u64, String, String)> {
+        Kernel::uniform_inventory(self, character)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, id)| {
+                Kernel::uniform_appearance(self, id)
+                    .map(|(name, kind)| (index as u64 + 1, name, kind))
+            })
+            .collect()
+    }
+
+    fn worn_uniform_display(&self, character: EntityId) -> Option<(String, String)> {
+        Some(
+            Kernel::worn_uniform(self, character)
+                .and_then(|id| Kernel::uniform_appearance(self, id))
+                .unwrap_or_default(),
+        )
+    }
+
     fn known_prices(&self, character: EntityId) -> Vec<(EntityId, i64, kernel::Reading)> {
         Kernel::known_prices(self, character)
     }
@@ -371,6 +457,22 @@ impl WorldPort for Kernel {
 
     fn place_name(&self, place: EntityId) -> Option<String> {
         Kernel::place_name(self, place).map(String::from)
+    }
+
+    fn place_layout(&self, place: EntityId) -> Option<String> {
+        Kernel::place_layout(self, place).map(|(_, json)| json.to_owned())
+    }
+
+    fn materialize_place_layout(
+        &mut self,
+        tick: u64,
+        place: EntityId,
+        generator_version: String,
+        layout_json: String,
+    ) -> Result<(), String> {
+        Kernel::materialize_place_layout(self, tick, place, generator_version, layout_json)
+            .map(|_| ())
+            .map_err(|error| format!("places.materialization_refused: {error:?}"))
     }
 
     fn good_designation(&self, good: i64) -> Option<String> {
@@ -408,7 +510,14 @@ impl WorldPort for Kernel {
         Kernel::vessel_state(self, vessel).ok()
     }
 
+    fn dock_of(&self, vessel: EntityId) -> Option<u32> {
+        Kernel::dock_of(self, vessel)
+    }
+
     fn activity(&self, character: EntityId, tick: u64) -> Option<String> {
+        if self.crew_hp(character) == Some(0) {
+            return None;
+        }
         if let kernel::CrewState::Order { kind, .. } = Kernel::crew_state(self, character) {
             return serde_json::to_value(kind)
                 .ok()

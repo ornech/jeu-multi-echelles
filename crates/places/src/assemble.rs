@@ -257,13 +257,31 @@ impl Builder<'_> {
         clearance: Clearance,
         docks: u64,
         gallery: &str,
+        capacities: &[[u64; 2]],
     ) -> Option<()> {
         // The side of the docks of a comb, relative to the heading of each arm.
         let quarter = if self.draws.below(2) == 0 { 1 } else { 3 };
         // Docks further apart than a segment leave every other side of a gallery empty.
-        let longest = docks as usize * 2 + 4;
+        // A 360 m stand may need many gallery segments before its reserved ground is clear.
+        // Keep a finite bound, derived from the requested footprints rather than a fixed
+        // two-segment gap that only fits the old 18 m clearance.
+        let largest = capacities
+            .iter()
+            .map(|size| size[0].max(size[1]))
+            .max()
+            .unwrap_or(18);
+        let longest = docks as usize * (largest as usize / 4 + 4) + 4;
         let count = arms.len();
         for dock in 0..docks as usize {
+            let clearance = capacities
+                .get(dock)
+                .map(|size| Clearance {
+                    width: clearance.width.max((size[1] as i64 + 3) * 1_000),
+                    back: clearance.back,
+                    forward: clearance.forward.max((size[0] as i64 + 2) * 1_000),
+                    far_end: true,
+                })
+                .unwrap_or(clearance);
             let arm = &mut arms[dock % count];
             loop {
                 let open: Vec<Free> = arm
@@ -571,7 +589,13 @@ fn wanted<'a>(base: &Settlement, recipe: &'a Recipe, mut draws: Draws, wings: u6
 }
 
 /// One attempt on the ground; `None` when the drawn shape does not fit.
-fn ground(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) -> Option<Port> {
+fn ground(
+    mut builder: Builder,
+    recipe: &Recipe,
+    wanted: &Wanted,
+    docks: u64,
+    capacities: &[[u64; 2]],
+) -> Option<Port> {
     let skeleton = Skeleton::ALL[builder.draws.below(Skeleton::ALL.len())];
     builder.centre(&recipe.centre)?;
 
@@ -593,7 +617,15 @@ fn ground(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) ->
     let places = wanted.public.iter().copied().chain(others).collect();
     builder.places(places, &mut lanes, &recipe.concourse)?;
     let (berth, clearance) = (&recipe.berth, recipe.clearance);
-    builder.docks(arms, skeleton, berth, clearance, docks, &recipe.gallery)?;
+    builder.docks(
+        arms,
+        skeleton,
+        berth,
+        clearance,
+        docks,
+        &recipe.gallery,
+        capacities,
+    )?;
     Some(Port {
         skeleton,
         modules: builder.plan,
@@ -602,7 +634,13 @@ fn ground(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) ->
 }
 
 /// One attempt for a station: its ring, then its hub drawn above it.
-fn orbit(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) -> Option<Port> {
+fn orbit(
+    mut builder: Builder,
+    recipe: &Recipe,
+    wanted: &Wanted,
+    docks: u64,
+    capacities: &[[u64; 2]],
+) -> Option<Port> {
     let skeleton = Skeleton::ALL[builder.draws.below(Skeleton::ALL.len())];
     builder.centre(&recipe.centre)?;
     let tips = [builder.middle(Side::West)?, builder.middle(Side::East)?];
@@ -638,7 +676,15 @@ fn orbit(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) -> 
         far_end: true,
         ..recipe.clearance
     };
-    builder.docks(arms, skeleton, berth, clearance, docks, &recipe.gallery)?;
+    builder.docks(
+        arms,
+        skeleton,
+        berth,
+        clearance,
+        docks,
+        &recipe.gallery,
+        capacities,
+    )?;
 
     // The hub goes above the ring, in its middle, on the metre grid.
     let hub = modules.len();
@@ -709,11 +755,24 @@ pub fn assemble(
     modules: &[Module],
     root: u64,
 ) -> Result<Port, Error> {
+    assemble_with_capacities(base, recipe, modules, root, &[])
+}
+
+pub fn assemble_with_capacities(
+    base: &Settlement,
+    recipe: &Recipe,
+    modules: &[Module],
+    root: u64,
+    capacities: &[[u64; 2]],
+) -> Result<Port, Error> {
     let recipe = recipe.of(&base.kind);
     let docks = base.docks.and_then(|docks| u64::try_from(docks).ok());
     let (Some(docks), Ok(context)) = (docks, Context::new(ContextKind::Region, 0)) else {
         return refuse("places.no_port", &base.id);
     };
+    if !capacities.is_empty() && capacities.len() != docks as usize {
+        return refuse("places.dock_capacity_count", &base.id);
+    }
     // Each attempt has its own range of draws; the range after the last one is for the pool.
     let draws = |range: u64| Draws {
         key: DrawKey {
@@ -735,7 +794,7 @@ pub fn assemble(
             draws: draws(number),
         };
         let attempt = if base.on_ground { ground } else { orbit };
-        if let Some(port) = attempt(builder, recipe, &wanted, docks)
+        if let Some(port) = attempt(builder, recipe, &wanted, docks, capacities)
             && valid(&port, recipe, docks)
         {
             return Ok(port);

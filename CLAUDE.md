@@ -60,6 +60,12 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - Termes du domaine : toujours selon le glossaire de `docs/glossaire.md`. Ajouter un terme au glossaire avant de l'utiliser dans le code.
 - Ne jamais écrire « journal » seul : FactLog pour le journal de faits du noyau (rejeu, instantanés), Logbook pour le journal de bord du monde (tenu par le personnage ou son robot).
 
+## Code Godot
+- Tout nouveau code Godot et toute modification de code Godot respectent les [bonnes pratiques de Godot 4.x](https://docs.godotengine.org/fr/4.x/tutorials/best_practices/). Vérifier que les API utilisées correspondent à la version du projet indiquée dans `client/project.godot`.
+- Itérer à partir d'un besoin jouable et vérifiable. Ajouter scènes, abstractions et paramètres quand un cas concret les exige ; ne pas anticiper des fonctionnalités hypothétiques.
+- Encapsuler les scènes : garder leur état et leurs nœuds internes privés, fournir les données configurables par propriétés `@export` ou injection explicite, appeler une méthode publique pour demander une action, émettre des signaux pour annoncer les événements. La scène qui compose les autres connecte les signaux et transmet les dépendances.
+- Ne pas faire dépendre une scène de la structure externe de l'arbre (`get_parent()`, chemins `../`, chemins absolus ou recherche de nœuds frères). Les chemins vers des nœuds appartenant à la scène elle-même restent possibles. Pour une interaction entre scènes, passer une référence ou une donnée par leur API explicite plutôt que découvrir l'autre scène dans l'arbre.
+
 ## Sources
 - Ne jamais inventer une référence.
 - Bibliographie unique : `docs/sources.bib`. Ajouter une entrée avec le statut a-verifier avant toute nouvelle citation.

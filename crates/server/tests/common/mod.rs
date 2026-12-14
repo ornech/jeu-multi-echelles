@@ -248,6 +248,13 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().controlled_character(account)
     }
 
+    fn initial_affiliation_display_of(&self, character: EntityId) -> Option<(String, String)> {
+        self.kernel
+            .lock()
+            .unwrap()
+            .initial_affiliation_display_of(character)
+    }
+
     fn intent_status(&self, intent: &Intent) -> PortStatus {
         self.note("intent_status");
         let status = match self.kernel.lock().unwrap().intent_status(intent) {
@@ -290,6 +297,64 @@ impl WorldPort for Probe {
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         self.note("vessel_view");
         self.kernel.lock().unwrap().vessel_view(character)
+    }
+
+    fn delivery_station_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<EntityId, QueryRefusal> {
+        self.kernel
+            .lock()
+            .unwrap()
+            .delivery_station_for_character(character)
+    }
+
+    fn station_counter(&self, station: EntityId) -> Option<EntityId> {
+        self.kernel.lock().unwrap().station_counter(station)
+    }
+
+    fn clerk_hp(&self, counter: EntityId) -> Option<u32> {
+        self.kernel.lock().unwrap().clerk_hp(counter)
+    }
+
+    fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
+        self.kernel.lock().unwrap().clerk_dead_at(counter)
+    }
+
+    fn crew_hp(&self, character: EntityId) -> Option<u32> {
+        self.kernel.lock().unwrap().crew_hp(character)
+    }
+
+    fn crew_dead_at(&self, character: EntityId) -> Option<u64> {
+        self.kernel.lock().unwrap().crew_dead_at(character)
+    }
+
+    fn uniform_available(&self, victim: EntityId) -> bool {
+        self.kernel.lock().unwrap().uniform_available(victim)
+    }
+
+    fn uniform_inventory(&self, character: EntityId) -> Vec<(u64, String, String)> {
+        let kernel = self.kernel.lock().unwrap();
+        kernel
+            .uniform_inventory(character)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, id)| {
+                kernel
+                    .uniform_appearance(id)
+                    .map(|(name, kind)| (index as u64 + 1, name, kind))
+            })
+            .collect()
+    }
+
+    fn worn_uniform_display(&self, character: EntityId) -> Option<(String, String)> {
+        let kernel = self.kernel.lock().unwrap();
+        Some(
+            kernel
+                .worn_uniform(character)
+                .and_then(|id| kernel.uniform_appearance(id))
+                .unwrap_or_default(),
+        )
     }
 
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {

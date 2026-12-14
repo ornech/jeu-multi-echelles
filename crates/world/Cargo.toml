@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 kernel = { path = "../kernel" }
+places = { path = "../places" }
 # Reads the rules and fact types the genesis carries.
 rule_loader = { path = "../rule_loader" }
 jsonschema = { version = "0.62.0", default-features = false }

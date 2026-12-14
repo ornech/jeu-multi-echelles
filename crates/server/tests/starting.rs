@@ -10,9 +10,12 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use common::{Probe, open, position, world_rig_timed};
+use common::{
+    ACCOUNT, CountingEntropy, ManualClock, Probe, enrolments_of, open, position, world_rig_timed,
+};
 use kernel::{EntityId, Kernel, Payload};
 use protocol::message::{ServerMessage, ViewContent};
+use server::connection::Server;
 use server::starting::{self, StartingWorld};
 
 fn root() -> PathBuf {
@@ -59,6 +62,65 @@ fn sm_t01_the_server_starts_on_the_starting_world() {
             .all(|f| f.payload().as_checkpoint().is_none())
     );
     controlled(kernel);
+}
+
+#[test]
+fn the_fifty_establishments_have_port_generator_entries() {
+    let loaded = world();
+    assert_eq!(loaded.layouts.known_places(), 50);
+    let first = loaded
+        .layouts
+        .layout(EntityId(1))
+        .expect("the port can be assembled")
+        .expect("the first place is an establishment");
+    let port: serde_json::Value = serde_json::from_str(&first).unwrap();
+    assert_eq!(port["id"], "kourou");
+    assert!(!port["modules"].as_array().unwrap().is_empty());
+    assert_eq!(port["dock_footprints"].as_array().unwrap().len(), 20);
+    let active = loaded
+        .kernel
+        .place_layout(EntityId(1))
+        .expect("the zero-state plan");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(active.1).unwrap(),
+        port
+    );
+}
+
+#[test]
+fn a_moored_player_receives_the_recorded_port_plan() {
+    let loaded = starting::load(&root()).expect("the starting world");
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        0,
+        Some(loaded.layouts),
+    );
+    let client = open(&server, 1);
+    assert!(client.conn.port_key().is_some());
+    let ServerMessage::PortLayout { dock, layout, .. } = client
+        .conn
+        .port_layout(1)
+        .expect("the plan is generated")
+        .expect("a moored vessel has a port")
+    else {
+        panic!("a port layout was expected");
+    };
+    assert!(dock > 0);
+    assert_eq!(layout["id"], "kourou");
+    let ServerMessage::PortLayout { layout: again, .. } = client
+        .conn
+        .port_layout(2)
+        .expect("the plan is read")
+        .expect("the plan remains available")
+    else {
+        panic!("a port layout was expected");
+    };
+    assert_eq!(again, layout);
 }
 
 /// SM-T07: a client connected with that account obtains its position: the place of its

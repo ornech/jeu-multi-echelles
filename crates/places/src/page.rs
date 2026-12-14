@@ -1,6 +1,6 @@
 //! The page of the port plans (section 3.4): the data of the drawing, poured into a template.
 
-use crate::{Error, Module, Recipe, Styles, assemble, refuse};
+use crate::{Error, Module, Port, Recipe, Style, Styles, assemble, refuse};
 use serde_json::{Value, json};
 use starting_world::settlements::Settlement;
 use std::collections::BTreeMap;
@@ -46,6 +46,7 @@ pub fn page(
             })
             .collect();
         let mut entry = json!({
+            "id": base.id,
             "name": base.name,
             "docks": base.docks,
             "authority": base.authority,
@@ -96,51 +97,126 @@ pub fn layout(
     let looks = styles.assign(&drawn, root, |base| !recipe.has_own(&base.kind))?;
     for (base, look) in drawn.into_iter().zip(looks) {
         let port = assemble(base, recipe, modules, root)?;
-        let placed: Vec<Value> = port
-            .modules
-            .iter()
-            .map(|m| {
-                let r = m.rect;
-                let doors: Vec<Value> = m
-                    .joints
-                    .iter()
-                    .filter(|(_, peer)| peer.is_some())
-                    .map(|(c, _)| json!([c.x, c.y]))
-                    .collect();
-                json!({
-                    "module": m.module,
-                    "turns": m.turns,
-                    "function": m.function,
-                    "role": recipe.role(&m.function),
-                    "rect": [r.x, r.y, r.w, r.h],
-                    "doors": doors,
-                })
-            })
-            .collect();
-        let mut entry = json!({
-            "name": base.name,
-            "docks": base.docks,
-            "population": base.population,
-            "authority": base.authority,
-            "style": {
-                "walls": look.walls,
-                "floor": look.floor,
-                "accent": look.accent,
-                "wear": look.wear,
-            },
-            "modules": placed,
-        });
-        if let Some(ring) = &port.ring {
-            // The ends of the ring, then the lift and the hub room it leads to.
-            entry["ring"] = json!([ring.from, ring.to]);
-            entry["lift"] = json!([ring.lift, ring.hub]);
-        }
-        ports.push(entry);
+        ports.push(layout_entry(base, &port, recipe, &look, modules));
     }
     let ports = Value::Array(ports);
     Ok(format!(
         "{LAYOUT_MARK}\"root\":{root},\"bases\":{ports}}}\n"
     ))
+}
+
+/// Builds only the port of `id`. The whole set is used to assign distinct looks, but no other
+/// geometry is assembled. This is the entry point for a world's first need of that port.
+pub fn layout_for(
+    bases: &[Settlement],
+    id: &str,
+    recipe: &Recipe,
+    styles: &Styles,
+    modules: &[Module],
+    root: u64,
+) -> Result<Value, Error> {
+    layout_for_capacities(bases, id, recipe, styles, modules, root, &[])
+}
+
+/// A port whose numbered docks have the recorded physical capacities.
+pub fn layout_for_capacities(
+    bases: &[Settlement],
+    id: &str,
+    recipe: &Recipe,
+    styles: &Styles,
+    modules: &[Module],
+    root: u64,
+    capacities: &[[u64; 2]],
+) -> Result<Value, Error> {
+    let drawn: Vec<&Settlement> = bases
+        .iter()
+        .filter(|base| base.docks.is_some_and(|docks| docks > 0))
+        .collect();
+    let mut matched = drawn.iter().enumerate().filter(|(_, base)| base.id == id);
+    let Some((index, base)) = matched.next() else {
+        return refuse("places.unknown_site", id);
+    };
+    if matched.next().is_some() {
+        return refuse("places.duplicate_site", id);
+    }
+    let looks = styles.assign(&drawn, root, |base| !recipe.has_own(&base.kind))?;
+    let port = crate::assemble::assemble_with_capacities(base, recipe, modules, root, capacities)?;
+    let mut entry = layout_entry(base, &port, recipe, &looks[index], modules);
+    if !capacities.is_empty() {
+        entry["dock_footprints"] = serde_json::json!(capacities);
+    }
+    Ok(entry)
+}
+
+fn layout_entry(
+    base: &Settlement,
+    port: &Port,
+    recipe: &Recipe,
+    look: &Style,
+    modules: &[Module],
+) -> Value {
+    let placed: Vec<Value> = port
+        .modules
+        .iter()
+        .enumerate()
+        .map(|(index, module)| {
+            let terminal = if base.on_ground {
+                recipe.berth.last()
+            } else {
+                recipe.orbit_berth.last()
+            };
+            let rect = module.rect;
+            let checksum = modules
+                .iter()
+                .find(|sheet| sheet.name == module.module)
+                .map(|sheet| sheet.checksum.as_str())
+                .expect("an assembled module has a sheet");
+            let joints: Vec<Value> = module
+                .joints
+                .iter()
+                .filter_map(|(connector, peer)| {
+                    peer.map(|peer| {
+                        json!({"at": [connector.x, connector.y],
+                            "side": connector.side as u8, "peer": peer})
+                    })
+                })
+                .collect();
+            json!({
+                "id": index,
+                "module": module.module,
+                "checksum": checksum,
+                "turns": module.turns,
+                "function": module.function,
+                "role": recipe.role(&module.function),
+                "terminal": terminal == Some(&module.function),
+                "rect": [rect.x, rect.y, rect.w, rect.h],
+                "doors": joints.iter().map(|joint| joint["at"].clone()).collect::<Vec<_>>(),
+                "joints": joints,
+            })
+        })
+        .collect();
+    let mut entry = json!({
+        "id": base.id,
+        "kind": base.kind,
+        "on_ground": base.on_ground,
+        "name": base.name,
+        "docks": base.docks,
+        "population": base.population,
+        "authority": base.authority,
+        "style": {
+            "walls": look.walls,
+            "floor": look.floor,
+            "accent": look.accent,
+            "wear": look.wear,
+        },
+        "modules": placed,
+    });
+    if let Some(ring) = &port.ring {
+        entry["ring"] = json!([ring.from, ring.to]);
+        entry["lift"] = json!([ring.lift, ring.hub]);
+        entry["gravity_milli_g"] = json!(recipe.orbit_gravity_milli_g);
+    }
+    entry
 }
 
 /// Writes a layout, never over a file the tool did not write.

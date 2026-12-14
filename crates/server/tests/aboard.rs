@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::crews::{crews, root, starting_room, world};
-use common::{ACCOUNT, Probe, open, world_rig_timed};
+use common::{ACCOUNT, Probe, open, send, world_rig_timed};
 use kernel::{EntityId, RoomOf};
-use protocol::message::{AboardState, ServerMessage};
+use protocol::message::{AboardState, IntentBody, Outcome, ServerMessage, Signed, SubmitBody};
 
 fn rig_for(character: EntityId) -> common::WorldRig {
     let probe = Probe {
@@ -60,7 +60,10 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     // B5 (R12): each container carries the slot and lock state the world holds for it.
     for container in cargo {
         let id = EntityId(container.id);
-        assert_eq!(container.slot, world().kernel.container_slot(id).unwrap_or(0));
+        assert_eq!(
+            container.slot,
+            world().kernel.container_slot(id).unwrap_or(0)
+        );
         assert_eq!(container.locked, world().kernel.container_locked(id));
     }
     assert!(access.is_some());
@@ -70,24 +73,22 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
         me.as_ref().and_then(|m| m.room.clone()),
         Some(start.clone())
     );
+    let expected_affiliation = world()
+        .kernel
+        .initial_affiliation_display_of(character)
+        .expect("the commander belongs to an organization");
+    assert_eq!(
+        me.as_ref().and_then(|m| m.affiliation.as_deref()),
+        Some(expected_affiliation.0.as_str())
+    );
+    assert_eq!(
+        me.as_ref().and_then(|m| m.affiliation_type.as_deref()),
+        Some(expected_affiliation.1.as_str())
+    );
     let plan = plan.as_ref().expect("a plan");
     // The plan of the vessel as its sheet gives it: the rooms of the systems it carries.
     let sheet = world().kernel.vessel_view(character).expect("a sheet");
     assert_eq!(plan.pieces.len(), sheet.plan.pieces.len());
-    assert_eq!(plan.doors.len(), sheet.plan.doors.len());
-    // PE-T04 (`specs/noyau/porte-exterieure.md`, 2.2): the exterior doors of the view.
-    let exits: Vec<(String, [u64; 4])> = sheet
-        .plan
-        .exterior_doors
-        .iter()
-        .map(|door| (door.piece.clone(), door.rect))
-        .collect();
-    let sent: Vec<(String, [u64; 4])> = plan
-        .exterior_doors
-        .iter()
-        .map(|door| (door.piece.clone(), door.rect))
-        .collect();
-    assert_eq!(sent, exits);
     // The others stand where the kernel puts them at that tick: their routine rooms.
     let mut expected: Vec<Option<String>> = crews
         .members
@@ -113,6 +114,14 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     }
     let plan_check = jsonschema::draft202012::new(&plan_schema).expect("a valid schema");
     assert!(plan_check.is_valid(&value["plan"]), "{}", value["plan"]);
+    // PG-T01: the plan of the message carries pieces and nothing of their geometry.
+    let keys: Vec<&String> = value["plan"].as_object().expect("a plan").keys().collect();
+    assert_eq!(keys, ["pieces"]);
+    for piece in value["plan"]["pieces"].as_array().expect("pieces") {
+        for key in ["rect", "hull", "doors", "exterior_doors"] {
+            assert!(piece.get(key).is_none(), "{key} in {piece}");
+        }
+    }
     let text = value.to_string();
     for id in [character.0, vessel.0] {
         assert!(!text.contains(&format!(":{id},")) && !text.contains(&format!(":{id}}}")));
@@ -120,6 +129,207 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     for member in value["crew"].as_array().expect("a crew") {
         assert!(member.get("id").is_none(), "{member}");
     }
+}
+
+#[test]
+fn a_reconnected_client_sees_the_clerk_dead_while_the_counter_remains() {
+    let (character, _) = crews().players[0];
+    let rig = rig_for(character);
+    let mut first = open(&rig.server, 1);
+    let ServerMessage::Aboard {
+        clerk: Some(before),
+        ..
+    } = first.conn.aboard(1).unwrap()
+    else {
+        panic!("clerk at the berth")
+    };
+    assert_eq!(before.hp, 3);
+    for number in 1..=3 {
+        rig.clock
+            .advance(world().time.region_tick_ms.div_ceil(world().time.k));
+        let reply = send(
+            &mut first,
+            &Signed::IntentSubmit(SubmitBody {
+                request: number,
+                intent_id: format!("seller-{number}"),
+                intent: IntentBody {
+                    kind: "commerce.clerk.hit.report".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"counter": before.counter}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+    }
+    drop(first);
+    let second = open(&rig.server, 1);
+    let ServerMessage::Aboard {
+        clerk: Some(after), ..
+    } = second.conn.aboard(4).unwrap()
+    else {
+        panic!("counter remains at the berth")
+    };
+    assert_eq!(after.counter, before.counter);
+    assert_eq!(after.hp, 0);
+    assert!(after.corpse_visible);
+    let expires_at = 3 + 120_000u64.div_ceil(world().time.region_tick_ms);
+    let ServerMessage::Aboard {
+        clerk: Some(expired),
+        ..
+    } = second.conn.aboard(expires_at).unwrap()
+    else {
+        panic!("counter remains after the corpse disappeared")
+    };
+    assert_eq!(expired.hp, 0);
+    assert!(!expired.corpse_visible);
+}
+
+#[test]
+fn a_reconnected_client_sees_crew_death_and_taken_uniform() {
+    let (character, _) = crews().players[0];
+    let rig = rig_for(character);
+    let mut first = open(&rig.server, 1);
+    let ServerMessage::Aboard {
+        crew, me: Some(me), ..
+    } = first.conn.aboard(0).unwrap()
+    else {
+        panic!("aboard");
+    };
+    let room = me.room.expect("room");
+    let target = crew
+        .into_iter()
+        .find(|member| member.room.as_deref() == Some(&room))
+        .expect("member in room");
+    assert_eq!(target.hp, Some(3));
+    for number in 1..=3 {
+        rig.clock
+            .advance(world().time.region_tick_ms.div_ceil(world().time.k));
+        let reply = send(
+            &mut first,
+            &Signed::IntentSubmit(SubmitBody {
+                request: number,
+                intent_id: format!("crew-{number}"),
+                intent: IntentBody {
+                    kind: "character.projectile.hit.report".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"member": target.handle}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+    }
+    drop(first);
+    let mut second = open(&rig.server, 1);
+    let ServerMessage::Aboard { crew, .. } = second.conn.aboard(3).unwrap() else {
+        panic!("aboard");
+    };
+    let dead = crew
+        .iter()
+        .find(|member| member.handle == target.handle)
+        .expect("dead crew");
+    assert_eq!(
+        (dead.hp, dead.corpse_visible, dead.uniform_available),
+        (Some(0), Some(true), Some(true))
+    );
+    let reply = send(
+        &mut second,
+        &Signed::IntentSubmit(SubmitBody {
+            request: 4,
+            intent_id: "take-dead-uniform".into(),
+            intent: IntentBody {
+                kind: "character.uniform.take".into(),
+                type_version: 1,
+                payload: serde_json::json!({"member": target.handle}),
+            },
+        }),
+    );
+    assert!(
+        matches!(
+            reply.send,
+            Some(ServerMessage::IntentResult {
+                outcome: Outcome::Accepted,
+                ..
+            })
+        ),
+        "{reply:?}"
+    );
+    let ServerMessage::Aboard {
+        crew, me: Some(me), ..
+    } = second.conn.aboard(3).unwrap()
+    else {
+        panic!("aboard");
+    };
+    assert_eq!(
+        crew.iter()
+            .find(|member| member.handle == target.handle)
+            .and_then(|member| member.uniform_available),
+        Some(false)
+    );
+    assert!(!me.uniforms.is_empty());
+    let true_affiliation = me.affiliation.clone();
+    let worn_number = me.uniforms[0].handle;
+    for (request, number) in [(5, 0), (6, worn_number)] {
+        let reply = send(
+            &mut second,
+            &Signed::IntentSubmit(SubmitBody {
+                request,
+                intent_id: format!("outfit-{request}"),
+                intent: IntentBody {
+                    kind: "character.outfit.wear".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"uniform": number}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+        let ServerMessage::Aboard { me: Some(worn), .. } = second.conn.aboard(3).unwrap() else {
+            panic!("aboard");
+        };
+        assert_eq!(worn.affiliation, true_affiliation);
+        assert_eq!(
+            worn.outfit.as_deref(),
+            Some(if number == 0 {
+                ""
+            } else {
+                me.uniforms[0].name.as_str()
+            })
+        );
+    }
+    let ServerMessage::Aboard { crew, .. } = second.conn.aboard(5).unwrap() else {
+        panic!("aboard");
+    };
+    let expired = crew
+        .iter()
+        .find(|member| member.handle == target.handle)
+        .expect("dead crew");
+    assert_eq!((expired.hp, expired.corpse_visible), (Some(0), Some(false)));
 }
 
 /// BV-T02: a character off any vessel gets the state `ashore` and nothing else.

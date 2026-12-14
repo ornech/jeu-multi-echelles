@@ -11,15 +11,15 @@ use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
     Author, BasketLineReview, CharacterAuthor, ClaimContent, Content, CrewMember, DeliveryContract,
     Entry, MessageContent, OfferTerms, Outcome, PricePoint, PriceReading, QueryBody, RobotMarker,
-    ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor, VesselExteriorDoor,
-    VesselModule, VesselPiece, VesselPlan, VesselProperty, VesselScreen, VesselSystem, ViewContent,
-    reason,
+    ServerMessage, Signed, SubmitBody, VesselCategory, VesselModule, VesselPiece, VesselPlan,
+    VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
 
 use crate::clock::Clock;
 use crate::logging::{Category, Level, Logs};
 use crate::persistence::Store;
+use crate::place_layouts::PlaceLayouts;
 use crate::world_port::{PortStatus, WorldPort, WorldTime};
 
 /// The world and the conversion of server time into world time.
@@ -27,6 +27,7 @@ pub(crate) struct World {
     // One lock for the whole world: the consultation of an intent and its submission happen
     // under the same guard, so two sessions cannot both find an identifier unknown.
     pub(crate) port: Mutex<Box<dyn WorldPort>>,
+    pub(crate) layouts: Option<PlaceLayouts>,
     pub(crate) time: WorldTime,
     /// The bodies of the sky, read once from the definitions (specs/noyau/vue-pilote.md, 3.2).
     pub(crate) sky: Vec<protocol::message::SkyBody>,
@@ -43,6 +44,35 @@ pub(crate) struct World {
 }
 
 impl World {
+    /// Fetches the fixed geometry, generating and recording it only for the first visit.
+    pub(crate) fn layout_for_place(
+        &self,
+        port: &mut dyn WorldPort,
+        tick: u64,
+        place: EntityId,
+    ) -> Result<Option<String>, String> {
+        if let Some(error) = self.persistence_error() {
+            return Err(error);
+        }
+        if let Some(layout) = port.place_layout(place) {
+            return Ok(Some(layout));
+        }
+        let Some(generator) = &self.layouts else {
+            return Ok(None);
+        };
+        let Some(layout) = generator.layout(place)? else {
+            return Ok(None);
+        };
+        port.materialize_place_layout(
+            tick,
+            place,
+            places::GENERATOR_VERSION.to_owned(),
+            layout.clone(),
+        )?;
+        self.persist(port, None)?;
+        Ok(Some(layout))
+    }
+
     pub(crate) fn persist(
         &self,
         port: &dyn WorldPort,
@@ -71,6 +101,24 @@ impl World {
 #[serde(deny_unknown_fields)]
 struct MovePayload {
     room: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectileHitPayload {
+    member: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OutfitWearPayload {
+    uniform: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClerkHitPayload {
+    counter: u64,
 }
 
 /// Payload of `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2). No
@@ -670,6 +718,36 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "character.projectile.hit.report" => {
+            match serde_json::from_value::<ProjectileHitPayload>(body.intent.payload.clone()) {
+                Ok(ProjectileHitPayload { member }) if member > 0 => {
+                    kernel::IntentBody::ProjectileHit { member }
+                }
+                _ => return malformed(),
+            }
+        }
+        "character.uniform.take" => {
+            match serde_json::from_value::<ProjectileHitPayload>(body.intent.payload.clone()) {
+                Ok(ProjectileHitPayload { member }) if member > 0 => {
+                    kernel::IntentBody::UniformTake { member }
+                }
+                _ => return malformed(),
+            }
+        }
+        "character.outfit.wear" => {
+            match serde_json::from_value::<OutfitWearPayload>(body.intent.payload.clone()) {
+                Ok(OutfitWearPayload { uniform }) => kernel::IntentBody::OutfitWear { uniform },
+                _ => return malformed(),
+            }
+        }
+        "commerce.clerk.hit.report" => {
+            match serde_json::from_value::<ClerkHitPayload>(body.intent.payload.clone()) {
+                Ok(ClerkHitPayload { counter }) if counter > 0 => kernel::IntentBody::ClerkHit {
+                    counter: EntityId(counter),
+                },
+                _ => return malformed(),
+            }
+        }
         "crew.order.give" => {
             match serde_json::from_value::<CrewOrderPayload>(body.intent.payload.clone()) {
                 Ok(payload) => {
@@ -1107,35 +1185,17 @@ fn vessel_module(m: kernel::VesselModuleView) -> VesselModule {
     }
 }
 
-/// The deck plan of a vessel view, as the protocol carries it.
+/// The state-dependent pieces of a vessel view, as the protocol carries them.
 pub(crate) fn vessel_plan(plan: kernel::VesselPlanView) -> VesselPlan {
     VesselPlan {
-        hull: plan.hull,
         pieces: plan
             .pieces
             .into_iter()
             .map(|piece| VesselPiece {
                 piece: piece.piece,
                 kind: piece.kind,
-                rect: piece.rect,
                 module: piece.module,
                 category: piece.category,
-            })
-            .collect(),
-        doors: plan
-            .doors
-            .into_iter()
-            .map(|door| VesselDoor {
-                between: door.between,
-                rect: door.rect,
-            })
-            .collect(),
-        exterior_doors: plan
-            .exterior_doors
-            .into_iter()
-            .map(|door| VesselExteriorDoor {
-                piece: door.piece,
-                rect: door.rect,
             })
             .collect(),
     }

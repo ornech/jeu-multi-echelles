@@ -5,6 +5,10 @@
 //! to make a test pass. The fact chain depends on `tests/data/catalogue-test.json`:
 //! if that file changes, this test fails and the reference must be regenerated
 //! from a build of the kernel that predates the change under test.
+//!
+//! Regenerated on 2026-12-13 (JF's agreement): `vessel.class.defined` doors now carry `cost_mm`
+//! (docs/decisions/2026-12-13-plan-de-pont-source-unique-client.md); only the hashes of the
+//! class-definition facts and of the facts that follow them moved.
 
 //
 // MM-8 (docs/revue-litterature-mondes-massifs.md): these frozen canonical bytes and state hashes are the
@@ -156,14 +160,14 @@ fn the_fact_hashes_of_the_test_catalogue_chain_are_frozen() {
         "f7ddf387ee20b5383fc6ceb1ba39d8b59e9e1c6d2abe0ae9dc9d918797d30b85",
         "b68f924c62ee98e55b5bc4b2f273c46b13d95a41fa39030e382f50a735c6ac1b",
         "9565256fdb8680a4a0fa81c4c475271b394bb5b4491532fed30fcc1dfba11380",
-        "df714370d3dad7f2d85f785c8df925828b13c3fd3b8b444481e31ea345c5c1ca",
-        "3c4301bf2266d73aa8220e931556c4bec79076eeecbd674a550d770d72ce439b",
-        "7d1060e3bed062725471904afdafa42cb1646f15c9b9dad870e2b7eecc444a63",
-        "22a953e5a6d1f2a657f30cc14707c42182dce3139db393e0adad78c4552958f2",
-        "77cf2a0a83bc670df8dc7fe2900d0d8263550de513677933241545a87944a4fe",
-        "a3232ca7716749d589a8793e0f9d60755530946d019c65f98b54e581e06f41e9",
-        "d81b1d6564e46cff40223fc8b093ed6a744b4b6636b2364ee6e3410e8e86d3d9",
-        "1a3e4b96e268dd7ab913c8fd2fbf2bf32b781f8d7c576b577ae06c879509865e",
+        "25bfbd050af142f423e904cb147dee22964c5beace3945e4c2e76535a9dc5fe2",
+        "0a5b796d4485ac581e29c45b17ef4aeea2254271ff13f8560d5d5524ac8f2bad",
+        "e19332ad1f864302cec5322333f18a9770ee8b241c34d2c5113965fd16fbbf76",
+        "21228b16c87a1c5143b1623a776754dcf9d7f0b654954b99ab52a876ffb54fec",
+        "063f61d46cccee5f1794f64e8b28ca9b29463ecb57e0d3c4a7cf6bbe9e4cb350",
+        "e967900881fb3816e0ec25d26cf9e477f7ba6bd8c4ec313ea744589edf73b283",
+        "b66163a7a1bf4e89674824962d1461e8751c433a7f2eea3a2d69ddc0b0cd7c2c",
+        "673aa9ada2a09d7c3b07ebf008a9d5725d7a51b31fe7457f83933ab07221ec93",
     ];
     let kernel = common::kernel_with_catalog();
     let log = kernel.fact_log();

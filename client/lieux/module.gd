@@ -4,3 +4,25 @@ extends Node2D
 ## children are the pieces and doors of the vessel interiors; an exterior door marks a connection.
 
 @export var module_function := ""
+
+
+## The geometry owned by this scene, in metres. Callers place and turn the module without
+## depending on its child names or hierarchy.
+func geometry() -> Dictionary:
+	var pieces := []
+	var doors := []
+	for child: Node in get_children():
+		if not child.has_method("metres"):
+			continue
+		if child.has_method("layout"):
+			var props := []
+			for prop: Node in child.get_children():
+				if prop.has_method("entry"):
+					props.append(prop.entry())
+			pieces.append({"id": str(child.name), "kind": str(child.genre),
+				"rect": child.metres(), "props": props})
+		elif child.get("between") is PackedStringArray:
+			var between: PackedStringArray = child.between
+			if between.size() == 2:
+				doors.append({"between": Array(between), "rect": child.metres()})
+	return {"pieces": pieces, "doors": doors}

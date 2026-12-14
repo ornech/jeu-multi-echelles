@@ -29,6 +29,8 @@ pub struct Recipe {
     pub(crate) berths_per_wing: u64,
     /// The functions of one dock in orbit, from the gallery outwards.
     pub(crate) orbit_berth: Vec<String>,
+    /// Effective walking gravity in the rotating ring, in thousandths of terrestrial gravity.
+    pub(crate) orbit_gravity_milli_g: u32,
     /// The ground kept free around the end of every dock.
     pub(crate) clearance: Clearance,
     /// The centre of the hub of a station, where its docks are.
@@ -113,6 +115,9 @@ impl Recipe {
         if orbit_berth.is_empty() {
             return Err(invalid("orbite"));
         }
+        let orbit_gravity_milli_g = file["orbite"]["pesanteur_milli_g"].as_u64().unwrap_or(1000);
+        let orbit_gravity_milli_g = u32::try_from(orbit_gravity_milli_g)
+            .map_err(|_| invalid("orbite.pesanteur_milli_g"))?;
         let side = |name: &str| {
             let value = positive(&file["degagement_mm"][name], "degagement_mm")?;
             i64::try_from(value).map_err(|_| invalid("degagement_mm"))
@@ -125,6 +130,7 @@ impl Recipe {
                 far_end: false,
             },
             orbit_berth,
+            orbit_gravity_milli_g,
             hub: function(&file["orbite"]["moyeu"], "orbite")?,
             lift: function(&file["orbite"]["liaison"], "orbite")?,
             centre: function(&file["centre"], "centre")?,

@@ -58,6 +58,8 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 		var kind := str(piece.get("kind", ""))
 		var genres: Dictionary = display.get("genres", {})
 		var look: Dictionary = genres.get(kind, display.get("default", {}))
+		if piece.get("look", {}) is Dictionary:
+			look = look.merged(piece.get("look", {}), true)
 		if interior.has(str(piece.piece)):
 			look = _own_look(look, interior[str(piece.piece)])
 		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
@@ -95,7 +97,7 @@ func _own_look(genre: Dictionary, own: Dictionary) -> Dictionary:
 	for key: String in ["floor", "wall", "light"]:
 		if str(own.get(key, "")) != "":
 			look[key] = str(own[key])
-	for key: String in ["floor_texture", "wall_cap_texture"]:
+	for key: String in ["floor_texture", "wall_cap_texture", "airlock_texture"]:
 		if own.get(key) is Texture2D:
 			look[key] = own[key]
 	if own.has("flickering_wall_lamps"):

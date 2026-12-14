@@ -7,20 +7,22 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use kernel::FactPayload;
+use world::graph::{self, Failure};
 use world::{Layout, load};
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(root) = args.next() else {
-        eprintln!("usage : plans <root> [--catalogue <directory>]");
+        eprintln!("usage : plans <root> [--catalogue <directory> | --graphe [--check]]");
         return ExitCode::from(2);
     };
-    let mut layout = Layout::under(&PathBuf::from(root));
+    let mut layout = Layout::under(&PathBuf::from(&root));
     match (args.next().as_deref(), args.next()) {
+        (Some("--graphe"), mode) => return graphe(&PathBuf::from(root), mode.as_deref()),
         (None, _) => {}
         (Some("--catalogue"), Some(directory)) => layout.catalogue = PathBuf::from(directory),
         _ => {
-            eprintln!("usage : plans <root> [--catalogue <directory>]");
+            eprintln!("usage : plans <root> [--catalogue <directory> | --graphe [--check]]");
             return ExitCode::from(2);
         }
     }
@@ -58,5 +60,47 @@ fn main() -> ExitCode {
             eprintln!("{error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// `plans <root> --graphe`: writes the `graphe` section of each class sheet from its scene;
+/// with `--check`, writes nothing and fails when a sheet differs from what the scene gives.
+fn graphe(root: &std::path::Path, mode: Option<&str>) -> ExitCode {
+    let check = match mode {
+        None => false,
+        Some("--check") => true,
+        Some(_) => {
+            eprintln!("usage : plans <root> --graphe [--check]");
+            return ExitCode::from(2);
+        }
+    };
+    let sheets = match graph::generated_sheets(root) {
+        Ok(sheets) => sheets,
+        Err(Failure::Unreadable(what)) => {
+            eprintln!("illisible : {what}");
+            return ExitCode::FAILURE;
+        }
+        Err(Failure::Refused { class, cause }) => {
+            eprintln!("refus : scène de la classe {class} : {cause:?}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut stale = false;
+    for (path, text) in sheets {
+        if std::fs::read_to_string(&path).is_ok_and(|current| current == text) {
+            continue;
+        }
+        if check {
+            eprintln!("périmé : {}", path.display());
+            stale = true;
+        } else if let Err(error) = std::fs::write(&path, text) {
+            eprintln!("{} : {error}", path.display());
+            return ExitCode::FAILURE;
+        }
+    }
+    if stale {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }

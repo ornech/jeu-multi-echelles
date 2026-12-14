@@ -11,8 +11,10 @@ mod distress;
 mod error;
 mod facts;
 mod flight;
+pub mod graph;
 mod market;
 mod notices;
+pub mod place_layouts;
 mod population;
 mod presence;
 mod radar;
@@ -67,7 +69,7 @@ pub fn load_zero_state(
     let mut kernel =
         Kernel::from_genesis(region, definitions).map_err(|e| LoadError::new(Cause::Genesis(e)))?;
     let snapshot = kernel
-        .import_zero_state(objects)
+        .import_zero_state_with_health(objects, sources.crew_max_hp)
         .map_err(|e| LoadError::new(Cause::ZeroState(e)))?;
     constraints::check(sources).map_err(|e| sources.locate(e))?;
     Ok((kernel, snapshot))

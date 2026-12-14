@@ -234,6 +234,9 @@ msgstr "Connexion impossible : {detail}"
 msgid "client.unexpected_reply"
 msgstr "Réponse inattendue du serveur."
 
+msgid "client.bad_arguments"
+msgstr "Indiquez exactement une cible pour le tir."
+
 msgid "client.key.io"
 msgstr "Le fichier de clé d'appareil est inaccessible."
 
@@ -809,6 +812,45 @@ msgstr "Rechargement du pistolet…"
 msgid "client.aboard.pistol_empty"
 msgstr "Plus de munitions"
 
+msgid "client.aboard.civilian"
+msgstr "Uniforme porté · V : tenue suivante"
+
+msgid "client.aboard.uniform"
+msgstr "Tenue civile · V : tenue suivante"
+
+msgid "client.aboard.loot_uniform"
+msgstr "H : prendre l'uniforme ({faction})"
+
+msgid "character.dead"
+msgstr "Ce personnage est mort et ne peut plus agir."
+
+msgid "crew.target_dead"
+msgstr "Cet équipier est mort et ne peut plus recevoir d'ordre."
+
+msgid "uniform.not_aboard"
+msgstr "Vous devez être à bord pour prendre cet uniforme."
+
+msgid "uniform.unknown_target"
+msgstr "Cet équipier est introuvable."
+
+msgid "uniform.target_alive"
+msgstr "Cet équipier est encore vivant."
+
+msgid "uniform.corpse_expired"
+msgstr "Le corps a disparu."
+
+msgid "uniform.target_elsewhere"
+msgstr "Le corps se trouve dans une autre pièce."
+
+msgid "uniform.already_taken"
+msgstr "Cet uniforme a déjà été pris."
+
+msgid "uniform.unavailable"
+msgstr "Cet équipier ne porte pas d'uniforme récupérable."
+
+msgid "uniform.not_owned"
+msgstr "Vous ne possédez pas cet uniforme."
+
 msgid "client.aboard.waiting"
 msgstr "Connexion au vaisseau…"
 
@@ -1033,7 +1075,7 @@ msgid "client.loading.body"
 msgstr "Astre : {body}, rayon {km} km"
 
 msgid "client.loading.plan"
-msgstr "Plan du vaisseau : {pieces} pièces, {doors} portes"
+msgstr "Plan du vaisseau : {pieces} pièces"
 
 msgid "client.loading.crew"
 msgstr "Équipage : {count} autres membres à bord"
@@ -1916,6 +1958,9 @@ msgstr "Échap : revenir au vaisseau"
 
 msgid "client.aboard.leave_ship"
 msgstr "E : rejoindre la station"
+
+msgid "client.port.use_lift"
+msgstr "E : emprunter l’ascenseur"
 
 msgid "cargo_not_owner"
 msgstr "Opération refusée : ce contenu appartient à une autre station."

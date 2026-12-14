@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use kernel::{EntityId, Kernel, KernelSnapshot, Payload, VesselState};
+use kernel::{EntityId, Intent, IntentBody, Kernel, KernelSnapshot, Payload, RoomOf, VesselState};
 use serde_json::Value;
 use world::{Layout, LoadError, Sources, audit_zero_state, load_zero_state, read_sources};
 
@@ -74,6 +74,227 @@ fn ge_t02_the_log_holds_the_definitions_then_one_checkpoint() {
         assert!(fact.payload().as_checkpoint().is_none());
     }
     assert!(facts.iter().all(|f| f.tick() == 0));
+}
+
+/// A port's effective plan is a fact of the shared world: the same content survives replay,
+/// and a second visit cannot replace it with a new draw.
+#[test]
+fn a_materialized_place_keeps_its_layout_after_replay() {
+    let (sources, zero, snapshot) = imported();
+    let place = rows(sources, "lieu")
+        .into_iter()
+        .find(|row| row["etablissement"] == "kourou")
+        .expect("the establishment");
+    let place = EntityId(place["id"].as_u64().unwrap());
+    let mut kernel = zero.clone();
+    let layout = r#"{"id":"kourou","modules":[{"id":0}]}"#;
+    assert!(kernel.place_layout(place).is_none());
+    let recorded = kernel
+        .materialize_place_layout(1, place, "places/1".into(), layout.into())
+        .expect("first detail is recorded");
+    assert_eq!(recorded.fact_type(), "place.layout.materialized");
+    assert_eq!(kernel.place_layout(place), Some(("places/1", layout)));
+    assert_eq!(
+        kernel.materialize_place_layout(2, place, "places/2".into(), "{}".into()),
+        Err(kernel::SubmitError::PlaceAlreadyMaterialized)
+    );
+    let log = kernel.fact_log().clone();
+    let head = log.head();
+    let replayed = Kernel::restore(snapshot, log, head).expect("the run resumes");
+    assert_eq!(replayed.place_layout(place), Some(("places/1", layout)));
+}
+
+#[test]
+fn every_starting_place_controller_reaches_the_kernel() {
+    let (sources, kernel, _) = imported();
+    let organization_rows = rows(sources, "organisation");
+    let organizations: std::collections::BTreeMap<&str, EntityId> = organization_rows
+        .iter()
+        .map(|row| {
+            (
+                row["nom"].as_str().expect("an organization name"),
+                EntityId(row["id"].as_u64().expect("an organization id")),
+            )
+        })
+        .collect();
+    for place in rows(sources, "lieu") {
+        let id = EntityId(place["id"].as_u64().expect("a place id"));
+        let authority = place["organisation_au_pouvoir"]
+            .as_str()
+            .expect("a place controller");
+        assert_eq!(
+            kernel.station_organization(id),
+            Some(organizations[authority])
+        );
+    }
+}
+
+#[test]
+fn a_reported_hit_records_one_fact_for_a_crew_member_in_the_same_room() {
+    let (sources, world, _) = imported();
+    let mut kernel = world.clone();
+    let attacker = kernel
+        .controlled_character("compte-test")
+        .expect("played character");
+    let RoomOf::InRoom { vessel, room } = kernel.room_of(attacker) else {
+        panic!("the played character is aboard")
+    };
+    let place = rows(sources, "vaisseau")
+        .iter()
+        .find(|ship| ship["id"] == vessel.0)
+        .expect("the vessel")["constituer_lieu"]
+        .as_u64()
+        .unwrap();
+    let crew: Vec<EntityId> = rows(sources, "personnage")
+        .iter()
+        .filter(|person| person["se_trouver_personnage"].as_u64() == Some(place))
+        .map(|person| EntityId(person["id"].as_u64().unwrap()))
+        .collect();
+    let (member, target) = crew
+        .iter()
+        .enumerate()
+        .find(|(_, id)| {
+            **id != attacker
+                && kernel.room_of(**id)
+                    == (RoomOf::InRoom {
+                        vessel,
+                        room: room.clone(),
+                    })
+        })
+        .map(|(index, id)| (index as u64 + 1, *id))
+        .expect("a crew member in the same room");
+    let intent = Intent {
+        intent_id: "hit-1".into(),
+        character: attacker,
+        session_character: attacker,
+        body: IntentBody::ProjectileHit { member },
+    };
+    let fact = kernel.submit_intent(1, &intent).expect("hit accepted");
+    assert_eq!(fact.fact_type(), "character.projectile.hit");
+    assert_eq!(fact.tick(), 1);
+    match fact.payload() {
+        kernel::FactPayload::Declared(hit) => {
+            assert_eq!(hit.fields["target"], target.0 as i64);
+            assert_eq!(hit.fields["attacker"], attacker.0 as i64);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(
+        kernel.intent_status(&intent),
+        kernel::IntentStatus::Same(_)
+    ));
+
+    let before = kernel.fact_log().len();
+    for (name, member, reason) in [
+        (
+            "unknown",
+            crew.len() as u64 + 1,
+            "projectile.unknown_target",
+        ),
+        (
+            "self",
+            crew.iter().position(|id| *id == attacker).unwrap() as u64 + 1,
+            "projectile.self_target",
+        ),
+    ] {
+        let refused = Intent {
+            intent_id: format!("hit-{name}"),
+            character: attacker,
+            session_character: attacker,
+            body: IntentBody::ProjectileHit { member },
+        };
+        assert_eq!(
+            kernel.submit_intent(1, &refused).unwrap_err().reason(),
+            reason
+        );
+        assert_eq!(kernel.fact_log().len(), before);
+    }
+    let elsewhere = crew
+        .iter()
+        .position(|id| {
+            *id != attacker
+                && kernel.room_of(*id)
+                    != (RoomOf::InRoom {
+                        vessel,
+                        room: room.clone(),
+                    })
+        })
+        .expect("a crew member in another room") as u64
+        + 1;
+    let refused = Intent {
+        intent_id: "hit-elsewhere".into(),
+        character: attacker,
+        session_character: attacker,
+        body: IntentBody::ProjectileHit { member: elsewhere },
+    };
+    assert_eq!(
+        kernel.submit_intent(1, &refused).unwrap_err().reason(),
+        "projectile.target_elsewhere"
+    );
+    assert_eq!(kernel.fact_log().len(), before);
+}
+
+#[test]
+fn a_counter_clerk_dies_after_three_hits_and_stays_dead_after_rebuild() {
+    let (sources, world, snapshot) = imported();
+    let mut kernel = world.clone();
+    let attacker = kernel
+        .controlled_character("compte-test")
+        .expect("played character");
+    let station = kernel
+        .delivery_station_for_character(attacker)
+        .expect("station");
+    let counter = kernel.station_counter(station).expect("station counter");
+    assert_eq!(kernel.clerk_hp(counter), Some(3));
+    let foreign = rows(sources, "lieu")
+        .iter()
+        .filter_map(|row| row["id"].as_u64().map(EntityId))
+        .find(|id| *id != station && kernel.station_counter(*id).is_some())
+        .and_then(|id| kernel.station_counter(id))
+        .expect("another station counter");
+    let wrong = Intent {
+        intent_id: "wrong-clerk".into(),
+        character: attacker,
+        session_character: attacker,
+        body: IntentBody::ClerkHit { counter: foreign },
+    };
+    assert_eq!(
+        kernel.submit_intent(1, &wrong).unwrap_err().reason(),
+        "projectile.unknown_target"
+    );
+    assert_eq!(kernel.clerk_hp(foreign), Some(3));
+    for (number, expected) in [(1, 2), (2, 1), (3, 0)] {
+        let intent = Intent {
+            intent_id: format!("clerk-hit-{number}"),
+            character: attacker,
+            session_character: attacker,
+            body: IntentBody::ClerkHit { counter },
+        };
+        let fact = kernel
+            .submit_intent(number, &intent)
+            .expect("clerk hit accepted");
+        assert_eq!(fact.fact_type(), "commerce.clerk.hit");
+        assert_eq!(kernel.clerk_hp(counter), Some(expected));
+        assert!(matches!(
+            kernel.intent_status(&intent),
+            kernel::IntentStatus::Same(_)
+        ));
+    }
+    let refused = Intent {
+        intent_id: "clerk-hit-four".into(),
+        character: attacker,
+        session_character: attacker,
+        body: IntentBody::ClerkHit { counter },
+    };
+    let before = kernel.fact_log().len();
+    assert_eq!(
+        kernel.submit_intent(4, &refused).unwrap_err().reason(),
+        "projectile.target_dead"
+    );
+    assert_eq!(kernel.fact_log().len(), before);
+    let log = kernel.fact_log().clone();
+    let restored = Kernel::restore(snapshot, log.clone(), log.head()).expect("restored world");
+    assert_eq!(restored.clerk_hp(counter), Some(0));
 }
 
 /// GE-T04: every vessel where its row says, moored at its dock or holding.

@@ -167,6 +167,91 @@
         "minimum": 1
       }
     },
+    "graphe": {
+      "type": "object",
+      "description": "Graphe de pont généré depuis la scène client par `plans --graphe` (specs/noyau/graphe-de-pont.md) ; ne pas éditer à la main.",
+      "properties": {
+        "genere": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string",
+          "description": "Condensé de la scène source."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "genre": {
+                "type": "string",
+                "minLength": 1
+              },
+              "categorie": {
+                "$ref": "#/$defs/texte"
+              }
+            },
+            "required": [
+              "id",
+              "genre"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "portes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entre": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "cout_mm": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "entre",
+              "cout_mm"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "portes_exterieures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "piece": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "piece"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "genere",
+        "scene",
+        "pieces",
+        "portes",
+        "portes_exterieures"
+      ],
+      "additionalProperties": false
+    },
     "plan": {
       "type": "object",
       "properties": {

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/character.outfit.wear.v1.schema.json",
+  "title": "character.outfit.wear v1",
+  "description": "Uniform number from the personal inventory, or zero for civilian clothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["uniform"],
+  "properties": {"uniform": {"type": "integer", "minimum": 0}}
+}

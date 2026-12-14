@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/port_layout.schema.json",
+  "title": "port_layout v1",
+  "description": "The fixed layout of the establishment at the player's numbered dock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "tick", "dock", "layout"],
+  "properties": {
+    "type": {"const": "port_layout"},
+    "tick": {"type": "integer", "minimum": 0},
+    "dock": {"type": "integer", "minimum": 1},
+    "layout": {
+      "type": "object",
+      "required": ["id", "kind", "name", "modules", "style"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "dock_footprints": {
+          "type": "array", "minItems": 1,
+          "items": {"type": "array", "prefixItems": [
+            {"type": "integer", "minimum": 1}, {"type": "integer", "minimum": 1}
+          ], "minItems": 2, "maxItems": 2}
+        },
+        "modules": {"type": "array", "minItems": 1},
+        "style": {"type": "object"}
+      }
+    }
+  }
+}

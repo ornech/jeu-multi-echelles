@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/place.layout.materialized.v1.schema.json",
+  "title": "place.layout.materialized",
+  "description": "The first effective layout of a place, retained as world history.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["place", "generator_version", "layout_json"],
+  "properties": {
+    "place": {"type": "integer", "minimum": 1},
+    "generator_version": {"type": "string", "minLength": 1},
+    "layout_json": {"type": "string", "minLength": 2}
+  }
+}

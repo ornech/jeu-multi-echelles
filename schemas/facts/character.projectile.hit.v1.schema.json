@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.projectile.hit.v1.schema.json",
+  "title": "character.projectile.hit",
+  "description": "A reported projectile hit accepted after checking that shooter and crew target share a room. Trajectory verification is provisional and not implemented yet.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["attacker", "target", "vessel", "place"],
+  "properties": {
+    "attacker": {"type": "integer", "minimum": 1},
+    "target": {"type": "integer", "minimum": 1},
+    "vessel": {"type": "integer", "minimum": 1},
+    "place": {"type": "integer", "minimum": 1}
+  }
+}

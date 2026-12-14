@@ -323,7 +323,10 @@ fn first_taken(world: &mut GenesisWorld) {
     // it: it leaves the counter when its validity ends.
     c.advance(20_200);
     assert_ne!(
-        c.kernel().delivery_contract(OFFER).expect("the offer").status,
+        c.kernel()
+            .delivery_contract(OFFER)
+            .expect("the offer")
+            .status,
         ContractStatus::Available,
         "the offer is still available"
     );

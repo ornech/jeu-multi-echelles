@@ -27,11 +27,23 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "properties": {
-          "id": { "type": "integer", "minimum": 0 },
-          "name": { "type": "string", "minLength": 1 },
-          "role": { "type": "string", "minLength": 1 }
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -98,7 +110,12 @@
     "property": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["property", "designation", "unit", "value"],
+      "required": [
+        "property",
+        "designation",
+        "unit",
+        "value"
+      ],
       "properties": {
         "property": {
           "type": "string",
@@ -125,7 +142,10 @@
     "category": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["category", "systems"],
+      "required": [
+        "category",
+        "systems"
+      ],
       "properties": {
         "category": {
           "type": "string",
@@ -143,7 +163,11 @@
     "system": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["onboard_system", "designation", "count"],
+      "required": [
+        "onboard_system",
+        "designation",
+        "count"
+      ],
       "properties": {
         "onboard_system": {
           "type": "string",
@@ -162,7 +186,11 @@
     "module": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["module", "designation", "count"],
+      "required": [
+        "module",
+        "designation",
+        "count"
+      ],
       "properties": {
         "module": {
           "type": "string",
@@ -181,7 +209,11 @@
     "screen": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["screen", "designation", "where"],
+      "required": [
+        "screen",
+        "designation",
+        "where"
+      ],
       "properties": {
         "screen": {
           "type": "string",
@@ -199,38 +231,23 @@
         }
       }
     },
-    "rect": {
-      "type": "array",
-      "items": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "minItems": 4,
-      "maxItems": 4,
-      "description": "x, y, width and height in whole metres, within the hull."
-    },
     "plan": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["hull", "pieces", "doors"],
+      "required": [
+        "pieces"
+      ],
       "properties": {
-        "hull": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "minItems": 2,
-          "maxItems": 2,
-          "description": "Length and width of the hull, in whole metres."
-        },
         "pieces": {
           "type": "array",
-          "description": "One entry per drawn piece, by piece identifier.",
+          "description": "One entry per piece the state of the world keeps, by piece identifier. No geometry: the client owns the shape of the deck (specs/noyau/graphe-de-pont.md, PG-I1).",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["piece", "kind", "rect"],
+            "required": [
+              "piece",
+              "kind"
+            ],
             "properties": {
               "piece": {
                 "type": "string",
@@ -250,9 +267,6 @@
                   "system_room"
                 ]
               },
-              "rect": {
-                "$ref": "#/$defs/rect"
-              },
               "module": {
                 "type": "string",
                 "minLength": 1,
@@ -262,47 +276,6 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "Category a system room houses."
-              }
-            }
-          }
-        },
-        "doors": {
-          "type": "array",
-          "description": "One entry per door whose two pieces the view gives.",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["between", "rect"],
-            "properties": {
-              "between": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "rect": {
-                "$ref": "#/$defs/rect"
-              }
-            }
-          }
-        },
-        "exterior_doors": {
-          "type": "array",
-          "description": "Doors from a piece the view gives to the outside of the vessel (specs/noyau/porte-exterieure.md); absent when there is none.",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["piece", "rect"],
-            "properties": {
-              "piece": {
-                "type": "string",
-                "minLength": 1
-              },
-              "rect": {
-                "$ref": "#/$defs/rect"
               }
             }
           }

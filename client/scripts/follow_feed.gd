@@ -10,6 +10,7 @@ signal aboard(message: Dictionary)
 signal sky(message: Dictionary)
 signal pilot(message: Dictionary)
 signal systems(message: Dictionary)
+signal port_layout(message: Dictionary)
 signal ended
 
 ## Lines skipped: unreadable, or of another type.
@@ -85,6 +86,8 @@ func _take(line: String, generation: int) -> void:
 		pilot.emit(json.data)
 	elif kind == "systems":
 		systems.emit(json.data)
+	elif kind == "port_layout":
+		port_layout.emit(json.data)
 	else:
 		skipped += 1
 		printerr("follow feed: line skipped")

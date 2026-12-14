@@ -405,6 +405,19 @@ pub(crate) fn piece_name(key: &str) -> String {
         .to_string()
 }
 
+/// Millimetres walked through a door: centre of a piece to the centre of the door to the
+/// centre of the other piece, in Manhattan distance. Transitional: until a class has a `graphe`
+/// section, the cost is derived from its rectangles here and the kernel only receives the cost
+/// (`specs/noyau/graphe-de-pont.md`, section 3.2).
+fn crossing_cost_mm(first: Option<&[u64; 4]>, door: [u64; 4], second: Option<&[u64; 4]>) -> u64 {
+    let centre = |r: &[u64; 4]| (r[0] * 1000 + r[2] * 500, r[1] * 1000 + r[3] * 500);
+    let leg = |a: (u64, u64), b: (u64, u64)| a.0.abs_diff(b.0) + a.1.abs_diff(b.1);
+    let d = centre(&door);
+    first
+        .zip(second)
+        .map_or(0, |(f, s)| leg(centre(f), d) + leg(d, centre(s)))
+}
+
 fn plan_of(
     c: &BTreeMap<String, Table>,
     vessel_class: &str,
@@ -412,6 +425,7 @@ fn plan_of(
 ) -> Result<Value, LoadError> {
     let mut pieces = Vec::new();
     let mut ids = BTreeSet::new();
+    let mut rects: BTreeMap<String, [u64; 4]> = BTreeMap::new();
     for p in each(c, "piece_de_pont").filter(|p| same(p.row, "composer_pont", vessel_class)) {
         let key = p.text("id")?;
         let mut entry = json!({
@@ -423,6 +437,15 @@ fn plan_of(
         if let Some(category) = p.row["loger_systeme"].as_str() {
             entry["category"] = json!(category);
         }
+        rects.insert(
+            key.clone(),
+            [
+                p.number("x")?,
+                p.number("y")?,
+                p.number("largeur")?,
+                p.number("hauteur")?,
+            ],
+        );
         ids.insert(key);
         pieces.push(entry);
     }
@@ -434,10 +457,17 @@ fn plan_of(
         if !ids.contains(&first) || !ids.contains(&second) {
             continue;
         }
+        let rect = [
+            d.number("x")?,
+            d.number("y")?,
+            d.number("largeur")?,
+            d.number("hauteur")?,
+        ];
+        let cost_mm = crossing_cost_mm(rects.get(&first), rect, rects.get(&second));
         doors.push(json!({
             "between": [piece_name(&first), piece_name(&second)],
-            "rect": [d.number("x")?, d.number("y")?, d.number("largeur")?,
-                     d.number("hauteur")?],
+            "rect": rect,
+            "cost_mm": cost_mm,
         }));
     }
     doors.sort_by(|a, b| {

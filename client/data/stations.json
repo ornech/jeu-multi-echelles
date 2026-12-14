@@ -1,0 +1,4 @@
+{
+  "_comment": "Catalogue client des plans visuels de stations, indexé par le nom du quai transmis par le serveur.",
+  "Station capitale de Kourou": "res://data/station_kourou.json"
+}

@@ -1,0 +1,24 @@
+{
+  "_comment": "Plan visuel provisoire de base, utilisé lorsqu'un quai n'a pas de plan déclaré.",
+  "pieces": [
+    { "piece": "station_corridor", "kind": "station_gangway", "rect": [3, 6, 1, 6],
+      "open_deck": true, "local_only": true },
+    { "piece": "station_vestibule", "kind": "station_room", "rect": [0, 12, 8, 4],
+      "local_only": true },
+    { "piece": "station_workshop", "kind": "station_room", "rect": [8, 12, 5, 4],
+      "local_only": true,
+      "props": [
+        { "kind": "delivery_counter", "centre": [2.5, 2], "size": [1.8, 0.8],
+          "solid": false, "interaction_id": "delivery_clerk", "screen": "delivery_contracts",
+          "action": "screen" }
+      ] },
+    { "piece": "station_operations", "kind": "station_room", "rect": [-5, 12, 5, 4],
+      "local_only": true }
+  ],
+  "doors": [
+    { "between": ["airlock", "station_corridor"], "rect": [3, 6, 1, 1] },
+    { "between": ["station_corridor", "station_vestibule"], "rect": [3, 12, 1, 1] },
+    { "between": ["station_vestibule", "station_workshop"], "rect": [8, 13, 1, 1] },
+    { "between": ["station_vestibule", "station_operations"], "rect": [0, 13, 1, 1] }
+  ]
+}

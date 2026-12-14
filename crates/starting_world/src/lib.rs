@@ -1052,7 +1052,7 @@ fn read_families(
     Ok((defaults, nominative, status(&file)?))
 }
 
-struct Settlement {
+struct SettlementPlan {
     expected: i64,
     orgs: Vec<Org>,
     class_draw: fleet::ClassDraw,
@@ -1071,7 +1071,7 @@ fn read_settlement(
     root: u64,
     places: &Places,
     families: &Defaults,
-) -> Result<Settlement, LoadError> {
+) -> Result<SettlementPlan, LoadError> {
     let file = parse(&src.settlement, "peuplement")?;
     let syllables = strings(&file, "syllabes")?;
     if syllables.is_empty() {
@@ -1205,7 +1205,7 @@ fn read_settlement(
     };
     check_simplification(vessels, &["statut", "source", "provisoire", "remplace_par"])?;
     let setting = |key| text(vessels, key).map(str::to_string);
-    Ok(Settlement {
+    Ok(SettlementPlan {
         expected: number(&file, "total_organisations")?,
         orgs,
         class_draw,
@@ -1548,6 +1548,11 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         .zip(&owner_ids)
         .map(|(o, id)| (o.id.as_str(), *id))
         .collect();
+    let owner_names: BTreeMap<usize, &str> = owners
+        .iter()
+        .zip(&owner_ids)
+        .map(|(o, id)| (*id, o.name.as_str()))
+        .collect();
     // The organizations in power, states then councils, by id: their names.
     let in_power: Vec<(&str, &str)> = states
         .iter()
@@ -1566,12 +1571,16 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
 
     let mut rows = Rows::new();
     for (e, id) in places.establishments.iter().zip(&place_ids) {
+        let (_, authority) = power_of(e).ok_or_else(|| LoadError {
+            reason: "genesis.place_without_controller",
+            detail: e.id.clone(),
+        })?;
         let mut row = json!({
             "id": id,
             "nom": e.name,
             "etablissement": e.id,
             "se_rattacher": e.body,
-            "organisation_au_pouvoir": power_of(e).map(|(_, name)| name),
+            "organisation_au_pouvoir": authority,
         });
         let (anchor, distance, angle) = anchor(&src.catalogue, e)?;
         row["se_rattacher_ancrage"] = json!(anchor);
@@ -1587,11 +1596,13 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     // A counter bears the proper noun of its station: the client adds the word from its
     // archetype, so no displayable text is written here.
     for (index, (id, e)) in place_ids.iter().zip(&places.establishments).enumerate() {
+        let (_, authority) = power_of(e).expect("every establishment has a controller");
         rows.entry("lieu").or_default().push(json!({
             "id": COUNTER_ID_BASE + index,
             "nom": e.name,
             "archetype": COUNTER_ARCHETYPE,
             "contenir_lieu": id,
+            "organisation_au_pouvoir": authority,
         }));
     }
     for (o, id) in owners.iter().zip(&owner_ids) {
@@ -1729,9 +1740,10 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         crew_ids.push(crew);
         vessel_ids.push(vessel);
         module_ids.push(Vec::new());
-        rows.entry("lieu")
-            .or_default()
-            .push(json!({ "id": interior }));
+        rows.entry("lieu").or_default().push(json!({
+            "id": interior,
+            "organisation_au_pouvoir": owner_names[&fleets[v.fleet].owner],
+        }));
         let mut row = json!({
             "id": vessel,
             "identite_permanente": v.registration,

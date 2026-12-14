@@ -1,0 +1,52 @@
+{
+  "civilian": {"suit": "#59656b", "accent": "#869194", "badge": "#000000", "emblem": "none"},
+  "default": {"suit": "#72828c", "accent": "#bbc5c8", "badge": "#e2a04b", "emblem": "bar"},
+  "aliases": {
+    "République de Tycho": "tycho",
+    "Union de Mare Serenitatis": "serenitatis",
+    "Autorité de Shackleton": "shackleton",
+    "Fédération de Tharsis": "tharsis",
+    "Commune de Hellas": "hellas",
+    "Consortium de Kourou": "kourou",
+    "Ligue de Lagrange": "lagrange",
+    "Protectorat de Cérès": "ceres",
+    "Garde de Tycho": "marine-tycho",
+    "Flotte sérénienne": "marine-serenitatis",
+    "Marine tharsienne": "marine-tharsis",
+    "Garde d'Hellas": "marine-hellas"
+  },
+  "types": {
+    "equipage_independant": "equipage",
+    "bande_pirate": "pirate",
+    "compagnie_marchande": "marchand",
+    "mercenaires": "mercenaire",
+    "syndicat_criminel": "criminel"
+  },
+  "exact": {
+    "tycho": {"suit": "#344f70", "accent": "#a8c9dc", "badge": "#e8c879", "emblem": "chevron"},
+    "serenitatis": {"suit": "#396460", "accent": "#b0d7c6", "badge": "#e2e8d5", "emblem": "crescent"},
+    "shackleton": {"suit": "#656b76", "accent": "#d2dce0", "badge": "#f4f4e8", "emblem": "diamond"},
+    "tharsis": {"suit": "#773e37", "accent": "#d6a082", "badge": "#f0bd69", "emblem": "triangle"},
+    "hellas": {"suit": "#70594c", "accent": "#d8c29a", "badge": "#f0dbad", "emblem": "circle"},
+    "kourou": {"suit": "#364b64", "accent": "#b8c2d2", "badge": "#d7ad64", "emblem": "bar"},
+    "lagrange": {"suit": "#4e516e", "accent": "#c2bee0", "badge": "#e2d79c", "emblem": "diamond"},
+    "ceres": {"suit": "#655c45", "accent": "#c8ba91", "badge": "#ece0ae", "emblem": "circle"},
+    "marine-tycho": {"suit": "#253d5d", "accent": "#8cb9d3", "badge": "#f2d48a", "emblem": "chevron"},
+    "marine-serenitatis": {"suit": "#244e4c", "accent": "#9bd2c0", "badge": "#f0eee3", "emblem": "crescent"},
+    "marine-tharsis": {"suit": "#61332f", "accent": "#cf8b71", "badge": "#f4bd6d", "emblem": "triangle"},
+    "marine-hellas": {"suit": "#5c473b", "accent": "#c7ae83", "badge": "#f2dba1", "emblem": "circle"},
+    "equipage": {"suit": "#6e8795", "accent": "#c2d2d8", "badge": "#e8b66b", "emblem": "bar"},
+    "station": {"suit": "#395b72", "accent": "#a6c3d0", "badge": "#e6b66e", "emblem": "bar"},
+    "pirate": {"suit": "#382e36", "accent": "#a36962", "badge": "#e88d56", "emblem": "slash"},
+    "marchand": {"suit": "#516170", "accent": "#a7c0c6", "badge": "#e7c176", "emblem": "diamond"},
+    "mercenaire": {"suit": "#4d584a", "accent": "#b0bd8c", "badge": "#f1cc7d", "emblem": "chevron"},
+    "criminel": {"suit": "#463b4c", "accent": "#b184a1", "badge": "#d89a8e", "emblem": "slash"}
+  },
+  "prefix": {
+    "equipage_independant-": {"suit": "#6e8795", "accent": "#c2d2d8", "badge": "#e8b66b", "emblem": "bar"},
+    "bande_pirate-": {"suit": "#382e36", "accent": "#a36962", "badge": "#e88d56", "emblem": "slash"},
+    "compagnie_marchande-": {"suit": "#516170", "accent": "#a7c0c6", "badge": "#e7c176", "emblem": "diamond"},
+    "mercenaires-": {"suit": "#4d584a", "accent": "#b0bd8c", "badge": "#f1cc7d", "emblem": "chevron"},
+    "syndicat_criminel-": {"suit": "#463b4c", "accent": "#b184a1", "badge": "#d89a8e", "emblem": "slash"}
+  }
+}

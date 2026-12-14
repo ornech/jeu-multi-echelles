@@ -3,6 +3,7 @@ extends Node2D
 
 ## The tip of the drawn barrel, in the avatar's local pixels.
 const PISTOL_MUZZLE := Vector2(0.0, -53.0)
+const UniformLook := preload("res://deck/uniform_look.gd")
 
 var moving := false
 var seated := false
@@ -15,10 +16,38 @@ var pistol_drawn := false:
 			return
 		pistol_drawn = value
 		queue_redraw()
+## A motionless, fallen body using the same suit and insignia as the standing character.
+var dead := false:
+	set(value):
+		if dead == value:
+			return
+		dead = value
+		queue_redraw()
 ## Colours of the suit, of its fittings and of the lamp on the back.
 var suit := Color("a7b1bb")
 var accent := Color("c8893b")
 var lamp := Color("5fe0f0")
+## The faction shown by the chest badge, empty for civilian clothing.
+var uniform_faction := "":
+	set(value):
+		if uniform_faction == value:
+			return
+		uniform_faction = value
+		queue_redraw()
+var uniform_type := ""
+var badge := Color("e2a04b")
+var emblem := "none"
+
+
+func wear_uniform(faction: String, kind: String = "") -> void:
+	uniform_faction = faction
+	uniform_type = kind
+	var look := UniformLook.for_faction(faction, kind)
+	suit = Color(str(look.get("suit", "#72828c")))
+	accent = Color(str(look.get("accent", "#bbc5c8")))
+	badge = Color(str(look.get("badge", "#e2a04b")))
+	emblem = str(look.get("emblem", "bar"))
+	queue_redraw()
 ## Whether every colour of this avatar is shown in greyscale. This distinguishes characters who
 ## do not belong to the player's crew without changing their pose or animation.
 var greyscale := false:
@@ -76,7 +105,8 @@ func advance(delta: float, heading: Vector2) -> void:
 ## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
 ## animated poses to twenty images a second: while it is unchanged the drawing is too.
 func _look() -> Array:
-	return [moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp,
+	return [dead, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, uniform_faction,
+			badge, emblem,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if not pose.is_empty() else 0]
 
@@ -84,33 +114,41 @@ func _look() -> Array:
 func _draw() -> void:
 	var outline := Color("0b0f13")
 	var dark := Color("58636e")
-	var stride := sin(_phase) * 11.0 if moving else 0.0
-	var breath := sin(_time * 1.7) * 0.6
+	var stride := sin(_phase) * 11.0 if moving and not dead else 0.0
+	var breath := sin(_time * 1.7) * 0.6 if not dead else 0.0
 	if not seated:
 		draw_set_transform(Vector2(5, 8).rotated(-rotation))
-		draw_circle(Vector2.ZERO, 25.0, Color(0, 0, 0, 0.38))
+		draw_circle(Vector2.ZERO, 28.0 if dead else 25.0, Color(0, 0, 0, 0.38))
 		draw_set_transform(Vector2.ZERO)
 		for side: float in [-1.0, 1.0]:
-			var foot := Vector2(side * 9.0, -stride * side)
+			var foot := Vector2(side * 20.0, -11.0 if side < 0.0 else 15.0) if dead \
+					else Vector2(side * 9.0, -stride * side)
 			_limb(Vector2(side * 8.0, 2), foot, 7.0, outline, dark)
 			draw_circle(foot + Vector2(0, -4), 7.0, outline)
 			draw_circle(foot + Vector2(0, -4), 5.0, Color("343c44"))
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector2(side * 17.0, 0)
-		var hand := _seated_hand(side) if seated \
+		var hand := Vector2(-33.0, -17.0) if dead and side < 0.0 \
+				else Vector2(31.0, 17.0) if dead \
+				else _seated_hand(side) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
 				else Vector2(side * 8.0, -29.0) if pistol_drawn \
 				else _posed_hand(side) if not moving and not pose.is_empty() \
 				else Vector2(side * 23.0, stride * side * 0.9 - 2.0)
-		_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
+		if dead:
+			var elbow := Vector2(-24.0, -7.0) if side < 0.0 else Vector2(23.0, 5.0)
+			_limb(shoulder, elbow, 6.5, outline, suit.darkened(0.12))
+			_limb(elbow, hand, 6.0, outline, suit.darkened(0.12))
+		else:
+			_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
 		draw_circle(hand, 6.0, outline)
 		draw_circle(hand, 4.4, accent)
-	if pistol_drawn and not seated and not carrying:
+	if pistol_drawn and not dead and not seated and not carrying:
 		# The barrel points along the avatar's local -y, between both hands.
 		draw_rect(Rect2(-5.0, PISTOL_MUZZLE.y + 1.0, 10.0, 27.0), outline)
 		draw_rect(Rect2(-3.0, PISTOL_MUZZLE.y + 4.0, 6.0, 20.0), Color("59646d"))
 		draw_rect(Rect2(-4.0, PISTOL_MUZZLE.y, 8.0, 5.0), Color("9daab2"))
-	if carrying or (pose == "meal" and not moving):
+	if not dead and (carrying or (pose == "meal" and not moving)):
 		var tray := Rect2(-19, -44, 38, 24)
 		draw_rect(tray, Color("aab4bc"))
 		draw_rect(tray, outline, false, 2.0)
@@ -118,12 +156,12 @@ func _draw() -> void:
 		draw_circle(Vector2(-7, -32), 5.8, Color("c9702f"))
 		draw_circle(Vector2(9, -37), 4.5, Color("d6dde2"))
 		draw_circle(Vector2(9, -27), 4.5, Color("8fb76a"))
-	if not moving and pose == "tablet":
+	if not dead and not moving and pose == "tablet":
 		var pad := Rect2(-10, -40, 20, 13)
 		draw_rect(pad, Color("1c2630"))
 		draw_rect(pad, outline, false, 2.0)
 		draw_rect(pad.grow(-3), Color("4fb8c8").darkened(0.2 - 0.1 * sin(_time * 2.0)))
-	if not moving and pose == "coffee":
+	if not dead and not moving and pose == "coffee":
 		draw_circle(Vector2(0, -34), 8.0, outline)
 		draw_circle(Vector2(0, -34), 6.4, Color("e8ecef"))
 		draw_circle(Vector2(0, -34), 4.2, Color("4a2c1a"))
@@ -132,12 +170,12 @@ func _draw() -> void:
 			var rise := fposmod(_time * 0.6 + i * 0.25, 1.0)
 			var puff := Vector2(sin(_time * 2.0 + i * 1.7) * 3.0 + (i - 1.5) * 2.5, -42.0 - rise * 18.0)
 			draw_circle(puff, 2.0 + rise * 2.5, Color(0.95, 0.97, 1.0, 0.8 * (1.0 - rise)))
-	if not moving and pose == "newspaper":
+	if not dead and not moving and pose == "newspaper":
 		draw_rect(Rect2(-20, -40, 40, 17), Color("eee7d2"))
 		for line in 3:
 			draw_line(Vector2(-16, -36 + line * 4), Vector2(16, -36 + line * 4),
 					Color("59616a"), 1.0)
-	if not moving and pose == "toolbox":
+	if not dead and not moving and pose == "toolbox":
 		draw_rect(Rect2(-18, -38, 36, 20), Color("c45b32"))
 		draw_rect(Rect2(-8, -43, 16, 7), Color("d98b42"), false, 3.0)
 	# Backpack, shoulders, helmet.
@@ -153,7 +191,37 @@ func _draw() -> void:
 	draw_circle(Vector2(1, -1), 9.0, Color("c3ccd3"))
 	draw_arc(Vector2(0, -3), 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
 	draw_arc(Vector2(0, -3), 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
-	draw_circle(Vector2(0, 16), 2.2, lamp)
+	draw_circle(Vector2(0, 16), 2.2, Color("39434b") if dead else lamp)
+	if dead:
+		draw_line(Vector2(-4.0, -7.0), Vector2(4.0, 1.0), Color("a9b5b8"), 1.5)
+	if not uniform_faction.is_empty():
+		# Epaulettes and the emblem are drawn last so the helmet cannot hide them.
+		draw_line(Vector2(-22.0, 0.0), Vector2(-15.0, 0.0), accent, 5.0)
+		draw_line(Vector2(15.0, 0.0), Vector2(22.0, 0.0), accent, 5.0)
+		_draw_emblem(Vector2(15.0, 14.0), outline)
+
+
+func _draw_emblem(at: Vector2, outline: Color) -> void:
+	draw_circle(at, 7.5, outline)
+	match emblem:
+		"chevron":
+			draw_line(at + Vector2(-4.5, -2.0), at + Vector2(0.0, 3.0), badge, 2.5)
+			draw_line(at + Vector2(0.0, 3.0), at + Vector2(4.5, -2.0), badge, 2.5)
+		"crescent":
+			draw_circle(at, 5.0, badge)
+			draw_circle(at + Vector2(2.0, -1.0), 4.0, outline)
+		"diamond":
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5),
+				at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)]), badge)
+		"triangle":
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5),
+				at + Vector2(5, 4), at + Vector2(-5, 4)]), badge)
+		"circle":
+			draw_circle(at, 4.0, badge)
+		"slash":
+			draw_line(at + Vector2(-4.0, 4.0), at + Vector2(4.0, -4.0), badge, 3.0)
+		_:
+			draw_rect(Rect2(at + Vector2(-4.0, -2.0), Vector2(8.0, 4.0)), badge)
 
 
 ## The hand on `side` in the pose: working hands reach forward in turn, stretched arms rise, the

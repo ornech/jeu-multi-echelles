@@ -55,10 +55,11 @@ pub fn room(id: &str, kind: &str, rect: [u64; 4]) -> DeckPiece {
     }
 }
 
-pub fn door(a: &str, b: &str, rect: [u64; 4]) -> DeckDoor {
+pub fn door(a: &str, b: &str, rect: [u64; 4], cost_mm: u64) -> DeckDoor {
     DeckDoor {
         between: [a.into(), b.into()],
         rect,
+        cost_mm,
     }
 }
 
@@ -75,11 +76,11 @@ pub fn plan() -> DeckPlan {
             room("w2", WORKSHOP, [120, 10, 10, 10]),
         ],
         doors: vec![
-            door("h", "c", [9, 14, 1, 2]),
-            door("c", "m", [19, 14, 1, 2]),
-            door("c", "q", [14, 9, 2, 1]),
-            door("c", "w1", [14, 19, 2, 1]),
-            door("m", "w2", [29, 14, 1, 2]),
+            door("h", "c", [9, 14, 1, 2], 10_000),
+            door("c", "m", [19, 14, 1, 2], 10_000),
+            door("c", "q", [14, 9, 2, 1], 10_000),
+            door("c", "w1", [14, 19, 2, 1], 10_000),
+            door("m", "w2", [29, 14, 1, 2], 100_000),
         ],
         exterior_doors: Vec::new(),
     }

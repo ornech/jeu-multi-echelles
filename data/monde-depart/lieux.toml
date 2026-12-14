@@ -1,6 +1,7 @@
 # Établissements du monde de départ (docs/decisions/2026-12-03-lieux-et-classes-du-depart.md,
 # specs/noyau/etats-marines-et-attitudes-de-depart.md, specs/noyau/genese-du-monde-de-depart.md).
 # Statut : CHOIX FICTIF pour les établissements, leurs populations et leurs docks ; source : aucune.
+
 # `conseil` : conseil au pouvoir d'un établissement de la ceinture sans État (etats.toml).
 # `zone` : zone de siège des organisations (peuplement.toml) ; `astre` : corps auquel l'établissement
 # est rattaché ; `position` : où il se tient par rapport à cet astre (specs/noyau/positions-des-etablissements.md, 3.3),
@@ -68,7 +69,7 @@ astre = "earth"
 position = { forme = "synchrone", longitude = -53.0 }
 etat = "kourou"
 habitants = 24000
-docks = 40
+docks = 20
 
 [[etablissement]]
 id = "kourou-54o"
@@ -101,7 +102,7 @@ astre = "earth"
 position = { forme = "synchrone", longitude = 10.0 }
 etat = "lagrange"
 habitants = 14000
-docks = 30
+docks = 15
 
 [[etablissement]]
 id = "lagrange-9e"

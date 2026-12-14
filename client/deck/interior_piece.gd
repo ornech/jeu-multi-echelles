@@ -16,6 +16,7 @@ const OUTLINE := Color(0.37, 0.88, 0.94, 0.55)
 ## Optional painted surfaces for the floor and existing wall spans.
 @export var floor_texture: Texture2D
 @export var wall_cap_texture: Texture2D
+@export var airlock_texture: Texture2D
 ## Points on the wall spans whose guide lights flicker, relative to the room in metres.
 @export var flickering_wall_lamps := PackedVector2Array()
 ## Tint of the automatic light; fully transparent: the genre's.
@@ -79,6 +80,7 @@ func layout() -> Dictionary:
 			props.append(child.entry())
 	return {"floor": floor_material, "wall": wall_material, "nose": nose,
 			"floor_texture": floor_texture, "wall_cap_texture": wall_cap_texture,
+			"airlock_texture": airlock_texture,
 			"flickering_wall_lamps": flickering_wall_lamps,
 			"cockpit_texture": cockpit_texture, "cockpit_rect": cockpit_rect,
 			"cockpit_obstacles": cockpit_obstacles,

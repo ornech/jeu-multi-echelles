@@ -64,6 +64,18 @@
             "type": "string",
             "minLength": 1
           },
+          "hp": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Shared hit points of this crew member."
+          },
+          "corpse_visible": {
+            "type": "boolean",
+            "description": "Whether the body is still visible after death."
+          },
+          "uniform_available": {"type": "boolean"},
+          "affiliation": {"type": "string"},
+          "affiliation_type": {"type": "string"},
           "activity": {
             "type": "string",
             "minLength": 1,
@@ -74,6 +86,17 @@
             "minLength": 1
           }
         }
+      }
+    },
+    "clerk": {
+      "type": "object",
+      "description": "The health of the seller assigned to this station counter; the counter and terminal remain available independently.",
+      "additionalProperties": false,
+      "required": ["counter", "hp", "corpse_visible"],
+      "properties": {
+        "counter": {"type": "integer", "minimum": 1},
+        "hp": {"type": "integer", "minimum": 0},
+        "corpse_visible": {"type": "boolean"}
       }
     },
     "cargo": {
@@ -202,6 +225,31 @@
         "room": {
           "type": "string",
           "minLength": 1
+        },
+        "affiliation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The commander's own organization name; absence means it is unknown."
+        },
+        "affiliation_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organization type used to choose the uniform template."
+        },
+        "outfit": {"type": "string", "description": "Worn uniform name, or empty for civilian clothing."},
+        "outfit_type": {"type": "string"},
+        "uniforms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["handle", "name", "kind"],
+            "properties": {
+              "handle": {"type": "integer", "minimum": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"type": "string"}
+            }
+          }
         }
       },
       "required": [

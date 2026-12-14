@@ -105,53 +105,29 @@ func _ids(entries: Variant, field: String) -> Dictionary:
 
 
 func _is_plan(plan_view: Variant, modules: Dictionary, categories: Dictionary) -> bool:
-	if not has_exactly(plan_view, ["hull", "pieces", "doors"]):
+	if not has_exactly(plan_view, ["pieces"]) or not plan_view.pieces is Array:
 		return false
-	if not plan_view.hull is Array or plan_view.hull.size() != 2 \
-			or not plan_view.hull.all(func(value: Variant) -> bool: return is_count(value)):
-		return false
-	if not plan_view.pieces is Array or not plan_view.doors is Array:
-		return false
-	var pieces := {}
 	for piece: Variant in plan_view.pieces:
 		if not _is_piece(piece, modules, categories):
-			return false
-		pieces[piece.piece] = true
-	for door: Variant in plan_view.doors:
-		if not _is_door(door, pieces):
 			return false
 	return true
 
 
 func _is_piece(value: Variant, modules: Dictionary, categories: Dictionary) -> bool:
 	if not value is Dictionary or not is_name(value.get("piece")) \
-			or not is_name(value.get("kind")) or not KINDS.has(value.kind) \
-			or not _is_rect(value.get("rect")):
+			or not is_name(value.get("kind")) or not KINDS.has(value.kind):
 		return false
 	match value.kind:
 		"system_room":
-			return has_exactly(value, ["piece", "kind", "rect", "category"]) \
+			return has_exactly(value, ["piece", "kind", "category"]) \
 					and is_name(value.category) and categories.has(value.category)
 		"module_bay":
 			if not value.has("module"):
-				return has_exactly(value, ["piece", "kind", "rect"])
-			return has_exactly(value, ["piece", "kind", "rect", "module"]) \
+				return has_exactly(value, ["piece", "kind"])
+			return has_exactly(value, ["piece", "kind", "module"]) \
 					and is_name(value.module) and modules.has(value.module)
 		_:
-			return has_exactly(value, ["piece", "kind", "rect"])
-
-
-func _is_door(value: Variant, pieces: Dictionary) -> bool:
-	if not has_exactly(value, ["between", "rect"]) or not _is_rect(value.rect):
-		return false
-	var between: Variant = value.between
-	return between is Array and between.size() == 2 \
-			and between.all(func(name: Variant) -> bool: return is_name(name) and pieces.has(name))
-
-
-func _is_rect(value: Variant) -> bool:
-	return value is Array and value.size() == 4 \
-			and value.all(func(part: Variant) -> bool: return is_count(part))
+			return has_exactly(value, ["piece", "kind"])
 
 
 func _is_screen(value: Variant, modules: Dictionary) -> bool:

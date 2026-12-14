@@ -8,7 +8,18 @@
   "zone_side_m": 0.5,
   "number_offset_m": 1.2,
   "number_px": 150,
+  "port_number_px": 80,
   "designation_px": 34,
   "arrow_m": 1.0,
-  "hatch_step_m": 0.7
+  "hatch_step_m": 0.7,
+  "colors": {
+    "main": "#d2b64f",
+    "stop": "#d94b3d",
+    "handling_background": "#3d4032",
+    "gangway": "#4fa1d9",
+    "light": "#e8eef0",
+    "designation": "#3d4032",
+    "delivery_fill": "#b87845",
+    "delivery_outline": "#f0c77c"
+  }
 }

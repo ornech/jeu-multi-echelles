@@ -73,18 +73,6 @@ pub(crate) struct Presence {
     crew_vessel: BTreeMap<EntityId, EntityId>,
 }
 
-/// The centre of a rectangle of the plan, in millimetres.
-fn centre(rect: [u64; 4]) -> (u64, u64) {
-    (
-        rect[0] * 1000 + rect[2] * 500,
-        rect[1] * 1000 + rect[3] * 500,
-    )
-}
-
-fn manhattan(a: (u64, u64), b: (u64, u64)) -> u64 {
-    a.0.abs_diff(b.0) + a.1.abs_diff(b.1)
-}
-
 fn piece<'a>(plan: &'a DeckPlan, id: &str) -> Option<&'a DeckPiece> {
     plan.pieces.iter().find(|p| p.piece == id)
 }
@@ -92,7 +80,7 @@ fn piece<'a>(plan: &'a DeckPlan, id: &str) -> Option<&'a DeckPiece> {
 /// The shortest way from `from` to `to` through the doors, as its length in millimetres
 /// (section 3.4); at equal length, the first by the identifiers of its rooms. A room whose
 /// genre is in `closed` is neither entered nor crossed.
-pub(crate) fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) -> Option<u64> {
+pub fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) -> Option<u64> {
     let start = piece(plan, from)?;
     let open = |p: &DeckPiece| !closed.contains(&p.kind);
     let mut best: BTreeMap<&str, (u64, Vec<&str>)> = BTreeMap::new();
@@ -107,7 +95,6 @@ pub(crate) fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) ->
         if here == to {
             return Some(length);
         }
-        let here_centre = centre(piece(plan, here)?.rect);
         for door in &plan.doors {
             let next = match &door.between {
                 [a, b] if a == here => b,
@@ -117,12 +104,9 @@ pub(crate) fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) ->
             let Some(next_piece) = piece(plan, next).filter(|p| open(p)) else {
                 continue;
             };
-            let door_centre = centre(door.rect);
-            let step = manhattan(here_centre, door_centre)
-                + manhattan(door_centre, centre(next_piece.rect));
             let mut longer = path.clone();
             longer.push(next_piece.piece.as_str());
-            queue.push(Reverse((length + step, longer)));
+            queue.push(Reverse((length + door.cost_mm, longer)));
         }
     }
     None
@@ -330,10 +314,11 @@ mod tests {
         }
     }
 
-    fn door(a: &str, b: &str, rect: [u64; 4]) -> DeckDoor {
+    fn door(a: &str, b: &str, rect: [u64; 4], cost_mm: u64) -> DeckDoor {
         DeckDoor {
             between: [a.into(), b.into()],
             rect,
+            cost_mm,
         }
     }
 
@@ -349,10 +334,10 @@ mod tests {
                 room("e", "open", [30, 30, 10, 10]),
             ],
             doors: vec![
-                door("a", "b", [10, 4, 1, 2]),
-                door("b", "c", [14, 10, 2, 1]),
-                door("a", "d", [4, 10, 2, 1]),
-                door("d", "c", [10, 14, 1, 2]),
+                door("a", "b", [10, 4, 1, 2], 10_000),
+                door("b", "c", [14, 10, 2, 1], 10_000),
+                door("a", "d", [4, 10, 2, 1], 20_000),
+                door("d", "c", [10, 14, 1, 2], 20_000),
             ],
             exterior_doors: Vec::new(),
         }
@@ -363,9 +348,9 @@ mod tests {
     fn pa_t04_a_closed_genre_is_avoided() {
         let plan = ring();
         let closed = vec!["closed".to_string()];
-        // Through b: (5,5)->(10,5)->(15,5) + (15,5)->(15,10)->(15,15) = 20 m.
+        // Through b: 10 m + 10 m.
         assert_eq!(route(&plan, "a", "c", &[]), Some(20_000));
-        // Through d: (5,5)->(5,10)->(5,25) + (5,25)->(10,15)->(15,15) = 20 + 20 m.
+        // Through d: 20 m + 20 m.
         assert_eq!(route(&plan, "a", "c", &closed), Some(40_000));
         assert_eq!(route(&plan, "a", "b", &closed), None);
     }

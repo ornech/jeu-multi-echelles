@@ -15,6 +15,8 @@ const CLERK_EDGE := Color("8aa3b3")
 ## The agent the requests go through (scripts/feed.gd).
 var feed: RefCounted
 var texts: Texts
+## Provided by the aboard scene when the counter opens; the terminal works without its clerk.
+var clerk_available := true
 
 var _thread: Thread
 var _frame := PanelContainer.new()
@@ -40,12 +42,20 @@ func _init() -> void:
 	_unit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_unit.visible = false
 	_unit.submit_asked.connect(_submit)
-	_unit.left.connect(_dialogue)
+	_unit.left.connect(_leave_terminal)
 
 
 func _ready() -> void:
 	_unit.texts = texts
 	add_child(_unit)
+
+
+func set_clerk_available(value: bool) -> void:
+	if clerk_available == value:
+		return
+	clerk_available = value
+	if not value and not _unit.visible and _thread == null:
+		leave()
 
 
 ## Opens the counter: `start` is "dialogue" (the clerk) or "terminal".
@@ -114,6 +124,9 @@ func _refused(answer: Dictionary) -> bool:
 # ------------------------------------------------------------------ The clerk (R19)
 
 func _dialogue() -> void:
+	if not clerk_available:
+		leave()
+		return
 	_show_terminal(false)
 	_clear()
 	_label(texts.text("client.counter.clerk.greeting"))
@@ -121,6 +134,13 @@ func _dialogue() -> void:
 	_button(texts.text("client.counter.clerk.terminal"), _open_terminal)
 	_button(texts.text("client.counter.clerk.contracts"), _own_contracts)
 	_button(texts.text("client.counter.clerk.leave"), leave)
+
+
+func _leave_terminal() -> void:
+	if clerk_available:
+		_dialogue()
+	else:
+		leave()
 
 
 ## The open offers, read out by the clerk.

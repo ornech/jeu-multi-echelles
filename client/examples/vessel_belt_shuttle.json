@@ -124,225 +124,51 @@
     }
   ],
   "plan": {
-    "hull": [
-      41,
-      18
-    ],
     "pieces": [
       {
         "piece": "bay_1",
-        "kind": "module_bay",
-        "rect": [
-          34,
-          1,
-          7,
-          8
-        ]
+        "kind": "module_bay"
       },
       {
         "piece": "bridge",
-        "kind": "bridge",
-        "rect": [
-          2,
-          6,
-          6,
-          6
-        ]
+        "kind": "bridge"
       },
       {
         "piece": "corridor",
-        "kind": "corridor",
-        "rect": [
-          8,
-          6,
-          26,
-          6
-        ]
+        "kind": "corridor"
       },
       {
         "piece": "heat_rejection",
         "kind": "system_room",
-        "rect": [
-          28,
-          12,
-          6,
-          4
-        ],
         "category": "heat_rejection"
       },
       {
         "piece": "life_support",
         "kind": "system_room",
-        "rect": [
-          16,
-          2,
-          6,
-          4
-        ],
         "category": "life_support"
       },
       {
         "piece": "mess",
-        "kind": "mess",
-        "rect": [
-          8,
-          2,
-          8,
-          4
-        ]
+        "kind": "mess"
       },
       {
         "piece": "navigation",
         "kind": "system_room",
-        "rect": [
-          22,
-          2,
-          6,
-          4
-        ],
         "category": "navigation"
       },
       {
         "piece": "power",
         "kind": "system_room",
-        "rect": [
-          22,
-          12,
-          6,
-          4
-        ],
         "category": "power"
       },
       {
         "piece": "propulsion",
         "kind": "system_room",
-        "rect": [
-          16,
-          12,
-          6,
-          4
-        ],
         "category": "propulsion"
       },
       {
         "piece": "quarters",
-        "kind": "quarters",
-        "rect": [
-          8,
-          12,
-          8,
-          4
-        ]
-      }
-    ],
-    "doors": [
-      {
-        "between": [
-          "bay_1",
-          "corridor"
-        ],
-        "rect": [
-          34,
-          7,
-          1,
-          1
-        ]
-      },
-      {
-        "between": [
-          "bridge",
-          "corridor"
-        ],
-        "rect": [
-          8,
-          8,
-          1,
-          2
-        ]
-      },
-      {
-        "between": [
-          "heat_rejection",
-          "corridor"
-        ],
-        "rect": [
-          30,
-          12,
-          2,
-          1
-        ]
-      },
-      {
-        "between": [
-          "life_support",
-          "corridor"
-        ],
-        "rect": [
-          18,
-          6,
-          2,
-          1
-        ]
-      },
-      {
-        "between": [
-          "mess",
-          "corridor"
-        ],
-        "rect": [
-          10,
-          6,
-          2,
-          1
-        ]
-      },
-      {
-        "between": [
-          "navigation",
-          "corridor"
-        ],
-        "rect": [
-          24,
-          6,
-          2,
-          1
-        ]
-      },
-      {
-        "between": [
-          "power",
-          "corridor"
-        ],
-        "rect": [
-          24,
-          12,
-          2,
-          1
-        ]
-      },
-      {
-        "between": [
-          "propulsion",
-          "corridor"
-        ],
-        "rect": [
-          18,
-          12,
-          2,
-          1
-        ]
-      },
-      {
-        "between": [
-          "quarters",
-          "corridor"
-        ],
-        "rect": [
-          10,
-          12,
-          2,
-          1
-        ]
+        "kind": "quarters"
       }
     ]
   }

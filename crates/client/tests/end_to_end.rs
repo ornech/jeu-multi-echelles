@@ -860,6 +860,22 @@ impl WorldPort for StartingAccount {
     }
 }
 
+/// The doors of a vessel class as its catalogue sheet gives them (the views carry no geometry).
+fn class_doors(root: &Path, class: &str) -> Vec<kernel::DeckDoor> {
+    let layout = world::Layout::under(root);
+    let sources = world::read_sources(&layout).unwrap();
+    world::build_facts(&sources)
+        .unwrap()
+        .into_iter()
+        .find_map(|fact| match fact {
+            FactPayload::VesselClassDefined {
+                vessel_class, plan, ..
+            } if vessel_class == class => Some(plan.doors),
+            _ => None,
+        })
+        .expect("the class sheet")
+}
+
 /// Runs `client move --room <room>` against `run` and gives its single line.
 async fn run_move(run: &Running, room: &str) -> serde_json::Value {
     let dir = agent_dir(&format!("move-{room}"));
@@ -896,9 +912,9 @@ async fn bv_t03_the_move_agent_writes_the_result_of_the_intent() {
     let kernel::RoomOf::InRoom { room, .. } = starting.kernel.room_of(character) else {
         panic!("the character stands in a room");
     };
-    let plan = starting.kernel.vessel_view(character).unwrap().plan;
-    let door = plan
-        .doors
+    let class = starting.kernel.vessel_view(character).unwrap().vessel_class;
+    let doors = class_doors(&root, &class);
+    let door = doors
         .iter()
         .find(|door| door.between.contains(&room))
         .expect("a door of the room");
@@ -1738,6 +1754,7 @@ fn order_scene(
         .kernel
         .controlled_character(&starting.accounts[0])?;
     let view = starting.kernel.vessel_view(player).ok()?;
+    let doors = class_doors(root, &view.vessel_class);
     let mut members: Vec<EntityId> = view.crew.iter().map(|m| m.id).collect();
     members.sort();
     let (base, commander) = commanded(root, &starting.kernel, &members, player)?;
@@ -1764,7 +1781,7 @@ fn order_scene(
                 }
                 at = t + 1;
             }
-            let Some(next) = view.plan.doors.iter().find_map(|door| {
+            let Some(next) = doors.iter().find_map(|door| {
                 let i = door.between.iter().position(|r| *r == room)?;
                 Some(door.between[1 - i].clone())
             }) else {

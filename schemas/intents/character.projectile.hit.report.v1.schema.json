@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/character.projectile.hit.report.v1.schema.json",
+  "title": "character.projectile.hit.report v1",
+  "description": "Provisional report of a projectile hit on a crew member, identified by the number in the aboard view.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["member"],
+  "properties": {
+    "member": {"type": "integer", "minimum": 1}
+  }
+}

@@ -10,7 +10,7 @@
 
 Aujourd'hui le tarmac du dock n'affiche qu'un numéro (« D1 ») et des repères posés à des coordonnées fixes du monde, alors que la forme de la coque change d'un vaisseau à l'autre : le vaisseau n'a pas toujours la même place par rapport aux repères. Cette spécification fixe des marquages au sol lisibles, inspirés des aires de stationnement d'aéronefs, **ancrés sur la coque** du vaisseau à quai.
 
-Elle ne change ni le noyau, ni les faits, ni les règles du jeu : c'est de l'affichage de la vue du bord, calculé à partir de l'emprise de la coque et du numéro de dock déjà connus du client.
+Le marquage du vaisseau présent reste calculé depuis sa coque. Le port peint aussi l'emprise de chacun de ses quais, occupé ou non, depuis la capacité inscrite dans son plan. Le noyau utilise cette même capacité pour décider si un vaisseau peut y entrer.
 
 ## 2. Règles
 
@@ -21,6 +21,7 @@ Elle ne change ni le noyau, ni les faits, ni les règles du jeu : c'est de l'aff
 5. **Identification.** Le numéro de dock s'affiche en grand sur le sol, devant le cadre ; la ligne de désignation donne le nom de l'établissement en petit. Un dock sans numéro connu n'affiche pas de numéro (jamais inventé).
 6. **Données.** La marge, l'épaisseur des lignes, les couleurs et les dimensions des zones sont des valeurs de présentation (DÉCISION DE CONCEPTION) lues d'un fichier de données du client ; aucune valeur n'est codée dans le code. Les libellés sont des textes de `client/locale/fr.po`.
 7. **Silence.** Aucun marquage n'est dessiné hors dock (vol, attente).
+8. **Tous les quais.** Chaque quai du plan a un cadre, une ligne axiale, une barre d'arrêt et son numéro. Le cadre représente la capacité maximale du poste et demeure visible lorsqu'il est vide. Sa géométrie se règle pour toutes les stations par `client/data/tarmac.json` ; les dimensions du poste viennent du plan du port.
 
 ## 3. Tests
 

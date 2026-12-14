@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.outfit.changed.v1.schema.json",
+  "title": "character.outfit.changed",
+  "description": "The worn uniform changed; uniform zero means civilian clothing.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["wearer", "uniform", "number"],
+  "properties": {
+    "wearer": {"type": "integer", "minimum": 1},
+    "uniform": {"type": "integer", "minimum": 0},
+    "number": {"type": "integer", "minimum": 0}
+  }
+}

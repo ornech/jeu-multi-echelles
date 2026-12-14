@@ -16,6 +16,7 @@ mod commerce;
 mod creation;
 mod credit;
 mod crew_order;
+mod crew_health;
 mod delivery;
 mod demography;
 mod distress;
@@ -25,6 +26,7 @@ mod fact;
 mod fact_log;
 mod flight;
 mod industry;
+mod incident;
 mod intent;
 mod journal;
 mod kernel;
@@ -53,6 +55,7 @@ mod snapshot;
 mod space;
 mod speech;
 mod supply;
+mod uniform;
 mod time;
 mod trajectory;
 mod zero_state;
@@ -90,6 +93,9 @@ pub use fact::{
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
 pub use industry::{IndustrialProcess, Industry, IndustryError};
+pub use incident::{
+    IncidentContext, IncidentObservation, IncidentResponse, LocalResponse, assess_injury,
+};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};
@@ -104,7 +110,7 @@ pub use pilot::{
     PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
-pub use presence::{MoveRefusal, RoomOf};
+pub use presence::{MoveRefusal, RoomOf, route};
 pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
 pub use protocol::ParamSource;
 pub use query::{

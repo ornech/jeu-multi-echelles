@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kernel::{Kernel, KernelSnapshot, WorldTime};
+use kernel::{Intent, IntentBody, Kernel, KernelSnapshot, WorldTime};
 use server::persistence::Store;
 
 fn zero_state() -> (Kernel, KernelSnapshot) {
@@ -21,6 +21,91 @@ fn state_dir() -> PathBuf {
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ))
+}
+
+#[test]
+fn crew_death_and_uniform_survive_reopening_then_reset() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let loaded = server::starting::load(&root).expect("starting world");
+    let character = loaded
+        .kernel
+        .controlled_character(&loaded.accounts[0])
+        .expect("player");
+    let room = loaded.kernel.room_of(character);
+    let mut members = loaded.kernel.vessel_view(character).expect("vessel").crew;
+    members.sort_by_key(|member| member.id);
+    let (index, victim) = members
+        .iter()
+        .enumerate()
+        .find(|(_, member)| member.id != character && loaded.kernel.room_of(member.id) == room)
+        .map(|(index, member)| (index, member.id))
+        .expect("member in room");
+    let member = index as u64 + 1;
+    let state = state_dir();
+    let (store, mut kernel, _) =
+        Store::open(&state, loaded.kernel.clone(), &loaded.zero_snapshot).expect("new run");
+    for tick in 1..=3 {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("hit-{tick}"),
+                    character,
+                    session_character: character,
+                    body: IntentBody::ProjectileHit { member },
+                },
+            )
+            .expect("hit");
+    }
+    kernel
+        .submit_intent(
+            4,
+            &Intent {
+                intent_id: "take-uniform".into(),
+                character,
+                session_character: character,
+                body: IntentBody::UniformTake { member },
+            },
+        )
+        .expect("take");
+    let station = kernel
+        .delivery_station_for_character(character)
+        .expect("station");
+    let counter = kernel.station_counter(station).expect("counter");
+    for number in 1..=3 {
+        kernel
+            .submit_intent(
+                4,
+                &Intent {
+                    intent_id: format!("clerk-hit-{number}"),
+                    character,
+                    session_character: character,
+                    body: IntentBody::ClerkHit { counter },
+                },
+            )
+            .expect("seller hit");
+    }
+    store.save(kernel.fact_log(), Some(4)).expect("save");
+    drop(store);
+    let (store, resumed, tick) =
+        Store::open(&state, loaded.kernel.clone(), &loaded.zero_snapshot).expect("reopen");
+    assert_eq!(tick, 4);
+    assert_eq!(resumed.crew_hp(victim), Some(0));
+    assert_eq!(resumed.clerk_hp(counter), Some(0));
+    assert!(!resumed.uniform_available(victim));
+    assert!(!resumed.uniform_inventory(character).is_empty());
+    drop(store);
+    assert_eq!(
+        Store::reset(&state, loaded.kernel.clone(), &loaded.zero_snapshot).expect("reset"),
+        2
+    );
+    let (store, fresh, _) =
+        Store::open(&state, loaded.kernel, &loaded.zero_snapshot).expect("fresh run");
+    assert_eq!(fresh.crew_hp(victim), Some(3));
+    assert_eq!(fresh.clerk_hp(counter), Some(3));
+    assert!(!fresh.uniform_available(victim));
+    drop(store);
+    std::fs::remove_dir_all(state).expect("remove test run");
 }
 
 #[test]
@@ -96,5 +181,31 @@ fn saved_fact_log_resumes_and_reset_returns_to_t0() {
     assert!(
         matches!(Store::open(&state, zero, &snapshot), Err(error) if error == "world.persistence_missing")
     );
+    std::fs::remove_dir_all(state).expect("remove test state");
+}
+
+#[test]
+fn explicit_reset_archives_a_run_with_an_old_zero_state() {
+    let (old, old_snapshot) = zero_state();
+    let state = state_dir();
+    let (store, _, _) = Store::open(&state, old, &old_snapshot).expect("first run");
+    drop(store);
+
+    let mut new = Kernel::new("r1");
+    let new_snapshot = new
+        .import_zero_state_with_health(Vec::new(), Some(core::num::NonZeroU32::new(3).unwrap()))
+        .expect("new zero state");
+    assert!(
+        matches!(Store::open(&state, new.clone(), &new_snapshot), Err(error) if error == "world.zero_state_mismatch")
+    );
+    assert_eq!(
+        Store::reset(&state, new.clone(), &new_snapshot).expect("explicit reset"),
+        2
+    );
+    assert!(state.join("archives/run-1.json").exists());
+    let (store, _, tick) = Store::open(&state, new, &new_snapshot).expect("new run");
+    assert_eq!(store.run_id(), 2);
+    assert_eq!(tick, 0);
+    drop(store);
     std::fs::remove_dir_all(state).expect("remove test state");
 }

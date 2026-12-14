@@ -153,10 +153,7 @@ fn cp_t02_polo_class_and_preset_load_with_the_validated_equipment() {
     });
     drop_exoskeleton(&mut s);
     let kernel = load_sources("r1", &s).expect("the Polo configuration loads");
-    for (property, expected) in [
-        ("fuel_flow", 1_216),
-        ("fuel_capacity", 24_000),
-    ] {
+    for (property, expected) in [("fuel_flow", 1_216), ("fuel_capacity", 24_000)] {
         assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected));
     }
     let systems = kernel

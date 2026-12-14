@@ -39,6 +39,14 @@ pub enum IntentBody {
     },
     /// `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.3).
     RoomMove { room: String },
+    /// A reported hit on the numbered member of the character's crew.
+    ProjectileHit { member: u64 },
+    /// Takes the uniform from a dead numbered crew member.
+    UniformTake { member: u64 },
+    /// Wears an owned uniform by inventory number, or civilian clothing (zero).
+    OutfitWear { uniform: u64 },
+    /// A reported hit on the clerk assigned to a station counter.
+    ClerkHit { counter: EntityId },
     /// `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2): `member` is
     /// the crew number, rank from 1 in the crew by entity identifier; `by_intercom` lifts the
     /// condition of the same room (section 3.10).
@@ -218,6 +226,8 @@ pub enum IntentRejection {
     ClaimMalformed,
     /// A move aboard was refused (`specs/noyau/presence-a-bord.md`, section 3.3).
     Move(MoveRefusal),
+    /// A reported hit failed the coarse server checks.
+    Projectile(&'static str),
     /// A departure order was refused (`specs/noyau/ordre-de-depart.md`, section 3.2).
     Departure(DepartureRefusal),
     /// An order to a crew member was refused (`specs/noyau/ordres-a-l-equipage.md`, 3.3).
@@ -243,6 +253,7 @@ impl IntentRejection {
             IntentRejection::ClaimNotClaimable => "logbook.claim_not_claimable",
             IntentRejection::ClaimMalformed => "logbook.claim_malformed",
             IntentRejection::Move(refusal) => refusal.reason(),
+            IntentRejection::Projectile(reason) => reason,
             IntentRejection::Departure(refusal) => refusal.reason(),
             IntentRejection::Crew(refusal) => refusal.reason(),
             IntentRejection::Cargo(error) => error.code(),

@@ -13,6 +13,7 @@ pub mod entropy;
 pub mod logging;
 pub mod net;
 pub mod observatory;
+pub mod place_layouts;
 pub mod persistence;
 pub(crate) mod service;
 pub(crate) mod speech;

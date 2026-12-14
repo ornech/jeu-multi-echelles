@@ -94,6 +94,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | perception | `Perception` |
 | assertion | `Assertion` |
 | graphe d'assertions | `AssertionGraph` |
+| graphe de pont (pièces d'un vaisseau, portes qui les joignent avec leur coût de traversée en millimètres, sans géométrie ; généré depuis la scène du client) ; équivalent anglais proposé, à valider par JF | `DeckGraph` |
 | attribution | `Attribution` |
 | provenance | `Provenance` |
 | fraction de provenance | `ProvenanceShare` |
@@ -299,7 +300,6 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | aile (les postes de quai d'une même galerie) | `Wing` |
 | aire de pose | `LandingPad` |
 | manchon d'accès | `AccessSleeve` |
-| repère | `Landmark` |
 | allée marchande (galerie de commerces partant du hall) | `Concourse` |
 | guichet (accès aux services de l'organisation qui contrôle le lieu) | `ControlCounter` |
 | socle (commerces et services présents dans toute base) | `CoreServices` |
@@ -307,6 +307,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | moyeu (partie immobile et sans pesanteur d'une station, qui tient les quais) | `Hub` |
 | anneau (partie tournante d'une station, dessinée déroulée) | `Ring` |
 | ascenseur (passage entre l'anneau et le moyeu) | `Lift` |
+| repère | `Landmark` |
 | signature d'établissement | `SettlementStyle` |
 | trace | `Trace` |
 | étendue des sorties d'un générateur | `ExpressiveRange` |
@@ -917,6 +918,8 @@ Statut : provisoire, introduits avec `specs/noyau/etats-marines-et-attitudes-de-
 | fait de modification (fait daté qui corrige une valeur du monde, avec auteur et motif) | `amendment fact` |
 | règle d'engagement (ligne d'une organisation : cible, condition, posture, seuil de gravité) | `EngagementRule` |
 | posture (réaction prévue par une règle d'engagement : ignorer, surveiller, intercepter, contrôler, sommer, riposter, ouvrir le feu) | `posture` |
+| signalement d'une touche de projectile (intention provisoire portant le numéro d'équipier visible, vérifiée par le serveur) | `character.projectile.hit.report` |
+| touche de projectile enregistrée (fait du monde portant tireur, cible, vaisseau et lieu ; trajectoire encore non vérifiée par le serveur) | `character.projectile.hit` |
 
 ## Démographie
 

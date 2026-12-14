@@ -125,6 +125,7 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
     match message {
         // Drawn by the radar of the client, never written as text: nothing to render.
         ServerMessage::Radar { .. }
+        | ServerMessage::PortLayout { .. }
         | ServerMessage::Aboard { .. }
         | ServerMessage::Sky { .. }
         | ServerMessage::Pilot { .. }

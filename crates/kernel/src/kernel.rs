@@ -103,6 +103,10 @@ pub enum SubmitError {
     Rescue(RescueError),
     /// The organization relation component refused the fact.
     Relation(RelationError),
+    /// The requested materialization does not name a place.
+    PlaceUnknown,
+    /// A place keeps its first materialized plan forever.
+    PlaceAlreadyMaterialized,
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -351,15 +355,40 @@ impl Kernel {
         &mut self,
         objects: Vec<FactPayload>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
+        self.import_zero_state_with_health(objects, None)
+    }
+
+    /// Imports a zero state with a health parameter supplied by world data.
+    pub fn import_zero_state_with_health(
+        &mut self,
+        objects: Vec<FactPayload>,
+        crew_max_hp: Option<core::num::NonZeroU32>,
+    ) -> Result<KernelSnapshot, ZeroStateError> {
+        self.import_zero_state_with_layouts(objects, crew_max_hp, Vec::new())
+    }
+
+    /// Includes generated port capacities in the immutable zero state before tick 0 closes.
+    pub fn import_zero_state_with_layouts(
+        &mut self,
+        objects: Vec<FactPayload>,
+        crew_max_hp: Option<core::num::NonZeroU32>,
+        layouts: Vec<(EntityId, String, String)>,
+    ) -> Result<KernelSnapshot, ZeroStateError> {
         if self.log.has_checkpoint() || !self.entities().known().is_empty() {
             return Err(ZeroStateError::AlreadyInitialized);
         }
         let holding = zero_state::holding_vessels(&objects);
         let mut state = self.log.state().clone();
+        state
+            .crew_health
+            .set_max_hp(crew_max_hp.map(core::num::NonZeroU32::get));
         for (index, object) in objects.into_iter().enumerate() {
             zero_state::check(&mut state, &object, &holding)
                 .map_err(|cause| ZeroStateError::Object { index, cause })?;
             state.absorb(object);
+        }
+        for (place, version, json) in layouts {
+            state.place_layouts.insert(place, (version, json));
         }
         self.log.set_zero_state(state);
         self.snapshot(0).map_err(ZeroStateError::Checkpoint)
@@ -921,6 +950,13 @@ impl Kernel {
         self.entities().initial_affiliation_of(character)
     }
 
+    /// The character's own organization as a display name and organization type.
+    pub fn initial_affiliation_display_of(&self, character: EntityId) -> Option<(String, String)> {
+        let (organization, _) = self.initial_affiliation_of(character)?;
+        let (name, kind) = self.population().organization_appearance(organization)?;
+        Some((name.to_string(), kind.to_string()))
+    }
+
     /// Logbook whose original is placed in `vessel`, deduced from the
     /// creation facts.
     pub fn logbook_of_vessel(&self, vessel: EntityId) -> Option<EntityId> {
@@ -990,6 +1026,14 @@ impl Kernel {
     /// The counter of a station, where its offers are taken and its terminal stands.
     pub fn station_counter(&self, station: EntityId) -> Option<EntityId> {
         self.log.state().delivery.commerce().counter_of(station)
+    }
+
+    pub fn clerk_hp(&self, counter: EntityId) -> Option<u32> {
+        self.log.state().delivery.clerk_hp(counter)
+    }
+
+    pub fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
+        self.log.state().delivery.clerk_dead_at(counter)
     }
 
     /// The counter the character stands at, if any.
@@ -1126,6 +1170,57 @@ impl Kernel {
                 FactPayload::CharacterRoomChanged { character, to, .. }
                     if *character == intent.character && to == room
             ),
+            IntentBody::ProjectileHit { member } => match fact.payload() {
+                FactPayload::Declared(hit) if hit.fact.name == "character.projectile.hit" => {
+                    let vessel = hit
+                        .fields
+                        .get("vessel")
+                        .and_then(|id| u64::try_from(*id).ok());
+                    vessel.is_some_and(|id| {
+                        hit.fields.get("attacker")
+                            == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+                            && hit.fields.get("target")
+                                == self
+                                    .projectile_target(EntityId(id), *member)
+                                    .and_then(|target| i64::try_from(target.0).ok())
+                                    .as_ref()
+                    })
+                }
+                _ => false,
+            },
+            IntentBody::UniformTake { member } => match fact.payload() {
+                FactPayload::Declared(taken) if taken.fact.name == "character.uniform.taken" => {
+                    taken.fields.get("taker")
+                        == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+                        && taken
+                            .fields
+                            .get("victim")
+                            .and_then(|id| u64::try_from(*id).ok())
+                            .is_some_and(|victim| {
+                                taken
+                                    .fields
+                                    .get("vessel")
+                                    .and_then(|id| u64::try_from(*id).ok())
+                                    .and_then(|vessel| {
+                                        self.projectile_target(EntityId(vessel), *member)
+                                    })
+                                    == Some(EntityId(victim))
+                            })
+                }
+                _ => false,
+            },
+            IntentBody::OutfitWear { uniform } => matches!(fact.payload(),
+                FactPayload::Declared(changed)
+                    if changed.fact.name == "character.outfit.changed"
+                        && changed.fields.get("wearer")
+                            == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+                        && changed.fields.get("number")
+                            == Some(&i64::try_from(*uniform).unwrap_or(i64::MAX))),
+            IntentBody::ClerkHit { counter } => matches!(fact.payload(),
+                FactPayload::Declared(hit)
+                    if hit.fact.name == crate::commerce::CLERK_HIT
+                        && hit.fields.get("attacker") == i64::try_from(intent.character.0).ok().as_ref()
+                        && hit.fields.get("counter") == i64::try_from(counter.0).ok().as_ref()),
             // The member is named by its number: the order and its giver say it all.
             IntentBody::CrewOrder { command, .. } => match (command, fact.payload()) {
                 (
@@ -1355,6 +1450,9 @@ impl Kernel {
     pub fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
         // The deadlines reached at this tick run before the intention.
         self.reach(tick).map_err(IntentRejection::Log)?;
+        if self.crew_hp(intent.character) == Some(0) {
+            return Err(IntentRejection::Projectile("character.dead"));
+        }
         let (logbook, category, claim) = match &intent.body {
             IntentBody::LogbookEntryAdd {
                 logbook,
@@ -1362,6 +1460,18 @@ impl Kernel {
                 claim,
             } => (logbook, category, claim),
             IntentBody::RoomMove { room } => return self.move_to(tick, intent, room),
+            IntentBody::ProjectileHit { member } => {
+                return self.report_projectile_hit(tick, intent, *member);
+            }
+            IntentBody::UniformTake { member } => {
+                return self.take_uniform(tick, intent, *member);
+            }
+            IntentBody::OutfitWear { uniform } => {
+                return self.wear_outfit(tick, intent, *uniform);
+            }
+            IntentBody::ClerkHit { counter } => {
+                return self.report_clerk_hit(tick, intent, *counter);
+            }
             IntentBody::CrewOrder {
                 member,
                 command,
@@ -1628,6 +1738,214 @@ impl Kernel {
             .map_err(IntentRejection::Log)
     }
 
+    fn projectile_target(&self, vessel: EntityId, member: u64) -> Option<EntityId> {
+        let index = usize::try_from(member.checked_sub(1)?).ok()?;
+        self.entities()
+            .crew_of(vessel)
+            .nth(index)
+            .map(|(id, _)| *id)
+    }
+
+    fn report_projectile_hit(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        member: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, room } = self.room_of(intent.character) else {
+            return Err(IntentRejection::Projectile("projectile.not_aboard"));
+        };
+        let target = self
+            .projectile_target(vessel, member)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
+        if target == intent.character {
+            return Err(IntentRejection::Projectile("projectile.self_target"));
+        }
+        if self.crew_hp(target) == Some(0) {
+            return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        if self.room_of(target) != (RoomOf::InRoom { vessel, room }) {
+            return Err(IntentRejection::Projectile("projectile.target_elsewhere"));
+        }
+        let place = self
+            .entities()
+            .vessel_place(vessel)
+            .ok_or(IntentRejection::Projectile("projectile.not_aboard"))?;
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        let payload = FactPayload::Declared(crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: "character.projectile.hit".into(),
+                version: 1,
+            },
+            fields: [
+                ("attacker".into(), id(intent.character)),
+                ("target".into(), id(target)),
+                ("vessel".into(), id(vessel)),
+                ("place".into(), id(place)),
+            ]
+            .into_iter()
+            .collect(),
+        });
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn take_uniform(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        member: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, room } = self.room_of(intent.character) else {
+            return Err(IntentRejection::Projectile("uniform.not_aboard"));
+        };
+        let victim = self
+            .projectile_target(vessel, member)
+            .ok_or(IntentRejection::Projectile("uniform.unknown_target"))?;
+        let death = self
+            .crew_dead_at(victim)
+            .ok_or(IntentRejection::Projectile("uniform.target_alive"))?;
+        if tick.saturating_sub(death) >= 120_000u64.div_ceil(TickDuration::REGION_DEFAULT_MS) {
+            return Err(IntentRejection::Projectile("uniform.corpse_expired"));
+        }
+        if self.room_of(victim) != (RoomOf::InRoom { vessel, room }) {
+            return Err(IntentRejection::Projectile("uniform.target_elsewhere"));
+        }
+        if self.log.state().uniforms.taken(victim) {
+            return Err(IntentRejection::Projectile("uniform.already_taken"));
+        }
+        let (uniform, _) = self
+            .initial_affiliation_of(victim)
+            .ok_or(IntentRejection::Projectile("uniform.unavailable"))?;
+        let place = self
+            .entities()
+            .vessel_place(vessel)
+            .ok_or(IntentRejection::Projectile("uniform.not_aboard"))?;
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        let payload = FactPayload::Declared(crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: "character.uniform.taken".into(),
+                version: 1,
+            },
+            fields: [
+                ("taker".into(), id(intent.character)),
+                ("victim".into(), id(victim)),
+                ("uniform".into(), id(uniform)),
+                ("vessel".into(), id(vessel)),
+                ("place".into(), id(place)),
+            ]
+            .into_iter()
+            .collect(),
+        });
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn wear_outfit(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        number: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let uniform = if number == 0 {
+            None
+        } else {
+            self.uniform_inventory(intent.character)
+                .get(usize::try_from(number - 1).unwrap_or(usize::MAX))
+                .copied()
+                .ok_or(IntentRejection::Projectile("uniform.not_owned"))?
+                .into()
+        };
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        let payload = FactPayload::Declared(crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: "character.outfit.changed".into(),
+                version: 1,
+            },
+            fields: [
+                ("wearer".into(), id(intent.character)),
+                ("uniform".into(), uniform.map_or(0, id)),
+                ("number".into(), i64::try_from(number).unwrap_or(i64::MAX)),
+            ]
+            .into_iter()
+            .collect(),
+        });
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn report_clerk_hit(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        counter: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
+            return Err(IntentRejection::Projectile("projectile.not_aboard"));
+        };
+        let Ok(VesselState::Moored { station }) = self.vessel_state(vessel) else {
+            return Err(IntentRejection::Projectile("projectile.not_at_counter"));
+        };
+        if self.station_counter(station) != Some(counter) {
+            return Err(IntentRejection::Projectile("projectile.unknown_target"));
+        }
+        if self.clerk_hp(counter) == Some(0) {
+            return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::commerce::CLERK_HIT.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("attacker".into(), id(intent.character)),
+                        ("counter".into(), id(counter)),
+                        ("station".into(), id(station)),
+                        ("tick".into(), i64::try_from(tick).unwrap_or(i64::MAX)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)
+    }
+
     /// An order of the commander to a crew member (`specs/noyau/ordres-a-l-equipage.md`,
     /// section 3.3): what it supersedes, its own fact, produced by the intention, then what
     /// follows from it, caused by that fact.
@@ -1641,6 +1959,13 @@ impl Kernel {
     ) -> Result<&Fact, IntentRejection> {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) {
+            if let Some(target) = self.projectile_target(vessel, member) {
+                if self.crew_hp(target) == Some(0) {
+                    return Err(IntentRejection::Projectile("crew.target_dead"));
+                }
+            }
         }
         let state = self.log.state();
         let facts = state.presence.order(
@@ -3430,6 +3755,12 @@ impl Kernel {
     /// with the time (`specs/noyau/routine-de-l-equipage.md`, section 3.6).
     pub fn room_at(&self, character: EntityId, tick: u64) -> RoomOf {
         let state = self.log.state();
+        if let Some((vessel, room)) = state.crew_health.dead_room(character) {
+            return RoomOf::InRoom {
+                vessel,
+                room: room.into(),
+            };
+        }
         state
             .presence
             .room_of(character, tick, &state.catalog, |vessel| {
@@ -3437,9 +3768,53 @@ impl Kernel {
             })
     }
 
+    /// Hit points and death tick of a crew member, derived from the accepted hit facts.
+    pub fn crew_hp(&self, character: EntityId) -> Option<u32> {
+        self.log.state().crew_health.hp(character)
+    }
+
+    pub fn crew_dead_at(&self, character: EntityId) -> Option<u64> {
+        self.log.state().crew_health.dead_at(character)
+    }
+
+    /// Organizations whose uniform this character owns, ordered by entity identifier.
+    pub fn uniform_inventory(&self, character: EntityId) -> Vec<EntityId> {
+        let mut inventory = self.log.state().uniforms.inventory(character);
+        if let Some((initial, _)) = self.initial_affiliation_of(character) {
+            inventory.push(initial);
+        }
+        inventory.sort();
+        inventory.dedup();
+        inventory
+    }
+
+    pub fn uniform_available(&self, victim: EntityId) -> bool {
+        self.crew_dead_at(victim).is_some()
+            && !self.log.state().uniforms.taken(victim)
+            && self.initial_affiliation_of(victim).is_some()
+    }
+
+    /// None means civilian clothing; absent change means the initial uniform.
+    pub fn worn_uniform(&self, character: EntityId) -> Option<EntityId> {
+        self.log
+            .state()
+            .uniforms
+            .worn(character)
+            .unwrap_or_else(|| self.initial_affiliation_of(character).map(|(id, _)| id))
+    }
+
+    pub fn uniform_appearance(&self, uniform: EntityId) -> Option<(String, String)> {
+        self.population()
+            .organization_appearance(uniform)
+            .map(|(name, kind)| (name.into(), kind.into()))
+    }
+
     /// Where the routine puts a crew member at `tick`, if it follows one
     /// (`specs/noyau/routine-de-l-equipage.md`, section 3.6). It writes nothing.
     pub fn routine_of(&self, character: EntityId, tick: u64) -> Option<RoutineAt> {
+        if self.crew_hp(character) == Some(0) {
+            return None;
+        }
         let state = self.log.state();
         state
             .presence
@@ -3459,6 +3834,7 @@ impl Kernel {
             .effective_watchkeeper(vessel, tick, &state.catalog, |vessel| {
                 state.cargo.class_of(vessel)
             })
+            .filter(|character| self.crew_hp(*character) != Some(0))
     }
 
     /// What a crew member follows now: its routine, an order, or its way back
@@ -3517,6 +3893,9 @@ impl Kernel {
         };
         let seed = self.log.seed();
         let said = |heard: &mut Vec<Utterance>, line: Line| {
+            if self.crew_hp(line.from) == Some(0) {
+                return;
+            }
             if routine.is_controlled(line.from) {
                 return;
             }
@@ -3615,6 +3994,7 @@ impl Kernel {
             .routine
             .crew(vessel)
             .into_iter()
+            .filter(|c| self.crew_hp(*c) != Some(0))
             .filter_map(|c| match self.room_at(c, tick) {
                 RoomOf::InRoom { room, .. } => Some((c, room)),
                 _ => None,
@@ -3960,6 +4340,45 @@ impl Kernel {
     /// (specs/noyau/attente-et-docks.md).
     pub fn dock_of(&self, vessel: EntityId) -> Option<u32> {
         self.entities().dock_of(vessel)
+    }
+
+    /// The first effective layout of a place, including the version that made it. Later
+    /// generator changes are irrelevant to this recorded content.
+    pub fn place_layout(&self, place: EntityId) -> Option<(&str, &str)> {
+        self.log
+            .state()
+            .place_layouts
+            .get(&place)
+            .map(|(version, json)| (version.as_str(), json.as_str()))
+    }
+
+    /// Materializes a place once, after the world has validated the generated layout. A fact
+    /// records its full content, so replay and reconnection see the same geometry.
+    pub fn materialize_place_layout(
+        &mut self,
+        tick: u64,
+        place: EntityId,
+        generator_version: String,
+        layout_json: String,
+    ) -> Result<&Fact, SubmitError> {
+        if self.kind_of(place) != Some(EntityKind::Place) {
+            return Err(SubmitError::PlaceUnknown);
+        }
+        if self.place_layout(place).is_some() {
+            return Err(SubmitError::PlaceAlreadyMaterialized);
+        }
+        self.reach(tick).map_err(SubmitError::Log)?;
+        self.log
+            .append(
+                tick,
+                None,
+                FactPayload::PlaceLayoutMaterialized {
+                    place,
+                    generator_version,
+                    layout_json,
+                },
+            )
+            .map_err(SubmitError::Log)
     }
 
     /// Records a fact of the world at `tick`, as the world engine does (no
@@ -5489,6 +5908,7 @@ impl Kernel {
             | FactPayload::EntityDestroyed { .. }
             | FactPayload::RegionIdBlockAssigned { .. }
             | FactPayload::RegionCheckpointed { .. }
+            | FactPayload::PlaceLayoutMaterialized { .. }
             | FactPayload::RuleDefined(_)
             | FactPayload::FactTypeDefined(_)
             | FactPayload::Declared(_) => return Ok(()),

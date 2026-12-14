@@ -74,6 +74,7 @@ pub async fn serve_with_logs(
             // (specs/noyau/radar-de-bord.md, section 3.3); only the last one is read.
             let mut ticks = server.subscribe_ticks();
             ticks.mark_unchanged();
+            let mut last_port = None;
             loop {
                 let text = tokio::select! {
                     message = ws.next() => {
@@ -87,9 +88,30 @@ pub async fn serve_with_logs(
                         let tick = *ticks.borrow_and_update();
                         // Then what the character perceives aboard
                         // (specs/noyau/bord-du-vaisseau.md, section 3.1).
+                        let port_key = conn.port_key();
+                        if port_key.is_none() {
+                            last_port = None;
+                        }
+                        let port_layout = if port_key.is_some() && port_key != last_port {
+                            match conn.port_layout(tick) {
+                                Ok(Some(layout)) => {
+                                    last_port = port_key;
+                                    Some(layout)
+                                }
+                                Ok(None) => None,
+                                Err(reason) => {
+                                    logs.write(Category::World, Level::Error,
+                                        format_args!("{peer} Port indisponible : {reason}"));
+                                    None
+                                }
+                            }
+                        } else {
+                            None
+                        };
                         let mut sent = true;
                         for image in [
                             conn.radar(tick),
+                            port_layout,
                             conn.aboard(tick),
                             conn.pilot(tick),
                             conn.systems(tick),
@@ -228,6 +250,7 @@ pub async fn serve_with_logs(
                         }
                         // Never a reply: sent at the ticks above.
                         ServerMessage::Radar { .. }
+                        | ServerMessage::PortLayout { .. }
                         | ServerMessage::Aboard { .. }
                         | ServerMessage::Sky { .. }
                         | ServerMessage::Pilot { .. }

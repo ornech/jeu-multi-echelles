@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sante-du-monde-de-depart",
+  "description": "Paramètre provisoire des points de vie des équipiers individualisés.",
+  "type": "object",
+  "properties": {
+    "points_de_vie_equipier": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "statut": {"const": "DÉCISION DE CONCEPTION"},
+    "source": {"type": "string", "minLength": 1},
+    "provisoire": {"const": true},
+    "remplace_par": {"type": "string", "minLength": 1}
+  },
+  "required": ["points_de_vie_equipier", "statut", "source", "provisoire", "remplace_par"],
+  "additionalProperties": false
+}

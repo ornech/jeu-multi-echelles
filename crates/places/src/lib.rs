@@ -11,9 +11,14 @@ pub use assemble::{Placed, Port, Ring, Skeleton, assemble};
 pub use module::{
     Connector, Module, Rect, Side, read_scene, read_sheets, sheet_text, stale_sheets, write_sheets,
 };
-pub use page::{layout, page, write_layout, write_page};
+pub use page::{layout, layout_for, layout_for_capacities, page, write_layout, write_page};
 pub use recipe::Recipe;
 pub use style::{Style, Styles};
+mod docking;
+pub use docking::dock_capacities;
+
+/// Stored with a materialized layout so later code can distinguish its generator revision.
+pub const GENERATOR_VERSION: &str = concat!("places/", env!("CARGO_PKG_VERSION"));
 
 /// Why the tool stopped: a stable key and what it is about.
 #[derive(Clone, Debug, PartialEq, Eq)]

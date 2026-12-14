@@ -165,6 +165,52 @@ fn the_establishments_and_organizations_are_those_of_the_files() {
 }
 
 #[test]
+fn every_starting_place_has_its_effective_controller() {
+    let rows = rows();
+    let places = by_id(&rows["lieu"]);
+    let organizations: BTreeMap<i64, &str> = rows["organisation"]
+        .iter()
+        .map(|row| (row["id"].as_i64().unwrap(), row["nom"].as_str().unwrap()))
+        .collect();
+    let names: BTreeSet<&str> = organizations.values().copied().collect();
+
+    for (id, place) in &places {
+        let controller = place["organisation_au_pouvoir"]
+            .as_str()
+            .unwrap_or_else(|| panic!("place {id} has no controller"));
+        assert!(
+            names.contains(controller),
+            "place {id}: unknown controller {controller}"
+        );
+        if let Some(parent) = place["contenir_lieu"].as_i64() {
+            assert_eq!(
+                controller,
+                places[&parent]["organisation_au_pouvoir"].as_str().unwrap()
+            );
+        }
+    }
+
+    let mut docked_under_another_authority = 0;
+    for vessel in &rows["vaisseau"] {
+        let interior = vessel["constituer_lieu"].as_i64().unwrap();
+        let owner = vessel["posseder_par_organisation"].as_i64().unwrap();
+        assert_eq!(
+            places[&interior]["organisation_au_pouvoir"]
+                .as_str()
+                .unwrap(),
+            organizations[&owner],
+            "vessel interior {interior} must follow its owner even at a foreign port"
+        );
+        if let Some(port) = vessel["amarrer"].as_i64()
+            && places[&port]["organisation_au_pouvoir"].as_str() != Some(organizations[&owner])
+        {
+            docked_under_another_authority += 1;
+        }
+    }
+    assert!(docked_under_another_authority > 0);
+}
+
+#[test]
 fn the_same_files_and_root_give_the_same_rows() {
     assert_eq!(load(&sources(), 7).ok(), load(&sources(), 7).ok());
 }

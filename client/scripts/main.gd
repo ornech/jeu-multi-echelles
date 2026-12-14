@@ -19,6 +19,7 @@ const RadarPanel := preload("res://panels/radar_panel.gd")
 var texts := Texts.new()
 var feed := Feed.new()
 var follow_feed := FollowFeed.new()
+var _last_port_layout := {}
 var aboard: AboardView
 var delivery_view: PanelHost
 ## The counter of the station: its clerk and its commercial terminal.
@@ -63,6 +64,8 @@ var _move_thread: Thread
 var _depart_thread: Thread
 var _order_thread: Thread
 var _order_queue: Array = []
+var _hit_thread: Thread
+var _hit_queue: Array = []
 var _move_next := ""
 var _cargo_thread: Thread
 var _cargo_kind := ""
@@ -92,6 +95,7 @@ func _ready() -> void:
 	add_child(follow_feed)
 	follow_feed.image.connect(_radar_image)
 	follow_feed.aboard.connect(_aboard_message)
+	follow_feed.port_layout.connect(_port_layout_message)
 	follow_feed.sky.connect(_sky_message)
 	follow_feed.pilot.connect(_pilot_message)
 	follow_feed.systems.connect(_systems_message)
@@ -237,6 +241,8 @@ func _enter_aboard() -> void:
 		connection_background = null
 	aboard = AboardView.new()
 	aboard.texts = texts
+	if not _last_port_layout.is_empty():
+		aboard.take_port_layout(_last_port_layout)
 	if not _last_sky.is_empty():
 		aboard.take_sky(_last_sky)
 	if not _last_systems.is_empty():
@@ -246,6 +252,11 @@ func _enter_aboard() -> void:
 	add_child(aboard)
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
+	aboard.server_hit_reporting = true
+	aboard.projectile_hit_requested.connect(_report_projectile_hit)
+	aboard.clerk_hit_requested.connect(_report_clerk_hit)
+	aboard.uniform_take_requested.connect(_take_uniform)
+	aboard.outfit_wear_requested.connect(_wear_outfit)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
@@ -430,9 +441,12 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 func _open_counter(start: String) -> void:
 	if counter_desk != null or delivery_view != null or aboard == null or aboard.outside:
 		return
+	if start == "dialogue" and not aboard.clerk_available():
+		return
 	counter_desk = CounterDesk.new()
 	counter_desk.feed = feed
 	counter_desk.texts = texts
+	counter_desk.clerk_available = aboard.clerk_available()
 	add_child(counter_desk)
 	counter_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	counter_desk.closed.connect(_close_counter)
@@ -699,6 +713,49 @@ func _move_done(answer: Dictionary) -> void:
 		_move(next)
 
 
+func _report_projectile_hit(member: int, name: String) -> void:
+	_hit_queue.append(["crew", member, name])
+	_send_next_hit()
+
+
+func _report_clerk_hit(counter: int) -> void:
+	_hit_queue.append(["clerk", counter, ""])
+	_send_next_hit()
+
+
+func _take_uniform(member: int) -> void:
+	_hit_queue.append(["take", member, ""])
+	_send_next_hit()
+
+
+func _wear_outfit(uniform: int) -> void:
+	_hit_queue.append(["wear", uniform, ""])
+	_send_next_hit()
+
+
+func _send_next_hit() -> void:
+	if _hit_thread != null or _hit_queue.is_empty():
+		return
+	var next: Array = _hit_queue.pop_front()
+	_hit_thread = Thread.new()
+	_hit_thread.start(func() -> void:
+		var answer: Dictionary
+		match str(next[0]):
+			"clerk": answer = feed.clerk_hit(int(next[1]))
+			"take": answer = feed.uniform_take(int(next[1]))
+			"wear": answer = feed.outfit_wear(int(next[1]))
+			_: answer = feed.projectile_hit(int(next[1]))
+		_hit_done.call_deferred(str(next[0]), answer))
+
+
+func _hit_done(kind: String, answer: Dictionary) -> void:
+	_hit_thread.wait_to_finish()
+	_hit_thread = null
+	if aboard != null and kind in ["take", "wear"] and answer.get("outcome") != "accepted":
+		aboard.show_action_refusal(answer)
+	_send_next_hit()
+
+
 ## Sends an order to a crew member, off the main thread; the answer goes to the aboard view.
 func _order(member: int, kind: String, room: String) -> void:
 	_send_order(member, kind, room, false)
@@ -776,6 +833,9 @@ func _exit_tree() -> void:
 	if _order_thread != null:
 		_order_thread.wait_to_finish()
 		_order_thread = null
+	if _hit_thread != null:
+		_hit_thread.wait_to_finish()
+		_hit_thread = null
 
 
 func _aboard_message(message: Dictionary) -> void:
@@ -787,6 +847,8 @@ func _aboard_message(message: Dictionary) -> void:
 			_trace_connection("follow resumed on aboard tick=%s" % message.get("tick", "?"))
 		_follow_retry.stop()
 		aboard.receive(message)
+		if counter_desk != null:
+			counter_desk.set_clerk_available(aboard.clerk_available())
 		if loading != null and not "aboard" in received:
 			_received("aboard", _aboard_details(message))
 
@@ -825,6 +887,12 @@ func _pilot_message(message: Dictionary) -> void:
 		_received("pilot", _pilot_details(message))
 
 
+func _port_layout_message(message: Dictionary) -> void:
+	_last_port_layout = message.duplicate(true)
+	if aboard != null:
+		aboard.take_port_layout(message)
+
+
 func _systems_message(message: Dictionary) -> void:
 	_trace_connection("systems tick=%s state=%s flight=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),
@@ -849,8 +917,7 @@ func _aboard_details(message: Dictionary) -> Array:
 		return [texts.text("client.aboard.ashore")]
 	var plan: Dictionary = message.get("plan", {})
 	return [
-		texts.text("client.loading.plan", {"pieces": plan.get("pieces", []).size(),
-			"doors": plan.get("doors", []).size()}),
+		texts.text("client.loading.plan", {"pieces": plan.get("pieces", []).size()}),
 		texts.text("client.loading.crew", {"count": message.get("crew", []).size()}),
 		texts.text("client.loading.room",
 			{"room": aboard.room_name(str(message.get("me", {}).get("room", "")))}),

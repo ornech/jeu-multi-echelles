@@ -386,7 +386,7 @@ impl DeliveryContracts {
             && self.commerce.is_unused()
     }
 
-    pub fn fact_types() -> [TypeRef; 28] {
+    pub fn fact_types() -> [TypeRef; 29] {
         let mut types = [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
@@ -415,6 +415,7 @@ impl DeliveryContracts {
             crate::commerce::COUNTER_ENTERED,
             crate::commerce::COUNTER_LEFT,
             crate::commerce::PRICE_OBSERVED,
+            crate::commerce::CLERK_HIT,
             PART_ACCEPTED,
         ]
         .map(|name| TypeRef {
@@ -422,8 +423,16 @@ impl DeliveryContracts {
             version: VERSION,
         });
         // The last entry is the second version of the part acceptance, without container.
-        types[27].version = PART_ACCEPTED_V2;
+        types[28].version = PART_ACCEPTED_V2;
         types
+    }
+
+    pub(crate) fn clerk_hp(&self, counter: EntityId) -> Option<u32> {
+        self.commerce.clerk_hp(counter)
+    }
+
+    pub(crate) fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
+        self.commerce.clerk_dead_at(counter)
     }
 
     /// Builds one offer from an existing market line, without creating any

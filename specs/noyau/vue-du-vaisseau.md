@@ -57,7 +57,7 @@ Entrée de `properties` : `{property, designation, unit, value}` et, quand la cl
 
 Entrée de `crew` : `{id, name}` et, si un rôle est déclaré, `role`. La liste ne contient que les membres d'équipage présents à bord ; passagers et visiteurs n'y figurent pas.
 
-`plan` : `{hull, pieces, doors}`. `hull` est `[longueur, largeur]`, le cadre du plan en mètres, repris du fait de la classe. Entrée de `pieces` : `{piece, kind, rect}` et, pour une place de module occupée, `module` ; pour une pièce de système, `category`. `rect` est `[x, y, largeur, hauteur]`. Entrée de `doors` : `{between, rect}` ; `between` nomme deux identifiants de pièce.
+Le serveur ne décrit aucune géométrie (PS4, décision du 2026-12-13) : `plan` : `{pieces}`, sans `hull`, sans `rect`, sans `doors`. La forme du pont vient de la scène du client. Entrée de `pieces` : `{piece, kind}` et, pour une place de module occupée, `module` ; pour une pièce de système, `category`.
 
 Aucun champ n'est facultatif, hors `class_value` et, dans une pièce, `module` ou `category`. Aucun autre champ n'est admis.
 

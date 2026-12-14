@@ -13,6 +13,10 @@
 //! fact moves the head of their FactLog, the fact ids that follow it and the population state;
 //! the transcripts of the two- and six-station worlds were unchanged.
 //!
+//! Regenerated on 2026-12-13 (JF's agreement) for the crew world: `vessel.class.defined` doors now
+//! carry `cost_mm` (docs/decisions/2026-12-13-plan-de-pont-source-unique-client.md), which moves
+//! its FactLog head and transcript.
+//!
 //! Regenerated on 2026-12-09 for the market world of EM-T07: its line lacks a good no other
 //! station offers, so the delivery component now records `delivery.contract.publication.deferred`
 //! after the market chain of each station (`specs/noyau/contrats-de-livraison-et-stations-provisoires.md`).
@@ -499,8 +503,8 @@ fn em_t01_intentions_queries_and_robot_reactions() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "c442ae2fce14b66d837a972ba2a63949e09c834580bbb4989b2f43adfc498bd2",
-            "78f4e35b3787c594c8ad4431c04b29a0462ce63b9f0f54083f107eea077619d1",
+            "466cbbc0853958789e02745d76c46253cbbb4584399addec2850e574726e05ba",
+            "845a0385ef3a72a0cabdaa3eb7347879524cf13902e93aaffe979f9c322d5bc0",
         )
     );
 }

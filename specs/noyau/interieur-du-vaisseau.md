@@ -45,11 +45,11 @@ Les décisions qui portent ces exigences sont celles de l'en-tête.
 
 ### 3.1 Le plan reçu et ce qui en est montré
 
-- **Cadre** : `plan.hull`, `[longueur, largeur]` en mètres, celui de la classe. La coque est dessinée autour des pièces ; au-delà, le vide. Le client ne redimensionne ni ne déplace le cadre.
+- **Cadre** : celui de la scène du client (`client/interieurs/<classe>.tscn`) ; le serveur n'envoie plus `plan.hull` (PS4, 2026-12-13). La coque est dessinée autour des pièces ; au-delà, le vide. Le client ne redimensionne ni ne déplace le cadre.
 - **Pièces fixes** : `bridge`, `airlock`, `corridor`, `quarters`, `mess` — toujours dessinées. La passerelle est celle de `kind` `bridge` ; c'est là que se consulte DATA (MB4).
 - **Pièce de système** : porte `category` ; dessinée comme la vue la donne, nommée `system_category.<category>`, traduite.
 - **Place de module** : porte `module` quand elle est occupée ; son nom est alors la désignation du module, traduite. Une place vide n'a pas de `module` : elle est dessinée et nommée `interior.place_libre`. Le remplissage est calculé par le noyau, jamais par le panneau (IJ5).
-- **Portes** : celles que `plan.doors` donne, jamais d'autre. Une porte coulisse quand le personnage approche à moins de deux mètres ; son ouverture est le rectangle de la porte, la cloison s'interrompt sur cette largeur.
+- **Portes** : celles de la scène du client (ou du rendu par défaut d'une classe sans scène), jamais d'autre ; le serveur n'envoie plus `plan.doors`. Une porte coulisse quand le personnage approche à moins de deux mètres ; son ouverture est le rectangle de la porte, la cloison s'interrompt sur cette largeur.
 - **Coupe** : une cloison haute placée entre la caméra et la pièce du personnage la cacherait ; elle est alors abaissée à son bord bas, et la porte qu'elle porte disparaît avec elle. Cloisons et portes reprennent leur hauteur dès que le personnage quitte la pièce cachée. La coupe ne change ni le plan, ni la marche, ni la vue (section 3.2).
 - **Postes** : la passerelle porte un poste, DATA. Une place de module porte un poste si la vue déclare un écran dont `where` est l'identifiant de ce module. Aucune autre pièce n'a de poste. Le poste est un pupitre au centre de la pièce, jamais une étiquette au sol.
 - **Écrans** : DATA affiche la fiche de la vue, ligne par ligne. L'écran d'un module affiche son nom traduit et `interior.screen_waiting` ; aucune valeur n'est inventée (IT-I3), aucune quantité de soute n'est montrée (MB1). Tout écran ouvert occupe le plein cadre (TQ6).
@@ -86,7 +86,7 @@ Les cloisons, les portes et le pupitre viennent des modèles du pack Quaternius,
 
 | Motif | Cas |
 | --- | --- |
-| `panel.error.invalid_view` | la vue n'est pas conforme à son schéma — plan absent, pièce sans `rect`, catégorie hors de la liste (comportement des panneaux) |
+| `panel.error.invalid_view` | la vue n'est pas conforme à son schéma — plan absent, catégorie hors de la liste (comportement des panneaux) |
 
 Un refus remplace le contenu de la zone ; jamais un plan partiel, ni le restant de la vue précédente. Un plan inapplicable n'existe pas : ses contrôles appartiennent au chargeur (`classes-et-prereglages.md`, section 3.9) et à la vue.
 
@@ -112,7 +112,7 @@ Tests dans `client/tests/`, lancés par `tools/verifier.sh` ; `IT-T06` en Python
 | `IT-T01` | section 3.1 | Les pièces et portes de la vue sont dessinées, les noms traduits, rien peint sur le sol ; une pièce que la vue ne donne pas n'apparaît pas. | exemple |
 | `IT-T02` | section 3.1, `IT-I8` | La passerelle porte un poste qui ouvre DATA ; la place d'un module dont la vue déclare l'écran porte un poste qui ouvre cet écran ; une place vide n'a pas de poste. | exemple |
 | `IT-T03` | `IT-I5` | Deux vues de la même classe dont l'une a un plan modifié donnent deux dessins différents, aux pièces de la vue. | métamorphique |
-| `IT-T04` | section 3.3 | Une vue sans `plan`, une pièce sans `rect` et une catégorie inconnue donnent `panel.error.invalid_view`, sans reste de l'affichage précédent. | négatif |
+| `IT-T04` | section 3.3 | Une vue sans `plan` et une catégorie inconnue donnent `panel.error.invalid_view`, sans reste de l'affichage précédent. | négatif |
 | `IT-T05` | `IT-I4` | Sans fichier de `data/` ni d'agencement côté client, le panneau produit le plan à partir de la seule vue (le dossier de test n'en fournit aucun autre). | propriété |
 | `IT-T06` | `IT-I4` | Les noms des cinq genres de pièce fixe, `interior.place_libre`, `interior.screen_waiting`, `screen.data` et `system_category.<id>` pour chaque catégorie de `data/catalogue/systemes.json` existent dans les deux `fr.po`, avec la même traduction. | propriété |
 | `IT-T07` | section 3.1 | Les cloisons arrêtent le personnage ; il ne sort pas du cadre. | propriété |

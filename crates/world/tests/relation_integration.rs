@@ -39,6 +39,51 @@ fn starting_attitudes_reach_the_kernel_relation_state() {
 }
 
 #[test]
+fn no_player_affiliation_starts_in_open_conflict() {
+    let repository = repository();
+    let starting = starting_world::Sources::read(
+        &repository.join("data/monde-depart"),
+        &repository.join("data/catalogue"),
+    )
+    .expect("starting-world data");
+    let rows = starting_world::load(&starting, 42).expect("starting-world rows");
+    let sources = world::read_sources(&world::Layout::under(&repository))
+        .expect("world sources")
+        .with_world_rows(rows.clone());
+    let (kernel, _) = world::load_zero_state("r1", &sources).expect("zero state");
+
+    let players: Vec<_> = rows["personnage"]
+        .iter()
+        .filter(|person| person.get("controler").is_some())
+        .map(|person| EntityId(person["id"].as_u64().expect("character id")))
+        .collect();
+    assert!(
+        !players.is_empty(),
+        "the starting world has no player characters"
+    );
+    for player in players {
+        let (organization, _) = kernel
+            .initial_affiliation_of(player)
+            .expect("a player's organization");
+        assert!(
+            kernel
+                .relations()
+                .attitudes()
+                .filter(|relation| relation.source == organization)
+                .all(|relation| relation.level != 6),
+            "player {player:?} starts in open conflict"
+        );
+    }
+    assert!(
+        kernel
+            .relations()
+            .attitudes()
+            .all(|relation| relation.level != 6),
+        "no faction may start in open conflict"
+    );
+}
+
+#[test]
 // SI-T01, SI-T02, SI-T03, SI-T06, SI-T07
 fn a_local_delivery_contract_becomes_an_actionable_situation() {
     let repository = repository();

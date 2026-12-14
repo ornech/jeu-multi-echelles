@@ -122,7 +122,11 @@ impl Logs {
 
     pub fn write(self, category: Category, level: Level, message: std::fmt::Arguments<'_>) {
         if self.enabled(category, level) {
-            eprintln!("[{}] {} {message}", category.name(), crate::clock::utc_time_of_day());
+            eprintln!(
+                "[{}] {} {message}",
+                category.name(),
+                crate::clock::utc_time_of_day()
+            );
         }
     }
 }

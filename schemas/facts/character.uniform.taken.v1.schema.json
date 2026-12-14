@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.uniform.taken.v1.schema.json",
+  "title": "character.uniform.taken",
+  "description": "A character took the uniform of a dead crew member.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["taker", "victim", "uniform", "vessel", "place"],
+  "properties": {
+    "taker": {"type": "integer", "minimum": 1},
+    "victim": {"type": "integer", "minimum": 1},
+    "uniform": {"type": "integer", "minimum": 1},
+    "vessel": {"type": "integer", "minimum": 1},
+    "place": {"type": "integer", "minimum": 1}
+  }
+}

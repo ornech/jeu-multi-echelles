@@ -34,13 +34,7 @@ impl Store {
         snapshot: &KernelSnapshot,
     ) -> Result<(Self, Kernel, u64), String> {
         fs::create_dir_all(root).map_err(|_| "world.persistence_io".to_owned())?;
-        let lock = File::options()
-            .create(true)
-            .write(true)
-            .open(root.join(".lock"))
-            .map_err(|_| "world.persistence_io".to_owned())?;
-        lock.try_lock()
-            .map_err(|_| "world.persistence_in_use".to_owned())?;
+        let lock = lock_run(root)?;
         recover_reset(root)?;
         let current = root.join("current.json");
         let zero_hash = snapshot.state_hash().to_hex();
@@ -141,13 +135,18 @@ impl Store {
     /// Archives the old run and opens a new one at T0. Only called by the offline command.
     pub fn reset(root: &Path, zero: Kernel, snapshot: &KernelSnapshot) -> Result<u64, String> {
         fs::create_dir_all(root).map_err(|_| "world.persistence_io".to_owned())?;
+        let _lock = lock_run(root)?;
         recover_reset(root)?;
         let current = root.join("current.json");
-        if !current.exists() && !root.join("reset-next.json").exists() {
+        if !current.exists() {
             return Err("world.persistence_missing".to_owned());
         }
-        // Verify the old run and its zero fingerprint before archiving it.
-        let (old, _, _) = Self::open(root, zero.clone(), snapshot)?;
+        // An explicit reset archives the previous run even if its zero state differs from the
+        // current data. Ordinary resume still refuses such a mismatch.
+        let old = read_run(&current)?;
+        if old.version != 1 || old.run == 0 {
+            return Err("world.persistence_version".to_owned());
+        }
         let next_run = old
             .run
             .checked_add(1)
@@ -190,6 +189,17 @@ impl Store {
     pub fn run_id(&self) -> u64 {
         self.run
     }
+}
+
+fn lock_run(root: &Path) -> Result<File, String> {
+    let lock = File::options()
+        .create(true)
+        .write(true)
+        .open(root.join(".lock"))
+        .map_err(|_| "world.persistence_io".to_owned())?;
+    lock.try_lock()
+        .map_err(|_| "world.persistence_in_use".to_owned())?;
+    Ok(lock)
 }
 
 fn read_run(path: &Path) -> Result<SavedRun, String> {
@@ -276,7 +286,15 @@ fn import_fact(log: &mut FactLog, recorded: &str) -> Result<(), String> {
         Ok(payload) => payload,
         Err(_) => {
             let declared = log.iter().any(|fact| matches!(fact.payload(), FactPayload::FactTypeDefined(def) if def.name == fact_type && def.version == version));
-            if !declared {
+            let built_in_action = version == 1
+                && matches!(
+                    fact_type,
+                    "character.projectile.hit"
+                        | "commerce.clerk.hit"
+                        | "character.uniform.taken"
+                        | "character.outfit.changed"
+                );
+            if !declared && !built_in_action {
                 return Err("world.persistence_payload".to_owned());
             }
             let fields = serde_json::from_value(field("payload")?.clone())

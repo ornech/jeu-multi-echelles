@@ -35,7 +35,7 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 
 ```json
 {"type": "aboard", "tick": 812, "state": "aboard", "access": "docked", "vessel_class": "vessel_class.polo",
- "plan": {"hull": [60, 18], "pieces": [...], "doors": [...]},
+ "plan": {"pieces": [...]},
  "me": {"room": "bridge"},
  "crew": [{"name": "Alma", "room": "corridor"}, {"name": "Iris", "room": "mess"}]}
 ```

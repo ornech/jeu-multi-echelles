@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.part.accepted.v2.schema.json",
+  "title": "delivery.contract.part.accepted",
+  "description": "A carrier accepts a part of a delivery offer: a child contract with its quantity, payment, deposit, deposit payer and due date. Version 2: no container, the engine packs the goods itself.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator",
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "offer",
+    "part",
+    "character",
+    "ship",
+    "quantity",
+    "payment",
+    "deposit",
+    "beneficiary",
+    "due_at"
+  ],
+  "properties": {
+    "offer": {
+      "type": "integer"
+    },
+    "part": {
+      "type": "integer"
+    },
+    "character": {
+      "type": "integer"
+    },
+    "ship": {
+      "type": "integer"
+    },
+    "quantity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payment": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deposit": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "beneficiary": {
+      "type": "integer"
+    },
+    "due_at": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

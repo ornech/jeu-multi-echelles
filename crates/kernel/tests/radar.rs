@@ -31,6 +31,7 @@ fn plan() -> DeckPlan {
     plan.doors.push(DeckDoor {
         between: [a.clone(), b.clone()],
         rect: [4, 1, 1, 2],
+        cost_mm: 5_000,
     });
     plan
 }

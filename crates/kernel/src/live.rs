@@ -16,6 +16,7 @@ use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
 use crate::creation::Entities;
 use crate::credit::{Credit, CreditError};
+use crate::crew_health::CrewHealth;
 use crate::delivery::DeliveryContracts;
 use crate::distress::{Distress, DistressError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
@@ -38,6 +39,7 @@ use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchore
 use crate::space::Space;
 use crate::supply::{self, Supply, SupplyError};
 use crate::time::{TickDuration, WorldTime};
+use crate::uniform::Uniforms;
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
@@ -95,6 +97,12 @@ fn unstored(old: &[Fact], retention: &Retention, rules: &Rulebook) -> Vec<Unstor
 pub(crate) struct LiveState {
     pub(crate) catalog: Catalog,
     pub(crate) entities: Entities,
+    /// Effective plans, imported with the zero state or reconstructed from later facts.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "crate::market::as_pairs"
+    )]
+    pub(crate) place_layouts: BTreeMap<EntityId, (String, String)>,
     pub(crate) market: Market,
     pub(crate) industry: Industry,
     pub(crate) population: Population,
@@ -107,6 +115,10 @@ pub(crate) struct LiveState {
     pub(crate) delivery: DeliveryContracts,
     #[serde(skip_serializing_if = "Credit::is_unused")]
     pub(crate) credit: Credit,
+    #[serde(skip_serializing_if = "CrewHealth::is_unused")]
+    pub(crate) crew_health: CrewHealth,
+    #[serde(skip_serializing_if = "Uniforms::is_unused")]
+    pub(crate) uniforms: Uniforms,
     #[serde(skip_serializing_if = "Flight::is_unused")]
     pub(crate) flight: Flight,
     #[serde(skip_serializing_if = "Supply::is_unused")]
@@ -148,10 +160,38 @@ impl LiveState {
         if fact.payload().as_checkpoint().is_some() {
             return;
         }
+        let hit_room = match fact.payload() {
+            FactPayload::Declared(hit) if hit.fact.name == "character.projectile.hit" => hit
+                .fields
+                .get("target")
+                .and_then(|id| u64::try_from(*id).ok())
+                .and_then(|id| {
+                    match self.presence.room_of(
+                        EntityId(id),
+                        fact.tick(),
+                        &self.catalog,
+                        |vessel| self.cargo.class_of(vessel),
+                    ) {
+                        crate::presence::RoomOf::InRoom { vessel, room } => Some((vessel, room)),
+                        crate::presence::RoomOf::NotAboard => None,
+                    }
+                }),
+            _ => None,
+        };
         self.index(fact);
         self.retention.follow(fact);
         self.catalog.apply(fact.payload());
         self.entities.apply(self.recorded, fact.payload());
+        if let FactPayload::PlaceLayoutMaterialized {
+            place,
+            generator_version,
+            layout_json,
+        } = fact.payload()
+        {
+            self.place_layouts
+                .entry(*place)
+                .or_insert_with(|| (generator_version.clone(), layout_json.clone()));
+        }
         self.recorded += 1;
         self.market.follow(fact);
         self.industry.follow(fact);
@@ -166,11 +206,14 @@ impl LiveState {
             ),
         );
         self.credit.follow(fact);
+        self.crew_health.follow(fact, hit_room);
+        self.uniforms.follow(fact);
         let around = flight::Around {
             entities: &self.entities,
             catalog: &self.catalog,
             cargo: &self.cargo,
             space: &self.space,
+            place_layouts: &self.place_layouts,
         };
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
@@ -188,6 +231,7 @@ impl LiveState {
                 catalog: &self.catalog,
                 cargo: &self.cargo,
                 space: &self.space,
+                place_layouts: &self.place_layouts,
             },
         };
         self.supply.follow(fact, &around);
@@ -204,6 +248,7 @@ impl LiveState {
                 catalog: &self.catalog,
                 cargo: &self.cargo,
                 space: &self.space,
+                place_layouts: &self.place_layouts,
             },
         };
         self.rescue.follow(fact, &around);
@@ -385,6 +430,7 @@ impl LiveState {
             catalog: &self.catalog,
             cargo: &self.cargo,
             space: &self.space,
+            place_layouts: &self.place_layouts,
         }
     }
 

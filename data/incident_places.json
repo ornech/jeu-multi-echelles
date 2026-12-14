@@ -1,0 +1,26 @@
+[
+  {
+    "place": "quai-de-lagrange-essai",
+    "controlling_organization": "autorite-de-lagrange-essai",
+    "camera_active": true,
+    "camera_alarm": false,
+    "response": {"kind": "dispatch", "actor": "patrouille-de-lagrange-essai"},
+    "informed_public": "habitants-de-lagrange-essai"
+  },
+  {
+    "place": "coursive-pirate-essai",
+    "controlling_organization": "clan-pirate-essai",
+    "camera_active": false,
+    "camera_alarm": false,
+    "response": {"kind": "personal", "actor": "proches-de-la-victime-essai"},
+    "informed_public": "clan-pirate-essai"
+  },
+  {
+    "place": "secteur-haute-surveillance-essai",
+    "controlling_organization": "autorite-du-secteur-essai",
+    "camera_active": true,
+    "camera_alarm": true,
+    "response": {"kind": "dispatch", "actor": "securite-du-secteur-essai"},
+    "informed_public": "personnel-du-secteur-essai"
+  }
+]

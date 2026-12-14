@@ -75,6 +75,23 @@ func move(room: String) -> Dictionary:
 	return _intent(PackedStringArray(["move", "--room", room]))
 
 
+## Reports a hit on the numbered crew member; the server checks the shared room.
+func projectile_hit(member: int) -> Dictionary:
+	return _intent(PackedStringArray(["hit", "--member", str(member)]))
+
+
+func clerk_hit(counter: int) -> Dictionary:
+	return _intent(PackedStringArray(["hit", "--counter", str(counter)]))
+
+
+func uniform_take(member: int) -> Dictionary:
+	return _intent(PackedStringArray(["uniform-take", "--member", str(member)]))
+
+
+func outfit_wear(uniform: int) -> Dictionary:
+	return _intent(PackedStringArray(["outfit-wear", "--uniform", str(uniform)]))
+
+
 ## Gives an order to the crew member numbered `member` (`client order`,
 ## specs/noyau/marche-de-l-equipage.md, 3.9); `room` only when the order names one. The result of
 ## the intent, or a refusal. Blocks while the agent runs: call it off the main thread.

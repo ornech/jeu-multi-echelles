@@ -1,6 +1,5 @@
 //! VV-T01 and VV-T02 (`specs/noyau/vue-du-vaisseau.md`, section 5): the reference world gives
-//! the sheet of the vessel Alma is aboard, and refuses a character ashore; PE-T04
-//! (`specs/noyau/porte-exterieure.md`): the view carries the exterior doors.
+//! the sheet of the vessel Alma is aboard, and refuses a character ashore.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -76,7 +75,13 @@ fn vv_t01_the_aube_gives_its_sheet() {
                 24_000,
                 "unit.kilogram"
             ),
-            ("fuel_flow", "property.fuel_flow", None, 1_216, "unit.gram_per_second"),
+            (
+                "fuel_flow",
+                "property.fuel_flow",
+                None,
+                1_216,
+                "unit.gram_per_second"
+            ),
         ]
     );
 
@@ -160,7 +165,6 @@ fn vv_t01_the_aube_gives_its_sheet() {
         ]
     );
 
-    assert_eq!(view.plan.hull, [60, 18]);
     assert_eq!(view.plan.pieces.len(), 15);
     assert_eq!(
         view.plan
@@ -170,7 +174,6 @@ fn vv_t01_the_aube_gives_its_sheet() {
             .count(),
         7
     );
-    assert_eq!(view.plan.doors.len(), 14);
 }
 
 /// VV-T02: a character on a station is not aboard a vessel.
@@ -208,12 +211,11 @@ fn vv_t11_screens_are_deduplicated_and_ordered() {
     assert_eq!(modules, [("hold", "cargo")]);
 }
 
-/// VV-T12: the plan of the Aube has the frame of its class, its fixed pieces, one room per
-/// category aboard and none for the categories without a system; its doors name drawn pieces.
+/// VV-T12: the plan of the Aube has its fixed pieces, one room per category aboard and none for
+/// the categories without a system.
 #[test]
 fn vv_t12_the_plan_keeps_the_rooms_of_the_categories_aboard() {
     let view = kernel().vessel_view(ALMA).expect("Alma is aboard the Aube");
-    assert_eq!(view.plan.hull, [60, 18]);
     let kinds: BTreeSet<&str> = view.plan.pieces.iter().map(|p| p.kind.as_str()).collect();
     assert_eq!(
         kinds,
@@ -244,14 +246,6 @@ fn vv_t12_the_plan_keeps_the_rooms_of_the_categories_aboard() {
             "sensors_comms"
         ])
     );
-    let drawn: BTreeSet<&str> = view.plan.pieces.iter().map(|p| p.piece.as_str()).collect();
-    let served: BTreeSet<&str> = view
-        .plan
-        .doors
-        .iter()
-        .flat_map(|door| door.between.iter().map(String::as_str))
-        .collect();
-    assert_eq!(served, drawn, "every door names two drawn pieces");
 }
 
 fn world_rows<'a>(s: &'a mut Sources, table: &str) -> &'a mut Vec<Value> {
@@ -298,44 +292,5 @@ fn vv_t13_the_bays_take_the_modules_by_identifier() {
             ("bay_3".to_string(), Some("infirmary".to_string())),
             ("bay_4".to_string(), None),
         ]
-    );
-}
-
-/// PE-T04 (`specs/noyau/porte-exterieure.md`, 2.2 and PE3): the view carries the exterior doors
-/// of the pieces it gives, and none of a piece it leaves out (the medical room of the Aube, whose
-/// category is not aboard).
-#[test]
-fn pe_t04_the_view_carries_the_exterior_doors_of_its_pieces() {
-    let mut s = sources();
-    let exits = &mut s
-        .catalogue
-        .get_mut("porte_exterieure")
-        .expect("the table")
-        .rows;
-    for (piece, rect) in [("bay_3", [55, 1, 2, 1]), ("medical", [36, 2, 2, 1])] {
-        exits.push(json!({
-            "id": format!("light_freighter/{piece}/0"),
-            "x": rect[0], "y": rect[1], "largeur": rect[2], "hauteur": rect[3],
-            "donner_sur": format!("light_freighter/{piece}"),
-        }));
-    }
-    let view = load_sources("r1", &s)
-        .expect("the reference world loads")
-        .vessel_view(ALMA)
-        .expect("Alma is aboard the Aube");
-    let found: Vec<(&str, [u64; 4])> = view
-        .plan
-        .exterior_doors
-        .iter()
-        .map(|door| (door.piece.as_str(), door.rect))
-        .collect();
-    assert_eq!(found, [("bay_3", [55, 1, 2, 1])]);
-    assert!(
-        kernel()
-            .vessel_view(ALMA)
-            .expect("a view")
-            .plan
-            .exterior_doors
-            .is_empty()
     );
 }

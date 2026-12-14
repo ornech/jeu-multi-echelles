@@ -25,9 +25,9 @@ Contrainte MCD-8 révisée : un vaisseau est dans exactement un des trois états
 
 ## 3. Règles
 
-1. **Arrivée.** À l'arrivée à un établissement, un vaisseau d'une classe amarrable prend le plus petit numéro de dock libre ; s'il n'y en a aucun, ou si sa classe n'est pas amarrable, il passe en attente près de l'établissement. Le moteur enregistre l'amarrage, avec son numéro de dock, ou le passage en attente (section 4).
+1. **Arrivée.** À l'arrivée à un établissement, un vaisseau d'une classe amarrable prend le quai libre de plus petite emprise compatible avec sa coque (longueur et largeur), puis le plus petit numéro en cas d'égalité ; s'il n'y en a aucun, ou si sa classe n'est pas amarrable, il passe en attente près de l'établissement. Le moteur enregistre l'amarrage, avec son numéro de dock, ou le passage en attente (section 4).
 2. **Départ.** Un vaisseau à quai ou en attente peut partir dans les mêmes conditions ; le départ libère son dock ou met fin à son attente.
-3. **Libération d'un dock.** Quand un dock se libère, le vaisseau amarrable qui attend depuis le plus longtemps près de cet établissement s'y amarre automatiquement (réponse de JF du 2026-12-03, provisoire jusqu'à la séquence d'approche) ; à égalité, le plus petit identifiant. Le fait d'amarrage est enregistré par le moteur.
+3. **Libération d'un dock.** Quand un dock se libère, le vaisseau amarrable de taille compatible qui attend depuis le plus longtemps près de cet établissement s'y amarre automatiquement (réponse de JF du 2026-12-03, provisoire jusqu'à la séquence d'approche) ; à égalité, le plus petit identifiant. Le fait d'amarrage est enregistré par le moteur.
 4. **Embarquement et débarquement** : seulement à quai (simplification provisoire, décision, point 5).
 5. **Genèse.** L'état zéro place chaque vaisseau à quai (avec son numéro de dock) ou en attente, selon le point 15 de `2026-12-03-lieux-et-classes-du-depart.md`, et satisfait les mêmes contraintes.
 
@@ -42,21 +42,23 @@ Les schémas sont écrits dans `schemas/facts/` avant le code.
 
 ## 5. Données
 
-- Nombre de docks des 50 établissements : `data/monde-depart/lieux.toml`, avec statut CHOIX FICTIF (spécification des États, décision du 2026-12-03).
+- Nombre de docks des 50 établissements : `data/monde-depart/lieux.toml`, avec statut CHOIX FICTIF (spécification des États, décision du 2026-12-03). Kourou a 20 quais et Lagrange 15 après réduction pour dégager les emprises réelles, soit 329 quais au total.
+- Emprise de chaque quai : `[longueur, largeur]` en mètres dans le plan persistant du port. Les classes amarrables du catalogue fournissent les gabarits ; `data/lieux/port.json` désigne la classe de 60 × 18 m comme centre du tirage gaussien. La dispersion provient des longueurs distinctes du catalogue. Un vaisseau déjà à quai à l'état zéro impose à son poste une emprise au moins égale à sa coque.
 - `amarrable` dans chaque fiche de classe de `data/catalogue/vaisseaux/` : vrai, sauf Copernic et Terechkova (CHOIX FICTIF).
 
 ## 6. Garanties à traduire en tests et scénarios
 
 | Repère | Garantie |
 | --- | --- |
-| AD-T01 | Un vaisseau amarrable qui arrive à un établissement ayant un dock libre est à quai, au plus petit numéro libre. |
+| AD-T01 | Un vaisseau amarrable qui arrive à un établissement ayant un dock libre compatible est à quai, au plus petit gabarit compatible puis au plus petit numéro. |
 | AD-T02 | Sans dock libre, il est en attente près de l'établissement ; il n'est ni à quai ni en vol. |
 | AD-T03 | Un vaisseau d'une classe non amarrable est toujours en attente à l'arrivée, même avec des docks libres. |
 | AD-T04 | Un vaisseau en attente peut partir ; son départ est accepté dans les mêmes conditions qu'à quai. |
-| AD-T05 | Au départ d'un vaisseau à quai, le plus ancien vaisseau amarrable en attente près de cet établissement s'amarre à ce dock. |
+| AD-T05 | Au départ d'un vaisseau à quai, le plus ancien vaisseau amarrable et compatible en attente près de cet établissement obtient un dock libre compatible. |
 | AD-T06 | Aucun dock n'est occupé par deux vaisseaux ; aucun numéro ne dépasse le nombre de docks. |
 | AD-T07 | Embarquer ou débarquer depuis un vaisseau en attente est refusé. |
 | AD-T08 | Le rejeu et un instantané reproduisent à l'identique docks occupés et attentes. |
+| AD-T09 | Un grand vaisseau reste en attente si seuls des petits quais sont libres ; son amarrage sur un tel quai est refusé. |
 
 ## 7. Réponses de JF (2026-12-03)
 

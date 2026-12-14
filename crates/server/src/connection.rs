@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardAccess, AboardMarketLine, AboardState, AuthBody, CrewWhereabouts, Frame, HandlingTask,
-    Hello, PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip,
-    RadarState, ServerMessage, Signed, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts, Frame,
+    HandlingTask, Hello, PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel,
+    RadarBlip, RadarState, ServerMessage, Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -421,6 +421,22 @@ impl Server {
         persistence: Option<Store>,
         reached: u64,
     ) -> Arc<Server> {
+        Self::with_restored_world_and_layouts(
+            enrolments, clock, entropy, world, time, persistence, reached, None,
+        )
+    }
+
+    /// Starts a saved world with the generator data used on the first visit to a port.
+    pub fn with_restored_world_and_layouts(
+        enrolments: Enrollments,
+        clock: Arc<dyn Clock>,
+        entropy: Box<dyn Entropy>,
+        world: Box<dyn WorldPort>,
+        time: WorldTime,
+        persistence: Option<Store>,
+        reached: u64,
+        layouts: Option<crate::place_layouts::PlaceLayouts>,
+    ) -> Arc<Server> {
         Arc::new(Server {
             enrolments,
             clock,
@@ -430,6 +446,7 @@ impl Server {
                 sky: world.sky(),
                 docks: world.docks(),
                 port: Mutex::new(world),
+                layouts,
                 speech: crate::speech::Memories::default(),
                 time,
                 reached: AtomicU64::new(reached),
@@ -735,6 +752,38 @@ pub struct Connection {
 }
 
 impl Connection {
+    /// The numbered dock of the player's vessel, if it is moored at a world establishment.
+    /// The network driver uses this cheap key to send a large plan only when it changes.
+    pub fn port_key(&self) -> Option<(u64, u32)> {
+        let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        let port = world.port.lock().ok()?;
+        let character = port.controlled_character(&open.account)?;
+        let vessel = port.vessel_view(character).ok()?.vessel;
+        let kernel::VesselState::Moored { station } = port.vessel_state(character)? else {
+            return None;
+        };
+        Some((station.0, port.dock_of(vessel)?))
+    }
+
+    /// The effective plan at the dock. Its first request writes a materialization fact and
+    /// persists it before the plan is sent; later requests use the recorded content.
+    pub fn port_layout(&self, tick: u64) -> Result<Option<ServerMessage>, String> {
+        let Some((place, dock)) = self.port_key() else {
+            return Ok(None);
+        };
+        let Some(world) = &self.server.world else {
+            return Ok(None);
+        };
+        let mut port = world.port.lock().map_err(|_| "world.locked")?;
+        let Some(json) = world.layout_for_place(&mut **port, tick, kernel::EntityId(place))? else {
+            return Ok(None);
+        };
+        let layout = serde_json::from_str(&json).map_err(|_| "places.invalid_recorded_layout")?;
+        Ok(Some(ServerMessage::PortLayout { tick, dock, layout }))
+    }
+
     pub fn receive(&mut self, text: &str) -> Reply {
         self.receive_with_logs(text, crate::logging::Logs::default())
     }
@@ -1059,6 +1108,7 @@ impl Connection {
             plan: None,
             me: None,
             crew: Vec::new(),
+            clerk: None,
             cargo: Vec::new(),
             drop_zone: Vec::new(),
             market: Vec::new(),
@@ -1066,9 +1116,23 @@ impl Connection {
             handling: Vec::new(),
             speech: Vec::new(),
         };
-        let Some(me) = whereabouts(port.room_of(character)) else {
+        let Some(mut me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
         };
+        if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
+            me.affiliation = Some(name);
+            me.affiliation_type = Some(kind);
+        }
+        let (outfit, outfit_type) = port
+            .worn_uniform_display(character)
+            .unwrap_or_else(|| (String::new(), String::new()));
+        me.outfit = Some(outfit);
+        me.outfit_type = Some(outfit_type);
+        me.uniforms = port
+            .uniform_inventory(character)
+            .into_iter()
+            .map(|(handle, name, kind)| protocol::message::UniformOption { handle, name, kind })
+            .collect();
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
@@ -1085,14 +1149,40 @@ impl Connection {
                 let kernel::RoomOf::InRoom { room, .. } = port.room_of(member.id) else {
                     return None;
                 };
+                let corpse_visible = port.crew_dead_at(member.id).map(|death| {
+                    tick.saturating_sub(death)
+                        < 120_000u64.div_ceil(world.time.region_tick_ms.max(1))
+                });
                 Some(CrewWhereabouts {
                     handle,
                     activity: port.activity(member.id, tick),
                     name: member.name,
+                    hp: port.crew_hp(member.id),
+                    uniform_available: corpse_visible
+                        .map(|visible| visible && port.uniform_available(member.id)),
+                    affiliation: port.worn_uniform_display(member.id).map(|(name, _)| name),
+                    affiliation_type: port.worn_uniform_display(member.id).map(|(_, kind)| kind),
+                    corpse_visible,
                     room: Some(room),
                 })
             })
             .collect();
+        let clerk = port
+            .delivery_station_for_character(character)
+            .ok()
+            .and_then(|station| port.station_counter(station))
+            .and_then(|counter| {
+                port.clerk_hp(counter).map(|hp| CounterClerk {
+                    counter: counter.0,
+                    hp,
+                    corpse_visible: hp == 0
+                        && port.clerk_dead_at(counter).is_some_and(|death| {
+                            tick < death.saturating_add(
+                                120_000u64.div_ceil(world.time.region_tick_ms.max(1)),
+                            )
+                        }),
+                })
+            });
         Some(ServerMessage::Aboard {
             tick,
             state: AboardState::Aboard,
@@ -1107,6 +1197,7 @@ impl Connection {
             plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
             me: Some(me),
             crew,
+            clerk,
             cargo: view
                 .containers
                 .into_iter()
@@ -1361,7 +1452,14 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
 /// A room; `None` off any vessel.
 fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
-        kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts { room: Some(room) }),
+        kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
+            room: Some(room),
+            affiliation: None,
+            affiliation_type: None,
+            outfit: None,
+            outfit_type: None,
+            uniforms: Vec::new(),
+        }),
         kernel::RoomOf::NotAboard => None,
     }
 }

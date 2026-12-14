@@ -2,7 +2,8 @@
 //! here: they are read from the recipe and the sheets of the repository.
 
 use places::{
-    Module, Port, Recipe, Styles, assemble, layout, page, stale_sheets, write_page, write_sheets,
+    Module, Port, Recipe, Styles, assemble, layout, layout_for, page, stale_sheets, write_page,
+    write_sheets,
 };
 use serde_json::{Value, json};
 use starting_world::Sources;
@@ -540,11 +541,41 @@ fn layout_names_the_scene_and_turns_of_each_module() {
         serde_json::from_str(&layout(&bases, &recipe, &styles(), &modules, 1).unwrap()).unwrap();
     let ports = data["bases"].as_array().unwrap();
     assert_eq!(ports.len(), bases.len());
+    let file = recipe_file();
+    for (port, base) in ports.iter().zip(&bases) {
+        let terminal = if base.on_ground {
+            &file["poste"][file["poste"].as_array().unwrap().len() - 1]
+        } else {
+            &file["orbite"]["poste"][file["orbite"]["poste"].as_array().unwrap().len() - 1]
+        };
+        let terminals = port["modules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|module| module["function"] == *terminal)
+            .count();
+        assert_eq!(terminals as i64, base.docks.unwrap(), "{}", base.id);
+        assert_eq!(
+            port["modules"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|module| module["terminal"] == true)
+                .count(),
+            terminals,
+            "{}",
+            base.id
+        );
+        if !base.on_ground {
+            assert_eq!(port["gravity_milli_g"], 1000, "{}", base.id);
+        }
+    }
     for placed in ports.iter().flat_map(|p| p["modules"].as_array().unwrap()) {
         let module = modules
             .iter()
             .find(|m| placed["module"] == m.name.as_str())
             .unwrap();
+        assert_eq!(placed["checksum"], module.checksum);
         let mut size = [module.width, module.height];
         if placed["turns"].as_u64().unwrap() % 2 == 1 {
             size.reverse();
@@ -552,6 +583,44 @@ fn layout_names_the_scene_and_turns_of_each_module() {
         assert_eq!(placed["rect"][2], size[0]);
         assert_eq!(placed["rect"][3], size[1]);
     }
+}
+
+/// A world asks for one stable site. Its plan must match the corresponding plan in the full
+/// inspection layout, and every passage must name the module at its other end.
+#[test]
+fn one_port_keeps_its_identity_and_connected_modules() {
+    let (modules, bases) = (modules(), bases());
+    let recipe = recipe(&recipe_file(), &modules);
+    let all: Value =
+        serde_json::from_str(&layout(&bases, &recipe, &styles(), &modules, 1).unwrap()).unwrap();
+    let first = &bases[0];
+    let one = layout_for(&bases, &first.id, &recipe, &styles(), &modules, 1).unwrap();
+    assert_eq!(one, all["bases"][0]);
+    assert_eq!(one["id"], first.id);
+    assert_eq!(one["kind"], first.kind);
+    let placed = one["modules"].as_array().unwrap();
+    for (index, module) in placed.iter().enumerate() {
+        assert_eq!(module["id"], index);
+        for joint in module["joints"].as_array().unwrap() {
+            let peer = joint["peer"].as_u64().unwrap() as usize;
+            assert_ne!(peer, index);
+            assert!(peer < placed.len());
+            // The ring seam joins its two ends at different drawing coordinates.
+            assert!(
+                placed[peer]["joints"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|back| back["peer"] == index)
+            );
+        }
+    }
+    assert_eq!(
+        layout_for(&bases, "missing", &recipe, &styles(), &modules, 1)
+            .unwrap_err()
+            .reason,
+        "places.unknown_site"
+    );
 }
 
 /// `LX-T14`
@@ -637,4 +706,9 @@ fn every_mine_has_one_dock_and_the_rooms_of_its_own_recipe() {
     let text = layout(&mines, &recipe, &styles(), &modules, 1).unwrap();
     let data: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(data["bases"].as_array().unwrap().len(), mines.len());
+    let first = &mines[0];
+    assert_eq!(
+        layout_for(&mines, &first.id, &recipe, &styles(), &modules, 1).unwrap(),
+        data["bases"][0]
+    );
 }

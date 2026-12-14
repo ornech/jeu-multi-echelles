@@ -738,6 +738,15 @@ impl Population {
             .map(|(id, _)| *id)
     }
 
+    pub(crate) fn organization_appearance(&self, id: EntityId) -> Option<(&str, &str)> {
+        self.organizations.get(&id).map(|organization| {
+            (
+                organization.name.as_str(),
+                organization.organization_type.as_str(),
+            )
+        })
+    }
+
     fn declared_organization(&self, name: &str) -> Result<(), PopulationError> {
         if self.organizations.values().any(|o| o.name == name) {
             Ok(())

@@ -152,7 +152,8 @@
             "additionalProperties": false,
             "required": [
               "between",
-              "rect"
+              "rect",
+              "cost_mm"
             ],
             "properties": {
               "between": {
@@ -174,6 +175,11 @@
                 "minItems": 4,
                 "maxItems": 4,
                 "description": "x, y, width and height in whole metres, within the hull."
+              },
+              "cost_mm": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Millimetres walked to cross the door, the same in both directions (specs/noyau/graphe-de-pont.md, section 3.2)."
               }
             }
           }

@@ -2,6 +2,7 @@
 //! This is the only place that touches the disk.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -82,9 +83,15 @@ pub struct Sources {
     pub definitions: Definitions,
     /// Which facts are kept and for how long; `None`: the world never deletes a fact.
     pub retention: Option<RetentionParameters>,
+    /// Health of each individual crew member in the starting world.
+    pub crew_max_hp: Option<NonZeroU32>,
 }
 
 impl Sources {
+    pub fn with_crew_max_hp(mut self, max_hp: NonZeroU32) -> Self {
+        self.crew_max_hp = Some(max_hp);
+        self
+    }
     /// The same catalogue and definitions with the tables of the world replaced by `rows`, those
     /// a starting world develops (`specs/noyau/genese-du-monde-de-depart.md`, section 2). The
     /// parameters of the reference world do not follow: a starting world without its own
@@ -288,12 +295,10 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
                 .as_str()
                 .map(str::to_string)
         };
-        let class_values = [
-            (
-                convention("convention_de_cargaison", "places_de_caissons"),
-                "soute/caissons",
-            ),
-        ]
+        let class_values = [(
+            convention("convention_de_cargaison", "places_de_caissons"),
+            "soute/caissons",
+        )]
         .into_iter()
         .filter_map(|(property, path)| Some((property?, path)))
         .collect::<Vec<_>>();
@@ -306,6 +311,7 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
         world: read_tables(&layout.world, "world", &schemas, &[])?,
         definitions: read_definitions(layout)?,
         retention: read_retention(layout)?,
+        crew_max_hp: None,
         schemas,
     })
 }

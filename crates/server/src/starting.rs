@@ -7,6 +7,7 @@ use std::path::Path;
 use kernel::{Kernel, KernelSnapshot};
 use world::starting::StartingError;
 
+use crate::place_layouts::PlaceLayouts;
 use crate::world_port::WorldTime;
 
 /// What the server needs to start: the kernel, the time of the world and the notices of the
@@ -18,6 +19,7 @@ pub struct StartingWorld {
     pub notices: Vec<String>,
     /// The accounts of the game file, in its order.
     pub accounts: Vec<String>,
+    pub layouts: PlaceLayouts,
 }
 
 /// Loads the starting world under the repository root `data`, as `world::starting::load` does
@@ -27,6 +29,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, String> {
     let loaded = world::starting::load(data).map_err(|e| match e {
         StartingError::Genesis(e) => format!("{} {}", e.reason, e.detail),
         StartingError::World(e) => format!("{e:?}"),
+        StartingError::Layout(e) => e,
     })?;
     // Provisional: the time parameters of the reference world, until a starting-world file
     // replaces them at the migration of the reference world (section 2, point 3).
@@ -42,5 +45,6 @@ pub fn load(data: &Path) -> Result<StartingWorld, String> {
         time,
         notices,
         accounts: loaded.accounts,
+        layouts: loaded.layouts,
     })
 }

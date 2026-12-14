@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/commerce.clerk.hit.v1.schema.json",
+  "title": "commerce.clerk.hit",
+  "description": "A projectile hit on the seller assigned to a counter, with authenticated attacker and station. The counter furniture is unaffected.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["attacker", "counter", "station", "tick"],
+  "properties": {
+    "attacker": {"type": "integer", "minimum": 1},
+    "counter": {"type": "integer", "minimum": 1},
+    "station": {"type": "integer", "minimum": 1},
+    "tick": {"type": "integer", "minimum": 0}
+  }
+}

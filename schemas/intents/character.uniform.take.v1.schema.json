@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/character.uniform.take.v1.schema.json",
+  "title": "character.uniform.take v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["member"],
+  "properties": {"member": {"type": "integer", "minimum": 1}}
+}

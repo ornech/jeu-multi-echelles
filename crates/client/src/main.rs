@@ -115,6 +115,29 @@ enum Command {
         #[arg(long)]
         room: String,
     },
+    /// Reports a projectile hit on a numbered crew member or a counter clerk.
+    Hit {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        member: Option<u64>,
+        #[arg(long)]
+        counter: Option<u64>,
+    },
+    /// Takes the uniform of a dead numbered crew member.
+    UniformTake {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        member: u64,
+    },
+    /// Wears an owned uniform by its inventory number, or civil clothes (zero).
+    OutfitWear {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        uniform: u64,
+    },
     /// Orders the vessel of the character to leave for a station with a dock, and writes the
     /// result as one JSON line (specs/noyau/ordre-de-depart.md, section 3.5).
     Depart {
@@ -475,6 +498,59 @@ async fn move_agent(key: &KeyChoice, link: &Link, room: &str) -> ExitCode {
         Err(code) => return code,
     };
     match session.move_to(room).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+async fn hit_agent(
+    key: &KeyChoice,
+    link: &Link,
+    member: Option<u64>,
+    counter: Option<u64>,
+) -> ExitCode {
+    if member.is_some() == counter.is_some() {
+        return refusal("client.bad_arguments", &[]);
+    }
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let result = if let Some(member) = member {
+        session.projectile_hit(member).await
+    } else {
+        session.clerk_hit(counter.expect("checked counter")).await
+    };
+    match result {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+async fn uniform_agent(
+    key: &KeyChoice,
+    link: &Link,
+    member: Option<u64>,
+    uniform: Option<u64>,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let result = if let Some(member) = member {
+        session.take_uniform(member).await
+    } else {
+        session.wear_outfit(uniform.expect("uniform number")).await
+    };
+    match result {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -847,6 +923,17 @@ async fn main() -> ExitCode {
         } => agent(&key, &link, &view, logbook).await,
         Command::Follow(link) => follow_agent(&key, &link).await,
         Command::Move { link, room } => move_agent(&key, &link, &room).await,
+        Command::Hit {
+            link,
+            member,
+            counter,
+        } => hit_agent(&key, &link, member, counter).await,
+        Command::UniformTake { link, member } => {
+            uniform_agent(&key, &link, Some(member), None).await
+        }
+        Command::OutfitWear { link, uniform } => {
+            uniform_agent(&key, &link, None, Some(uniform)).await
+        }
         Command::Depart {
             link,
             to,

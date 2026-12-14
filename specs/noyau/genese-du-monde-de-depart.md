@@ -37,7 +37,7 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 
 | Objet | Source | Nombre attendu | Remarque |
 | --- | --- | --- | --- |
-| Lieux | `lieux.toml`, à corriger | capitales, stations et relais validés le 2026-12-02, 12 établissements secondaires, 4 habitats de la ceinture | 364 docks (`2026-12-03-lieux-et-classes-du-depart.md` ; habitats : `2026-12-14-docks-des-habitats-et-des-mines.md`, proposée) |
+| Lieux | `lieux.toml`, à corriger | capitales, stations et relais validés le 2026-12-02, 12 établissements secondaires, 4 habitats de la ceinture | 329 docks après réduction de Kourou à 20 et Lagrange à 15 pour réserver les emprises ; habitats : `2026-12-14-docks-des-habitats-et-des-mines.md`, proposée |
 | États | `etats.toml` | 8 | organisation de type `etat`, siège dans un lieu |
 | Marines | `etats.toml` | 4 | organisation de type `marine`, rattachée à son État |
 | Conseils | `etats.toml` | 4 | organisation de type `administration`, au pouvoir dans les établissements de la ceinture sans État (`2026-12-03-cohortes-du-depart.md`) |

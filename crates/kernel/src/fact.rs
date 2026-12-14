@@ -74,6 +74,9 @@ pub struct DeckDoor {
     pub between: [String; 2],
     /// `[x, y, width, height]` in whole metres, within `DeckPlan::hull`.
     pub rect: [u64; 4],
+    /// Millimetres walked to cross the door from one piece to the other, the same either way
+    /// (`specs/noyau/graphe-de-pont.md`, section 3.2).
+    pub cost_mm: u64,
 }
 
 /// A door from a piece of a deck plan to the outside of the vessel, through the hull
@@ -367,6 +370,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "logbook.entry.recorded",
     "vessel.departure.occurred",
     "place.creation.completed",
+    "place.layout.materialized",
     "character.creation.completed",
     "vessel.registration.completed",
     "logbook.creation.completed",
@@ -488,6 +492,13 @@ pub enum FactPayload {
         #[serde(skip_serializing_if = "Option::is_none")]
         docks: Option<u32>,
         reason: String,
+    },
+    /// The effective geometry of a place after its first need of detail. The JSON is kept
+    /// verbatim so a later generator or module revision cannot change this place.
+    PlaceLayoutMaterialized {
+        place: EntityId,
+        generator_version: String,
+        layout_json: String,
     },
     /// `character.creation.completed` v1.
     CharacterCreationCompleted {
@@ -1143,6 +1154,12 @@ enum FactPayloadByType {
         name: Option<String>,
         docks: Option<u32>,
         reason: String,
+    },
+    #[serde(rename = "place.layout.materialized")]
+    PlaceLayoutMaterialized {
+        place: EntityId,
+        generator_version: String,
+        layout_json: String,
     },
     #[serde(rename = "character.creation.completed")]
     CharacterCreationCompleted {
@@ -1821,6 +1838,7 @@ impl FactPayload {
             FactPayload::LogbookEntryRecorded { .. } => "logbook.entry.recorded",
             FactPayload::VesselDepartureOccurred { .. } => "vessel.departure.occurred",
             FactPayload::PlaceCreationCompleted { .. } => "place.creation.completed",
+            FactPayload::PlaceLayoutMaterialized { .. } => "place.layout.materialized",
             FactPayload::CharacterCreationCompleted { .. } => "character.creation.completed",
             FactPayload::VesselRegistrationCompleted { .. } => "vessel.registration.completed",
             FactPayload::LogbookCreationCompleted { .. } => "logbook.creation.completed",
@@ -2115,14 +2133,19 @@ impl FactPayload {
     /// Whether the schema of this type lists `intent-validator` in
     /// `x-emitters`.
     pub fn is_emitted_by_intent_validator(&self) -> bool {
-        matches!(
-            self,
-            FactPayload::LogbookEntryRecorded { .. }
-                | FactPayload::CharacterRoomChanged { .. }
-                | FactPayload::CrewOrderAccepted { .. }
-                | FactPayload::CrewOrderEnded { .. }
-                | FactPayload::SystemControlSetAccepted { .. }
-        )
+        matches!(self, FactPayload::Declared(fact)
+            if fact.fact.name == "character.projectile.hit"
+                || fact.fact.name == crate::commerce::CLERK_HIT
+                || fact.fact.name == "character.uniform.taken"
+                || fact.fact.name == "character.outfit.changed")
+            || matches!(
+                self,
+                FactPayload::LogbookEntryRecorded { .. }
+                    | FactPayload::CharacterRoomChanged { .. }
+                    | FactPayload::CrewOrderAccepted { .. }
+                    | FactPayload::CrewOrderEnded { .. }
+                    | FactPayload::SystemControlSetAccepted { .. }
+            )
     }
 
     /// Whether the schema of this type lists `world-engine` in `x-emitters`.
@@ -2135,6 +2158,7 @@ impl FactPayload {
             || matches!(
                 self,
                 FactPayload::VesselDepartureOccurred { .. }
+                    | FactPayload::PlaceLayoutMaterialized { .. }
                     | FactPayload::EntityCreated { .. }
                     | FactPayload::EntityDestroyed { .. }
                     | FactPayload::RegionIdBlockAssigned { .. }

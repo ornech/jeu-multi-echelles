@@ -11,6 +11,7 @@ mod delivery_payment_steps;
 mod distress_steps;
 mod dock_steps;
 mod flight_steps;
+mod graph_steps;
 mod market_steps;
 mod market_support;
 mod orbit_steps;
@@ -85,6 +86,8 @@ struct KernelWorld {
     /// Dock and holding steps.
     docks: dock_steps::Docks,
     payment: delivery_payment_steps::Payment,
+    /// Deck graph steps.
+    deck: graph_steps::Deck,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -135,6 +138,7 @@ impl Default for KernelWorld {
             distress: distress_steps::Distress::default(),
             docks: dock_steps::Docks::default(),
             payment: delivery_payment_steps::Payment::default(),
+            deck: graph_steps::Deck::default(),
         }
     }
 }
@@ -1115,7 +1119,8 @@ const FROM_TIME_ZERO: [&str; 7] = [
 
 /// Features run by another harness: the genesis needs `starting_world` and `world`, whose
 /// acceptance harness runs it (crates/world/tests/acceptance.rs).
-const OTHER_HARNESSES: [&str; 8] = [
+const OTHER_HARNESSES: [&str; 9] = [
+    "boucle-du-contrat.feature",
     "reception-et-paiement.feature",
     "conteneurs.feature",
     "manutention-et-chargement.feature",

@@ -53,6 +53,7 @@ Hors périmètre : la négociation (règle A10, bloc B3.3 ultérieur ; le champ 
 - R17. Le terminal a sa propre identité graphique : cadre, typographie et palette propres, distincts du poste de pilotage. Il peut réutiliser les mécanismes techniques des MFD (cadre de page, boutons) sans en reprendre l'apparence.
 - R18. La scène du comptoir (vue 2D `tools/deck`) contient : espace commercial, comptoir, PNJ derrière le comptoir, terminal fixe, mobilier, zone d'interaction. Elle respecte les assets et conventions déjà retenus.
 - R19. Le dialogue avec le PNJ propose : consulter les offres, ouvrir le terminal, consulter les contrats concernés, quitter. Les entrées négociation et restitution/abandon sont ajoutées par leurs blocs. Aucun texte n'est écrit dans le noyau (A12) : les phrases viennent de `client/locale/fr.po`.
+- Si le PNJ du comptoir meurt, le joueur ne peut plus ouvrir son dialogue ni y revenir depuis le terminal. Le terminal commercial fixe reste accessible et conserve ses fonctions ; quitter ce terminal ferme alors le comptoir. La mort du PNJ ne ferme pas le magasin.
 
 ## 4. Valeurs du monde
 

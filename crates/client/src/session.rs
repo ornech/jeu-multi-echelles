@@ -51,6 +51,8 @@ pub struct Session {
     request: u64,
     /// The last radar image the server sent without request (specs/noyau/radar-de-bord.md).
     radar: Option<ServerMessage>,
+    /// The fixed port plan last pushed by the server.
+    port_layout: Option<ServerMessage>,
     /// The last `aboard` message the server sent without request
     /// (specs/noyau/bord-du-vaisseau.md, section 3.1).
     aboard: Option<ServerMessage>,
@@ -91,6 +93,7 @@ impl Session {
             counter: 0,
             request: 0,
             radar: None,
+            port_layout: None,
             aboard: None,
             sky: None,
             pilot: None,
@@ -148,6 +151,10 @@ impl Session {
                         // Sent at each tick, never an answer: kept aside.
                         ServerMessage::Radar { .. } => {
                             self.radar = Some(message);
+                            continue;
+                        }
+                        ServerMessage::PortLayout { .. } => {
+                            self.port_layout = Some(message);
                             continue;
                         }
                         ServerMessage::Aboard { .. } => {
@@ -208,6 +215,7 @@ impl Session {
             match self.next_pushed().await? {
                 Some(
                     ServerMessage::Aboard { .. }
+                    | ServerMessage::PortLayout { .. }
                     | ServerMessage::Sky { .. }
                     | ServerMessage::Pilot { .. }
                     | ServerMessage::Systems { .. },
@@ -225,6 +233,7 @@ impl Session {
         for kept in [
             &mut self.sky,
             &mut self.radar,
+            &mut self.port_layout,
             &mut self.aboard,
             &mut self.pilot,
             &mut self.systems,
@@ -240,6 +249,7 @@ impl Session {
                         serde_json::from_str(t.as_str()).map_err(|_| ClientError::Unexpected)?;
                     return match message {
                         ServerMessage::Radar { .. }
+                        | ServerMessage::PortLayout { .. }
                         | ServerMessage::Aboard { .. }
                         | ServerMessage::Sky { .. }
                         | ServerMessage::Pilot { .. }
@@ -319,6 +329,64 @@ impl Session {
                 kind: "character.room.move".into(),
                 type_version: 1,
                 payload: json!({"room": room}),
+            },
+        }))
+        .await
+    }
+
+    /// Reports a hit on a crew member by its number in the aboard view.
+    pub async fn projectile_hit(&mut self, member: u64) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.projectile.hit.report".into(),
+                type_version: 1,
+                payload: json!({"member": member}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn take_uniform(&mut self, member: u64) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.uniform.take".into(),
+                type_version: 1,
+                payload: json!({"member": member}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn wear_outfit(&mut self, uniform: u64) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.outfit.wear".into(),
+                type_version: 1,
+                payload: json!({"uniform": uniform}),
+            },
+        }))
+        .await
+    }
+
+    /// Reports a hit on the clerk assigned to a station counter.
+    pub async fn clerk_hit(&mut self, counter: u64) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "commerce.clerk.hit.report".into(),
+                type_version: 1,
+                payload: json!({"counter": counter}),
             },
         }))
         .await
