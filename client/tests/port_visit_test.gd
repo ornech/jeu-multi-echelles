@@ -4,6 +4,7 @@ extends SceneTree
 
 const PortPlan := preload("res://visit/port_plan.gd")
 const FurnitureDrawing := preload("res://visit/furniture_drawing.gd")
+const PortGate := preload("res://visit/port_gate.gd")
 ## Side of the cells walked over, in metres.
 const CELL := 0.5
 
@@ -21,6 +22,7 @@ func _initialize() -> void:
 			_walk_everywhere(base)
 			_looks_its_own(base)
 		await _drive_the_scene(layout.bases)
+		await _enter_from_the_game(layout.bases)
 	if _failures == 0:
 		print("port visit tests: OK")
 	quit(mini(_failures, 1))
@@ -149,6 +151,38 @@ func _read_a_board(visit: Node, bases: Array) -> void:
 	await _press(KEY_ESCAPE, 2)
 	_check(not board.visible and not list.visible, "Escape closes the plan, not the port")
 	await _press(KEY_ESCAPE, 2)
+
+
+## `VP-T13`: entered from the game, the port opens on the berth where the vessel is, the walker
+## on its dock, and Escape asks to go back aboard.
+func _enter_from_the_game(bases: Array) -> void:
+	var visit: Node = load("res://visit/port_visit.tscn").instantiate()
+	visit.embedded = true
+	visit.base = bases[0]
+	var asked := [0]
+	visit.closed.connect(func() -> void: asked[0] += 1)
+	root.add_child(visit)
+	await process_frame
+	var camera: Camera2D = visit.get_node("Camera")
+	_check(not visit.get_node("Screen/Bases").visible, "no list from the game")
+	var plan := PortPlan.new(bases[0])
+	_check(plan.modules.any(func(module: Dictionary) -> bool:
+			return module.role == "berth" and module.centre * visit.PPM == camera.position),
+			"the walker arrives on a dock")
+	await _press(KEY_ESCAPE, 2)
+	_check(asked[0] == 1, "Escape asks to go back aboard")
+	visit.free()
+	if FileAccess.file_exists(PortGate.LAYOUT):
+		# Through the gate: the keys must reach the visit inside its own viewport.
+		var gate := PortGate.new()
+		gate.berth = str(bases[0].name)
+		gate.closed.connect(func() -> void: asked[0] += 1)
+		root.add_child(gate)
+		gate.size = Vector2(root.size)
+		await process_frame
+		await _press(KEY_ESCAPE, 2)
+		_check(asked[0] == 2, "the gate opens the port of the berth and passes the keys on")
+		gate.free()
 
 
 func _press(code: Key, frames: int) -> void:

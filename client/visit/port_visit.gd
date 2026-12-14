@@ -15,6 +15,14 @@ const ZOOM_STEP := 1.15
 const ZOOM_MIN := 0.15
 const ZOOM_MAX := 4.0
 
+## Left the port, when the visit is part of another scene.
+signal closed
+
+## Set before entering the tree by the scene that opens the visit of one port: `base`, one entry of
+## the `bases` of a layout, empty when there is no plan of it.
+var embedded := false
+var base: Dictionary = {}
+
 var _texts := Texts.new()
 var _bases: Array = []
 var _plan: PortPlan
@@ -33,6 +41,14 @@ func _ready() -> void:
 	_list.item_clicked.connect(func(index: int, _position: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_LEFT:
 			_enter(index))
+	if embedded:
+		_list.hide()
+		if base.is_empty():
+			_title.text = _texts.text("client.port_visit.no_plan")
+			_hint.text = _texts.text("client.port_visit.back")
+		else:
+			_open(base)
+		return
 	var args := OS.get_cmdline_user_args()
 	var text := FileAccess.get_file_as_string(args[0]) if not args.is_empty() else ""
 	var layout: Variant = JSON.parse_string(text) if not text.is_empty() else null
@@ -64,7 +80,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_board.close()
 		else:
 			_leave()
-	elif _plan != null and event.is_action_pressed("ui_accept"):
+	elif _plan != null and (event.is_action_pressed("ui_accept")
+			or (event is InputEventKey and event.pressed and not event.echo
+					and event.physical_keycode == KEY_E)):
 		_use()
 	elif not _board.visible and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -84,8 +102,12 @@ func _use() -> void:
 
 
 func _enter(index: int) -> void:
-	_plan = PortPlan.new(_bases[index])
-	_move_to(_plan.modules[0].centre)
+	_open(_bases[index])
+
+
+func _open(port: Dictionary) -> void:
+	_plan = PortPlan.new(port)
+	_move_to(_arrival())
 	_camera.zoom = Vector2.ONE
 	_list.hide()
 	_list.release_focus()
@@ -99,11 +121,24 @@ func _move_to(at: Vector2) -> void:
 	if _plan.board_near(at):
 		_hint.text = _texts.text("client.port_visit.consult")
 	else:
-		_hint.text = _texts.text("client.port_visit.lift") if _plan.across_lift(at) != at else ""
+		var away := _texts.text("client.port_visit.back") if embedded else ""
+		_hint.text = _texts.text("client.port_visit.lift") if _plan.across_lift(at) != at else away
 	queue_redraw()
 
 
+## One comes from a ship by a dock of the port, else starts at its centre.
+func _arrival() -> Vector2:
+	if embedded:
+		for module: Dictionary in _plan.modules:
+			if module.role == "berth":
+				return module.centre
+	return _plan.modules[0].centre
+
+
 func _leave() -> void:
+	if embedded:
+		closed.emit()
+		return
 	_plan = null
 	_board.close()
 	_title.text = ""

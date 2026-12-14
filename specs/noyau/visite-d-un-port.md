@@ -1,12 +1,14 @@
 # Visite d'un port : parcourir à pied le plan d'un établissement
 
-- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide ») ; identité des lieux ajoutée le même jour après le choix « identité des lieux » de JF (texte non relu) ; bornes de plan demandées par JF le 2026-12-14 (texte non relu) ; identité et bornes : résultat validé par JF le 2026-12-14 sur captures (« Je valide »)
+- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu) ; meubles ajoutés le même jour après le choix « meubler les salles » de JF, résultat validé par JF le 2026-12-14 (« OK je valide ») ; identité des lieux ajoutée le même jour après le choix « identité des lieux » de JF (texte non relu) ; bornes de plan demandées par JF le 2026-12-14 (texte non relu) ; identité et bornes : résultat validé par JF le 2026-12-14 sur captures (« Je valide ») ; entrée dans le port depuis le jeu à l'accostage demandée par JF le 2026-12-14 (texte non relu)
 - Date : 2026-12-14
 - Porte visée : aucune (autorisée par anticipation : `docs/decisions/2026-12-14-derogation-visite-d-un-port.md`)
 
 ## 1. Objet
 
-JF choisit une base, une station ou un relais à quais, son plan s'affiche vu de dessus, et il s'y déplace au clavier : les murs et les meubles arrêtent, les portes laissent passer. Ni personnages, ni actions, ni serveur.
+JF choisit une base, une station ou un relais à quais, son plan s'affiche vu de dessus, et il s'y déplace au clavier : les murs et les meubles arrêtent, les portes laissent passer. Ni personnages ni actions dans le port, et aucun échange avec le serveur.
+
+Depuis le jeu, à quai, la visite s'ouvre sur le port où se trouve le vaisseau.
 
 ## 2. Entrées
 
@@ -24,6 +26,7 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 - On part du centre du port. Déplacement : flèches ou ZQSD ; Maj pour aller quatre fois plus vite ; molette pour le zoom ; Échap pour revenir à la liste.
 - Station ou relais : l'anneau boucle, un bord ramène à l'autre ; dans la pièce de l'ascenseur ou dans le moyeu, Entrée ou Espace mène à l'autre bout. Seule la zone où l'on est, anneau ou moyeu, est dessinée.
 - Des bornes « vous êtes ici » sont placées au centre du port, au moyeu d'une station et aux carrefours des circulations (au moins trois raccords joints), à 30 m au moins les unes des autres. Près d'une borne, Entrée ou Espace ouvre le plan de tout le port : salles colorées par rôle, lieux d'autorité et services numérotés avec leur légende, quais, position du marcheur. On ne marche pas pendant la lecture ; Entrée ou Échap referme. Le marcheur passe à travers une borne.
+- Depuis le jeu : à quai, un marquage au sol du vestibule de la station propose E pour entrer dans le port. Le port du poste d'amarrage s'ouvre sans liste, le marcheur au premier quai du plan ; Échap ramène à bord. On revient aussi à bord si le vaisseau quitte le quai. Un poste sans plan affiche « Aucun plan de ce port ». Dans la visite, E vaut Entrée.
 - Vitesse de marche, rayon du marcheur et épaisseur des murs sont des réglages d'affichage, pas des valeurs du monde.
 
 ## 4. Critères d'acceptation
@@ -42,6 +45,9 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 | `VP-T10` | La visite prend les couleurs du plan et son enseigne nomme le port et qui le contrôle. | `client/tests/port_visit_test.gd` |
 | `VP-T11` | Chaque établissement a une borne à son centre, chaque station une au moyeu ; toutes sont libres et atteintes. | `client/tests/port_visit_test.gd` |
 | `VP-T12` | Près d'une borne, Entrée ouvre le plan avec la position du marcheur ; on ne marche pas tant qu'il est ouvert ; Échap le referme sans quitter le port. Loin d'une borne, pas de plan. | `client/tests/port_visit_test.gd` |
+| `VP-T13` | À quai, le vestibule de la station propose l'entrée dans le port ; la visite s'ouvre sur le port du poste, le marcheur à un quai ; Échap demande le retour à bord. | `client/tests/run_tests.gd`, `client/tests/port_visit_test.gd` |
+
+SIMPLIFICATION provisoire : le plan est assemblé sur le poste du joueur avec la racine 1, et non reçu du serveur ; on arrive au premier quai du plan, quel que soit le poste occupé. Les remplaceront : le plan envoyé par le serveur et le quai attribué à l'accostage.
 
 ## 5. Lancer
 
@@ -49,4 +55,10 @@ Une scène de module porte ses meubles : le même nœud que les intérieurs de v
 cargo run -q -p places -- layout 1 /tmp/ports.json
 godot --path client res://visit/port_visit.tscn -- /tmp/ports.json
 godot --headless --path client -s res://tests/port_visit_test.gd -- /tmp/ports.json
+```
+
+Pour l'entrée depuis le jeu, le plan doit être écrit dans le client (fichier ignoré par git) :
+
+```bash
+cargo run -q -p places -- layout 1 client/data/ports.json
 ```

@@ -2418,3 +2418,12 @@ msgstr "Quais"
 
 msgid "client.port_visit.close"
 msgstr "Entrée ou Échap : refermer"
+
+msgid "client.interaction.port_gate"
+msgstr "E : entrer dans le port"
+
+msgid "client.port_visit.back"
+msgstr "Échap : revenir à bord"
+
+msgid "client.port_visit.no_plan"
+msgstr "Aucun plan de ce port"

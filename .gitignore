@@ -30,3 +30,6 @@ data/astronomy/
 
 # Real surface maps of the bodies, downloaded under their own licences (never tracked)
 data/textures/
+
+# Port layouts written by `places layout`
+/client/data/ports.json

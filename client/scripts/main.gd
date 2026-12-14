@@ -12,6 +12,7 @@ const CounterDesk := preload("res://scripts/counter_desk.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
+const PortGate := preload("res://visit/port_gate.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
@@ -20,6 +21,7 @@ var texts := Texts.new()
 var feed := Feed.new()
 var follow_feed := FollowFeed.new()
 var aboard: AboardView
+var port_gate: PortGate
 var delivery_view: PanelHost
 ## The counter of the station: its clerk and its commercial terminal.
 var counter_desk: CounterDesk
@@ -423,8 +425,31 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 			_open_counter("dialogue")
 		"commercial_terminal":
 			_open_counter("terminal")
+		"port_visit":
+			_open_port()
 		_:
 			pass
+
+
+## Walks from the ship into the port it is docked at.
+func _open_port() -> void:
+	if port_gate != null or aboard == null or not aboard.station_accessible():
+		return
+	port_gate = PortGate.new()
+	port_gate.berth = aboard.dock_name
+	add_child(port_gate)
+	port_gate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	port_gate.closed.connect(_close_port)
+	aboard.hide()
+	aboard.frozen = true
+
+
+func _close_port() -> void:
+	if port_gate == null:
+		return
+	port_gate.queue_free()
+	port_gate = null
+	aboard.show()
 
 
 func _open_counter(start: String) -> void:
@@ -639,7 +664,10 @@ func _process(delta: float) -> void:
 	if datapad_view != null:
 		datapad_view.seconds = _datapad_clock
 		datapad_view.where = _datapad_where()
-	aboard.frozen = loading != null \
+	# Casting off calls the walker back aboard.
+	if port_gate != null and not aboard.station_accessible():
+		_close_port()
+	aboard.frozen = loading != null or port_gate != null \
 			or (pilot != null and pilot.visible) \
 			or (mfd_view != null and mfd_view.visible)
 
