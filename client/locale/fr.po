@@ -2436,3 +2436,62 @@ msgstr "R : ouvrir la rampe"
 
 msgid "client.cargo.ramp_close"
 msgstr "R : fermer la rampe"
+msgid "client.aboard.dead"
+msgstr "Vous êtes mort. Commandes désactivées."
+
+msgid "client.aboard.police_warning"
+msgstr "Police : posez votre arme (G). Sommation {number}/3."
+
+msgid "client.aboard.police_fired"
+msgstr "La police a ouvert le feu."
+
+msgid "client.aboard.police_report"
+msgstr "Rapport de police : {count} passant(s) retrouvé(s) mort(s)."
+
+msgid "client.port_info.title"
+msgstr "Informations du port — {port}"
+
+msgid "client.port_info.close"
+msgstr "Fermer"
+
+msgid "client.port_info.map"
+msgstr "Plan complet"
+
+msgid "client.port_info.traffic"
+msgstr "Départs et arrivées"
+
+msgid "client.port_info.services"
+msgstr "Services"
+
+msgid "client.port_info.traffic_header"
+msgstr "Quai · Immatriculation · Provenance · Destination · Arrivée prévue · Départ prévu"
+
+msgid "client.port_info.traffic_line"
+msgstr "Quai {dock} · {registration} · {origin} · {destination} · {arrival} · {departure}"
+
+msgid "client.port_info.no_ships"
+msgstr "Aucun vaisseau à quai."
+
+msgid "client.port_info.service_line"
+msgstr "{service} — {location} · Voir sur le plan"
+
+msgid "client.port_info.module_location"
+msgstr "{area}, secteur {number}"
+
+msgid "client.port_info.no_services"
+msgstr "Aucun service annoncé."
+
+msgid "client.port_info.unknown"
+msgstr "Non communiqué"
+
+msgid "client.port_info.sign_hall"
+msgstr "HALL CENTRAL"
+
+msgid "client.port.police_tag"
+msgstr "POLICE · {name}"
+
+msgid "client.port_info.sign_corridor"
+msgstr "COURSIVE"
+
+msgid "client.port_info.sign_dock"
+msgstr "{arrow} QUAI {dock}"

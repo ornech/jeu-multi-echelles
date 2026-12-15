@@ -7,6 +7,7 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 var plan: DeckPlan
 var settings: Dictionary
 var _all_open := []
+var _placements := {}
 
 
 func _init(deck: DeckPlan, places: Dictionary) -> void:
@@ -31,6 +32,19 @@ func all_of(room: String, activity: String) -> Array:
 	for genre: String in settings.by_activity.get(activity, []):
 		found.append_array(of_genre(room, genre))
 	return found
+
+
+## Candidate places depend on geometry and activity, not on the next server tick.
+func placements(room: String, activity: String) -> Array:
+	if not _placements.has(room):
+		_placements[room] = {}
+	if not _placements[room].has(activity):
+		var found := of(room, activity)
+		var centre := plan.centre_of(room)
+		for ring in range(1, 8):
+			found.append_array(floor_near(room, centre, float(settings.spacing) * ring))
+		_placements[room][activity] = found
+	return _placements[room][activity]
 
 
 ## The places along the furniture of `genre` in `room`: the centre of a piece one walks on,

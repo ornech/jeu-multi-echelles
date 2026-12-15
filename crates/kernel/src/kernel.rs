@@ -901,6 +901,21 @@ impl Kernel {
         self.entities().location_of(entity)
     }
 
+    /// Individual characters physically based at a place (not crew aboard a vessel).
+    pub fn characters_at(&self, place: EntityId) -> Vec<(EntityId, String)> {
+        self.entities()
+            .known()
+            .iter()
+            .filter(|(_, kind)| **kind == EntityKind::Character)
+            .filter(|(id, _)| self.location_of(**id) == Some(place))
+            .filter_map(|(id, _)| {
+                self.entities()
+                    .name_of(*id)
+                    .map(|name| (*id, name.to_owned()))
+            })
+            .collect()
+    }
+
     /// Current directed organization relations, read without writing a fact.
     pub fn relations(&self) -> &Relations {
         &self.log.state().relations
@@ -995,6 +1010,46 @@ impl Kernel {
             .delivery
             .local_contracts(station)
             .copied()
+            .collect()
+    }
+
+    pub fn trade_factions_at(
+        &self,
+        station: EntityId,
+        tick: u64,
+    ) -> Vec<crate::query::TradeFactionView> {
+        let state = self.log.state();
+        let mut by_issuer: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+        for contract in state.delivery.contracts() {
+            if contract.offer_station != station && contract.destination != station {
+                continue;
+            }
+            let active = match contract.status {
+                ContractStatus::Available => state
+                    .delivery
+                    .schedule_of(contract.contract)
+                    .is_none_or(|schedule| tick <= schedule.expires_at),
+                ContractStatus::Accepted => true,
+                _ => false,
+            };
+            if !active {
+                continue;
+            }
+            if let Some(issuer) = state.delivery.issuer_of(contract.contract) {
+                by_issuer.entry(issuer).or_default().push(contract.contract);
+            }
+        }
+        by_issuer
+            .into_iter()
+            .filter_map(|(issuer, contracts)| {
+                let (name, kind) = state.population.organization_appearance(issuer)?;
+                Some(crate::query::TradeFactionView {
+                    issuer,
+                    name: name.into(),
+                    kind: kind.into(),
+                    contracts,
+                })
+            })
             .collect()
     }
 
@@ -1115,6 +1170,10 @@ impl Kernel {
         (delivery.received(contract), delivery.due_of(contract))
     }
 
+    pub fn delivery_issuer(&self, contract: EntityId) -> Option<EntityId> {
+        self.log.state().delivery.issuer_of(contract)
+    }
+
     pub fn delivery_schedule(
         &self,
         contract: EntityId,
@@ -1188,6 +1247,43 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::StationCharacterHit { handle } => matches!(fact.payload(),
+                FactPayload::Declared(hit)
+                    if hit.fact.name == "character.projectile.hit"
+                        && hit.fields.get("attacker") == i64::try_from(intent.character.0).ok().as_ref()
+                        && hit.fields.get("target") == hit.fields.get("place")
+                            .and_then(|place| u64::try_from(*place).ok())
+                            .and_then(|place| self.station_character_target(EntityId(place), *handle))
+                            .and_then(|target| i64::try_from(target.0).ok()).as_ref()),
+            IntentBody::StationShotFired { module, x_mm, y_mm } => matches!(fact.payload(),
+                FactPayload::Declared(shot)
+                    if shot.fact.name == "station.shot.fired"
+                        && shot.fields.get("shooter") == i64::try_from(intent.character.0).ok().as_ref()
+                        && shot.fields.get("module") == Some(&i64::from(*module))
+                        && shot.fields.get("x_mm") == Some(x_mm)
+                        && shot.fields.get("y_mm") == Some(y_mm)),
+            IntentBody::StationPresence {
+                module,
+                x_mm,
+                y_mm,
+                armed,
+                present,
+            } => matches!(fact.payload(),
+                FactPayload::Declared(position)
+                    if position.fact.name == "station.presence.reported"
+                        && position.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                        && position.fields.get("module") == Some(&i64::from(*module))
+                        && position.fields.get("x_mm") == Some(x_mm)
+                        && position.fields.get("y_mm") == Some(y_mm)
+                        && position.fields.get("armed") == Some(&(if *armed {1} else {0}))
+                        && position.fields.get("present") == Some(&(if *present {1} else {0}))),
+            IntentBody::StationPasserHit { slot, x_mm, y_mm } => matches!(fact.payload(),
+                FactPayload::Declared(hit)
+                    if hit.fact.name == "station.passer.killed"
+                        && hit.fields.get("attacker") == i64::try_from(intent.character.0).ok().as_ref()
+                        && hit.fields.get("slot") == Some(&i64::from(*slot))
+                        && hit.fields.get("x_mm") == Some(x_mm)
+                        && hit.fields.get("y_mm") == Some(y_mm)),
             IntentBody::UniformTake { member } => match fact.payload() {
                 FactPayload::Declared(taken) if taken.fact.name == "character.uniform.taken" => {
                     taken.fields.get("taker")
@@ -1209,6 +1305,14 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::StationUniformTake { handle } => matches!(fact.payload(),
+                FactPayload::Declared(taken)
+                    if taken.fact.name == "character.uniform.taken"
+                        && taken.fields.get("taker") == i64::try_from(intent.character.0).ok().as_ref()
+                        && taken.fields.get("victim") == taken.fields.get("place")
+                            .and_then(|place| u64::try_from(*place).ok())
+                            .and_then(|place| self.station_character_target(EntityId(place), *handle))
+                            .and_then(|target| i64::try_from(target.0).ok()).as_ref()),
             IntentBody::OutfitWear { uniform } => matches!(fact.payload(),
                 FactPayload::Declared(changed)
                     if changed.fact.name == "character.outfit.changed"
@@ -1463,8 +1567,31 @@ impl Kernel {
             IntentBody::ProjectileHit { member } => {
                 return self.report_projectile_hit(tick, intent, *member);
             }
+            IntentBody::StationCharacterHit { handle } => {
+                return self.report_station_character_hit(tick, intent, *handle);
+            }
+            IntentBody::StationShotFired { module, x_mm, y_mm } => {
+                return self.report_station_shot(tick, intent, *module, *x_mm, *y_mm);
+            }
+            IntentBody::StationPresence {
+                module,
+                x_mm,
+                y_mm,
+                armed,
+                present,
+            } => {
+                return self.report_station_presence(
+                    tick, intent, *module, *x_mm, *y_mm, *armed, *present,
+                );
+            }
+            IntentBody::StationPasserHit { slot, x_mm, y_mm } => {
+                return self.report_station_passer_hit(tick, intent, *slot, *x_mm, *y_mm);
+            }
             IntentBody::UniformTake { member } => {
                 return self.take_uniform(tick, intent, *member);
+            }
+            IntentBody::StationUniformTake { handle } => {
+                return self.take_station_uniform(tick, intent, *handle);
             }
             IntentBody::OutfitWear { uniform } => {
                 return self.wear_outfit(tick, intent, *uniform);
@@ -1746,6 +1873,581 @@ impl Kernel {
             .map(|(id, _)| *id)
     }
 
+    fn station_character_target(&self, station: EntityId, handle: u64) -> Option<EntityId> {
+        let index = usize::try_from(handle.checked_sub(1)?).ok()?;
+        self.characters_at(station).get(index).map(|(id, _)| *id)
+    }
+
+    fn docked_station_of(&self, character: EntityId) -> Option<EntityId> {
+        let RoomOf::InRoom { vessel, .. } = self.room_of(character) else {
+            return None;
+        };
+        match self.vessel_state(vessel).ok()? {
+            VesselState::Moored { station } => Some(station),
+            _ => None,
+        }
+    }
+
+    fn port_module_size(&self, station: EntityId, module: u32) -> Option<(i64, i64)> {
+        let (_, text) = self.place_layout(station)?;
+        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let placed = layout["modules"]
+            .as_array()?
+            .iter()
+            .find(|placed| placed["id"].as_u64() == Some(u64::from(module)))?;
+        let rect = placed["rect"].as_array()?;
+        Some((rect.get(2)?.as_i64()?, rect.get(3)?.as_i64()?))
+    }
+
+    fn port_hall_passers(&self, station: EntityId) -> Option<u32> {
+        let (_, text) = self.place_layout(station)?;
+        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        u32::try_from(layout["hall_passers"].as_u64()?).ok()
+    }
+
+    pub fn port_hall_passer_count(&self, station: EntityId) -> u32 {
+        self.port_hall_passers(station).unwrap_or(0)
+    }
+
+    /// Public reception beside the docks: the hub in orbit, the central hall on the ground.
+    pub fn port_public_hall(&self, station: EntityId) -> u32 {
+        let Some((_, text)) = self.place_layout(station) else {
+            return 0;
+        };
+        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+            return 0;
+        };
+        if layout["on_ground"].as_bool() == Some(true) {
+            return 0;
+        }
+        layout["modules"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|module| module["function"] == "moyeu")
+            .and_then(|module| module["id"].as_u64())
+            .and_then(|id| u32::try_from(id).ok())
+            .unwrap_or(0)
+    }
+
+    pub fn port_passer_slots(&self, station: EntityId) -> Vec<(u32, u32)> {
+        let public_hall = self.port_public_hall(station);
+        let Some((_, text)) = self.place_layout(station) else {
+            return Vec::new();
+        };
+        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+            return Vec::new();
+        };
+        layout["passer_slots"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                Some((
+                    u32::try_from(entry["slot"].as_u64()?).ok()?,
+                    match u32::try_from(entry["module"].as_u64()?).ok()? {
+                        0 => public_hall,
+                        module => module,
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    pub fn port_victims(&self, station: EntityId) -> Vec<crate::port_incident::PortVictim> {
+        self.log
+            .state()
+            .port_incidents
+            .victims_at(station)
+            .collect()
+    }
+
+    pub fn port_latest_shot(&self, station: EntityId) -> Option<crate::port_incident::PortShot> {
+        self.log.state().port_incidents.shot_at(station)
+    }
+
+    pub fn port_police(&self, station: EntityId) -> Option<crate::port_incident::PortPolice> {
+        self.port_police_policy(station)?;
+        self.log.state().port_incidents.police_at(station)
+    }
+
+    fn port_police_policy(&self, station: EntityId) -> Option<(u64, u64, u32)> {
+        let (_, text) = self.place_layout(station)?;
+        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let modules = layout["modules"].as_array()?;
+        if !modules.iter().any(|module| {
+            module["function"] == "poste de police" || module["function"] == "commissariat"
+        }) || self.characters_at(station).is_empty()
+        {
+            return None;
+        }
+        Some((
+            layout["police_arrival_real_ms"].as_u64()?,
+            layout["police_warning_interval_real_ms"].as_u64()?,
+            u32::try_from(layout["police_warning_count"].as_u64()?).ok()?,
+        ))
+    }
+
+    fn append_police_event(
+        &mut self,
+        tick: u64,
+        name: &str,
+        fields: &[(&str, i64)],
+    ) -> Result<(), FactLogError> {
+        let at = tick.max(self.log.last_tick().unwrap_or(tick));
+        self.log.append_caused_by(
+            at,
+            None,
+            None,
+            FactPayload::Declared(crate::rule::DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: name.into(),
+                    version: 1,
+                },
+                fields: fields
+                    .iter()
+                    .map(|(key, value)| ((*key).into(), *value))
+                    .collect(),
+            }),
+        )?;
+        Ok(())
+    }
+
+    /// Resolves port police perception at real-time deadlines supplied by the server clock.
+    /// The kernel never reads that clock; every outcome is an ordered, replayable fact.
+    pub fn advance_port_police(
+        &mut self,
+        tick: u64,
+        k: u64,
+        region_tick_ms: u64,
+    ) -> Result<(), FactLogError> {
+        let incidents: Vec<_> = self.log.state().port_incidents.police_incidents().collect();
+        for incident in incidents {
+            let Some((arrival_ms, interval_ms, warning_count)) =
+                self.port_police_policy(incident.station)
+            else {
+                continue;
+            };
+            let ticks = |real_ms: u64| {
+                real_ms
+                    .saturating_mul(k)
+                    .div_ceil(region_tick_ms.max(1))
+                    .max(1)
+            };
+            let arrival = incident.alert_tick.saturating_add(ticks(arrival_ms));
+            let interval = ticks(interval_ms);
+            let station_id = i64::try_from(incident.station.0).unwrap_or(i64::MAX);
+            loop {
+                let current = self
+                    .log
+                    .state()
+                    .port_incidents
+                    .police_at(incident.station)
+                    .unwrap_or(incident);
+                let due = incident
+                    .alert_tick
+                    .saturating_add(u64::from(current.warnings).saturating_mul(interval));
+                if current.observed.is_none()
+                    && tick >= arrival
+                    && (arrival <= due || current.closed || current.fired)
+                {
+                    let victims = self
+                        .log
+                        .state()
+                        .port_incidents
+                        .victims_at(incident.station)
+                        .filter(|victim| {
+                            victim.module == incident.module && victim.dead_at <= arrival
+                        })
+                        .count();
+                    self.append_police_event(
+                        arrival,
+                        "station.police.reported",
+                        &[
+                            ("station", station_id),
+                            ("module", i64::from(incident.module)),
+                            ("victims", i64::try_from(victims).unwrap_or(i64::MAX)),
+                        ],
+                    )?;
+                    continue;
+                }
+                if current.closed || current.fired {
+                    break;
+                }
+                if tick < due {
+                    break;
+                }
+                let target = current.target.or_else(|| {
+                    self.log
+                        .state()
+                        .port_incidents
+                        .presences_at(incident.station)
+                        .filter(|presence| {
+                            presence.module == incident.module && presence.present && presence.armed
+                        })
+                        .map(|presence| presence.character)
+                        .min()
+                });
+                let visible = target
+                    .and_then(|character| self.log.state().port_incidents.presence(character))
+                    .is_some_and(|presence| {
+                        presence.station == incident.station
+                            && presence.module == incident.module
+                            && presence.present
+                            && presence.armed
+                    });
+                if !visible {
+                    self.append_police_event(
+                        due,
+                        "station.police.cleared",
+                        &[("station", station_id)],
+                    )?;
+                    break;
+                }
+                let character = target.expect("visible presence has a target");
+                if current.warnings < warning_count {
+                    self.append_police_event(
+                        due,
+                        "station.police.warned",
+                        &[
+                            ("station", station_id),
+                            ("target", i64::try_from(character.0).unwrap_or(i64::MAX)),
+                            ("number", i64::from(current.warnings + 1)),
+                        ],
+                    )?;
+                    continue;
+                }
+                let Some(officer) = self
+                    .characters_at(incident.station)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .find(|id| self.crew_hp(*id) != Some(0))
+                else {
+                    break;
+                };
+                let RoomOf::InRoom { vessel, .. } = self.room_of(character) else {
+                    break;
+                };
+                if self.docked_station_of(character) != Some(incident.station)
+                    || self.crew_hp(character) == Some(0)
+                {
+                    break;
+                }
+                self.append_police_event(
+                    due,
+                    "station.police.fired",
+                    &[
+                        ("station", station_id),
+                        ("target", i64::try_from(character.0).unwrap_or(i64::MAX)),
+                    ],
+                )?;
+                self.append_police_event(
+                    due,
+                    "character.projectile.hit",
+                    &[
+                        ("attacker", i64::try_from(officer.0).unwrap_or(i64::MAX)),
+                        ("target", i64::try_from(character.0).unwrap_or(i64::MAX)),
+                        ("vessel", i64::try_from(vessel.0).unwrap_or(i64::MAX)),
+                        ("place", station_id),
+                    ],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn port_modules_reachable(&self, station: EntityId, first: u32, second: u32) -> bool {
+        let Some((_, text)) = self.place_layout(station) else {
+            return false;
+        };
+        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+            return false;
+        };
+        let Some(modules) = layout["modules"].as_array() else {
+            return false;
+        };
+        let mut pending = vec![first];
+        let mut seen = Vec::new();
+        while let Some(current) = pending.pop() {
+            if seen.contains(&current) {
+                continue;
+            }
+            seen.push(current);
+            if current == second {
+                return true;
+            }
+            if let Some(module) = modules
+                .iter()
+                .find(|module| module["id"].as_u64() == Some(u64::from(current)))
+            {
+                for joint in module["joints"].as_array().into_iter().flatten() {
+                    if let Some(peer) = joint["peer"].as_u64().and_then(|id| u32::try_from(id).ok())
+                    {
+                        pending.push(peer);
+                    }
+                }
+            }
+            for key in ["lift", "ring"] {
+                if let Some(pair) = layout[key].as_array().filter(|pair| pair.len() == 2) {
+                    let a = pair[0].as_u64();
+                    let b = pair[1].as_u64();
+                    let peer = if a == Some(u64::from(current)) {
+                        b
+                    } else if b == Some(u64::from(current)) {
+                        a
+                    } else {
+                        None
+                    };
+                    if let Some(peer) = peer.and_then(|id| u32::try_from(id).ok()) {
+                        pending.push(peer);
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    fn port_modules_connected(&self, station: EntityId, first: u32, second: u32) -> bool {
+        let Some((_, text)) = self.place_layout(station) else {
+            return false;
+        };
+        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+            return false;
+        };
+        layout["modules"].as_array().is_some_and(|modules| {
+            modules.iter().any(|placed| {
+                placed["id"].as_u64() == Some(u64::from(first))
+                    && placed["joints"].as_array().is_some_and(|joints| {
+                        joints
+                            .iter()
+                            .any(|joint| joint["peer"].as_u64() == Some(u64::from(second)))
+                    })
+            })
+        })
+    }
+
+    fn report_station_presence(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+        armed: bool,
+        present: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.not_at_station"))?;
+        let (width, height) = self
+            .port_module_size(station, module)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
+        if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
+            return Err(IntentRejection::Projectile("projectile.invalid_position"));
+        }
+        if let Some(previous) = self.log.state().port_incidents.presence(intent.character)
+            && previous.station == station
+            && previous.module != module
+            && previous.present
+            && present
+            && !self.port_modules_connected(station, previous.module, module)
+        {
+            return Err(IntentRejection::Projectile("projectile.invalid_route"));
+        }
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "station.presence.reported".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("character".into(), id(intent.character)),
+                        ("station".into(), id(station)),
+                        ("module".into(), i64::from(module)),
+                        ("x_mm".into(), x_mm),
+                        ("y_mm".into(), y_mm),
+                        ("armed".into(), i64::from(armed)),
+                        ("present".into(), i64::from(present)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn report_station_shot(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.not_at_station"))?;
+        let (width, height) = self
+            .port_module_size(station, module)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
+        if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
+            return Err(IntentRejection::Projectile("projectile.invalid_position"));
+        }
+        let presence = self
+            .log
+            .state()
+            .port_incidents
+            .presence(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.position_unknown"))?;
+        if presence.station != station
+            || presence.module != module
+            || !presence.armed
+            || !presence.present
+            || tick.saturating_sub(presence.tick) > 1
+            || (presence.x_mm - x_mm).abs() > 2000
+            || (presence.y_mm - y_mm).abs() > 2000
+        {
+            return Err(IntentRejection::Projectile("projectile.invalid_origin"));
+        }
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "station.shot.fired".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("shooter".into(), id(intent.character)),
+                        ("station".into(), id(station)),
+                        ("module".into(), i64::from(module)),
+                        ("x_mm".into(), x_mm),
+                        ("y_mm".into(), y_mm),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn report_station_passer_hit(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        slot: u32,
+        x_mm: i64,
+        y_mm: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.not_at_station"))?;
+        let home_module = self
+            .port_passer_slots(station)
+            .into_iter()
+            .find(|(number, _)| *number == slot)
+            .map(|(_, module)| module)
+            .ok_or(IntentRejection::Projectile("projectile.invalid_target"))?;
+        let shot = self
+            .log
+            .state()
+            .port_incidents
+            .shot_at(station)
+            .ok_or(IntentRejection::Projectile("projectile.no_shot"))?;
+        let module = shot.module;
+        if !self.port_modules_reachable(station, home_module, module) {
+            return Err(IntentRejection::Projectile("projectile.invalid_target"));
+        }
+        let (width, height) = self
+            .port_module_size(station, module)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
+        if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
+            return Err(IntentRejection::Projectile("projectile.invalid_target"));
+        }
+        if self
+            .log
+            .state()
+            .port_incidents
+            .victim(station, slot)
+            .is_some()
+        {
+            return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        if shot.shooter != intent.character || tick.saturating_sub(shot.tick) > 1 {
+            return Err(IntentRejection::Projectile("projectile.no_shot"));
+        }
+        let dx = i128::from(shot.x_mm) - i128::from(x_mm);
+        let dy = i128::from(shot.y_mm) - i128::from(y_mm);
+        if dx * dx + dy * dy > 8_000_i128.pow(2) {
+            return Err(IntentRejection::Projectile("projectile.out_of_range"));
+        }
+        let cohort = self
+            .log
+            .state()
+            .population
+            .cohorts()
+            .find(|(_, cohort)| cohort.station == station && cohort.headcount > 0)
+            .map(|(id, _)| id)
+            .ok_or(IntentRejection::Projectile("projectile.no_population"))?;
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        let killed = self
+            .log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "station.passer.killed".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("attacker".into(), id(intent.character)),
+                        ("station".into(), id(station)),
+                        ("slot".into(), i64::from(slot)),
+                        ("module".into(), i64::from(module)),
+                        ("x_mm".into(), x_mm),
+                        ("y_mm".into(), y_mm),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)?;
+        let key = (killed.tick(), killed.sequence());
+        let cause = killed.id().to_owned();
+        self.log
+            .append_caused_by(
+                tick,
+                None,
+                Some(cause),
+                FactPayload::CohortMembersLeft {
+                    cohort,
+                    count: 1,
+                    ledger_reason: "population.death".into(),
+                },
+            )
+            .map_err(IntentRejection::Log)?;
+        Ok(self.log.indexed(key))
+    }
+
     fn report_projectile_hit(
         &mut self,
         tick: u64,
@@ -1795,6 +2497,51 @@ impl Kernel {
                 Some(intent.character),
                 intent.intent_id.clone(),
                 payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn report_station_character_hit(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        handle: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
+            return Err(IntentRejection::Projectile("projectile.not_aboard"));
+        };
+        let Ok(VesselState::Moored { station }) = self.vessel_state(vessel) else {
+            return Err(IntentRejection::Projectile("projectile.not_at_station"));
+        };
+        let target = self
+            .station_character_target(station, handle)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
+        if self.crew_hp(target) == Some(0) {
+            return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "character.projectile.hit".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("attacker".into(), id(intent.character)),
+                        ("target".into(), id(target)),
+                        ("vessel".into(), id(vessel)),
+                        ("place".into(), id(station)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
             )
             .map_err(IntentRejection::Log)
     }
@@ -1855,6 +2602,61 @@ impl Kernel {
                 Some(intent.character),
                 intent.intent_id.clone(),
                 payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn take_station_uniform(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        handle: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
+            return Err(IntentRejection::Projectile("uniform.not_aboard"));
+        };
+        let Ok(VesselState::Moored { station }) = self.vessel_state(vessel) else {
+            return Err(IntentRejection::Projectile("uniform.not_at_station"));
+        };
+        let victim = self
+            .station_character_target(station, handle)
+            .ok_or(IntentRejection::Projectile("uniform.unknown_target"))?;
+        let death = self
+            .crew_dead_at(victim)
+            .ok_or(IntentRejection::Projectile("uniform.target_alive"))?;
+        if tick.saturating_sub(death) >= 120_000u64.div_ceil(TickDuration::REGION_DEFAULT_MS) {
+            return Err(IntentRejection::Projectile("uniform.corpse_expired"));
+        }
+        if self.log.state().uniforms.taken(victim) {
+            return Err(IntentRejection::Projectile("uniform.already_taken"));
+        }
+        let (uniform, _) = self
+            .initial_affiliation_of(victim)
+            .ok_or(IntentRejection::Projectile("uniform.unavailable"))?;
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "character.uniform.taken".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("taker".into(), id(intent.character)),
+                        ("victim".into(), id(victim)),
+                        ("uniform".into(), id(uniform)),
+                        ("vessel".into(), id(vessel)),
+                        ("place".into(), id(station)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
             )
             .map_err(IntentRejection::Log)
     }
@@ -4340,6 +5142,42 @@ impl Kernel {
     /// (specs/noyau/attente-et-docks.md).
     pub fn dock_of(&self, vessel: EntityId) -> Option<u32> {
         self.entities().dock_of(vessel)
+    }
+
+    /// Vessels actually occupying numbered docks of `station`, ordered by dock number.
+    pub fn docked_vessels_at(&self, station: EntityId) -> Vec<crate::query::DockedVesselView> {
+        let state = self.log.state();
+        let mut vessels: Vec<_> = self
+            .entities()
+            .known()
+            .iter()
+            .filter(|(_, kind)| **kind == EntityKind::Vessel)
+            .filter_map(|(vessel, _)| {
+                if self.entities().moored_at(*vessel) != Some(station) {
+                    return None;
+                }
+                let dock = self.entities().dock_of(*vessel)?;
+                let name = self.entities().name_of(*vessel)?.to_owned();
+                let class = state
+                    .cargo
+                    .class_of(*vessel)
+                    .and_then(|id| state.catalog.vessel_class(id))?;
+                Some(crate::query::DockedVesselView {
+                    vessel: *vessel,
+                    dock,
+                    name,
+                    registration: state
+                        .radar
+                        .registration_of(*vessel)
+                        .unwrap_or_default()
+                        .into(),
+                    vessel_class: class.designation.clone(),
+                    hull: class.plan.hull,
+                })
+            })
+            .collect();
+        vessels.sort_by_key(|vessel| (vessel.dock, vessel.vessel));
+        vessels
     }
 
     /// The first effective layout of a place, including the version that made it. Later

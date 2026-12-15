@@ -6,6 +6,7 @@ use std::num::NonZeroU32;
 use std::path::Path;
 
 use kernel::{FactPayload, Kernel, KernelSnapshot};
+use serde_json::{Value, json};
 
 use crate::{
     Layout, LoadError, Sources, build_zero_state, read_sources,
@@ -68,7 +69,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         .cloned()
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::NotAnArray)))?;
     rows.insert("contrat_de_livraison", contracts);
-    let sources = read_sources(&Layout::under(data))
+    let mut sources = read_sources(&Layout::under(data))
         .map_err(StartingError::World)?
         .with_world_rows(rows)
         .with_crew_max_hp(crew_max_hp);
@@ -81,8 +82,17 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
             .layout(place)
             .map_err(StartingError::Layout)?
             .ok_or_else(|| StartingError::Layout("places.initial_layout_missing".into()))?;
+        let layout: Value = serde_json::from_str(&json)
+            .map_err(|_| StartingError::Layout("places.invalid_layout".into()))?;
+        if layout["hall_services"]
+            .as_array()
+            .is_some_and(|services| services.iter().any(|service| service == "police"))
+        {
+            add_police_officers(&mut sources, place.0)?;
+        }
         placed.push((place, places::GENERATOR_VERSION.to_owned(), json));
     }
+    crate::validate(&sources).map_err(StartingError::World)?;
     let (definitions, objects) = build_zero_state(&sources).map_err(StartingError::World)?;
     let mut kernel = Kernel::from_genesis(REGION, definitions)
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::Genesis(error))))?;
@@ -100,4 +110,65 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         layouts,
         accounts,
     })
+}
+
+/// A port officer is a world character, not a local decoration. Both are drawn from the
+/// establishment's population and receive stable identifiers in place order.
+fn add_police_officers(sources: &mut Sources, place: u64) -> Result<(), StartingError> {
+    let invalid = || StartingError::Layout("places.police_population_invalid".into());
+    let places = &sources.world.get("lieu").ok_or_else(invalid)?.rows;
+    let row = places
+        .iter()
+        .find(|row| row["id"].as_u64() == Some(place))
+        .ok_or_else(invalid)?;
+    let name = row["nom"].as_str().ok_or_else(invalid)?.to_owned();
+    let authority = row["organisation_au_pouvoir"]
+        .as_str()
+        .ok_or_else(invalid)?;
+    let organization = sources
+        .world
+        .get("organisation")
+        .ok_or_else(invalid)?
+        .rows
+        .iter()
+        .find(|row| row["nom"].as_str() == Some(authority))
+        .and_then(|row| row["id"].as_u64())
+        .ok_or_else(invalid)?;
+    let population = sources
+        .world
+        .get_mut("cohorte")
+        .ok_or_else(invalid)?
+        .rows
+        .iter_mut()
+        .find(|row| row["habiter"].as_u64() == Some(place))
+        .ok_or_else(invalid)?;
+    let count = population["effectif"]
+        .as_u64()
+        .filter(|count| *count >= 2)
+        .ok_or_else(invalid)?;
+    population["effectif"] = json!(count - 2);
+    let mut next = sources
+        .world
+        .values()
+        .flat_map(|table| table.rows.iter())
+        .filter_map(|row| row["id"].as_u64())
+        .max()
+        .ok_or_else(invalid)?;
+    for ordinal in 1..=2 {
+        next = next.checked_add(1).ok_or_else(invalid)?;
+        sources
+            .world
+            .get_mut("personnage")
+            .ok_or_else(invalid)?
+            .rows
+            .push(json!({
+                "id": next,
+                "nom": format!("Agent de police {ordinal} — {name}"),
+                "statut": "DÉCISION DE CONCEPTION",
+                "metier": "agent_securite",
+                "se_trouver_personnage": place,
+                "preter_allegeance_personnage": organization,
+            }));
+    }
+    Ok(())
 }

@@ -29,6 +29,7 @@ use crate::kernel_snapshot::{
 };
 use crate::market::{ComponentFact, Market};
 use crate::population::{Population, PopulationError, Surroundings};
+use crate::port_incident::PortIncidents;
 use crate::presence::Presence;
 use crate::radar::Radar;
 use crate::relation::Relations;
@@ -117,6 +118,8 @@ pub(crate) struct LiveState {
     pub(crate) credit: Credit,
     #[serde(skip_serializing_if = "CrewHealth::is_unused")]
     pub(crate) crew_health: CrewHealth,
+    #[serde(skip_serializing_if = "PortIncidents::is_unused")]
+    pub(crate) port_incidents: PortIncidents,
     #[serde(skip_serializing_if = "Uniforms::is_unused")]
     pub(crate) uniforms: Uniforms,
     #[serde(skip_serializing_if = "Flight::is_unused")]
@@ -207,6 +210,7 @@ impl LiveState {
         );
         self.credit.follow(fact);
         self.crew_health.follow(fact, hit_room);
+        self.port_incidents.follow(fact);
         self.uniforms.follow(fact);
         let around = flight::Around {
             entities: &self.entities,

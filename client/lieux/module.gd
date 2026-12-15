@@ -20,7 +20,8 @@ func geometry() -> Dictionary:
 				if prop.has_method("entry"):
 					props.append(prop.entry())
 			pieces.append({"id": str(child.name), "kind": str(child.genre),
-				"rect": child.metres(), "props": props})
+				"rect": child.metres(), "props": props,
+				"furnished": bool(child.layout().get("furnished", false))})
 		elif child.get("between") is PackedStringArray:
 			var between: PackedStringArray = child.between
 			if between.size() == 2:

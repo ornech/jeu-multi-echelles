@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.character.hit.report.v1.schema.json",
+  "title": "station.character.hit.report v1",
+  "description": "Provisional projectile hit report on an individual at the shooter's docked station. The server verifies the station and target identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["handle"],
+  "properties": {
+    "handle": {"type": "integer", "minimum": 1}
+  }
+}

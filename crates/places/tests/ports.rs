@@ -2,8 +2,8 @@
 //! here: they are read from the recipe and the sheets of the repository.
 
 use places::{
-    Module, Port, Recipe, Styles, assemble, layout, layout_for, page, stale_sheets, write_page,
-    write_sheets,
+    Module, Port, Recipe, Styles, assemble, layout, layout_for, layout_for_capacities, page,
+    stale_sheets, write_page, write_sheets,
 };
 use serde_json::{Value, json};
 use starting_world::Sources;
@@ -43,6 +43,42 @@ fn style_file() -> Value {
 
 fn styles() -> Styles {
     Styles::parse(&style_file().to_string()).unwrap()
+}
+
+#[test]
+fn small_and_large_berths_keep_their_numbers_in_separate_physical_groups() {
+    let modules = modules();
+    let recipe = recipe(&recipe_file(), &modules);
+    let capacities = [[120, 36], [18, 9], [60, 18], [18, 9], [120, 36], [60, 18]];
+    let layout = layout_for_capacities(
+        &[base("zoning", 6, 2400)],
+        "zoning",
+        &recipe,
+        &styles(),
+        &modules,
+        42,
+        &capacities,
+    )
+    .unwrap();
+    let physical: Vec<usize> = layout["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|module| {
+            module["dock_number"]
+                .as_u64()
+                .map(|number| number as usize - 1)
+        })
+        .collect();
+    assert_eq!(physical.len(), capacities.len());
+    assert!(
+        physical
+            .windows(2)
+            .all(|pair| capacities[pair[0]] <= capacities[pair[1]])
+    );
+    let mut numbered = physical;
+    numbered.sort_unstable();
+    assert_eq!(numbered, (0..capacities.len()).collect::<Vec<_>>());
 }
 
 fn recipe(file: &Value, modules: &[Module]) -> Recipe {
@@ -365,7 +401,7 @@ fn an_impossible_recipe_is_refused_with_the_base() {
     );
 }
 
-/// LX-T09: police by kind under a state only, one counter where an organisation is in control.
+/// LX-T09: police offices stay peripheral; public counters move inside the hall.
 #[test]
 fn police_and_counter_follow_the_control_of_the_base() {
     let (modules, file) = (modules(), recipe_file());
@@ -379,7 +415,15 @@ fn police_and_counter_follow_the_control_of_the_base() {
         for function in entries(police) {
             assert_eq!(count(&port, function), 1, "{kind}");
         }
-        assert_eq!(count(&port, &file["guichet"]), 1);
+        assert_eq!(count(&port, &file["guichet"]), 0);
+        assert_eq!(count(&port, &file["accueil_hall"][0]), 0);
+        let held_layout =
+            layout_for(&[held.clone()], "held", &recipe, &styles(), &modules, 2).unwrap();
+        assert_eq!(
+            held_layout["hall_services"],
+            json!(["capitainerie", "guichet", "police"])
+        );
+        assert_eq!(held_layout["hall_passers"], file["passants_hall"]);
 
         let mut council = held.clone();
         council.under_state = false;
@@ -387,12 +431,20 @@ fn police_and_counter_follow_the_control_of_the_base() {
         for function in entries(police) {
             assert_eq!(count(&port, function), 0, "{kind}");
         }
-        assert_eq!(count(&port, &file["guichet"]), 1);
+        assert_eq!(count(&port, &file["guichet"]), 0);
+        let council_layout =
+            layout_for(&[council.clone()], "held", &recipe, &styles(), &modules, 2).unwrap();
+        assert_eq!(
+            council_layout["hall_services"],
+            json!(["capitainerie", "guichet"])
+        );
 
         let mut free = council.clone();
         free.authority = None;
         let port = assemble(&free, &recipe, &modules, 2).unwrap();
         assert_eq!(count(&port, &file["guichet"]), 0);
+        let free_layout = layout_for(&[free], "held", &recipe, &styles(), &modules, 2).unwrap();
+        assert_eq!(free_layout["hall_services"], json!(["capitainerie"]));
     }
 }
 
@@ -541,8 +593,38 @@ fn layout_names_the_scene_and_turns_of_each_module() {
         serde_json::from_str(&layout(&bases, &recipe, &styles(), &modules, 1).unwrap()).unwrap();
     let ports = data["bases"].as_array().unwrap();
     assert_eq!(ports.len(), bases.len());
+    assert_eq!(
+        ports
+            .iter()
+            .map(|port| port["passer_slots"].as_array().unwrap().len())
+            .sum::<usize>(),
+        629
+    );
     let file = recipe_file();
     for (port, base) in ports.iter().zip(&bases) {
+        let expected = if base.kind == "equipe_miniere" {
+            0
+        } else {
+            6 + base.docks.unwrap_or(0) as usize
+        };
+        assert_eq!(
+            port["passer_slots"].as_array().unwrap().len(),
+            expected,
+            "{}",
+            base.id
+        );
+        let kiosks = port["information_terminals"].as_array().unwrap();
+        let expected_kiosks = if base.kind == "equipe_miniere" {
+            0
+        } else {
+            base.docks.unwrap_or(0).div_euclid(5) as usize
+                + usize::from(base.docks.unwrap_or(0) % 5 != 0)
+        };
+        assert_eq!(kiosks.len(), expected_kiosks, "{}", base.id);
+        for id in kiosks {
+            let module = &port["modules"][id.as_u64().unwrap() as usize];
+            assert_eq!(module["function"], "galerie");
+        }
         let terminal = if base.on_ground {
             &file["poste"][file["poste"].as_array().unwrap().len() - 1]
         } else {
@@ -706,6 +788,7 @@ fn every_mine_has_one_dock_and_the_rooms_of_its_own_recipe() {
     let text = layout(&mines, &recipe, &styles(), &modules, 1).unwrap();
     let data: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(data["bases"].as_array().unwrap().len(), mines.len());
+    assert_eq!(data["bases"][0]["hall_passers"], 0);
     let first = &mines[0];
     assert_eq!(
         layout_for(&mines, &first.id, &recipe, &styles(), &modules, 1).unwrap(),

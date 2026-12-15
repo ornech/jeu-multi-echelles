@@ -37,6 +37,8 @@ impl Skeleton {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placed {
     pub function: String,
+    /// Original numbered dock when this is the terminal module of a berth.
+    pub dock_number: Option<u32>,
     /// The module drawn, and its clockwise quarter turns.
     pub module: String,
     pub turns: u64,
@@ -196,6 +198,7 @@ impl Builder<'_> {
         let centre = centres.get(chosen)?.turned(turns);
         self.plan.push(Placed {
             function: centre.function.clone(),
+            dock_number: None,
             module: centre.name.clone(),
             turns,
             rect: Rect {
@@ -272,7 +275,9 @@ impl Builder<'_> {
             .unwrap_or(18);
         let longest = docks as usize * (largest as usize / 4 + 4) + 4;
         let count = arms.len();
-        for dock in 0..docks as usize {
+        let mut order: Vec<usize> = (0..docks as usize).collect();
+        order.sort_by_key(|dock| (capacities.get(*dock).copied().unwrap_or([0, 0]), *dock));
+        for (rank, dock) in order.into_iter().enumerate() {
             let clearance = capacities
                 .get(dock)
                 .map(|size| Clearance {
@@ -282,7 +287,7 @@ impl Builder<'_> {
                     far_end: true,
                 })
                 .unwrap_or(clearance);
-            let arm = &mut arms[dock % count];
+            let arm = &mut arms[rank % count];
             loop {
                 let open: Vec<Free> = arm
                     .sides
@@ -294,11 +299,16 @@ impl Builder<'_> {
                             || self.joint(*at).0.side == arm.heading.turned(quarter)
                     })
                     .collect();
-                let placed = self
-                    .draws
-                    .shuffled(open)
-                    .into_iter()
-                    .any(|at| self.berth(at, berth, clearance).is_some());
+                let placed = self.draws.shuffled(open).into_iter().any(|at| {
+                    if self.berth(at, berth, clearance).is_none() {
+                        return false;
+                    }
+                    self.plan
+                        .last_mut()
+                        .expect("a berth has a terminal")
+                        .dock_number = Some((dock + 1) as u32);
+                    true
+                });
                 if placed {
                     break;
                 }
@@ -468,6 +478,7 @@ impl Builder<'_> {
             self.plan[at.0].joints[at.1].1 = Some(new);
             self.plan.push(Placed {
                 function: module.function,
+                dock_number: None,
                 module: module.name,
                 turns,
                 rect,
@@ -567,9 +578,6 @@ struct Wanted<'a> {
 fn wanted<'a>(base: &Settlement, recipe: &'a Recipe, mut draws: Draws, wings: u64) -> Wanted<'a> {
     let population = base.population.max(0) as u64;
     let mut public: Vec<&str> = recipe.per_port.iter().map(String::as_str).collect();
-    if base.authority.is_some() {
-        public.push(&recipe.counter);
-    }
     if base.under_state
         && let Some(police) = recipe.per_kind.get(&base.kind)
     {

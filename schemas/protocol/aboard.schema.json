@@ -88,6 +88,102 @@
         }
       }
     },
+    "station_npcs": {
+      "type": "array",
+      "description": "Individual station staff at this dock, identified by stable local ranks, without world entity identifiers.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["handle", "name", "room", "hp", "corpse_visible", "uniform_available", "affiliation", "affiliation_type"],
+        "properties": {
+          "handle": {"type": "integer", "minimum": 1},
+          "name": {"type": "string", "minLength": 1},
+          "room": {"type": "string", "minLength": 1},
+          "hp": {"type": "integer", "minimum": 0},
+          "corpse_visible": {"type": "boolean"},
+          "uniform_available": {"type": "boolean"},
+          "affiliation": {"type": "string"},
+          "affiliation_type": {"type": "string"}
+        }
+      }
+    },
+    "passers": {
+      "type": "array",
+      "description": "Anonymous passer slots of the current port hall; their deaths are shared without persistent character identifiers.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slot", "room", "alive", "corpse_visible"],
+        "properties": {
+          "slot": {"type": "integer", "minimum": 0},
+          "room": {"type": "string", "minLength": 1},
+          "alive": {"type": "boolean"},
+          "corpse_visible": {"type": "boolean"},
+          "x_mm": {"type": "integer", "minimum": 0},
+          "y_mm": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "port_shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tick", "room", "x_mm", "y_mm"],
+      "properties": {
+        "tick": {"type": "integer", "minimum": 0},
+        "room": {"type": "string", "minLength": 1},
+        "x_mm": {"type": "integer", "minimum": 0},
+        "y_mm": {"type": "integer", "minimum": 0}
+      }
+    },
+    "port_police": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["room", "warnings", "addressed_to_me", "fired", "closed"],
+      "properties": {
+        "room": {"type": "string", "minLength": 1},
+        "warnings": {"type": "integer", "minimum": 0},
+        "observed": {"type": ["integer", "null"], "minimum": 0},
+        "addressed_to_me": {"type": "boolean"},
+        "fired": {"type": "boolean"},
+        "closed": {"type": "boolean"}
+      }
+    },
+    "trade_counters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["issuer", "faction", "kind", "contracts"],
+        "properties": {
+          "issuer": {"type": "integer", "minimum": 1},
+          "faction": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "minLength": 1},
+          "contracts": {"type": "array", "items": {"type": "integer", "minimum": 1}}
+        }
+      }
+    },
+    "docked_vessels": {
+      "type": "array",
+      "description": "Vessels occupying numbered docks of the current establishment, including the player's vessel, updated with each aboard image.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dock", "name", "vessel_class", "hull"],
+        "properties": {
+          "dock": {"type": "integer", "minimum": 1},
+          "name": {"type": "string", "minLength": 1},
+          "registration": {"type": "string"},
+          "vessel_class": {"type": "string", "minLength": 1},
+          "hull": {
+            "type": "array", "minItems": 2, "maxItems": 2,
+            "prefixItems": [
+              {"type": "integer", "minimum": 1},
+              {"type": "integer", "minimum": 1}
+            ]
+          }
+        }
+      }
+    },
     "clerk": {
       "type": "object",
       "description": "The health of the seller assigned to this station counter; the counter and terminal remain available independently.",
@@ -222,6 +318,7 @@
       "type": "object",
       "description": "The room where the person stands.",
       "properties": {
+        "hp": {"type": "integer", "minimum": 0},
         "room": {
           "type": "string",
           "minLength": 1

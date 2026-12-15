@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.shot.fire.v1.schema.json",
+  "title": "station.shot.fire v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["module", "x_mm", "y_mm"],
+  "properties": {
+    "module": {"type": "integer", "minimum": 0},
+    "x_mm": {"type": "integer", "minimum": 0},
+    "y_mm": {"type": "integer", "minimum": 0}
+  }
+}

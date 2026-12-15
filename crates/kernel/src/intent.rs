@@ -38,15 +38,52 @@ pub enum IntentBody {
         claim: Claim,
     },
     /// `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.3).
-    RoomMove { room: String },
+    RoomMove {
+        room: String,
+    },
     /// A reported hit on the numbered member of the character's crew.
-    ProjectileHit { member: u64 },
+    ProjectileHit {
+        member: u64,
+    },
+    /// A reported hit on an individual at the shooter's docked station.
+    StationCharacterHit {
+        handle: u64,
+    },
+    /// A gunshot in a room of the docked port, with coordinates relative to its module.
+    StationShotFired {
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+    },
+    /// Provisional, plan-checked local position and visible weapon state in a docked port.
+    StationPresence {
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+        armed: bool,
+        present: bool,
+    },
+    /// A reported lethal hit on an anonymous passer slot in the docked port's hall.
+    StationPasserHit {
+        slot: u32,
+        x_mm: i64,
+        y_mm: i64,
+    },
     /// Takes the uniform from a dead numbered crew member.
-    UniformTake { member: u64 },
+    UniformTake {
+        member: u64,
+    },
+    StationUniformTake {
+        handle: u64,
+    },
     /// Wears an owned uniform by inventory number, or civilian clothing (zero).
-    OutfitWear { uniform: u64 },
+    OutfitWear {
+        uniform: u64,
+    },
     /// A reported hit on the clerk assigned to a station counter.
-    ClerkHit { counter: EntityId },
+    ClerkHit {
+        counter: EntityId,
+    },
     /// `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2): `member` is
     /// the crew number, rank from 1 in the crew by entity identifier; `by_intercom` lifts the
     /// condition of the same room (section 3.10).
@@ -85,7 +122,9 @@ pub enum IntentBody {
         quantity: Option<i64>,
     },
     /// `commerce.counter.entered` v1.
-    CounterEnter { counter: EntityId },
+    CounterEnter {
+        counter: EntityId,
+    },
     /// `commerce.counter.left` v1.
     CounterLeave,
     /// Opens the commercial terminal: one `market.price.observed` v1 per good of the station.
@@ -106,15 +145,26 @@ pub enum IntentBody {
         slot: i64,
     },
     /// `cargo.container.placed` v1.
-    HandlingPlace { task: i64, slot: i64 },
+    HandlingPlace {
+        task: i64,
+        slot: i64,
+    },
     /// `handling.task.completed` v1.
-    HandlingComplete { task: i64 },
+    HandlingComplete {
+        task: i64,
+    },
     /// `handling.task.cancelled` v1.
-    HandlingCancel { task: i64 },
+    HandlingCancel {
+        task: i64,
+    },
     /// `vessel.ramp.moved` v1: the ramp of the vessel of the character opens or closes.
-    RampCommand { open: bool },
+    RampCommand {
+        open: bool,
+    },
     /// `cargo.container.unlocked` v1.
-    ContainerUnlock { container: EntityId },
+    ContainerUnlock {
+        container: EntityId,
+    },
     /// A basket of offers validated as one batch, all or nothing.
     BasketSubmit {
         vessel: EntityId,
@@ -129,11 +179,17 @@ pub enum IntentBody {
         container: EntityId,
     },
     /// `delivery.inspection.requested` v1.
-    DeliveryInspectionRequest { contract: EntityId },
+    DeliveryInspectionRequest {
+        contract: EntityId,
+    },
     /// `delivery.cargo.seized` v1.
-    DeliveryCargoSeize { contract: EntityId },
+    DeliveryCargoSeize {
+        contract: EntityId,
+    },
     /// `delivery.contract.completed` v1, the quantity received being paid in proportion.
-    DeliveryContractClosePartial { contract: EntityId },
+    DeliveryContractClosePartial {
+        contract: EntityId,
+    },
     /// `system.control.set` v1.
     SystemControlSet {
         subject: String,
@@ -142,7 +198,10 @@ pub enum IntentBody {
         value: String,
     },
     /// `system.control.activate` v1.
-    SystemControlActivate { subject: String, operation: String },
+    SystemControlActivate {
+        subject: String,
+        operation: String,
+    },
 }
 
 /// What the commander orders a crew member (`specs/noyau/ordres-a-l-equipage.md`, 3.2).

@@ -11,9 +11,10 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts, Frame,
-    HandlingTask, Hello, PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel,
-    RadarBlip, RadarState, ServerMessage, Signed, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts,
+    DockedVessel, Frame, HandlingTask, Hello, PilotContainer, PilotFlight, PilotModule, PilotState,
+    PilotVessel, RadarBlip, RadarState, ServerMessage, Signed, StationPasser, StationPolice,
+    StationShot, StationTradeCounter, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -422,7 +423,14 @@ impl Server {
         reached: u64,
     ) -> Arc<Server> {
         Self::with_restored_world_and_layouts(
-            enrolments, clock, entropy, world, time, persistence, reached, None,
+            enrolments,
+            clock,
+            entropy,
+            world,
+            time,
+            persistence,
+            reached,
+            None,
         )
     }
 
@@ -517,6 +525,7 @@ impl Server {
         }
         let mut port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
         port.advance_to(target)?;
+        port.advance_port_police(target, world.time)?;
         world.persist(&**port, None)?;
         world.reached.store(target, Ordering::SeqCst);
         self.reached_tick(target);
@@ -1108,6 +1117,12 @@ impl Connection {
             plan: None,
             me: None,
             crew: Vec::new(),
+            station_npcs: Vec::new(),
+            passers: Vec::new(),
+            port_shot: None,
+            port_police: None,
+            trade_counters: Vec::new(),
+            docked_vessels: Vec::new(),
             clerk: None,
             cargo: Vec::new(),
             drop_zone: Vec::new(),
@@ -1119,6 +1134,7 @@ impl Connection {
         let Some(mut me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
         };
+        me.hp = port.crew_hp(character);
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
             me.affiliation = Some(name);
             me.affiliation_type = Some(kind);
@@ -1135,6 +1151,20 @@ impl Connection {
             .collect();
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
+        };
+        let docked_vessels = match port.vessel_state(character) {
+            Some(kernel::VesselState::Moored { station }) => port
+                .docked_vessels_at(station)
+                .into_iter()
+                .map(|vessel| DockedVessel {
+                    dock: vessel.dock,
+                    name: vessel.name,
+                    registration: vessel.registration,
+                    vessel_class: vessel.vessel_class,
+                    hull: vessel.hull,
+                })
+                .collect(),
+            _ => Vec::new(),
         };
         // The crew number: the rank by entity identifier, from 1
         // (specs/noyau/ordres-a-l-equipage.md, section 3.2).
@@ -1183,6 +1213,93 @@ impl Connection {
                         }),
                 })
             });
+        let station_npcs = match port.vessel_state(character) {
+            Some(kernel::VesselState::Moored { station }) => {
+                let layout = port
+                    .place_layout(station)
+                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+                let police_room = layout
+                    .as_ref()
+                    .and_then(|layout| layout["modules"].as_array())
+                    .and_then(|modules| {
+                        modules.iter().find(|module| {
+                            module["function"] == "poste de police"
+                                || module["function"] == "commissariat"
+                        })
+                    })
+                    .and_then(|module| module["id"].as_u64())
+                    .map(|id| format!("port_{id}_room"));
+                let mut officers = Vec::new();
+                if let Some(police_room) = police_room {
+                    for (index, (id, name)) in port.characters_at(station).into_iter().enumerate() {
+                        let incident_room = port
+                            .port_police(station)
+                            .filter(|incident| incident.observed.is_some())
+                            .map(|incident| incident.module);
+                        let room = if let Some(module) = incident_room {
+                            format!("port_{module}_room")
+                        } else if index == 0 {
+                            format!("port_{}_room", port.port_public_hall(station))
+                        } else {
+                            police_room.clone()
+                        };
+                        let hp = port.crew_hp(id).unwrap_or(3);
+                        let corpse_visible = port.crew_dead_at(id).is_some_and(|death| {
+                            tick < death.saturating_add(
+                                120_000u64.div_ceil(world.time.region_tick_ms.max(1)),
+                            )
+                        });
+                        let (affiliation, affiliation_type) =
+                            port.initial_affiliation_display_of(id).unwrap_or_default();
+                        officers.push(protocol::message::StationNpc {
+                            handle: (index + 1) as u64,
+                            name,
+                            room,
+                            hp,
+                            corpse_visible,
+                            uniform_available: corpse_visible && port.uniform_available(id),
+                            affiliation,
+                            affiliation_type,
+                        });
+                    }
+                }
+                officers
+            }
+            _ => Vec::new(),
+        };
+        let passers = match port.vessel_state(character) {
+            Some(kernel::VesselState::Moored { station }) => {
+                let victims = port.port_victims(station);
+                let corpse_real_ms = port
+                    .place_layout(station)
+                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                    .and_then(|layout| layout["passer_corpse_real_ms"].as_u64())
+                    .unwrap_or(0);
+                let corpse_ticks = corpse_real_ms
+                    .saturating_mul(world.time.k)
+                    .div_ceil(world.time.region_tick_ms.max(1));
+                port.port_passer_slots(station)
+                    .into_iter()
+                    .map(|(slot, module)| {
+                        let victim = victims.iter().find(|victim| victim.slot == slot);
+                        StationPasser {
+                            slot,
+                            room: format!(
+                                "port_{}_room",
+                                victim.map_or(module, |victim| victim.module)
+                            ),
+                            alive: victim.is_none(),
+                            corpse_visible: victim.is_some_and(|victim| {
+                                tick.saturating_sub(victim.dead_at) < corpse_ticks
+                            }),
+                            x_mm: victim.map(|victim| victim.x_mm),
+                            y_mm: victim.map(|victim| victim.y_mm),
+                        }
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
         Some(ServerMessage::Aboard {
             tick,
             state: AboardState::Aboard,
@@ -1197,6 +1314,46 @@ impl Connection {
             plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
             me: Some(me),
             crew,
+            station_npcs,
+            passers,
+            port_shot: match port.vessel_state(character) {
+                Some(kernel::VesselState::Moored { station }) => {
+                    port.port_latest_shot(station).map(|shot| StationShot {
+                        tick: shot.tick,
+                        room: format!("port_{}_room", shot.module),
+                        x_mm: shot.x_mm,
+                        y_mm: shot.y_mm,
+                    })
+                }
+                _ => None,
+            },
+            port_police: match port.vessel_state(character) {
+                Some(kernel::VesselState::Moored { station }) => {
+                    port.port_police(station).map(|incident| StationPolice {
+                        room: format!("port_{}_room", incident.module),
+                        warnings: incident.warnings,
+                        observed: incident.observed,
+                        addressed_to_me: incident.target == Some(character),
+                        fired: incident.fired,
+                        closed: incident.closed,
+                    })
+                }
+                _ => None,
+            },
+            trade_counters: match port.vessel_state(character) {
+                Some(kernel::VesselState::Moored { station }) => port
+                    .trade_factions_at(station, tick)
+                    .into_iter()
+                    .map(|faction| StationTradeCounter {
+                        issuer: faction.issuer.0,
+                        faction: faction.name,
+                        kind: faction.kind,
+                        contracts: faction.contracts.into_iter().map(|id| id.0).collect(),
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
+            docked_vessels,
             clerk,
             cargo: view
                 .containers
@@ -1454,6 +1611,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
         kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
             room: Some(room),
+            hp: None,
             affiliation: None,
             affiliation_type: None,
             outfit: None,

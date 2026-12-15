@@ -21,7 +21,7 @@ const OUTLINE := Color("0b0f13")
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
-		"cup", "delivery_counter", "banquette", "cushion", "dining_table"]
+		"cup", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
 
 var plan: DeckPlan
 var materials: Materials
@@ -581,6 +581,18 @@ func _paint_props(c: CanvasItem) -> void:
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		match prop.kind:
+			"shopfront":
+				c.draw_rect(r, Color("344652"))
+				c.draw_rect(r.grow(-15), Color("485761"), false, 3.0)
+				var fascia := Rect2(r.position + Vector2(18, 30), Vector2(r.size.x - 36, 60))
+				c.draw_rect(fascia, Color("142b38"))
+				c.draw_rect(fascia, CYAN, false, 3.0)
+				c.draw_string(ThemeDB.fallback_font, fascia.position + Vector2(12, 41),
+					str(prop.get("service_label", "")), HORIZONTAL_ALIGNMENT_CENTER,
+					fascia.size.x - 24, 28, Color("e4f4f6"))
+			"shop_wall":
+				c.draw_rect(r, Color("111a22"))
+				c.draw_rect(r.grow(-3), Color("82949e"))
 			"console":
 				_console(c, r)
 			"cockpit_console":
@@ -631,6 +643,13 @@ func _paint_props(c: CanvasItem) -> void:
 				_intercom(c, r)
 			"delivery_counter":
 				_delivery_counter(c, r)
+			"service_counter":
+				_delivery_counter(c, r)
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				var label_rect := _px(prop.rect)
+				var label_at := Vector2(label_rect.get_center().x - 110, label_rect.position.y - 10)
+				c.draw_string(ThemeDB.fallback_font, label_at,
+					str(prop.get("service_label", "")), HORIZONTAL_ALIGNMENT_CENTER, 220, 16, CYAN)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

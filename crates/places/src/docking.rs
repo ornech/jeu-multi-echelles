@@ -8,7 +8,7 @@ use kernel::{Context, ContextKind, DrawKey, DrawType, EntityId, bounded};
 use crate::{Error, fingerprint, refuse};
 
 /// A capacity `[length, width]` in metres for each dock, in number order. An initially moored
-/// vessel raises the capacity of its own dock to at least its hull size.
+/// vessel receives a stand sized for its own hull; free stands keep the drawn distribution.
 pub fn dock_capacities(
     place: &str,
     root: u64,
@@ -62,11 +62,7 @@ pub fn dock_capacities(
             }
             choice -= *weight;
         }
-        if let Some(required) = required {
-            selected[0] = selected[0].max(required[0]);
-            selected[1] = selected[1].max(required[1]);
-        }
-        capacities.push(selected);
+        capacities.push(required.unwrap_or(selected));
     }
     Ok(capacities)
 }
@@ -84,7 +80,26 @@ mod tests {
             first,
             dock_capacities("kourou", 42, &sizes, [60, 18], &required).unwrap()
         );
-        assert!(first[1][0] >= 360 && first[1][1] >= 108);
+        assert_eq!(first[1], [360, 108]);
         assert_eq!(first.len(), 3);
+    }
+
+    #[test]
+    fn occupied_berths_get_their_hull_size_without_changing_free_draws() {
+        let sizes = [
+            [18, 9],
+            [41, 18],
+            [60, 18],
+            [120, 36],
+            [240, 72],
+            [360, 108],
+        ];
+        let required = [Some([18, 9]), None, Some([120, 36]), None, None];
+        for root in 0..100 {
+            let capacities = dock_capacities("port", root, &sizes, [60, 18], &required).unwrap();
+            assert_eq!(capacities[0], [18, 9]);
+            assert_eq!(capacities[2], [120, 36]);
+            assert!(capacities[1][0] >= 18 && capacities[3][0] >= 18);
+        }
     }
 }

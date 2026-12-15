@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.presence.reported.v1.schema.json",
+  "title": "station.presence.reported",
+  "description": "Provisional client report of a character's checked port room, local position and visible weapon.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["character", "station", "module", "x_mm", "y_mm", "armed", "present"],
+  "properties": {
+    "character": {"type": "integer", "minimum": 1},
+    "station": {"type": "integer", "minimum": 1},
+    "module": {"type": "integer", "minimum": 0},
+    "x_mm": {"type": "integer", "minimum": 0},
+    "y_mm": {"type": "integer", "minimum": 0},
+    "armed": {"type": "integer", "enum": [0, 1]},
+    "present": {"type": "integer", "enum": [0, 1]}
+  }
+}

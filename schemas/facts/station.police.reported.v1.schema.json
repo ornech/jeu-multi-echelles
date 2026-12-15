@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.reported.v1.schema.json",
+  "title": "station.police.reported",
+  "description": "The first officer's observation, after arrival, of anonymous victims in the incident room.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["station", "module", "victims"],
+  "properties": {
+    "station": {"type": "integer", "minimum": 1},
+    "module": {"type": "integer", "minimum": 0},
+    "victims": {"type": "integer", "minimum": 0}
+  }
+}

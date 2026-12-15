@@ -56,6 +56,10 @@ pub(crate) struct Seen<'a> {
 }
 
 impl Radar {
+    pub(crate) fn registration_of(&self, vessel: EntityId) -> Option<&str> {
+        self.registrations.get(&vessel).map(String::as_str)
+    }
+
     pub(crate) fn is_unused(&self) -> bool {
         self.convention.is_none() && self.registrations.is_empty()
     }

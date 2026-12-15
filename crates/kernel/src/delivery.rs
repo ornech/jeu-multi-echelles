@@ -245,6 +245,7 @@ impl StationPlan {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DeliveryContracts {
     contracts: BTreeMap<EntityId, DeliveryContract>,
+    issuers: BTreeMap<EntityId, EntityId>,
     schedules: BTreeMap<EntityId, ContractSchedule>,
     manifests: BTreeMap<EntityId, Manifest>,
     tolerances: BTreeMap<i64, i64>,
@@ -313,6 +314,7 @@ impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut state = serializer.serialize_struct("DeliveryContracts", 15)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
+        state.serialize_field("issuers", &self.issuers.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
         state.serialize_field("tolerances", &self.tolerances.iter().collect::<Vec<_>>())?;
@@ -550,6 +552,10 @@ impl DeliveryContracts {
                         container: None,
                         status: ContractStatus::Available,
                     });
+                    if let Some(issuer) = field("issuer").and_then(|id| u64::try_from(id).ok()) {
+                        self.issuers
+                            .insert(EntityId(contract as u64), EntityId(issuer));
+                    }
                 }
             }
             CONTRACT_SCHEDULED => {
@@ -774,6 +780,9 @@ impl DeliveryContracts {
                     });
                     if declared.is_err() {
                         return;
+                    }
+                    if let Some(issuer) = self.issuer_of(offer) {
+                        self.issuers.insert(part, issuer);
                     }
                     self.parts.insert(
                         part,
@@ -1165,6 +1174,10 @@ impl DeliveryContracts {
             .filter(move |contract| contract.offer_station == station)
     }
 
+    pub fn contracts(&self) -> impl Iterator<Item = &DeliveryContract> {
+        self.contracts.values()
+    }
+
     pub fn visible_to(
         &self,
         character: EntityId,
@@ -1383,6 +1396,9 @@ impl DeliveryContracts {
 
     pub fn contract(&self, contract: EntityId) -> Option<&DeliveryContract> {
         self.contracts.get(&contract)
+    }
+    pub fn issuer_of(&self, contract: EntityId) -> Option<EntityId> {
+        self.issuers.get(&contract).copied()
     }
     pub fn schedule_of(&self, contract: EntityId) -> Option<ContractSchedule> {
         self.schedules.get(&contract).copied()

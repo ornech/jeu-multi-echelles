@@ -32,6 +32,9 @@ pub trait WorldPort: Send {
     /// Advances the world to `tick` (`specs/noyau/avance-du-monde.md`): the stable codes of the
     /// failures reported on the deadlines, or the reason the world cannot advance.
     fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String>;
+    fn advance_port_police(&mut self, _tick: u64, _time: WorldTime) -> Result<(), String> {
+        Ok(())
+    }
     fn read_logbook(
         &self,
         reader: EntityId,
@@ -61,6 +64,9 @@ pub trait WorldPort: Send {
         let _ = station;
         Vec::new()
     }
+    fn trade_factions_at(&self, _station: EntityId, _tick: u64) -> Vec<kernel::TradeFactionView> {
+        Vec::new()
+    }
     fn delivery_contracts_for_character(
         &self,
         character: EntityId,
@@ -86,6 +92,9 @@ pub trait WorldPort: Send {
     /// Quantity received at the destination for a contract, and the tick it is due.
     fn delivery_progress(&self, _contract: EntityId) -> (i64, Option<u64>) {
         (0, None)
+    }
+    fn delivery_issuer(&self, _contract: EntityId) -> Option<EntityId> {
+        None
     }
     /// The last price the character read for each station and good (A15).
     fn known_prices(&self, _character: EntityId) -> Vec<(EntityId, i64, kernel::Reading)> {
@@ -114,6 +123,27 @@ pub trait WorldPort: Send {
         None
     }
     fn crew_dead_at(&self, _character: EntityId) -> Option<u64> {
+        None
+    }
+    fn characters_at(&self, _place: EntityId) -> Vec<(EntityId, String)> {
+        Vec::new()
+    }
+    fn port_hall_passer_count(&self, _station: EntityId) -> u32 {
+        0
+    }
+    fn port_public_hall(&self, _station: EntityId) -> u32 {
+        0
+    }
+    fn port_passer_slots(&self, _station: EntityId) -> Vec<(u32, u32)> {
+        Vec::new()
+    }
+    fn port_victims(&self, _station: EntityId) -> Vec<kernel::PortVictim> {
+        Vec::new()
+    }
+    fn port_latest_shot(&self, _station: EntityId) -> Option<kernel::PortShot> {
+        None
+    }
+    fn port_police(&self, _station: EntityId) -> Option<kernel::PortPolice> {
         None
     }
     fn uniform_available(&self, _victim: EntityId) -> bool {
@@ -184,6 +214,10 @@ pub trait WorldPort: Send {
     }
     fn dock_of(&self, _vessel: EntityId) -> Option<u32> {
         None
+    }
+    /// Vessels present at numbered docks of one place; no synthetic traffic.
+    fn docked_vessels_at(&self, _station: EntityId) -> Vec<kernel::DockedVesselView> {
+        Vec::new()
     }
     /// The key of what a crew member does at `tick`: the kind of its order, else the activity
     /// of its routine (specs/noyau/marche-de-l-equipage.md, section 3.1). A world without
@@ -332,6 +366,11 @@ impl WorldPort for Kernel {
             .collect())
     }
 
+    fn advance_port_police(&mut self, tick: u64, time: WorldTime) -> Result<(), String> {
+        Kernel::advance_port_police(self, tick, time.k, time.region_tick_ms)
+            .map_err(|e| format!("world.port_police_failed {e:?}"))
+    }
+
     fn read_logbook(
         &self,
         reader: EntityId,
@@ -370,6 +409,10 @@ impl WorldPort for Kernel {
         Kernel::local_delivery_contracts(self, station)
     }
 
+    fn trade_factions_at(&self, station: EntityId, tick: u64) -> Vec<kernel::TradeFactionView> {
+        Kernel::trade_factions_at(self, station, tick)
+    }
+
     fn delivery_contracts_for_character(
         &self,
         character: EntityId,
@@ -395,6 +438,10 @@ impl WorldPort for Kernel {
         Kernel::delivery_progress(self, contract)
     }
 
+    fn delivery_issuer(&self, contract: EntityId) -> Option<EntityId> {
+        Kernel::delivery_issuer(self, contract)
+    }
+
     fn station_counter(&self, station: EntityId) -> Option<EntityId> {
         Kernel::station_counter(self, station)
     }
@@ -413,6 +460,31 @@ impl WorldPort for Kernel {
 
     fn crew_dead_at(&self, character: EntityId) -> Option<u64> {
         Kernel::crew_dead_at(self, character)
+    }
+
+    fn characters_at(&self, place: EntityId) -> Vec<(EntityId, String)> {
+        Kernel::characters_at(self, place)
+    }
+
+    fn port_hall_passer_count(&self, station: EntityId) -> u32 {
+        Kernel::port_hall_passer_count(self, station)
+    }
+    fn port_public_hall(&self, station: EntityId) -> u32 {
+        Kernel::port_public_hall(self, station)
+    }
+    fn port_passer_slots(&self, station: EntityId) -> Vec<(u32, u32)> {
+        Kernel::port_passer_slots(self, station)
+    }
+
+    fn port_victims(&self, station: EntityId) -> Vec<kernel::PortVictim> {
+        Kernel::port_victims(self, station)
+    }
+
+    fn port_latest_shot(&self, station: EntityId) -> Option<kernel::PortShot> {
+        Kernel::port_latest_shot(self, station)
+    }
+    fn port_police(&self, station: EntityId) -> Option<kernel::PortPolice> {
+        Kernel::port_police(self, station)
     }
 
     fn uniform_available(&self, victim: EntityId) -> bool {
@@ -512,6 +584,10 @@ impl WorldPort for Kernel {
 
     fn dock_of(&self, vessel: EntityId) -> Option<u32> {
         Kernel::dock_of(self, vessel)
+    }
+
+    fn docked_vessels_at(&self, station: EntityId) -> Vec<kernel::DockedVesselView> {
+        Kernel::docked_vessels_at(self, station)
     }
 
     fn activity(&self, character: EntityId, tick: u64) -> Option<String> {

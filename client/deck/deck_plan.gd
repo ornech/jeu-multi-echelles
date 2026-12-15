@@ -66,6 +66,7 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 				"look": look, "category": piece.get("category", ""), "module": piece.get("module", ""),
 				"local_only": bool(piece.get("local_only", false)),
 				"open_deck": bool(piece.get("open_deck", false)),
+				"furnished": bool(piece.get("furnished", false)),
 				"props": piece.get("props", [])})
 	for door: Dictionary in plan.get("doors", []):
 		var found := _door(door)
@@ -87,7 +88,7 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 	for piece: Dictionary in pieces:
 		var own: Dictionary = interior.get(piece.piece, {})
 		_place_own(piece, own.get("props", []) + piece.get("props", []))
-		if not own.get("furnished", false):
+		if not own.get("furnished", false) and not piece.get("furnished", false):
 			_furnish(piece)
 
 
@@ -130,6 +131,8 @@ func _place_own(piece: Dictionary, own: Array) -> void:
 			continue
 		props.append({"kind": str(item.kind), "rect": rect, "solid": bool(item.get("solid", true)),
 				"variant": int(item.get("variant", 0)), "piece": piece.piece, "turns": turns,
+				"service_id": str(item.get("service_id", "")),
+				"service_label": str(item.get("service_label", "")),
 				"image": str(item.get("image", "")),
 				"interaction_id": str(item.get("interaction_id", "")),
 				"screen": str(item.get("screen", "")),
@@ -146,6 +149,24 @@ func _vector2(value: Variant) -> Vector2:
 	if value is Array and value.size() == 2:
 		return Vector2(float(value[0]), float(value[1]))
 	return Vector2.ZERO
+
+## Geometry snapshot for a worker-owned walking grid. No scene nodes or mutable hatch state.
+func navigation_copy(room_ids: Array = []):
+	var copy = get_script().new({}, {})
+	copy.pieces = pieces.filter(func(piece: Dictionary) -> bool:
+		return room_ids.is_empty() or room_ids.has(str(piece.piece))).duplicate(true)
+	var bounds := Rect2()
+	for piece: Dictionary in copy.pieces:
+		bounds = piece.rect if bounds.size == Vector2.ZERO else bounds.merge(piece.rect)
+	copy.walls = walls.filter(func(wall: Rect2) -> bool:
+		return room_ids.is_empty() or bounds.grow(1.0).intersects(wall, true))
+	copy.props = props.filter(func(prop: Dictionary) -> bool:
+		return room_ids.is_empty() or room_ids.has(str(prop.piece))).duplicate(true)
+	if room_ids.is_empty() or room_ids.has(str(nose_piece.get("piece", ""))):
+		copy.nose = nose.duplicate()
+		copy.nose_piece = nose_piece.duplicate(true)
+	return copy
+
 
 ## The room under `point`, or an empty dictionary.
 func piece_at(point: Vector2) -> Dictionary:

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.cleared.v1.schema.json",
+  "title": "station.police.cleared",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["station"],
+  "properties": {"station": {"type": "integer", "minimum": 1}}
+}

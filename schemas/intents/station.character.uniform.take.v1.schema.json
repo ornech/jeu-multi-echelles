@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.character.uniform.take.v1.schema.json",
+  "title": "station.character.uniform.take v1",
+  "description": "Take the uniform of a dead individual at the shooter's docked station while the body remains available.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["handle"],
+  "properties": {
+    "handle": {"type": "integer", "minimum": 1}
+  }
+}

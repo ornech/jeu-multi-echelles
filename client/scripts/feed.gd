@@ -84,8 +84,33 @@ func clerk_hit(counter: int) -> Dictionary:
 	return _intent(PackedStringArray(["hit", "--counter", str(counter)]))
 
 
+func station_character_hit(handle: int) -> Dictionary:
+	return _intent(PackedStringArray(["hit", "--station-member", str(handle)]))
+
+
+func station_shot(module: int, x_mm: int, y_mm: int) -> Dictionary:
+	return _intent(PackedStringArray(["station-shot", "--module", str(module),
+			"--x-mm", str(x_mm), "--y-mm", str(y_mm)]))
+
+
+func station_presence(module: int, x_mm: int, y_mm: int, armed: bool,
+		present: bool) -> Dictionary:
+	return _intent(PackedStringArray(["station-presence", "--module", str(module),
+			"--x-mm", str(x_mm), "--y-mm", str(y_mm),
+			"--armed", str(armed).to_lower(), "--present", str(present).to_lower()]))
+
+
+func station_passer_hit(slot: int, x_mm: int, y_mm: int) -> Dictionary:
+	return _intent(PackedStringArray(["station-passer-hit", "--slot", str(slot),
+			"--x-mm", str(x_mm), "--y-mm", str(y_mm)]))
+
+
 func uniform_take(member: int) -> Dictionary:
 	return _intent(PackedStringArray(["uniform-take", "--member", str(member)]))
+
+
+func station_uniform_take(handle: int) -> Dictionary:
+	return _intent(PackedStringArray(["uniform-take", "--station-member", str(handle)]))
 
 
 func outfit_wear(uniform: int) -> Dictionary:

@@ -9,6 +9,7 @@ const FollowFeed := preload("res://scripts/follow_feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const DeliveryContractsPanel := preload("res://panels/delivery_contracts_panel.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
+const PortInformationScene := preload("res://scripts/port_information.tscn")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
@@ -24,6 +25,7 @@ var aboard: AboardView
 var delivery_view: PanelHost
 ## The counter of the station: its clerk and its commercial terminal.
 var counter_desk: CounterDesk
+var port_information: Control
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## A single MFD page on a specialized post, over the aboard view.
@@ -250,12 +252,18 @@ func _enter_aboard() -> void:
 	if not _last_pilot.is_empty():
 		aboard.take_pilot(_last_pilot)
 	add_child(aboard)
+	aboard.set_process_unhandled_input(false)
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
 	aboard.server_hit_reporting = true
 	aboard.projectile_hit_requested.connect(_report_projectile_hit)
 	aboard.clerk_hit_requested.connect(_report_clerk_hit)
+	aboard.station_npc_hit_requested.connect(_report_station_npc_hit)
+	aboard.station_shot_fired.connect(_report_station_shot)
+	aboard.station_presence_changed.connect(_report_station_presence)
+	aboard.station_passer_hit_requested.connect(_report_station_passer_hit)
 	aboard.uniform_take_requested.connect(_take_uniform)
+	aboard.station_uniform_take_requested.connect(_take_station_uniform)
 	aboard.outfit_wear_requested.connect(_wear_outfit)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
@@ -263,7 +271,7 @@ func _enter_aboard() -> void:
 	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
 	aboard.hide()
-	aboard.frozen = true
+	_sync_game_controls()
 	pilot = PilotView.new(texts)
 	add_child(pilot)
 	pilot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -402,7 +410,7 @@ func _received(kind: String, details: Array) -> void:
 	loading = null
 	loading_item = null
 	aboard.show()
-	aboard.frozen = false
+	_sync_game_controls()
 	_trace_connection("loading_complete")
 
 
@@ -411,14 +419,14 @@ func open_pilot() -> void:
 	if pilot == null or loading != null or (mfd_view != null and mfd_view.visible):
 		return
 	pilot.show()
-	aboard.frozen = true
+	_sync_game_controls()
 
 
 func close_pilot() -> void:
 	if pilot == null or not pilot.visible:
 		return
 	pilot.hide()
-	aboard.frozen = false
+	_sync_game_controls()
 
 
 ## An interaction declared by the plan opens its screen, when the client has one: the mapping is
@@ -434,6 +442,8 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 			_open_counter("dialogue")
 		"commercial_terminal":
 			_open_counter("terminal")
+		"port_information":
+			_open_port_information()
 		_:
 			pass
 
@@ -457,6 +467,28 @@ func _close_counter() -> void:
 	if counter_desk != null:
 		counter_desk.queue_free()
 		counter_desk = null
+
+
+func _open_port_information() -> void:
+	if port_information != null or aboard == null or aboard.outside:
+		return
+	var image := aboard.port_information_data()
+	if image.layout.is_empty():
+		return
+	port_information = PortInformationScene.instantiate()
+	port_information.texts = texts
+	port_information.configure(image.layout, image.vessels, image.room, int(image.dock))
+	add_child(port_information)
+	port_information.closed.connect(_close_port_information)
+	_sync_game_controls()
+
+
+func _close_port_information() -> void:
+	if port_information != null:
+		port_information.queue_free()
+		port_information = null
+	if aboard != null:
+		_sync_game_controls()
 
 
 func _open_delivery_contracts() -> void:
@@ -573,12 +605,12 @@ func _open_mfd(page: String, subject := "") -> void:
 		return
 	if not mfd_view.show_page(page, pilot.sky, pilot.settings, subject):
 		return
-	aboard.frozen = true
+	_sync_game_controls()
 
 
 func _close_mfd() -> void:
 	if aboard != null and (pilot == null or not pilot.visible):
-		aboard.frozen = false
+		_sync_game_controls()
 
 
 ## Cargo operations (ramp, placement, delivery) run one at a time off the main thread; one asked
@@ -653,9 +685,23 @@ func _process(delta: float) -> void:
 	if datapad_view != null:
 		datapad_view.seconds = _datapad_clock
 		datapad_view.where = _datapad_where()
+	_sync_game_controls()
+
+
+func _sync_game_controls() -> void:
+	if aboard == null:
+		return
 	aboard.frozen = loading != null \
-			or (pilot != null and pilot.visible) \
-			or (mfd_view != null and mfd_view.visible)
+		or (pilot != null and pilot.visible) \
+		or (mfd_view != null and mfd_view.visible) \
+		or (datapad_view != null and datapad_view.visible) \
+		or (counter_desk != null and counter_desk.visible) \
+		or (delivery_view != null and delivery_view.visible) \
+		or (port_information != null and port_information.visible)
+	if not aboard.frozen:
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused != null:
+			focused.release_focus()
 
 
 ## Tab opens the Datapad even when a button holds the focus (the GUI would otherwise take Tab to move
@@ -665,12 +711,35 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_TAB:
 			_toggle_datapad()
 			get_viewport().set_input_as_handled()
+			_sync_game_controls()
+			return
 		elif event.keycode == KEY_ESCAPE and datapad_view != null:
 			_toggle_datapad()
 			get_viewport().set_input_as_handled()
+			_sync_game_controls()
+			return
+		if mfd_view != null and mfd_view.visible \
+				and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_E):
+			mfd_view.close()
+			_sync_game_controls()
+			get_viewport().set_input_as_handled()
+			return
+		# Closing and pilot shortcuts must also work while a GUI button holds focus.
+		_unhandled_input(event)
+		if get_viewport().is_input_handled():
+			_sync_game_controls()
+			return
+		_sync_game_controls()
+		if not aboard.frozen:
+			aboard.handle_game_input(event)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode == KEY_ESCAPE and port_information != null:
+		_close_port_information()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.keycode == KEY_ESCAPE and (delivery_view != null or counter_desk != null):
 		if counter_desk != null:
@@ -723,8 +792,34 @@ func _report_clerk_hit(counter: int) -> void:
 	_send_next_hit()
 
 
+func _report_station_npc_hit(handle: int) -> void:
+	_hit_queue.append(["station_npc", handle, ""])
+	_send_next_hit()
+
+
+func _report_station_shot(module: int, x_mm: int, y_mm: int) -> void:
+	_hit_queue.append(["station_shot", module, x_mm, y_mm])
+	_send_next_hit()
+
+
+func _report_station_presence(module: int, x_mm: int, y_mm: int, armed: bool,
+		present: bool) -> void:
+	_hit_queue.append(["station_presence", module, x_mm, y_mm, armed, present])
+	_send_next_hit()
+
+
+func _report_station_passer_hit(slot: int, x_mm: int, y_mm: int) -> void:
+	_hit_queue.append(["station_passer", slot, x_mm, y_mm])
+	_send_next_hit()
+
+
 func _take_uniform(member: int) -> void:
 	_hit_queue.append(["take", member, ""])
+	_send_next_hit()
+
+
+func _take_station_uniform(handle: int) -> void:
+	_hit_queue.append(["station_take", handle, ""])
 	_send_next_hit()
 
 
@@ -741,8 +836,14 @@ func _send_next_hit() -> void:
 	_hit_thread.start(func() -> void:
 		var answer: Dictionary
 		match str(next[0]):
+			"station_presence": answer = feed.station_presence(int(next[1]), int(next[2]),
+					int(next[3]), bool(next[4]), bool(next[5]))
+			"station_shot": answer = feed.station_shot(int(next[1]), int(next[2]), int(next[3]))
+			"station_passer": answer = feed.station_passer_hit(int(next[1]), int(next[2]), int(next[3]))
 			"clerk": answer = feed.clerk_hit(int(next[1]))
+			"station_npc": answer = feed.station_character_hit(int(next[1]))
 			"take": answer = feed.uniform_take(int(next[1]))
+			"station_take": answer = feed.station_uniform_take(int(next[1]))
 			"wear": answer = feed.outfit_wear(int(next[1]))
 			_: answer = feed.projectile_hit(int(next[1]))
 		_hit_done.call_deferred(str(next[0]), answer))
@@ -751,7 +852,7 @@ func _send_next_hit() -> void:
 func _hit_done(kind: String, answer: Dictionary) -> void:
 	_hit_thread.wait_to_finish()
 	_hit_thread = null
-	if aboard != null and kind in ["take", "wear"] and answer.get("outcome") != "accepted":
+	if aboard != null and kind in ["take", "station_take", "wear"] and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
 	_send_next_hit()
 
@@ -847,6 +948,11 @@ func _aboard_message(message: Dictionary) -> void:
 			_trace_connection("follow resumed on aboard tick=%s" % message.get("tick", "?"))
 		_follow_retry.stop()
 		aboard.receive(message)
+		if port_information != null:
+			if message.get("state", "") == "aboard":
+				port_information.update_vessels(message.get("docked_vessels", []))
+			else:
+				_close_port_information()
 		if counter_desk != null:
 			counter_desk.set_clerk_available(aboard.clerk_available())
 		if loading != null and not "aboard" in received:

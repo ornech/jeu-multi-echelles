@@ -52,11 +52,11 @@ La recette, elle aussi en données, dit ce qu'un port contient. Toutes les valeu
 | en orbite : manchon d'accès, sas | un par quai | JF, 2026-12-14 (les quais sont au moyeu) |
 | en orbite : moyeu, ascenseur | un de chaque | Claude, d'après le choix de l'anneau par JF |
 | aile (groupe d'aires sur une même galerie) | 6 aires au plus | JF, 2026-12-14 |
-| hall, capitainerie | un par port | JF, 2026-12-14 |
+| hall avec accueil de la capitainerie | un par port, sauf recette propre sans capitainerie | JF, 2026-12-14 |
 | comptoir, atelier | un par aile | JF, 2026-12-14 |
 | bar | un par tranche entamée de 10 000 habitants | JF, 2026-12-14 |
 | police | selon le genre, si le lieu dépend d'un État : commissariat (avec cellules) et tribunal dans une capitale, poste de police dans une base secondaire, une station ou un relais | JF, 2026-12-14 |
-| guichet | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
+| guichet dans le hall | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
 | socle : marché, cantine, clinique, dortoir, fournitures de bord | un par base | JF, 2026-12-14 |
 | tirage : banque, casino, armurerie, vêtements et combinaisons, électronique, atelier de robots, prêteur sur gages, barbier, tatoueur, bains, chapelle, salle de sport, bureau des nouvelles, étal hydroponique | sans doublon ; 3, plus un par tranche entamée de 4 000 habitants, dans la limite des 14 | JF, 2026-12-14 |
 
@@ -70,7 +70,7 @@ Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments rem
 
 #### Au sol
 
-Les commerces, services et autorités se groupent autour du hall. Le hall a trois portes par côté. Deux côtés opposés reçoivent les ailes d'aires de pose ; les deux autres reçoivent les allées marchandes, de courtes galeries qui partent des portes d'angle. Chaque lieu donne directement sur le hall ou sur une allée, jamais sur une galerie d'aires. Les places les plus proches du hall sont remplies d'abord, en commençant par la capitainerie, le guichet et la police ; l'ordre des autres lieux est tiré.
+Le hall central contient l'accueil de la capitainerie (sauf recette propre qui l'exclut), le guichet de l'organisation qui contrôle le lieu et, lorsqu'un service de police existe, son point d'accueil. Ces comptoirs sont des meubles du hall, pas des pièces séparées. Le poste de police ou le commissariat, avec ses cellules éventuelles, reste en périphérie ; les bars, ateliers et services annexes aussi. Le hall a trois portes par côté. Deux côtés opposés reçoivent les ailes d'aires de pose ; les deux autres reçoivent les allées marchandes, de courtes galeries qui partent des portes d'angle. Chaque lieu périphérique donne directement sur le hall ou sur une allée, jamais sur une galerie d'aires. Le local de police est placé en premier près du hall ; l'ordre des autres lieux est tiré.
 
 Le squelette fixe la forme des ailes ; le tirage en choisit un par base parmi trois : le peigne (aires d'un seul côté de la galerie), le double peigne (aires des deux côtés), l'étoile (jusqu'à quatre galeries courtes partant du hall). Le tirage choisit aussi les côtés du hall consacrés aux ailes.
 
@@ -124,12 +124,12 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | `LX-T01` | `LX-I1` | Deux exécutions sur les mêmes données et la même racine donnent la même page, octet pour octet. | automatique |
 | `LX-T02` | `LX-I2` | Sur des établissements de test, en retirer un laisse les plans des autres identiques. | exemple |
 | `LX-T03` | `LX-I3`, `LX-I4` | Sur les 50 établissements et 100 racines, chaque port passe les validateurs. | propriété |
-| `LX-T04` | recette | Une base de test à 12 quais et 25 000 habitants a 12 aires, deux ailes, un hall, une capitainerie, trois bars. | exemple |
+| `LX-T04` | recette | Une base de test à 12 quais et 25 000 habitants a 12 aires, deux ailes, un hall avec accueil de la capitainerie, trois bars. | exemple |
 | `LX-T05` | validateurs | Une recette impossible à satisfaire échoue avec l'identifiant de la base, après un nombre borné de tirages, sans page partielle. | exemple |
 | `LX-T06` | `LX-I5` | Renommer un module de test (scène et fiche) ne demande aucune retouche du code. | exemple |
 | `LX-T07` | section 3.1 | Une fiche dont la somme de contrôle ne correspond plus à sa scène fait échouer les tests. | automatique |
 | `LX-T08` | `LX-I7` | Sur les 50 établissements et 100 racines, chaque lieu donne sur le hall ou sur une allée. | propriété |
-| `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucune police ; sans organisation au contrôle, aucun guichet. | exemple |
+| `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucun accueil de police ; sans organisation au contrôle, aucun guichet. Les accueils sont dans le hall et les locaux de police restent périphériques. | exemple |
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
 | `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |
 | `LX-T11` | `LX-I8` | Sur les 32 établissements en orbite et 100 racines, l'anneau est fermé et les zones ne se touchent que par l'ascenseur. | propriété |

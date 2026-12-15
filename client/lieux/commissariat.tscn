@@ -78,6 +78,7 @@ position = Vector2(288, 172.8)
 script = ExtResource("4")
 kind = "desk"
 size = Vector2(2, 0.8)
+service_id = "police_poste"
 
 [node name="seat_1" type="Node2D" parent="room"]
 position = Vector2(288, 81.6)

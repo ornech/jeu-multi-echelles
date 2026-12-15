@@ -71,6 +71,27 @@ pub struct NamedEntity {
     pub name: String,
 }
 
+/// A vessel occupying one numbered dock of a place; used for the visible port projection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DockedVesselView {
+    pub vessel: EntityId,
+    pub dock: u32,
+    pub name: String,
+    pub registration: String,
+    pub vessel_class: String,
+    /// Length and width of its class hull, in metres.
+    pub hull: [u64; 2],
+}
+
+/// A faction with at least one active offer or contract touching this port.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct TradeFactionView {
+    pub issuer: EntityId,
+    pub name: String,
+    pub kind: String,
+    pub contracts: Vec<EntityId>,
+}
+
 /// Author of an entry as the reader sees it: a named character, or "a robot" without identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AuthorView {

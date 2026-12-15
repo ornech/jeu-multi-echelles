@@ -15,7 +15,15 @@
     "moyeu": "moyeu",
     "liaison": "ascenseur"
   },
-  "par_port": ["capitainerie"],
+  "par_port": [],
+  "accueil_hall": ["capitainerie"],
+  "passants_hall": 6,
+  "passants_par_quai": 1,
+  "quais_par_borne_information": 5,
+  "corps_passant_duree_reelle_ms": 300000,
+  "police_arrivee_reelle_ms": 5000,
+  "police_intervalle_sommation_reelle_ms": 5000,
+  "police_sommations": 3,
   "guichet": "guichet",
   "par_genre": {
     "capitale": ["commissariat", "tribunal"],
@@ -37,7 +45,11 @@
   "par_habitants": [{ "fonction": "bar", "tranche": 10000 }],
   "recettes_propres": {
     "equipe_miniere": {
+      "passants_hall": 0,
+      "passants_par_quai": 0,
+      "quais_par_borne_information": 0,
       "par_port": [],
+      "accueil_hall": [],
       "socle": ["cantine", "dortoir", "combinaisons", "atelier"],
       "tirage": {
         "fonctions": ["clinique", "fournitures de bord", "atelier de robots", "bains"],

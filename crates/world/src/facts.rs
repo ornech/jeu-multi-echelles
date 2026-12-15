@@ -742,17 +742,26 @@ fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
         .collect::<Result<_, LoadError>>()?;
     let mut out = Vec::new();
     for r in by_id(w, "personnage") {
-        let Some(crew) = r.row.get("appartenir_equipage").and_then(Value::as_u64) else {
-            continue;
-        };
-        let (vessel, organization) = *crews
-            .get(&crew)
-            .ok_or_else(|| r.bad("appartenir_equipage"))?;
         let character = r.id("id")?;
-        out.push(typed(
-            "vessel.crew.member.assigned",
-            json!({"vessel": vessel, "character": character, "reason": reason}),
-        )?);
+        let organization =
+            if let Some(crew) = r.row.get("appartenir_equipage").and_then(Value::as_u64) {
+                let (vessel, organization) = *crews
+                    .get(&crew)
+                    .ok_or_else(|| r.bad("appartenir_equipage"))?;
+                out.push(typed(
+                    "vessel.crew.member.assigned",
+                    json!({"vessel": vessel, "character": character, "reason": reason}),
+                )?);
+                organization
+            } else if let Some(organization) = r
+                .row
+                .get("preter_allegeance_personnage")
+                .and_then(Value::as_u64)
+            {
+                organization
+            } else {
+                continue;
+            };
         out.push(typed(
             "character.initial_affiliation.assigned",
             json!({"character": character, "organization": organization,
@@ -859,7 +868,11 @@ fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
             ]
             .into_iter()
             .map(|(name, value)| (name.to_string(), value))
-            .collect();
+            .collect::<BTreeMap<_, _>>();
+            let mut fields = fields;
+            if let Some(issuer) = r.row["emetteur"].as_u64() {
+                fields.insert("issuer".to_string(), issuer as i64);
+            }
             let declared = FactPayload::Declared(DeclaredFact {
                 fact: TypeRef {
                     name: "delivery.contract.declared".into(),

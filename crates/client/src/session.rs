@@ -349,6 +349,81 @@ impl Session {
         .await
     }
 
+    pub async fn station_character_hit(
+        &mut self,
+        handle: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.character.hit.report".into(),
+                type_version: 1,
+                payload: json!({"handle": handle}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn station_shot(
+        &mut self,
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.shot.fire".into(),
+                type_version: 1,
+                payload: json!({"module": module, "x_mm": x_mm, "y_mm": y_mm}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn station_presence(
+        &mut self,
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+        armed: bool,
+        present: bool,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.presence.report".into(),
+                type_version: 1,
+                payload: json!({"module": module, "x_mm": x_mm, "y_mm": y_mm, "armed": armed, "present": present}),
+            },
+        })).await
+    }
+
+    pub async fn station_passer_hit(
+        &mut self,
+        slot: u32,
+        x_mm: i64,
+        y_mm: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.passer.hit.report".into(),
+                type_version: 1,
+                payload: json!({"slot": slot, "x_mm": x_mm, "y_mm": y_mm}),
+            },
+        }))
+        .await
+    }
+
     pub async fn take_uniform(&mut self, member: u64) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {
@@ -358,6 +433,23 @@ impl Session {
                 kind: "character.uniform.take".into(),
                 type_version: 1,
                 payload: json!({"member": member}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn take_station_uniform(
+        &mut self,
+        handle: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.character.uniform.take".into(),
+                type_version: 1,
+                payload: json!({"handle": handle}),
             },
         }))
         .await

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.presence.report.v1.schema.json",
+  "title": "station.presence.report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["module", "x_mm", "y_mm", "armed", "present"],
+  "properties": {
+    "module": {"type": "integer", "minimum": 0},
+    "x_mm": {"type": "integer", "minimum": 0},
+    "y_mm": {"type": "integer", "minimum": 0},
+    "armed": {"type": "boolean"},
+    "present": {"type": "boolean"}
+  }
+}

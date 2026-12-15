@@ -17,6 +17,8 @@ var feed: RefCounted
 var texts: Texts
 ## Provided by the aboard scene when the counter opens; the terminal works without its clerk.
 var clerk_available := true
+## Zero keeps the existing shared terminal; a faction representative shows only its contracts.
+var issuer := 0
 
 var _thread: Thread
 var _frame := PanelContainer.new()
@@ -74,7 +76,7 @@ func open(start: String) -> void:
 		func(answer: Dictionary) -> void:
 			if _refused(answer):
 				return
-			_contracts = answer
+			_contracts = _for_issuer(answer)
 			if start == "terminal":
 				_open_terminal()
 			else:
@@ -163,7 +165,7 @@ func _own_contracts() -> void:
 		func(answer: Dictionary) -> void:
 			if _refused(answer):
 				return
-			_contracts = answer
+			_contracts = _for_issuer(answer)
 			_list_own_contracts())
 
 
@@ -227,11 +229,23 @@ func _open_terminal(said := "") -> void:
 func _terminal_read(answer: Dictionary, said: String) -> void:
 	if _refused(answer):
 		return
-	_contracts = answer.contracts
+	_contracts = _for_issuer(answer.contracts)
 	_unit.prices = answer.prices
-	_unit.contracts = answer.contracts
+	_unit.contracts = _contracts
 	_show_terminal(true)
 	_unit.report(said)
+
+
+func _for_issuer(view: Dictionary) -> Dictionary:
+	if issuer <= 0:
+		return view
+	var filtered := view.duplicate()
+	var contracts: Array = []
+	for contract: Dictionary in view.get("contracts", []):
+		if int(contract.get("issuer", 0)) == issuer:
+			contracts.append(contract)
+	filtered["contracts"] = contracts
+	return filtered
 
 
 func _show_terminal(shown: bool) -> void:

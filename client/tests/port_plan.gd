@@ -5,9 +5,12 @@ extends SceneTree
 const PortPlan = preload("res://deck/port_plan.gd")
 const AboardView = preload("res://deck/aboard_view.gd")
 const DeckPlan = preload("res://deck/deck_plan.gd")
+const Places = preload("res://deck/places.gd")
 const Texts = preload("res://scripts/texts.gd")
 const Avatar = preload("res://deck/avatar.gd")
 const TarmacMarks = preload("res://deck/tarmac_marks.gd")
+const PortPassers = preload("res://deck/port_passers.gd")
+const WalkGrid = preload("res://deck/walk_grid.gd")
 
 
 func _initialize() -> void:
@@ -29,18 +32,118 @@ func _run() -> void:
 		"rect": [5, 5, 3, 2]}],
 		"exterior_doors": [{"piece": "airlock", "rect": [6, 6, 1, 1]}]}
 	var raw: Dictionary = PortPlan.build(layout, 1, vessel)
+	var from_json: Dictionary = JSON.parse_string(JSON.stringify(layout))
+	var parsed: Dictionary = PortPlan.build(from_json, 1, vessel)
+	var hall_layout := {"hall_services": ["capitainerie", "guichet", "police"],
+		"modules": [{"id": 0, "module": "hall", "turns": 0,
+			"rect": [0, 0, 32000, 28000], "joints": []}]}
+	var hall: Dictionary = PortPlan.build(hall_layout, 0, vessel)
+	var hall_counters: Array = hall.pieces[0].props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.get("kind", "")) == "service_counter")
+	var hall_drawn := DeckPlan.new(hall, JSON.parse_string(FileAccess.get_file_as_string(
+		"res://data/bord.json")))
+	var passers := PortPassers.new()
+	root.add_child(passers)
+	passers.configure(hall_drawn, WalkGrid.new(hall_drawn, 0.1), hall_layout)
+	var passer_entries := []
+	for slot in 6:
+		passer_entries.append({"slot": slot, "room": "port_0_room", "alive": true,
+			"corpse_visible": false})
+	passers.sync(passer_entries, {})
+	passers.advance(0.0)
+	var wait_until := Time.get_ticks_msec() + 5000
+	while passers.paths_pending() and Time.get_ticks_msec() < wait_until:
+		await process_frame
+	passers.advance(0.0)
+	var passer_ok := passers.get_child_count() == 6
+	var first_passer: Avatar = passers.avatar_of(0)
+	passer_ok = passer_ok and first_passer != null \
+		and passers.hit_at(first_passer.position / 96.0) == 0
+	var start := first_passer.position
+	for frame in 90:
+		passers.advance(1.0 / 60.0)
+		passer_ok = passer_ok and passers._grid.is_free(first_passer.position / 96.0)
+	passer_ok = passer_ok and first_passer.position.distance_to(start) > 24.0
+	if first_passer.position.distance_to(start) <= 24.0:
+		printerr("passer did not walk: ", first_passer.position.distance_to(start))
+	var moved := first_passer.position
+	passers.sync(passer_entries, {})
+	passer_ok = passer_ok and first_passer.position == moved
+	passers.on_shot(first_passer.position / 96.0, "port_0_room")
+	passers.advance(0.1)
+	passer_entries[0] = {"slot": 0, "room": "port_0_room", "alive": false,
+		"corpse_visible": true, "x_mm": 16000, "y_mm": 14000}
+	passers.sync(passer_entries, {})
+	passer_ok = passer_ok and first_passer.dead and first_passer.visible \
+		and passers.hit_at(first_passer.position / 96.0) != 0
+	var body_position := first_passer.position
+	passers.advance(1.0)
+	passer_ok = passer_ok and first_passer.position == body_position
+	passer_entries[0]["corpse_visible"] = false
+	passers.sync(passer_entries, {})
+	passer_ok = passer_ok and not first_passer.visible
+	passers.free()
+	var hall_labels: Array = hall_drawn.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.get("service_label", "")) != "")
+	var hall_grid := WalkGrid.new(hall_drawn, 0.1)
+	var shops_ok := true
+	for shop: Dictionary in hall_drawn.props.filter(func(prop: Dictionary) -> bool:
+		return prop.kind == "shopfront"):
+		var entrance: Vector2 = shop.rect.get_center() + Vector2(0, 3.4)
+		var public_point: Vector2 = shop.rect.get_center() + Vector2(0, 2.1)
+		shops_ok = shops_ok and not hall_grid.path(Vector2(16, 14), entrance).is_empty() \
+			and not hall_grid.path(entrance, public_point).is_empty()
+		var back_wall: Vector2 = shop.rect.get_center() + Vector2(0, -2.75)
+		shops_ok = shops_ok and not hall_grid.is_free(back_wall)
+	if not shops_ok:
+		printerr("shop entrances or collision failed")
+	if not passer_ok:
+		printerr("passer movement or corpse failed")
+	var commerce_acts: Array = hall_drawn.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.get("interaction_id", "")) in ["delivery_clerk", "commercial_terminal"])
+	var info_terminals: Array = hall_drawn.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.get("screen", "")) == "port_information")
+	var mine_hall_layout := hall_layout.duplicate(true)
+	mine_hall_layout["information_terminals"] = []
+	var mine_hall: Dictionary = PortPlan.build(mine_hall_layout, 0, vessel)
+	var mine_info: Array = DeckPlan.new(mine_hall,
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))).props.filter(
+		func(prop: Dictionary) -> bool: return str(prop.get("screen", "")) == "port_information")
+	var selected_gallery := {"information_terminals": [1], "modules": [
+		{"id": 0, "module": "galerie", "turns": 0, "rect": [0, 0, 12000, 4000],
+			"joints": []},
+		{"id": 1, "module": "galerie", "turns": 0, "rect": [12000, 0, 12000, 4000],
+			"joints": []},
+	]}
+	var gallery_plan: Dictionary = PortPlan.build(selected_gallery, 0, vessel)
+	var gallery_terminals: Array = DeckPlan.new(gallery_plan,
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))).props.filter(
+		func(prop: Dictionary) -> bool: return str(prop.get("screen", "")) == "port_information")
+	var no_police: Dictionary = hall_layout.duplicate(true)
+	no_police.hall_services.erase("police")
+	var quiet_hall: Dictionary = PortPlan.build(no_police, 0, vessel)
+	var quiet_counters: Array = quiet_hall.pieces[0].props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.get("kind", "")) == "service_counter")
 	var converted: Dictionary = PortPlan.attach(raw, vessel)
 	var extended: Dictionary = PortPlan.attach(raw, vessel, 9.0)
 	var multi_layout: Dictionary = layout.duplicate(true)
 	multi_layout.modules.append({"id": 3, "module": "manchon", "terminal": true,
 		"turns": 0, "rect": [12000, 0, 8000, 4000], "joints": []})
 	var multi: Dictionary = PortPlan.attach(PortPlan.build(multi_layout, 1, vessel), vessel)
+	var numbered_layout: Dictionary = multi_layout.duplicate(true)
+	numbered_layout.modules[1]["dock_number"] = 2
+	numbered_layout.modules[3]["dock_number"] = 1
+	numbered_layout.modules[1].joints.append({"at": [12000, 2000], "side": 1, "peer": 3})
+	numbered_layout.modules[3].joints.append({"at": [12000, 2000], "side": 3, "peer": 1})
+	numbered_layout["dock_footprints"] = [[18, 9], [60, 18]]
+	var numbered: Dictionary = PortPlan.build(numbered_layout, 1, vessel)
 	var measured_layout: Dictionary = layout.duplicate(true)
 	measured_layout["dock_footprints"] = [[60, 18]]
 	var measured: Dictionary = PortPlan.attach(PortPlan.build(measured_layout, 1, vessel), vessel)
 	var view := AboardView.new()
 	view.texts = Texts.new()
 	root.add_child(view)
+	view.set_process(false)
 	var combined: Dictionary = converted.duplicate(true)
 	combined.pieces.append_array(vessel.pieces)
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
@@ -50,9 +153,39 @@ func _run() -> void:
 	for door: Dictionary in deck.doors:
 		joined = joined or ("airlock" in door.between and door.axis == "h"
 			and is_equal_approx(float(door.line), 7.0))
-	var okay: bool = raw.pieces.size() == 3 and converted.pieces.size() == 4 \
+	var okay: bool = passer_ok and parsed.pieces[0].piece == "port_0_room" \
+		and parsed.pieces[1].piece == "port_1_room" \
+		and hall_counters.size() == 3 and quiet_counters.size() == 2 \
+		and hall_labels.size() == 3 and commerce_acts.size() == 2 \
+		and info_terminals.size() == 1 and not bool(info_terminals[0].solid) \
+		and shops_ok \
+		and mine_info.is_empty() \
+		and gallery_terminals.size() == 1 and gallery_terminals[0].piece == "port_1_room" \
+		and raw.pieces.size() == 3 and converted.pieces.size() == 4 \
 		and converted.doors.size() == 3 and converted.portals.size() == 2 and joined \
-		and multi.dock_markings.size() == 2
+		and multi.dock_markings.size() == 2 \
+		and numbered.dock_markings[0].number == 1 \
+		and numbered.dock_markings[0].piece == "port_3_room" \
+		and numbered.dock_markings[1].piece == "port_1_room" \
+		and numbered.dock_markings[0].footprint[2] == 9.0 \
+		and numbered.dock_markings[0].footprint[3] == 18.0
+	view._settings = settings
+	view.plan = hall_drawn
+	view._station_plan = hall_drawn
+	view._places = Places.new(hall_drawn, settings.places)
+	var officer_home: Vector2 = view._station_officer_home("port_0_room", [])
+	okay = okay and officer_home.is_finite() \
+		and hall_drawn.piece_named("port_0_room").rect.has_point(officer_home)
+	var office: Dictionary = PortPlan.build({"modules": [{"id": 4, "module": "police",
+		"turns": 0, "rect": [0, 0, 6000, 6000], "joints": []}]}, 0, vessel)
+	var office_plan := DeckPlan.new(office, settings)
+	view.plan = office_plan
+	view._station_plan = office_plan
+	view._places = Places.new(office_plan, settings.places)
+	var desk_home: Vector2 = view._station_officer_home("port_4_room", [])
+	okay = okay and desk_home.is_finite() \
+		and office_plan.piece_named("port_4_room").rect.has_point(desk_home)
+	view._station_plan = null
 	var capacity_mark: Dictionary = measured.dock_markings[0]
 	var footprint: Array = capacity_mark.footprint
 	var capacity_rect := Rect2(float(footprint[0]), float(footprint[1]),
@@ -118,14 +251,19 @@ func _run() -> void:
 	live_view.port_gangway_length_m = 9.0
 	root.add_child(live_view)
 	live_view.take_port_layout({"dock": 1, "layout": layout})
-	live_view.take_pilot({"state": "on", "tick": 1,
-		"vessel": {"berth": "Test orbital"}})
 	var scene := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
 	var polo: Dictionary = scene.aboard_plan()
 	scene.free()
 	live_view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
 		"vessel_class": "vessel_class.polo", "plan": polo,
-		"me": {"room": "airlock"}, "crew": []})
+		"me": {"room": "airlock"}, "crew": [], "station_npcs": [
+			{"handle": 1, "name": "Port officer", "room": "port_0_room", "hp": 3}]})
+	okay = okay and live_view.crew_avatars.is_empty()
+	live_view.take_systems({"state": "on", "tick": 1,
+		"vessel": {"berth": "Test orbital"}})
+	okay = okay and live_view.crew_avatars.has("Port officer") \
+		and live_view.crew_avatars["Port officer"].visible \
+		and live_view.rooms.get("Port officer") == "port_0_room"
 	var terminal_id := "port_1_room"
 	okay = okay and live_view.plan.piece_named(terminal_id).rect \
 		== live_view._station_plan.piece_named(terminal_id).rect
@@ -137,6 +275,21 @@ func _run() -> void:
 	okay = okay and live_view._port_dock_markings.size() == 1
 	okay = okay and live_view._station_plan.piece_named(terminal_id).rect.has_point(
 		Vector2(live_view._port_dock_markings[0].at))
+	var other_mark: Dictionary = measured.dock_markings[0].duplicate(true)
+	other_mark.number = 2
+	other_mark.footprint[0] = float(other_mark.footprint[0]) + 90.0
+	live_view._port_dock_markings.append(other_mark)
+	var other_ship := {"dock": 2, "name": "Transit", "vessel_class": "vessel_class.hopper",
+		"hull": [18, 9]}
+	live_view._sync_docked_ships([other_ship, {"dock": 1, "name": "Polo", "hull": [18, 9]}])
+	okay = okay and live_view._docked_ship_nodes.size() == 1
+	var silhouette: Node2D = live_view._docked_ship_nodes.get(2)
+	okay = okay and silhouette != null and silhouette.position.is_equal_approx(
+		Rect2(float(other_mark.footprint[0]), float(other_mark.footprint[1]),
+			float(other_mark.footprint[2]), float(other_mark.footprint[3])).get_center() * 96.0)
+	live_view._sync_docked_ships([])
+	okay = okay and live_view._docked_ship_nodes.is_empty() and live_view._dock_layer.visible
+	live_view._port_dock_markings.pop_back()
 	var markings := live_view.tarmac_marks()
 	okay = okay and not markings.is_empty() and markings.handling.size != Vector2.ZERO \
 		and markings.gangway.size != Vector2.ZERO and markings.exclusion.size != Vector2.ZERO

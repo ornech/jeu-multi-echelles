@@ -430,6 +430,8 @@ pub struct PricePoint {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeliveryContract {
     pub contract: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issuer: Option<u64>,
     pub destination: u64,
     /// Proper noun of the destination station (world data, not translated).
     pub destination_name: String,
@@ -552,6 +554,21 @@ pub enum ServerMessage {
         me: Option<Whereabouts>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         crew: Vec<CrewWhereabouts>,
+        /// Individual station staff visible in the unified docked scene.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        station_npcs: Vec<StationNpc>,
+        /// Anonymous slots in the port hall. Their numbers have local meaning only.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        passers: Vec<StationPasser>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port_shot: Option<StationShot>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port_police: Option<StationPolice>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        trade_counters: Vec<StationTradeCounter>,
+        /// Other vessels occupying numbered docks of the current establishment.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        docked_vessels: Vec<DockedVessel>,
         /// The station counter's clerk, when the vessel is at a station with a counter.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         clerk: Option<CounterClerk>,
@@ -835,6 +852,8 @@ pub enum AboardAccess {
 pub struct Whereabouts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<u32>,
     /// The character's own organization, visible to that character alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub affiliation: Option<String>,
@@ -882,6 +901,62 @@ pub struct CrewWhereabouts {
     pub activity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationNpc {
+    /// Rank in the station's character list, beginning at one; never an entity identifier.
+    pub handle: u64,
+    pub name: String,
+    pub room: String,
+    pub hp: u32,
+    pub corpse_visible: bool,
+    pub uniform_available: bool,
+    pub affiliation: String,
+    pub affiliation_type: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationPasser {
+    pub slot: u32,
+    pub room: String,
+    pub alive: bool,
+    pub corpse_visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_mm: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_mm: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationShot {
+    pub tick: u64,
+    pub room: String,
+    pub x_mm: i64,
+    pub y_mm: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationPolice {
+    pub room: String,
+    pub warnings: u32,
+    pub observed: Option<u32>,
+    pub addressed_to_me: bool,
+    pub fired: bool,
+    pub closed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationTradeCounter {
+    pub issuer: u64,
+    pub faction: String,
+    pub kind: String,
+    pub contracts: Vec<u64>,
 }
 
 /// An utterance heard aboard (specs/noyau/paroles-de-l-equipage.md, section 3.4): a speech key
@@ -944,6 +1019,19 @@ pub struct RadarBlip {
     pub dy_m: i64,
     pub vessel_class: String,
     pub registration: String,
+}
+
+/// A visible vessel at one of the port's numbered docks. Its identifier stays server-side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DockedVessel {
+    pub dock: u32,
+    pub name: String,
+    #[serde(default)]
+    pub registration: String,
+    pub vessel_class: String,
+    /// Hull length and width in metres.
+    pub hull: [u64; 2],
 }
 
 /// One line of a revised basket: the line as presented and its verdict, a stable key

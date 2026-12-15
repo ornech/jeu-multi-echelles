@@ -69,6 +69,7 @@ impl Server {
         }
         let target = now.min(reached.saturating_add(CATCH_UP_SLICE));
         let failures = port.advance_to(target)?;
+        port.advance_port_police(target, world.time)?;
         world.persist(&**port, None)?;
         world.reached.store(target, Ordering::SeqCst);
         drop(port);

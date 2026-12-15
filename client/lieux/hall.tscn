@@ -16,6 +16,7 @@ offset_right = 3072.0
 offset_bottom = 2688.0
 script = ExtResource("2")
 genre = "station_room"
+furnished = true
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0
@@ -113,56 +114,178 @@ offset_bottom = 2688.0
 script = ExtResource("3")
 exterior = "door_12"
 
-[node name="planter_1" type="Node2D" parent="room"]
-position = Vector2(960, 768)
+[node name="capitainerie_boutique" type="Node2D" parent="room"]
+position = Vector2(768, 768)
 script = ExtResource("4")
-kind = "planter"
-size = Vector2(2, 2)
+kind = "shopfront"
+size = Vector2(6, 5.5)
+service_id = "capitainerie"
+service_label = "CAPITAINERIE"
+solid = false
 
-[node name="planter_2" type="Node2D" parent="room"]
-position = Vector2(960, 1920)
+[node name="capitainerie_rear" type="Node2D" parent="room"]
+position = Vector2(768, 504)
 script = ExtResource("4")
-kind = "planter"
-size = Vector2(2, 2)
+kind = "shop_wall"
+size = Vector2(6, 0.22)
+service_id = "capitainerie"
 
-[node name="planter_3" type="Node2D" parent="room"]
-position = Vector2(2112, 768)
+[node name="capitainerie_left" type="Node2D" parent="room"]
+position = Vector2(480, 768)
 script = ExtResource("4")
-kind = "planter"
-size = Vector2(2, 2)
+kind = "shop_wall"
+size = Vector2(0.22, 5.5)
+service_id = "capitainerie"
 
-[node name="planter_4" type="Node2D" parent="room"]
-position = Vector2(2112, 1920)
+[node name="capitainerie_right" type="Node2D" parent="room"]
+position = Vector2(1056, 768)
 script = ExtResource("4")
-kind = "planter"
-size = Vector2(2, 2)
+kind = "shop_wall"
+size = Vector2(0.22, 5.5)
+service_id = "capitainerie"
 
-[node name="banquette_1" type="Node2D" parent="room"]
-position = Vector2(960, 960)
+[node name="capitainerie_front_left" type="Node2D" parent="room"]
+position = Vector2(566.4, 1032)
 script = ExtResource("4")
-kind = "banquette"
-size = Vector2(2.4, 0.6)
+kind = "shop_wall"
+size = Vector2(1.8, 0.22)
+service_id = "capitainerie"
 
-[node name="banquette_2" type="Node2D" parent="room"]
-position = Vector2(960, 1728)
+[node name="capitainerie_front_right" type="Node2D" parent="room"]
+position = Vector2(969.6, 1032)
 script = ExtResource("4")
-kind = "banquette"
-size = Vector2(2.4, 0.6)
+kind = "shop_wall"
+size = Vector2(1.8, 0.22)
+service_id = "capitainerie"
 
-[node name="banquette_3" type="Node2D" parent="room"]
-position = Vector2(2112, 960)
+[node name="accueil_capitainerie" type="Node2D" parent="room"]
+position = Vector2(768, 892.8)
 script = ExtResource("4")
-kind = "banquette"
-size = Vector2(2.4, 0.6)
+kind = "service_counter"
+size = Vector2(3.2, 0.8)
+service_id = "capitainerie"
 
-[node name="banquette_4" type="Node2D" parent="room"]
-position = Vector2(2112, 1728)
+[node name="guichet_boutique" type="Node2D" parent="room"]
+position = Vector2(2304, 768)
 script = ExtResource("4")
-kind = "banquette"
-size = Vector2(2.4, 0.6)
+kind = "shopfront"
+size = Vector2(6, 5.5)
+service_id = "guichet"
+service_label = "COMMERCE"
+solid = false
 
-[node name="console_1" type="Node2D" parent="room"]
-position = Vector2(1536, 864)
+[node name="guichet_rear" type="Node2D" parent="room"]
+position = Vector2(2304, 504)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(6, 0.22)
+service_id = "guichet"
+
+[node name="guichet_left" type="Node2D" parent="room"]
+position = Vector2(2016, 768)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(0.22, 5.5)
+service_id = "guichet"
+
+[node name="guichet_right" type="Node2D" parent="room"]
+position = Vector2(2592, 768)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(0.22, 5.5)
+service_id = "guichet"
+
+[node name="guichet_front_left" type="Node2D" parent="room"]
+position = Vector2(2102.4, 1032)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(1.8, 0.22)
+service_id = "guichet"
+
+[node name="guichet_front_right" type="Node2D" parent="room"]
+position = Vector2(2505.6, 1032)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(1.8, 0.22)
+service_id = "guichet"
+
+[node name="accueil_guichet" type="Node2D" parent="room"]
+position = Vector2(2304, 892.8)
+script = ExtResource("4")
+kind = "service_counter"
+size = Vector2(3.2, 0.8)
+service_id = "guichet"
+interaction_id = "delivery_clerk"
+screen = "delivery_contracts"
+action = "screen"
+
+[node name="terminal_commercial" type="Node2D" parent="room"]
+position = Vector2(2496, 892.8)
 script = ExtResource("4")
 kind = "console"
-size = Vector2(2.4, 0.8)
+size = Vector2(0.8, 0.8)
+service_id = "guichet"
+interaction_id = "commercial_terminal"
+screen = "commercial_terminal"
+action = "screen"
+
+[node name="police_boutique" type="Node2D" parent="room"]
+position = Vector2(768, 1920)
+script = ExtResource("4")
+kind = "shopfront"
+size = Vector2(6, 5.5)
+service_id = "police"
+service_label = "POLICE"
+solid = false
+
+[node name="police_rear" type="Node2D" parent="room"]
+position = Vector2(768, 1656)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(6, 0.22)
+service_id = "police"
+
+[node name="police_left" type="Node2D" parent="room"]
+position = Vector2(480, 1920)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(0.22, 5.5)
+service_id = "police"
+
+[node name="police_right" type="Node2D" parent="room"]
+position = Vector2(1056, 1920)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(0.22, 5.5)
+service_id = "police"
+
+[node name="police_front_left" type="Node2D" parent="room"]
+position = Vector2(566.4, 2184)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(1.8, 0.22)
+service_id = "police"
+
+[node name="police_front_right" type="Node2D" parent="room"]
+position = Vector2(969.6, 2184)
+script = ExtResource("4")
+kind = "shop_wall"
+size = Vector2(1.8, 0.22)
+service_id = "police"
+
+[node name="accueil_police" type="Node2D" parent="room"]
+position = Vector2(768, 2044.8)
+script = ExtResource("4")
+kind = "service_counter"
+size = Vector2(3.2, 0.8)
+service_id = "police"
+
+[node name="borne_information" type="Node2D" parent="room"]
+position = Vector2(2304, 1920)
+script = ExtResource("4")
+kind = "console"
+size = Vector2(1.2, 0.8)
+solid = false
+interaction_id = "port_information"
+screen = "port_information"
+action = "screen"

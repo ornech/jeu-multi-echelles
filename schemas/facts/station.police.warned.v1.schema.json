@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.warned.v1.schema.json",
+  "title": "station.police.warned",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["station", "target", "number"],
+  "properties": {
+    "station": {"type": "integer", "minimum": 1},
+    "target": {"type": "integer", "minimum": 1},
+    "number": {"type": "integer", "minimum": 1}
+  }
+}

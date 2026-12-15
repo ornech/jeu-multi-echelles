@@ -38,6 +38,17 @@ pub struct Recipe {
     /// The place of the ring that leads to the hub.
     pub(crate) lift: String,
     pub(crate) per_port: Vec<String>,
+    /// Services whose public counter is inside the central hall.
+    pub(crate) hall_services: Vec<String>,
+    /// Number of anonymous pedestrians in the central hall for the first playable slice.
+    pub(crate) hall_passers: u64,
+    pub(crate) passers_per_dock: u64,
+    /// One information kiosk near each group of this many docks; zero disables dock kiosks.
+    pub(crate) information_docks_per_terminal: u64,
+    pub(crate) passer_corpse_real_ms: u64,
+    pub(crate) police_arrival_real_ms: u64,
+    pub(crate) police_warning_interval_real_ms: u64,
+    pub(crate) police_warning_count: u64,
     /// One where an organisation controls the place.
     pub(crate) counter: String,
     /// For each kind of establishment under a state.
@@ -139,6 +150,29 @@ impl Recipe {
             berths_per_wing: positive(&file["postes_par_aile"], "postes_par_aile")?,
             concourse: function(&file["allee"], "allee")?,
             per_port: functions("par_port")?,
+            hall_services: functions("accueil_hall")?,
+            hall_passers: file["passants_hall"]
+                .as_u64()
+                .ok_or_else(|| invalid("passants_hall"))?,
+            passers_per_dock: file["passants_par_quai"]
+                .as_u64()
+                .ok_or_else(|| invalid("passants_par_quai"))?,
+            information_docks_per_terminal: file["quais_par_borne_information"]
+                .as_u64()
+                .ok_or_else(|| invalid("quais_par_borne_information"))?,
+            passer_corpse_real_ms: positive(
+                &file["corps_passant_duree_reelle_ms"],
+                "corps_passant_duree_reelle_ms",
+            )?,
+            police_arrival_real_ms: positive(
+                &file["police_arrivee_reelle_ms"],
+                "police_arrivee_reelle_ms",
+            )?,
+            police_warning_interval_real_ms: positive(
+                &file["police_intervalle_sommation_reelle_ms"],
+                "police_intervalle_sommation_reelle_ms",
+            )?,
+            police_warning_count: positive(&file["police_sommations"], "police_sommations")?,
             counter: function(&file["guichet"], "guichet")?,
             per_kind: file["par_genre"]
                 .as_object()

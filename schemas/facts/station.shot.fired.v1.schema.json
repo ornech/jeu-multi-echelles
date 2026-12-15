@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.shot.fired.v1.schema.json",
+  "title": "station.shot.fired",
+  "description": "A gunshot reported in a validated module of the shooter's docked port. Coordinates are millimetres relative to that module.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["shooter", "station", "module", "x_mm", "y_mm"],
+  "properties": {
+    "shooter": {"type": "integer", "minimum": 1},
+    "station": {"type": "integer", "minimum": 1},
+    "module": {"type": "integer", "minimum": 0},
+    "x_mm": {"type": "integer", "minimum": 0},
+    "y_mm": {"type": "integer", "minimum": 0}
+  }
+}

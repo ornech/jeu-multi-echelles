@@ -15,8 +15,8 @@ mod catalog;
 mod commerce;
 mod creation;
 mod credit;
-mod crew_order;
 mod crew_health;
+mod crew_order;
 mod delivery;
 mod demography;
 mod distress;
@@ -25,8 +25,8 @@ mod entry;
 mod fact;
 mod fact_log;
 mod flight;
-mod industry;
 mod incident;
+mod industry;
 mod intent;
 mod journal;
 mod kernel;
@@ -37,6 +37,7 @@ mod market;
 mod mine;
 mod pilot;
 mod population;
+mod port_incident;
 mod presence;
 mod propulsion;
 mod protocol;
@@ -55,9 +56,9 @@ mod snapshot;
 mod space;
 mod speech;
 mod supply;
-mod uniform;
 mod time;
 mod trajectory;
+mod uniform;
 mod zero_state;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
@@ -92,10 +93,10 @@ pub use fact::{
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
-pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use incident::{
     IncidentContext, IncidentObservation, IncidentResponse, LocalResponse, assess_injury,
 };
+pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};
@@ -110,16 +111,17 @@ pub use pilot::{
     PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
+pub use port_incident::{PortPolice, PortPresence, PortShot, PortVictim};
 pub use presence::{MoveRefusal, RoomOf, route};
 pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
 pub use protocol::ParamSource;
 pub use query::{
-    ActionableSituation, AuthorView, ClaimView, ContentView, CrewMemberView, EntryView,
-    LogbookView, MacroscopicCohort, MacroscopicDelivery, MacroscopicMarketLine,
+    ActionableSituation, AuthorView, ClaimView, ContentView, CrewMemberView, DockedVesselView,
+    EntryView, LogbookView, MacroscopicCohort, MacroscopicDelivery, MacroscopicMarketLine,
     MacroscopicProjection, NamedEntity, ParamView, PositionView, QueryRefusal, SituationAction,
-    SituationConsequence, SituationConstraint, SituationObjective, VesselCargoView,
-    VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselPlanView, VesselPropertyView,
-    VesselSystemView, VesselView,
+    SituationConsequence, SituationConstraint, SituationObjective, TradeFactionView,
+    VesselCargoView, VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselPlanView,
+    VesselPropertyView, VesselSystemView, VesselView,
 };
 pub use radar::{Blip, RadarImage};
 pub use regimes::{

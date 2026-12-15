@@ -5,7 +5,20 @@ extends RefCounted
 const PX := 96.0
 
 
+static func public_hall(layout: Dictionary) -> int:
+	if not bool(layout.get("on_ground", false)):
+		for module: Dictionary in layout.get("modules", []):
+			if str(module.get("function", "")) == "moyeu":
+				return int(module.get("id", 0))
+	return 0
+
+
 static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictionary:
+	var reception := public_hall(layout)
+	var hall_scene: PackedScene = load("res://lieux/hall.tscn")
+	var hall_node := hall_scene.instantiate()
+	var reception_props: Array = hall_node.geometry().get("pieces", [])[0].get("props", [])
+	hall_node.free()
 	var result := {"pieces": [], "doors": [], "portals": [], "dock_markings": [],
 		"on_ground": bool(layout.get("on_ground", false))}
 	var rooms := {}
@@ -30,17 +43,35 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 		var original := Vector2(span.y, span.x) if turns % 2 else span
 		var ids := {}
 		for owned: Dictionary in geometry.get("pieces", []):
+			var is_reception := int(module.get("id", -1)) == reception
+			var owned_props: Array = reception_props if is_reception and name == "moyeu" \
+				else owned.get("props", [])
 			var local := _turned_rect(owned.rect, original, turns)
-			var id := "port_%s_%s" % [module.get("id", 0), owned.id]
+			var id := "port_%s_%s" % [int(module.get("id", 0)), owned.id]
 			ids[owned.id] = id
 			var piece := {"piece": id, "kind": str(owned.kind), "local_only": true,
 				"rect": _array_rect(origin + Vector2(local[0], local[1]),
-					Vector2(local[2], local[3])), "props": []}
+					Vector2(local[2], local[3])), "props": [],
+				"furnished": is_reception or bool(owned.get("furnished", false))}
 			if bool(layout.get("on_ground", false)) and bool(module.get("terminal", false)):
 				piece["open_deck"] = true
 			if layout.get("style", {}) is Dictionary and not layout.get("style", {}).is_empty():
 				piece["look"] = {"floor": "port_floor", "wall": "port_wall"}
-			for prop: Dictionary in owned.get("props", []):
+			for prop: Dictionary in owned_props:
+				if str(prop.get("interaction_id", "")) == "port_information" \
+						and name in ["hall", "moyeu"] and not is_reception:
+					continue
+				if str(prop.get("interaction_id", "")) == "port_information" \
+						and layout.has("information_terminals"):
+					if is_reception and layout.information_terminals.is_empty():
+						continue
+					if name == "galerie" and not layout.information_terminals.has(
+								int(module.get("id", -1))):
+						continue
+				var service := str(prop.get("service_id", ""))
+				if name in ["hall", "moyeu"] and service != "" \
+						and (not is_reception or service not in layout.get("hall_services", [])):
+					continue
 				var entry: Dictionary = prop.duplicate(true)
 				var old_point: Vector2 = Vector2(float(owned.rect[0]),
 					float(owned.rect[1])) + Vector2(entry.centre)
@@ -90,7 +121,9 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 					"target_piece": b})
 				result.portals.append({"piece": b, "at": there, "target": here,
 					"target_piece": a})
-	berth_ids.sort()
+	berth_ids.sort_custom(func(a: int, b: int) -> bool:
+		return int(layout.get("modules", [])[a].get("dock_number", a + 1)) \
+			< int(layout.get("modules", [])[b].get("dock_number", b + 1)))
 	var footprints: Array = layout.get("dock_footprints", [])
 	for index in berth_ids.size():
 		var berth_id := berth_ids[index]

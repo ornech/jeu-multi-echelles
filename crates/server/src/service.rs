@@ -121,6 +121,38 @@ struct ClerkHitPayload {
     counter: u64,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationCharacterHitPayload {
+    handle: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationShotPayload {
+    module: u32,
+    x_mm: i64,
+    y_mm: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationPresencePayload {
+    module: u32,
+    x_mm: i64,
+    y_mm: i64,
+    armed: bool,
+    present: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationPasserHitPayload {
+    slot: u32,
+    x_mm: i64,
+    y_mm: i64,
+}
+
 /// Payload of `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2). No
 /// `character` field: the commander is the session's. `intercom` lifts the condition of the
 /// same room (section 3.10).
@@ -647,6 +679,7 @@ fn delivery_contract(
     let open = contract.status == kernel::ContractStatus::Available;
     let (received, due_at) = port.delivery_progress(contract.contract);
     DeliveryContract {
+        issuer: port.delivery_issuer(contract.contract).map(|id| id.0),
         received: (received > 0).then_some(received),
         due_at,
         origin: contract.offer_station.0,
@@ -726,10 +759,62 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "station.character.hit.report" => {
+            match serde_json::from_value::<StationCharacterHitPayload>(body.intent.payload.clone())
+            {
+                Ok(StationCharacterHitPayload { handle }) if handle > 0 => {
+                    kernel::IntentBody::StationCharacterHit { handle }
+                }
+                _ => return malformed(),
+            }
+        }
+        "station.shot.fire" => {
+            match serde_json::from_value::<StationShotPayload>(body.intent.payload.clone()) {
+                Ok(StationShotPayload { module, x_mm, y_mm }) if x_mm >= 0 && y_mm >= 0 => {
+                    kernel::IntentBody::StationShotFired { module, x_mm, y_mm }
+                }
+                _ => return malformed(),
+            }
+        }
+        "station.presence.report" => {
+            match serde_json::from_value::<StationPresencePayload>(body.intent.payload.clone()) {
+                Ok(StationPresencePayload {
+                    module,
+                    x_mm,
+                    y_mm,
+                    armed,
+                    present,
+                }) if x_mm >= 0 && y_mm >= 0 => kernel::IntentBody::StationPresence {
+                    module,
+                    x_mm,
+                    y_mm,
+                    armed,
+                    present,
+                },
+                _ => return malformed(),
+            }
+        }
+        "station.passer.hit.report" => {
+            match serde_json::from_value::<StationPasserHitPayload>(body.intent.payload.clone()) {
+                Ok(StationPasserHitPayload { slot, x_mm, y_mm }) if x_mm >= 0 && y_mm >= 0 => {
+                    kernel::IntentBody::StationPasserHit { slot, x_mm, y_mm }
+                }
+                _ => return malformed(),
+            }
+        }
         "character.uniform.take" => {
             match serde_json::from_value::<ProjectileHitPayload>(body.intent.payload.clone()) {
                 Ok(ProjectileHitPayload { member }) if member > 0 => {
                     kernel::IntentBody::UniformTake { member }
+                }
+                _ => return malformed(),
+            }
+        }
+        "station.character.uniform.take" => {
+            match serde_json::from_value::<StationCharacterHitPayload>(body.intent.payload.clone())
+            {
+                Ok(StationCharacterHitPayload { handle }) if handle > 0 => {
+                    kernel::IntentBody::StationUniformTake { handle }
                 }
                 _ => return malformed(),
             }
@@ -1042,7 +1127,16 @@ fn submit(
             // the advance task reached (specs/noyau/avance-du-monde.md, section 3.3).
             let tick = time.tick_at(clock.now_ms()).max(reached);
             match port.submit_intent(tick, &intent) {
-                Ok(()) => accepted,
+                Ok(()) => {
+                    if let Err(error) = port.advance_port_police(tick, time) {
+                        logs.write(
+                            Category::World,
+                            Level::Error,
+                            format_args!("Port police could not advance: {error}"),
+                        );
+                    }
+                    accepted
+                }
                 Err(kernel::IntentRejection::Basket(reviews)) => ServerMessage::BasketRevised {
                     request,
                     lines: reviews.into_iter().map(basket_line_review).collect(),

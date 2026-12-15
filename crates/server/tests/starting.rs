@@ -11,10 +11,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use common::{
-    ACCOUNT, CountingEntropy, ManualClock, Probe, enrolments_of, open, position, world_rig_timed,
+    ACCOUNT, CountingEntropy, ManualClock, Probe, enrolments_of, open, position, send,
+    world_rig_timed,
 };
-use kernel::{EntityId, Kernel, Payload};
-use protocol::message::{ServerMessage, ViewContent};
+use kernel::{EntityId, FactPayload, Intent, IntentBody, Kernel, Payload};
+use protocol::message::{
+    IntentBody as ProtocolIntentBody, Outcome, ServerMessage, Signed, SubmitBody, ViewContent,
+};
 use server::connection::Server;
 use server::starting::{self, StartingWorld};
 
@@ -43,6 +46,10 @@ fn controlled(kernel: &Kernel) -> EntityId {
     kernel
         .controlled_character(&first_account())
         .expect("the account controls a character")
+}
+
+fn public_hall_room(station: EntityId) -> String {
+    format!("port_{}_room", world().kernel.port_public_hall(station))
 }
 
 /// SM-T01: the FactLog holds the definitions of the catalogue then one checkpoint, and the account of the game
@@ -77,6 +84,7 @@ fn the_fifty_establishments_have_port_generator_entries() {
     assert_eq!(port["id"], "kourou");
     assert!(!port["modules"].as_array().unwrap().is_empty());
     assert_eq!(port["dock_footprints"].as_array().unwrap().len(), 20);
+    assert_eq!(port["hall_passers"], 6);
     let active = loaded
         .kernel
         .place_layout(EntityId(1))
@@ -88,8 +96,497 @@ fn the_fifty_establishments_have_port_generator_entries() {
 }
 
 #[test]
+fn anonymous_hall_death_is_shared_and_subtracted_once_from_the_cohort() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let ship = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(ship).unwrap();
+    assert_eq!(kernel.port_hall_passer_count(station), 6);
+    let presence = Intent {
+        intent_id: "hall-presence".into(),
+        character,
+        session_character: character,
+        body: IntentBody::StationPresence {
+            module: 0,
+            x_mm: 1000,
+            y_mm: 1000,
+            armed: true,
+            present: true,
+        },
+    };
+    let shot = Intent {
+        intent_id: "hall-shot".into(),
+        character,
+        session_character: character,
+        body: IntentBody::StationShotFired {
+            module: 0,
+            x_mm: 1000,
+            y_mm: 1000,
+        },
+    };
+    let hit = Intent {
+        intent_id: "hall-passer-hit".into(),
+        character,
+        session_character: character,
+        body: IntentBody::StationPasserHit {
+            slot: 0,
+            x_mm: 1500,
+            y_mm: 1000,
+        },
+    };
+    assert!(kernel.submit_intent(1, &hit).is_err());
+    assert!(kernel.submit_intent(1, &shot).is_err());
+    kernel.submit_intent(1, &presence).unwrap();
+    kernel.submit_intent(1, &shot).unwrap();
+    assert_eq!(kernel.port_latest_shot(station).unwrap().module, 0);
+    kernel.submit_intent(1, &hit).unwrap();
+    assert_eq!(kernel.port_victims(station).len(), 1);
+    assert_eq!(kernel.port_victims(station)[0].slot, 0);
+    // The slot started at reception; the reported hit happened after walking to module zero.
+    assert_eq!(
+        kernel.port_passer_slots(station)[0].1,
+        kernel.port_public_hall(station)
+    );
+    assert_eq!(kernel.port_victims(station)[0].module, 0);
+    assert!(
+        kernel
+            .submit_intent(
+                2,
+                &Intent {
+                    intent_id: "second-hit".into(),
+                    ..hit
+                }
+            )
+            .is_err()
+    );
+    assert_eq!(kernel.port_victims(station).len(), 1);
+    assert_eq!(
+        kernel
+            .fact_log()
+            .facts()
+            .iter()
+            .filter(|fact| matches!(
+                fact.payload(), FactPayload::CohortMembersLeft { ledger_reason, count: 1, .. }
+                    if ledger_reason == "population.death"
+            ))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn hall_police_reports_after_arrival_and_fires_after_three_unheeded_warnings() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let ship = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(ship).unwrap();
+    let intent = |name: &str, body| Intent {
+        intent_id: name.into(),
+        character,
+        session_character: character,
+        body,
+    };
+    kernel
+        .submit_intent(
+            1,
+            &intent(
+                "presence",
+                IntentBody::StationPresence {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                    armed: true,
+                    present: true,
+                },
+            ),
+        )
+        .unwrap();
+    kernel
+        .submit_intent(
+            1,
+            &intent(
+                "shot",
+                IntentBody::StationShotFired {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                },
+            ),
+        )
+        .unwrap();
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    assert_eq!(kernel.port_police(station).unwrap().warnings, 1);
+    assert_eq!(kernel.port_police(station).unwrap().observed, None);
+    kernel
+        .submit_intent(
+            1,
+            &intent(
+                "passer",
+                IntentBody::StationPasserHit {
+                    slot: 0,
+                    x_mm: 1500,
+                    y_mm: 1000,
+                },
+            ),
+        )
+        .unwrap();
+    kernel.advance_port_police(3, 24, 60_000).unwrap();
+    assert_eq!(kernel.port_police(station).unwrap().observed, Some(1));
+    assert_eq!(kernel.port_police(station).unwrap().warnings, 2);
+    kernel.advance_port_police(5, 24, 60_000).unwrap();
+    assert_eq!(kernel.port_police(station).unwrap().warnings, 3);
+    assert_eq!(kernel.crew_hp(character), Some(3));
+    kernel.advance_port_police(7, 24, 60_000).unwrap();
+    assert!(kernel.port_police(station).unwrap().fired);
+    assert_eq!(kernel.crew_hp(character), Some(2));
+}
+
+#[test]
+fn stowing_the_weapon_cancels_the_police_shot() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let ship = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(ship).unwrap();
+    let intent = |name: &str, body| Intent {
+        intent_id: name.into(),
+        character,
+        session_character: character,
+        body,
+    };
+    kernel
+        .submit_intent(
+            1,
+            &intent(
+                "presence",
+                IntentBody::StationPresence {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                    armed: true,
+                    present: true,
+                },
+            ),
+        )
+        .unwrap();
+    kernel
+        .submit_intent(
+            1,
+            &intent(
+                "shot",
+                IntentBody::StationShotFired {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                },
+            ),
+        )
+        .unwrap();
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    kernel
+        .submit_intent(
+            2,
+            &intent(
+                "stowed",
+                IntentBody::StationPresence {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                    armed: false,
+                    present: true,
+                },
+            ),
+        )
+        .unwrap();
+    kernel.advance_port_police(7, 24, 60_000).unwrap();
+    assert!(kernel.port_police(station).unwrap().closed);
+    assert!(!kernel.port_police(station).unwrap().fired);
+    assert_eq!(kernel.crew_hp(character), Some(3));
+}
+
+#[test]
+fn leaving_the_port_room_cancels_the_police_shot() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let ship = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(ship).unwrap();
+    let report = |name: &str, present: bool| Intent {
+        intent_id: name.into(),
+        character,
+        session_character: character,
+        body: IntentBody::StationPresence {
+            module: 0,
+            x_mm: 1000,
+            y_mm: 1000,
+            armed: true,
+            present,
+        },
+    };
+    kernel.submit_intent(1, &report("in-hall", true)).unwrap();
+    kernel
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "shot".into(),
+                character,
+                session_character: character,
+                body: IntentBody::StationShotFired {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                },
+            },
+        )
+        .unwrap();
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    kernel
+        .submit_intent(2, &report("out-of-hall", false))
+        .unwrap();
+    kernel.advance_port_police(7, 24, 60_000).unwrap();
+    assert!(kernel.port_police(station).unwrap().closed);
+    assert!(!kernel.port_police(station).unwrap().fired);
+    assert_eq!(kernel.crew_hp(character), Some(3));
+}
+
+#[test]
+fn port_officers_are_world_characters_drawn_from_the_local_population() {
+    let loaded = world();
+    let rows = world::starting::load(&root()).unwrap().sources;
+    for place in loaded.layouts.places() {
+        let layout: serde_json::Value =
+            serde_json::from_str(&loaded.layouts.layout(place).unwrap().unwrap()).unwrap();
+        let has_police = layout["hall_services"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|service| service == "police");
+        let officers = loaded.kernel.characters_at(place);
+        assert_eq!(
+            officers.len(),
+            if has_police { 2 } else { 0 },
+            "place {}",
+            place.0
+        );
+        let cohort = rows.world["cohorte"]
+            .rows
+            .iter()
+            .find(|row| row["habiter"].as_u64() == Some(place.0))
+            .unwrap();
+        assert_eq!(
+            cohort["effectif"].as_u64().unwrap(),
+            layout["population"].as_u64().unwrap() - officers.len() as u64
+        );
+        for (officer, _) in officers {
+            assert_eq!(loaded.kernel.crew_hp(officer), Some(3));
+            assert!(loaded.kernel.initial_affiliation_of(officer).is_some());
+        }
+    }
+}
+
+#[test]
+fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
+    let loaded = starting::load(&root()).unwrap();
+    let attacker = controlled(&loaded.kernel);
+    let ship = loaded.kernel.vessel_view(attacker).unwrap().vessel;
+    let station = loaded.kernel.moored_at(ship).unwrap();
+    let officers = loaded.kernel.characters_at(station);
+    assert_eq!(officers.len(), 2);
+    let target = officers[0].0;
+    let mut kernel = loaded.kernel.clone();
+    assert!(
+        kernel
+            .submit_intent(
+                1,
+                &Intent {
+                    intent_id: "invalid-police-handle".into(),
+                    character: attacker,
+                    session_character: attacker,
+                    body: IntentBody::StationCharacterHit { handle: 3 },
+                }
+            )
+            .is_err()
+    );
+    assert_eq!(kernel.crew_hp(target), Some(3));
+    for hit in 1..=3 {
+        kernel
+            .submit_intent(
+                hit,
+                &Intent {
+                    intent_id: format!("police-hit-{hit}"),
+                    character: attacker,
+                    session_character: attacker,
+                    body: IntentBody::StationCharacterHit { handle: 1 },
+                },
+            )
+            .unwrap();
+        assert_eq!(kernel.crew_hp(target), Some(3 - hit as u32));
+    }
+    assert_eq!(kernel.crew_dead_at(target), Some(3));
+    assert!(kernel.uniform_available(target));
+    kernel
+        .submit_intent(
+            4,
+            &Intent {
+                intent_id: "police-uniform".into(),
+                character: attacker,
+                session_character: attacker,
+                body: IntentBody::StationUniformTake { handle: 1 },
+            },
+        )
+        .unwrap();
+    assert!(!kernel.uniform_available(target));
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(kernel),
+        loaded.time,
+        None,
+        4,
+        Some(loaded.layouts),
+    );
+    let client = open(&server, 1);
+    let ServerMessage::Aboard { station_npcs, .. } = client.conn.aboard(4).unwrap() else {
+        panic!("aboard view expected");
+    };
+    assert_eq!(station_npcs.len(), 2);
+    assert_eq!(station_npcs[0].handle, 1);
+    assert_eq!(station_npcs[0].room, public_hall_room(station));
+    assert_eq!(station_npcs[0].hp, 0);
+    assert!(station_npcs[0].corpse_visible);
+    assert!(!station_npcs[0].uniform_available);
+    assert!(
+        station_npcs[1].room.starts_with("port_")
+            && station_npcs[1].room != public_hall_room(station)
+    );
+    let expiry = 3 + 120_000u64.div_ceil(world().time.region_tick_ms.max(1));
+    let ServerMessage::Aboard {
+        station_npcs: expired,
+        ..
+    } = client.conn.aboard(expiry).unwrap()
+    else {
+        panic!("aboard view expected");
+    };
+    assert!(!expired[0].corpse_visible);
+}
+
+#[test]
+fn the_station_hit_intent_uses_the_local_rank_from_the_aboard_view() {
+    let loaded = starting::load(&root()).unwrap();
+    let character = controlled(&loaded.kernel);
+    let ship = loaded.kernel.vessel_view(character).unwrap().vessel;
+    let station = loaded.kernel.moored_at(ship).unwrap();
+    let expected_passers = loaded.kernel.port_passer_slots(station).len();
+    let clock = Arc::new(ManualClock::default());
+    let step = loaded.time.region_tick_ms.div_ceil(loaded.time.k);
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        0,
+        Some(loaded.layouts),
+    );
+    let mut client = open(&server, 1);
+    let ServerMessage::Aboard {
+        station_npcs,
+        passers,
+        ..
+    } = client.conn.aboard(0).unwrap()
+    else {
+        panic!("aboard view expected");
+    };
+    assert_eq!(station_npcs.len(), 2);
+    assert_eq!(passers.len(), expected_passers);
+    assert_eq!(
+        passers
+            .iter()
+            .filter(|passer| passer.room == public_hall_room(station))
+            .count(),
+        6
+    );
+    assert!(
+        passers
+            .iter()
+            .all(|passer| passer.alive && !passer.corpse_visible)
+    );
+    assert_eq!(station_npcs[0].handle, 1);
+    clock.advance(step);
+    let reply = send(
+        &mut client,
+        &Signed::IntentSubmit(SubmitBody {
+            request: 1,
+            intent_id: "station-local-rank-hit".into(),
+            intent: ProtocolIntentBody {
+                kind: "station.character.hit.report".into(),
+                type_version: 1,
+                payload: serde_json::json!({"handle": station_npcs[0].handle}),
+            },
+        }),
+    );
+    assert!(
+        matches!(
+            reply.send,
+            Some(ServerMessage::IntentResult {
+                outcome: Outcome::Accepted,
+                ..
+            })
+        ),
+        "{reply:?}"
+    );
+    let ServerMessage::Aboard {
+        station_npcs: updated,
+        ..
+    } = client.conn.aboard(1).unwrap()
+    else {
+        panic!("aboard view expected");
+    };
+    assert_eq!(updated[0].hp, 2);
+}
+
+#[test]
 fn a_moored_player_receives_the_recorded_port_plan() {
     let loaded = starting::load(&root()).expect("the starting world");
+    let character = controlled(&loaded.kernel);
+    let own = loaded.kernel.vessel_view(character).unwrap().vessel;
+    let station = loaded.kernel.moored_at(own).expect("moored at the port");
+    let expected: Vec<_> = loaded
+        .kernel
+        .docked_vessels_at(station)
+        .into_iter()
+        .collect();
+    assert!(!expected.is_empty());
+    assert!(
+        expected
+            .iter()
+            .all(|vessel| !vessel.registration.is_empty())
+    );
+    let leaving = expected
+        .iter()
+        .find(|vessel| vessel.vessel != own)
+        .unwrap()
+        .vessel;
+    let mut departed = loaded.kernel.clone();
+    departed
+        .record_world_fact(
+            1,
+            FactPayload::VesselDepartureOccurred {
+                vessel: leaving,
+                base: "test-departure".into(),
+            },
+        )
+        .unwrap();
+    assert!(
+        !departed
+            .docked_vessels_at(station)
+            .iter()
+            .any(|vessel| vessel.vessel == leaving)
+    );
     let server = Server::with_restored_world_and_layouts(
         enrolments_of(&[(ACCOUNT, 1)]),
         Arc::new(ManualClock::default()),
@@ -101,7 +598,61 @@ fn a_moored_player_receives_the_recorded_port_plan() {
         Some(loaded.layouts),
     );
     let client = open(&server, 1);
+    let ServerMessage::Aboard {
+        docked_vessels,
+        passers,
+        station_npcs,
+        ..
+    } = client.conn.aboard(1).unwrap()
+    else {
+        panic!("an aboard view was expected");
+    };
+    assert!(passers.len() > 6);
+    assert_eq!(
+        passers
+            .iter()
+            .filter(|passer| passer.room == public_hall_room(station))
+            .count(),
+        6
+    );
+    assert_eq!(station_npcs.len(), 2);
+    assert_eq!(docked_vessels.len(), expected.len());
+    for (actual, source) in docked_vessels.iter().zip(expected.iter()) {
+        assert_eq!(
+            (
+                actual.dock,
+                &actual.name,
+                &actual.registration,
+                &actual.vessel_class,
+                actual.hull
+            ),
+            (
+                source.dock,
+                &source.name,
+                &source.registration,
+                &source.vessel_class,
+                source.hull
+            )
+        );
+    }
+    assert!(
+        docked_vessels
+            .windows(2)
+            .all(|pair| pair[0].dock < pair[1].dock)
+    );
     assert!(client.conn.port_key().is_some());
+    // Let the Godot integration test consume the actual server projection and recorded layout.
+    if let Some(path) = std::env::var_os("PORT_SCENE_FIXTURE") {
+        std::fs::write(
+            path,
+            serde_json::to_vec(&serde_json::json!({
+                "aboard": client.conn.aboard(1).unwrap(),
+                "port": client.conn.port_layout(1).unwrap().unwrap(),
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    }
     let ServerMessage::PortLayout { dock, layout, .. } = client
         .conn
         .port_layout(1)
@@ -112,6 +663,16 @@ fn a_moored_player_receives_the_recorded_port_plan() {
     };
     assert!(dock > 0);
     assert_eq!(layout["id"], "kourou");
+    assert_eq!(
+        passers.len(),
+        6 + layout["docks"].as_u64().unwrap() as usize
+    );
+    let footprints = layout["dock_footprints"].as_array().unwrap();
+    for vessel in &docked_vessels {
+        let capacity = footprints[(vessel.dock - 1) as usize].as_array().unwrap();
+        assert!(vessel.hull[0] <= capacity[0].as_u64().unwrap());
+        assert!(vessel.hull[1] <= capacity[1].as_u64().unwrap());
+    }
     let ServerMessage::PortLayout { layout: again, .. } = client
         .conn
         .port_layout(2)

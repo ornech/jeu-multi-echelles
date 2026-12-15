@@ -3,7 +3,7 @@
 use crate::{Error, Module, Port, Recipe, Style, Styles, assemble, refuse};
 use serde_json::{Value, json};
 use starting_world::settlements::Settlement;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::path::Path;
 
@@ -184,6 +184,7 @@ fn layout_entry(
             json!({
                 "id": index,
                 "module": module.module,
+                "dock_number": module.dock_number,
                 "checksum": checksum,
                 "turns": module.turns,
                 "function": module.function,
@@ -195,6 +196,57 @@ fn layout_entry(
             })
         })
         .collect();
+    let mut hall_services = recipe.of(&base.kind).hall_services.clone();
+    let active_recipe = recipe.of(&base.kind);
+    let mut information_terminals = Vec::new();
+    if active_recipe.information_docks_per_terminal > 0 {
+        let mut docks: Vec<_> = port
+            .modules
+            .iter()
+            .enumerate()
+            .filter_map(|(id, module)| module.dock_number.map(|number| (number, id)))
+            .collect();
+        docks.sort_by_key(|(number, _)| *number);
+        let group_size =
+            usize::try_from(active_recipe.information_docks_per_terminal).unwrap_or(usize::MAX);
+        for group in docks.chunks(group_size.max(1)) {
+            if let Some(gallery) =
+                nearest_gallery(port, group[group.len() / 2].1, &active_recipe.gallery)
+                && !information_terminals.contains(&gallery)
+            {
+                information_terminals.push(gallery);
+            }
+        }
+    }
+    let gallery_ids: Vec<_> = port
+        .modules
+        .iter()
+        .enumerate()
+        .filter(|(_, module)| module.function == active_recipe.gallery)
+        .map(|(index, _)| index)
+        .collect();
+    let mut passer_slots = Vec::new();
+    for slot in 0..active_recipe.hall_passers {
+        passer_slots.push(json!({"slot": slot, "module": 0}));
+    }
+    let extras = base.docks.unwrap_or(0).max(0) as u64 * active_recipe.passers_per_dock;
+    for offset in 0..extras {
+        let module = gallery_ids
+            .get(offset as usize % gallery_ids.len().max(1))
+            .copied()
+            .unwrap_or(0);
+        passer_slots.push(json!({"slot": active_recipe.hall_passers + offset, "module": module}));
+    }
+    if base.authority.is_some() {
+        hall_services.push(recipe.of(&base.kind).counter.clone());
+    }
+    if port
+        .modules
+        .iter()
+        .any(|module| module.function == "poste de police" || module.function == "commissariat")
+    {
+        hall_services.push("police".to_string());
+    }
     let mut entry = json!({
         "id": base.id,
         "kind": base.kind,
@@ -203,6 +255,14 @@ fn layout_entry(
         "docks": base.docks,
         "population": base.population,
         "authority": base.authority,
+        "hall_services": hall_services,
+        "information_terminals": information_terminals,
+        "hall_passers": recipe.of(&base.kind).hall_passers,
+        "passer_slots": passer_slots,
+        "passer_corpse_real_ms": recipe.of(&base.kind).passer_corpse_real_ms,
+        "police_arrival_real_ms": recipe.of(&base.kind).police_arrival_real_ms,
+        "police_warning_interval_real_ms": recipe.of(&base.kind).police_warning_interval_real_ms,
+        "police_warning_count": recipe.of(&base.kind).police_warning_count,
         "style": {
             "walls": look.walls,
             "floor": look.floor,
@@ -217,6 +277,28 @@ fn layout_entry(
         entry["gravity_milli_g"] = json!(recipe.orbit_gravity_milli_g);
     }
     entry
+}
+
+fn nearest_gallery(port: &Port, start: usize, gallery: &str) -> Option<usize> {
+    let mut pending = VecDeque::from([start]);
+    let mut visited = vec![false; port.modules.len()];
+    while let Some(id) = pending.pop_front() {
+        if visited[id] {
+            continue;
+        }
+        visited[id] = true;
+        if port.modules[id].function == gallery {
+            return Some(id);
+        }
+        for (_, peer) in &port.modules[id].joints {
+            if let Some(peer) = peer
+                && !visited[*peer]
+            {
+                pending.push_back(*peer);
+            }
+        }
+    }
+    None
 }
 
 /// Writes a layout, never over a file the tool did not write.

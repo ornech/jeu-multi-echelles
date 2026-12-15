@@ -115,7 +115,7 @@ enum Command {
         #[arg(long)]
         room: String,
     },
-    /// Reports a projectile hit on a numbered crew member or a counter clerk.
+    /// Reports a projectile hit on a crew member, a counter clerk or station staff.
     Hit {
         #[command(flatten)]
         link: Link,
@@ -123,13 +123,54 @@ enum Command {
         member: Option<u64>,
         #[arg(long)]
         counter: Option<u64>,
+        #[arg(long)]
+        station_member: Option<u64>,
+    },
+    /// Reports a shot in a module of the port, with local millimetre coordinates.
+    StationShot {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        x_mm: i64,
+        #[arg(long)]
+        y_mm: i64,
+    },
+    /// Reports the player's checked port room, local position and visible weapon state.
+    StationPresence {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        x_mm: i64,
+        #[arg(long)]
+        y_mm: i64,
+        #[arg(long, action = clap::ArgAction::Set)]
+        armed: bool,
+        #[arg(long, action = clap::ArgAction::Set)]
+        present: bool,
+    },
+    /// Reports a lethal hit on an anonymous passer slot in the port hall.
+    StationPasserHit {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        slot: u32,
+        #[arg(long)]
+        x_mm: i64,
+        #[arg(long)]
+        y_mm: i64,
     },
     /// Takes the uniform of a dead numbered crew member.
     UniformTake {
         #[command(flatten)]
         link: Link,
         #[arg(long)]
-        member: u64,
+        member: Option<u64>,
+        #[arg(long)]
+        station_member: Option<u64>,
     },
     /// Wears an owned uniform by its inventory number, or civil clothes (zero).
     OutfitWear {
@@ -512,8 +553,18 @@ async fn hit_agent(
     link: &Link,
     member: Option<u64>,
     counter: Option<u64>,
+    station_member: Option<u64>,
 ) -> ExitCode {
-    if member.is_some() == counter.is_some() {
+    if [
+        member.is_some(),
+        counter.is_some(),
+        station_member.is_some(),
+    ]
+    .into_iter()
+    .filter(|given| *given)
+    .count()
+        != 1
+    {
         return refusal("client.bad_arguments", &[]);
     }
     let mut session = match agent_session(key, link).await {
@@ -522,10 +573,67 @@ async fn hit_agent(
     };
     let result = if let Some(member) = member {
         session.projectile_hit(member).await
+    } else if let Some(counter) = counter {
+        session.clerk_hit(counter).await
     } else {
-        session.clerk_hit(counter.expect("checked counter")).await
+        session
+            .station_character_hit(station_member.expect("checked station member"))
+            .await
     };
     match result {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+async fn station_event_agent(
+    key: &KeyChoice,
+    link: &Link,
+    passer: Option<u32>,
+    module: u32,
+    x_mm: i64,
+    y_mm: i64,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let result = if let Some(slot) = passer {
+        session.station_passer_hit(slot, x_mm, y_mm).await
+    } else {
+        session.station_shot(module, x_mm, y_mm).await
+    };
+    match result {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+async fn station_presence_agent(
+    key: &KeyChoice,
+    link: &Link,
+    module: u32,
+    x_mm: i64,
+    y_mm: i64,
+    armed: bool,
+    present: bool,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session
+        .station_presence(module, x_mm, y_mm, armed, present)
+        .await
+    {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -540,13 +648,28 @@ async fn uniform_agent(
     link: &Link,
     member: Option<u64>,
     uniform: Option<u64>,
+    station_member: Option<u64>,
 ) -> ExitCode {
+    if [
+        member.is_some(),
+        uniform.is_some(),
+        station_member.is_some(),
+    ]
+    .into_iter()
+    .filter(|given| *given)
+    .count()
+        != 1
+    {
+        return refusal("client.bad_arguments", &[]);
+    }
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
     };
     let result = if let Some(member) = member {
         session.take_uniform(member).await
+    } else if let Some(station_member) = station_member {
+        session.take_station_uniform(station_member).await
     } else {
         session.wear_outfit(uniform.expect("uniform number")).await
     };
@@ -927,12 +1050,35 @@ async fn main() -> ExitCode {
             link,
             member,
             counter,
-        } => hit_agent(&key, &link, member, counter).await,
-        Command::UniformTake { link, member } => {
-            uniform_agent(&key, &link, Some(member), None).await
-        }
+            station_member,
+        } => hit_agent(&key, &link, member, counter, station_member).await,
+        Command::StationShot {
+            link,
+            module,
+            x_mm,
+            y_mm,
+        } => station_event_agent(&key, &link, None, module, x_mm, y_mm).await,
+        Command::StationPresence {
+            link,
+            module,
+            x_mm,
+            y_mm,
+            armed,
+            present,
+        } => station_presence_agent(&key, &link, module, x_mm, y_mm, armed, present).await,
+        Command::StationPasserHit {
+            link,
+            slot,
+            x_mm,
+            y_mm,
+        } => station_event_agent(&key, &link, Some(slot), 0, x_mm, y_mm).await,
+        Command::UniformTake {
+            link,
+            member,
+            station_member,
+        } => uniform_agent(&key, &link, member, None, station_member).await,
         Command::OutfitWear { link, uniform } => {
-            uniform_agent(&key, &link, None, Some(uniform)).await
+            uniform_agent(&key, &link, None, Some(uniform), None).await
         }
         Command::Depart {
             link,

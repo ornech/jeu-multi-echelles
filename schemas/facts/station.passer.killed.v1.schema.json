@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.passer.killed.v1.schema.json",
+  "title": "station.passer.killed",
+  "description": "An anonymous passer slot at a station was killed by a validated reported shot.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["attacker", "station", "slot", "module", "x_mm", "y_mm"],
+  "properties": {
+    "attacker": {"type": "integer", "minimum": 1},
+    "station": {"type": "integer", "minimum": 1},
+    "slot": {"type": "integer", "minimum": 0},
+    "module": {"type": "integer", "minimum": 0},
+    "x_mm": {"type": "integer", "minimum": 0},
+    "y_mm": {"type": "integer", "minimum": 0}
+  }
+}
