@@ -15,13 +15,16 @@ var _lamp: Node2D
 @export var control_box_size_m := Vector2(0.26, 0.18)
 @export var control_box_jamb_gap_m := 0.12
 
-## Stable room-pair key shared with the kernel (FNV-1a over the ordered names), 63 bits.
+## Stable room-pair key shared with the kernel (FNV-1a over the ordered names), 52 bits
+## so that it survives a JSON number read as a double.
 var key := 0
 ## Bit n is set when the control box of side n is destroyed; the server owns it.
 var broken := 0
 ## The last state sent by the server for this door (worker, repair), empty when unknown.
 var server := {}
 var generation := 0
+## Seconds of the smoke and spark animation of a destroyed box.
+var _fx_time := 0.0
 var _control_frame := StyleBoxFlat.new()
 var _controls: Node2D
 var _trim: Texture2D
@@ -37,7 +40,7 @@ static func key_of(first: String, second: String) -> int:
 	hash = hash * 1099511628211
 	for byte in high.to_utf8_buffer():
 		hash = (hash ^ byte) * 1099511628211
-	return hash & 0x7fffffffffffffff
+	return hash & 0xfffffffffffff
 
 
 ## The control box (0 or 1) whose surroundings contain the point in metres, or -1.
@@ -104,6 +107,9 @@ func setup(door: Dictionary, trim: Texture2D = null) -> void:
 func advance(delta: float, wanted: bool) -> void:
 	wanted = wanted and broken == 0
 	wanted_open = wanted
+	if broken != 0:
+		_fx_time += delta
+		_controls.queue_redraw()
 	var before := openness
 	openness = move_toward(openness, 1.0 if wanted else 0.0, delta * 2.6)
 	if is_equal_approx(before, openness):
@@ -174,10 +180,7 @@ func _paint_controls(c: CanvasItem) -> void:
 	for index in boxes.size():
 		var rect := boxes[index]
 		if broken & (1 << index) != 0:
-			c.draw_rect(rect, Color("1a1512"))
-			c.draw_line(rect.position, rect.end, Color("ff7a45"), 2.0)
-			c.draw_line(rect.position + Vector2(rect.size.x, 0), rect.position + Vector2(0, rect.size.y),
-					Color("ff7a45"), 2.0)
+			_paint_destroyed_box(c, rect, index)
 			continue
 		c.draw_style_box(_control_frame, rect)
 		var screen := rect.grow(-4.0)
@@ -185,3 +188,26 @@ func _paint_controls(c: CanvasItem) -> void:
 		c.draw_line(screen.position + Vector2(3, screen.size.y * 0.5),
 			screen.end - Vector2(3, screen.size.y * 0.5), Color("69d6e5"), 2.0)
 		c.draw_circle(rect.position + Vector2(4, 4), 1.4, Color("b9c9cf"))
+
+
+## A destroyed box: scorched casing, a hole, rising smoke and now and then a small burst of sparks.
+func _paint_destroyed_box(c: CanvasItem, rect: Rect2, index: int) -> void:
+	var up := Vector2.UP.rotated(-global_rotation)
+	var centre_point := rect.get_center()
+	c.draw_rect(rect, Color("0b0908"))
+	c.draw_rect(rect, Color("3a2a22"), false, 1.5)
+	c.draw_circle(centre_point + Vector2(2, 1), rect.size.y * 0.28, Color("000000"))
+	c.draw_line(rect.position + Vector2(2, 2), centre_point, Color("1d1511"), 2.0)
+	var clock := _fx_time + index * 0.9
+	for puff in 4:
+		var age := fposmod(clock * 0.55 + puff * 0.25, 1.0)
+		var sway := sin(clock * 2.1 + puff * 1.9) * 5.0 * age
+		var at := centre_point + up * (4.0 + age * 34.0) + up.orthogonal() * sway
+		c.draw_circle(at, 3.0 + age * 7.0, Color(0.34, 0.34, 0.36, 0.5 * (1.0 - age)))
+	var cycle := fposmod(clock, 2.3)
+	if cycle < 0.3:
+		for spark in 6:
+			var angle := spark * 1.05 + floorf(clock / 2.3) * 0.7
+			var reach := cycle * 70.0 * (0.6 + 0.08 * spark)
+			var from := centre_point + Vector2.from_angle(angle) * reach
+			c.draw_line(from, from + Vector2.from_angle(angle) * 4.0, Color("ffd36b"), 1.5)

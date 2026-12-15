@@ -49,7 +49,8 @@ impl DoorAction {
     }
 }
 
-/// Stable room-pair key, without exposing world entity identifiers to the client.
+/// Stable room-pair key, without exposing world entity identifiers to the client. It is
+/// limited to 52 bits: clients read JSON numbers as doubles, which keep 53 bits of integer.
 pub(crate) fn door_key(first: &str, second: &str) -> u64 {
     let (a, b) = if first <= second {
         (first, second)
@@ -62,7 +63,7 @@ pub(crate) fn door_key(first: &str, second: &str) -> u64 {
         .fold(14695981039346656037_u64, |hash, byte| {
             (hash ^ u64::from(byte)).wrapping_mul(1099511628211)
         })
-        & 0x7fff_ffff_ffff_ffff
+        & 0xf_ffff_ffff_ffff
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -176,5 +177,19 @@ impl Doors {
         };
         self.faults
             .insert((fault.place, fault.station, fault.key), fault);
+    }
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::door_key;
+
+    #[test]
+    fn door_key_survives_a_json_double_and_ignores_the_order() {
+        let key = door_key("port_hall", "port_dock_1");
+        assert_eq!(key, door_key("port_dock_1", "port_hall"));
+        assert_eq!(key, 4_322_143_714_390_911);
+        assert_eq!(door_key("bridge", "corridor"), 1_231_684_100_535_962);
+        assert_eq!(key as f64 as u64, key);
     }
 }

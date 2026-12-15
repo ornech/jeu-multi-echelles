@@ -307,7 +307,7 @@ fn the_fifty_establishments_have_port_generator_entries() {
     assert_eq!(port["id"], "kourou");
     assert!(!port["modules"].as_array().unwrap().is_empty());
     assert_eq!(port["dock_footprints"].as_array().unwrap().len(), 20);
-    assert_eq!(port["hall_passers"], 6);
+    assert_eq!(port["hall_passers"], 18);
     let active = loaded
         .kernel
         .place_layout(EntityId(1))
@@ -325,7 +325,7 @@ fn anonymous_hall_death_is_shared_and_subtracted_once_from_the_cohort() {
     let character = controlled(&kernel);
     let ship = kernel.vessel_view(character).unwrap().vessel;
     let station = kernel.moored_at(ship).unwrap();
-    assert_eq!(kernel.port_hall_passer_count(station), 6);
+    assert_eq!(kernel.port_hall_passer_count(station), 18);
     let presence = Intent {
         intent_id: "hall-presence".into(),
         character,
@@ -929,7 +929,7 @@ fn the_station_hit_intent_uses_the_local_rank_from_the_aboard_view() {
             .iter()
             .filter(|passer| passer.room == public_hall_room(station))
             .count(),
-        6
+        18
     );
     assert!(
         passers
@@ -1034,7 +1034,7 @@ fn a_moored_player_receives_the_recorded_port_plan() {
             .iter()
             .filter(|passer| passer.room == public_hall_room(station))
             .count(),
-        6
+        18
     );
     assert_eq!(station_npcs.len(), 2);
     assert_eq!(docked_vessels.len(), expected.len());
@@ -1086,7 +1086,7 @@ fn a_moored_player_receives_the_recorded_port_plan() {
     assert_eq!(layout["id"], "kourou");
     assert_eq!(
         passers.len(),
-        6 + layout["docks"].as_u64().unwrap() as usize
+        18 + 3 * layout["docks"].as_u64().unwrap() as usize
     );
     let footprints = layout["dock_footprints"].as_array().unwrap();
     for vessel in &docked_vessels {
