@@ -24,6 +24,7 @@ signal order_requested(member: int, kind: String, room: String)
 signal intercom_order_requested(member: int, kind: String, room: String)
 signal projectile_hit_requested(member: int, name: String)
 signal clerk_hit_requested(counter: int)
+signal faction_clerk_hit_requested(counter: int, issuer: int)
 signal station_npc_hit_requested(handle: int)
 signal police_contact_reached(handle: int)
 signal police_escort_progressed(module: int, x_mm: int, y_mm: int, arrived: bool)
@@ -61,6 +62,7 @@ const Bubble := preload("res://deck/bubble.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
 const ProjectileVisual := preload("res://deck/projectile_visual.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
+const StationAmbience := preload("res://deck/station_ambience.gd")
 const TrainingTarget := preload("res://deck/training_target.gd")
 const Wardrobe := preload("res://deck/wardrobe.gd")
 const PoliceProjectiles := preload("res://deck/police_projectiles.gd")
@@ -120,6 +122,9 @@ var notice := ""
 var frozen := false
 var avatar: Avatar
 var station_clerk: Avatar
+var _trade_counters: Array = []
+var _trade_clerks := {}
+var _trade_subjects := {}
 var _clerk_counter := 0
 ## Avatars of the other crew members, by name.
 var crew_avatars := {}
@@ -192,6 +197,7 @@ var _shot_visual_seed := 0
 var _shot_cooldown_left := 0.0
 var _shot_layer: Layer
 var _shot_sound: ShotSound
+var _station_ambience: StationAmbience
 var _shot_hit_avatar: Avatar
 var _shot_hit_left := 0.0
 var _training_target: TrainingTarget
@@ -392,9 +398,14 @@ func receive(message: Dictionary) -> void:
 	_clerk_counter = incoming_counter
 	var class_key := str(message.get("vessel_class", ""))
 	var vessel_received := _interior_plan(message.plan, class_key)
+	var former_trade := _trade_layout_key()
+	_trade_counters = message.get("trade_counters", []).duplicate(true)
+	var trade_changed := former_trade != _trade_layout_key()
 	var key := JSON.stringify([class_key, vessel_received])
-	var first := key != _plan_key
-	if first:
+	var first := plan == null or class_key != str(_vessel_source.get("vessel_class", ""))
+	var rebuild := key != _plan_key
+	var kept_player := _player_display_state() if not first else {}
+	if rebuild:
 		_trace_connection("view.receive rebuild_plan")
 		_vessel_source = {
 			"vessel_class": class_key,
@@ -409,8 +420,13 @@ func receive(message: Dictionary) -> void:
 			_joined_berth = ""
 		_build(received_plan, class_key)
 		_plan_key = key
+		if not first:
+			_restore_player_display(kept_player)
+	elif trade_changed:
+		_refresh_trade_furniture()
 	state = "aboard"
 	_aboard_source = message.duplicate(true)
+	_sync_trade_clerks()
 	_sync_docked_ships(message.get("docked_vessels", []))
 	if not clerk.is_empty() and station_clerk != null:
 		var clerk_hp := int(clerk.get("hp", 3))
@@ -1123,6 +1139,9 @@ func interaction_near() -> Dictionary:
 				var declared := str(prop.get("interaction_id", ""))
 				if declared == "delivery_clerk" and not clerk_available():
 					continue
+				if declared.begins_with("trade_clerk_") and not faction_clerk_available(
+						int(prop.get("subject", "0"))):
+					continue
 				if declared.is_empty() or declared == "cargo_container":
 					continue
 				var apart := position_m.distance_to(prop.rect.get_center())
@@ -1307,6 +1326,8 @@ func _process(delta: float) -> void:
 	_check_police_contact(delta)
 	_advance_shot(delta)
 	_age_bubbles(delta)
+	if _station_ambience != null:
+		_station_ambience.follow(position_m, shown_room, docked and state == "aboard", delta)
 
 
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
@@ -1441,6 +1462,7 @@ func advance(delta: float, heading: Vector2) -> void:
 	_move_crew(delta)
 	# A door opens for anyone near it, the character or a crew member (3.6).
 	for door in doors:
+		var was_open: bool = door.wanted_open
 		var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
 		var near := position_m.distance_to(door.centre) < reach
 		for walker in crowd.walkers.values():
@@ -1448,6 +1470,10 @@ func advance(delta: float, heading: Vector2) -> void:
 		if _port_passers != null:
 			near = near or _port_passers.anyone_near(door.centre, reach)
 		door.advance(delta, near)
+		if _station_ambience != null and door.wanted_open != was_open \
+				and (str(door.get_meta("between_first", "")).begins_with("port_") \
+					or str(door.get_meta("between_second", "")).begins_with("port_")):
+			_station_ambience.door_changed(door.centre, door.wanted_open)
 	var here: String = navigation.piece_at(position_m).get("piece", "")
 	if not here.is_empty() and here != shown_room:
 		var from := shown_room
@@ -1698,6 +1724,8 @@ func _fire_at(aim: Vector2) -> void:
 	_shot_mark_left = 0.0
 	_shot_cooldown_left = _shot_travel_duration + 0.05
 	_shot_sound.play_shot()
+	if _station_ambience != null and shown_room.begins_with("port_"):
+		_station_ambience.react_to_shot()
 	if _port_passers != null and shown_room.begins_with("port_"):
 		_sync_port_presence(true)
 		var local := _port_passers.local_from_point(shown_room, position_m)
@@ -1767,7 +1795,10 @@ func _finish_shot(kind: int, at: Vector2, hit: Avatar = null) -> void:
 		var passer_slot := _port_passers.slot_of_avatar(hit) if _port_passers != null else -1
 		var member := int(_crew_entries.get(name, {}).get("handle", 0))
 		if server_hit_reporting:
-			if passer_slot >= 0:
+			if _trade_subjects.has(name):
+				var entry: Dictionary = _trade_subjects[name]
+				faction_clerk_hit_requested.emit(int(entry.counter), int(entry.issuer))
+			elif passer_slot >= 0:
 				var target_room := _port_passers.room_of_avatar(hit)
 				var local := _port_passers.local_from_point(target_room, at)
 				if local.x >= 0:
@@ -1845,6 +1876,9 @@ func _shot_character_at(at: Vector2) -> Avatar:
 	if station_clerk != null and station_clerk.visible \
 			and at.distance_to(station_clerk.position / PX) < SHOT_TARGET_RADIUS:
 		return station_clerk
+	for person: Avatar in _trade_clerks.values():
+		if person.visible and not person.dead and at.distance_to(person.position / PX) < SHOT_TARGET_RADIUS:
+			return person
 	return null
 
 
@@ -1855,6 +1889,9 @@ func _apply_outfit() -> void:
 
 
 func _npc_name(shown: Avatar) -> String:
+	for name: String in _trade_clerks:
+		if _trade_clerks[name] == shown:
+			return name
 	for name: String in crew_avatars:
 		if crew_avatars[name] == shown:
 			return name
@@ -2675,9 +2712,10 @@ func _add_station_clerk() -> void:
 		station_clerk.wear_uniform("station")
 		station_clerk.name = "DeliveryClerk"
 		station_clerk.greyscale = true
-		station_clerk.z_index = 2
-		station_clerk.position = (prop.rect.get_center() + Vector2(0.0, -0.75)) * PX
-		station_clerk.facing = Vector2.DOWN
+		station_clerk.z_index = 9
+		var public_side := Vector2.DOWN.rotated(float(prop.get("turns", 0)) * PI * 0.5)
+		station_clerk.position = (prop.rect.get_center() - public_side * 0.75) * PX
+		station_clerk.facing = public_side
 		station_clerk.pose = "tablet"
 		station_clerk.visible = not _dead_npcs.has("delivery_clerk")
 		return
@@ -2688,10 +2726,114 @@ func clerk_available() -> bool:
 			and not _dead_npcs.has("delivery_clerk")
 
 
+func _refresh_trade_furniture() -> void:
+	if _station_plan == null or _port_layout.is_empty():
+		return
+	var source := _port_layout.duplicate(false)
+	source["trade_counters"] = _trade_counters
+	var reception := PortPlan.reception(source, _station_map_transform)
+	var room_props := DeckPlan.new(reception, _settings)
+	var changed_rooms: Array[String] = []
+	for piece: Dictionary in room_props.pieces:
+		var room := str(piece.piece)
+		changed_rooms.append(room)
+		var props: Array = room_props.props.filter(func(prop: Dictionary) -> bool: return prop.piece == room)
+		plan.replace_furniture(room, props)
+		_station_plan.replace_furniture(room, props)
+		_composite_grid.refresh_obstacles(piece.rect)
+	_station_drawing.refresh_furniture()
+	for walker in crowd.walkers.values():
+		walker.replan(_settings.walk)
+	if _escort != null:
+		_escort.walker.replan(_settings.walk)
+	_port_passers.refresh_navigation()
+	if station_clerk != null:
+		station_clerk.queue_free()
+		station_clerk = null
+	_add_station_clerk()
+	if station_clerk != null:
+		station_clerk.visible = docked and not _dead_npcs.has("delivery_clerk")
+	_add_trade_clerks()
+	# A new counter may occupy the character's former standing point; stay in this room.
+	if shown_room in changed_rooms and not outside and not plan.is_free(position_m, _openness()):
+		for step in range(1, ceili((plan.piece_named(shown_room).rect as Rect2).size.length() / DeckPlan.RADIUS)):
+			var free := _places.floor_near(shown_room, position_m, step * DeckPlan.RADIUS)
+			if not free.is_empty():
+				position_m = free[0]
+				avatar.position = position_m * PX
+				break
+
+
+func _trade_layout_key() -> Array:
+	var key: Array = []
+	for entry: Dictionary in _trade_counters:
+		key.append([entry.issuer, entry.faction, entry.kind, entry.counter])
+	return key
+
+
+func faction_clerk_available(issuer: int) -> bool:
+	for name: String in _trade_subjects:
+		if int(_trade_subjects[name].issuer) == issuer:
+			var actor: Avatar = _trade_clerks[name]
+			return actor.visible and not actor.dead
+	return false
+
+
+func _add_trade_clerks() -> void:
+	if _station_plan == null:
+		return
+	var seen := {}
+	for prop: Dictionary in _station_plan.props:
+		if not str(prop.get("interaction_id", "")).begins_with("trade_clerk_"):
+			continue
+		var issuer := int(prop.get("subject", "0"))
+		for entry: Dictionary in _trade_counters:
+			if int(entry.issuer) != issuer:
+				continue
+			var name := "trade_%d_%d" % [int(entry.counter), issuer]
+			seen[name] = true
+			var actor: Avatar = _trade_clerks.get(name)
+			if actor == null:
+				actor = _add_avatar(Color("395b72"))
+			actor.wear_uniform(str(entry.faction), str(entry.kind))
+			var front := Vector2.DOWN.rotated(float(prop.get("turns", 0)) * PI * 0.5)
+			actor.position = (prop.rect.get_center() - front * 0.75) * PX
+			actor.facing = front
+			actor.pose = "tablet"
+			actor.greyscale = true
+			_trade_clerks[name] = actor
+			_trade_subjects[name] = entry
+	for name: String in _trade_clerks.keys():
+		if not seen.has(name):
+			_trade_clerks[name].queue_free()
+			_trade_clerks.erase(name)
+			_trade_subjects.erase(name)
+	_sync_trade_clerks()
+
+
+func _sync_trade_clerks() -> void:
+	for entry: Dictionary in _trade_counters:
+		var name := "trade_%d_%d" % [int(entry.counter), int(entry.issuer)]
+		if not _trade_clerks.has(name):
+			continue
+		_trade_subjects[name] = entry
+		_npc_hp[name] = int(entry.get("hp", 3))
+		var actor: Avatar = _trade_clerks[name]
+		if int(entry.get("hp", 3)) == 0:
+			_declare_npc_dead(actor)
+			_server_corpses[name] = true
+			if not bool(entry.get("corpse_visible", false)):
+				_expire_corpse(name)
+		else:
+			actor.visible = docked
+
+
 func port_information_data() -> Dictionary:
 	return {"layout": _port_layout.duplicate(true),
 		"vessels": _aboard_source.get("docked_vessels", []).duplicate(true),
-		"room": shown_room, "dock": _port_dock}
+		"room": shown_room, "dock": _port_dock,
+		"player_position": _station_map_transform.affine_inverse() * position_m \
+			if shown_room.begins_with("port_") and shown_room != "port_gangway" else Vector2.INF}
 
 
 ## Mounts one practice plate on a clear wall of the largest cargo room of this vessel.
@@ -2748,10 +2890,48 @@ func _add_training_target() -> void:
 
 # ---------------------------------------------------------------- the scene
 
+func _player_display_state() -> Dictionary:
+	return {"room": shown_room, "position": position_m, "facing": facing_m,
+		"port_position": _station_map_transform.affine_inverse() * position_m \
+			if shown_room.begins_with("port_") and shown_room != "port_gangway" else Vector2.INF,
+		"zoom": camera.zoom if camera != null else Vector2.ONE * ZOOM_START,
+		"pistol": pistol_drawn, "sitting": sitting, "holding": holding,
+		"holding_room": _holding_room, "holding_left": _holding_left,
+		"outside": outside, "carrying": carrying_container}
+
+
+func _restore_player_display(saved: Dictionary) -> void:
+	var room := str(saved.get("room", ""))
+	var piece := plan.piece_named(room)
+	if piece.is_empty() or (bool(piece.get("local_only", false)) and not station_accessible()):
+		return
+	shown_room = room
+	position_m = saved.position
+	if bool(piece.get("local_only", false)) and (saved.port_position as Vector2).is_finite():
+		position_m = _station_map_transform * (saved.port_position as Vector2)
+	facing_m = saved.facing
+	pistol_drawn = bool(saved.pistol)
+	sitting = bool(saved.sitting)
+	holding = str(saved.holding)
+	_holding_room = str(saved.holding_room)
+	_holding_left = float(saved.holding_left)
+	outside = bool(saved.outside)
+	carrying_container = int(saved.carrying)
+	avatar.position = position_m * PX
+	avatar.facing = facing_m
+	avatar.pistol_drawn = pistol_drawn
+	avatar.seated = sitting
+	camera.position = avatar.position
+	camera.zoom = saved.zoom
+
+
 func _clear_world() -> void:
+	_station_ambience = null
 	_police_projectiles = null
 	_police_deployment = null
 	_escort = null
+	_trade_clerks.clear()
+	_trade_subjects.clear()
 	_port_passers = null
 	_last_port_presence.clear()
 	_docked_ship_nodes.clear()
@@ -3012,12 +3192,18 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(_station_drawing)
 	_station_drawing.build(_station_plan)
 	if not _port_layout.is_empty():
+		_viewport.audio_listener_enable_2d = true
+		_station_ambience = StationAmbience.new()
+		_station_ambience.configure(_station_plan, _port_layout)
+		_world.add_child(_station_ambience)
+	if not _port_layout.is_empty():
 		var signs := PortSignsScene.instantiate()
 		signs.configure(_port_layout, texts, _station_plan)
 		signs.z_index = 3
 		_world.add_child(signs)
 	_report_ramp_overlap(vessel_class)
 	_add_station_clerk()
+	_add_trade_clerks()
 	for data: Dictionary in plan.doors:
 		var door := Door.new()
 		_world.add_child(door)
@@ -3125,7 +3311,9 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 ## door of the vessel room it names: the gangway meets the airlock whatever the vessel layout.
 func _station_source_for(berth: String, vessel: Dictionary) -> Dictionary:
 	if not _port_layout.is_empty() and _port_dock > 0:
-		var generated := PortPlan.attach(PortPlan.build(_port_layout, _port_dock, vessel), vessel,
+		var layout := _port_layout.duplicate(true)
+		layout["trade_counters"] = _trade_counters
+		var generated := PortPlan.attach(PortPlan.build(layout, _port_dock, vessel), vessel,
 			port_gangway_length_m)
 		if not generated.is_empty():
 			return generated
@@ -3148,6 +3336,8 @@ func _station_source_for(berth: String, vessel: Dictionary) -> Dictionary:
 func take_port_layout(message: Dictionary) -> void:
 	var incoming: Dictionary = message.get("layout", {})
 	if incoming.is_empty() or int(message.get("dock", 0)) <= 0:
+		return
+	if _port_dock == int(message.dock) and _port_layout == incoming:
 		return
 	_port_layout = incoming.duplicate(true)
 	_port_dock = int(message.dock)
@@ -3294,6 +3484,10 @@ func _set_docked(value: bool) -> void:
 		_station_drawing.visible = docked
 	if station_clerk != null:
 		station_clerk.visible = docked and not _dead_npcs.has("delivery_clerk")
+	for name: String in _trade_clerks:
+		(_trade_clerks[name] as Avatar).visible = docked and not _dead_npcs.has(name)
+		if _corpse_avatars.has(name):
+			_corpse_avatars[name].visible = docked
 	if _corpse_avatars.has("delivery_clerk"):
 		_corpse_avatars["delivery_clerk"].visible = docked
 	if _dock_layer != null:

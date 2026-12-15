@@ -125,6 +125,13 @@ class RepositoryTests(unittest.TestCase):
         expected = bts.generate(bts.TSV.read_text(encoding="utf-8"))
         self.assertEqual(bts.stale_files(expected), [])
 
+    def test_old_technical_offers_can_omit_the_issuer(self):
+        expected = bts.generate(bts.TSV.read_text(encoding="utf-8"))
+        schema = json.loads(expected["contrat_de_livraison.schema.json"])
+        self.assertIn("emetteur", schema["properties"])
+        self.assertNotIn("emetteur", schema["required"])
+        self.assertEqual(schema["x-references"]["emetteur"], "organisation")
+
     def test_stale_schema_is_detected(self):
         expected = {"a.schema.json": "{}\n"}
         with tempfile.TemporaryDirectory() as d:

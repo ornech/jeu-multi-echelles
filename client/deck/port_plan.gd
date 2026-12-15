@@ -46,6 +46,11 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 			var is_reception := int(module.get("id", -1)) == reception
 			var owned_props: Array = reception_props if is_reception and name == "moyeu" \
 				else owned.get("props", [])
+			var trade: Array = layout.get("trade_counters", [])
+			if is_reception and not trade.is_empty():
+				owned_props = owned_props.filter(func(prop: Dictionary) -> bool:
+					return str(prop.get("service_id", "")) != "guichet")
+				owned_props.append_array(_trade_props(trade))
 			var local := _turned_rect(owned.rect, original, turns)
 			var id := "port_%s_%s" % [int(module.get("id", 0)), owned.id]
 			ids[owned.id] = id
@@ -69,7 +74,7 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 								int(module.get("id", -1))):
 						continue
 				var service := str(prop.get("service_id", ""))
-				if name in ["hall", "moyeu"] and service != "" \
+				if name in ["hall", "moyeu"] and service not in ["", "trade"] \
 						and (not is_reception or service not in layout.get("hall_services", [])):
 					continue
 				var entry: Dictionary = prop.duplicate(true)
@@ -191,6 +196,55 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 			var turned := _turned_point(p, Vector2.ZERO, (4 - free_side) % 4)
 			result.doors.append({"between": [vessel_room, berth_piece],
 				"rect": [turned.x - 0.5, turned.y, 1.0, 1.0]})
+	return result
+
+
+## Rebuild only reception furniture in the current attached coordinate system.
+static func reception(layout: Dictionary, transform: Transform2D) -> Dictionary:
+	var local := layout.duplicate(false)
+	var public := public_hall(layout)
+	local["modules"] = layout.get("modules", []).filter(func(module: Dictionary) -> bool:
+		return int(module.id) == public)
+	var result := build(local, 0, {})
+	_rotate_plan(result, posmod(roundi(transform.get_rotation() / (PI * 0.5)), 4))
+	for piece: Dictionary in result.pieces:
+		piece.rect[0] += transform.origin.x
+		piece.rect[1] += transform.origin.y
+	return result
+
+
+static func _trade_props(factions: Array) -> Array:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/port_commerce.json"))
+	var area: Array = cfg.area
+	var columns := maxi(1, int(cfg.columns))
+	var rows := maxi(1, ceili(float(factions.size()) / columns))
+	var row_step := minf(float(cfg.row_spacing), float(area[3]) / rows)
+	var width := float(cfg.booth_width)
+	var height := minf(float(cfg.booth_height), row_step - 0.8)
+	var result: Array = []
+	for index in factions.size():
+		var faction: Dictionary = factions[index]
+		var issuer := str(int(faction.issuer))
+		var centre := Vector2(float(area[0]) + (index % columns + 0.5) * float(area[2]) / columns,
+			float(area[1]) + (floori(float(index) / columns) + 0.5) * row_step)
+		var front := height * 0.5
+		result.append({"kind": "shopfront", "centre": centre, "size": Vector2(width, height),
+			"solid": false, "service_id": "trade", "service_label": str(faction.faction)})
+		for wall: Array in [[Vector2(0, -front), Vector2(width, 0.22)],
+			[Vector2(-width * 0.5, 0), Vector2(0.22, height)],
+			[Vector2(width * 0.5, 0), Vector2(0.22, height)],
+			[Vector2(-(width + 2.0) * 0.25, front), Vector2((width - 2.0) * 0.5, 0.22)],
+			[Vector2((width + 2.0) * 0.25, front), Vector2((width - 2.0) * 0.5, 0.22)]]:
+			result.append({"kind": "shop_wall", "centre": centre + wall[0], "size": wall[1],
+				"solid": true, "service_id": "trade"})
+		result.append({"kind": "service_counter", "centre": centre + Vector2(0, front - 1.4),
+			"size": Vector2(3.0, 0.8), "solid": true, "service_id": "trade",
+			"interaction_id": "trade_clerk_" + issuer, "screen": "delivery_contracts",
+			"subject": issuer, "action": "screen"})
+		result.append({"kind": "console", "centre": centre + Vector2(width * 0.5 - 0.5, front - 1.4),
+			"size": Vector2(0.6, 0.8), "solid": true, "service_id": "trade",
+			"interaction_id": "trade_terminal_" + issuer, "screen": "commercial_terminal",
+			"subject": issuer, "action": "screen"})
 	return result
 
 

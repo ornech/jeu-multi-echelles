@@ -187,6 +187,12 @@ pub fn starting_history(
     let mut loaded = world::starting::load(data).map_err(|error| match error {
         world::starting::StartingError::Genesis(error) => RunError::Genesis(error),
         world::starting::StartingError::World(error) => RunError::World(error),
+        world::starting::StartingError::Layout(detail) => {
+            RunError::Genesis(starting_world::LoadError {
+                reason: "place_layout",
+                detail,
+            })
+        }
     })?;
     page::advance(&mut loaded.kernel, end)?;
     write_history(&loaded.kernel, &loaded.objects, end_ms, out)?;

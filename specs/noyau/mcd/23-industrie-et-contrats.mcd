@@ -6,6 +6,8 @@ PROCESSUS, 11 INTRANT_INDUSTRIEL, 0N PROCESSUS_INDUSTRIEL
 CONTRAT_DE_LIVRAISON: id contrat de livraison, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source
 COMPTOIR_OFFRE, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
 COMPTOIR_DESTINATION, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
+EMETTEUR, 01 CONTRAT_DE_LIVRAISON, 0N ORGANISATION
+ORGANISATION: id organisation
 LIEU: id lieu
 % Contractualisation (specs/noyau/contractualisation.md) : conditions de livraison du catalogue (une seule ligne pour un monde) et taux de caution par type d'organisation.
 CONVENTION_DE_LIVRAISON: id convention de livraison, quantité minimale, délai de livraison, taux de pénalité, durée de période de retard, périodes de retard maximales, statut, source, provisoire, remplacé par

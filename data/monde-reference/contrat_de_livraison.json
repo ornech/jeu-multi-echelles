@@ -2,6 +2,7 @@
   {
     "id": 900000000000,
     "comptoir_offre": 800000000000,
+    "emetteur": null,
     "comptoir_destination": 800000000001,
     "bien": 2,
     "quantite": 10000,

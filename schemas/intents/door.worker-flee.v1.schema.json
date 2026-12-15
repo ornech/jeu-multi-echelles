@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/door.worker-flee.v1.schema.json",
+  "title": "door.worker-flee",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "first",
+    "second",
+    "side",
+    "generation"
+  ],
+  "properties": {
+    "station": {
+      "type": "boolean"
+    },
+    "first": {
+      "type": "string",
+      "minLength": 1
+    },
+    "second": {
+      "type": "string",
+      "minLength": 1
+    },
+    "side": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

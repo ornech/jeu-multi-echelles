@@ -94,9 +94,13 @@ fn a_local_delivery_contract_becomes_an_actionable_situation() {
     .expect("starting-world data");
     let mut rows = starting_world::load(&starting, 42).expect("starting-world rows");
     let character_id = rows["personnage"][0]["id"].as_u64().expect("character id");
-    let offer_station = rows["personnage"][0]["se_trouver_personnage"]
-        .as_u64()
-        .expect("character place");
+    let offer_station = rows["lieu"]
+        .iter()
+        .find(|place| place["archetype"] == starting_world::COUNTER_ARCHETYPE)
+        .and_then(|place| place["contenir_lieu"].as_u64())
+        .expect("counter station");
+    // This local-projection fixture places its character in the station, rather than aboard.
+    rows.get_mut("personnage").unwrap()[0]["se_trouver_personnage"] = offer_station.into();
     let counter_in = |inside: &dyn Fn(u64) -> bool| {
         rows["lieu"]
             .iter()
@@ -106,11 +110,13 @@ fn a_local_delivery_contract_becomes_an_actionable_situation() {
     };
     let offer_counter = counter_in(&|station| station == offer_station).expect("offer counter");
     let destination = counter_in(&|station| station != offer_station).expect("another counter");
+    let issuer = rows["organisation"][0]["id"].clone();
     rows.entry("contrat_de_livraison")
         .or_default()
         .push(serde_json::json!({
             "id": 900000000001u64,
             "comptoir_offre": offer_counter,
+            "emetteur": issuer,
             "comptoir_destination": destination,
             "bien": 2,
             "quantite": 10000,

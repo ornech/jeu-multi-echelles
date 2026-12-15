@@ -47,6 +47,17 @@
     "comptoir_offre": {
       "type": "integer",
       "minimum": 1
+    },
+    "emetteur": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -66,7 +77,8 @@
   ],
   "x-references": {
     "comptoir_destination": "lieu",
-    "comptoir_offre": "lieu"
+    "comptoir_offre": "lieu",
+    "emetteur": "organisation"
   },
   "x-unique": [],
   "x-constraints": []

@@ -61,6 +61,14 @@ pub enum IntentBody {
         arrived: bool,
     },
     StationPoliceBail,
+    Door {
+        station: bool,
+        first: String,
+        second: String,
+        side: u8,
+        generation: u32,
+        action: crate::door_maintenance::DoorAction,
+    },
     StationShotFired {
         module: u32,
         x_mm: i64,
@@ -94,6 +102,10 @@ pub enum IntentBody {
     /// A reported hit on the clerk assigned to a station counter.
     ClerkHit {
         counter: EntityId,
+    },
+    FactionClerkHit {
+        counter: EntityId,
+        issuer: EntityId,
     },
     /// `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2): `member` is
     /// the crew number, rank from 1 in the crew by entity identifier; `by_intercom` lifts the

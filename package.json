@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "g": "^2.0.1",
+    "godot-lsp-stdio-bridge": "^1.0.1"
+  }
+}

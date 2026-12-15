@@ -20,6 +20,7 @@ mod crew_order;
 mod delivery;
 mod demography;
 mod distress;
+mod door_maintenance;
 mod entity;
 mod entry;
 mod fact;
@@ -78,6 +79,7 @@ pub use delivery::{
     StationPlan,
 };
 pub use distress::{Distress, DistressCall, DistressError};
+pub use door_maintenance::{DoorAction, DoorCondition};
 pub use entity::{
     AllocError, BlockAllocator, ComponentTable, EntityError, EntityState, IdBlock, LifecycleError,
     ReasonId, RegionAllocator, RegionEntities, Tombstone, entity_id_from_u128,

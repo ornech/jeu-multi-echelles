@@ -1,0 +1,34 @@
+{
+  "status": "PARAMÈTRES EXPÉRIMENTAUX",
+  "horizons_years": [1, 5, 10, 20],
+  "seeds": [20261208, 20261209, 20261210],
+  "configurations": {
+    "sans_intervention": ["baseline"],
+    "perturbations_conditionnelles": [
+      "food_shortage",
+      "industrial_failure",
+      "trade_embargo",
+      "crime_wave",
+      "legitimacy_crisis",
+      "crisis_spread"
+    ],
+    "interventions_joueurs": [
+      "player_economic_intervention",
+      "player_security_intervention",
+      "recovery"
+    ]
+  },
+  "sampling": {
+    "periods_per_year": 52,
+    "crisis_threshold_ppm": 650000,
+    "food_service_threshold_ppm": 900000
+  },
+  "outputs": {
+    "summary": "reports/macro-experiment-summary.json",
+    "trajectories": "reports/macro-experiment-trajectories.csv",
+    "events": "reports/macro-experiment-events.csv",
+    "report": "docs/rapport-experimentation-macroscopique.md",
+    "trajectory_graph": "docs/figures/macro-trajectories.svg",
+    "diversity_graph": "docs/figures/macro-diversity.svg"
+  }
+}

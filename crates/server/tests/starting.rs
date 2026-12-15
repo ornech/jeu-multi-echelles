@@ -143,6 +143,138 @@ fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_lift_crossi
     );
 }
 
+#[test]
+fn faction_vendors_have_independent_persistent_health() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let vessel = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(vessel).unwrap();
+    let counter = kernel.station_counter(station).unwrap();
+    let first = kernel.trade_factions_at(station, 0).remove(0);
+    assert_eq!(first.name, "Consortium de Kourou");
+    let source_world = world::starting::load(&root()).unwrap();
+    let second = source_world.sources.world["organisation"]
+        .rows
+        .iter()
+        .find_map(|row| row["id"].as_u64().filter(|id| *id != first.issuer.0))
+        .unwrap();
+    let offer = kernel.local_delivery_contracts(station)[0];
+    let mut objects = source_world.objects;
+    objects.push(FactPayload::Declared(kernel::DeclaredFact {
+        fact: kernel::TypeRef {
+            name: "delivery.contract.declared".into(),
+            version: 1,
+        },
+        fields: [
+            ("contract".into(), 9_999_999_999_999),
+            ("issuer".into(), second as i64),
+            ("offer_station".into(), station.0 as i64),
+            ("destination".into(), offer.destination.0 as i64),
+            ("good".into(), offer.good),
+            ("quantity".into(), 1),
+            ("payment".into(), 1),
+        ]
+        .into_iter()
+        .collect(),
+    }));
+    let definitions = source_world
+        .kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .filter(|f| f.payload().is_definition())
+        .map(|f| f.payload().clone())
+        .collect();
+    kernel = Kernel::from_genesis("r1", definitions).unwrap();
+    let layouts = source_world
+        .layouts
+        .places()
+        .map(|place| {
+            (
+                place,
+                places::GENERATOR_VERSION.to_owned(),
+                source_world.layouts.layout(place).unwrap().unwrap(),
+            )
+        })
+        .collect();
+    let snapshot = kernel
+        .import_zero_state_with_layouts(objects, source_world.sources.crew_max_hp, layouts)
+        .unwrap();
+    assert_eq!(kernel.trade_factions_at(station, 1).len(), 2);
+    for hit in 1..=3 {
+        kernel
+            .submit_intent(
+                hit,
+                &Intent {
+                    intent_id: format!("faction-vendor-{hit}"),
+                    character,
+                    session_character: character,
+                    body: IntentBody::FactionClerkHit {
+                        counter,
+                        issuer: first.issuer,
+                    },
+                },
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        kernel.faction_clerk(counter, first.issuer),
+        Some((0, Some(3)))
+    );
+    assert_eq!(
+        kernel.faction_clerk(counter, EntityId(second)),
+        Some((3, None))
+    );
+    assert_eq!(
+        kernel.clerk_hp(counter),
+        Some(3),
+        "the shared terminal's old vendor is unaffected"
+    );
+    let log = kernel.fact_log().clone();
+    kernel = Kernel::restore(&snapshot, log.clone(), log.head()).expect("replayed faction health");
+    assert_eq!(
+        kernel.faction_clerk(counter, first.issuer),
+        Some((0, Some(3)))
+    );
+    assert_eq!(
+        kernel.faction_clerk(counter, EntityId(second)),
+        Some((3, None))
+    );
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(kernel),
+        loaded.time,
+        None,
+        3,
+        Some(loaded.layouts),
+    );
+    for _ in 0..2 {
+        let client = open(&server, 1);
+        let ServerMessage::Aboard { trade_counters, .. } = client.conn.aboard(3).unwrap() else {
+            panic!("aboard expected")
+        };
+        assert_eq!(
+            trade_counters
+                .iter()
+                .find(|f| f.issuer == first.issuer.0)
+                .unwrap()
+                .hp,
+            0
+        );
+        assert_eq!(
+            trade_counters
+                .iter()
+                .find(|f| f.issuer == second)
+                .unwrap()
+                .hp,
+            3
+        );
+    }
+}
+
 /// SM-T01: the FactLog holds the definitions of the catalogue then one checkpoint, and the account of the game
 /// file controls a character.
 #[test]
@@ -1333,4 +1465,113 @@ fn police_bail_without_available_funds_does_not_debit_or_release() {
         head,
         "refusal has no monetary or release fact"
     );
+}
+
+#[test]
+fn door_fault_is_repaired_by_the_player_and_survives_replay() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let intent = |name: &str, generation: u32, action: kernel::DoorAction| Intent {
+        intent_id: name.into(),
+        character,
+        session_character: character,
+        body: IntentBody::Door {
+            station: true,
+            first: "hall".into(),
+            second: "dock-1".into(),
+            side: 0,
+            generation,
+            action,
+        },
+    };
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    kernel
+        .submit_intent(1, &intent("hit", 0, kernel::DoorAction::Hit))
+        .unwrap();
+    let doors = kernel.door_conditions(character, true);
+    assert_eq!(
+        (doors.len(), doors[0].broken, doors[0].generation),
+        (1, 1, 1)
+    );
+    // A stale generation and a second shot on the same box are refused.
+    assert!(
+        kernel
+            .submit_intent(1, &intent("stale", 0, kernel::DoorAction::Repair))
+            .is_err()
+    );
+    assert!(
+        kernel
+            .submit_intent(1, &intent("again", 1, kernel::DoorAction::Hit))
+            .is_err()
+    );
+    kernel
+        .submit_intent(2, &intent("repair", 1, kernel::DoorAction::Repair))
+        .unwrap();
+    assert!(
+        kernel
+            .submit_intent(2, &intent("twice", 1, kernel::DoorAction::Repair))
+            .is_err()
+    );
+    let due = kernel.door_conditions(character, true)[0].repair_due;
+    assert!(
+        (4..=6).contains(&due),
+        "5 to 10 s at 24 ticks per minute: {due}"
+    );
+    kernel.advance_port_police(due - 1, 24, 60_000).unwrap();
+    assert_eq!(kernel.door_conditions(character, true)[0].broken, 1);
+    kernel.advance_port_police(due, 24, 60_000).unwrap();
+    let door = &kernel.door_conditions(character, true)[0];
+    assert_eq!((door.broken, door.repair_due, door.generation), (0, 0, 1));
+}
+
+#[test]
+fn door_worker_flees_resumes_after_the_delay_and_can_die() {
+    use kernel::DoorAction::*;
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let act = |kernel: &mut Kernel, tick: u64, name: &str, generation: u32, action| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("{name}-{tick}"),
+                    character,
+                    session_character: character,
+                    body: IntentBody::Door {
+                        station: true,
+                        first: "hall".into(),
+                        second: "dock-1".into(),
+                        side: 1,
+                        generation,
+                        action,
+                    },
+                },
+            )
+            .is_ok()
+    };
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    assert!(act(&mut kernel, 1, "hit", 0, Hit));
+    assert!(kernel.door_conditions(character, true)[0].worker_active);
+    assert!(act(&mut kernel, 1, "arrive", 1, WorkerArrived));
+    assert!(kernel.door_conditions(character, true)[0].repair_worker);
+    assert!(act(&mut kernel, 2, "flee", 1, WorkerFlee));
+    let door = &kernel.door_conditions(character, true)[0];
+    assert!(!door.repairing);
+    // 15 s at 24 ticks per minute is 6 ticks.
+    assert_eq!(door.resume_due, 8);
+    assert!(!act(&mut kernel, 7, "early", 1, WorkerArrived));
+    assert!(act(&mut kernel, 8, "arrive", 1, WorkerArrived));
+    assert!(act(&mut kernel, 9, "hit", 1, WorkerHit));
+    assert!(act(&mut kernel, 9, "hit-2", 1, WorkerHit));
+    assert!(act(&mut kernel, 9, "hit-3", 1, WorkerHit));
+    let door = &kernel.door_conditions(character, true)[0];
+    assert_eq!(
+        (door.worker_hp, door.worker_active, door.repairing),
+        (0, false, false)
+    );
+    assert!(!act(&mut kernel, 10, "arrive", 1, WorkerArrived));
+    kernel.advance_port_police(100, 24, 60_000).unwrap();
+    assert_eq!(kernel.door_conditions(character, true)[0].broken, 2);
 }

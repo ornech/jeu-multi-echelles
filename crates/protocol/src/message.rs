@@ -566,6 +566,9 @@ pub enum ServerMessage {
         port_police: Option<StationPolice>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         trade_counters: Vec<StationTradeCounter>,
+        /// Doors out of order in the place or the vessel the character is in.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        doors: Vec<DoorState>,
         /// Other vessels occupying numbered docks of the current establishment.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         docked_vessels: Vec<DockedVessel>,
@@ -981,6 +984,24 @@ pub struct StationPoliceTarget {
     pub armed: bool,
 }
 
+/// A door with a fault: the client derives `door` from the room names with the same hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DoorState {
+    pub station: bool,
+    pub door: u64,
+    /// Bit `n` is set when the control box of side `n` is destroyed.
+    pub broken: u8,
+    pub generation: u32,
+    pub worker_hp: u32,
+    pub worker_active: bool,
+    pub repairing: bool,
+    pub repair_by_me: bool,
+    pub repair_worker: bool,
+    pub repair_due: u64,
+    pub resume_due: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StationTradeCounter {
@@ -988,6 +1009,9 @@ pub struct StationTradeCounter {
     pub faction: String,
     pub kind: String,
     pub contracts: Vec<u64>,
+    pub counter: u64,
+    pub hp: u32,
+    pub corpse_visible: bool,
 }
 
 /// An utterance heard aboard (specs/noyau/paroles-de-l-equipage.md, section 3.4): a speech key

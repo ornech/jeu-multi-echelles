@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/door.control.destroyed.v1.schema.json",
+  "title": "door.control.destroyed",
+  "description": "Authoritative door maintenance transition; positions and contacts are provisional client observations checked against the place graph.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "place",
+    "door",
+    "station",
+    "first",
+    "second",
+    "broken",
+    "generation",
+    "hp",
+    "home",
+    "worker_active",
+    "repair_actor",
+    "repair_worker",
+    "repair_due",
+    "resume_due",
+    "operation",
+    "side",
+    "actor"
+  ],
+  "properties": {
+    "place": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "door": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "station": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "first": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "second": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "broken": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "home": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "worker_active": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "repair_actor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "repair_worker": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "repair_due": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "resume_due": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "operation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "side": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actor": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

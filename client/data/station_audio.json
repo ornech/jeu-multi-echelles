@@ -1,0 +1,12 @@
+{
+  "statut": "DÉCISION DE CONCEPTION",
+  "fade_speed": 2.5,
+  "distance_m": 20.0,
+  "ventilation_db": -27.0,
+  "equipment_db": -21.0,
+  "computer_db": -25.0,
+  "door_db": -16.0,
+  "inside_ship_db": -16.0,
+  "shot_duck_db": -7.0,
+  "shot_duck_seconds": 2.0
+}

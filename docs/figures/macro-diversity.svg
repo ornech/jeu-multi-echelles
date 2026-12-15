@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500">
+<rect width="100%" height="100%" fill="white"/>
+<text x="60" y="28" font-family="sans-serif" font-size="18">Diversité des signatures d'implantations</text>
+<text x="12" y="250" transform="rotate(-90 12 250)" font-family="sans-serif" font-size="12">nombre de signatures</text>
+<line x1="60" y1="440" x2="980" y2="440" stroke="#333"/>
+<line x1="60" y1="45" x2="60" y2="440" stroke="#333"/>
+<polyline points="105.5,73.3 287.5,108.3 515.0,73.3 970.0,90.8" fill="none" stroke="#2455a4" stroke-width="2"/>
+<line x1="740" y1="55" x2="760" y2="55" stroke="#2455a4" stroke-width="3"/>
+<text x="766" y="59" font-family="sans-serif" font-size="12">sans_intervention</text>
+<polyline points="105.5,73.3 287.5,105.3 515.0,99.5 970.0,117.0" fill="none" stroke="#b44b35" stroke-width="2"/>
+<line x1="740" y1="77" x2="760" y2="77" stroke="#b44b35" stroke-width="3"/>
+<text x="766" y="81" font-family="sans-serif" font-size="12">perturbations_conditionnelles</text>
+<polyline points="105.5,73.3 287.5,102.4 515.0,90.8 970.0,102.4" fill="none" stroke="#3b7d4a" stroke-width="2"/>
+<line x1="740" y1="99" x2="760" y2="99" stroke="#3b7d4a" stroke-width="3"/>
+<text x="766" y="103" font-family="sans-serif" font-size="12">interventions_joueurs</text>
+</svg>

@@ -2449,7 +2449,7 @@ msgid "client.aboard.police_report"
 msgstr "Rapport de police : {count} passant(s) retrouvé(s) mort(s)."
 
 msgid "client.port_info.title"
-msgstr "Informations du port — {port}"
+msgstr "Terminal d’information"
 
 msgid "client.port_info.close"
 msgstr "Fermer"
@@ -2496,6 +2496,7 @@ msgstr "COURSIVE"
 msgid "client.port_info.sign_dock"
 msgstr "{arrow} QUAI {dock}"
 
+
 msgid "projectile.invalid_route"
 msgstr "Le déplacement signalé ne suit pas les passages du port."
 
@@ -2504,6 +2505,60 @@ msgstr "La position signalée est hors de la pièce."
 
 msgid "projectile.unknown_room"
 msgstr "Cette pièce ne fait pas partie du port."
+
+msgid "client.port_info.zoom_out"
+msgstr "−"
+
+msgid "client.port_info.zoom_in"
+msgstr "+"
+
+msgid "client.port_info.fit"
+msgstr "Vue complète"
+
+msgid "client.port_info.my_position"
+msgstr "Ma position"
+
+msgid "client.port_info.map_help"
+msgstr "Molette : zoom · Glisser : déplacer · Clic : identifier un lieu"
+
+msgid "client.port_info.legend"
+msgstr "[color=#69d6e5]● Votre position[/color]   [color=#f6c575]● Destination / trajet[/color]   [color=#88b6a2]■ Services[/color]   [color=#8aa6d2]■ Quais[/color]"
+
+msgid "client.port_info.selected_place"
+msgstr "LIEU SÉLECTIONNÉ"
+
+msgid "client.port_info.select_help"
+msgstr "Cliquez sur un lieu de la carte"
+
+msgid "client.port_info.position_line"
+msgstr "Vous êtes ici : {location}"
+
+msgid "client.port_info.dock_name"
+msgstr "Quai {dock}"
+
+msgid "client.port_info.sector"
+msgstr "Secteur {number}"
+
+msgid "client.port_info.you_are_here"
+msgstr "VOUS ÊTES ICI"
+
+msgid "client.port_info.metres"
+msgstr "{value} m"
+
+msgid "client.port_info.available_here"
+msgstr "Services sur place\n{services}"
+
+msgid "client.port_info.route_steps"
+msgstr "Itinéraire en surbrillance · {count} passage(s)"
+
+msgid "client.port_info.no_route"
+msgstr "Aucun itinéraire connu depuis votre position."
+
+msgid "client.interaction.port_information"
+msgstr "E : ouvrir le terminal d’information"
+
+msgid "client.port_info.current_place"
+msgstr "Vous êtes dans ce lieu."
 
 msgid "client.police.warning_1"
 msgstr "Police ! Arrêtez-vous et rangez votre arme !"

@@ -262,7 +262,8 @@ func _run() -> void:
 	live_view.take_systems({"state": "on", "tick": 1,
 		"vessel": {"berth": "Test orbital"}})
 	okay = okay and live_view.crew_avatars.has("Port officer") \
-		and live_view.crew_avatars["Port officer"].visible \
+		and not live_view.crew_avatars["Port officer"].visible \
+		and not live_view.crowd.walkers.has("Port officer") \
 		and live_view.rooms.get("Port officer") == "port_0_room"
 	var terminal_id := "port_1_room"
 	okay = okay and live_view.plan.piece_named(terminal_id).rect \

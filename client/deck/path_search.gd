@@ -18,7 +18,7 @@ func _init(plan, cell: float) -> void:
 	_cell = cell
 
 
-func submit(slot: int, version: int, from: Vector2, goals: Array, urgent := false) -> void:
+func submit(slot: int, version: int, from: Vector2, goals: Array, urgent := false, variation := {}) -> void:
 	_mutex.lock()
 	if _closed:
 		_mutex.unlock()
@@ -26,7 +26,7 @@ func submit(slot: int, version: int, from: Vector2, goals: Array, urgent := fals
 	for index in range(_requests.size() - 1, -1, -1):
 		if int(_requests[index].slot) == slot:
 			_requests.remove_at(index)
-	var request := {"slot": slot, "version": version, "from": from, "goals": goals.duplicate()}
+	var request := {"slot": slot, "version": version, "from": from, "goals": goals.duplicate(), "variation": variation.duplicate()}
 	if urgent:
 		_requests.push_front(request)
 	else:
@@ -78,6 +78,8 @@ func _run() -> void:
 				continue
 			path = grid.path(request.from, goal)
 			if not path.is_empty():
+				if not request.variation.is_empty():
+					path = varied_path(grid, request.from, path, request.variation)
 				break
 		_mutex.lock()
 		if not _closed:
@@ -104,3 +106,29 @@ func _grid_for(from: Vector2, to: Vector2):
 	if not _grids.has(key):
 		_grids[key] = WalkGrid.new(_plan.navigation_copy(rooms), _cell)
 	return _grids[key]
+
+
+## Checked visual waypoints, computed once in the existing worker, never per frame.
+static func varied_path(grid, start: Vector2, path: PackedVector2Array, settings: Dictionary) -> PackedVector2Array:
+	var amplitude := maxf(0, float(settings.get("amplitude", 0)))
+	var spacing := float(settings.get("spacing", 0))
+	if amplitude <= 0 or spacing <= 0:
+		return path
+	var result := PackedVector2Array()
+	var from := start
+	var serial := 0
+	for end: Vector2 in path:
+		var offset := end - from
+		var count := floori(offset.length() / spacing)
+		for step in range(1, count + 1):
+			var base := from.lerp(end, float(step) / (count + 1))
+			serial += 1
+			var phase := float(hash("%s:%d" % [str(settings.get("seed", 0)), serial]) % 1001) / 500.0 - 1.0
+			var point := base + offset.normalized().orthogonal() * amplitude * phase
+			var previous := start if result.is_empty() else result[result.size() - 1]
+			if grid.plan.piece_at(base).get("piece", "") == grid.plan.piece_at(point).get("piece", "") \
+					and grid.is_clear(previous, point) and grid.is_clear(point, end):
+				result.append(point)
+		result.append(end)
+		from = end
+	return result

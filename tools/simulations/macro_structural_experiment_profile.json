@@ -1,0 +1,45 @@
+{
+  "status": "PARAMÈTRES EXPÉRIMENTAUX",
+  "horizons_years": [20],
+  "seeds": [20261208, 20261209, 20261210],
+  "configurations": {
+    "prototype_actuel": ["baseline"],
+    "tensions_structurelles": ["baseline"]
+  },
+  "structural": {
+    "activation_threshold_ppm": 350000,
+    "cooldown_weeks": 104,
+    "base_probability_ppm": 2000,
+    "intensity_probability_ppm": 50000,
+    "economic_response_ppm": 25000,
+    "industrial_response_ppm": 30000,
+    "political_response_ppm": 20000,
+    "criminal_response_ppm": 25000,
+    "territorial_response_ppm": 20000
+    ,
+    "relations": {
+      "cooldown_weeks": 52,
+      "cooperation_probability_ppm": 12000,
+      "negotiation_probability_ppm": 18000,
+      "competition_probability_ppm": 30000,
+      "escalation_probability_ppm": 24000,
+      "restriction_on_competition_ppm": 250000,
+      "escalation_response_ppm": 30000,
+      "negotiation_response_ppm": 10000,
+      "cooperation_response_ppm": 15000
+    }
+  },
+  "sampling": {
+    "periods_per_year": 52,
+    "crisis_threshold_ppm": 650000,
+    "food_service_threshold_ppm": 900000
+  },
+  "outputs": {
+    "summary": "reports/macro-structural-summary.json",
+    "trajectories": "reports/macro-structural-trajectories.csv",
+    "events": "reports/macro-structural-events.csv",
+    "report": "docs/rapport-experimentation-tensions-structurelles.md",
+    "trajectory_graph": "docs/figures/macro-structural-trajectories.svg",
+    "diversity_graph": "docs/figures/macro-structural-diversity.svg"
+  }
+}

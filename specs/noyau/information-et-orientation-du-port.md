@@ -1,4 +1,4 @@
-# Information et orientation dans le port
+# Terminal d’information et orientation dans le port
 
 - Statut : demande de JF du 2026-12-15 ; première densité de bornes proposée pour essai, traitement des horaires absents en cours de choix.
 - Portée : ports générés visitables, sans création d'horaire fictif par le client.
@@ -6,7 +6,7 @@
 
 ## Besoin jouable
 
-Le voyageur trouve une borne dans le port. Elle présente le plan complet des modules, sa position, les quais numérotés et les services réellement présents. Un tableau des mouvements montre pour chaque vaisseau connu son immatriculation, sa provenance, sa destination, son quai et les heures prévues lorsque ces données existent. Une donnée inconnue est explicitement signalée. Les panneaux physiques désignent les coursives, les services et les groupes de quais suivant le même plan.
+Le voyageur trouve un terminal d’information dans le port. Elle présente le plan complet des modules, sa position, les quais numérotés et les services réellement présents. Un tableau des mouvements montre pour chaque vaisseau connu son immatriculation, sa provenance, sa destination, son quai et les heures prévues lorsque ces données existent. Une donnée inconnue est explicitement signalée. Les panneaux physiques désignent les coursives, les services et les groupes de quais suivant le même plan.
 
 ## Données et limites du premier incrément
 
@@ -25,3 +25,13 @@ Le voyageur trouve une borne dans le port. Elle présente le plan complet des mo
 3. Le tableau n'annonce que les vaisseaux transmis par le serveur ; leur immatriculation correspond à leur enregistrement.
 4. Les services indiqués se trouvent effectivement dans le plan et restent accessibles par les portes ou passages existants.
 5. Une heure ou une destination absente est affichée comme inconnue, jamais calculée à partir du décor.
+
+## Carte interactive — demande de JF du 2026-12-15
+
+L’interface porte désormais le nom « Terminal d’information ». La carte offre le zoom à la molette, ancré sous le pointeur, les boutons +/− et le déplacement par glissement. « Vue complète » cadre tous les modules ; « Ma position » recentre le repère du joueur. Un clic sur un lieu en donne le nom, le secteur et les services annoncés, et surligne le trajet connu. Les listes de services et de mouvements permettent toujours de sélectionner leur destination sur la carte.
+
+La position précise du joueur est transmise par la scène qui compose le terminal. La transformation entre le plan du serveur et la scène unifiée conserve les rotations et translations de l’accostage. En l’absence de position précise, le repère reste au centre du module connu. Une mise à jour de position ou de trafic ne réinitialise pas le zoom ni le cadrage.
+
+Le dessin utilise des couleurs distinctes pour le joueur, la sélection, les services et les quais, des noms lisibles selon le niveau de zoom, une échelle en mètres et un panneau de désignation. Les informations restent accessibles par sélection même lorsque le dézoom rend un nom trop petit. L’interface s’adapte aux fenêtres courantes, sans transmettre les gestes de carte aux commandes du personnage. Fermer le terminal restitue les commandes du jeu.
+
+Vérifier le zoom sous le pointeur, le glissement, la sélection, le recentrage, la position après rotation de l’accostage, la conservation de la vue lors des mises à jour et les dimensions à 800×600, 1100×700 et 1600×900.

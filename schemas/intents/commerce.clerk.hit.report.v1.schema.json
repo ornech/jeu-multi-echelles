@@ -5,8 +5,17 @@
   "description": "Provisional report of a projectile hit on the seller assigned to a station counter. The counter identifies the seller; its furniture and terminal are not damaged.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["counter"],
+  "required": [
+    "counter"
+  ],
   "properties": {
-    "counter": {"type": "integer", "minimum": 1}
+    "counter": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "issuer": {
+      "type": "integer",
+      "minimum": 1
+    }
   }
 }

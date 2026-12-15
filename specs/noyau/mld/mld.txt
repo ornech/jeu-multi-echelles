@@ -19,7 +19,7 @@
 - COMPOSANT (_id composant_, état, #id lieu?, #id système embarqué!, #id système?)
 - CONSOMMER (_#id catégorie de population_, _#id bien_, quantité pour mille habitants, durée de période, poids de privation, statut, source)
 - CONTENEUR (_id format de conteneur_, capacité, unité, durée de préparation, statut, source, provisoire, remplacé par)
-- CONTRAT_DE_LIVRAISON (_id contrat de livraison_, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source, #id lieu 1!, #id lieu 2!)
+- CONTRAT_DE_LIVRAISON (_id contrat de livraison_, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source, #id lieu 1!, #id lieu 2!, #id organisation?)
 - CONVENTION_DE_CARGAISON (_id convention de cargaison_, places de caissons, capacité de caisson, statut, source)
 - CONVENTION_DE_CRÉDIT (_id convention de crédit_, unité, motif d ouverture, statut, source)
 - CONVENTION_DE_LIVRAISON (_id convention de livraison_, quantité minimale, délai de livraison, taux de pénalité, durée de période de retard, périodes de retard maximales, statut, source, provisoire, remplacé par)

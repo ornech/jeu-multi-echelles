@@ -1088,6 +1088,10 @@ Statut : provisoire, introduits avec `specs/noyau/routine-de-l-equipage.md`, `sp
 | trace d'un lieu (cercles du lieu jusqu'à son système) | `Track` |
 
 
+Le **terminal d’information** du port présente au voyageur le plan, sa position, les services et les mouvements de vaisseaux connus (`PortInformation` côté client). Il conserve le même nom dans les différentes stations.
+
 Le **menottage** (`cuffed`) immobilise et désarme le personnage interpellé ; les agents restent auprès de lui. La suite de l’arrestation reste hors de ce premier incrément.
 
 **Caution policière (premier incrément)** : paiement fixé à 30 000 crédits par JF pour libérer au poste un personnage menotté. Transfert de son compte personnel au compte du port ; aucun remboursement prévu dans cet incrément. Choix fictif provisoire.
+
+Le **boîtier de porte** (`door control`) commande une porte depuis un de ses côtés. Sa destruction impose l’état **à réparer** (`needs repair`). Le **Service de maintenance** (`maintenance`) de la faction du lieu dépêche un technicien visible en jaune ; ses interventions et blessures sont conservées dans les faits de la porte.

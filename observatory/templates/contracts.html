@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="/">← Vue globale</a>
+<section class="dashboard-header">
+  <div>
+    <p class="eyebrow">Boucle industrielle · transport</p>
+    <h1>Contrats de livraison</h1>
+    <p class="muted">Publication, attribution, transport et issue des contrats exposés par Rust.</p>
+  </div>
+  <div id="contracts-status" class="status-card">Chargement…</div>
+</section>
+
+<section class="dashboard-toolbar">
+  <strong id="contracts-tick">Tick —</strong>
+  <label class="toolbar-search"><span>Filtrer</span><input id="contract-filter" type="search" placeholder="ID, station, bien, statut"></label>
+  <label class="toolbar-select"><span>Statut</span><select id="contract-status-filter">
+    <option value="">Tous</option>
+    <option value="available">Disponible</option>
+    <option value="attributed">Attribué</option>
+    <option value="transit">En transit</option>
+    <option value="delivered">Livré</option>
+    <option value="expired">Expiré</option>
+    <option value="failed">Échec</option>
+    <option value="seized">Saisi</option>
+  </select></label>
+  <label class="toolbar-select"><span>Marchandise</span><select id="contract-good-filter"><option value="">Toutes</option></select></label>
+  <label class="toolbar-select"><span>Trier</span><select id="contract-sort">
+    <option value="contract">Identifiant</option>
+    <option value="status">Statut</option>
+    <option value="good">Marchandise</option>
+    <option value="deadline">Échéance</option>
+  </select></label>
+  <button id="contracts-refresh" class="toolbar-button" type="button">Actualiser</button>
+</section>
+
+<section class="kpi-grid" id="contract-metrics"></section>
+
+<section class="dashboard-columns trend-columns">
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>Évolution des statuts</h2><span id="contract-history-count"></span></div>
+    <div id="contract-history-chart" class="chart" aria-label="Évolution des statuts des contrats"></div>
+    <div id="contract-history-legend" class="chart-legend"></div>
+  </section>
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>Refus de publication</h2><span id="publication-refusal-count"></span></div>
+    <div id="publication-refusals" class="event-list"></div>
+  </section>
+</section>
+
+<section class="panel dashboard-panel">
+  <div class="panel-head"><h2>Contrats exposés</h2><span id="contract-count"></span></div>
+  <div class="table-scroll"><table class="data-table contract-table">
+    <thead><tr><th>Contrat</th><th>Trajet</th><th>Bien / quantité</th><th>Statut</th><th>Échéances</th><th>Attribution</th></tr></thead>
+    <tbody id="contract-table"></tbody>
+  </table></div>
+</section>
+
+<section class="panel dashboard-panel">
+  <div class="panel-head"><h2>Chronologie des événements</h2><span>Rust</span></div>
+  <div id="contract-events" class="event-list"></div>
+</section>
+{% endblock %}

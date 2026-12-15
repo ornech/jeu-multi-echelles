@@ -320,6 +320,7 @@ create table monde."contrat_de_livraison" (
   "source" text not null check (length("source") > 0),
   "comptoir_destination" bigint not null check ("comptoir_destination" >= 0),
   "comptoir_offre" bigint not null check ("comptoir_offre" >= 0),
+  "emetteur" bigint check ("emetteur" >= 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1464,6 +1465,9 @@ alter table monde."contrat_de_livraison" add foreign key ("comptoir_destination"
 
 alter table monde."contrat_de_livraison" add foreign key ("comptoir_offre")
   references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."contrat_de_livraison" add foreign key ("emetteur")
+  references monde."organisation" ("id") deferrable initially deferred;
 
 alter table monde."corps" add foreign key ("orbiter")
   references monde."corps" ("id") deferrable initially deferred;

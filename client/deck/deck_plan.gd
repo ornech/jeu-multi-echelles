@@ -150,6 +150,12 @@ func _vector2(value: Variant) -> Vector2:
 		return Vector2(float(value[0]), float(value[1]))
 	return Vector2.ZERO
 
+## Replace furniture without changing rooms, doors, hull or display identity.
+func replace_furniture(room: String, incoming: Array) -> void:
+	props = props.filter(func(prop: Dictionary) -> bool: return str(prop.piece) != room)
+	props.append_array(incoming.duplicate(true))
+
+
 ## Geometry snapshot for a worker-owned walking grid. No scene nodes or mutable hatch state.
 func navigation_copy(room_ids: Array = []):
 	var copy = get_script().new({}, {})

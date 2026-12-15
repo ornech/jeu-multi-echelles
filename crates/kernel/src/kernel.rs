@@ -1,6 +1,8 @@
 //! Entry point of the kernel: records facts of the world; a robot reacts to
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
+mod doors;
+
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
 use alloc::format;
@@ -307,6 +309,8 @@ pub struct Kernel {
     unreported: Reactions,
     /// The last tick the world was advanced to: the tick of the derived readings.
     reached: u64,
+    /// Time scale of the last advance, used to turn real durations into ticks (not a fact).
+    door_clock: (u64, u64),
 }
 
 impl Kernel {
@@ -316,6 +320,7 @@ impl Kernel {
             propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
+            door_clock: (0, 0),
         }
     }
 
@@ -327,6 +332,7 @@ impl Kernel {
             propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
+            door_clock: (0, 0),
         }
     }
 
@@ -390,6 +396,9 @@ impl Kernel {
         for (place, version, json) in layouts {
             state.place_layouts.insert(place, (version, json));
         }
+        state
+            .doors
+            .load_policy(state.place_layouts.values().map(|(_, json)| json.as_str()));
         self.log.set_zero_state(state);
         self.snapshot(0).map_err(ZeroStateError::Checkpoint)
     }
@@ -717,6 +726,7 @@ impl Kernel {
             propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
+            door_clock: (0, 0),
         })
     }
 
@@ -1072,7 +1082,12 @@ impl Kernel {
             .commerce()
             .is_at_station_counter(character, station);
         Ok(delivery
-            .visible_to(character, station)
+            .contracts()
+            .filter(|contract| {
+                contract.offer_station == station
+                    || contract.destination == station
+                    || contract.accepted_by == Some(character)
+            })
             .filter(|contract| at_counter || contract.accepted_by == Some(character))
             .copied()
             .collect())
@@ -1089,6 +1104,14 @@ impl Kernel {
 
     pub fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
         self.log.state().delivery.clerk_dead_at(counter)
+    }
+
+    pub fn faction_clerk(&self, counter: EntityId, issuer: EntityId) -> Option<(u32, Option<u64>)> {
+        self.log
+            .state()
+            .delivery
+            .commerce()
+            .faction_clerk(counter, issuer)
     }
 
     /// The counter the character stands at, if any.
@@ -1273,6 +1296,20 @@ impl Kernel {
                     && progress.fields.get("x_mm") == Some(x_mm)
                     && progress.fields.get("y_mm") == Some(y_mm)
                     && progress.fields.get("arrived") == Some(&i64::from(*arrived))),
+            IntentBody::Door {
+                station,
+                first,
+                second,
+                side,
+                generation: _,
+                action,
+            } => matches!(fact.payload(),
+                FactPayload::Declared(changed) if changed.fact.name == action.event()
+                    && changed.fields.get("door") == Some(&(crate::door_maintenance::door_key(first, second) as i64))
+                    && changed.fields.get("station") == Some(&i64::from(*station))
+                    && changed.fields.get("side") == Some(&i64::from(*side))
+                    && changed.fields.get("operation") == Some(&action.code())
+                    && changed.fields.get("actor") == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::StationPoliceBail => matches!(fact.payload(),
                 FactPayload::Declared(paid) if paid.fact.name == "station.police.bail.paid"
                     && paid.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()),
@@ -1341,9 +1378,15 @@ impl Kernel {
                             == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
                         && changed.fields.get("number")
                             == Some(&i64::try_from(*uniform).unwrap_or(i64::MAX))),
+            IntentBody::FactionClerkHit { counter, issuer } => matches!(fact.payload(),
+                FactPayload::Declared(hit) if hit.fact.name == crate::commerce::CLERK_HIT
+                    && hit.fields.get("counter") == i64::try_from(counter.0).ok().as_ref()
+                    && hit.fields.get("issuer") == i64::try_from(issuer.0).ok().as_ref()
+                    && hit.fields.get("attacker") == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::ClerkHit { counter } => matches!(fact.payload(),
                 FactPayload::Declared(hit)
                     if hit.fact.name == crate::commerce::CLERK_HIT
+                        && !hit.fields.contains_key("issuer")
                         && hit.fields.get("attacker") == i64::try_from(intent.character.0).ok().as_ref()
                         && hit.fields.get("counter") == i64::try_from(counter.0).ok().as_ref()),
             // The member is named by its number: the order and its giver say it all.
@@ -1613,6 +1656,25 @@ impl Kernel {
                 return self.report_police_escort(tick, intent, *module, *x_mm, *y_mm, *arrived);
             }
             IntentBody::StationPoliceBail => return self.pay_police_bail(tick, intent),
+            IntentBody::Door {
+                station,
+                first,
+                second,
+                side,
+                generation,
+                action,
+            } => {
+                return self.report_door_action(
+                    tick,
+                    intent,
+                    *station,
+                    first,
+                    second,
+                    *side,
+                    *generation,
+                    *action,
+                );
+            }
             IntentBody::StationShotFired { module, x_mm, y_mm } => {
                 return self.report_station_shot(tick, intent, *module, *x_mm, *y_mm);
             }
@@ -1640,7 +1702,10 @@ impl Kernel {
                 return self.wear_outfit(tick, intent, *uniform);
             }
             IntentBody::ClerkHit { counter } => {
-                return self.report_clerk_hit(tick, intent, *counter);
+                return self.report_clerk_hit(tick, intent, *counter, None);
+            }
+            IntentBody::FactionClerkHit { counter, issuer } => {
+                return self.report_clerk_hit(tick, intent, *counter, Some(*issuer));
             }
             IntentBody::CrewOrder {
                 member,
@@ -1891,6 +1956,14 @@ impl Kernel {
             return Err(IntentRejection::CharacterSessionMismatch);
         }
         let state = self.log.state();
+        if let RoomOf::InRoom {
+            vessel,
+            room: ref current,
+        } = self.room_of(intent.character)
+            && self.vessel_door_broken(vessel, current, room)
+        {
+            return Err(IntentRejection::Projectile("door.needs_repair"));
+        }
         let payload = state
             .presence
             .walk(intent.character, room, tick, &state.catalog, |vessel| {
@@ -2076,6 +2149,7 @@ impl Kernel {
         k: u64,
         region_tick_ms: u64,
     ) -> Result<(), FactLogError> {
+        self.advance_door_maintenance(tick, k, region_tick_ms)?;
         let incidents: Vec<_> = self.log.state().port_incidents.police_incidents().collect();
         for incident in incidents {
             let Some((arrival_ms, interval_ms, warning_count)) =
@@ -3055,6 +3129,7 @@ impl Kernel {
         tick: u64,
         intent: &Intent,
         counter: EntityId,
+        issuer: Option<EntityId>,
     ) -> Result<&Fact, IntentRejection> {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
@@ -3068,10 +3143,33 @@ impl Kernel {
         if self.station_counter(station) != Some(counter) {
             return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
-        if self.clerk_hp(counter) == Some(0) {
+        if let Some(issuer) = issuer {
+            if !self
+                .trade_factions_at(station, tick)
+                .iter()
+                .any(|faction| faction.issuer == issuer)
+            {
+                return Err(IntentRejection::Projectile("projectile.unknown_target"));
+            }
+        }
+        let hp = issuer
+            .and_then(|issuer| self.faction_clerk(counter, issuer).map(|state| state.0))
+            .or_else(|| self.clerk_hp(counter));
+        if hp == Some(0) {
             return Err(IntentRejection::Projectile("projectile.target_dead"));
         }
         let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        let mut fields = [
+            ("attacker".into(), id(intent.character)),
+            ("counter".into(), id(counter)),
+            ("station".into(), id(station)),
+            ("tick".into(), i64::try_from(tick).unwrap_or(i64::MAX)),
+        ]
+        .into_iter()
+        .collect::<BTreeMap<_, _>>();
+        if let Some(issuer) = issuer {
+            fields.insert("issuer".into(), id(issuer));
+        }
         self.log
             .append_produced_by(
                 tick,
@@ -3082,14 +3180,7 @@ impl Kernel {
                         name: crate::commerce::CLERK_HIT.into(),
                         version: 1,
                     },
-                    fields: [
-                        ("attacker".into(), id(intent.character)),
-                        ("counter".into(), id(counter)),
-                        ("station".into(), id(station)),
-                        ("tick".into(), i64::try_from(tick).unwrap_or(i64::MAX)),
-                    ]
-                    .into_iter()
-                    .collect(),
+                    fields,
                 }),
             )
             .map_err(IntentRejection::Log)
@@ -6769,6 +6860,12 @@ impl Kernel {
             )?;
         }
         for (draft, candidates) in plans {
+            let issuer = self
+                .log
+                .state()
+                .population
+                .authority(draft.destination)
+                .and_then(|name| self.log.state().population.organization_id(name));
             let fields = |pairs: &[(&str, i64)]| DeclaredFact {
                 fact: crate::rule::TypeRef {
                     name: String::new(),
@@ -6835,6 +6932,11 @@ impl Kernel {
             ] {
                 let mut fact = fields(pairs);
                 fact.fact.name = name.into();
+                if name == crate::delivery::CONTRACT_DECLARED {
+                    if let Some(issuer) = issuer {
+                        fact.fields.insert("issuer".into(), id(issuer));
+                    }
+                }
                 self.record_component_and_apply(
                     registry,
                     ComponentFact {

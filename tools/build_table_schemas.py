@@ -550,7 +550,8 @@ def build_schema(table, rows):
         raise SchemaError(f"{table} : clé primaire simple et composite à la fois")
     # Les trois tables économiques ont des colonnes obligatoires dans les données T0.
     if table in {"PROCESSUS_INDUSTRIEL", "INTRANT_INDUSTRIEL", "CONTRAT_DE_LIVRAISON"}:
-        required = [key for key in properties if key not in {"publie_a", "echeance_attribution", "echeance_expiration"}]
+        # Older technical offers have no issuer; all new starting-world offers name one.
+        required = [key for key in properties if key not in {"publie_a", "echeance_attribution", "echeance_expiration", "emetteur"}]
         for key in {
             "PROCESSUS_INDUSTRIEL": ("capacite_nominale", "duree_de_periode", "premiere_echeance"),
             "INTRANT_INDUSTRIEL": ("quantite_par_cycle",),

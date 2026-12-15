@@ -241,6 +241,7 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             retention,
             // The database holds the rows of the sheets, not the sheets.
             origins: BTreeMap::new(),
+            crew_max_hp: None,
         },
         time,
     })

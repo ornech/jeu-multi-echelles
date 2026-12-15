@@ -3,6 +3,7 @@ extends Node2D
 ## the next room lights up as they open. Drawn along the local x axis and rotated for vertical walls.
 
 const PX := 96.0
+const DeckPlan := preload("res://deck/deck_plan.gd")
 
 var openness := 0.0
 ## Whether the door was last told to open.
@@ -11,11 +12,20 @@ var length := 1.4
 var centre := Vector2.ZERO
 var _occluders: Array[LightOccluder2D] = []
 var _lamp: Node2D
+@export var control_box_size_m := Vector2(0.26, 0.18)
+@export var control_box_jamb_gap_m := 0.12
+
+var _control_frame := StyleBoxFlat.new()
+var _controls: Node2D
 var _trim: Texture2D
 
 
 func setup(door: Dictionary, trim: Texture2D = null) -> void:
 	_trim = trim
+	_control_frame.bg_color = Color("26343f")
+	_control_frame.border_color = Color("8c9da6")
+	_control_frame.set_border_width_all(2)
+	_control_frame.set_corner_radius_all(3)
 	length = door.hi - door.lo
 	var mid: float = (door.lo + door.hi) * 0.5
 	centre = Vector2(door.line, mid) if door.axis == "v" else Vector2(mid, door.line)
@@ -39,6 +49,11 @@ func setup(door: Dictionary, trim: Texture2D = null) -> void:
 	_lamp.material = unshaded
 	_lamp.painter = _paint_lamps
 	add_child(_lamp)
+	_controls = preload("res://deck/layer.gd").new()
+	_controls.z_index = 5
+	_controls.material = unshaded
+	_controls.painter = _paint_controls
+	add_child(_controls)
 
 
 func advance(delta: float, wanted: bool) -> void:
@@ -52,6 +67,7 @@ func advance(delta: float, wanted: bool) -> void:
 	_occluders[1].position.x = slide
 	queue_redraw()
 	_lamp.queue_redraw()
+	_controls.queue_redraw()
 
 
 func _draw() -> void:
@@ -94,3 +110,24 @@ func _paint_lamps(c: CanvasItem) -> void:
 	for x: float in [-half - 3.0, half + 3.0]:
 		c.draw_circle(Vector2(x, 0), 9.0, Color(colour, 0.14))
 		c.draw_circle(Vector2(x, 0), 3.2, colour)
+
+
+## One controller on each room-facing wall surface, outside the opening and its frame.
+func control_boxes() -> Array[Rect2]:
+	var found: Array[Rect2] = []
+	var along := length * 0.5 + control_box_jamb_gap_m + control_box_size_m.x * 0.5
+	var across := DeckPlan.WALL * 0.5 + control_box_size_m.y * 0.5
+	for side: float in [-1.0, 1.0]:
+		var centre_m := Vector2(side * along, side * across)
+		found.append(Rect2((centre_m - control_box_size_m * 0.5) * PX, control_box_size_m * PX))
+	return found
+
+
+func _paint_controls(c: CanvasItem) -> void:
+	for rect: Rect2 in control_boxes():
+		c.draw_style_box(_control_frame, rect)
+		var screen := rect.grow(-4.0)
+		c.draw_rect(screen, Color("102e39"))
+		c.draw_line(screen.position + Vector2(3, screen.size.y * 0.5),
+			screen.end - Vector2(3, screen.size.y * 0.5), Color("69d6e5"), 2.0)
+		c.draw_circle(rect.position + Vector2(4, 4), 1.4, Color("b9c9cf"))

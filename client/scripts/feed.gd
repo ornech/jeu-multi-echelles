@@ -80,8 +80,11 @@ func projectile_hit(member: int) -> Dictionary:
 	return _intent(PackedStringArray(["hit", "--member", str(member)]))
 
 
-func clerk_hit(counter: int) -> Dictionary:
-	return _intent(PackedStringArray(["hit", "--counter", str(counter)]))
+func clerk_hit(counter: int, issuer := 0) -> Dictionary:
+	var args := PackedStringArray(["hit", "--counter", str(counter)])
+	if issuer > 0:
+		args.append_array(["--issuer", str(issuer)])
+	return _intent(args)
 
 
 func station_character_hit(handle: int) -> Dictionary:

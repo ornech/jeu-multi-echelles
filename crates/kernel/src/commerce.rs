@@ -68,6 +68,8 @@ pub struct Commerce {
     counters: BTreeMap<EntityId, EntityId>,
     clerk_hits: BTreeMap<EntityId, u32>,
     clerk_dead_at: BTreeMap<EntityId, u64>,
+    faction_hits: BTreeMap<(EntityId, EntityId), u32>,
+    faction_dead_at: BTreeMap<(EntityId, EntityId), u64>,
     present: BTreeMap<EntityId, EntityId>,
     readings: BTreeMap<EntityId, BTreeMap<EntityId, BTreeMap<i64, Vec<Reading>>>>,
 }
@@ -75,9 +77,20 @@ pub struct Commerce {
 /// Canonical JSON has string keys only: maps are written as lists of pairs.
 impl Serialize for Commerce {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("Commerce", 5)?;
+        let mut state = serializer
+            .serialize_struct("Commerce", if self.faction_hits.is_empty() { 5 } else { 7 })?;
         state.serialize_field("counters", &self.counters.iter().collect::<Vec<_>>())?;
         state.serialize_field("clerk_hits", &self.clerk_hits.iter().collect::<Vec<_>>())?;
+        if !self.faction_hits.is_empty() {
+            state.serialize_field(
+                "faction_hits",
+                &self.faction_hits.iter().collect::<Vec<_>>(),
+            )?;
+            state.serialize_field(
+                "faction_dead_at",
+                &self.faction_dead_at.iter().collect::<Vec<_>>(),
+            )?;
+        }
         state.serialize_field(
             "clerk_dead_at",
             &self.clerk_dead_at.iter().collect::<Vec<_>>(),
@@ -139,6 +152,18 @@ impl Commerce {
                 }
             }
             CLERK_HIT => {
+                if let (Some(counter), Some(issuer)) = (id("counter"), id("issuer")) {
+                    let hits = self.faction_hits.entry((counter, issuer)).or_default();
+                    *hits = hits.saturating_add(1).min(CLERK_MAX_HP);
+                    if *hits == CLERK_MAX_HP {
+                        if let Some(tick) = field("tick").and_then(|n| u64::try_from(n).ok()) {
+                            self.faction_dead_at
+                                .entry((counter, issuer))
+                                .or_insert(tick);
+                        }
+                    }
+                    return;
+                }
                 if let Some(counter) = id("counter") {
                     let hits = self.clerk_hits.entry(counter).or_default();
                     *hits = hits.saturating_add(1).min(CLERK_MAX_HP);
@@ -199,6 +224,20 @@ impl Commerce {
 
     pub fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
         self.clerk_dead_at.get(&counter).copied()
+    }
+
+    pub fn faction_clerk(&self, counter: EntityId, issuer: EntityId) -> Option<(u32, Option<u64>)> {
+        self.counters.contains_key(&counter).then(|| {
+            (
+                CLERK_MAX_HP.saturating_sub(
+                    self.faction_hits
+                        .get(&(counter, issuer))
+                        .copied()
+                        .unwrap_or(0),
+                ),
+                self.faction_dead_at.get(&(counter, issuer)).copied(),
+            )
+        })
     }
 
     /// The counter of a station (the first declared, counters being unique per station).

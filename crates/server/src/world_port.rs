@@ -119,6 +119,12 @@ pub trait WorldPort: Send {
     fn clerk_dead_at(&self, _counter: EntityId) -> Option<u64> {
         None
     }
+    fn faction_clerk(&self, _counter: EntityId, _issuer: EntityId) -> Option<(u32, Option<u64>)> {
+        None
+    }
+    fn door_conditions(&self, _character: EntityId, _station: bool) -> Vec<kernel::DoorCondition> {
+        Vec::new()
+    }
     fn police_bail_amount(&self, _station: EntityId) -> Option<i64> {
         None
     }
@@ -462,6 +468,12 @@ impl WorldPort for Kernel {
 
     fn clerk_dead_at(&self, counter: EntityId) -> Option<u64> {
         Kernel::clerk_dead_at(self, counter)
+    }
+    fn faction_clerk(&self, counter: EntityId, issuer: EntityId) -> Option<(u32, Option<u64>)> {
+        Kernel::faction_clerk(self, counter, issuer)
+    }
+    fn door_conditions(&self, character: EntityId, station: bool) -> Vec<kernel::DoorCondition> {
+        Kernel::door_conditions(self, character, station)
     }
 
     fn police_bail_amount(&self, station: EntityId) -> Option<i64> {

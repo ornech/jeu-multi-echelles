@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "skills": {
+    "godot-2d-movement": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-2d-movement/SKILL.md",
+      "computedHash": "56a629f6b94acb694c4a7ee9c3ee39d66f3a8d7f149c226c49b89595f7598079"
+    },
+    "godot-3d-essentials": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-3d-essentials/SKILL.md",
+      "computedHash": "873d85c585ccb6f599362e14ad582002e7375a33acc12b53021a2343ce186dcd"
+    },
+    "godot-animation": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-animation/SKILL.md",
+      "computedHash": "d07b4d2177911ae9b1413e51d72fa0596d5a183715170fa827c85f52eb336533"
+    },
+    "godot-audio": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-audio/SKILL.md",
+      "computedHash": "b80a76cec328904eb851bc2d81fd817a32110fd57dbc0739b9fa96c8d26d488d"
+    },
+    "godot-gdscript": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-gdscript/SKILL.md",
+      "computedHash": "87643aea8b8f4197913248a99cb293dfb29c547fc80263b8047fd1d937511fd5"
+    },
+    "godot-gdscript-headless-testing": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-gdscript-headless-testing/SKILL.md",
+      "computedHash": "7ff4c575dc269d8068c9e6a111414ad859dcfb03eb40134abd0908a35c8e70c3"
+    },
+    "godot-nodes-scenes": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-nodes-scenes/SKILL.md",
+      "computedHash": "d6c554762e1d08b0745f3f1ec40d571e994d3b739a6fad74b4a98dc419c8362f"
+    },
+    "godot-resources": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-resources/SKILL.md",
+      "computedHash": "ac38def162f5028518c33bc110dac9dce492df8729a43fef9625fc692ccfc349"
+    },
+    "godot-signals-groups": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-signals-groups/SKILL.md",
+      "computedHash": "4d012c98cf9e6454a44ff90f106a03aadca308b6478e94270fea9feb8c4cb850"
+    },
+    "godot-ui-control": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot/godot-ui-control/SKILL.md",
+      "computedHash": "a5fdfd490afbb12d6ef485da41f5ca8a403f1986ae3178ef0a3f4332c9c1dcbc"
+    }
+  }
+}

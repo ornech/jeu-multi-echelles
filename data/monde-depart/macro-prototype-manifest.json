@@ -1,0 +1,22 @@
+{
+  "status": "DONNEES D'ENTREE DU PROTOTYPE",
+  "sources": [
+    {
+      "path": "data/monde-depart/etats.toml",
+      "role": "États et rattachements politiques"
+    },
+    {
+      "path": "data/monde-depart/lieux.toml",
+      "role": "Implantations, populations et rattachements initiaux"
+    },
+    {
+      "path": "tools/simulations/macro_profile.json",
+      "role": "Paramètres et scénarios du modèle"
+    },
+    {
+      "path": "tools/simulations/macro_experiment_profile.json",
+      "role": "Horizons, graines, configurations et sorties de l'expérience"
+    }
+  ],
+  "reproduction": "python3 tools/simulations/macro_experiment.py"
+}

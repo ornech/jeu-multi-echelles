@@ -9,6 +9,7 @@
   "additionalProperties": false,
   "required": ["contract", "offer_station", "destination", "good", "quantity", "payment"],
   "properties": {
+    "issuer": {"type": "integer", "minimum": 1, "x-optional": true},
     "contract": {"type": "integer"},
     "offer_station": {"type": "integer"},
     "destination": {"type": "integer"},

@@ -1,0 +1,1186 @@
+{
+  "establishments_count": 50,
+  "population_total_in_establishments": 275000,
+  "states": {
+    "tycho": {
+      "name": "République de Tycho",
+      "declared_population": 50000,
+      "establishments_population": 50000,
+      "establishments": 5
+    },
+    "serenitatis": {
+      "name": "Union de Mare Serenitatis",
+      "declared_population": 35000,
+      "establishments_population": 35000,
+      "establishments": 5
+    },
+    "shackleton": {
+      "name": "Autorité de Shackleton",
+      "declared_population": 20000,
+      "establishments_population": 20000,
+      "establishments": 4
+    },
+    "tharsis": {
+      "name": "Fédération de Tharsis",
+      "declared_population": 55000,
+      "establishments_population": 55000,
+      "establishments": 8
+    },
+    "hellas": {
+      "name": "Commune de Hellas",
+      "declared_population": 35000,
+      "establishments_population": 35000,
+      "establishments": 7
+    },
+    "kourou": {
+      "name": "Consortium de Kourou",
+      "declared_population": 25000,
+      "establishments_population": 25000,
+      "establishments": 3
+    },
+    "lagrange": {
+      "name": "Ligue de Lagrange",
+      "declared_population": 15000,
+      "establishments_population": 15000,
+      "establishments": 3
+    },
+    "ceres": {
+      "name": "Protectorat de Cérès",
+      "declared_population": 12000,
+      "establishments_population": 12000,
+      "establishments": 3
+    }
+  },
+  "organizations": [
+    {
+      "id": "equipage_independant",
+      "family": "equipage_petits_groupes",
+      "count": 1493,
+      "members_each": 6,
+      "ships": 1493
+    },
+    {
+      "id": "equipe_miniere",
+      "family": "commerce_industrie",
+      "count": 600,
+      "members_each": 25,
+      "ships": 0
+    },
+    {
+      "id": "compagnie_marchande",
+      "family": "commerce_industrie",
+      "count": 45,
+      "members_each": 400,
+      "ships": 750
+    },
+    {
+      "id": "bande_pirate",
+      "family": "reseaux",
+      "count": 30,
+      "members_each": 40,
+      "ships": 42
+    },
+    {
+      "id": "entreprise_industrielle",
+      "family": "commerce_industrie",
+      "count": 30,
+      "members_each": 1500,
+      "ships": 0
+    },
+    {
+      "id": "mercenaires",
+      "family": "armee_ordre",
+      "count": 30,
+      "members_each": 60,
+      "ships": 28
+    },
+    {
+      "id": "syndicat",
+      "family": "reseaux",
+      "count": 22,
+      "members_each": 800,
+      "ships": 0
+    },
+    {
+      "id": "groupe_religieux",
+      "family": "reseaux",
+      "count": 45,
+      "members_each": 200,
+      "ships": 0
+    },
+    {
+      "id": "syndicat_criminel",
+      "family": "reseaux",
+      "count": 16,
+      "members_each": 150,
+      "ships": 24
+    },
+    {
+      "id": "administration",
+      "family": "etat_administration",
+      "count": 12,
+      "members_each": 3000,
+      "ships": 0
+    },
+    {
+      "id": "secours",
+      "family": "etat_administration",
+      "count": 10,
+      "members_each": 300,
+      "ships": 30
+    },
+    {
+      "id": "agence_scientifique",
+      "family": "etat_administration",
+      "count": 6,
+      "members_each": 500,
+      "ships": 0
+    }
+  ],
+  "attitude_counts": {
+    "rivalite": 3,
+    "neutralite": 7,
+    "mefiance": 2,
+    "hostilite": 1,
+    "alliance": 1
+  },
+  "rivalry_pairs": [
+    [
+      "tycho",
+      "serenitatis",
+      "rivalite"
+    ],
+    [
+      "serenitatis",
+      "tycho",
+      "rivalite"
+    ],
+    [
+      "tharsis",
+      "hellas",
+      "rivalite"
+    ],
+    [
+      "type:bande_pirate",
+      "marines",
+      "hostilite"
+    ]
+  ],
+  "market_deficits": [
+    {
+      "establishment": "Station capitale de Kourou",
+      "good": "textile",
+      "production": 0,
+      "consumption": 57000,
+      "deficit": 57000
+    },
+    {
+      "establishment": "Station capitale de Kourou",
+      "good": "sugar",
+      "production": 0,
+      "consumption": 57000,
+      "deficit": 57000
+    },
+    {
+      "establishment": "Colonie de Tycho",
+      "good": "metal",
+      "production": 0,
+      "consumption": 114000,
+      "deficit": 114000
+    }
+  ],
+  "tensions": {
+    "economic_dependency": {
+      "maximum_ppm": 336000,
+      "mean_ppm": 82193,
+      "locations_above_350000": []
+    },
+    "political_rivalry": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    },
+    "industrial_competition": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    },
+    "technology_dependency": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    },
+    "social_inequality": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    },
+    "demographic_pressure": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    },
+    "criminality": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    },
+    "territorial_rivalry": {
+      "maximum_ppm": 0,
+      "mean_ppm": 0,
+      "locations_above_350000": []
+    }
+  },
+  "places": {
+    "kourou": {
+      "power": "kourou",
+      "population": 24000,
+      "capacity": 28800,
+      "stock": 192000,
+      "nominal_capacity": 24000,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "kourou-54o": {
+      "power": "kourou",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "kourou-52o": {
+      "power": "kourou",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "lagrange": {
+      "power": "lagrange",
+      "population": 14000,
+      "capacity": 16800,
+      "stock": 112000,
+      "nominal_capacity": 14000,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "lagrange-9e": {
+      "power": "lagrange",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "lagrange-11e": {
+      "power": "lagrange",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "tycho": {
+      "power": "tycho",
+      "population": 29400,
+      "capacity": 35280,
+      "stock": 235200,
+      "nominal_capacity": 29400,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "clavius": {
+      "power": "tycho",
+      "population": 9800,
+      "capacity": 11760,
+      "stock": 78400,
+      "nominal_capacity": 9800,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "pitatus": {
+      "power": "tycho",
+      "population": 9800,
+      "capacity": 11760,
+      "stock": 78400,
+      "nominal_capacity": 9800,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "station-lunaire-1": {
+      "power": "tycho",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "station-lunaire-2": {
+      "power": "tycho",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "serenitatis": {
+      "power": "serenitatis",
+      "population": 20550,
+      "capacity": 24660,
+      "stock": 164400,
+      "nominal_capacity": 20550,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50024,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "posidonius": {
+      "power": "serenitatis",
+      "population": 6850,
+      "capacity": 8220,
+      "stock": 54800,
+      "nominal_capacity": 6850,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50072,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "plinius": {
+      "power": "serenitatis",
+      "population": 6850,
+      "capacity": 8220,
+      "stock": 54800,
+      "nominal_capacity": 6850,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50072,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "station-lunaire-3": {
+      "power": "serenitatis",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "station-lunaire-4": {
+      "power": "serenitatis",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 52000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "shackleton": {
+      "power": "shackleton",
+      "population": 11700,
+      "capacity": 14040,
+      "stock": 93600,
+      "nominal_capacity": 11700,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "shoemaker": {
+      "power": "shackleton",
+      "population": 3900,
+      "capacity": 4680,
+      "stock": 31200,
+      "nominal_capacity": 3900,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "malapert": {
+      "power": "shackleton",
+      "population": 3900,
+      "capacity": 4680,
+      "stock": 31200,
+      "nominal_capacity": 3900,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "station-lunaire-5": {
+      "power": "shackleton",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "tharsis": {
+      "power": "tharsis",
+      "population": 31950,
+      "capacity": 38340,
+      "stock": 255600,
+      "nominal_capacity": 47925,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "arsia": {
+      "power": "tharsis",
+      "population": 10650,
+      "capacity": 12780,
+      "stock": 85200,
+      "nominal_capacity": 15975,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "noctis": {
+      "power": "tharsis",
+      "population": 10650,
+      "capacity": 12780,
+      "stock": 85200,
+      "nominal_capacity": 15975,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "areo-120o": {
+      "power": "tharsis",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 750,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "areo-110o": {
+      "power": "tharsis",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 750,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "areo-100o": {
+      "power": "tharsis",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 375,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "phobos-l1": {
+      "power": "tharsis",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 375,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "phobos-l2": {
+      "power": "tharsis",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 375,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 0,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "hellas": {
+      "power": "hellas",
+      "population": 20100,
+      "capacity": 24120,
+      "stock": 160800,
+      "nominal_capacity": 14070,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 335024,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "hadriacus": {
+      "power": "hellas",
+      "population": 6700,
+      "capacity": 8040,
+      "stock": 53600,
+      "nominal_capacity": 4690,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 335074,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "peneus": {
+      "power": "hellas",
+      "population": 6700,
+      "capacity": 8040,
+      "stock": 53600,
+      "nominal_capacity": 4690,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 335074,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "areo-60e": {
+      "power": "hellas",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 350,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 336000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "areo-70e": {
+      "power": "hellas",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 350,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 336000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "deimos-l1": {
+      "power": "hellas",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 175,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 336000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "deimos-l2": {
+      "power": "hellas",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 175,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 336000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "ceres": {
+      "power": "ceres",
+      "population": 7200,
+      "capacity": 8640,
+      "stock": 57600,
+      "nominal_capacity": 7200,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "occator": {
+      "power": "ceres",
+      "population": 2400,
+      "capacity": 2880,
+      "stock": 19200,
+      "nominal_capacity": 2400,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "ahuna": {
+      "power": "ceres",
+      "population": 2400,
+      "capacity": 2880,
+      "stock": 19200,
+      "nominal_capacity": 2400,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "ceres-l1": {
+      "power": "ceinture",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "ceres-l2": {
+      "power": "ceinture",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 52000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "habitat-ceres": {
+      "power": "ceinture",
+      "population": 6250,
+      "capacity": 7500,
+      "stock": 50000,
+      "nominal_capacity": 6250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50080,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "vesta-l1": {
+      "power": "ceinture",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "vesta-l2": {
+      "power": "ceinture",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 52000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "habitat-vesta": {
+      "power": "ceinture",
+      "population": 6250,
+      "capacity": 7500,
+      "stock": 50000,
+      "nominal_capacity": 6250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50080,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "pallas-l1": {
+      "power": "ceinture",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "pallas-l2": {
+      "power": "ceinture",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 52000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "habitat-pallas": {
+      "power": "ceinture",
+      "population": 6250,
+      "capacity": 7500,
+      "stock": 50000,
+      "nominal_capacity": 6250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50080,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "hygie-l1": {
+      "power": "ceinture",
+      "population": 500,
+      "capacity": 600,
+      "stock": 4000,
+      "nominal_capacity": 500,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "hygie-l2": {
+      "power": "ceinture",
+      "population": 250,
+      "capacity": 300,
+      "stock": 2000,
+      "nominal_capacity": 250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 52000,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    },
+    "habitat-hygie": {
+      "power": "ceinture",
+      "population": 6250,
+      "capacity": 7500,
+      "stock": 50000,
+      "nominal_capacity": 6250,
+      "availability": 950000,
+      "technology": 1000000,
+      "scores": {
+        "economic_dependency": 50080,
+        "political_rivalry": 0,
+        "industrial_competition": 0,
+        "technology_dependency": 0,
+        "social_inequality": 0,
+        "demographic_pressure": 0,
+        "criminality": 0,
+        "territorial_rivalry": 0
+      }
+    }
+  }
+}

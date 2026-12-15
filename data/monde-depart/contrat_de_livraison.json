@@ -1,6 +1,7 @@
 [
   {
     "id": 900000000000,
+    "emetteur": 56,
     "comptoir_offre": 800000000000,
     "comptoir_destination": 800000000001,
     "bien": 2,

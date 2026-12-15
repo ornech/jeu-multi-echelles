@@ -63,6 +63,12 @@ func _run() -> void:
 	view.camera.zoom = Vector2.ONE * 0.30
 	for frame in 4:
 		await process_frame
+	check(not view.crew_avatars[officer.name].visible, "reserve officers wait inside the post")
+	next_view.port_shot = {"room": reception, "x_mm": 16000, "y_mm": 16000, "tick": 2}
+	next_view.port_police = {"room": reception, "warnings": 1, "closed": false}
+	for npc: Dictionary in next_view.station_npcs:
+		npc.room = reception
+	view.receive(next_view)
 	var actor = view.crew_avatars.get(officer.name)
 	check(actor != null and actor.is_visible_in_tree(), "police is visible in unified scene")
 	if actor != null:

@@ -516,14 +516,26 @@ impl Session {
 
     /// Reports a hit on the clerk assigned to a station counter.
     pub async fn clerk_hit(&mut self, counter: u64) -> Result<ServerMessage, ClientError> {
+        self.clerk_hit_for(counter, None).await
+    }
+
+    pub async fn clerk_hit_for(
+        &mut self,
+        counter: u64,
+        issuer: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
+        let mut payload = json!({"counter": counter});
+        if let Some(issuer) = issuer {
+            payload["issuer"] = json!(issuer);
+        }
         self.call(Signed::IntentSubmit(SubmitBody {
             request,
             intent_id: new_intent_id(),
             intent: IntentBody {
                 kind: "commerce.clerk.hit.report".into(),
                 type_version: 1,
-                payload: json!({"counter": counter}),
+                payload,
             },
         }))
         .await

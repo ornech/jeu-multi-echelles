@@ -73,9 +73,15 @@
             "type": "boolean",
             "description": "Whether the body is still visible after death."
           },
-          "uniform_available": {"type": "boolean"},
-          "affiliation": {"type": "string"},
-          "affiliation_type": {"type": "string"},
+          "uniform_available": {
+            "type": "boolean"
+          },
+          "affiliation": {
+            "type": "string"
+          },
+          "affiliation_type": {
+            "type": "string"
+          },
           "activity": {
             "type": "string",
             "minLength": 1,
@@ -94,17 +100,45 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["handle", "name", "room", "hp", "corpse_visible", "uniform_available", "affiliation", "affiliation_type"],
+        "required": [
+          "handle",
+          "name",
+          "room",
+          "hp",
+          "corpse_visible",
+          "uniform_available",
+          "affiliation",
+          "affiliation_type"
+        ],
         "properties": {
-          "handle": {"type": "integer", "minimum": 1},
-          "name": {"type": "string", "minLength": 1},
-          "room": {"type": "string", "minLength": 1},
-          "hp": {"type": "integer", "minimum": 0},
-        "cuffed": {"type": "boolean"},
-          "corpse_visible": {"type": "boolean"},
-          "uniform_available": {"type": "boolean"},
-          "affiliation": {"type": "string"},
-          "affiliation_type": {"type": "string"}
+          "handle": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "room": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "corpse_visible": {
+            "type": "boolean"
+          },
+          "uniform_available": {
+            "type": "boolean"
+          },
+          "affiliation": {
+            "type": "string"
+          },
+          "affiliation_type": {
+            "type": "string"
+          }
         }
       }
     },
@@ -114,49 +148,158 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["slot", "room", "alive", "corpse_visible"],
+        "required": [
+          "slot",
+          "room",
+          "alive",
+          "corpse_visible"
+        ],
         "properties": {
-          "slot": {"type": "integer", "minimum": 0},
-          "room": {"type": "string", "minLength": 1},
-          "alive": {"type": "boolean"},
-          "corpse_visible": {"type": "boolean"},
-          "x_mm": {"type": "integer", "minimum": 0},
-          "y_mm": {"type": "integer", "minimum": 0}
+          "slot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "room": {
+            "type": "string",
+            "minLength": 1
+          },
+          "alive": {
+            "type": "boolean"
+          },
+          "corpse_visible": {
+            "type": "boolean"
+          },
+          "x_mm": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "y_mm": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       }
     },
     "port_shot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["tick", "room", "x_mm", "y_mm"],
+      "required": [
+        "tick",
+        "room",
+        "x_mm",
+        "y_mm"
+      ],
       "properties": {
-        "tick": {"type": "integer", "minimum": 0},
-        "room": {"type": "string", "minLength": 1},
-        "x_mm": {"type": "integer", "minimum": 0},
-        "y_mm": {"type": "integer", "minimum": 0}
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "x_mm": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y_mm": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "port_police": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["room", "warnings", "addressed_to_me", "fired", "closed"],
+      "required": [
+        "room",
+        "warnings",
+        "addressed_to_me",
+        "fired",
+        "closed"
+      ],
       "properties": {
-        "room": {"type": "string", "minLength": 1},
-        "warnings": {"type": "integer", "minimum": 0},
-        "observed": {"type": ["integer", "null"], "minimum": 0},
-        "addressed_to_me": {"type": "boolean"},
-        "fired": {"type": "boolean"},
-        "closed": {"type": "boolean"},
-        "cuffed": {"type": "boolean"},
-        "alert_tick": {"type": "integer", "minimum": 0},
-        "shots": {"type": "integer", "minimum": 0},
-        "shot_tick": {"type": "integer", "minimum": 0},
-        "firing_officer": {"type": "integer", "minimum": 1},
-        "target_pose": {"type": "object", "additionalProperties": false, "required": ["room", "x_mm", "y_mm", "armed"], "properties": {"room": {"type": "string"}, "x_mm": {"type": "integer"}, "y_mm": {"type": "integer"}, "armed": {"type": "boolean"}}},
-        "escort_post": {"type": "string"},
-        "detained": {"type": "boolean"},
-        "bail_amount": {"type": "integer", "minimum": 1},
-        "bail_decimals": {"type": "integer", "minimum": 0}
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "warnings": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "addressed_to_me": {
+          "type": "boolean"
+        },
+        "fired": {
+          "type": "boolean"
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "alert_tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shot_tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "firing_officer": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cuffed": {
+          "type": "boolean"
+        },
+        "target_pose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "room",
+            "x_mm",
+            "y_mm",
+            "armed"
+          ],
+          "properties": {
+            "room": {
+              "type": "string"
+            },
+            "x_mm": {
+              "type": "integer"
+            },
+            "y_mm": {
+              "type": "integer"
+            },
+            "armed": {
+              "type": "boolean"
+            }
+          }
+        },
+        "escort_post": {
+          "type": "string"
+        },
+        "detained": {
+          "type": "boolean"
+        },
+        "bail_amount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bail_decimals": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "trade_counters": {
@@ -164,12 +307,43 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["issuer", "faction", "kind", "contracts"],
+        "required": [
+          "issuer",
+          "faction",
+          "kind",
+          "contracts"
+        ],
         "properties": {
-          "issuer": {"type": "integer", "minimum": 1},
-          "faction": {"type": "string", "minLength": 1},
-          "kind": {"type": "string", "minLength": 1},
-          "contracts": {"type": "array", "items": {"type": "integer", "minimum": 1}}
+          "issuer": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "faction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "counter": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "hp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "corpse_visible": {
+            "type": "boolean"
+          }
         }
       }
     },
@@ -179,17 +353,41 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["dock", "name", "vessel_class", "hull"],
+        "required": [
+          "dock",
+          "name",
+          "vessel_class",
+          "hull"
+        ],
         "properties": {
-          "dock": {"type": "integer", "minimum": 1},
-          "name": {"type": "string", "minLength": 1},
-          "registration": {"type": "string"},
-          "vessel_class": {"type": "string", "minLength": 1},
+          "dock": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "registration": {
+            "type": "string"
+          },
+          "vessel_class": {
+            "type": "string",
+            "minLength": 1
+          },
           "hull": {
-            "type": "array", "minItems": 2, "maxItems": 2,
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
             "prefixItems": [
-              {"type": "integer", "minimum": 1},
-              {"type": "integer", "minimum": 1}
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
             ]
           }
         }
@@ -199,12 +397,23 @@
       "type": "object",
       "description": "The health of the seller assigned to this station counter; the counter and terminal remain available independently.",
       "additionalProperties": false,
-      "required": ["counter", "hp", "corpse_visible"],
+      "required": [
+        "counter",
+        "hp",
+        "corpse_visible"
+      ],
       "properties": {
-        "counter": {"type": "integer", "minimum": 1},
-        "hp": {"type": "integer", "minimum": 0},
-        "cuffed": {"type": "boolean"},
-        "corpse_visible": {"type": "boolean"}
+        "counter": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "corpse_visible": {
+          "type": "boolean"
+        }
       }
     },
     "cargo": {
@@ -226,13 +435,33 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["task", "actor", "container", "direction", "slot"],
+        "required": [
+          "task",
+          "actor",
+          "container",
+          "direction",
+          "slot"
+        ],
         "properties": {
-          "task": {"type": "integer"},
-          "actor": {"type": "integer"},
-          "container": {"type": "integer"},
-          "direction": {"type": "integer", "enum": [0, 1]},
-          "slot": {"type": "integer"}
+          "task": {
+            "type": "integer"
+          },
+          "actor": {
+            "type": "integer"
+          },
+          "container": {
+            "type": "integer"
+          },
+          "direction": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "slot": {
+            "type": "integer"
+          }
         }
       }
     },
@@ -306,6 +535,69 @@
           }
         }
       }
+    },
+    "doors": {
+      "type": "array",
+      "description": "Doors out of order in the place or the vessel the character is in.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "station",
+          "door",
+          "broken",
+          "generation",
+          "worker_hp",
+          "worker_active",
+          "repairing",
+          "repair_by_me",
+          "repair_worker",
+          "repair_due",
+          "resume_due"
+        ],
+        "properties": {
+          "station": {
+            "type": "boolean"
+          },
+          "door": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "broken": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worker_hp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worker_active": {
+            "type": "boolean"
+          },
+          "repairing": {
+            "type": "boolean"
+          },
+          "repair_by_me": {
+            "type": "boolean"
+          },
+          "repair_worker": {
+            "type": "boolean"
+          },
+          "repair_due": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resume_due": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   },
   "if": {
@@ -330,8 +622,13 @@
       "type": "object",
       "description": "The room where the person stands.",
       "properties": {
-        "hp": {"type": "integer", "minimum": 0},
-        "cuffed": {"type": "boolean"},
+        "cuffed": {
+          "type": "boolean"
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 0
+        },
         "room": {
           "type": "string",
           "minLength": 1
@@ -346,18 +643,35 @@
           "minLength": 1,
           "description": "Organization type used to choose the uniform template."
         },
-        "outfit": {"type": "string", "description": "Worn uniform name, or empty for civilian clothing."},
-        "outfit_type": {"type": "string"},
+        "outfit": {
+          "type": "string",
+          "description": "Worn uniform name, or empty for civilian clothing."
+        },
+        "outfit_type": {
+          "type": "string"
+        },
         "uniforms": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["handle", "name", "kind"],
+            "required": [
+              "handle",
+              "name",
+              "kind"
+            ],
             "properties": {
-              "handle": {"type": "integer", "minimum": 1},
-              "name": {"type": "string", "minLength": 1},
-              "kind": {"type": "string"}
+              "handle": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string"
+              }
             }
           }
         }
@@ -396,12 +710,31 @@
           "type": "string",
           "minLength": 1
         },
-        "slot": {"type": "integer", "minimum": 0, "description": "Numbered floor slot, absent when on none."},
-        "locked": {"type": "boolean", "description": "Whether the container is locked to its slot; absent when not."},
-        "contract": {"type": "integer", "minimum": 1},
-        "sender": {"type": "string", "minLength": 1},
-        "destination": {"type": "string", "minLength": 1},
-        "due_tick": {"type": "integer", "minimum": 0}
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Numbered floor slot, absent when on none."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Whether the container is locked to its slot; absent when not."
+        },
+        "contract": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sender": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "due_tick": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "market_line": {

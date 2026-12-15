@@ -213,7 +213,8 @@ func _rows() -> Array:
 			return prices.get("prices", [])
 		"offers":
 			return contracts.get("contracts", []).filter(
-					func(contract: Dictionary) -> bool: return contract.get("status") == "available")
+					func(contract: Dictionary) -> bool: return contract.get("status") == "available" \
+						and int(contract.get("origin", contracts.get("station", 0))) == int(contracts.get("station", 0)))
 		_:
 			return contracts.get("contracts", []).filter(
 					func(contract: Dictionary) -> bool: return basket.has(int(contract.contract)))

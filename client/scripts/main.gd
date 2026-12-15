@@ -258,6 +258,7 @@ func _enter_aboard() -> void:
 	aboard.server_hit_reporting = true
 	aboard.projectile_hit_requested.connect(_report_projectile_hit)
 	aboard.clerk_hit_requested.connect(_report_clerk_hit)
+	aboard.faction_clerk_hit_requested.connect(_report_faction_clerk_hit)
 	aboard.station_npc_hit_requested.connect(_report_station_npc_hit)
 	aboard.station_shot_fired.connect(_report_station_shot)
 	aboard.station_presence_changed.connect(_report_station_presence)
@@ -442,24 +443,26 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 		"mfd":
 			_open_mfd(page, subject)
 		"delivery_contracts":
-			_open_counter("dialogue")
+			_open_counter("dialogue", subject.to_int())
 		"commercial_terminal":
-			_open_counter("terminal")
+			_open_counter("terminal", subject.to_int())
 		"port_information":
 			_open_port_information()
 		_:
 			pass
 
 
-func _open_counter(start: String) -> void:
+func _open_counter(start: String, issuer := 0) -> void:
 	if counter_desk != null or delivery_view != null or aboard == null or aboard.outside:
 		return
-	if start == "dialogue" and not aboard.clerk_available():
+	var available := aboard.faction_clerk_available(issuer) if issuer > 0 else aboard.clerk_available()
+	if start == "dialogue" and not available:
 		return
 	counter_desk = CounterDesk.new()
 	counter_desk.feed = feed
 	counter_desk.texts = texts
-	counter_desk.clerk_available = aboard.clerk_available()
+	counter_desk.clerk_available = available
+	counter_desk.issuer = issuer
 	add_child(counter_desk)
 	counter_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	counter_desk.closed.connect(_close_counter)
@@ -480,7 +483,7 @@ func _open_port_information() -> void:
 		return
 	port_information = PortInformationScene.instantiate()
 	port_information.texts = texts
-	port_information.configure(image.layout, image.vessels, image.room, int(image.dock))
+	port_information.configure(image.layout, image.vessels, image.room, int(image.dock), image.player_position)
 	add_child(port_information)
 	port_information.closed.connect(_close_port_information)
 	_sync_game_controls()
@@ -795,6 +798,11 @@ func _report_clerk_hit(counter: int) -> void:
 	_send_next_hit()
 
 
+func _report_faction_clerk_hit(counter: int, issuer: int) -> void:
+	_hit_queue.append(["faction_clerk", counter, issuer])
+	_send_next_hit()
+
+
 func _report_station_npc_hit(handle: int) -> void:
 	_hit_queue.append(["station_npc", handle, ""])
 	_send_next_hit()
@@ -862,6 +870,7 @@ func _send_next_hit() -> void:
 			"station_shot": answer = feed.station_shot(int(next[1]), int(next[2]), int(next[3]))
 			"station_passer": answer = feed.station_passer_hit(int(next[1]), int(next[2]), int(next[3]))
 			"clerk": answer = feed.clerk_hit(int(next[1]))
+			"faction_clerk": answer = feed.clerk_hit(int(next[1]), int(next[2]))
 			"station_npc": answer = feed.station_character_hit(int(next[1]))
 			"take": answer = feed.uniform_take(int(next[1]))
 			"station_take": answer = feed.station_uniform_take(int(next[1]))
@@ -977,10 +986,13 @@ func _aboard_message(message: Dictionary) -> void:
 		if port_information != null:
 			if message.get("state", "") == "aboard":
 				port_information.update_vessels(message.get("docked_vessels", []))
+				var location := aboard.port_information_data()
+				port_information.update_player(location.room, location.player_position)
 			else:
 				_close_port_information()
 		if counter_desk != null:
-			counter_desk.set_clerk_available(aboard.clerk_available())
+			counter_desk.set_clerk_available(aboard.faction_clerk_available(counter_desk.issuer)
+				if counter_desk.issuer > 0 else aboard.clerk_available())
 		if loading != null and not "aboard" in received:
 			_received("aboard", _aboard_details(message))
 

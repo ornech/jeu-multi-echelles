@@ -230,6 +230,7 @@ fn claim_values_serialize_by_their_json_type() {
         IntentBody::SystemControlSet { .. } | IntentBody::SystemControlActivate { .. } => {
             unreachable!("a logbook intent")
         }
+        _ => unreachable!("a logbook intent"),
     };
     let json = serde_json::to_string(&claim).unwrap();
     assert_eq!(

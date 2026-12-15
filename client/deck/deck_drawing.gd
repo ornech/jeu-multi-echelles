@@ -23,6 +23,8 @@ const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", 
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
 		"cup", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
 
+var _shop_wall_layer: Node2D
+var _furniture_layer: Node2D
 var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
@@ -48,8 +50,9 @@ func build(model: DeckPlan) -> void:
 	_plumes.material = burning
 	_layer(_paint_floors, -8)
 	_layer(_paint_pod_pipes, -6)
-	_layer(_paint_props, 0)
+	_furniture_layer = _layer(_paint_props, 0)
 	_wall_layer = _layer(_paint_walls, 8)
+	_shop_wall_layer = _layer(_paint_shop_walls, 8)
 	_layer(_paint_pod_frames, 8)
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -60,6 +63,11 @@ func build(model: DeckPlan) -> void:
 	_glow = _layer(_paint_glow, 2)
 	_glow.material = unshaded
 	_add_occluders()
+
+
+func refresh_furniture() -> void:
+	_furniture_layer.queue_redraw()
+	_shop_wall_layer.queue_redraw()
 
 
 func set_hatches_open(open: Dictionary) -> void:
@@ -342,6 +350,21 @@ func _paint_floors(c: CanvasItem) -> void:
 
 # ---------------------------------------------------------------- walls
 
+## Shop partitions use the port wall material on their exact collision rectangles.
+func _paint_shop_walls(c: CanvasItem) -> void:
+	for prop: Dictionary in plan.props:
+		if prop.kind != "shop_wall":
+			continue
+		var room: Dictionary = plan.piece_named(str(prop.piece))
+		var texture := materials.texture(str(room.get("look", {}).get("wall", "wall")))
+		var r := _turned(c, prop)
+		_shadow(c, r, 3.0, 8.0)
+		c.draw_texture_rect(texture, r, true)
+		var top := Rect2(r.position, Vector2(r.size.x, minf(3.0, r.size.y)))
+		c.draw_rect(top, Color(1, 1, 1, 0.16))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _paint_walls(c: CanvasItem) -> void:
 	_paint_nose_walls(c)
 	var texture := materials.texture("wall")
@@ -582,8 +605,8 @@ func _paint_props(c: CanvasItem) -> void:
 			continue
 		match prop.kind:
 			"shopfront":
-				c.draw_rect(r, Color("344652"))
-				c.draw_rect(r.grow(-15), Color("485761"), false, 3.0)
+				var room: Dictionary = plan.piece_named(str(prop.piece))
+				c.draw_texture_rect(materials.texture(str(room.get("look", {}).get("floor", "floor"))), r, true)
 				var fascia := Rect2(r.position + Vector2(18, 30), Vector2(r.size.x - 36, 60))
 				c.draw_rect(fascia, Color("142b38"))
 				c.draw_rect(fascia, CYAN, false, 3.0)
@@ -591,8 +614,7 @@ func _paint_props(c: CanvasItem) -> void:
 					str(prop.get("service_label", "")), HORIZONTAL_ALIGNMENT_CENTER,
 					fascia.size.x - 24, 28, Color("e4f4f6"))
 			"shop_wall":
-				c.draw_rect(r, Color("111a22"))
-				c.draw_rect(r.grow(-3), Color("82949e"))
+				pass
 			"console":
 				_console(c, r)
 			"cockpit_console":

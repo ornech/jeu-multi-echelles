@@ -189,7 +189,15 @@ fn check_types(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
         if !definition.emitters.contains(&Emitter::WorldEngine) {
             return Err(refused(AdmissionCause::EmitterNotEngine));
         }
-        if !emission.fields.keys().eq(definition.fields.keys()) {
+        if !definition
+            .fields
+            .keys()
+            .all(|key| emission.fields.contains_key(key) || definition.optional.contains(key))
+            || !emission
+                .fields
+                .keys()
+                .all(|key| definition.fields.contains_key(key))
+        {
             return Err(refused(AdmissionCause::FieldsMismatch));
         }
         // A source type brings variables: no rule may produce facts under its name.

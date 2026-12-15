@@ -120,6 +120,8 @@ pub(crate) struct LiveState {
     pub(crate) crew_health: CrewHealth,
     #[serde(skip_serializing_if = "PortIncidents::is_unused")]
     pub(crate) port_incidents: PortIncidents,
+    #[serde(skip_serializing_if = "crate::door_maintenance::Doors::is_unused")]
+    pub(crate) doors: crate::door_maintenance::Doors,
     #[serde(skip_serializing_if = "Uniforms::is_unused")]
     pub(crate) uniforms: Uniforms,
     #[serde(skip_serializing_if = "Flight::is_unused")]
@@ -211,6 +213,7 @@ impl LiveState {
         self.credit.follow(fact);
         self.crew_health.follow(fact, hit_room);
         self.port_incidents.follow(fact);
+        self.doors.follow(fact);
         self.uniforms.follow(fact);
         let around = flight::Around {
             entities: &self.entities,

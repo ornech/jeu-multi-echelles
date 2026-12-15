@@ -48,6 +48,11 @@ func _init(deck: DeckPlan, cell_m: float) -> void:
 	for prop: Dictionary in plan.props:
 		if prop.solid:
 			_fill(prop.rect, true, DeckPlan.RADIUS)
+	_index_obstacles()
+
+
+func _index_obstacles() -> void:
+	_near.clear()
 	var obstacles: Array[Rect2] = plan.walls.duplicate()
 	for prop: Dictionary in plan.props:
 		if prop.solid:
@@ -60,6 +65,29 @@ func _init(deck: DeckPlan, cell_m: float) -> void:
 				if not _near.has(at):
 					_near[at] = []
 				_near[at].append(rect)
+
+
+## A changed room updates its obstacle cells only, preserving the large port grid.
+func refresh_obstacles(area: Rect2) -> void:
+	_index_obstacles()
+	var begin := _to_cell(area.position) - Vector2i.ONE
+	var end := _to_cell(area.end) + Vector2i.ONE
+	var region := Rect2i(begin, end - begin + Vector2i.ONE).intersection(_region)
+	_grid.fill_solid_region(region, true)
+	for piece: Dictionary in plan.pieces:
+		_fill(piece.rect, false, 0.0, region)
+	if not plan.nose_piece.is_empty() and (plan.nose_piece.rect as Rect2).intersects(area):
+		for x in range(region.position.x, region.end.x):
+			for y in range(region.position.y, region.end.y):
+				var at := Vector2i(x, y)
+				if plan.in_bridge_nose(_centre(at)):
+					_grid.set_point_solid(at, false)
+	for wall: Rect2 in plan.walls:
+		_fill(wall, true, DeckPlan.RADIUS, region)
+	for prop: Dictionary in plan.props:
+		if prop.solid:
+			_fill(prop.rect, true, DeckPlan.RADIUS, region)
+
 
 
 ## Whether a person may stand at `point`, every door open.
@@ -156,7 +184,7 @@ func path_around(from: Vector2, to: Vector2, others: Array, radius: float) -> Pa
 	return found
 
 
-func _fill(rect: Rect2, solid: bool, margin: float) -> void:
+func _fill(rect: Rect2, solid: bool, margin: float, limit := Rect2i()) -> void:
 	var grown := rect.grow(margin)
 	var lo := Vector2i(ceili(grown.position.x / cell - 0.5), ceili(grown.position.y / cell - 0.5))
 	var hi := Vector2i(floori(grown.end.x / cell - 0.5), floori(grown.end.y / cell - 0.5))
@@ -164,7 +192,11 @@ func _fill(rect: Rect2, solid: bool, margin: float) -> void:
 	hi = hi.clamp(_region.position, _region.end - Vector2i.ONE)
 	if hi.x < lo.x or hi.y < lo.y:
 		return
-	_grid.fill_solid_region(Rect2i(lo, hi - lo + Vector2i.ONE), solid)
+	var region := Rect2i(lo, hi - lo + Vector2i.ONE)
+	if limit.has_area():
+		region = region.intersection(limit)
+	if region.has_area():
+		_grid.fill_solid_region(region, solid)
 
 
 ## The free cell nearest `point`, searched in growing squares; a sentinel when none is close.

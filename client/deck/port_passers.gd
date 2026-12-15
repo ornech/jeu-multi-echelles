@@ -19,6 +19,7 @@ var _last_shot_tick := -1
 var _restored := {}
 var _search: PathSearch
 var _request_serial := 0
+var _route_style: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/port_people.json"))
 
 
 func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDENTITY) -> void:
@@ -38,6 +39,22 @@ func _exit_tree() -> void:
 
 func paths_pending() -> bool:
 	return _search != null and not _search.idle()
+
+
+## Workers retain immutable navigation copies; replace them after furniture changes.
+func refresh_navigation() -> void:
+	if _search != null:
+		_search.cancel()
+	_search = PathSearch.new(_plan, float(_grid.cell))
+	for slot: int in _people:
+		var person: Dictionary = _people[slot]
+		var goals: Array = person.get("goals", []).duplicate()
+		if goals.is_empty() and not person.path.is_empty():
+			goals.append(person.path[person.path.size() - 1])
+		person.pending = false
+		person.path = PackedVector2Array()
+		if person.alive and not goals.is_empty():
+			_request_path(slot, person, goals, bool(person.fleeing))
 
 
 func snapshot() -> Dictionary:
@@ -82,7 +99,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				actor.position = _restored[slot].position
 			add_child(actor)
 			person = {"avatar": actor, "room": room, "path": PackedVector2Array(),
-				"fleeing": false, "alive": true, "leg": slot * 3, "pause": 0.0,
+				"fleeing": false, "alive": true, "slot": slot, "leg": slot * 3, "pause": 0.0,
 				"previous_room": "", "request": 0, "pending": false}
 			if _restored.has(slot):
 				person.path = _restored[slot].path
@@ -220,8 +237,11 @@ func advance(delta: float) -> void:
 func _request_path(slot: int, person: Dictionary, goals: Array, urgent := false) -> void:
 	_request_serial += 1
 	person.request = _request_serial
+	person["goals"] = goals.duplicate()
 	person.pending = true
-	_search.submit(slot, int(person.request), (person.avatar as Avatar).position / PX, goals, urgent)
+	var variation := {} if person.fleeing else {"amplitude": _route_style.route_variation_m,
+		"spacing": _route_style.route_waypoint_spacing_m, "seed": "%d:%d" % [slot, int(person.leg)]}
+	_search.submit(slot, int(person.request), (person.avatar as Avatar).position / PX, goals, urgent, variation)
 
 
 func _walking_goals(person: Dictionary) -> Array:
@@ -232,7 +252,9 @@ func _walking_goals(person: Dictionary) -> Array:
 		var other := str(door.between[0] if door.between[1] == person.room else door.between[1])
 		if other.begins_with("port_") and other != "port_gangway" and not neighbors.has(other):
 			neighbors.append(other)
-	neighbors.sort()
+	neighbors.sort_custom(func(a: String, b: String) -> bool:
+		return hash("%s:%d:%s" % [str(person.get("slot", 0)), int(person.leg), a]) \
+			< hash("%s:%d:%s" % [str(person.get("slot", 0)), int(person.leg), b]))
 	var start: Vector2 = (person.avatar as Avatar).position / PX
 	var goals: Array = []
 	person.leg = int(person.leg) + 1

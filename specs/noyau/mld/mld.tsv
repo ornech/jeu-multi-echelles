@@ -126,6 +126,7 @@ CONTRAT_DE_LIVRAISON	statut			normal_attribute	False
 CONTRAT_DE_LIVRAISON	source			normal_attribute	False					
 CONTRAT_DE_LIVRAISON	id lieu	!		foreign_key	False	LIEU	LIEU	COMPTOIR_DESTINATION		
 CONTRAT_DE_LIVRAISON	id lieu	!		foreign_key	False	LIEU	LIEU	COMPTOIR_OFFRE		
+CONTRAT_DE_LIVRAISON	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	EMETTEUR		
 CONVENTION_DE_CARGAISON	id convention de cargaison	!		primary_key	True					
 CONVENTION_DE_CARGAISON	places de caissons			normal_attribute	False					
 CONVENTION_DE_CARGAISON	capacité de caisson			normal_attribute	False					

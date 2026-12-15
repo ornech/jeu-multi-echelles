@@ -1,0 +1,5906 @@
+[
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39151,
+    "final_discontent_mean": 54939,
+    "final_discontent_spread": 165654,
+    "trajectory_signature_count": 21,
+    "event_count": 12,
+    "event_frequency_per_year": 12.0,
+    "crisis_frequency_per_year": 9.0,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 25,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63981,
+    "final_discontent_mean": 5968,
+    "final_discontent_spread": 42555,
+    "trajectory_signature_count": 19,
+    "event_count": 12,
+    "event_frequency_per_year": 2.4,
+    "crisis_frequency_per_year": 1.8,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 66084,
+    "final_discontent_mean": 214,
+    "final_discontent_spread": 1311,
+    "trajectory_signature_count": 21,
+    "event_count": 12,
+    "event_frequency_per_year": 1.2,
+    "crisis_frequency_per_year": 0.9,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 32,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64248,
+    "final_discontent_mean": 52,
+    "final_discontent_spread": 713,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 0.6,
+    "crisis_frequency_per_year": 0.45,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 44,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 4,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39151,
+    "final_discontent_mean": 54939,
+    "final_discontent_spread": 165654,
+    "trajectory_signature_count": 21,
+    "event_count": 10,
+    "event_frequency_per_year": 10.0,
+    "crisis_frequency_per_year": 9.0,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 25,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 4,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63981,
+    "final_discontent_mean": 5968,
+    "final_discontent_spread": 42555,
+    "trajectory_signature_count": 19,
+    "event_count": 10,
+    "event_frequency_per_year": 2.0,
+    "crisis_frequency_per_year": 1.8,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 4,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 66084,
+    "final_discontent_mean": 214,
+    "final_discontent_spread": 1311,
+    "trajectory_signature_count": 21,
+    "event_count": 10,
+    "event_frequency_per_year": 1.0,
+    "crisis_frequency_per_year": 0.9,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 32,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 4,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64248,
+    "final_discontent_mean": 52,
+    "final_discontent_spread": 713,
+    "trajectory_signature_count": 20,
+    "event_count": 10,
+    "event_frequency_per_year": 0.5,
+    "crisis_frequency_per_year": 0.45,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 44,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39151,
+    "final_discontent_mean": 54939,
+    "final_discontent_spread": 165654,
+    "trajectory_signature_count": 21,
+    "event_count": 13,
+    "event_frequency_per_year": 13.0,
+    "crisis_frequency_per_year": 9.0,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 25,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63981,
+    "final_discontent_mean": 5968,
+    "final_discontent_spread": 42555,
+    "trajectory_signature_count": 19,
+    "event_count": 13,
+    "event_frequency_per_year": 2.6,
+    "crisis_frequency_per_year": 1.8,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 66084,
+    "final_discontent_mean": 214,
+    "final_discontent_spread": 1311,
+    "trajectory_signature_count": 21,
+    "event_count": 13,
+    "event_frequency_per_year": 1.3,
+    "crisis_frequency_per_year": 0.9,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 32,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "sans_intervention",
+    "scenario": "baseline",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 9,
+    "crisis_duration_weeks": 13,
+    "crisis_max_intensity": 744648,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 9,
+    "propagated_dimensions": [
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 2,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64248,
+    "final_discontent_mean": 52,
+    "final_discontent_spread": 713,
+    "trajectory_signature_count": 20,
+    "event_count": 13,
+    "event_frequency_per_year": 0.65,
+    "crisis_frequency_per_year": 0.45,
+    "average_crisis_duration_weeks": 1.4444444444444444,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 44,
+    "longest_opportunity_gap_weeks": 201,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 11,
+    "crisis_duration_weeks": 33,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 18202,
+    "final_discontent_mean": 103492,
+    "final_discontent_spread": 583775,
+    "trajectory_signature_count": 21,
+    "event_count": 17,
+    "event_frequency_per_year": 17.0,
+    "crisis_frequency_per_year": 11.0,
+    "average_crisis_duration_weeks": 3.0,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 56041,
+    "final_discontent_mean": 1361,
+    "final_discontent_spread": 33737,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 4.6,
+    "crisis_frequency_per_year": 3.0,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 60826,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 19,
+    "event_count": 23,
+    "event_frequency_per_year": 2.3,
+    "crisis_frequency_per_year": 1.5,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 56553,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 1.15,
+    "crisis_frequency_per_year": 0.75,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 11,
+    "crisis_duration_weeks": 33,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 18202,
+    "final_discontent_mean": 103492,
+    "final_discontent_spread": 583775,
+    "trajectory_signature_count": 21,
+    "event_count": 19,
+    "event_frequency_per_year": 19.0,
+    "crisis_frequency_per_year": 11.0,
+    "average_crisis_duration_weeks": 3.0,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 11,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 56041,
+    "final_discontent_mean": 1361,
+    "final_discontent_spread": 33737,
+    "trajectory_signature_count": 18,
+    "event_count": 27,
+    "event_frequency_per_year": 5.4,
+    "crisis_frequency_per_year": 3.0,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 11,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 60826,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 19,
+    "event_count": 27,
+    "event_frequency_per_year": 2.7,
+    "crisis_frequency_per_year": 1.5,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 11,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 56553,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 18,
+    "event_count": 27,
+    "event_frequency_per_year": 1.35,
+    "crisis_frequency_per_year": 0.75,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 11,
+    "crisis_duration_weeks": 33,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 18202,
+    "final_discontent_mean": 103492,
+    "final_discontent_spread": 583775,
+    "trajectory_signature_count": 21,
+    "event_count": 15,
+    "event_frequency_per_year": 15.0,
+    "crisis_frequency_per_year": 11.0,
+    "average_crisis_duration_weeks": 3.0,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 56041,
+    "final_discontent_mean": 1361,
+    "final_discontent_spread": 33737,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 4.6,
+    "crisis_frequency_per_year": 3.0,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 60826,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 19,
+    "event_count": 23,
+    "event_frequency_per_year": 2.3,
+    "crisis_frequency_per_year": 1.5,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "food_shortage",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 15,
+    "crisis_duration_weeks": 59,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 15,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 56553,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 1.15,
+    "crisis_frequency_per_year": 0.75,
+    "average_crisis_duration_weeks": 3.933333333333333,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 5,
+    "crisis_duration_weeks": 16,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 5,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 34562,
+    "final_discontent_mean": 57336,
+    "final_discontent_spread": 181710,
+    "trajectory_signature_count": 21,
+    "event_count": 14,
+    "event_frequency_per_year": 14.0,
+    "crisis_frequency_per_year": 5.0,
+    "average_crisis_duration_weeks": 3.2,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 43,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 5,
+    "crisis_duration_weeks": 16,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 5,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 53966,
+    "final_discontent_mean": 14201,
+    "final_discontent_spread": 37744,
+    "trajectory_signature_count": 20,
+    "event_count": 14,
+    "event_frequency_per_year": 2.8,
+    "crisis_frequency_per_year": 1.0,
+    "average_crisis_duration_weeks": 3.2,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 251,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 18,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64657,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 15,
+    "event_frequency_per_year": 1.5,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 2.5714285714285716,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 511,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 18,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 62887,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 16,
+    "event_count": 15,
+    "event_frequency_per_year": 0.75,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 2.5714285714285716,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1031,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 5,
+    "crisis_duration_weeks": 16,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 5,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 34562,
+    "final_discontent_mean": 57336,
+    "final_discontent_spread": 181710,
+    "trajectory_signature_count": 21,
+    "event_count": 13,
+    "event_frequency_per_year": 13.0,
+    "crisis_frequency_per_year": 5.0,
+    "average_crisis_duration_weeks": 3.2,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 43,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 5,
+    "crisis_duration_weeks": 16,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 5,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 53966,
+    "final_discontent_mean": 14201,
+    "final_discontent_spread": 37744,
+    "trajectory_signature_count": 20,
+    "event_count": 13,
+    "event_frequency_per_year": 2.6,
+    "crisis_frequency_per_year": 1.0,
+    "average_crisis_duration_weeks": 3.2,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 251,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 18,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64657,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 14,
+    "event_frequency_per_year": 1.4,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 2.5714285714285716,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 511,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 18,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 62887,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 16,
+    "event_count": 14,
+    "event_frequency_per_year": 0.7,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 2.5714285714285716,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1031,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 5,
+    "crisis_duration_weeks": 16,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 5,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 34562,
+    "final_discontent_mean": 57336,
+    "final_discontent_spread": 181710,
+    "trajectory_signature_count": 21,
+    "event_count": 12,
+    "event_frequency_per_year": 12.0,
+    "crisis_frequency_per_year": 5.0,
+    "average_crisis_duration_weeks": 3.2,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 43,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 5,
+    "crisis_duration_weeks": 16,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 5,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 53966,
+    "final_discontent_mean": 14201,
+    "final_discontent_spread": 37744,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 2.4,
+    "crisis_frequency_per_year": 1.0,
+    "average_crisis_duration_weeks": 3.2,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 251,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 18,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64657,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 14,
+    "event_frequency_per_year": 1.4,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 2.5714285714285716,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 511,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "industrial_failure",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 18,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 62887,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 16,
+    "event_count": 14,
+    "event_frequency_per_year": 0.7,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 2.5714285714285716,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1031,
+    "longest_opportunity_gap_weeks": 9,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39287,
+    "final_discontent_mean": 58947,
+    "final_discontent_spread": 311936,
+    "trajectory_signature_count": 21,
+    "event_count": 16,
+    "event_frequency_per_year": 16.0,
+    "crisis_frequency_per_year": 10.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "société"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65503,
+    "final_discontent_mean": 7097,
+    "final_discontent_spread": 39671,
+    "trajectory_signature_count": 19,
+    "event_count": 16,
+    "event_frequency_per_year": 3.2,
+    "crisis_frequency_per_year": 2.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 30,
+    "longest_opportunity_gap_weeks": 187,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67588,
+    "final_discontent_mean": 69,
+    "final_discontent_spread": 582,
+    "trajectory_signature_count": 19,
+    "event_count": 16,
+    "event_frequency_per_year": 1.6,
+    "crisis_frequency_per_year": 1.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 34,
+    "longest_opportunity_gap_weeks": 187,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64752,
+    "final_discontent_mean": 2318,
+    "final_discontent_spread": 11541,
+    "trajectory_signature_count": 19,
+    "event_count": 16,
+    "event_frequency_per_year": 0.8,
+    "crisis_frequency_per_year": 0.5,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 40,
+    "longest_opportunity_gap_weeks": 187,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39287,
+    "final_discontent_mean": 58947,
+    "final_discontent_spread": 311936,
+    "trajectory_signature_count": 21,
+    "event_count": 16,
+    "event_frequency_per_year": 16.0,
+    "crisis_frequency_per_year": 10.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 25,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65503,
+    "final_discontent_mean": 7097,
+    "final_discontent_spread": 39671,
+    "trajectory_signature_count": 19,
+    "event_count": 16,
+    "event_frequency_per_year": 3.2,
+    "crisis_frequency_per_year": 2.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 29,
+    "longest_opportunity_gap_weeks": 195,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67588,
+    "final_discontent_mean": 69,
+    "final_discontent_spread": 582,
+    "trajectory_signature_count": 19,
+    "event_count": 16,
+    "event_frequency_per_year": 1.6,
+    "crisis_frequency_per_year": 1.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 33,
+    "longest_opportunity_gap_weeks": 195,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64752,
+    "final_discontent_mean": 2318,
+    "final_discontent_spread": 11541,
+    "trajectory_signature_count": 19,
+    "event_count": 16,
+    "event_frequency_per_year": 0.8,
+    "crisis_frequency_per_year": 0.5,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 39,
+    "longest_opportunity_gap_weeks": 195,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39287,
+    "final_discontent_mean": 58947,
+    "final_discontent_spread": 311936,
+    "trajectory_signature_count": 21,
+    "event_count": 17,
+    "event_frequency_per_year": 17.0,
+    "crisis_frequency_per_year": 10.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "société"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65503,
+    "final_discontent_mean": 7097,
+    "final_discontent_spread": 39671,
+    "trajectory_signature_count": 19,
+    "event_count": 17,
+    "event_frequency_per_year": 3.4,
+    "crisis_frequency_per_year": 2.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 30,
+    "longest_opportunity_gap_weeks": 187,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67588,
+    "final_discontent_mean": 69,
+    "final_discontent_spread": 582,
+    "trajectory_signature_count": 19,
+    "event_count": 17,
+    "event_frequency_per_year": 1.7,
+    "crisis_frequency_per_year": 1.0,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 34,
+    "longest_opportunity_gap_weeks": 187,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "trade_embargo",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 10,
+    "crisis_duration_weeks": 12,
+    "crisis_max_intensity": 696429,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "diplomatie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64752,
+    "final_discontent_mean": 2318,
+    "final_discontent_spread": 11541,
+    "trajectory_signature_count": 19,
+    "event_count": 17,
+    "event_frequency_per_year": 0.85,
+    "crisis_frequency_per_year": 0.5,
+    "average_crisis_duration_weeks": 1.2,
+    "opportunity_domains": [
+      "commerce",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 40,
+    "longest_opportunity_gap_weeks": 187,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39947,
+    "final_discontent_mean": 45988,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 14,
+    "event_frequency_per_year": 14.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 20,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64953,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 14,
+    "event_frequency_per_year": 2.8,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 205,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67318,
+    "final_discontent_mean": 746,
+    "final_discontent_spread": 3906,
+    "trajectory_signature_count": 20,
+    "event_count": 14,
+    "event_frequency_per_year": 1.4,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 264,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65506,
+    "final_discontent_mean": 6202,
+    "final_discontent_spread": 39671,
+    "trajectory_signature_count": 20,
+    "event_count": 14,
+    "event_frequency_per_year": 0.7,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 34,
+    "longest_opportunity_gap_weeks": 264,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39947,
+    "final_discontent_mean": 45988,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 12,
+    "event_frequency_per_year": 12.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 20,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64953,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 2.4,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 205,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67318,
+    "final_discontent_mean": 746,
+    "final_discontent_spread": 3906,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 1.2,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 264,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65506,
+    "final_discontent_mean": 6202,
+    "final_discontent_spread": 39671,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 0.6,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 34,
+    "longest_opportunity_gap_weeks": 264,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39947,
+    "final_discontent_mean": 45988,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 11,
+    "event_frequency_per_year": 11.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 19,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64953,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 11,
+    "event_frequency_per_year": 2.2,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 20,
+    "longest_opportunity_gap_weeks": 205,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67318,
+    "final_discontent_mean": 746,
+    "final_discontent_spread": 3906,
+    "trajectory_signature_count": 20,
+    "event_count": 11,
+    "event_frequency_per_year": 1.1,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 25,
+    "longest_opportunity_gap_weeks": 264,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crime_wave",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65506,
+    "final_discontent_mean": 6202,
+    "final_discontent_spread": 39671,
+    "trajectory_signature_count": 20,
+    "event_count": 11,
+    "event_frequency_per_year": 0.55,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 33,
+    "longest_opportunity_gap_weeks": 264,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39131,
+    "final_discontent_mean": 41699,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 13,
+    "event_frequency_per_year": 13.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 22,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63373,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 13,
+    "event_frequency_per_year": 2.6,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 23,
+    "longest_opportunity_gap_weeks": 203,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65636,
+    "final_discontent_mean": 164,
+    "final_discontent_spread": 3447,
+    "trajectory_signature_count": 19,
+    "event_count": 13,
+    "event_frequency_per_year": 1.3,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 383,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63814,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 13,
+    "event_frequency_per_year": 0.65,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 31,
+    "longest_opportunity_gap_weeks": 383,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39131,
+    "final_discontent_mean": 41699,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 11,
+    "event_frequency_per_year": 11.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 22,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63373,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 11,
+    "event_frequency_per_year": 2.2,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 23,
+    "longest_opportunity_gap_weeks": 203,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65636,
+    "final_discontent_mean": 164,
+    "final_discontent_spread": 3447,
+    "trajectory_signature_count": 19,
+    "event_count": 11,
+    "event_frequency_per_year": 1.1,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 383,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63814,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 11,
+    "event_frequency_per_year": 0.55,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 31,
+    "longest_opportunity_gap_weeks": 383,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39131,
+    "final_discontent_mean": 41699,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 12,
+    "event_frequency_per_year": 12.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 22,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63373,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 2.4,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 23,
+    "longest_opportunity_gap_weeks": 203,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65636,
+    "final_discontent_mean": 164,
+    "final_discontent_spread": 3447,
+    "trajectory_signature_count": 19,
+    "event_count": 12,
+    "event_frequency_per_year": 1.2,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 26,
+    "longest_opportunity_gap_weeks": 383,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "legitimacy_crisis",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63814,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 20,
+    "event_count": 12,
+    "event_frequency_per_year": 0.6,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 31,
+    "longest_opportunity_gap_weeks": 383,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 48,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 13,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 1,
+    "final_stock_mean": 16725,
+    "final_discontent_mean": 122451,
+    "final_discontent_spread": 830041,
+    "trajectory_signature_count": 21,
+    "event_count": 18,
+    "event_frequency_per_year": 18.0,
+    "crisis_frequency_per_year": 14.0,
+    "average_crisis_duration_weeks": 3.4285714285714284,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 45,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 62114,
+    "final_discontent_mean": 16,
+    "final_discontent_spread": 105,
+    "trajectory_signature_count": 18,
+    "event_count": 27,
+    "event_frequency_per_year": 5.4,
+    "crisis_frequency_per_year": 3.4,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 253,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 69536,
+    "final_discontent_mean": 1968,
+    "final_discontent_spread": 48911,
+    "trajectory_signature_count": 20,
+    "event_count": 27,
+    "event_frequency_per_year": 2.7,
+    "crisis_frequency_per_year": 1.7,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 513,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63014,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 18,
+    "event_count": 27,
+    "event_frequency_per_year": 1.35,
+    "crisis_frequency_per_year": 0.85,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1033,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 48,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 4,
+    "recovered_crisis_count": 13,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 1,
+    "final_stock_mean": 16725,
+    "final_discontent_mean": 122451,
+    "final_discontent_spread": 830041,
+    "trajectory_signature_count": 21,
+    "event_count": 17,
+    "event_frequency_per_year": 17.0,
+    "crisis_frequency_per_year": 14.0,
+    "average_crisis_duration_weeks": 3.4285714285714284,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 45,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 62114,
+    "final_discontent_mean": 16,
+    "final_discontent_spread": 105,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 4.6,
+    "crisis_frequency_per_year": 3.4,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 253,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 69536,
+    "final_discontent_mean": 1968,
+    "final_discontent_spread": 48911,
+    "trajectory_signature_count": 20,
+    "event_count": 23,
+    "event_frequency_per_year": 2.3,
+    "crisis_frequency_per_year": 1.7,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 513,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "politique",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63014,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 1.15,
+    "crisis_frequency_per_year": 0.85,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1033,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 48,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 13,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 1,
+    "final_stock_mean": 16725,
+    "final_discontent_mean": 122451,
+    "final_discontent_spread": 830041,
+    "trajectory_signature_count": 21,
+    "event_count": 19,
+    "event_frequency_per_year": 19.0,
+    "crisis_frequency_per_year": 14.0,
+    "average_crisis_duration_weeks": 3.4285714285714284,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 45,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 62114,
+    "final_discontent_mean": 16,
+    "final_discontent_spread": 105,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 4.6,
+    "crisis_frequency_per_year": 3.4,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 253,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 69536,
+    "final_discontent_mean": 1968,
+    "final_discontent_spread": 48911,
+    "trajectory_signature_count": 20,
+    "event_count": 23,
+    "event_frequency_per_year": 2.3,
+    "crisis_frequency_per_year": 1.7,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 513,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "perturbations_conditionnelles",
+    "scenario": "crisis_spread",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 17,
+    "crisis_duration_weeks": 81,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 17,
+    "propagated_dimensions": [
+      "diplomatie",
+      "industrie",
+      "société",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 63014,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 18,
+    "event_count": 23,
+    "event_frequency_per_year": 1.15,
+    "crisis_frequency_per_year": 0.85,
+    "average_crisis_duration_weeks": 4.764705882352941,
+    "opportunity_domains": [
+      "commerce",
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1033,
+    "longest_opportunity_gap_weeks": 7,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "négocier une restriction ou ouvrir une route commerciale",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 11,
+    "crisis_duration_weeks": 33,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 18177,
+    "final_discontent_mean": 105023,
+    "final_discontent_spread": 583775,
+    "trajectory_signature_count": 21,
+    "event_count": 17,
+    "event_frequency_per_year": 17.0,
+    "crisis_frequency_per_year": 11.0,
+    "average_crisis_duration_weeks": 3.0,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 10,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 48932,
+    "final_discontent_mean": 2219,
+    "final_discontent_spread": 55163,
+    "trajectory_signature_count": 20,
+    "event_count": 22,
+    "event_frequency_per_year": 4.4,
+    "crisis_frequency_per_year": 2.8,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 10,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 52920,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 20,
+    "event_count": 22,
+    "event_frequency_per_year": 2.2,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 10,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 48660,
+    "final_discontent_mean": 2393,
+    "final_discontent_spread": 12580,
+    "trajectory_signature_count": 21,
+    "event_count": 22,
+    "event_frequency_per_year": 1.1,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 11,
+    "crisis_duration_weeks": 33,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 18177,
+    "final_discontent_mean": 105023,
+    "final_discontent_spread": 583775,
+    "trajectory_signature_count": 21,
+    "event_count": 18,
+    "event_frequency_per_year": 18.0,
+    "crisis_frequency_per_year": 11.0,
+    "average_crisis_duration_weeks": 3.0,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 48932,
+    "final_discontent_mean": 2219,
+    "final_discontent_spread": 55163,
+    "trajectory_signature_count": 20,
+    "event_count": 22,
+    "event_frequency_per_year": 4.4,
+    "crisis_frequency_per_year": 2.8,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 52920,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 20,
+    "event_count": 22,
+    "event_frequency_per_year": 2.2,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 48660,
+    "final_discontent_mean": 2393,
+    "final_discontent_spread": 12580,
+    "trajectory_signature_count": 21,
+    "event_count": 22,
+    "event_frequency_per_year": 1.1,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 11,
+    "crisis_duration_weeks": 33,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 10,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 18177,
+    "final_discontent_mean": 105023,
+    "final_discontent_spread": 583775,
+    "trajectory_signature_count": 21,
+    "event_count": 17,
+    "event_frequency_per_year": 17.0,
+    "crisis_frequency_per_year": 11.0,
+    "average_crisis_duration_weeks": 3.0,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie",
+      "politique"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 10,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 48932,
+    "final_discontent_mean": 2219,
+    "final_discontent_spread": 55163,
+    "trajectory_signature_count": 20,
+    "event_count": 23,
+    "event_frequency_per_year": 4.6,
+    "crisis_frequency_per_year": 2.8,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 10,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 52920,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 20,
+    "event_count": 23,
+    "event_frequency_per_year": 2.3,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_economic_intervention",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 14,
+    "crisis_duration_weeks": 53,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 10,
+    "recovered_crisis_count": 14,
+    "propagated_dimensions": [
+      "industrie",
+      "politique",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 5,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 48660,
+    "final_discontent_mean": 2393,
+    "final_discontent_spread": 12580,
+    "trajectory_signature_count": 21,
+    "event_count": 23,
+    "event_frequency_per_year": 1.15,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 3.7857142857142856,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39945,
+    "final_discontent_mean": 51647,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 15,
+    "event_frequency_per_year": 15.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64953,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 19,
+    "event_count": 15,
+    "event_frequency_per_year": 3.0,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 212,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67319,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 29,
+    "trajectory_signature_count": 19,
+    "event_count": 15,
+    "event_frequency_per_year": 1.5,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 23,
+    "longest_opportunity_gap_weeks": 276,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65506,
+    "final_discontent_mean": 151,
+    "final_discontent_spread": 1033,
+    "trajectory_signature_count": 18,
+    "event_count": 15,
+    "event_frequency_per_year": 0.75,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 29,
+    "longest_opportunity_gap_weeks": 276,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39945,
+    "final_discontent_mean": 51647,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 12,
+    "event_frequency_per_year": 12.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64953,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 19,
+    "event_count": 12,
+    "event_frequency_per_year": 2.4,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 212,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67319,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 29,
+    "trajectory_signature_count": 19,
+    "event_count": 12,
+    "event_frequency_per_year": 1.2,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 23,
+    "longest_opportunity_gap_weeks": 276,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65506,
+    "final_discontent_mean": 151,
+    "final_discontent_spread": 1033,
+    "trajectory_signature_count": 18,
+    "event_count": 12,
+    "event_frequency_per_year": 0.6,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 29,
+    "longest_opportunity_gap_weeks": 276,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 39945,
+    "final_discontent_mean": 51647,
+    "final_discontent_spread": 109193,
+    "trajectory_signature_count": 21,
+    "event_count": 14,
+    "event_frequency_per_year": 14.0,
+    "crisis_frequency_per_year": 7.0,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 13,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 64953,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 12,
+    "trajectory_signature_count": 19,
+    "event_count": 14,
+    "event_frequency_per_year": 2.8,
+    "crisis_frequency_per_year": 1.4,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 21,
+    "longest_opportunity_gap_weeks": 212,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 67319,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 29,
+    "trajectory_signature_count": 19,
+    "event_count": 14,
+    "event_frequency_per_year": 1.4,
+    "crisis_frequency_per_year": 0.7,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 23,
+    "longest_opportunity_gap_weeks": 276,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "player_security_intervention",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 7,
+    "crisis_duration_weeks": 7,
+    "crisis_max_intensity": 668950,
+    "crisis_targets": 5,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 7,
+    "propagated_dimensions": [
+      "société",
+      "sécurité",
+      "économie"
+    ],
+    "propagated_dimension_count": 3,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 65506,
+    "final_discontent_mean": 151,
+    "final_discontent_spread": 1033,
+    "trajectory_signature_count": 18,
+    "event_count": 14,
+    "event_frequency_per_year": 0.7,
+    "crisis_frequency_per_year": 0.35,
+    "average_crisis_duration_weeks": 1.0,
+    "opportunity_domains": [
+      "politique",
+      "société",
+      "sécurité",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 29,
+    "longest_opportunity_gap_weeks": 276,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "escorter un flux ou fournir une information de sécurité",
+      "livrer une implantation avant l'épuisement du stock",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "observer les écarts locaux et préparer une décision"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261208,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 12,
+    "crisis_duration_weeks": 31,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 5,
+    "recovered_crisis_count": 12,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 17716,
+    "final_discontent_mean": 96810,
+    "final_discontent_spread": 547254,
+    "trajectory_signature_count": 21,
+    "event_count": 15,
+    "event_frequency_per_year": 15.0,
+    "crisis_frequency_per_year": 12.0,
+    "average_crisis_duration_weeks": 2.5833333333333335,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261208,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 8,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 50280,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 19,
+    "event_count": 22,
+    "event_frequency_per_year": 4.4,
+    "crisis_frequency_per_year": 3.2,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261208,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 8,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 55081,
+    "final_discontent_mean": 2218,
+    "final_discontent_spread": 17244,
+    "trajectory_signature_count": 21,
+    "event_count": 22,
+    "event_frequency_per_year": 2.2,
+    "crisis_frequency_per_year": 1.6,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261208,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 8,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 50488,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 9,
+    "trajectory_signature_count": 19,
+    "event_count": 22,
+    "event_frequency_per_year": 1.1,
+    "crisis_frequency_per_year": 0.8,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261209,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 12,
+    "crisis_duration_weeks": 31,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 6,
+    "recovered_crisis_count": 12,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 17716,
+    "final_discontent_mean": 96810,
+    "final_discontent_spread": 547254,
+    "trajectory_signature_count": 21,
+    "event_count": 15,
+    "event_frequency_per_year": 15.0,
+    "crisis_frequency_per_year": 12.0,
+    "average_crisis_duration_weeks": 2.5833333333333335,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261209,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 50280,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 19,
+    "event_count": 21,
+    "event_frequency_per_year": 4.2,
+    "crisis_frequency_per_year": 3.2,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261209,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 55081,
+    "final_discontent_mean": 2218,
+    "final_discontent_spread": 17244,
+    "trajectory_signature_count": 21,
+    "event_count": 21,
+    "event_frequency_per_year": 2.1,
+    "crisis_frequency_per_year": 1.6,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261209,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 50488,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 9,
+    "trajectory_signature_count": 19,
+    "event_count": 21,
+    "event_frequency_per_year": 1.05,
+    "crisis_frequency_per_year": 0.8,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261210,
+    "horizon_years": 1,
+    "implantations": 50,
+    "crisis_count": 12,
+    "crisis_duration_weeks": 31,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 7,
+    "recovered_crisis_count": 12,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 17716,
+    "final_discontent_mean": 96810,
+    "final_discontent_spread": 547254,
+    "trajectory_signature_count": 21,
+    "event_count": 18,
+    "event_frequency_per_year": 18.0,
+    "crisis_frequency_per_year": 12.0,
+    "average_crisis_duration_weeks": 2.5833333333333335,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 41,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261210,
+    "horizon_years": 5,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 50280,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 0,
+    "trajectory_signature_count": 19,
+    "event_count": 24,
+    "event_frequency_per_year": 4.8,
+    "crisis_frequency_per_year": 3.2,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 249,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261210,
+    "horizon_years": 10,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 55081,
+    "final_discontent_mean": 2218,
+    "final_discontent_spread": 17244,
+    "trajectory_signature_count": 21,
+    "event_count": 24,
+    "event_frequency_per_year": 2.4,
+    "crisis_frequency_per_year": 1.6,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 509,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  },
+  {
+    "configuration": "interventions_joueurs",
+    "scenario": "recovery",
+    "seed": 20261210,
+    "horizon_years": 20,
+    "implantations": 50,
+    "crisis_count": 16,
+    "crisis_duration_weeks": 49,
+    "crisis_max_intensity": 1000000,
+    "crisis_targets": 6,
+    "recovery_event_count": 9,
+    "recovered_crisis_count": 16,
+    "propagated_dimensions": [
+      "industrie",
+      "société",
+      "transport",
+      "économie"
+    ],
+    "propagated_dimension_count": 4,
+    "structural_tensions_manifested": [],
+    "final_degraded_implantations": 0,
+    "final_stock_mean": 50488,
+    "final_discontent_mean": 12,
+    "final_discontent_spread": 9,
+    "trajectory_signature_count": 19,
+    "event_count": 24,
+    "event_frequency_per_year": 1.2,
+    "crisis_frequency_per_year": 0.8,
+    "average_crisis_duration_weeks": 3.0625,
+    "opportunity_domains": [
+      "industrie",
+      "politique",
+      "société",
+      "transport"
+    ],
+    "active_opportunity_domains": [
+      "industrie"
+    ],
+    "opportunity_active_weeks": 1029,
+    "longest_opportunity_gap_weeks": 11,
+    "historical_opportunities": [
+      "consolider la récupération avant une nouvelle perturbation",
+      "livrer une implantation avant l'épuisement du stock",
+      "réparer, remplacer ou protéger une capacité industrielle",
+      "soutenir, contester ou négocier avec le pouvoir"
+    ],
+    "active_opportunities": [
+      "réparer, remplacer ou protéger une capacité industrielle"
+    ]
+  }
+]

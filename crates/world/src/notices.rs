@@ -93,6 +93,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     (
         "contrat_de_livraison",
         &[
+            "emetteur",
             "comptoir_offre",
             "comptoir_destination",
             "bien",

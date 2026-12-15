@@ -6,19 +6,32 @@
   "centre": "hall",
   "galerie": "galerie",
   "allee": "allée marchande",
-  "poste": ["sas", "manchon d'accès", "aire de pose"],
+  "poste": [
+    "sas",
+    "manchon d'accès",
+    "aire de pose"
+  ],
   "postes_par_aile": 6,
-  "degagement_mm": { "largeur": 18000, "recul": 7000, "avancee": 8000 },
+  "degagement_mm": {
+    "largeur": 18000,
+    "recul": 7000,
+    "avancee": 8000
+  },
   "orbite": {
     "pesanteur_milli_g": 1000,
-    "poste": ["sas", "manchon d'accès"],
+    "poste": [
+      "sas",
+      "manchon d'accès"
+    ],
     "moyeu": "moyeu",
     "liaison": "ascenseur"
   },
   "par_port": [],
-  "accueil_hall": ["capitainerie"],
-  "passants_hall": 6,
-  "passants_par_quai": 1,
+  "accueil_hall": [
+    "capitainerie"
+  ],
+  "passants_hall": 18,
+  "passants_par_quai": 3,
   "quais_par_borne_information": 5,
   "corps_passant_duree_reelle_ms": 300000,
   "police_arrivee_reelle_ms": 5000,
@@ -27,23 +40,57 @@
   "police_caution_credits": 30000,
   "guichet": "guichet",
   "par_genre": {
-    "capitale": ["commissariat", "tribunal"],
-    "secondaire": ["poste de police"],
-    "station": ["poste de police"],
-    "relais": ["poste de police"]
+    "capitale": [
+      "commissariat",
+      "tribunal"
+    ],
+    "secondaire": [
+      "poste de police"
+    ],
+    "station": [
+      "poste de police"
+    ],
+    "relais": [
+      "poste de police"
+    ]
   },
-  "socle": ["marché", "cantine", "clinique", "dortoir", "fournitures de bord"],
+  "socle": [
+    "marché",
+    "cantine",
+    "clinique",
+    "dortoir",
+    "fournitures de bord"
+  ],
   "tirage": {
     "fonctions": [
-      "banque", "casino", "armurerie", "combinaisons", "électronique", "atelier de robots",
-      "prêteur sur gages", "barbier", "tatoueur", "bains", "chapelle", "salle de sport",
-      "bureau des nouvelles", "étal hydroponique"
+      "banque",
+      "casino",
+      "armurerie",
+      "combinaisons",
+      "électronique",
+      "atelier de robots",
+      "prêteur sur gages",
+      "barbier",
+      "tatoueur",
+      "bains",
+      "chapelle",
+      "salle de sport",
+      "bureau des nouvelles",
+      "étal hydroponique"
     ],
     "au_moins": 3,
     "un_de_plus_par": 4000
   },
-  "par_aile": ["comptoir", "atelier"],
-  "par_habitants": [{ "fonction": "bar", "tranche": 10000 }],
+  "par_aile": [
+    "comptoir",
+    "atelier"
+  ],
+  "par_habitants": [
+    {
+      "fonction": "bar",
+      "tranche": 10000
+    }
+  ],
   "recettes_propres": {
     "equipe_miniere": {
       "passants_hall": 0,
@@ -51,9 +98,19 @@
       "quais_par_borne_information": 0,
       "par_port": [],
       "accueil_hall": [],
-      "socle": ["cantine", "dortoir", "combinaisons", "atelier"],
+      "socle": [
+        "cantine",
+        "dortoir",
+        "combinaisons",
+        "atelier"
+      ],
       "tirage": {
-        "fonctions": ["clinique", "fournitures de bord", "atelier de robots", "bains"],
+        "fonctions": [
+          "clinique",
+          "fournitures de bord",
+          "atelier de robots",
+          "bains"
+        ],
         "au_moins": 1,
         "un_de_plus_par": 4000
       },
@@ -61,5 +118,9 @@
       "par_habitants": []
     }
   },
-  "essais_au_plus": 32
+  "essais_au_plus": 32,
+  "maintenance_reparation_min_reelle_ms": 5000,
+  "maintenance_reparation_max_reelle_ms": 10000,
+  "maintenance_reprise_reelle_ms": 15000,
+  "maintenance_points_de_vie": 3
 }

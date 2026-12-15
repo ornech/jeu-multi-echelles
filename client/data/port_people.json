@@ -1,0 +1,6 @@
+{
+  "statut": "DÉCISION DE CONCEPTION — présentation locale",
+  "route_variation_m": 0.35,
+  "route_waypoint_spacing_m": 2.5,
+  "description": "Small visual deviations on passers' walking paths, checked against existing collision geometry. No population or movement speed is defined here."
+}

@@ -264,6 +264,10 @@ fn layout_entry(
         "police_warning_interval_real_ms": recipe.of(&base.kind).police_warning_interval_real_ms,
         "police_warning_count": recipe.of(&base.kind).police_warning_count,
         "police_bail_credits": recipe.of(&base.kind).police_bail_credits,
+        "maintenance_hp": recipe.of(&base.kind).maintenance_hp,
+        "maintenance_resume_real_ms": recipe.of(&base.kind).maintenance_resume_real_ms,
+        "repair_max_real_ms": recipe.of(&base.kind).repair_max_real_ms,
+        "repair_min_real_ms": recipe.of(&base.kind).repair_min_real_ms,
         "style": {
             "walls": look.walls,
             "floor": look.floor,

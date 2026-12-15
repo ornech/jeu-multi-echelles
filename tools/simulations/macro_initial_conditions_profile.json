@@ -1,0 +1,100 @@
+{
+  "status": "PARAMÈTRES EXPÉRIMENTAUX",
+  "horizons_years": [20],
+  "seeds": [20261208, 20261209, 20261210],
+  "configurations": {
+    "reference": {
+      "scenarios": ["baseline"]
+    },
+    "rivalites_politiques_securitaires": {
+      "scenarios": ["baseline"],
+      "initial_overrides": {
+        "tycho": {"legitimacy_ppm": 450000, "crime_pressure_ppm": 150000},
+        "serenitatis": {"legitimacy_ppm": 450000, "crime_pressure_ppm": 150000},
+        "ceres": {"crime_pressure_ppm": 450000}
+      },
+      "initial_restrictions": [
+        {"source": "tycho", "target": "serenitatis", "value_ppm": 350000},
+        {"source": "serenitatis", "target": "tycho", "value_ppm": 350000},
+        {"source": "ceres", "target": "tharsis", "value_ppm": 250000}
+      ],
+      "structural": true
+    },
+    "dependance_economique_industrielle": {
+      "scenarios": ["baseline"],
+      "initial_overrides": {
+        "hellas": {
+          "stock_weeks": 2,
+          "availability_ppm": 550000,
+          "nominal_capacity_ppm": 500000
+        },
+        "kourou": {
+          "stock_weeks": 10,
+          "nominal_capacity_ppm": 1500000
+        },
+        "tycho": {
+          "stock_weeks": 3,
+          "nominal_capacity_ppm": 700000
+        }
+      },
+      "structural": true
+    },
+    "inegalites_demographie_technologie": {
+      "scenarios": ["baseline"],
+      "initial_overrides": {
+        "tharsis": {
+          "carrying_capacity_factor_ppm": 850000,
+          "discontent_ppm": 250000
+        },
+        "hellas": {
+          "carrying_capacity_factor_ppm": 900000,
+          "discontent_ppm": 200000
+        },
+        "ceres": {
+          "technology_ppm": 400000,
+          "discontent_ppm": 300000
+        },
+        "habitat-ceres": {
+          "technology_ppm": 400000,
+          "discontent_ppm": 350000
+        }
+      },
+      "structural": true
+    }
+  },
+  "structural": {
+    "activation_threshold_ppm": 350000,
+    "cooldown_weeks": 104,
+    "base_probability_ppm": 2000,
+    "intensity_probability_ppm": 50000,
+    "economic_response_ppm": 25000,
+    "industrial_response_ppm": 30000,
+      "political_response_ppm": 20000,
+      "criminal_response_ppm": 25000,
+      "territorial_response_ppm": 20000,
+      "relations": {
+        "cooldown_weeks": 52,
+        "cooperation_probability_ppm": 12000,
+        "negotiation_probability_ppm": 18000,
+        "competition_probability_ppm": 30000,
+        "escalation_probability_ppm": 24000,
+        "restriction_on_competition_ppm": 250000,
+        "escalation_response_ppm": 30000,
+        "negotiation_response_ppm": 10000,
+        "cooperation_response_ppm": 15000
+      }
+  },
+  "sampling": {
+    "periods_per_year": 52,
+    "crisis_threshold_ppm": 650000,
+    "food_service_threshold_ppm": 900000
+  },
+  "outputs": {
+    "summary": "reports/macro-initial-conditions-summary.json",
+    "trajectories": "reports/macro-initial-conditions-trajectories.csv",
+    "events": "reports/macro-initial-conditions-events.csv",
+    "report": "docs/rapport-conditions-initiales-macroscopiques.md",
+    "trajectory_graph": "docs/figures/macro-initial-conditions-trajectories.svg",
+    "diversity_graph": "docs/figures/macro-initial-conditions-diversity.svg"
+  }
+}

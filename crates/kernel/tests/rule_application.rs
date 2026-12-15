@@ -235,6 +235,35 @@ fn rulebook(log: &FactLog) -> Rulebook {
 }
 
 #[test]
+fn rule_emissions_may_omit_optional_fields_but_must_supply_required_fields() {
+    let mut definitions = types();
+    let first = definitions.iter_mut().find(|t| t.name == FIRST).unwrap();
+    first.fields.insert("issuer".into(), FieldKind::Integer);
+    first.optional.insert("issuer".into());
+    let mut kernel = Kernel::new("r1");
+    kernel
+        .record_rules(0, definitions.clone(), vec![alpha(1, 0, PRODUCT)])
+        .unwrap();
+    setting(&mut kernel, 1, 7, 3);
+    assert!(event(&mut kernel, 2, 7, 5).is_empty());
+    assert_eq!(summary(&kernel).len(), 1);
+    let mut incomplete = alpha(1, 0, PRODUCT);
+    incomplete.emissions[0].fields.remove("result");
+    let mut invalid = Kernel::new("r1");
+    assert!(
+        invalid
+            .record_rules(0, definitions.clone(), vec![incomplete])
+            .is_err()
+    );
+    let mut unknown = alpha(1, 0, PRODUCT);
+    let expression = unknown.emissions[0].fields["result"].clone();
+    unknown.emissions[0]
+        .fields
+        .insert("undeclared".into(), expression);
+    assert!(invalid.record_rules(0, definitions, vec![unknown]).is_err());
+}
+
+#[test]
 fn ar_t02_the_same_sequence_gives_the_same_fact_log() {
     let run = || {
         let mut kernel = kernel_with(vec![alpha(1, 0, PRODUCT), gamma(), delta()]);

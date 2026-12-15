@@ -12,9 +12,9 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts,
-    DockedVessel, Frame, HandlingTask, Hello, PilotContainer, PilotFlight, PilotModule, PilotState,
-    PilotVessel, RadarBlip, RadarState, ServerMessage, Signed, StationPasser, StationPolice,
-    StationShot, StationTradeCounter, Whereabouts, reason,
+    DockedVessel, DoorState, Frame, HandlingTask, Hello, PilotContainer, PilotFlight, PilotModule,
+    PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed, StationPasser,
+    StationPolice, StationShot, StationTradeCounter, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -1122,6 +1122,7 @@ impl Connection {
             port_shot: None,
             port_police: None,
             trade_counters: Vec::new(),
+            doors: Vec::new(),
             docked_vessels: Vec::new(),
             clerk: None,
             cargo: Vec::new(),
@@ -1376,6 +1377,26 @@ impl Connection {
                 }
                 _ => None,
             },
+            doors: [true, false]
+                .into_iter()
+                .flat_map(|station| {
+                    port.door_conditions(character, station)
+                        .into_iter()
+                        .map(move |door| DoorState {
+                            station,
+                            door: door.door,
+                            broken: door.broken,
+                            generation: door.generation,
+                            worker_hp: door.worker_hp,
+                            worker_active: door.worker_active,
+                            repairing: door.repairing,
+                            repair_by_me: door.repair_by_me,
+                            repair_worker: door.repair_worker,
+                            repair_due: door.repair_due,
+                            resume_due: door.resume_due,
+                        })
+                })
+                .collect(),
             trade_counters: match port.vessel_state(character) {
                 Some(kernel::VesselState::Moored { station }) => port
                     .trade_factions_at(station, tick)
@@ -1385,6 +1406,20 @@ impl Connection {
                         faction: faction.name,
                         kind: faction.kind,
                         contracts: faction.contracts.into_iter().map(|id| id.0).collect(),
+                        counter: port.station_counter(station).map_or(0, |id| id.0),
+                        hp: port
+                            .station_counter(station)
+                            .and_then(|counter| port.faction_clerk(counter, faction.issuer))
+                            .map_or(0, |state| state.0),
+                        corpse_visible: port
+                            .station_counter(station)
+                            .and_then(|counter| port.faction_clerk(counter, faction.issuer))
+                            .and_then(|state| state.1)
+                            .is_some_and(|death| {
+                                tick < death.saturating_add(
+                                    120_000u64.div_ceil(world.time.region_tick_ms.max(1)),
+                                )
+                            }),
                     })
                     .collect(),
                 _ => Vec::new(),

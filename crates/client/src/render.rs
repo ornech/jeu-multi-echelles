@@ -371,6 +371,7 @@ mod tests {
                 tick: 0,
                 payment_decimals: 3,
                 contracts: vec![DeliveryContract {
+                    issuer: None,
                     contract: 4,
                     destination: 6,
                     destination_name: "Station capitale de Kourou".into(),

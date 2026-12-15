@@ -366,6 +366,7 @@ fn hdd_t06_each_refusal_leaves_the_output_as_it_was() {
     let refusal = match world::starting::load(&root) {
         Err(world::starting::StartingError::Genesis(error)) => RunError::Genesis(error),
         Err(world::starting::StartingError::World(error)) => RunError::World(error),
+        Err(other) => panic!("another refusal: {other:?}"),
         Ok(_) => panic!("a refused starting world"),
     };
     assert_refused(&root, &["--weeks", "1"], &refusal.message(&catalog));

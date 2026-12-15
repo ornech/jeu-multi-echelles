@@ -49,6 +49,19 @@ fn starting_world_imports_the_quantified_economic_cartography() {
         "the component state is the single source for visible contracts"
     );
     assert!(contracts.iter().all(|contract| contract.quantity > 0));
+    for contract in &contracts {
+        let issuer = loaded
+            .kernel
+            .delivery_issuer(contract.contract)
+            .expect("every offer has an issuer");
+        if contract.contract.0 != 900_000_000_000 {
+            assert_eq!(
+                Some(issuer),
+                loaded.kernel.station_organization(contract.destination),
+                "automatic offer records the purchasing station authority"
+            );
+        }
+    }
     assert!(contracts.iter().all(|contract| {
         loaded
             .kernel

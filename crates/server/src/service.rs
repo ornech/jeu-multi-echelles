@@ -117,8 +117,20 @@ struct OutfitWearPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct DoorPayload {
+    station: bool,
+    first: String,
+    second: String,
+    side: u8,
+    generation: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ClerkHitPayload {
     counter: u64,
+    #[serde(default)]
+    issuer: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -813,6 +825,36 @@ fn submit(
             }
             kernel::IntentBody::StationPoliceBail
         }
+        kind @ ("door.hit"
+        | "door.repair"
+        | "door.cancel"
+        | "door.worker-arrived"
+        | "door.worker-flee"
+        | "door.worker-hit"
+        | "door.worker-home") => {
+            match serde_json::from_value::<DoorPayload>(body.intent.payload.clone()) {
+                Ok(DoorPayload {
+                    station,
+                    first,
+                    second,
+                    side,
+                    generation,
+                }) if side <= 1 && !first.is_empty() && !second.is_empty() => {
+                    let Some(action) = kernel::DoorAction::parse(&kind["door.".len()..]) else {
+                        return malformed();
+                    };
+                    kernel::IntentBody::Door {
+                        station,
+                        first,
+                        second,
+                        side,
+                        generation,
+                        action,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
         "station.shot.fire" => {
             match serde_json::from_value::<StationShotPayload>(body.intent.payload.clone()) {
                 Ok(StationShotPayload { module, x_mm, y_mm }) if x_mm >= 0 && y_mm >= 0 => {
@@ -872,8 +914,15 @@ fn submit(
         }
         "commerce.clerk.hit.report" => {
             match serde_json::from_value::<ClerkHitPayload>(body.intent.payload.clone()) {
-                Ok(ClerkHitPayload { counter }) if counter > 0 => kernel::IntentBody::ClerkHit {
-                    counter: EntityId(counter),
+                Ok(ClerkHitPayload { counter, issuer }) if counter > 0 => match issuer {
+                    Some(issuer) if issuer > 0 => kernel::IntentBody::FactionClerkHit {
+                        counter: EntityId(counter),
+                        issuer: EntityId(issuer),
+                    },
+                    None => kernel::IntentBody::ClerkHit {
+                        counter: EntityId(counter),
+                    },
+                    _ => return malformed(),
                 },
                 _ => return malformed(),
             }

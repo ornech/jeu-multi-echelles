@@ -125,6 +125,8 @@ enum Command {
         counter: Option<u64>,
         #[arg(long)]
         station_member: Option<u64>,
+        #[arg(long, requires = "counter")]
+        issuer: Option<u64>,
     },
     /// Reports a shot in a module of the port, with local millimetre coordinates.
     StationShot {
@@ -576,6 +578,7 @@ async fn hit_agent(
     member: Option<u64>,
     counter: Option<u64>,
     station_member: Option<u64>,
+    issuer: Option<u64>,
 ) -> ExitCode {
     if [
         member.is_some(),
@@ -596,7 +599,7 @@ async fn hit_agent(
     let result = if let Some(member) = member {
         session.projectile_hit(member).await
     } else if let Some(counter) = counter {
-        session.clerk_hit(counter).await
+        session.clerk_hit_for(counter, issuer).await
     } else {
         session
             .station_character_hit(station_member.expect("checked station member"))
@@ -1109,7 +1112,8 @@ async fn main() -> ExitCode {
             member,
             counter,
             station_member,
-        } => hit_agent(&key, &link, member, counter, station_member).await,
+            issuer,
+        } => hit_agent(&key, &link, member, counter, station_member, issuer).await,
         Command::StationShot {
             link,
             module,

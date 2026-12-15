@@ -91,6 +91,26 @@ func _run() -> void:
 	button.grab_focus()
 	key(KEY_E)
 	check(used == ["test_console"], "E interacts exactly once with button focus")
+	var terminal = preload("res://scripts/port_information.tscn").instantiate()
+	terminal.texts = app.texts
+	terminal.configure({"modules": [{"id": 0, "rect": [0, 0, 32000, 28000], "function": "hall"}]},
+		[], "port_0_room", 0, Vector2(8, 6))
+	app.add_child(terminal)
+	app.port_information = terminal
+	terminal.closed.connect(app._close_port_information)
+	app._sync_game_controls()
+	await process_frame
+	terminal._map.grab_focus()
+	terminal._map.zoom_at(2, terminal._map.size * 0.5)
+	terminal._map.pan_by(Vector2(50, 20))
+	rounds = aboard.pistol_loaded
+	key(KEY_SPACE)
+	check(aboard.pistol_loaded == rounds, "map controls keep weapon blocked under terminal")
+	key(KEY_ESCAPE)
+	check(app.port_information == null and not aboard.frozen, "real terminal releases controls after map navigation")
+	aboard._shot_cooldown_left = 0.0
+	key(KEY_SPACE)
+	check(aboard.pistol_loaded == rounds - 1, "Space works after closing real terminal")
 	var field := LineEdit.new()
 	app.add_child(field)
 	field.grab_focus()

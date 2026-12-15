@@ -53,6 +53,7 @@ pub enum DrawType {
     Stowage,
     /// Shape of the port plan of a ground base (`specs/noyau/plans-des-lieux.md`, 3.3).
     PlaceLayout,
+    DoorRepair,
 }
 
 impl DrawType {
@@ -65,6 +66,7 @@ impl DrawType {
             DrawType::Pause => 4,
             DrawType::Stowage => 5,
             DrawType::PlaceLayout => 6,
+            DrawType::DoorRepair => 7,
         }
     }
 
@@ -77,6 +79,7 @@ impl DrawType {
             4 => Ok(DrawType::Pause),
             5 => Ok(DrawType::Stowage),
             6 => Ok(DrawType::PlaceLayout),
+            7 => Ok(DrawType::DoorRepair),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }
