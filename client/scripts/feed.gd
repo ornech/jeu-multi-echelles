@@ -93,9 +93,11 @@ func station_character_hit(handle: int) -> Dictionary:
 
 func door_event(action: String, station: bool, first: String, second: String, side: int,
 		generation: int) -> Dictionary:
-	return _intent(PackedStringArray(["door", "--action", action, "--station", str(station),
-			"--first", first, "--second", second, "--side", str(side),
-			"--generation", str(generation)]))
+	var args := PackedStringArray(["door", "--action", action, "--first", first,
+			"--second", second, "--side", str(side), "--generation", str(generation)])
+	if station:
+		args.append("--station")
+	return _intent(args)
 
 
 func station_shot(module: int, x_mm: int, y_mm: int) -> Dictionary:
