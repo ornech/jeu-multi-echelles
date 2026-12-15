@@ -129,6 +129,15 @@ struct StationCharacterHitPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PoliceEscortPayload {
+    module: u32,
+    x_mm: i64,
+    y_mm: i64,
+    arrived: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct StationShotPayload {
     module: u32,
     x_mm: i64,
@@ -767,6 +776,42 @@ fn submit(
                 }
                 _ => return malformed(),
             }
+        }
+        "station.police.contact.report" => {
+            match serde_json::from_value::<StationCharacterHitPayload>(body.intent.payload.clone())
+            {
+                Ok(StationCharacterHitPayload { handle }) if handle > 0 => {
+                    kernel::IntentBody::StationPoliceContact { officer: handle }
+                }
+                _ => return malformed(),
+            }
+        }
+        "station.police.escort.report" => {
+            match serde_json::from_value::<PoliceEscortPayload>(body.intent.payload.clone()) {
+                Ok(PoliceEscortPayload {
+                    module,
+                    x_mm,
+                    y_mm,
+                    arrived,
+                }) if x_mm >= 0 && y_mm >= 0 => kernel::IntentBody::StationPoliceEscort {
+                    module,
+                    x_mm,
+                    y_mm,
+                    arrived,
+                },
+                _ => return malformed(),
+            }
+        }
+        "station.police.bail.pay" => {
+            if body
+                .intent
+                .payload
+                .as_object()
+                .is_none_or(|value| !value.is_empty())
+            {
+                return malformed();
+            }
+            kernel::IntentBody::StationPoliceBail
         }
         "station.shot.fire" => {
             match serde_json::from_value::<StationShotPayload>(body.intent.payload.clone()) {

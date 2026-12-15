@@ -100,6 +100,7 @@
           "name": {"type": "string", "minLength": 1},
           "room": {"type": "string", "minLength": 1},
           "hp": {"type": "integer", "minimum": 0},
+        "cuffed": {"type": "boolean"},
           "corpse_visible": {"type": "boolean"},
           "uniform_available": {"type": "boolean"},
           "affiliation": {"type": "string"},
@@ -145,7 +146,17 @@
         "observed": {"type": ["integer", "null"], "minimum": 0},
         "addressed_to_me": {"type": "boolean"},
         "fired": {"type": "boolean"},
-        "closed": {"type": "boolean"}
+        "closed": {"type": "boolean"},
+        "cuffed": {"type": "boolean"},
+        "alert_tick": {"type": "integer", "minimum": 0},
+        "shots": {"type": "integer", "minimum": 0},
+        "shot_tick": {"type": "integer", "minimum": 0},
+        "firing_officer": {"type": "integer", "minimum": 1},
+        "target_pose": {"type": "object", "additionalProperties": false, "required": ["room", "x_mm", "y_mm", "armed"], "properties": {"room": {"type": "string"}, "x_mm": {"type": "integer"}, "y_mm": {"type": "integer"}, "armed": {"type": "boolean"}}},
+        "escort_post": {"type": "string"},
+        "detained": {"type": "boolean"},
+        "bail_amount": {"type": "integer", "minimum": 1},
+        "bail_decimals": {"type": "integer", "minimum": 0}
       }
     },
     "trade_counters": {
@@ -192,6 +203,7 @@
       "properties": {
         "counter": {"type": "integer", "minimum": 1},
         "hp": {"type": "integer", "minimum": 0},
+        "cuffed": {"type": "boolean"},
         "corpse_visible": {"type": "boolean"}
       }
     },
@@ -319,6 +331,7 @@
       "description": "The room where the person stands.",
       "properties": {
         "hp": {"type": "integer", "minimum": 0},
+        "cuffed": {"type": "boolean"},
         "room": {
           "type": "string",
           "minLength": 1

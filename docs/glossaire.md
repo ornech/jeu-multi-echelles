@@ -1087,3 +1087,7 @@ Statut : provisoire, introduits avec `specs/noyau/routine-de-l-equipage.md`, `sp
 | cercle parcouru (orbite ou lieu qui tourne) | `Circle` |
 | trace d'un lieu (cercles du lieu jusqu'à son système) | `Track` |
 
+
+Le **menottage** (`cuffed`) immobilise et désarme le personnage interpellé ; les agents restent auprès de lui. La suite de l’arrestation reste hors de ce premier incrément.
+
+**Caution policière (premier incrément)** : paiement fixé à 30 000 crédits par JF pour libérer au poste un personnage menotté. Transfert de son compte personnel au compte du port ; aucun remboursement prévu dans cet incrément. Choix fictif provisoire.

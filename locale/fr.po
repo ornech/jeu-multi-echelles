@@ -953,3 +953,36 @@ msgstr "La quantité demandée est inférieure au minimum du contrat et ne corre
 
 msgid "delivery_insufficient_deposit"
 msgstr "Votre solde disponible ne couvre pas la caution exigée."
+
+msgid "police.handcuffed"
+msgstr "Vous êtes menotté. Déplacements et actions sont bloqués."
+
+msgid "police.no_intervention"
+msgstr "Aucune intervention ne permet ce menottage."
+
+msgid "police.target_armed"
+msgstr "Le tireur porte encore son arme."
+
+msgid "client.police.escorting"
+msgstr "Les policiers vous escortent au poste."
+
+msgid "client.police.bail_hint"
+msgstr "E : payer la caution ({amount}) et sortir du poste"
+
+msgid "police.no_local_post"
+msgstr "Aucun poste de police accessible à cet étage."
+
+msgid "police.no_escort"
+msgstr "Aucune escorte en cours."
+
+msgid "police.not_at_post"
+msgstr "La libération doit être demandée une fois au poste."
+
+msgid "police.bail_unavailable"
+msgstr "Le paiement de la caution est indisponible."
+
+msgid "police.bail_insufficient_funds"
+msgstr "Fonds insuffisants pour payer la caution. Vous restez sous garde."
+
+msgid "client.police.detained"
+msgstr "Vous êtes au poste. Le paiement de la caution permettra votre libération."

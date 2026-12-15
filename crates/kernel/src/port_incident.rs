@@ -47,6 +47,25 @@ pub struct PortPolice {
     pub target: Option<EntityId>,
     pub fired: bool,
     pub closed: bool,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub shots: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shot_tick: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub firing_officer: Option<EntityId>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub cuffed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub escort_post: Option<u32>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub detained: bool,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Clone, Debug, Default)]
@@ -104,16 +123,6 @@ impl PortIncidents {
 
     pub(crate) fn presence(&self, character: EntityId) -> Option<PortPresence> {
         self.presences.get(&character).copied()
-    }
-
-    pub(crate) fn presences_at(
-        &self,
-        station: EntityId,
-    ) -> impl Iterator<Item = PortPresence> + '_ {
-        self.presences
-            .values()
-            .copied()
-            .filter(move |presence| presence.station == station)
     }
 
     pub(crate) fn police_at(&self, station: EntityId) -> Option<PortPolice> {
@@ -188,11 +197,7 @@ impl PortIncidents {
                             tick: fact.tick(),
                         },
                     );
-                    if self
-                        .police
-                        .get(&station)
-                        .is_none_or(|police| police.closed || police.fired)
-                    {
+                    if self.police.get(&station).is_none_or(|police| police.closed) {
                         self.police.insert(
                             station,
                             PortPolice {
@@ -201,9 +206,15 @@ impl PortIncidents {
                                 alert_tick: fact.tick(),
                                 observed: None,
                                 warnings: 0,
-                                target: None,
+                                target: Some(shooter),
                                 fired: false,
                                 closed: false,
+                                shots: 0,
+                                shot_tick: None,
+                                firing_officer: None,
+                                cuffed: false,
+                                escort_post: None,
+                                detained: false,
                             },
                         );
                     }
@@ -230,6 +241,55 @@ impl PortIncidents {
                     && let Some(police) = self.police.get_mut(&station)
                 {
                     police.fired = true;
+                    police.shots = police.shots.saturating_add(1);
+                    police.shot_tick = Some(fact.tick());
+                    police.firing_officer = id("officer");
+                }
+            }
+            "station.police.cuffed" => {
+                if let (Some(station), Some(target)) = (id("station"), id("target"))
+                    && let Some(police) = self.police.get_mut(&station)
+                    && police.target == Some(target)
+                {
+                    police.cuffed = true;
+                    police.escort_post = field("post").and_then(|v| u32::try_from(v).ok());
+                }
+            }
+            "station.police.escort.progressed" => {
+                if let (Some(station), Some(target), Some(module), Some(x_mm), Some(y_mm)) = (
+                    id("station"),
+                    id("target"),
+                    module(),
+                    field("x_mm"),
+                    field("y_mm"),
+                ) && let Some(police) = self.police.get_mut(&station)
+                    && police.cuffed
+                    && police.target == Some(target)
+                {
+                    police.detained = field("arrived") == Some(1);
+                    self.presences.insert(
+                        target,
+                        PortPresence {
+                            character: target,
+                            station,
+                            module,
+                            x_mm,
+                            y_mm,
+                            armed: false,
+                            present: true,
+                            tick: fact.tick(),
+                        },
+                    );
+                }
+            }
+            "station.police.bail.paid" => {
+                if let (Some(station), Some(target)) = (id("station"), id("target"))
+                    && let Some(police) = self.police.get_mut(&station)
+                    && police.target == Some(target)
+                {
+                    police.cuffed = false;
+                    police.detained = false;
+                    police.closed = true;
                 }
             }
             "station.police.cleared" => {

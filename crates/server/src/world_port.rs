@@ -119,6 +119,12 @@ pub trait WorldPort: Send {
     fn clerk_dead_at(&self, _counter: EntityId) -> Option<u64> {
         None
     }
+    fn police_bail_amount(&self, _station: EntityId) -> Option<i64> {
+        None
+    }
+    fn character_cuffed(&self, _character: EntityId) -> bool {
+        false
+    }
     fn crew_hp(&self, _character: EntityId) -> Option<u32> {
         None
     }
@@ -146,6 +152,10 @@ pub trait WorldPort: Send {
     fn port_police(&self, _station: EntityId) -> Option<kernel::PortPolice> {
         None
     }
+    fn port_presence(&self, _character: EntityId) -> Option<kernel::PortPresence> {
+        None
+    }
+
     fn uniform_available(&self, _victim: EntityId) -> bool {
         false
     }
@@ -454,6 +464,12 @@ impl WorldPort for Kernel {
         Kernel::clerk_dead_at(self, counter)
     }
 
+    fn police_bail_amount(&self, station: EntityId) -> Option<i64> {
+        Kernel::police_bail_amount(self, station)
+    }
+    fn character_cuffed(&self, character: EntityId) -> bool {
+        self.character_cuffed(character)
+    }
     fn crew_hp(&self, character: EntityId) -> Option<u32> {
         Kernel::crew_hp(self, character)
     }
@@ -485,6 +501,9 @@ impl WorldPort for Kernel {
     }
     fn port_police(&self, station: EntityId) -> Option<kernel::PortPolice> {
         Kernel::port_police(self, station)
+    }
+    fn port_presence(&self, character: EntityId) -> Option<kernel::PortPresence> {
+        self.port_presence(character)
     }
 
     fn uniform_available(&self, victim: EntityId) -> bool {

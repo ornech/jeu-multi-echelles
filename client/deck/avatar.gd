@@ -5,6 +5,13 @@ extends Node2D
 const PISTOL_MUZZLE := Vector2(0.0, -53.0)
 const UniformLook := preload("res://deck/uniform_look.gd")
 
+var cuffed := false:
+	set(value):
+		if cuffed == value:
+			return
+		cuffed = value
+		queue_redraw()
+
 var moving := false
 var seated := false
 ## Whether a meal tray is held.
@@ -27,6 +34,7 @@ var dead := false:
 var suit := Color("a7b1bb")
 var accent := Color("c8893b")
 var lamp := Color("5fe0f0")
+@export var helmet_color := Color("c3ccd3")
 ## The faction shown by the chest badge, empty for civilian clothing.
 var uniform_faction := "":
 	set(value):
@@ -105,7 +113,7 @@ func advance(delta: float, heading: Vector2) -> void:
 ## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
 ## animated poses to twenty images a second: while it is unchanged the drawing is too.
 func _look() -> Array:
-	return [dead, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, uniform_faction,
+	return [dead, cuffed, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
 			badge, emblem,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if not pose.is_empty() else 0]
@@ -130,6 +138,7 @@ func _draw() -> void:
 		var shoulder := Vector2(side * 17.0, 0)
 		var hand := Vector2(-33.0, -17.0) if dead and side < 0.0 \
 				else Vector2(31.0, 17.0) if dead \
+				else Vector2(side * 7.0, -28.0) if cuffed \
 				else _seated_hand(side) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
 				else Vector2(side * 8.0, -29.0) if pistol_drawn \
@@ -143,7 +152,12 @@ func _draw() -> void:
 			_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
 		draw_circle(hand, 6.0, outline)
 		draw_circle(hand, 4.4, accent)
-	if pistol_drawn and not dead and not seated and not carrying:
+	if cuffed and not dead:
+		for side: float in [-1.0, 1.0]:
+			draw_arc(Vector2(side * 7, -28), 5, 0, TAU, 18, outline, 4, true)
+			draw_arc(Vector2(side * 7, -28), 5, 0, TAU, 18, Color("cbd9df"), 2, true)
+		draw_line(Vector2(-3, -28), Vector2(3, -28), Color("a2b9c5"), 3, true)
+	if pistol_drawn and not cuffed and not dead and not seated and not carrying:
 		# The barrel points along the avatar's local -y, between both hands.
 		draw_rect(Rect2(-5.0, PISTOL_MUZZLE.y + 1.0, 10.0, 27.0), outline)
 		draw_rect(Rect2(-3.0, PISTOL_MUZZLE.y + 4.0, 6.0, 20.0), Color("59646d"))
@@ -187,8 +201,8 @@ func _draw() -> void:
 		draw_circle(Vector2(side * 15.0, 1), 6.0, accent)
 		draw_circle(Vector2(side * 15.0, 1), 3.2, accent.lightened(0.2))
 	draw_circle(Vector2(0, -3), 15.0, outline)
-	draw_circle(Vector2(0, -3), 13.2, Color("dde3e8"))
-	draw_circle(Vector2(1, -1), 9.0, Color("c3ccd3"))
+	draw_circle(Vector2(0, -3), 13.2, helmet_color.lightened(0.10))
+	draw_circle(Vector2(1, -1), 9.0, helmet_color)
 	draw_arc(Vector2(0, -3), 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
 	draw_arc(Vector2(0, -3), 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
 	draw_circle(Vector2(0, 16), 2.2, Color("39434b") if dead else lamp)

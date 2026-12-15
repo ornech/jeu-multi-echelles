@@ -365,6 +365,51 @@ impl Session {
         }))
         .await
     }
+    pub async fn police_escort(
+        &mut self,
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+        arrived: bool,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.police.escort.report".into(),
+                type_version: 1,
+                payload: json!({"module": module, "x_mm": x_mm, "y_mm": y_mm, "arrived": arrived}),
+            },
+        }))
+        .await
+    }
+    pub async fn police_bail(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.police.bail.pay".into(),
+                type_version: 1,
+                payload: json!({}),
+            },
+        }))
+        .await
+    }
+    pub async fn police_contact(&mut self, handle: u64) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.police.contact.report".into(),
+                type_version: 1,
+                payload: json!({"handle": handle}),
+            },
+        }))
+        .await
+    }
 
     pub async fn station_shot(
         &mut self,

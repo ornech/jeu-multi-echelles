@@ -200,10 +200,11 @@ impl<P: Payload> FactLog<P> {
     }
 
     /// Appends at `tick` the facts of one operation, in order, and returns their identifiers:
-    /// all of them, or none. They share their cause and their producer, and have no executor.
+    /// all of them, or none. They share their executor, cause and producer.
     pub(crate) fn append_all(
         &mut self,
         tick: u64,
+        executor: Option<EntityId>,
         causation: Option<String>,
         produced_by: Option<Producer>,
         payloads: Vec<P>,
@@ -211,7 +212,13 @@ impl<P: Payload> FactLog<P> {
         let (len, head) = (self.facts.len(), self.head);
         let mut ids = Vec::with_capacity(payloads.len());
         for payload in payloads {
-            match self.append_full(tick, None, causation.clone(), produced_by.clone(), payload) {
+            match self.append_full(
+                tick,
+                executor,
+                causation.clone(),
+                produced_by.clone(),
+                payload,
+            ) {
                 Ok(fact) => ids.push(String::from(fact.id())),
                 Err(error) => {
                     self.facts.truncate(len);
@@ -548,13 +555,23 @@ mod tests {
         let before = log.clone();
         // The first fact of the batch fits, the second one does not.
         assert_eq!(
-            log.append_all(5, None, None, alloc::vec![entry(2), entry(3)]),
+            log.append_all(5, None, None, None, alloc::vec![entry(2), entry(3)]),
             Err(FactLogError::SequenceOverflow)
         );
         assert_eq!(log, before);
         let ids = log
-            .append_all(6, None, None, alloc::vec![entry(2), entry(3)])
+            .append_all(
+                6,
+                Some(EntityId(7)),
+                None,
+                Some(Producer::Intent("bail".into())),
+                alloc::vec![entry(2), entry(3)],
+            )
             .unwrap();
         assert_eq!(ids, [log.facts[1].id(), log.facts[2].id()]);
+        for fact in &log.facts[1..] {
+            assert_eq!(fact.executor(), Some(EntityId(7)));
+            assert_eq!(fact.produced_by(), Some("bail"));
+        }
     }
 }

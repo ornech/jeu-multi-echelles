@@ -263,6 +263,7 @@ fn layout_entry(
         "police_arrival_real_ms": recipe.of(&base.kind).police_arrival_real_ms,
         "police_warning_interval_real_ms": recipe.of(&base.kind).police_warning_interval_real_ms,
         "police_warning_count": recipe.of(&base.kind).police_warning_count,
+        "police_bail_credits": recipe.of(&base.kind).police_bail_credits,
         "style": {
             "walls": look.walls,
             "floor": look.floor,

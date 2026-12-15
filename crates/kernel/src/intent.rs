@@ -50,6 +50,17 @@ pub enum IntentBody {
         handle: u64,
     },
     /// A gunshot in a room of the docked port, with coordinates relative to its module.
+    /// Provisional contact observation: the specified local officer reaches the unarmed shooter.
+    StationPoliceContact {
+        officer: u64,
+    },
+    StationPoliceEscort {
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+        arrived: bool,
+    },
+    StationPoliceBail,
     StationShotFired {
         module: u32,
         x_mm: i64,

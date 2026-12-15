@@ -620,6 +620,7 @@ impl LiveLog {
     pub(crate) fn append_all(
         &mut self,
         tick: u64,
+        executor: Option<EntityId>,
         causation: Option<String>,
         produced_by: Option<Producer>,
         payloads: Vec<FactPayload>,
@@ -627,7 +628,7 @@ impl LiveLog {
         let before = self.len();
         self.write(|facts| {
             facts
-                .append_all(tick, causation, produced_by, payloads)
+                .append_all(tick, executor, causation, produced_by, payloads)
                 .map(drop)
         })?;
         Ok(self.facts.facts()[before..].to_vec())

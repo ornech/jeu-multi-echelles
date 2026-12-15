@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.escort.progressed.v1.schema.json",
+  "title": "station.police.escort.progressed",
+  "description": "Local police custody and release; provisional client position checked against the port plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "target",
+    "module",
+    "x_mm",
+    "y_mm",
+    "arrived"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "x_mm": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "y_mm": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "arrived": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

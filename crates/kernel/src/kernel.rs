@@ -1255,6 +1255,27 @@ impl Kernel {
                             .and_then(|place| u64::try_from(*place).ok())
                             .and_then(|place| self.station_character_target(EntityId(place), *handle))
                             .and_then(|target| i64::try_from(target.0).ok()).as_ref()),
+            IntentBody::StationPoliceContact { officer } => matches!(fact.payload(),
+                FactPayload::Declared(contact) if contact.fact.name == "station.police.cuffed"
+                    && contact.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()
+                    && self.docked_station_of(intent.character)
+                        .and_then(|station| self.station_character_target(station, *officer))
+                        .and_then(|id| i64::try_from(id.0).ok()).as_ref() == contact.fields.get("officer")),
+            IntentBody::StationPoliceEscort {
+                module,
+                x_mm,
+                y_mm,
+                arrived,
+            } => matches!(fact.payload(),
+                FactPayload::Declared(progress) if progress.fact.name == "station.police.escort.progressed"
+                    && progress.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()
+                    && progress.fields.get("module") == Some(&i64::from(*module))
+                    && progress.fields.get("x_mm") == Some(x_mm)
+                    && progress.fields.get("y_mm") == Some(y_mm)
+                    && progress.fields.get("arrived") == Some(&i64::from(*arrived))),
+            IntentBody::StationPoliceBail => matches!(fact.payload(),
+                FactPayload::Declared(paid) if paid.fact.name == "station.police.bail.paid"
+                    && paid.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::StationShotFired { module, x_mm, y_mm } => matches!(fact.payload(),
                 FactPayload::Declared(shot)
                     if shot.fact.name == "station.shot.fired"
@@ -1557,6 +1578,16 @@ impl Kernel {
         if self.crew_hp(intent.character) == Some(0) {
             return Err(IntentRejection::Projectile("character.dead"));
         }
+        if self.character_cuffed(intent.character)
+            && !matches!(
+                &intent.body,
+                IntentBody::StationPresence { .. }
+                    | IntentBody::StationPoliceEscort { .. }
+                    | IntentBody::StationPoliceBail
+            )
+        {
+            return Err(IntentRejection::Projectile("police.handcuffed"));
+        }
         let (logbook, category, claim) = match &intent.body {
             IntentBody::LogbookEntryAdd {
                 logbook,
@@ -1570,6 +1601,18 @@ impl Kernel {
             IntentBody::StationCharacterHit { handle } => {
                 return self.report_station_character_hit(tick, intent, *handle);
             }
+            IntentBody::StationPoliceContact { officer } => {
+                return self.report_police_contact(tick, intent, *officer);
+            }
+            IntentBody::StationPoliceEscort {
+                module,
+                x_mm,
+                y_mm,
+                arrived,
+            } => {
+                return self.report_police_escort(tick, intent, *module, *x_mm, *y_mm, *arrived);
+            }
+            IntentBody::StationPoliceBail => return self.pay_police_bail(tick, intent),
             IntentBody::StationShotFired { module, x_mm, y_mm } => {
                 return self.report_station_shot(tick, intent, *module, *x_mm, *y_mm);
             }
@@ -1971,6 +2014,18 @@ impl Kernel {
         self.log.state().port_incidents.police_at(station)
     }
 
+    pub fn port_presence(&self, character: EntityId) -> Option<crate::port_incident::PortPresence> {
+        self.log.state().port_incidents.presence(character)
+    }
+
+    pub fn character_cuffed(&self, character: EntityId) -> bool {
+        self.log
+            .state()
+            .port_incidents
+            .police_incidents()
+            .any(|police| police.cuffed && police.target == Some(character))
+    }
+
     fn port_police_policy(&self, station: EntityId) -> Option<(u64, u64, u32)> {
         let (_, text) = self.place_layout(station)?;
         let layout: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -2071,40 +2126,41 @@ impl Kernel {
                     )?;
                     continue;
                 }
-                if current.closed || current.fired {
+                if current.closed {
                     break;
                 }
                 if tick < due {
                     break;
                 }
-                let target = current.target.or_else(|| {
-                    self.log
-                        .state()
-                        .port_incidents
-                        .presences_at(incident.station)
-                        .filter(|presence| {
-                            presence.module == incident.module && presence.present && presence.armed
-                        })
-                        .map(|presence| presence.character)
-                        .min()
-                });
-                let visible = target
-                    .and_then(|character| self.log.state().port_incidents.presence(character))
-                    .is_some_and(|presence| {
-                        presence.station == incident.station
-                            && presence.module == incident.module
-                            && presence.present
-                            && presence.armed
-                    });
+                let Some(character) = current.target else {
+                    break;
+                };
+                let presence = self.log.state().port_incidents.presence(character);
+                let visible = presence.is_some_and(|p| p.station == incident.station && p.present)
+                    && self.crew_hp(character) != Some(0);
                 if !visible {
                     self.append_police_event(
-                        due,
+                        tick,
                         "station.police.cleared",
                         &[("station", station_id)],
                     )?;
                     break;
                 }
-                let character = target.expect("visible presence has a target");
+                // The known shooter remains the target after holstering: agents approach to cuff.
+                if current.cuffed || !presence.is_some_and(|p| p.armed) {
+                    break;
+                }
+                let Some(officer) = self
+                    .characters_at(incident.station)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .find(|id| self.crew_hp(*id) != Some(0))
+                else {
+                    break;
+                };
+                if current.fired {
+                    break;
+                }
                 if current.warnings < warning_count {
                     self.append_police_event(
                         due,
@@ -2117,14 +2173,6 @@ impl Kernel {
                     )?;
                     continue;
                 }
-                let Some(officer) = self
-                    .characters_at(incident.station)
-                    .into_iter()
-                    .map(|(id, _)| id)
-                    .find(|id| self.crew_hp(*id) != Some(0))
-                else {
-                    break;
-                };
                 let RoomOf::InRoom { vessel, .. } = self.room_of(character) else {
                     break;
                 };
@@ -2137,6 +2185,7 @@ impl Kernel {
                     due,
                     "station.police.fired",
                     &[
+                        ("officer", i64::try_from(officer.0).unwrap_or(i64::MAX)),
                         ("station", station_id),
                         ("target", i64::try_from(character.0).unwrap_or(i64::MAX)),
                     ],
@@ -2187,20 +2236,18 @@ impl Kernel {
                     }
                 }
             }
-            for key in ["lift", "ring"] {
-                if let Some(pair) = layout[key].as_array().filter(|pair| pair.len() == 2) {
-                    let a = pair[0].as_u64();
-                    let b = pair[1].as_u64();
-                    let peer = if a == Some(u64::from(current)) {
-                        b
-                    } else if b == Some(u64::from(current)) {
-                        a
-                    } else {
-                        None
-                    };
-                    if let Some(peer) = peer.and_then(|id| u32::try_from(id).ok()) {
-                        pending.push(peer);
-                    }
+            if let Some(pair) = layout["lift"].as_array().filter(|pair| pair.len() == 2) {
+                let a = pair[0].as_u64();
+                let b = pair[1].as_u64();
+                let peer = if a == Some(u64::from(current)) {
+                    b
+                } else if b == Some(u64::from(current)) {
+                    a
+                } else {
+                    None
+                };
+                if let Some(peer) = peer.and_then(|id| u32::try_from(id).ok()) {
+                    pending.push(peer);
                 }
             }
         }
@@ -2214,6 +2261,15 @@ impl Kernel {
         let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
             return false;
         };
+        if let Some(pair) = layout["lift"].as_array().filter(|pair| pair.len() == 2) {
+            let a = pair[0].as_u64();
+            let b = pair[1].as_u64();
+            if (a == Some(u64::from(first)) && b == Some(u64::from(second)))
+                || (b == Some(u64::from(first)) && a == Some(u64::from(second)))
+            {
+                return true;
+            }
+        }
         layout["modules"].as_array().is_some_and(|modules| {
             modules.iter().any(|placed| {
                 placed["id"].as_u64() == Some(u64::from(first))
@@ -2224,6 +2280,285 @@ impl Kernel {
                     })
             })
         })
+    }
+
+    /// A physical door joint, excluding lifts and folded noncontiguous ring seams.
+    fn physical_port_neighbors(layout: &serde_json::Value, from: u32) -> Vec<u32> {
+        let Some(modules) = layout["modules"].as_array() else {
+            return Vec::new();
+        };
+        let Some(module) = modules
+            .iter()
+            .find(|m| m["id"].as_u64() == Some(u64::from(from)))
+        else {
+            return Vec::new();
+        };
+        let rect = |m: &serde_json::Value| -> Option<[i64; 4]> {
+            Some([
+                m["rect"][0].as_i64()?,
+                m["rect"][1].as_i64()?,
+                m["rect"][2].as_i64()?,
+                m["rect"][3].as_i64()?,
+            ])
+        };
+        let Some(a) = rect(module) else {
+            return Vec::new();
+        };
+        module["joints"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|j| {
+                let id = u32::try_from(j["peer"].as_u64()?).ok()?;
+                let peer = modules
+                    .iter()
+                    .find(|m| m["id"].as_u64() == Some(u64::from(id)))?;
+                let b = rect(peer)?;
+                let touching = ((a[0] + a[2] == b[0] || b[0] + b[2] == a[0])
+                    && a[1] < b[1] + b[3]
+                    && b[1] < a[1] + a[3])
+                    || ((a[1] + a[3] == b[1] || b[1] + b[3] == a[1])
+                        && a[0] < b[0] + b[2]
+                        && b[0] < a[0] + a[2]);
+                touching.then_some(id)
+            })
+            .collect()
+    }
+
+    fn local_police_post(&self, station: EntityId, from: u32) -> Option<u32> {
+        let (_, text) = self.place_layout(station)?;
+        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let public = self.port_public_hall(station);
+        let mut pending = alloc::collections::VecDeque::from([from]);
+        let mut seen = Vec::new();
+        while let Some(current) = pending.pop_front() {
+            if seen.contains(&current) {
+                continue;
+            }
+            seen.push(current);
+            let module = layout["modules"]
+                .as_array()?
+                .iter()
+                .find(|m| m["id"].as_u64() == Some(u64::from(current)))?;
+            if module["function"] == "commissariat"
+                || module["function"] == "poste de police"
+                || (current == public
+                    && layout["hall_services"]
+                        .as_array()
+                        .is_some_and(|s| s.iter().any(|v| v == "police")))
+            {
+                return Some(current);
+            }
+            pending.extend(Self::physical_port_neighbors(&layout, current));
+        }
+        None
+    }
+
+    /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
+    pub fn police_bail_amount(&self, station: EntityId) -> Option<i64> {
+        let (_, text) = self.place_layout(station)?;
+        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let decimals = u32::try_from(self.credit_unit()?.1).ok()?;
+        layout["police_bail_credits"]
+            .as_i64()?
+            .checked_mul(10_i64.checked_pow(decimals)?)
+            .filter(|amount| *amount > 0)
+    }
+
+    fn report_police_escort(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+        x_mm: i64,
+        y_mm: i64,
+        arrived: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.not_at_station"))?;
+        let police = self
+            .port_police(station)
+            .filter(|p| p.cuffed && !p.closed && !p.detained && p.target == Some(intent.character))
+            .ok_or(IntentRejection::Projectile("police.no_escort"))?;
+        let previous = self
+            .port_presence(intent.character)
+            .filter(|p| p.present && p.station == station)
+            .ok_or(IntentRejection::Projectile("police.no_escort"))?;
+        let (width, height) = self
+            .port_module_size(station, module)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
+        if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
+            return Err(IntentRejection::Projectile("projectile.invalid_position"));
+        }
+        let layout: serde_json::Value = serde_json::from_str(self.place_layout(station).unwrap().1)
+            .map_err(|_| IntentRejection::Projectile("projectile.unknown_room"))?;
+        if previous.module != module
+            && !Self::physical_port_neighbors(&layout, previous.module).contains(&module)
+        {
+            return Err(IntentRejection::Projectile("projectile.invalid_route"));
+        }
+        if arrived && police.escort_post != Some(module) {
+            return Err(IntentRejection::Projectile("police.not_at_post"));
+        }
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "station.police.escort.progressed".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("station".into(), station.0 as i64),
+                        ("target".into(), intent.character.0 as i64),
+                        ("module".into(), i64::from(module)),
+                        ("x_mm".into(), x_mm),
+                        ("y_mm".into(), y_mm),
+                        ("arrived".into(), i64::from(arrived)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn pay_police_bail(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.not_at_station"))?;
+        self.port_police(station)
+            .filter(|p| p.cuffed && p.detained && !p.closed && p.target == Some(intent.character))
+            .ok_or(IntentRejection::Projectile("police.not_at_post"))?;
+        let amount = self
+            .police_bail_amount(station)
+            .ok_or(IntentRejection::Projectile("police.bail_unavailable"))?;
+        if self
+            .credit_available(intent.character)
+            .is_none_or(|available| available < amount)
+        {
+            return Err(IntentRejection::Projectile(
+                "police.bail_insufficient_funds",
+            ));
+        }
+        let bill = crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::credit::BILL_ISSUED.into(),
+                version: 1,
+            },
+            fields: [
+                ("debtor".into(), intent.character.0 as i64),
+                ("creditor".into(), station.0 as i64),
+                ("amount".into(), amount),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.log
+            .state()
+            .credit
+            .check_bill(&bill)
+            .map_err(|_| IntentRejection::Projectile("police.bail_unavailable"))?;
+        let release = FactPayload::Declared(crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: "station.police.bail.paid".into(),
+                version: 1,
+            },
+            fields: [
+                ("station".into(), station.0 as i64),
+                ("target".into(), intent.character.0 as i64),
+                ("amount".into(), amount),
+            ]
+            .into_iter()
+            .collect(),
+        });
+        // Both effects belong to one atomic operation. The release identifies retries;
+        // the existing bill primitive transfers the credits without creating money.
+        let first = self.log.len();
+        let recorded = self
+            .log
+            .append_all(
+                tick,
+                Some(intent.character),
+                None,
+                Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+                vec![release, FactPayload::Declared(bill)],
+            )
+            .map_err(IntentRejection::Log)?;
+        let registry = self.catalog().ledger_registry();
+        for (position, fact) in (first..).zip(recorded) {
+            self.apply_rules(&registry, position, fact)
+                .map_err(IntentRejection::Log)?;
+        }
+        Ok(self
+            .log
+            .indexed((tick, self.fact_log().facts()[first].sequence())))
+    }
+
+    fn report_police_contact(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        officer: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(IntentRejection::Projectile("projectile.not_at_station"))?;
+        let incident = self
+            .port_police(station)
+            .filter(|incident| {
+                !incident.closed && !incident.cuffed && incident.target == Some(intent.character)
+            })
+            .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
+        let presence = self
+            .port_presence(intent.character)
+            .filter(|p| p.station == station && p.present && !p.armed)
+            .ok_or(IntentRejection::Projectile("police.target_armed"))?;
+        let agent = self
+            .station_character_target(station, officer)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
+        if self.crew_hp(agent) == Some(0) {
+            return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        if self.port_module_size(station, presence.module).is_none() || incident.closed {
+            return Err(IntentRejection::Projectile("projectile.unknown_room"));
+        }
+        let post = self
+            .local_police_post(station, presence.module)
+            .ok_or(IntentRejection::Projectile("police.no_local_post"))?;
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "station.police.cuffed".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("station".into(), station.0 as i64),
+                        ("target".into(), intent.character.0 as i64),
+                        ("officer".into(), agent.0 as i64),
+                        ("post".into(), i64::from(post)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)
     }
 
     fn report_station_presence(
@@ -2247,6 +2582,18 @@ impl Kernel {
             .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
         if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
             return Err(IntentRejection::Projectile("projectile.invalid_position"));
+        }
+        if self.character_cuffed(intent.character)
+            && self.port_presence(intent.character).is_none_or(|p| {
+                p.station != station
+                    || p.module != module
+                    || p.x_mm != x_mm
+                    || p.y_mm != y_mm
+                    || armed
+                    || !present
+            })
+        {
+            return Err(IntentRejection::Projectile("police.handcuffed"));
         }
         if let Some(previous) = self.log.state().port_incidents.presence(intent.character)
             && previous.station == station
@@ -5317,7 +5664,7 @@ impl Kernel {
             .into_iter()
             .map(|rule| FactPayload::RuleDefined(Box::new(rule)));
         self.log
-            .append_all(tick, None, None, types.chain(rules).collect())
+            .append_all(tick, None, None, None, types.chain(rules).collect())
             .map_err(SubmitError::Log)?;
         Ok(notices)
     }
@@ -6644,6 +6991,7 @@ impl Kernel {
                         let first = self.log.len();
                         let recorded = self.log.append_all(
                             trigger.tick(),
+                            None,
                             Some(id.to_string()),
                             Some(producer),
                             accepted,

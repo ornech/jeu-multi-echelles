@@ -52,6 +52,97 @@ fn public_hall_room(station: EntityId) -> String {
     format!("port_{}_room", world().kernel.port_public_hall(station))
 }
 
+#[test]
+fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_lift_crossing() {
+    let loaded = starting::load(&root()).unwrap();
+    let character = controlled(&loaded.kernel);
+    let vessel = loaded.kernel.vessel_view(character).unwrap().vessel;
+    let station = loaded.kernel.moored_at(vessel).unwrap();
+    let layout: serde_json::Value =
+        serde_json::from_str(loaded.kernel.place_layout(station).unwrap().1).unwrap();
+    let lift = layout["lift"][0].as_u64().unwrap();
+    let reception = loaded.kernel.port_public_hall(station);
+    let clock = Arc::new(ManualClock::default());
+    let step = loaded.time.region_tick_ms.div_ceil(loaded.time.k);
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        0,
+        Some(loaded.layouts),
+    );
+    let mut observer = server.subscribe_ticks();
+    observer.mark_unchanged();
+    let mut client = open(&server, 1);
+    clock.advance(step);
+    for (number, module) in [(1, lift), (2, u64::from(reception))] {
+        let reply = send(
+            &mut client,
+            &Signed::IntentSubmit(SubmitBody {
+                request: number,
+                intent_id: format!("lift-presence-{number}"),
+                intent: ProtocolIntentBody {
+                    kind: "station.presence.report".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"module": module,"x_mm": 1000,"y_mm":1000,"armed":true,"present":true}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+    }
+    observer.mark_unchanged();
+    let reply = send(
+        &mut client,
+        &Signed::IntentSubmit(SubmitBody {
+            request: 3,
+            intent_id: "immediate-shot".into(),
+            intent: ProtocolIntentBody {
+                kind: "station.shot.fire".into(),
+                type_version: 1,
+                payload: serde_json::json!({"module":reception,"x_mm":1000,"y_mm":1000}),
+            },
+        }),
+    );
+    assert!(matches!(
+        reply.send,
+        Some(ServerMessage::IntentResult {
+            outcome: Outcome::Accepted,
+            ..
+        })
+    ));
+    assert!(
+        observer.has_changed().unwrap(),
+        "accepted shot immediately wakes port observers"
+    );
+    let ServerMessage::Aboard {
+        port_police: Some(police),
+        station_npcs,
+        ..
+    } = client.conn.aboard(0).unwrap()
+    else {
+        panic!("police projection expected")
+    };
+    assert_eq!(police.warnings, 1);
+    assert_eq!(police.observed, None);
+    assert!(
+        station_npcs
+            .iter()
+            .all(|officer| officer.room == format!("port_{reception}_room"))
+    );
+}
+
 /// SM-T01: the FactLog holds the definitions of the catalogue then one checkpoint, and the account of the game
 /// file controls a character.
 #[test]
@@ -241,10 +332,30 @@ fn hall_police_reports_after_arrival_and_fires_after_three_unheeded_warnings() {
     kernel.advance_port_police(7, 24, 60_000).unwrap();
     assert!(kernel.port_police(station).unwrap().fired);
     assert_eq!(kernel.crew_hp(character), Some(2));
+    kernel
+        .submit_intent(
+            8,
+            &intent(
+                "stow-after-police-shot",
+                IntentBody::StationPresence {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                    armed: false,
+                    present: true,
+                },
+            ),
+        )
+        .unwrap();
+    kernel.advance_port_police(9, 24, 60_000).unwrap();
+    assert!(
+        !kernel.port_police(station).unwrap().closed,
+        "holstering after a shot leaves the shooter under arrest"
+    );
 }
 
 #[test]
-fn stowing_the_weapon_cancels_the_police_shot() {
+fn stowing_the_weapon_stops_fire_but_keeps_the_shooter_targeted() {
     let loaded = starting::load(&root()).unwrap();
     let mut kernel = loaded.kernel;
     let character = controlled(&kernel);
@@ -301,9 +412,187 @@ fn stowing_the_weapon_cancels_the_police_shot() {
         )
         .unwrap();
     kernel.advance_port_police(7, 24, 60_000).unwrap();
-    assert!(kernel.port_police(station).unwrap().closed);
+    assert!(!kernel.port_police(station).unwrap().closed);
+    assert_eq!(kernel.port_police(station).unwrap().target, Some(character));
     assert!(!kernel.port_police(station).unwrap().fired);
     assert_eq!(kernel.crew_hp(character), Some(3));
+}
+
+#[test]
+fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reconnect() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let shooter = controlled(&kernel);
+    let vessel = kernel.vessel_view(shooter).unwrap().vessel;
+    let station = kernel.moored_at(vessel).unwrap();
+    let bystander = kernel
+        .vessel_view(shooter)
+        .unwrap()
+        .crew
+        .iter()
+        .map(|member| member.id)
+        .find(|id| *id != shooter)
+        .unwrap();
+    let intent = |who, name: &str, body| Intent {
+        intent_id: name.into(),
+        character: who,
+        session_character: who,
+        body,
+    };
+    let presence = |armed| IntentBody::StationPresence {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed,
+        present: true,
+    };
+    kernel
+        .submit_intent(1, &intent(bystander, "armed-bystander", presence(true)))
+        .unwrap();
+    kernel
+        .submit_intent(1, &intent(shooter, "armed-shooter", presence(true)))
+        .unwrap();
+    kernel
+        .submit_intent(
+            1,
+            &intent(
+                shooter,
+                "known-shot",
+                IntentBody::StationShotFired {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                },
+            ),
+        )
+        .unwrap();
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    assert_eq!(kernel.port_police(station).unwrap().target, Some(shooter));
+    let contact = intent(
+        shooter,
+        &format!("{}:cuff-contact", shooter.0),
+        IntentBody::StationPoliceContact { officer: 1 },
+    );
+    assert!(
+        kernel.submit_intent(2, &contact).is_err(),
+        "armed shooter cannot be cuffed"
+    );
+    kernel
+        .submit_intent(2, &intent(shooter, "holster", presence(false)))
+        .unwrap();
+    kernel.advance_port_police(7, 24, 60_000).unwrap();
+    assert!(!kernel.port_police(station).unwrap().closed);
+    assert_eq!(kernel.port_police(station).unwrap().target, Some(shooter));
+    assert!(!kernel.port_police(station).unwrap().fired);
+    assert!(
+        kernel
+            .submit_intent(
+                8,
+                &intent(
+                    bystander,
+                    "bystander-contact",
+                    IntentBody::StationPoliceContact { officer: 1 }
+                )
+            )
+            .is_err()
+    );
+    assert!(
+        kernel
+            .submit_intent(
+                8,
+                &intent(
+                    shooter,
+                    "unknown-officer",
+                    IntentBody::StationPoliceContact { officer: 999 }
+                )
+            )
+            .is_err()
+    );
+    kernel.submit_intent(8, &contact).unwrap();
+    assert!(matches!(
+        kernel.intent_status(&contact),
+        kernel::IntentStatus::Same(_)
+    ));
+    assert!(kernel.character_cuffed(shooter));
+    assert!(kernel.port_police(station).unwrap().cuffed);
+    assert_eq!(
+        kernel
+            .submit_intent(9, &intent(shooter, "redraw", presence(true)))
+            .unwrap_err()
+            .reason(),
+        "police.handcuffed"
+    );
+    assert_eq!(
+        kernel
+            .submit_intent(
+                9,
+                &intent(
+                    shooter,
+                    "cuffed-shot",
+                    IntentBody::StationShotFired {
+                        module: 0,
+                        x_mm: 1000,
+                        y_mm: 1000,
+                    }
+                )
+            )
+            .unwrap_err()
+            .reason(),
+        "police.handcuffed"
+    );
+    let log = kernel.fact_log().clone();
+    kernel = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
+    assert!(
+        kernel.character_cuffed(shooter),
+        "replay preserves restraint"
+    );
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(kernel),
+        loaded.time,
+        None,
+        9,
+        Some(loaded.layouts),
+    );
+    for _ in 0..2 {
+        let mut client = open(&server, 1);
+        let ServerMessage::Aboard {
+            me: Some(me),
+            port_police: Some(police),
+            ..
+        } = client.conn.aboard(9).unwrap()
+        else {
+            panic!("aboard");
+        };
+        assert!(me.cuffed && police.cuffed && police.addressed_to_me && !police.closed);
+        assert!(police.escort_post.is_some());
+        assert!(police.bail_amount.is_some_and(|price| price > 0));
+        assert!(!police.detained);
+        let answer = send(
+            &mut client,
+            &Signed::IntentSubmit(SubmitBody {
+                request: 1,
+                intent_id: "cuff-contact".into(),
+                intent: ProtocolIntentBody {
+                    kind: "station.police.contact.report".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"handle": 1}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                answer.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "contact retry is idempotent over the network: {answer:?}"
+        );
+    }
 }
 
 #[test]
@@ -733,5 +1022,315 @@ fn sm_t05_the_server_refuses_the_database() {
     assert!(
         !work.join("cert.der").exists(),
         "nothing written before the refusal"
+    );
+}
+
+/// Test setup uses the ring hall to exercise a real door to its police post.
+fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId) {
+    let mut loaded = starting::load(&root()).unwrap();
+    let character = controlled(&loaded.kernel);
+    let station = loaded
+        .kernel
+        .moored_at(loaded.kernel.vessel_view(character).unwrap().vessel)
+        .unwrap();
+    for (name, body) in [
+        (
+            "present",
+            IntentBody::StationPresence {
+                module: 0,
+                x_mm: 1000,
+                y_mm: 1000,
+                armed: true,
+                present: true,
+            },
+        ),
+        (
+            "shot",
+            IntentBody::StationShotFired {
+                module: 0,
+                x_mm: 1000,
+                y_mm: 1000,
+            },
+        ),
+        (
+            "holster",
+            IntentBody::StationPresence {
+                module: 0,
+                x_mm: 1000,
+                y_mm: 1000,
+                armed: false,
+                present: true,
+            },
+        ),
+        ("contact", IntentBody::StationPoliceContact { officer: 1 }),
+    ] {
+        loaded
+            .kernel
+            .submit_intent(
+                1,
+                &Intent {
+                    intent_id: name.into(),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .unwrap();
+    }
+    (loaded, character, station)
+}
+
+#[test]
+fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
+    let (mut loaded, character, station) = cuffed_port_world();
+    let intent = |name: &str, body| Intent {
+        intent_id: format!("{}:{name}", character.0),
+        character,
+        session_character: character,
+        body,
+    };
+    let post = loaded
+        .kernel
+        .port_police(station)
+        .unwrap()
+        .escort_post
+        .unwrap();
+    assert_ne!(post, 0, "ring hall has a separate local police room");
+    let price = loaded.kernel.police_bail_amount(station).unwrap();
+    assert_eq!(
+        price,
+        30_000 * 10_i64.pow(loaded.kernel.credit_unit().unwrap().1 as u32)
+    );
+    let before = loaded.kernel.credit_balance(character).unwrap();
+    let port_before = loaded.kernel.credit_balance(station).unwrap();
+    let pay = intent("bail", IntentBody::StationPoliceBail);
+    assert_eq!(
+        loaded.kernel.submit_intent(2, &pay).unwrap_err().reason(),
+        "police.not_at_post"
+    );
+    // Ring-to-hub lift is not a physical escort door.
+    let public = loaded.kernel.port_public_hall(station);
+    let invalid = intent(
+        "invalid-escort",
+        IntentBody::StationPoliceEscort {
+            module: public,
+            x_mm: 1000,
+            y_mm: 1000,
+            arrived: false,
+        },
+    );
+    assert!(loaded.kernel.submit_intent(2, &invalid).is_err());
+    let early = intent(
+        "early-arrival",
+        IntentBody::StationPoliceEscort {
+            module: 0,
+            x_mm: 1000,
+            y_mm: 1000,
+            arrived: true,
+        },
+    );
+    assert_eq!(
+        loaded.kernel.submit_intent(2, &early).unwrap_err().reason(),
+        "police.not_at_post"
+    );
+    let progress = intent(
+        "progress",
+        IntentBody::StationPoliceEscort {
+            module: post,
+            x_mm: 1000,
+            y_mm: 1000,
+            arrived: false,
+        },
+    );
+    loaded.kernel.submit_intent(2, &progress).unwrap();
+    assert!(matches!(
+        loaded.kernel.intent_status(&progress),
+        kernel::IntentStatus::Same(_)
+    ));
+    let log = loaded.kernel.fact_log().clone();
+    loaded.kernel = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
+    assert_eq!(loaded.kernel.port_presence(character).unwrap().module, post);
+    assert!(loaded.kernel.character_cuffed(character));
+    assert!(!loaded.kernel.port_police(station).unwrap().detained);
+    assert!(loaded.kernel.submit_intent(3, &pay).is_err());
+    let arrival = intent(
+        "arrival",
+        IntentBody::StationPoliceEscort {
+            module: post,
+            x_mm: 1500,
+            y_mm: 1500,
+            arrived: true,
+        },
+    );
+    loaded.kernel.submit_intent(3, &arrival).unwrap();
+    let log = loaded.kernel.fact_log().clone();
+    loaded.kernel = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
+    assert!(loaded.kernel.port_police(station).unwrap().detained);
+    loaded.kernel.submit_intent(4, &pay).unwrap();
+    assert!(matches!(
+        loaded.kernel.intent_status(&pay),
+        kernel::IntentStatus::Same(_)
+    ));
+    assert_eq!(
+        loaded.kernel.credit_balance(character),
+        Some(before - price)
+    );
+    assert_eq!(
+        loaded.kernel.credit_balance(station),
+        Some(port_before + price)
+    );
+    assert!(!loaded.kernel.character_cuffed(character));
+    assert!(loaded.kernel.port_police(station).unwrap().closed);
+    assert!(
+        loaded
+            .kernel
+            .submit_intent(4, &intent("second-bail", IntentBody::StationPoliceBail))
+            .is_err()
+    );
+    assert_eq!(
+        loaded.kernel.credit_balance(character),
+        Some(before - price)
+    );
+    loaded
+        .kernel
+        .submit_intent(
+            4,
+            &intent(
+                "released-controls",
+                IntentBody::StationPresence {
+                    module: post,
+                    x_mm: 2000,
+                    y_mm: 2000,
+                    armed: true,
+                    present: true,
+                },
+            ),
+        )
+        .unwrap();
+    let log = loaded.kernel.fact_log().clone();
+    loaded.kernel = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
+    assert!(!loaded.kernel.character_cuffed(character));
+    assert_eq!(
+        loaded.kernel.credit_balance(character),
+        Some(before - price)
+    );
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        4,
+        Some(loaded.layouts),
+    );
+    for _ in 0..2 {
+        let mut client = open(&server, 1);
+        let reply = send(
+            &mut client,
+            &Signed::IntentSubmit(SubmitBody {
+                request: 1,
+                intent_id: "bail".into(),
+                intent: ProtocolIntentBody {
+                    kind: "station.police.bail.pay".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "payment retry after reconnect: {reply:?}"
+        );
+        let ServerMessage::Aboard {
+            me: Some(me),
+            port_police: Some(police),
+            ..
+        } = client.conn.aboard(4).unwrap()
+        else {
+            panic!("aboard")
+        };
+        assert!(!me.cuffed && police.closed && !police.cuffed);
+    }
+}
+
+#[test]
+fn police_bail_without_available_funds_does_not_debit_or_release() {
+    let (mut loaded, character, station) = cuffed_port_world();
+    let post = loaded
+        .kernel
+        .port_police(station)
+        .unwrap()
+        .escort_post
+        .unwrap();
+    loaded
+        .kernel
+        .submit_intent(
+            2,
+            &Intent {
+                intent_id: "arrive".into(),
+                character,
+                session_character: character,
+                body: IntentBody::StationPoliceEscort {
+                    module: post,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                    arrived: true,
+                },
+            },
+        )
+        .unwrap();
+    let price = loaded.kernel.police_bail_amount(station).unwrap();
+    let balance = loaded.kernel.credit_balance(character).unwrap();
+    loaded
+        .kernel
+        .inject_source_fact(
+            2,
+            kernel::Emitter::WorldEngine,
+            kernel::TypeRef {
+                name: "credit.bill.issued".into(),
+                version: 1,
+            },
+            [
+                ("debtor".into(), character.0 as i64),
+                ("creditor".into(), station.0 as i64),
+                ("amount".into(), balance - price + 1),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .unwrap();
+    let before = loaded.kernel.credit_balance(character);
+    let port_before = loaded.kernel.credit_balance(station);
+    let head = loaded.kernel.fact_log().head();
+    assert_eq!(
+        loaded
+            .kernel
+            .submit_intent(
+                2,
+                &Intent {
+                    intent_id: "poor-bail".into(),
+                    character,
+                    session_character: character,
+                    body: IntentBody::StationPoliceBail,
+                }
+            )
+            .unwrap_err()
+            .reason(),
+        "police.bail_insufficient_funds"
+    );
+    assert!(loaded.kernel.character_cuffed(character));
+    assert_eq!(loaded.kernel.credit_balance(character), before);
+    assert_eq!(loaded.kernel.credit_balance(station), port_before);
+    assert_eq!(
+        loaded.kernel.fact_log().head(),
+        head,
+        "refusal has no monetary or release fact"
     );
 }

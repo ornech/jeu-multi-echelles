@@ -138,6 +138,28 @@ enum Command {
         y_mm: i64,
     },
     /// Reports the player's checked port room, local position and visible weapon state.
+    PoliceEscort {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        x_mm: i64,
+        #[arg(long)]
+        y_mm: i64,
+        #[arg(long, default_value_t = false)]
+        arrived: bool,
+    },
+    PoliceBail {
+        #[command(flatten)]
+        link: Link,
+    },
+    PoliceContact {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        handle: u64,
+    },
     StationPresence {
         #[command(flatten)]
         link: Link,
@@ -642,6 +664,42 @@ async fn station_presence_agent(
         Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
     }
 }
+async fn police_custody_agent(
+    key: &KeyChoice,
+    link: &Link,
+    progress: Option<(u32, i64, i64, bool)>,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let response = match progress {
+        Some((module, x, y, arrived)) => session.police_escort(module, x, y, arrived).await,
+        None => session.police_bail().await,
+    };
+    match response {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+async fn police_contact_agent(key: &KeyChoice, link: &Link, handle: u64) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.police_contact(handle).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
 
 async fn uniform_agent(
     key: &KeyChoice,
@@ -1058,6 +1116,15 @@ async fn main() -> ExitCode {
             x_mm,
             y_mm,
         } => station_event_agent(&key, &link, None, module, x_mm, y_mm).await,
+        Command::PoliceEscort {
+            link,
+            module,
+            x_mm,
+            y_mm,
+            arrived,
+        } => police_custody_agent(&key, &link, Some((module, x_mm, y_mm, arrived))).await,
+        Command::PoliceBail { link } => police_custody_agent(&key, &link, None).await,
+        Command::PoliceContact { link, handle } => police_contact_agent(&key, &link, handle).await,
         Command::StationPresence {
             link,
             module,

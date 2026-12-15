@@ -19,7 +19,7 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 	var hall_node := hall_scene.instantiate()
 	var reception_props: Array = hall_node.geometry().get("pieces", [])[0].get("props", [])
 	hall_node.free()
-	var result := {"pieces": [], "doors": [], "portals": [], "dock_markings": [],
+	var result := {"map_transform": Transform2D.IDENTITY, "pieces": [], "doors": [], "portals": [], "dock_markings": [],
 		"on_ground": bool(layout.get("on_ground", false))}
 	var rooms := {}
 	var berth_ids: Array[int] = []
@@ -121,6 +121,19 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 					"target_piece": b})
 				result.portals.append({"piece": b, "at": there, "target": here,
 					"target_piece": a})
+	# The generator declares the ring/hub lift separately from ordinary wall joints.
+	var lift: Array = layout.get("lift", [])
+	if lift.size() == 2 and rooms.has(int(lift[0])) and rooms.has(int(lift[1])):
+		var a := str(rooms[int(lift[0])][0])
+		var b := str(rooms[int(lift[1])][0])
+		if not result.portals.any(func(portal: Dictionary) -> bool:
+			return portal.piece == a and portal.target_piece == b):
+			var points := {}
+			for piece: Dictionary in result.pieces:
+				if str(piece.piece) in [a, b]:
+					points[str(piece.piece)] = Rect2(piece.rect[0], piece.rect[1], piece.rect[2], piece.rect[3]).get_center()
+			result.portals.append({"piece": a, "at": points[a], "target": points[b], "target_piece": b})
+			result.portals.append({"piece": b, "at": points[b], "target": points[a], "target_piece": a})
 	berth_ids.sort_custom(func(a: int, b: int) -> bool:
 		return int(layout.get("modules", [])[a].get("dock_number", a + 1)) \
 			< int(layout.get("modules", [])[b].get("dock_number", b + 1)))
@@ -265,6 +278,9 @@ static func attach(port: Dictionary, vessel: Dictionary, gangway_length_m := 6.0
 				var rect: Array = item.rect
 				item["rect"] = [float(rect[0]) + shift.x, float(rect[1]) + shift.y,
 						rect[2], rect[3]]
+			var map_transform: Transform2D = joined.get("map_transform", Transform2D.IDENTITY)
+			map_transform.origin += shift
+			joined["map_transform"] = map_transform
 			for portal: Dictionary in joined.portals:
 				portal["at"] = Vector2(portal.at) + shift
 				portal["target"] = Vector2(portal.target) + shift
@@ -358,6 +374,8 @@ static func _array_rect(point: Vector2, size: Vector2) -> Array:
 static func _rotate_plan(plan: Dictionary, turns: int) -> void:
 	if turns == 0:
 		return
+	plan["map_transform"] = Transform2D(float(turns) * PI * 0.5, Vector2.ZERO) \
+		* plan.get("map_transform", Transform2D.IDENTITY)
 	for piece: Dictionary in plan.pieces:
 		var old: Array = piece.rect
 		var rotated := _turned_rect(old, Vector2.ZERO, turns)

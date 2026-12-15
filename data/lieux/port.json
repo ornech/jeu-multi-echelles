@@ -24,6 +24,7 @@
   "police_arrivee_reelle_ms": 5000,
   "police_intervalle_sommation_reelle_ms": 5000,
   "police_sommations": 3,
+  "police_caution_credits": 30000,
   "guichet": "guichet",
   "par_genre": {
     "capitale": ["commissariat", "tribunal"],

@@ -25,6 +25,9 @@ signal intercom_order_requested(member: int, kind: String, room: String)
 signal projectile_hit_requested(member: int, name: String)
 signal clerk_hit_requested(counter: int)
 signal station_npc_hit_requested(handle: int)
+signal police_contact_reached(handle: int)
+signal police_escort_progressed(module: int, x_mm: int, y_mm: int, arrived: bool)
+signal police_bail_requested()
 signal station_shot_fired(module: int, x_mm: int, y_mm: int)
 signal station_presence_changed(module: int, x_mm: int, y_mm: int, armed: bool, present: bool)
 signal station_passer_hit_requested(slot: int, x_mm: int, y_mm: int)
@@ -32,6 +35,8 @@ signal station_uniform_take_requested(handle: int)
 signal uniform_take_requested(member: int)
 signal outfit_wear_requested(uniform: int)
 
+const PoliceEscort := preload("res://deck/police_escort.gd")
+const Amounts := preload("res://scripts/amounts.gd")
 const TraceLog := preload("res://scripts/trace_log.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const PortPlan := preload("res://deck/port_plan.gd")
@@ -54,9 +59,12 @@ const Places := preload("res://deck/places.gd")
 const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
+const ProjectileVisual := preload("res://deck/projectile_visual.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
 const TrainingTarget := preload("res://deck/training_target.gd")
 const Wardrobe := preload("res://deck/wardrobe.gd")
+const PoliceProjectiles := preload("res://deck/police_projectiles.gd")
+const PoliceDeployment := preload("res://deck/police_deployment.gd")
 const PortPassers := preload("res://deck/port_passers.gd")
 const PortSignsScene := preload("res://deck/port_signs.tscn")
 
@@ -141,8 +149,16 @@ var carrying_container := -1
 var facing_m := Vector2.DOWN
 ## Local presentation state; the server does not yet know about the pistol.
 var pistol_drawn := false
+var cuffed := false
+var _cuff_pending := false
+var _cuff_retry_left := 0.0
 var dead := false
 var _police_status := {}
+var _police_projectiles: PoliceProjectiles
+var _police_seen := {}
+var _police_follow_left := 0.0
+var _presence_left := 0.0
+var _player_projectile := ProjectileVisual.new()
 var pistol_loaded := PISTOL_MAGAZINE
 var pistol_reserve := PISTOL_RESERVE
 var pistol_reload_left := 0.0
@@ -218,8 +234,12 @@ var _vessel_plan: DeckPlan
 var _composite_grid: WalkGrid
 var _vessel_grid: WalkGrid
 var _station_drawing: DeckDrawing
+var _station_map_transform := Transform2D.IDENTITY
 var _station_plan: DeckPlan
 var _portals: Array = []
+var _escort: PoliceEscort
+var _bail_pending := false
+var _police_deployment: PoliceDeployment
 var _port_dock_markings: Array = []
 var _docked_ships_layer: Node2D
 var _docked_ship_nodes: Dictionary = {}
@@ -401,9 +421,21 @@ func receive(message: Dictionary) -> void:
 				_expire_corpse("delivery_clerk")
 	var me: Dictionary = message.get("me", {})
 	dead = int(me.get("hp", 1)) == 0
+	var was_cuffed := cuffed
+	cuffed = bool(me.get("cuffed", false))
+	if was_cuffed and not cuffed:
+		notice = ""
+	if cuffed:
+		sitting = false
+		if avatar != null:
+			avatar.seated = false
+		pistol_drawn = false
+		pistol_reload_left = 0
+		_cuff_pending = false
 	_police_status = message.get("port_police", {})
 	if avatar != null:
 		avatar.dead = dead
+		avatar.cuffed = cuffed
 	var affiliation := str(me.get("affiliation", ""))
 	if not affiliation.is_empty() and wardrobe.true_affiliation == "equipage":
 		wardrobe.start(affiliation, str(me.get("affiliation_type", "")))
@@ -474,6 +506,7 @@ func receive(message: Dictionary) -> void:
 		if int(member.get("hp", 1)) > 0:
 			_crew_entries[crew_key] = member
 	_show_aboard_people(message)
+	_show_police_events(int(message.get("tick", 0)))
 	_show_speech(message.get("speech", []), message.get("crew", []))
 	_show_state()
 
@@ -486,6 +519,7 @@ func _show_aboard_people(message: Dictionary) -> void:
 		person["activity"] = "station_guard"
 		visible_people.append(person)
 		_station_npc_handles[_crew_key(person, visible_people)] = int(npc.get("handle", 0))
+	_sync_police_escort()
 	_show_crew(visible_people)
 	if _port_passers != null:
 		_port_passers.sync(message.get("passers", []), message.get("port_shot", {}),
@@ -1214,6 +1248,8 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	_presence_left = maxf(0, _presence_left - delta)
+	_follow_police_target(delta)
 	if _port_passers != null:
 		_port_passers.advance(delta)
 	_age_corpses(delta * _sky.time_rate)
@@ -1264,10 +1300,11 @@ func _process(delta: float) -> void:
 		_star_offset += Vector2(18.0, 7.0) * delta
 		_star_layer.position = _star_offset
 	var heading := Vector2.ZERO
-	if not frozen and not dead and has_focus_in_tree():
+	if not frozen and not dead and not cuffed and has_focus_in_tree():
 		heading = _input_heading()
 	advance(delta, heading)
 	_sync_port_presence()
+	_check_police_contact(delta)
 	_advance_shot(delta)
 	_age_bubbles(delta)
 
@@ -1332,6 +1369,8 @@ func has_focus_in_tree() -> bool:
 ## One frame: the character walks along `heading`, doors open at its approach, and crossing into
 ## another room asks the server to move there.
 func advance(delta: float, heading: Vector2) -> void:
+	if cuffed:
+		heading = Vector2.ZERO
 	if plan == null:
 		return
 	_cross_cargo_hatch(heading)
@@ -1382,12 +1421,23 @@ func advance(delta: float, heading: Vector2) -> void:
 		position_m = next
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
+	if cuffed and _escort != null:
+		_escort.advance(delta, openness, crowd, bool(_police_status.get("detained", false)))
+		position_m = _escort.walker.position_m
+		heading = _escort.walker.heading
+		if heading != Vector2.ZERO:
+			facing_m = heading
 	for name: String in strolls:
+		if _station_npc_handles.has(name) and not _police_status.is_empty() \
+				and not bool(_police_status.get("closed", false)):
+			continue
 		var stroller = crowd.walkers.get(name)
 		if stroller != null:
 			strolls[name].advance(delta, stroller, _standing_near(name))
 	_start_talks()
 	crowd.advance(delta, openness, position_m, true)
+	if _police_deployment != null:
+		_police_deployment.advance()
 	_move_crew(delta)
 	# A door opens for anyone near it, the character or a crew member (3.6).
 	for door in doors:
@@ -1428,7 +1478,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The interface owner routes gameplay before GUI buttons consume keyboard events.
 func handle_game_input(event: InputEvent) -> void:
-	if dead:
+	if cuffed and not dead and not frozen and state == "aboard" \
+			and bool(_police_status.get("detained", false)) and not _bail_pending \
+			and event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E:
+		_bail_pending = true
+		police_bail_requested.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if dead or cuffed:
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_V and state == "aboard" and plan != null \
@@ -1590,7 +1648,7 @@ func handle_game_input(event: InputEvent) -> void:
 ## Starts a projectile at the visible muzzle. Its path is tested as it travels, so a moving
 ## character is hit only if it is still in the projectile's way.
 func _sync_port_presence(force := false) -> void:
-	if _port_passers == null or not docked:
+	if _port_passers == null or not docked or cuffed:
 		return
 	var parts := shown_room.split("_")
 	if parts.size() != 3 or parts[0] != "port":
@@ -1605,14 +1663,17 @@ func _sync_port_presence(force := false) -> void:
 	var module := int(parts[1])
 	if force or _last_port_presence.is_empty() \
 			or int(_last_port_presence.get("module", -1)) != module \
-			or bool(_last_port_presence.get("armed", false)) != pistol_drawn:
+			or bool(_last_port_presence.get("armed", false)) != pistol_drawn \
+			or (_presence_left <= 0 and bool(_police_status.get("addressed_to_me", false)) \
+				and Vector2(local).distance_to(Vector2(int(_last_port_presence.get("x_mm", 0)), int(_last_port_presence.get("y_mm", 0)))) >= 250):
 		station_presence_changed.emit(module, local.x, local.y, pistol_drawn, true)
+		_presence_left = 0.5
 		_last_port_presence = {"module": module, "x_mm": local.x, "y_mm": local.y,
 			"armed": pistol_drawn, "present": true}
 
 
 func _fire_at(aim: Vector2) -> void:
-	if dead or not pistol_drawn or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
+	if dead or cuffed or not pistol_drawn or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
 			or pistol_reload_left > 0.0 or pistol_loaded <= 0 \
 			or _world == null or camera == null:
 		return
@@ -1749,7 +1810,7 @@ func _hit_reaction_color() -> void:
 
 
 func _hands_free_for_pistol() -> bool:
-	return not sitting and carrying_container < 0 and holding.is_empty()
+	return not cuffed and not sitting and carrying_container < 0 and holding.is_empty()
 
 
 func _reload_pistol() -> void:
@@ -1760,6 +1821,8 @@ func _reload_pistol() -> void:
 
 
 func _toggle_pistol() -> void:
+	if cuffed:
+		return
 	if not pistol_drawn and not _hands_free_for_pistol():
 		return
 	pistol_drawn = not pistol_drawn
@@ -1840,12 +1903,14 @@ func _declare_npc_dead(shown: Avatar) -> void:
 	_corpse_looks[name] = {"suit": shown.suit, "accent": shown.accent,
 			"badge": shown.badge, "emblem": shown.emblem,
 			"faction": shown.uniform_faction, "greyscale": shown.greyscale,
-			"rotation": shown.rotation}
+			"rotation": shown.rotation, "helmet_color": shown.helmet_color}
 	_corpse_age[name] = 0.0
 	shown.visible = false
 	_spawn_corpse(name)
 	if crowd != null:
 		crowd.forget(name)
+	if _police_deployment != null:
+		_police_deployment.forget(name)
 	if _crew_tags.has(name):
 		_crew_tags[name].visible = false
 	if _shot_layer != null:
@@ -1864,6 +1929,7 @@ func _spawn_corpse(name: String) -> void:
 	body.badge = look.get("badge", Color("e2a04b"))
 	body.emblem = str(look.get("emblem", "bar"))
 	body.greyscale = bool(look.get("greyscale", false))
+	body.helmet_color = look.get("helmet_color", body.helmet_color)
 	body.dead = true
 	body.rotation = float(look.get("rotation", 0.0)) + 0.45
 	body.position = _corpse_positions[name] * PX
@@ -1949,86 +2015,16 @@ func _paint_shot(canvas: CanvasItem) -> void:
 	for name: String in _corpse_positions:
 		if _corpse_uniforms.has(name) and not str(_corpse_uniforms[name]).is_empty():
 			_draw_interaction_ring(canvas, _corpse_positions[name] * PX)
-	var end := _shot_to * PX
-	if _shot_mark_left > 0.0 and _shot_impact_kind == 1:
-		var heat := _shot_mark_left / IMPACT_MARK
-		var mark_alpha := minf(1.0, _shot_mark_left / 0.2)
-		canvas.draw_circle(end, 17.0, Color(0.85, 0.12, 0.01, 0.12 * heat))
-		canvas.draw_colored_polygon(_molten_outline(end, 11.0),
-				Color(0.10, 0.06, 0.05, 0.85 * mark_alpha))
-		canvas.draw_colored_polygon(_molten_outline(end, 7.0),
-				Color(0.78, 0.16 + 0.24 * heat, 0.02, 0.8 * heat * mark_alpha))
-		canvas.draw_circle(end + Vector2(-2.0, -1.0), 2.5 * heat + 0.5,
-				Color(1.0, 0.69, 0.19, heat * mark_alpha))
-		# A few thin wisps rise from the cooling metal after the first flash.
-		var smoke_age := clampf((1.0 - heat - 0.08) / 0.82, 0.0, 1.0)
-		var smoke_alpha := sin(PI * smoke_age)
-		for i in 3:
-			var side := sin(float(i * 5 + _shot_visual_seed * 3)) * (2.0 + 2.0 * smoke_age)
-			var puff := end + Vector2(side, -4.0 - (8.0 + i * 5.0) * smoke_age)
-			var radius := 3.0 + float(i) + 3.0 * smoke_age
-			canvas.draw_circle(puff, radius + 3.0,
-					Color(0.49, 0.48, 0.46, 0.045 * smoke_alpha))
-			canvas.draw_circle(puff, radius,
-					Color(0.56, 0.55, 0.53, 0.09 * smoke_alpha))
-	if _shot_flash_left > 0.0:
-		var muzzle := _shot_from * PX
-		var head := muzzle + _shot_direction * _shot_distance * PX
-		var tail := head - _shot_direction * minf(24.0, head.distance_to(muzzle))
-		# A compact moving drop with a short incandescent wake, never a full beam.
-		canvas.draw_circle(head, 13.0, Color(1.0, 0.35, 0.04, 0.19))
-		canvas.draw_line(tail, head, Color(0.66, 0.11, 0.01, 0.58), 8.0)
-		canvas.draw_line(tail + _shot_direction * 4.0, head,
-				Color(1.0, 0.48, 0.06, 0.94), 4.0)
-		canvas.draw_circle(head, 7.0, Color(1.0, 0.32, 0.02, 0.72))
-		canvas.draw_circle(head, 4.5, Color(1.0, 0.84, 0.43))
-		canvas.draw_circle(head + _shot_direction * 1.8, 2.5, Color(1.0, 0.99, 0.92))
-		if _shot_distance < 0.5:
-			var muzzle_alpha := 1.0 - _shot_distance / 0.5
-			canvas.draw_circle(muzzle, 7.0 * muzzle_alpha + 1.0,
-					Color(1.0, 0.42, 0.04, 0.55 * muzzle_alpha))
-	if _shot_impact_left <= 0.0:
-		return
-	var progress := 1.0 - _shot_impact_left / IMPACT_FLASH
-	var opacity := 1.0 - progress
-	canvas.draw_circle(end, 16.0 * opacity + 5.0,
-			Color(1.0, 0.16, 0.01, 0.24 * opacity))
-	canvas.draw_circle(end, 11.0 * opacity + 3.0,
-			Color(1.0, 0.42, 0.02, 0.34 * opacity))
-	canvas.draw_colored_polygon(_molten_outline(end, 12.0 + 2.0 * progress),
-			Color(0.62, 0.07, 0.01, opacity))
-	canvas.draw_colored_polygon(_molten_outline(end, 8.0 + 2.0 * progress),
-			Color(1.0, 0.42, 0.03, opacity))
-	canvas.draw_circle(end, 4.0 * opacity + 1.0,
-			Color(1.0, 0.95, 0.65, opacity))
-	for i in 3:
-		var drip_direction := (-_shot_direction).rotated((float(i) - 1.5) * 0.52)
-		var drip := end + drip_direction * (9.0 + progress * (9.0 + i * 2.0))
-		canvas.draw_circle(drip, 1.5 * opacity + 0.3,
-				Color(1.0, 0.37, 0.02, 0.85 * opacity))
-	# Hot flecks leave the molten centre in a fan and fade as they cool.
-	for i in 10:
-		var side := (float(i) - 4.5) / 4.5
-		var angle := side * 1.35 + sin(float(i * 7 + _shot_visual_seed * 11)) * 0.12
-		var spray := (-_shot_direction).rotated(angle)
-		var travel := 12.0 + progress * (23.0 + float((i * 7) % 5) * 4.0)
-		var head := end + spray * travel
-		var tail := head - spray * (3.0 + progress * 4.0)
-		canvas.draw_line(tail, head,
-				Color(1.0, 0.32 + 0.38 * opacity, 0.04, opacity), 1.1 * opacity + 0.25)
-		canvas.draw_circle(head, 0.9 * opacity + 0.2,
-				Color(1.0, 0.89, 0.42, opacity))
-
-
-## Uneven outline of the material that splashes and then cools at the impact point.
-func _molten_outline(centre: Vector2, radius: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 12:
-		var angle := TAU * float(i) / 12.0
-		var irregular := 0.85 + 0.12 * sin(float(i * 5 + _shot_visual_seed * 7)) \
-				+ 0.08 * cos(float(i * 9 + _shot_visual_seed * 3))
-		points.append(centre + Vector2.from_angle(angle) * radius * irregular)
-	return points
+	_player_projectile.origin = _shot_from
+	_player_projectile.endpoint = _shot_to
+	_player_projectile.direction = _shot_direction
+	_player_projectile.distance = _shot_distance
+	_player_projectile.flight_left = _shot_flash_left
+	_player_projectile.impact_left = _shot_impact_left
+	_player_projectile.mark_left = _shot_mark_left
+	_player_projectile.kind = _shot_impact_kind
+	_player_projectile.seed = _shot_visual_seed
+	_player_projectile.paint(canvas)
 
 
 ## Sits the character on the furniture of `interaction`, at its centre or at a free point beside a
@@ -2133,6 +2129,8 @@ func _show_crew(crew: Array) -> void:
 							_place_for(name, death_room, "", [])) * PX
 						fallen.wear_uniform(str(member.get("affiliation", wardrobe.true_affiliation)),
 								str(member.get("affiliation_type", wardrobe.true_type)))
+					if _station_npc_handles.has(name):
+						fallen.helmet_color = Color("111820")
 					_declare_npc_dead(fallen)
 				_server_corpses[name] = true
 				if not bool(member.get("corpse_visible", false)) and _corpse_positions.has(name):
@@ -2179,7 +2177,18 @@ func _show_crew(crew: Array) -> void:
 			at = _place_for(name, room, activity, taken[room])
 		taken[room].append(at)
 		var handle := int(member.get("handle", 0))
-		if not crowd.walkers.has(name) or not homes.get(name, at + Vector2.ONE).is_equal_approx(at):
+		var police_visible := true
+		if _station_npc_handles.has(name) and _police_deployment != null:
+			var post_points := _police_deployment.post_points(str(_police_status.get("escort_post", "")))
+			if bool(_police_status.get("cuffed", false)) and not post_points.is_empty():
+				var guard_goal: Vector2 = post_points[(handle - 1) % mini(2, post_points.size())]
+				police_visible = _police_deployment.escort(name, handle, at, guard_goal)
+				at = guard_goal
+			else:
+				police_visible = _police_deployment.sync(name, handle, at,
+					not _police_status.is_empty() and not bool(_police_status.get("closed", false)))
+			homes[name] = at
+		elif not crowd.walkers.has(name) or not homes.get(name, at + Vector2.ONE).is_equal_approx(at):
 			crowd.send(name, handle, at, at)
 			homes[name] = at
 			var near: Array = [] if activity in _settings.stroll.still \
@@ -2210,8 +2219,13 @@ func _show_crew(crew: Array) -> void:
 			shown.visible = true
 		shown.wear_uniform(str(member.get("affiliation", wardrobe.true_affiliation)),
 				str(member.get("affiliation_type", wardrobe.true_type)))
+		if _station_npc_handles.has(name):
+			shown.helmet_color = Color("111820")
+			shown.pistol_drawn = not _police_status.is_empty() \
+				and not bool(_police_status.get("closed", false)) and not bool(_police_status.get("cuffed", false))
+			shown.visible = docked and police_visible
 		if _crew_tags.has(name):
-			_crew_tags[name].visible = true
+			_crew_tags[name].visible = shown.visible
 		seen[name] = true
 	for name: String in crew_avatars.keys():
 		if not seen.has(name):
@@ -2221,6 +2235,8 @@ func _show_crew(crew: Array) -> void:
 				_crew_tags[name].queue_free()
 				_crew_tags.erase(name)
 			crowd.forget(name)
+			if _police_deployment != null:
+				_police_deployment.forget(name)
 			homes.erase(name)
 			strolls.erase(name)
 			if activity_bubbles.has(name):
@@ -2256,6 +2272,11 @@ func _move_crew(delta: float) -> void:
 		if stroll != null:
 			crew_avatars[name].pose = stroll.shown_pose()
 			crew_avatars[name].facing = stroll.shown_facing()
+		if _station_npc_handles.has(name) and crew_avatars[name].pistol_drawn:
+			var source := _police_target_point()
+			if source.is_finite():
+				crew_avatars[name].pose = ""
+				crew_avatars[name].facing = (source - walker.position_m).normalized()
 		crew_avatars[name].seated = (str(activities.get(name, "")) \
 				in _settings.places.get("seated", []) or \
 				crew_avatars[name].pose in _settings.stroll.get("seated_poses", [])) \
@@ -2269,6 +2290,9 @@ func _move_crew(delta: float) -> void:
 
 
 func _bubble_in_reach(name: String, at: Vector2) -> bool:
+	if _station_npc_handles.has(name):
+		return crew_avatars.has(name) and crew_avatars[name].visible \
+			and str(plan.piece_at(at).get("piece", "")) == shown_room
 	return str(server_rooms.get(name, "")) == server_room \
 			and at.distance_to(position_m) <= float(_settings.bubble.reach)
 
@@ -2383,10 +2407,205 @@ func _place_for(name: String, room: String, activity: String, taken: Array) -> V
 	return centre
 
 
+## Contact uses the existing interaction reach; the server checks the assigned officer and target.
+func _sync_police_escort() -> void:
+	if not cuffed:
+		_escort = null
+		_bail_pending = false
+		return
+	if _escort != null or _police_deployment == null or _port_passers == null:
+		return
+	var points := _police_deployment.post_points(str(_police_status.get("escort_post", "")))
+	var target: Dictionary = _police_status.get("target_pose", {})
+	if points.is_empty() or target.is_empty():
+		return
+	var start := _port_passers.point_from_local(str(target.room), int(target.x_mm), int(target.y_mm))
+	if not start.is_finite():
+		return
+	position_m = start
+	shown_room = str(target.room)
+	_escort = PoliceEscort.new(plan, _composite_grid, _port_passers, _settings.walk, start, points.back())
+	_escort.progressed.connect(func(module: int, x: int, y: int, arrived: bool) -> void:
+		police_escort_progressed.emit(module, x, y, arrived))
+
+
+func police_custody_result(kind: String, answer: Dictionary) -> void:
+	if kind == "station_police_bail":
+		_bail_pending = false
+	elif answer.get("outcome") != "accepted" and _escort != null:
+		# An invalid progression must resume from the last position accepted by the server.
+		_escort = null
+		_sync_police_escort()
+
+
+func _check_police_contact(delta: float) -> void:
+	_cuff_retry_left = maxf(0, _cuff_retry_left - delta)
+	if cuffed or dead or pistol_drawn or _cuff_pending or _cuff_retry_left > 0 \
+			or not bool(_police_status.get("addressed_to_me", false)) \
+			or bool(_police_status.get("closed", false)) \
+			or bool(_police_status.get("target_pose", {}).get("armed", true)):
+		return
+	for name: String in _station_npc_handles:
+		var walker = crowd.walkers.get(name)
+		if walker != null and not _dead_npcs.has(name) and crew_avatars[name].visible \
+				and str(plan.piece_at(walker.position_m).get("piece", "")) == shown_room \
+				and walker.position_m.distance_to(position_m) <= CONSOLE_REACH \
+				and _composite_grid.is_clear(walker.position_m, position_m):
+			_sync_port_presence(true)
+			_cuff_pending = true
+			police_contact_reached.emit(int(_station_npc_handles[name]))
+			return
+
+
+func police_contact_result(answer: Dictionary) -> void:
+	if answer.get("outcome", "") != "accepted":
+		_cuff_pending = false
+		_cuff_retry_left = 1.0
+
+
+func _police_target_point() -> Vector2:
+	if bool(_police_status.get("addressed_to_me", false)):
+		return position_m
+	var target: Dictionary = _police_status.get("target_pose", _aboard_source.get("port_shot", {}))
+	if target.is_empty() or _port_passers == null:
+		return Vector2.INF
+	return _port_passers.point_from_local(str(target.room), int(target.x_mm), int(target.y_mm))
+
+
+func _follow_police_target(delta: float) -> void:
+	_police_follow_left = maxf(0, _police_follow_left - delta)
+	if _police_follow_left > 0 or _police_deployment == null or _police_status.is_empty() \
+			or bool(_police_status.get("closed", false)) or bool(_police_status.get("cuffed", false)):
+		return
+	_police_follow_left = 0.5
+	var target := _police_target_point()
+	if not target.is_finite():
+		return
+	var room := str(plan.piece_at(target).get("piece", ""))
+	var taken: Array = []
+	for name: String in _station_npc_handles:
+		if _dead_npcs.has(name):
+			continue
+		var point := _station_officer_home(room, taken)
+		if point.is_finite():
+			taken.append(point)
+			if not homes.has(name) or (homes[name] as Vector2).distance_to(point) > 0.25:
+				_police_deployment.sync(name, int(_station_npc_handles[name]), point, true)
+				homes[name] = point
+				rooms[name] = room
+
+
+func _show_police_events(now: int) -> void:
+	if _police_status.is_empty() or bool(_police_status.get("closed", false)):
+		return
+	var leader := ""
+	var number := 2147483647
+	for name: String in _station_npc_handles:
+		if not _dead_npcs.has(name) and crew_avatars.has(name) and crew_avatars[name].visible \
+				and int(_station_npc_handles[name]) < number:
+			leader = name
+			number = int(_station_npc_handles[name])
+	if leader.is_empty():
+		return
+	var alert := int(_police_status.get("alert_tick", 0))
+	if int(_police_seen.get("alert", -1)) != alert:
+		_police_seen = {"alert": alert, "warnings": 0, "shots": 0, "unarmed": false, "cuffed": false}
+	var warnings := int(_police_status.get("warnings", 0))
+	var unarmed := not bool(_police_status.get("target_pose", {}).get("armed", true))
+	if warnings > int(_police_seen.warnings) and warnings in [1, 2, 3]:
+		_police_say(leader, "client.police.warning_%d" % warnings)
+		_police_seen.warnings = warnings
+	if unarmed and not bool(_police_seen.unarmed):
+		_police_say(leader, "client.police.arrest_order")
+	_police_seen.unarmed = unarmed
+	if bool(_police_status.get("cuffed", false)) and not bool(_police_seen.cuffed):
+		_police_say(leader, "client.police.cuffed")
+		_police_seen.cuffed = true
+	if bool(_police_status.get("detained", false)) and not bool(_police_seen.get("detained", false)):
+		_police_say(leader, "client.police.detained")
+		_police_seen["detained"] = true
+	var shots := int(_police_status.get("shots", 1 if bool(_police_status.get("fired", false)) else 0))
+	if shots > int(_police_seen.shots):
+		var recent := _police_status.get("shot_tick") != null and now - int(_police_status.shot_tick) <= 1
+		if recent and _police_projectiles != null:
+			var shooter := leader
+			for name: String in _station_npc_handles:
+				if int(_station_npc_handles[name]) == int(_police_status.get("firing_officer", number)):
+					shooter = name
+			var target := _police_target_point()
+			var actor: Avatar = crew_avatars[shooter]
+			actor.facing = (target - actor.position / PX).normalized()
+			actor.rotation = actor.facing.angle() + PI * 0.5
+			var muzzle := _world.to_local(actor.to_global(Avatar.PISTOL_MUZZLE)) / PX
+			_police_projectiles.play_shot(muzzle, target, shots)
+		_police_seen.shots = shots
+	_move_crew(0.0)
+
+
+func _police_say(name: String, key: String) -> void:
+	var bubble: Bubble = bubbles.get(name)
+	if bubble == null:
+		bubble = Bubble.new(_settings.bubble)
+		bubble.z_index = 14
+		_world.add_child(bubble)
+		bubbles[name] = bubble
+	bubble.text = texts.text(key)
+	bubble.left = Bubble.seconds_for(bubble.text, _settings.bubble)
+	bubble.visible = true
+
+
+func _police_returned(name: String) -> void:
+	if crew_avatars.has(name):
+		crew_avatars[name].visible = false
+	if _crew_tags.has(name):
+		_crew_tags[name].visible = false
+
+
+## Spawn behind the local counter; only the connected floor is considered for deployment.
+func _police_posts() -> Array:
+	var posts: Array = []
+	if _station_plan == null:
+		return posts
+	for prop: Dictionary in _station_plan.props:
+		if str(prop.get("service_id", "")) not in ["police", "police_poste"] \
+				or str(prop.kind) not in ["service_counter", "desk"]:
+			continue
+		var room := str(prop.piece)
+		var front := Vector2.DOWN.rotated(float(prop.get("turns", 0)) * PI * 0.5)
+		var preferred: Vector2 = prop.rect.get_center() - front * 0.85
+		var points: Array = []
+		for distance in [0.2, 0.6, 1.0]:
+			for at: Vector2 in _places.floor_near(room, preferred, distance):
+				var free := true
+				for other: Vector2 in points:
+					free = free and at.distance_to(other) >= float(_settings.walk.gap)
+				if free:
+					points.append(at)
+				if points.size() == 3:
+					break
+			if points.size() == 3:
+				break
+		if not points.is_empty():
+			posts.append({"room": room, "points": points})
+	return posts
+
+
 ## The desk comes from the room scene; rotating the module also rotates its public side.
 func _station_officer_home(room: String, taken: Array) -> Vector2:
 	if _station_plan == null:
 		return Vector2.INF
+	var source := _police_target_point()
+	if not _police_status.is_empty() and not bool(_police_status.get("closed", false)) \
+			and source.is_finite() and str(plan.piece_at(source).get("piece", "")) == room:
+		var away := (plan.centre_of(room) - source).normalized()
+		if away == Vector2.ZERO:
+			away = Vector2.DOWN
+		var target_armed := bool(_police_status.get("target_pose", {}).get("armed", true))
+		var distances := [2.0, 3.0, 4.0] if target_armed else [0.65, 0.8, 0.9]
+		for distance: float in distances:
+			for point: Vector2 in _places.floor_near(room, source + away * distance, 0.15):
+				if _room_for_place(point, taken):
+					return point
 	var public_room := "port_%d_room" % PortPlan.public_hall(_port_layout)
 	var service := "police" if room == public_room else "police_poste"
 	for prop: Dictionary in _station_plan.props:
@@ -2530,6 +2749,9 @@ func _add_training_target() -> void:
 # ---------------------------------------------------------------- the scene
 
 func _clear_world() -> void:
+	_police_projectiles = null
+	_police_deployment = null
+	_escort = null
 	_port_passers = null
 	_last_port_presence.clear()
 	_docked_ship_nodes.clear()
@@ -2727,6 +2949,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_portals = received.get("portals", [])
 	var station_source := _station_source_for(dock_name,
 		_vessel_source.get("plan", received))
+	_station_map_transform = station_source.get("map_transform", Transform2D.IDENTITY)
 	_station_plan = DeckPlan.new(station_source, _settings)
 	_port_dock_markings = station_source.get("dock_markings", [])
 	for problem: String in plan.reports:
@@ -2737,7 +2960,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 		centres.append(door.centre)
 	_composite_grid = WalkGrid.new(plan, float(walk.cell))
 	_port_passers = PortPassers.new()
-	_port_passers.configure(plan, _composite_grid, _port_layout)
+	_port_passers.configure(plan, _composite_grid, _port_layout, _station_map_transform)
 	_port_passers.restore(kept_passers)
 	crowd = Crowd.new(_composite_grid, walk, centres)
 	for name: String in kept:
@@ -2748,9 +2971,18 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	server_rooms = kept_server_rooms
 	activities = kept_activities
 	_places = Places.new(plan, _settings.places)
+	_police_deployment = PoliceDeployment.new(plan, crowd, _police_posts())
+	_police_deployment.returned.connect(_police_returned)
 	_world = Node2D.new()
 	_viewport.add_child(_world)
 	_world.add_child(_port_passers)
+	_police_projectiles = PoliceProjectiles.new()
+	_police_projectiles.speed = SHOT_SPEED
+	_world.add_child(_police_projectiles)
+	_police_projectiles.impacted.connect(func(_point: Vector2) -> void:
+		if bool(_police_status.get("addressed_to_me", false)):
+			_shot_hit_avatar = avatar
+			_shot_hit_left = 0.18)
 	_background()
 	var ambient := CanvasModulate.new()
 	ambient.color = AMBIENT
@@ -3085,6 +3317,8 @@ func _set_docked(value: bool) -> void:
 	for name: String in crew_avatars:
 		var room := plan.piece_named(rooms.get(name, ""))
 		var visible := not _dead_npcs.has(name) and (docked or not bool(room.get("local_only", false)))
+		if _station_npc_handles.has(name) and _police_deployment != null:
+			visible = visible and _police_deployment.visible(name)
 		crew_avatars[name].visible = visible
 		if _crew_tags.has(name):
 			_crew_tags[name].visible = visible
@@ -3980,7 +4214,7 @@ func drop_zone_points() -> Array[Vector2]:
 
 ## The same expanding ring marks interactive objects and corpses with a uniform to take.
 func _paint_interaction(c: CanvasItem) -> void:
-	if plan == null or state != "aboard" or frozen or outside:
+	if plan == null or state != "aboard" or frozen or outside or cuffed:
 		return
 	var interaction := interaction_near()
 	if interaction.is_empty() or not interaction.has("point"):
@@ -4035,6 +4269,8 @@ func _show_state() -> void:
 		lines.append(notice)
 	if dead:
 		lines.append(texts.text("client.aboard.dead"))
+	elif cuffed:
+		lines.append(texts.text("police.handcuffed"))
 	elif bool(_police_status.get("addressed_to_me", false)) \
 			and not bool(_police_status.get("closed", false)):
 		if bool(_police_status.get("fired", false)):
@@ -4045,6 +4281,16 @@ func _show_state() -> void:
 	if _police_status.get("observed") != null and shown_room == str(_police_status.get("room", "")):
 		lines.append(texts.text("client.aboard.police_report", {
 			"count": int(_police_status.observed)}))
+	if cuffed:
+		if bool(_police_status.get("detained", false)) and _police_status.get("bail_amount") != null:
+			lines.append(texts.text("client.police.bail_hint", {"amount": Amounts.credit(
+				int(_police_status.bail_amount), int(_police_status.get("bail_decimals", 0)))}))
+		else:
+			lines.append(texts.text("client.police.escorting"))
+		_place.text = "\n".join(lines)
+		_prompt.text = ""
+		_prompt.visible = false
+		return
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
 	lines.append(texts.text("client.aboard.civilian" if not wardrobe.worn_uniform.is_empty() \
 			else "client.aboard.uniform", {"faction": wardrobe.last_uniform}))
@@ -4125,6 +4371,11 @@ func room_name(room: String) -> String:
 		return ""
 	if not _port_layout.is_empty() and room == "port_%d_room" % PortPlan.public_hall(_port_layout):
 		return texts.text("client.port_info.sign_hall")
+	var parts := room.split("_")
+	if parts.size() == 3 and parts[0] == "port" and parts[2] == "room":
+		for module: Dictionary in _port_layout.get("modules", []):
+			if int(module.id) == int(parts[1]) and not str(module.get("function", "")).is_empty():
+				return str(module.function).capitalize()
 	var piece := plan.piece_named(room)
 	if piece.is_empty():
 		return ""

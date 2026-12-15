@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.police.bail.pay.v1.schema.json",
+  "title": "station.police.bail.pay",
+  "description": "Local police custody and release; provisional client position checked against the port plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {}
+}

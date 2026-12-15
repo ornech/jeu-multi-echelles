@@ -49,6 +49,7 @@ pub struct Recipe {
     pub(crate) police_arrival_real_ms: u64,
     pub(crate) police_warning_interval_real_ms: u64,
     pub(crate) police_warning_count: u64,
+    pub(crate) police_bail_credits: u64,
     /// One where an organisation controls the place.
     pub(crate) counter: String,
     /// For each kind of establishment under a state.
@@ -171,6 +172,10 @@ impl Recipe {
             police_warning_interval_real_ms: positive(
                 &file["police_intervalle_sommation_reelle_ms"],
                 "police_intervalle_sommation_reelle_ms",
+            )?,
+            police_bail_credits: positive(
+                &file["police_caution_credits"],
+                "police_caution_credits",
             )?,
             police_warning_count: positive(&file["police_sommations"], "police_sommations")?,
             counter: function(&file["guichet"], "guichet")?,

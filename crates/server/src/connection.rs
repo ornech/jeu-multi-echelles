@@ -1135,6 +1135,7 @@ impl Connection {
             return Some(ashore);
         };
         me.hp = port.crew_hp(character);
+        me.cuffed = port.character_cuffed(character);
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
             me.affiliation = Some(name);
             me.affiliation_type = Some(kind);
@@ -1234,8 +1235,16 @@ impl Connection {
                     for (index, (id, name)) in port.characters_at(station).into_iter().enumerate() {
                         let incident_room = port
                             .port_police(station)
-                            .filter(|incident| incident.observed.is_some())
-                            .map(|incident| incident.module);
+                            .filter(|incident| !incident.closed)
+                            .map(|incident| {
+                                incident
+                                    .target
+                                    .and_then(|target| port.port_presence(target))
+                                    .filter(|presence| {
+                                        presence.present && presence.station == station
+                                    })
+                                    .map_or(incident.module, |presence| presence.module)
+                            });
                         let room = if let Some(module) = incident_room {
                             format!("port_{module}_room")
                         } else if index == 0 {
@@ -1336,6 +1345,33 @@ impl Connection {
                         addressed_to_me: incident.target == Some(character),
                         fired: incident.fired,
                         closed: incident.closed,
+                        alert_tick: incident.alert_tick,
+                        shots: incident.shots,
+                        shot_tick: incident.shot_tick,
+                        firing_officer: incident.firing_officer.and_then(|officer| {
+                            port.characters_at(station)
+                                .iter()
+                                .position(|(id, _)| *id == officer)
+                                .map(|i| (i + 1) as u64)
+                        }),
+                        target_pose: incident
+                            .target
+                            .and_then(|target| port.port_presence(target))
+                            .filter(|presence| presence.present && presence.station == station)
+                            .map(|presence| protocol::message::StationPoliceTarget {
+                                room: format!("port_{}_room", presence.module),
+                                x_mm: presence.x_mm,
+                                y_mm: presence.y_mm,
+                                armed: presence.armed,
+                            }),
+                        cuffed: incident.cuffed,
+                        escort_post: incident.escort_post.map(|post| format!("port_{post}_room")),
+                        detained: incident.detained,
+                        bail_amount: port.police_bail_amount(station),
+                        bail_decimals: port
+                            .credit_unit()
+                            .and_then(|(_, decimals)| u32::try_from(decimals).ok())
+                            .unwrap_or(0),
                     })
                 }
                 _ => None,
@@ -1546,6 +1582,21 @@ impl Connection {
         self.state = State::Open(open);
         if let (Some(v), Some(world)) = (reply.verified.as_ref(), self.server.world.as_ref()) {
             let send = service::handle(world, &self.server.clock, &v.account, &v.message, logs);
+            if matches!(&v.message, Signed::IntentSubmit(body) if body.intent.kind.starts_with("station."))
+                && matches!(
+                    &send,
+                    ServerMessage::IntentResult {
+                        outcome: protocol::message::Outcome::Accepted,
+                        ..
+                    }
+                )
+            {
+                let tick = world
+                    .time
+                    .tick_at(self.server.clock.now_ms())
+                    .max(world.reached.load(Ordering::SeqCst));
+                self.server.reached_tick(tick);
+            }
             reply = Reply {
                 send: Some(send),
                 close: false,
@@ -1610,6 +1661,7 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
 fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
         kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
+            cuffed: false,
             room: Some(room),
             hp: None,
             affiliation: None,

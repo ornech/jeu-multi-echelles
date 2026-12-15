@@ -12,6 +12,7 @@ const TARGET_RADIUS := 0.25
 
 var _plan
 var _grid
+var _map_transform := Transform2D.IDENTITY
 var _layout: Dictionary
 var _people := {}
 var _last_shot_tick := -1
@@ -20,12 +21,13 @@ var _search: PathSearch
 var _request_serial := 0
 
 
-func configure(plan, grid, layout: Dictionary) -> void:
+func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDENTITY) -> void:
 	if _search != null:
 		_search.cancel()
 	_plan = plan
 	_grid = grid
 	_layout = layout.duplicate(true)
+	_map_transform = map_transform
 	_search = PathSearch.new(plan, float(grid.cell))
 
 
@@ -264,23 +266,31 @@ func _walking_goals(person: Dictionary) -> Array:
 
 
 func point_from_local(room: String, x_mm: int, y_mm: int) -> Vector2:
-	var piece: Dictionary = _plan.piece_named(room)
-	var size := _module_size(room)
-	if piece.is_empty() or size == Vector2.ZERO:
+	var rect := _module_rect(room)
+	if _plan.piece_named(room).is_empty() or rect.size == Vector2.ZERO:
 		return Vector2.INF
-	var rect: Rect2 = piece.rect
-	return rect.position + Vector2(float(x_mm) / size.x, float(y_mm) / size.y) * rect.size
+	return _map_transform * (rect.position + Vector2(x_mm, y_mm) / 1000.0)
 
 
 func local_from_point(room: String, point: Vector2) -> Vector2i:
-	var piece: Dictionary = _plan.piece_named(room)
-	var size := _module_size(room)
-	if piece.is_empty() or size == Vector2.ZERO:
+	var rect := _module_rect(room)
+	if _plan.piece_named(room).is_empty() or rect.size == Vector2.ZERO:
 		return Vector2i(-1, -1)
-	var rect: Rect2 = piece.rect
-	var share := (point - rect.position) / rect.size
-	return Vector2i(clampi(roundi(share.x * size.x), 0, int(size.x) - 1),
-			clampi(roundi(share.y * size.y), 0, int(size.y) - 1))
+	var local := (_map_transform.affine_inverse() * point - rect.position) * 1000.0
+	return Vector2i(clampi(roundi(local.x), 0, roundi(rect.size.x * 1000) - 1),
+		clampi(roundi(local.y), 0, roundi(rect.size.y * 1000) - 1))
+
+
+func _module_rect(room: String) -> Rect2:
+	var parts := room.split("_")
+	if parts.size() != 3 or parts[0] != "port":
+		return Rect2()
+	for module: Dictionary in _layout.get("modules", []):
+		if int(module.get("id", -1)) == int(parts[1]):
+			var r: Array = module.get("rect", [])
+			if r.size() == 4:
+				return Rect2(float(r[0]) / 1000, float(r[1]) / 1000, float(r[2]) / 1000, float(r[3]) / 1000)
+	return Rect2()
 
 
 func _module_size(room: String) -> Vector2:

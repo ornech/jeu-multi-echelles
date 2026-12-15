@@ -12,7 +12,7 @@ Un passant anonyme est une manifestation locale d'une cohorte, sans fiche de per
 
 1. Le coup de feu peut alerter les policiers du lieu, qui se déplacent vers l'incident. Ils ne connaissent pas automatiquement le tireur, ni le nombre de victimes.
 2. À leur arrivée, ils constatent les victimes visibles et produisent un rapport indiquant notamment leur nombre. Ce rapport est le point où leur organisation apprend les morts ; il ne crée pas rétroactivement les morts.
-3. Si une personne armée est encore sur place, les agents lui ordonnent de poser son arme. Sa seule présence ne prouve pas qu'elle a tiré. Ranger l'arme avec G vaut obéissance. Les agents somment à 0, 5 et 10 secondes réelles ; ils ouvrent le feu à 15 secondes réelles si la personne reste armée. S'ils essuient un tir, la riposte suit aussi les règles d'engagement existantes.
+3. Si une personne armée est encore sur place, les agents lui ordonnent de poser son arme. Sa seule présence ne prouve pas qu'elle a tiré. Correction demandée par JF le 2026-12-15 : le signalement attribue le tir à son auteur pour ce premier essai. Les agents conservent cette cible après rangement ; ranger l’arme avec G arrête les tirs et déclenche l’approche pour menottage. Les agents somment à 0, 5 et 10 secondes réelles ; ils ouvrent le feu à 15 secondes réelles si la personne reste armée. S'ils essuient un tir, la riposte suit aussi les règles d'engagement existantes.
 4. Une absence de service de police ne fait pas apparaître de policiers. L'autorité du lieu et sa réponse locale restent des données, sans règle universelle applicable à toutes les factions.
 5. Les passants encore vivants qui perçoivent les coups de feu s'éloignent de leur origine perçue et quittent la pièce. Ils ne continuent pas leur promenade près de l'incident. Ils ne reçoivent pas l'identité réelle du tireur sans l'avoir reconnue ; leur fuite peut commencer sans cette identification.
 6. Le premier essai fait apparaître six passants dans le hall. Le corps d'un passant mort reste visible cinq minutes réelles avant de disparaître. Ces valeurs sont des choix fictifs de conception pour le premier incrément ; elles appartiennent aux données du monde, pas au code du client.
@@ -50,5 +50,13 @@ Dans un port avec police, un joueur tire dans le hall et tue un passant. Les aut
 | IP-T05 | Aucun policier n'est mobilisé dans un lieu qui n'en possède pas. |
 | IP-T06 | Après un tir perçu, les passants vivants quittent la pièce par une issue praticable en s'éloignant de sa provenance ; ils ne poursuivent pas leur promenade près du tireur. |
 | IP-T07 | Si toutes les issues de la pièce sont bloquées, les passants prennent couvert du côté opposé au tir sans franchir les murs. |
-| IP-T08 | Une position annoncée hors du plan ou atteinte sans passage praticable est refusée ; un joueur parti de la scène ou ayant rangé l'arme n'est pas touché au terme des sommations. |
+| IP-T08 | Une position annoncée hors du plan ou atteinte sans passage praticable est refusée ; un joueur parti de la scène ou ayant rangé l’arme n’est pas touché au terme des sommations ; le tireur désarmé présent reste ciblé pour menottage. |
 | IP-T09 | Les tirs policiers acceptés réduisent les points de vie du joueur ; à zéro, il perd le contrôle et ne revient pas vivant par reconnexion. |
+
+## Escorte et caution — demandes validées par JF le 15 décembre 2026
+
+Après menottage, les deux agents existants escortent à pied le tireur désarmé vers le poste local du même niveau physique. Les portes restent utilisées ; aucun déplacement entre niveaux ni téléportation. Le personnage ne commande plus sa marche ni son arme. Les observations provisoires de progression sont contrôlées par le serveur (cible, station, coordonnées dans le plan, passages physiques adjacents, poste assigné). La position sous escorte et l’arrivée au poste sont des faits persistants : une reconnexion reprend cette situation.
+
+Au poste seulement, le joueur peut payer une caution de **30 000 crédits**, choix fictif provisoire fixé par JF. Le prix appartient à la recette des ports et utilise l’unité monétaire du monde. Le serveur vérifie les fonds disponibles ; un refus ne prélève rien et laisse le personnage sous garde. Le paiement transfère cette somme du compte personnel au compte existant du port, libère le personnage et clôt l’intervention ; aucune monnaie n’est créée ni détruite. Répéter une requête acceptée ne débite pas une seconde fois. Aucun remboursement de caution n’est prévu dans cet incrément.
+
+Contrôles : trajet par portes jusqu’au poste ; commande manuelle bloquée pendant l’escorte ; restauration après reconnexion ; refus avant arrivée ou sans fonds ; débit et crédit égaux au tarif ; libération et reprise du contrôle ; absence de double paiement.

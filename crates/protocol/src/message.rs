@@ -850,6 +850,8 @@ pub enum AboardAccess {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Whereabouts {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cuffed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -948,6 +950,35 @@ pub struct StationPolice {
     pub addressed_to_me: bool,
     pub fired: bool,
     pub closed: bool,
+    #[serde(default)]
+    pub alert_tick: u64,
+    #[serde(default)]
+    pub shots: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shot_tick: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firing_officer: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_pose: Option<StationPoliceTarget>,
+    #[serde(default)]
+    pub cuffed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escort_post: Option<String>,
+    #[serde(default)]
+    pub detained: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bail_amount: Option<i64>,
+    #[serde(default)]
+    pub bail_decimals: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StationPoliceTarget {
+    pub room: String,
+    pub x_mm: i64,
+    pub y_mm: i64,
+    pub armed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1076,4 +1107,8 @@ mod reason_list_tests {
         sorted.dedup();
         assert_eq!(sorted.len(), declared);
     }
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }

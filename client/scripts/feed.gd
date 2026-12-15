@@ -93,6 +93,21 @@ func station_shot(module: int, x_mm: int, y_mm: int) -> Dictionary:
 			"--x-mm", str(x_mm), "--y-mm", str(y_mm)]))
 
 
+func police_escort(module: int, x: int, y: int, arrived: bool) -> Dictionary:
+	var args := PackedStringArray(["police-escort", "--module", str(module), "--x-mm", str(x), "--y-mm", str(y)])
+	if arrived:
+		args.append("--arrived")
+	return _intent(args)
+
+
+func police_bail() -> Dictionary:
+	return _intent(PackedStringArray(["police-bail"]))
+
+
+func police_contact(handle: int) -> Dictionary:
+	return _intent(PackedStringArray(["police-contact", "--handle", str(handle)]))
+
+
 func station_presence(module: int, x_mm: int, y_mm: int, armed: bool,
 		present: bool) -> Dictionary:
 	return _intent(PackedStringArray(["station-presence", "--module", str(module),

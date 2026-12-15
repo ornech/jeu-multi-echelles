@@ -9,6 +9,7 @@
   "required": ["station", "target"],
   "properties": {
     "station": {"type": "integer", "minimum": 1},
+    "officer": {"type": "integer", "minimum": 1, "x-optional": true},
     "target": {"type": "integer", "minimum": 1}
   }
 }

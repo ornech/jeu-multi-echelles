@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.cuffed.v1.schema.json",
+  "title": "station.police.cuffed",
+  "description": "A live local officer restrains the known unarmed shooter after a provisional client contact observation, checked for actor and port.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "target",
+    "officer"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "officer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "post": {
+      "type": "integer",
+      "minimum": 0,
+      "x-optional": true
+    }
+  }
+}
