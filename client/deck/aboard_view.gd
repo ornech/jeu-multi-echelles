@@ -30,6 +30,8 @@ signal police_contact_reached(handle: int)
 signal police_escort_progressed(module: int, x_mm: int, y_mm: int, arrived: bool)
 signal police_bail_requested()
 signal station_shot_fired(module: int, x_mm: int, y_mm: int)
+signal door_event_requested(action: String, station: bool, first: String, second: String,
+		side: int, generation: int)
 signal station_presence_changed(module: int, x_mm: int, y_mm: int, armed: bool, present: bool)
 signal station_passer_hit_requested(slot: int, x_mm: int, y_mm: int)
 signal station_uniform_take_requested(handle: int)
@@ -48,6 +50,7 @@ const Flight := preload("res://pilot/mfd/flight.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
 const Door := preload("res://deck/door.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
+const DoorMaintenance := preload("res://deck/door_maintenance.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
@@ -130,6 +133,11 @@ var _clerk_counter := 0
 var crew_avatars := {}
 ## The crew members walking (specs/noyau/marche-de-l-equipage.md), by name.
 var crowd: Crowd
+var _maintenance: DoorMaintenance
+## The server's view of each door, by key, and the door the character is repairing.
+var _door_states := {}
+var _repair_door: Node2D
+const REPAIR_REACH := 1.1
 ## The menu of the orders (3.7): closed (empty), the kinds, or the rooms of an order that names one.
 var order_menu := ""
 ## The name of the crew member the menu of the orders speaks to.
@@ -391,6 +399,10 @@ func receive(message: Dictionary) -> void:
 		return
 	_sky.stopped = false
 	_set_access(str(message.get("access", "docked")))
+	_door_states.clear()
+	for entry: Dictionary in message.get("doors", []):
+		_door_states[int(entry.door)] = entry
+	_sync_doors()
 	var clerk: Dictionary = message.get("clerk", {})
 	var incoming_counter := int(clerk.get("counter", 0))
 	if _clerk_counter > 0 and incoming_counter != _clerk_counter:
@@ -612,6 +624,79 @@ func _refusal_text(answer: Dictionary) -> String:
 	if reason.is_empty():
 		reason = "client.feed_failed"
 	return texts.text(reason, answer.get("params", {}))
+
+
+## The server's answer to a door event: only the character's own repair is announced.
+func door_result(action: String, answer: Dictionary) -> void:
+	if action != "repair" or answer.get("outcome") == "accepted":
+		return
+	_repair_door = null
+	show_action_refusal(answer)
+
+
+func _sync_doors() -> void:
+	for door: Node2D in doors:
+		door.server = _door_states.get(door.key, {})
+		door.set_fault(int(door.server.get("broken", 0)), int(door.server.get("generation", 0)))
+
+
+func _door_station(door: Node2D) -> bool:
+	return str(door.get_meta("between_first", "")).begins_with("port_") \
+			or str(door.get_meta("between_second", "")).begins_with("port_")
+
+
+func _report_door(door: Node2D, action: String, side: int) -> void:
+	door_event_requested.emit(action, _door_station(door),
+			str(door.get_meta("between_first")), str(door.get_meta("between_second")),
+			side, door.generation)
+
+
+func _on_door_event(action: String, door: Node2D, side: int) -> void:
+	_report_door(door, action, side)
+
+
+## The door and side whose intact control box lies where a shot passes, or (-1, 0).
+func _door_box_at(at: Vector2) -> Vector2i:
+	for index in doors.size():
+		var door: Node2D = doors[index]
+		if at.distance_to(door.centre) > 1.5:
+			continue
+		var side: int = door.box_side_at(at, 0.12)
+		if side >= 0 and door.broken & (1 << side) == 0:
+			return Vector2i(index, side)
+	return Vector2i(-1, 0)
+
+
+## E near a broken door starts the repair; walking away cancels it.
+func _try_repair_door() -> bool:
+	if state != "aboard" or plan == null or frozen or dead or cuffed or _repair_door != null:
+		return false
+	for door: Node2D in doors:
+		if door.broken == 0:
+			continue
+		for side in 2:
+			if position_m.distance_to(door.box_centre(side)) < REPAIR_REACH:
+				_repair_door = door
+				_report_door(door, "repair", 0)
+				return true
+	return false
+
+
+func _follow_repair() -> void:
+	if _repair_door == null:
+		return
+	if _repair_door.broken == 0:
+		_repair_door = null
+	elif position_m.distance_to(_repair_door.box_centre(0)) > REPAIR_REACH * 1.6 \
+			and position_m.distance_to(_repair_door.box_centre(1)) > REPAIR_REACH * 1.6:
+		_report_door(_repair_door, "cancel", 0)
+		_repair_door = null
+
+
+func _add_technician() -> Node2D:
+	var technician := _add_avatar(Color("e6c229"))
+	technician.accent = Color("2a2a2a")
+	return technician
 
 
 func show_action_refusal(answer: Dictionary) -> void:
@@ -1474,6 +1559,9 @@ func advance(delta: float, heading: Vector2) -> void:
 				and (str(door.get_meta("between_first", "")).begins_with("port_") \
 					or str(door.get_meta("between_second", "")).begins_with("port_")):
 			_station_ambience.door_changed(door.centre, door.wanted_open)
+	if _maintenance != null:
+		_maintenance.advance(delta, doors, _openness(), position_m)
+	_follow_repair()
 	var here: String = navigation.piece_at(position_m).get("piece", "")
 	if not here.is_empty() and here != shown_room:
 		var from := shown_room
@@ -1568,6 +1656,9 @@ func handle_game_input(event: InputEvent) -> void:
 			if event is InputEventKey and event.pressed and not event.echo else {}
 	if event is InputEventKey and event.pressed and not event.echo \
 			and _order_key(_event_key(event)):
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and _try_repair_door():
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E \
@@ -1707,6 +1798,8 @@ func _fire_at(aim: Vector2) -> void:
 	if direction == Vector2.ZERO:
 		return
 	pistol_loaded -= 1
+	if _maintenance != null:
+		_maintenance.shot_fired()
 	facing_m = direction
 	avatar.facing = direction
 	avatar.rotation = direction.angle() + PI * 0.5
@@ -1754,6 +1847,11 @@ func _advance_shot(delta: float) -> void:
 			_training_target.hit()
 			_training_target_hits = _training_target.hits
 			return
+		var box_door := _door_box_at(at)
+		if box_door.x >= 0:
+			_finish_shot(1, at)
+			_report_door(doors[box_door.x], "hit", box_door.y)
+			return
 		if not plan.is_free(at, openness):
 			# Walking clearance stops at a character radius from a solid. Put the molten
 			# splash near the visible surface, while keeping it in front of the muzzle.
@@ -1794,7 +1892,11 @@ func _finish_shot(kind: int, at: Vector2, hit: Avatar = null) -> void:
 		var name := _npc_name(hit)
 		var passer_slot := _port_passers.slot_of_avatar(hit) if _port_passers != null else -1
 		var member := int(_crew_entries.get(name, {}).get("handle", 0))
-		if server_hit_reporting:
+		var technician_door: Node2D = _maintenance.door_of_avatar(hit) \
+				if _maintenance != null else null
+		if technician_door != null:
+			_report_door(technician_door, "worker-hit", 0)
+		elif server_hit_reporting:
 			if _trade_subjects.has(name):
 				var entry: Dictionary = _trade_subjects[name]
 				faction_clerk_hit_requested.emit(int(entry.counter), int(entry.issuer))
@@ -1879,6 +1981,10 @@ func _shot_character_at(at: Vector2) -> Avatar:
 	for person: Avatar in _trade_clerks.values():
 		if person.visible and not person.dead and at.distance_to(person.position / PX) < SHOT_TARGET_RADIUS:
 			return person
+	if _maintenance != null:
+		for technician: Avatar in _maintenance.avatars():
+			if at.distance_to(technician.position / PX) < SHOT_TARGET_RADIUS:
+				return technician
 	return null
 
 
@@ -2932,6 +3038,8 @@ func _clear_world() -> void:
 	_escort = null
 	_trade_clerks.clear()
 	_trade_subjects.clear()
+	_maintenance = null
+	_repair_door = null
 	_port_passers = null
 	_last_port_presence.clear()
 	_docked_ship_nodes.clear()
@@ -3216,6 +3324,10 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 		door.set_meta("between_first", str(data.between[0]))
 		door.set_meta("between_second", str(data.between[1]))
 		doors.append(door)
+	_maintenance = DoorMaintenance.new()
+	_maintenance.configure(plan, crowd, func() -> Node2D: return _add_technician())
+	_maintenance.event_requested.connect(_on_door_event)
+	_sync_doors()
 	_add_training_target()
 	if not plan.console.is_empty() and not plan.piece_named(str(plan.console.piece)) \
 			.get("look", {}).has("cockpit_texture"):

@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use client::render::render;
-use client::session::{ClientError, Session};
+use client::session::{ClientError, DoorReport, Session};
 use client::{key, params};
 use po_catalog::{Catalog, Rendered};
 use protocol::message::ServerMessage;
@@ -138,6 +138,23 @@ enum Command {
         x_mm: i64,
         #[arg(long)]
         y_mm: i64,
+    },
+    /// Reports a door event: hit, repair, cancel or one of the maintenance technician events.
+    Door {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        action: String,
+        #[arg(long)]
+        station: bool,
+        #[arg(long)]
+        first: String,
+        #[arg(long)]
+        second: String,
+        #[arg(long)]
+        side: u8,
+        #[arg(long)]
+        generation: u32,
     },
     /// Reports the player's checked port room, local position and visible weapon state.
     PoliceEscort {
@@ -606,6 +623,21 @@ async fn hit_agent(
             .await
     };
     match result {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+async fn door_agent(key: &KeyChoice, link: &Link, action: &str, door: DoorReport) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.door(action, door).await {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -1120,6 +1152,24 @@ async fn main() -> ExitCode {
             x_mm,
             y_mm,
         } => station_event_agent(&key, &link, None, module, x_mm, y_mm).await,
+        Command::Door {
+            link,
+            action,
+            station,
+            first,
+            second,
+            side,
+            generation,
+        } => {
+            let door = DoorReport {
+                station,
+                first,
+                second,
+                side,
+                generation,
+            };
+            door_agent(&key, &link, &action, door).await
+        }
         Command::PoliceEscort {
             link,
             module,

@@ -15,13 +15,58 @@ var _lamp: Node2D
 @export var control_box_size_m := Vector2(0.26, 0.18)
 @export var control_box_jamb_gap_m := 0.12
 
+## Stable room-pair key shared with the kernel (FNV-1a over the ordered names), 63 bits.
+var key := 0
+## Bit n is set when the control box of side n is destroyed; the server owns it.
+var broken := 0
+## The last state sent by the server for this door (worker, repair), empty when unknown.
+var server := {}
+var generation := 0
 var _control_frame := StyleBoxFlat.new()
 var _controls: Node2D
 var _trim: Texture2D
 
 
+## The kernel's key of the door between two rooms.
+static func key_of(first: String, second: String) -> int:
+	var low := first if first <= second else second
+	var high := second if first <= second else first
+	var hash := -3750763034362895579
+	for byte in low.to_utf8_buffer():
+		hash = (hash ^ byte) * 1099511628211
+	hash = hash * 1099511628211
+	for byte in high.to_utf8_buffer():
+		hash = (hash ^ byte) * 1099511628211
+	return hash & 0x7fffffffffffffff
+
+
+## The control box (0 or 1) whose surroundings contain the point in metres, or -1.
+func box_side_at(point_m: Vector2, margin: float) -> int:
+	var local := (point_m - centre).rotated(-rotation) * PX
+	var boxes := control_boxes()
+	for index in boxes.size():
+		if boxes[index].grow(margin * PX).has_point(local):
+			return index
+	return -1
+
+
+## A destroyed box keeps the door shut; this is the point to walk to for repairing it.
+func box_centre(side: int) -> Vector2:
+	return centre + (control_boxes()[side].get_center() / PX).rotated(rotation)
+
+
+func set_fault(mask: int, new_generation: int) -> void:
+	generation = new_generation
+	if mask == broken:
+		return
+	broken = mask
+	if _controls != null:
+		_controls.queue_redraw()
+
+
 func setup(door: Dictionary, trim: Texture2D = null) -> void:
 	_trim = trim
+	key = key_of(str(door.between[0]), str(door.between[1]))
 	_control_frame.bg_color = Color("26343f")
 	_control_frame.border_color = Color("8c9da6")
 	_control_frame.set_border_width_all(2)
@@ -57,6 +102,7 @@ func setup(door: Dictionary, trim: Texture2D = null) -> void:
 
 
 func advance(delta: float, wanted: bool) -> void:
+	wanted = wanted and broken == 0
 	wanted_open = wanted
 	var before := openness
 	openness = move_toward(openness, 1.0 if wanted else 0.0, delta * 2.6)
@@ -124,7 +170,15 @@ func control_boxes() -> Array[Rect2]:
 
 
 func _paint_controls(c: CanvasItem) -> void:
-	for rect: Rect2 in control_boxes():
+	var boxes := control_boxes()
+	for index in boxes.size():
+		var rect := boxes[index]
+		if broken & (1 << index) != 0:
+			c.draw_rect(rect, Color("1a1512"))
+			c.draw_line(rect.position, rect.end, Color("ff7a45"), 2.0)
+			c.draw_line(rect.position + Vector2(rect.size.x, 0), rect.position + Vector2(0, rect.size.y),
+					Color("ff7a45"), 2.0)
+			continue
 		c.draw_style_box(_control_frame, rect)
 		var screen := rect.grow(-4.0)
 		c.draw_rect(screen, Color("102e39"))

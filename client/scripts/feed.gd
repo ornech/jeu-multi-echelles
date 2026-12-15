@@ -91,6 +91,13 @@ func station_character_hit(handle: int) -> Dictionary:
 	return _intent(PackedStringArray(["hit", "--station-member", str(handle)]))
 
 
+func door_event(action: String, station: bool, first: String, second: String, side: int,
+		generation: int) -> Dictionary:
+	return _intent(PackedStringArray(["door", "--action", action, "--station", str(station),
+			"--first", first, "--second", second, "--side", str(side),
+			"--generation", str(generation)]))
+
+
 func station_shot(module: int, x_mm: int, y_mm: int) -> Dictionary:
 	return _intent(PackedStringArray(["station-shot", "--module", str(module),
 			"--x-mm", str(x_mm), "--y-mm", str(y_mm)]))

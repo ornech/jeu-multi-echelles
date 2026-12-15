@@ -411,6 +411,30 @@ impl Session {
         .await
     }
 
+    pub async fn door(
+        &mut self,
+        action: &str,
+        door: DoorReport,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: format!("door.{action}"),
+                type_version: 1,
+                payload: json!({
+                    "station": door.station,
+                    "first": door.first,
+                    "second": door.second,
+                    "side": door.side,
+                    "generation": door.generation,
+                }),
+            },
+        }))
+        .await
+    }
+
     pub async fn station_shot(
         &mut self,
         module: u32,
@@ -906,4 +930,13 @@ impl Session {
         }))
         .await
     }
+}
+
+/// The door and control-box side an event refers to.
+pub struct DoorReport {
+    pub station: bool,
+    pub first: String,
+    pub second: String,
+    pub side: u8,
+    pub generation: u32,
 }
