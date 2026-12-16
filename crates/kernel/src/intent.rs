@@ -49,6 +49,16 @@ pub enum IntentBody {
     StationCharacterHit {
         handle: u64,
     },
+    /// Validated local fist contact, NPC counter or decor strike.
+    Contact {
+        kind: u8,
+        target: u64,
+        aux: u64,
+        station: bool,
+        room: String,
+        shot: bool,
+        counter: bool,
+    },
     /// A gunshot in a room of the docked port, with coordinates relative to its module.
     /// Provisional contact observation: the specified local officer reaches the unarmed shooter.
     StationPoliceContact {

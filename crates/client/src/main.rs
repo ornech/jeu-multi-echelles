@@ -179,6 +179,24 @@ enum Command {
         #[arg(long)]
         handle: u64,
     },
+    Contact {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        kind: u8,
+        #[arg(long)]
+        target: u64,
+        #[arg(long, default_value_t = 0)]
+        aux: u64,
+        #[arg(long)]
+        room: String,
+        #[arg(long, default_value_t = false)]
+        station: bool,
+        #[arg(long, default_value_t = false)]
+        shot: bool,
+        #[arg(long, default_value_t = false)]
+        counter: bool,
+    },
     StationPresence {
         #[command(flatten)]
         link: Link,
@@ -736,6 +754,35 @@ async fn police_contact_agent(key: &KeyChoice, link: &Link, handle: u64) -> Exit
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn contact_agent(
+    key: &KeyChoice,
+    link: &Link,
+    kind: u8,
+    target: u64,
+    aux: u64,
+    room: &str,
+    station: bool,
+    shot: bool,
+    counter: bool,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session
+        .contact(kind, target, aux, station, room, shot, counter)
+        .await
+    {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 async fn uniform_agent(
     key: &KeyChoice,
     link: &Link,
@@ -1179,6 +1226,21 @@ async fn main() -> ExitCode {
         } => police_custody_agent(&key, &link, Some((module, x_mm, y_mm, arrived))).await,
         Command::PoliceBail { link } => police_custody_agent(&key, &link, None).await,
         Command::PoliceContact { link, handle } => police_contact_agent(&key, &link, handle).await,
+        Command::Contact {
+            link,
+            kind,
+            target,
+            aux,
+            room,
+            station,
+            shot,
+            counter,
+        } => {
+            contact_agent(
+                &key, &link, kind, target, aux, &room, station, shot, counter,
+            )
+            .await
+        }
         Command::StationPresence {
             link,
             module,

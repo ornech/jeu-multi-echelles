@@ -411,6 +411,31 @@ impl Session {
         .await
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub async fn contact(
+        &mut self,
+        kind: u8,
+        target: u64,
+        aux: u64,
+        station: bool,
+        room: &str,
+        shot: bool,
+        counter: bool,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "contact.report".into(),
+                type_version: 1,
+                payload: json!({"kind": kind, "target": target, "aux": aux,
+                    "station": station, "room": room, "shot": shot, "counter": counter}),
+            },
+        }))
+        .await
+    }
+
     pub async fn door(
         &mut self,
         action: &str,

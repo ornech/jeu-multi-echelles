@@ -125,6 +125,9 @@ pub trait WorldPort: Send {
     fn door_conditions(&self, _character: EntityId, _station: bool) -> Vec<kernel::DoorCondition> {
         Vec::new()
     }
+    fn contact_states(&self, _character: EntityId, _tick: u64) -> Vec<kernel::ContactState> {
+        Vec::new()
+    }
     fn police_bail_amount(&self, _station: EntityId) -> Option<i64> {
         None
     }
@@ -474,6 +477,9 @@ impl WorldPort for Kernel {
     }
     fn door_conditions(&self, character: EntityId, station: bool) -> Vec<kernel::DoorCondition> {
         Kernel::door_conditions(self, character, station)
+    }
+    fn contact_states(&self, character: EntityId, tick: u64) -> Vec<kernel::ContactState> {
+        Kernel::contact_states(self, character, tick)
     }
 
     fn police_bail_amount(&self, station: EntityId) -> Option<i64> {

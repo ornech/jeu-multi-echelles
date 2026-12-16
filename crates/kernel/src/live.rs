@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
+use crate::contact::Contacts;
 use crate::creation::Entities;
 use crate::credit::{Credit, CreditError};
 use crate::crew_health::CrewHealth;
@@ -122,6 +123,8 @@ pub(crate) struct LiveState {
     pub(crate) port_incidents: PortIncidents,
     #[serde(skip_serializing_if = "crate::door_maintenance::Doors::is_unused")]
     pub(crate) doors: crate::door_maintenance::Doors,
+    #[serde(skip_serializing_if = "Contacts::is_unused")]
+    pub(crate) contacts: Contacts,
     #[serde(skip_serializing_if = "Uniforms::is_unused")]
     pub(crate) uniforms: Uniforms,
     #[serde(skip_serializing_if = "Flight::is_unused")]
@@ -196,6 +199,8 @@ impl LiveState {
             self.place_layouts
                 .entry(*place)
                 .or_insert_with(|| (generator_version.clone(), layout_json.clone()));
+            self.contacts
+                .load_policy(core::iter::once(layout_json.as_str()));
         }
         self.recorded += 1;
         self.market.follow(fact);
@@ -214,6 +219,7 @@ impl LiveState {
         self.crew_health.follow(fact, hit_room);
         self.port_incidents.follow(fact);
         self.doors.follow(fact);
+        self.contacts.follow(fact);
         self.uniforms.follow(fact);
         let around = flight::Around {
             entities: &self.entities,

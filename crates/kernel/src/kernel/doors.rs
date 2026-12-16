@@ -276,7 +276,32 @@ impl Kernel {
             .doors
             .faults
             .values()
-            .filter(|fault| fault.repair_due != 0 && fault.repair_due <= tick)
+            .filter(|fault| {
+                fault.repair_due != 0
+                    && fault.repair_due <= tick
+                    && !(fault.repair_worker
+                        && (self.contact_active(
+                            fault.place,
+                            crate::contact::TECHNICIAN,
+                            fault.key,
+                            0,
+                            tick,
+                        ) || self
+                            .log
+                            .state()
+                            .port_incidents
+                            .presences_at(fault.place)
+                            .any(|(character, presence)| {
+                                (presence.module == fault.first || presence.module == fault.second)
+                                    && self.contact_fighting(
+                                        fault.place,
+                                        crate::contact::TECHNICIAN,
+                                        fault.key,
+                                        0,
+                                        character,
+                                    )
+                            })))
+            })
             .copied()
             .collect();
         for mut fault in due {

@@ -120,6 +120,19 @@ func police_contact(handle: int) -> Dictionary:
 	return _intent(PackedStringArray(["police-contact", "--handle", str(handle)]))
 
 
+func contact(kind: int, target: int, aux: int, room: String, station: bool,
+		shot: bool, counter: bool) -> Dictionary:
+	var args := PackedStringArray(["contact", "--kind", str(kind), "--target", str(target),
+		"--aux", str(aux), "--room", room])
+	if station:
+		args.append("--station")
+	if shot:
+		args.append("--shot")
+	if counter:
+		args.append("--counter")
+	return _intent(args)
+
+
 func station_presence(module: int, x_mm: int, y_mm: int, armed: bool,
 		present: bool) -> Dictionary:
 	return _intent(PackedStringArray(["station-presence", "--module", str(module),

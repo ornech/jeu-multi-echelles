@@ -204,10 +204,26 @@ func _paint_destroyed_box(c: CanvasItem, rect: Rect2, index: int) -> void:
 		var sway := sin(clock * 2.1 + puff * 1.9) * 5.0 * age
 		var at := centre_point + up * (4.0 + age * 34.0) + up.orthogonal() * sway
 		c.draw_circle(at, 3.0 + age * 7.0, Color(0.34, 0.34, 0.36, 0.5 * (1.0 - age)))
-	var cycle := fposmod(clock, 2.3)
-	if cycle < 0.3:
-		for spark in 6:
-			var angle := spark * 1.05 + floorf(clock / 2.3) * 0.7
-			var reach := cycle * 70.0 * (0.6 + 0.08 * spark)
-			var from := centre_point + Vector2.from_angle(angle) * reach
-			c.draw_line(from, from + Vector2.from_angle(angle) * 4.0, Color("ffd36b"), 1.5)
+	var cycle := fposmod(clock, 2.0)
+	var burst := -1
+	var burst_age := 0.0
+	if cycle < 0.14:
+		burst = 0
+		burst_age = cycle
+	elif cycle >= 0.24 and cycle < 0.38:
+		burst = 1
+		burst_age = cycle - 0.24
+	elif cycle >= 1.05 and cycle < 1.19:
+		burst = 2
+		burst_age = cycle - 1.05
+	if burst >= 0:
+		var facing := centre_point.normalized()
+		var count := 1 if burst == 2 else 3
+		for spark in count:
+			var spread := float(spark) - float(count - 1) * 0.5
+			var direction := facing.rotated(spread * 0.34)
+			var length := 5.0 + 8.0 * (1.0 - burst_age / 0.14)
+			var start := centre_point + facing * (2.0 + burst_age * 18.0)
+			var tip := start + direction * length
+			c.draw_line(start, tip, Color("ffad42"), 3.0, true)
+			c.draw_line(start, tip, Color("fff0ad"), 1.5, true)

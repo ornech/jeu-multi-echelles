@@ -1123,6 +1123,7 @@ impl Connection {
             port_police: None,
             trade_counters: Vec::new(),
             doors: Vec::new(),
+            contacts: Vec::new(),
             docked_vessels: Vec::new(),
             clerk: None,
             cargo: Vec::new(),
@@ -1136,6 +1137,7 @@ impl Connection {
             return Some(ashore);
         };
         me.hp = port.crew_hp(character);
+        me.id = Some(character.0);
         me.cuffed = port.character_cuffed(character);
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
             me.affiliation = Some(name);
@@ -1395,6 +1397,21 @@ impl Connection {
                             repair_due: door.repair_due,
                             resume_due: door.resume_due,
                         })
+                })
+                .collect(),
+            contacts: port
+                .contact_states(character, tick)
+                .into_iter()
+                .map(|state| protocol::message::ContactStatus {
+                    place: state.place.0,
+                    kind: state.kind,
+                    target: state.target,
+                    aux: state.aux,
+                    until: state.until,
+                    hits: state.hits,
+                    broken: state.broken,
+                    attacker: state.attacker,
+                    last_tick: state.last_tick,
                 })
                 .collect(),
             trade_counters: match port.vessel_state(character) {
@@ -1696,6 +1713,7 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
 fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
         kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
+            id: None,
             cuffed: false,
             room: Some(room),
             hp: None,

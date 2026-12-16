@@ -1,0 +1,19 @@
+# Contact de mêlée et dégradation
+
+- Statut : demande validée par JF le 15 décembre 2026 (« ordre 1 »).
+- Portée : personnage joueur, PNJ présents et meubles ou terminaux du vaisseau et du port.
+
+Espace tire quand le pistolet est sorti et donne un coup de poing quand il est rangé. Le geste vise le pointeur et ne touche que la première cible rencontrée à courte portée dans la même pièce, sans traverser une paroi. Un geste dans le vide n'enregistre aucun dégât. Le client rapporte provisoirement le contact ; le serveur contrôle la session, le lieu et la cible. La position exacte sera vérifiée par une autorité de déplacement ultérieure.
+
+Cinq coups de poing reçus mettent un PNJ ou un joueur KO pendant cinq minutes **réelles**. Un coup ne retire aucun point de vie et ne peut pas tuer. Un PNJ agressé au poing ne fuit pas : il cesse son activité, s'approche du joueur dans la pièce et riposte au poing s'il est à portée. La riposte n'a lieu que si les deux sont dans la même pièce et qu'aucun n'est KO. Un technicien interrompu au poing cesse sa réparation et la reprend après la période de calme prévue pour son service. Le joueur KO perd le contrôle du personnage. Le PNJ KO reste visible au sol, ne marche ni ne sert un comptoir et reprend ses activités après l'échéance. Le combat au poing ne déclenche pas l'intervention de la police ; un tir garde ses conséquences existantes. L'état et l'échéance restent identiques après reconnexion ou reprise du serveur.
+
+Chaque terminal et meuble de décor a un état partagé. Un tir ou cinq coups de poing qui le touchent le rendent « cassé ». L'objet reste visible et bloque toujours le passage, mais ses interactions ne fonctionnent plus. Les coups sur un objet déjà cassé n'ajoutent pas de dégât. Le traitement des réparations générales sera défini avec le service de maintenance ; aucune réparation spontanée n'est introduite ici.
+
+Les objets et les PNJ sont identifiés par le lieu et une cible stable. Pour les PNJ, le serveur vérifie l'existence et la disponibilité de la cible. Pour les objets, il vérifie la pièce annoncée et un identifiant non nul ; la géométrie et l'existence précise du meuble restent provisoirement attestées par le client. Aucun contact n'est accepté dans un lieu inaccessible.
+
+## Vérification
+
+1. Espace avec arme rangée touche une cible proche, et laisse sans effet une cible lointaine ou séparée par un mur.
+2. Les quatre premiers coups laissent le PNJ actif et provoquent sa riposte ; le cinquième le met KO cinq minutes réelles, puis il reprend son activité. Un joueur atteint cinq fois subit le même KO et perd le contrôle. Le résultat persiste à la reconnexion.
+3. Le poing ne crée aucun fait de coup de feu et ne lance pas la police.
+4. Chaque objet supporte quatre contacts de poing ; le cinquième, ou un tir, le casse. Son écran ne s'ouvre plus et son dessin le montre clairement.

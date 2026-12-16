@@ -260,6 +260,7 @@ func _enter_aboard() -> void:
 	aboard.clerk_hit_requested.connect(_report_clerk_hit)
 	aboard.faction_clerk_hit_requested.connect(_report_faction_clerk_hit)
 	aboard.station_npc_hit_requested.connect(_report_station_npc_hit)
+	aboard.contact_requested.connect(_report_contact)
 	aboard.station_shot_fired.connect(_report_station_shot)
 	aboard.door_event_requested.connect(_report_door_event)
 	aboard.station_presence_changed.connect(_report_station_presence)
@@ -809,6 +810,12 @@ func _report_station_npc_hit(handle: int) -> void:
 	_send_next_hit()
 
 
+func _report_contact(kind: int, target: int, aux: int, room: String,
+		station: bool, shot: bool, counter: bool) -> void:
+	_hit_queue.append(["contact", kind, target, aux, room, station, shot, counter])
+	_send_next_hit()
+
+
 func _report_door_event(action: String, station: bool, first: String, second: String,
 		side: int, generation: int) -> void:
 	_hit_queue.append(["door", action, station, first, second, side, generation])
@@ -869,6 +876,8 @@ func _send_next_hit() -> void:
 	_hit_thread.start(func() -> void:
 		var answer: Dictionary
 		match str(next[0]):
+			"contact": answer = feed.contact(int(next[1]), int(next[2]), int(next[3]),
+					str(next[4]), bool(next[5]), bool(next[6]), bool(next[7]))
 			"station_presence": answer = feed.station_presence(int(next[1]), int(next[2]),
 					int(next[3]), bool(next[4]), bool(next[5]))
 			"station_police_escort": answer = feed.police_escort(int(next[1]), int(next[2]), int(next[3]), bool(next[4]))
@@ -885,7 +894,8 @@ func _send_next_hit() -> void:
 			"station_take": answer = feed.station_uniform_take(int(next[1]))
 			"wear": answer = feed.outfit_wear(int(next[1]))
 			_: answer = feed.projectile_hit(int(next[1]))
-		var done_kind := str(next[0]) if next[0] != "door" else "door_" + str(next[1])
+		var done_kind := "contact_counter" if next[0] == "contact" and bool(next[7]) \
+				else str(next[0]) if next[0] != "door" else "door_" + str(next[1])
 		_hit_done.call_deferred(done_kind, answer))
 
 
@@ -898,6 +908,8 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 		aboard.door_result(kind.trim_prefix("door_"), answer)
 	if aboard != null and kind == "station_police_contact":
 		aboard.police_contact_result(answer)
+	if aboard != null and kind == "contact" and answer.get("outcome") != "accepted":
+		aboard.show_action_refusal(answer)
 	if aboard != null and (kind in ["take", "station_take", "wear"] or kind.begins_with("station_")) \
 			and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)

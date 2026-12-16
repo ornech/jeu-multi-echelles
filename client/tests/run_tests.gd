@@ -42,7 +42,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_contact_punch_and_knockout", "test_broken_console", "test_decor_shot_contact", "test_passer_fights_back", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -74,7 +74,10 @@ func _run() -> void:
 	await process_frame
 	root.size = Vector2i(1400, 900)
 	folder = DirAccess.create_temp("client_tests")
+	var selected := OS.get_cmdline_user_args()
 	for test in TESTS:
+		if not selected.is_empty() and not selected.has(test):
+			continue
 		var finished: Variant = await call(test)
 		if finished != true:
 			failures.append("interrupted")
@@ -1806,6 +1809,207 @@ func test_aboard_walls() -> bool:
 	for frame in 300:
 		view.advance(1.0 / 30.0, Vector2.UP)
 	expect((room.rect as Rect2).has_point(view.position_m), "the character went through a wall")
+	view.free()
+	return true
+
+
+func test_contact_punch_and_knockout() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["id"] = 99
+	view.receive(message)
+	view.server_hit_reporting = true
+	var touched := []
+	view.contact_requested.connect(func(kind: int, target: int, aux: int, room: String,
+			station: bool, shot: bool, counter: bool) -> void:
+		touched.append([kind, target, aux, room, station, shot, counter]))
+	var actor: Avatar = view.crew_avatars.get("Alma")
+	for other: Avatar in view.crew_avatars.values():
+		other.visible = false
+	var rect: Rect2 = view.plan.piece_named(view.shown_room).rect
+	var start := Vector2.INF
+	for xi in range(1, floori(rect.size.x * 2.0)):
+		for yi in range(1, floori(rect.size.y * 2.0)):
+			var candidate := rect.position + Vector2(xi, yi) * 0.5
+			var clear := true
+			for step in range(8):
+				var point := candidate + Vector2(float(step) * 0.1, 0.0)
+				if not view.plan.is_free(point, view._openness()) \
+						or not view._object_at(point).is_empty():
+					clear = false
+					break
+			if clear:
+				start = candidate
+				break
+		if start.is_finite():
+			break
+	expect(start.is_finite(), "no free fist contact in the test room")
+	if start.is_finite() and actor != null:
+		view.position_m = start
+		actor.position = (start + Vector2(0.7, 0.0)) * AboardView.PX
+		actor.visible = true
+		view._punch_at(actor.position / AboardView.PX)
+		expect(touched.size() == 1 and touched[0][0] == 1 and touched[0][1] == 1,
+				"one fist contact must report the first crew member: %s" % [touched])
+		actor.visible = false
+		view._punch_cooldown = 0.0
+		view._punch_at(start + Vector2(0.7, 0.0))
+		expect(touched.size() == 1, "a punch in empty space reported damage")
+	message.tick = 2
+	message.contacts = [{"kind": 8, "target": 99, "aux": 0, "until": 10,
+			"hits": 5, "attacker": 1, "last_tick": 2},
+			{"kind": 1, "target": 1, "aux": 0, "until": 10,
+			"hits": 5, "attacker": 99, "last_tick": 2}]
+	view.receive(message)
+	view._update_npc_fights(0.0)
+	expect(view.knocked_out and view.avatar.knocked_out \
+			and view.crew_avatars["Alma"].knocked_out,
+			"the fifth hit does not leave both combatants on the ground")
+	var press := InputEventKey.new()
+	press.pressed = true
+	press.physical_keycode = KEY_SPACE
+	view.handle_game_input(press)
+	expect(touched.size() == 1, "a knocked out player can still punch")
+	message.tick = 10
+	view.receive(message)
+	view._update_npc_fights(0.0)
+	expect(not view.knocked_out and not view.crew_avatars["Alma"].knocked_out,
+			"a knockout did not expire")
+	view.free()
+	return true
+
+
+func test_broken_console() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var prop := {}
+	for candidate: Dictionary in view.plan.props:
+		if candidate.rect == view.plan.console.rect:
+			prop = candidate
+			break
+	expect(not prop.is_empty(), "the console has no physical furniture")
+	if not prop.is_empty():
+		view.position_m = view.plan.console.point
+		expect(view.near_console(), "the intact console is unavailable")
+		message.tick = 2
+		message.contacts = [{"kind": 7, "target": DeckPlan.prop_contact_id(prop),
+				"aux": 0, "until": 0, "hits": 5, "broken": true,
+				"attacker": 99, "last_tick": 2}]
+		view.receive(message)
+		expect(not view.near_console() and view.interaction_near().get("screen", "") != "pilot",
+				"the broken console can still be used")
+	view.free()
+	return true
+
+
+func test_decor_shot_contact() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	view.server_hit_reporting = true
+	var contacts := []
+	view.contact_requested.connect(func(kind: int, target: int, aux: int, room: String,
+			station: bool, shot: bool, counter: bool) -> void:
+		contacts.append([kind, target, aux, room, station, shot, counter]))
+	var console: Rect2 = view.plan.console.rect
+	var room: Rect2 = view.plan.piece_named(view.shown_room).rect
+	var origin := Vector2.INF
+	for xi in range(1, floori(room.size.x * 2.0)):
+		for yi in range(1, floori(room.size.y * 2.0)):
+			var candidate := room.position + Vector2(xi, yi) * 0.5
+			if candidate.distance_to(console.get_center()) > 1.0 \
+					and candidate.distance_to(console.get_center()) < 4.0 \
+					and view.plan.is_free(candidate, view._openness()):
+				origin = candidate
+				break
+		if origin.is_finite():
+			break
+	expect(origin.is_finite(), "no free firing position near the console")
+	if origin.is_finite():
+		for other: Avatar in view.crew_avatars.values():
+			other.visible = false
+		view.position_m = origin
+		view.avatar.position = origin * AboardView.PX
+		view.pistol_drawn = true
+		view._fire_at(console.get_center())
+		view._advance_shot(1.0)
+		expect(contacts.any(func(contact: Array) -> bool:
+			return contact[0] == 7 and contact[5] == true),
+				"a gunshot into the furniture did not report a damaged object: %s" % [contacts])
+	view.free()
+	return true
+
+
+func test_passer_fights_back() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Relais des Quais"
+	var message := _aboard_message()
+	message.me["id"] = 99
+	view.receive(message)
+	var passers = view._port_passers
+	var hall: String = view.shown_room
+	var actor := Avatar.new()
+	passers.add_child(actor)
+	var room_rect: Rect2 = view.plan.piece_named(hall).rect
+	var base := Vector2.INF
+	for xi in range(1, floori(room_rect.size.x * 2.0)):
+		for yi in range(1, floori(room_rect.size.y * 2.0)):
+			var candidate := room_rect.position + Vector2(xi, yi) * 0.5
+			if view.plan.is_free(candidate, view._openness()) and view.plan.is_free(
+					candidate + Vector2(0.6, 0), view._openness()) and view.plan.clear_melee(
+					candidate, candidate + Vector2(0.6, 0), view._openness()):
+				base = candidate
+				break
+		if base.is_finite():
+			break
+	expect(base.is_finite(), "no free space for the passer's counter")
+	if not base.is_finite():
+		view.free()
+		return true
+	actor.position = base * AboardView.PX
+	passers._people[0] = {"avatar": actor, "room": hall, "alive": true,
+			"path": PackedVector2Array(), "pending": false, "fleeing": false,
+			"pause": 0.0, "counter_left": 0.0, "leg": 0, "slot": 0,
+			"previous_room": "", "request": -1,
+			"shot_response": load("res://deck/shot_response.gd").new()}
+	if actor != null:
+		var counters := []
+		passers.counter_requested.connect(func(slot: int, room: String) -> void:
+			counters.append([slot, room]))
+		var state := {"kind": 3, "target": 0, "aux": 0, "until": 0, "hits": 1,
+			"attacker": 99, "last_tick": 1}
+		passers.set_contacts([state], 1, 99)
+		var person: Dictionary = passers._people[0]
+		expect(bool(person.fighting) and not bool(person.fleeing),
+				"a punched passer runs away instead of fighting")
+		var player := actor.position / AboardView.PX + Vector2(0.6, 0.0)
+		passers.advance(0.1, player, hall, view._openness())
+		expect(counters.size() == 1 and counters[0] == [0, hall],
+				"the passer did not counter at fist range")
+		state.hits = 5
+		state.until = 10
+		passers.set_contacts([state], 2, 99)
+		passers.advance(1.0, player, hall, view._openness())
+		expect(actor.knocked_out and counters.size() == 1,
+				"the knocked out passer can still fight")
+		# Player KO has no effect on unrelated passers. The assaulted passer resumes its route
+		# after its own KO expires rather than keeping the old player as its combat target.
+		var bystander := Avatar.new()
+		passers.add_child(bystander)
+		bystander.position = (base + Vector2(1.0, 0.0)) * AboardView.PX
+		passers._people[1] = {"avatar": bystander, "room": hall, "alive": true,
+			"path": PackedVector2Array([base + Vector2(2.0, 0.0)]), "pending": false,
+			"fleeing": false, "pause": 0.0, "fighting": false, "counter_left": 0.0,
+			"leg": 0, "slot": 1, "previous_room": "", "request": -1,
+			"walking_speed": 1.35, "shot_response": load("res://deck/shot_response.gd").new()}
+		passers.advance(0.1, player, hall, view._openness())
+		expect(not bystander.knocked_out and bystander.position != (base + Vector2(1.0, 0.0)) * AboardView.PX,
+				"the unrelated passer freezes during the first passer's KO")
+		state.until = 2
+		passers.set_contacts([state], 2, 99)
+		passers.advance(0.1, player, hall, view._openness())
+		expect(not bool(passers._people[0].fighting) and not bool(passers._people[0].fleeing),
+				"the recovered passer keeps targeting the player")
 	view.free()
 	return true
 

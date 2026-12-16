@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/contact.resulted.v1.schema.json",
+  "title": "contact.resulted",
+  "description": "A validated punch counts toward nonlethal knockout or damages an object; a gunshot breaks an object.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["attacker", "place", "kind", "target", "aux", "until", "hits", "source_kind", "source_target", "source_aux"],
+  "properties": {
+    "attacker": {"type": "integer", "minimum": 0},
+    "place": {"type": "integer", "minimum": 1},
+    "kind": {"type": "integer", "minimum": 1, "maximum": 8},
+    "target": {"type": "integer", "minimum": 0},
+    "aux": {"type": "integer", "minimum": 0},
+    "until": {"type": "integer", "minimum": 0},
+    "hits": {"type": "integer", "minimum": 0},
+    "source_kind": {"type": "integer", "minimum": 0, "maximum": 8},
+    "source_target": {"type": "integer", "minimum": 0},
+    "source_aux": {"type": "integer", "minimum": 0}
+  }
+}

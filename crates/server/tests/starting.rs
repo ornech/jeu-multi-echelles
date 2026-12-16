@@ -53,6 +53,339 @@ fn public_hall_room(station: EntityId) -> String {
 }
 
 #[test]
+fn fists_count_to_five_and_a_counter_can_knock_out_the_player_without_police() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let vessel = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(vessel).unwrap();
+    let module = kernel.port_public_hall(station);
+    let room = format!("port_{module}_room");
+    let slot = kernel
+        .port_passer_slots(station)
+        .into_iter()
+        .find(|(_, home)| *home == module)
+        .unwrap()
+        .0;
+    kernel
+        .advance_port_police(1, loaded.time.k, loaded.time.region_tick_ms)
+        .unwrap();
+    let submit = |kernel: &mut Kernel, tick, name: String, body| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: name,
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .unwrap();
+    };
+    submit(
+        &mut kernel,
+        1,
+        "presence-for-fists".into(),
+        IntentBody::StationPresence {
+            module,
+            x_mm: 1000,
+            y_mm: 1000,
+            armed: false,
+            present: true,
+        },
+    );
+    let punch = |counter| IntentBody::Contact {
+        kind: 3,
+        target: u64::from(slot),
+        aux: 0,
+        station: true,
+        room: room.clone(),
+        shot: false,
+        counter,
+    };
+    for hit in 1..=4 {
+        submit(
+            &mut kernel,
+            hit,
+            format!("passer-punch-{hit}"),
+            punch(false),
+        );
+        let state = kernel
+            .contact_states(character, hit)
+            .into_iter()
+            .find(|state| state.kind == 3 && state.target == u64::from(slot))
+            .unwrap();
+        assert_eq!(state.hits, hit as u32);
+        assert_eq!(state.until, 0);
+        assert!(kernel.port_police(station).is_none());
+    }
+    submit(&mut kernel, 5, "passer-counter-1".into(), punch(true));
+    assert_eq!(
+        kernel
+            .contact_states(character, 5)
+            .into_iter()
+            .find(|state| state.kind == 8)
+            .unwrap()
+            .hits,
+        1
+    );
+    for hit in 2..=5 {
+        submit(
+            &mut kernel,
+            hit as u64 + 4,
+            format!("passer-counter-{hit}"),
+            punch(true),
+        );
+    }
+    let player = kernel
+        .contact_states(character, 9)
+        .into_iter()
+        .find(|state| state.kind == 8)
+        .unwrap();
+    assert_eq!(player.hits, 5);
+    let layout: serde_json::Value =
+        serde_json::from_str(kernel.place_layout(station).unwrap().1).unwrap();
+    let expected_ticks = layout["knockout_real_ms"]
+        .as_u64()
+        .unwrap()
+        .saturating_mul(loaded.time.k)
+        .div_ceil(loaded.time.region_tick_ms);
+    assert_eq!(player.until, 9 + expected_ticks);
+    assert!(kernel.port_police(station).is_none());
+    let log = kernel.fact_log().clone();
+    let mut restored = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
+    assert_eq!(
+        restored
+            .contact_states(character, 9)
+            .into_iter()
+            .find(|state| state.kind == 8)
+            .unwrap(),
+        player
+    );
+    assert!(
+        restored
+            .submit_intent(
+                9,
+                &Intent {
+                    intent_id: "cannot-punch-while-ko".into(),
+                    character,
+                    session_character: character,
+                    body: punch(false)
+                }
+            )
+            .is_err()
+    );
+    assert!(
+        restored
+            .submit_intent(
+                9,
+                &Intent {
+                    intent_id: "cannot-move-while-ko".into(),
+                    character,
+                    session_character: character,
+                    body: IntentBody::RoomMove { room: room.clone() }
+                }
+            )
+            .is_err()
+    );
+    restored
+        .advance_port_police(player.until, loaded.time.k, loaded.time.region_tick_ms)
+        .unwrap();
+    submit(
+        &mut restored,
+        player.until,
+        "fifth-punch-knocks-passer-out".into(),
+        punch(false),
+    );
+    let fallen = restored
+        .contact_states(character, player.until)
+        .into_iter()
+        .find(|state| state.kind == 3 && state.target == u64::from(slot))
+        .unwrap();
+    assert_eq!(fallen.hits, 5);
+    assert!(fallen.until > player.until);
+    assert!(
+        restored
+            .submit_intent(
+                player.until,
+                &Intent {
+                    intent_id: "cannot-hit-ko".into(),
+                    character,
+                    session_character: character,
+                    body: punch(false)
+                }
+            )
+            .is_err()
+    );
+    restored
+        .advance_port_police(fallen.until, loaded.time.k, loaded.time.region_tick_ms)
+        .unwrap();
+    submit(
+        &mut restored,
+        fallen.until,
+        "passer-recovers".into(),
+        punch(false),
+    );
+    assert_eq!(
+        restored
+            .contact_states(character, fallen.until)
+            .into_iter()
+            .find(|state| state.kind == 3 && state.target == u64::from(slot))
+            .unwrap()
+            .hits,
+        1
+    );
+}
+
+#[test]
+fn furniture_breaks_after_five_fists_or_one_shot() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let room = match kernel.room_of(character) {
+        kernel::RoomOf::InRoom { room, .. } => room,
+        _ => panic!("a room is required"),
+    };
+    kernel
+        .advance_port_police(1, loaded.time.k, loaded.time.region_tick_ms)
+        .unwrap();
+    for hit in 1..=5 {
+        kernel
+            .submit_intent(
+                hit,
+                &Intent {
+                    intent_id: format!("furniture-punch-{hit}"),
+                    character,
+                    session_character: character,
+                    body: IntentBody::Contact {
+                        kind: 7,
+                        target: 101,
+                        aux: 0,
+                        station: false,
+                        room: room.clone(),
+                        shot: false,
+                        counter: false,
+                    },
+                },
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        kernel
+            .contact_states(character, 5)
+            .into_iter()
+            .find(|state| state.kind == 7 && state.target == 101)
+            .unwrap()
+            .hits,
+        5
+    );
+    assert!(
+        kernel
+            .contact_states(character, 5)
+            .into_iter()
+            .find(|state| state.kind == 7 && state.target == 101)
+            .unwrap()
+            .broken
+    );
+    kernel
+        .submit_intent(
+            6,
+            &Intent {
+                intent_id: "furniture-shot".into(),
+                character,
+                session_character: character,
+                body: IntentBody::Contact {
+                    kind: 7,
+                    target: 102,
+                    aux: 0,
+                    station: false,
+                    room,
+                    shot: true,
+                    counter: false,
+                },
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        kernel
+            .contact_states(character, 6)
+            .into_iter()
+            .find(|state| state.kind == 7 && state.target == 102)
+            .unwrap()
+            .hits,
+        5
+    );
+}
+
+#[test]
+fn accepted_contact_is_projected_to_the_player() {
+    let mut loaded = starting::load(&root()).unwrap();
+    let character = controlled(&loaded.kernel);
+    let room = match loaded.kernel.room_of(character) {
+        kernel::RoomOf::InRoom { room, .. } => room,
+        _ => panic!("a room is required"),
+    };
+    loaded
+        .kernel
+        .advance_port_police(1, loaded.time.k, loaded.time.region_tick_ms)
+        .unwrap();
+    let clock = Arc::new(ManualClock::default());
+    let step = loaded.time.region_tick_ms.div_ceil(loaded.time.k);
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        0,
+        Some(loaded.layouts),
+    );
+    let mut client = open(&server, 1);
+    clock.advance(step);
+    let reply = send(
+        &mut client,
+        &Signed::IntentSubmit(SubmitBody {
+            request: 1,
+            intent_id: "protocol-contact".into(),
+            intent: ProtocolIntentBody {
+                kind: "contact.report".into(),
+                type_version: 1,
+                payload: serde_json::json!({"kind":7,"target":101,"aux":0,
+                "station":false,"room":room,"shot":false,"counter":false}),
+            },
+        }),
+    );
+    assert!(
+        matches!(
+            reply.send,
+            Some(ServerMessage::IntentResult {
+                outcome: Outcome::Accepted,
+                ..
+            })
+        ),
+        "{reply:?}"
+    );
+    let ServerMessage::Aboard {
+        me: Some(me),
+        contacts,
+        ..
+    } = client.conn.aboard(1).unwrap()
+    else {
+        panic!("contact projection expected")
+    };
+    assert_eq!(me.id, Some(character.0));
+    assert_eq!(
+        contacts
+            .iter()
+            .find(|state| state.kind == 7 && state.target == 101)
+            .map(|state| state.hits),
+        Some(1)
+    );
+}
+
+#[test]
 fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_lift_crossing() {
     let loaded = starting::load(&root()).unwrap();
     let character = controlled(&loaded.kernel);

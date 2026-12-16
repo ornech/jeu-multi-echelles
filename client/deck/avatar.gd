@@ -30,6 +30,20 @@ var dead := false:
 			return
 		dead = value
 		queue_redraw()
+var knocked_out := false:
+	set(value):
+		if knocked_out == value:
+			return
+		knocked_out = value
+		queue_redraw()
+var _punch_left := 0.0
+
+
+func punch() -> void:
+	if dead or knocked_out:
+		return
+	_punch_left = 0.20
+	queue_redraw()
 ## Colours of the suit, of its fittings and of the lamp on the back.
 var suit := Color("a7b1bb")
 var accent := Color("c8893b")
@@ -98,7 +112,8 @@ void fragment() {
 
 func advance(delta: float, heading: Vector2) -> void:
 	_time += delta
-	moving = heading != Vector2.ZERO
+	_punch_left = maxf(0.0, _punch_left - delta)
+	moving = heading != Vector2.ZERO and not knocked_out
 	if moving:
 		_phase += delta * 9.0
 		rotation = lerp_angle(rotation, heading.angle() + PI * 0.5, 1.0 - exp(-14.0 * delta))
@@ -113,7 +128,7 @@ func advance(delta: float, heading: Vector2) -> void:
 ## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
 ## animated poses to twenty images a second: while it is unchanged the drawing is too.
 func _look() -> Array:
-	return [dead, cuffed, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
+	return [dead, knocked_out, _punch_left > 0.0, cuffed, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
 			badge, emblem,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if not pose.is_empty() else 0]
@@ -122,29 +137,38 @@ func _look() -> Array:
 func _draw() -> void:
 	var outline := Color("0b0f13")
 	var dark := Color("58636e")
-	var stride := sin(_phase) * 11.0 if moving and not dead else 0.0
-	var breath := sin(_time * 1.7) * 0.6 if not dead else 0.0
+	var fallen := dead or knocked_out
+	var stride := sin(_phase) * 11.0 if moving and not fallen else 0.0
+	var breath := sin(_time * 1.7) * 0.6 if not fallen else sin(_time * 2.2) * 1.4 if knocked_out else 0.0
+	if knocked_out:
+		draw_set_transform(Vector2.ZERO, -0.48)
 	if not seated:
 		draw_set_transform(Vector2(5, 8).rotated(-rotation))
-		draw_circle(Vector2.ZERO, 28.0 if dead else 25.0, Color(0, 0, 0, 0.38))
-		draw_set_transform(Vector2.ZERO)
+		draw_circle(Vector2.ZERO, 28.0 if fallen else 25.0, Color(0, 0, 0, 0.38))
+		draw_set_transform(Vector2.ZERO, -0.48 if knocked_out else 0.0)
 		for side: float in [-1.0, 1.0]:
-			var foot := Vector2(side * 20.0, -11.0 if side < 0.0 else 15.0) if dead \
+			var foot := Vector2(side * 18.0, -20.0 if side < 0.0 else 17.0) if knocked_out \
+					else Vector2(side * 20.0, -11.0 if side < 0.0 else 15.0) if dead \
 					else Vector2(side * 9.0, -stride * side)
 			_limb(Vector2(side * 8.0, 2), foot, 7.0, outline, dark)
 			draw_circle(foot + Vector2(0, -4), 7.0, outline)
 			draw_circle(foot + Vector2(0, -4), 5.0, Color("343c44"))
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector2(side * 17.0, 0)
-		var hand := Vector2(-33.0, -17.0) if dead and side < 0.0 \
+		var hand := Vector2(-31.0, -28.0) if knocked_out and side < 0.0 \
+				else Vector2(30.0, 24.0) if knocked_out \
+				else Vector2(-33.0, -17.0) if dead and side < 0.0 \
 				else Vector2(31.0, 17.0) if dead \
+				else Vector2(side * 3.0, -52.0) if _punch_left > 0.0 and side > 0.0 \
 				else Vector2(side * 7.0, -28.0) if cuffed \
 				else _seated_hand(side) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
 				else Vector2(side * 8.0, -29.0) if pistol_drawn \
+				else Vector2(26.0, 15.0) if pose == "toolbox" and side > 0.0 \
+				else _posed_hand(side) if pose == "toolbox" \
 				else _posed_hand(side) if not moving and not pose.is_empty() \
 				else Vector2(side * 23.0, stride * side * 0.9 - 2.0)
-		if dead:
+		if fallen:
 			var elbow := Vector2(-24.0, -7.0) if side < 0.0 else Vector2(23.0, 5.0)
 			_limb(shoulder, elbow, 6.5, outline, suit.darkened(0.12))
 			_limb(elbow, hand, 6.0, outline, suit.darkened(0.12))
@@ -152,17 +176,17 @@ func _draw() -> void:
 			_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
 		draw_circle(hand, 6.0, outline)
 		draw_circle(hand, 4.4, accent)
-	if cuffed and not dead:
+	if cuffed and not fallen:
 		for side: float in [-1.0, 1.0]:
 			draw_arc(Vector2(side * 7, -28), 5, 0, TAU, 18, outline, 4, true)
 			draw_arc(Vector2(side * 7, -28), 5, 0, TAU, 18, Color("cbd9df"), 2, true)
 		draw_line(Vector2(-3, -28), Vector2(3, -28), Color("a2b9c5"), 3, true)
-	if pistol_drawn and not cuffed and not dead and not seated and not carrying:
+	if pistol_drawn and not cuffed and not fallen and not seated and not carrying:
 		# The barrel points along the avatar's local -y, between both hands.
 		draw_rect(Rect2(-5.0, PISTOL_MUZZLE.y + 1.0, 10.0, 27.0), outline)
 		draw_rect(Rect2(-3.0, PISTOL_MUZZLE.y + 4.0, 6.0, 20.0), Color("59646d"))
 		draw_rect(Rect2(-4.0, PISTOL_MUZZLE.y, 8.0, 5.0), Color("9daab2"))
-	if not dead and (carrying or (pose == "meal" and not moving)):
+	if not fallen and (carrying or (pose == "meal" and not moving)):
 		var tray := Rect2(-19, -44, 38, 24)
 		draw_rect(tray, Color("aab4bc"))
 		draw_rect(tray, outline, false, 2.0)
@@ -170,12 +194,12 @@ func _draw() -> void:
 		draw_circle(Vector2(-7, -32), 5.8, Color("c9702f"))
 		draw_circle(Vector2(9, -37), 4.5, Color("d6dde2"))
 		draw_circle(Vector2(9, -27), 4.5, Color("8fb76a"))
-	if not dead and not moving and pose == "tablet":
+	if not fallen and not moving and pose == "tablet":
 		var pad := Rect2(-10, -40, 20, 13)
 		draw_rect(pad, Color("1c2630"))
 		draw_rect(pad, outline, false, 2.0)
 		draw_rect(pad.grow(-3), Color("4fb8c8").darkened(0.2 - 0.1 * sin(_time * 2.0)))
-	if not dead and not moving and pose == "coffee":
+	if not fallen and not moving and pose == "coffee":
 		draw_circle(Vector2(0, -34), 8.0, outline)
 		draw_circle(Vector2(0, -34), 6.4, Color("e8ecef"))
 		draw_circle(Vector2(0, -34), 4.2, Color("4a2c1a"))
@@ -184,14 +208,15 @@ func _draw() -> void:
 			var rise := fposmod(_time * 0.6 + i * 0.25, 1.0)
 			var puff := Vector2(sin(_time * 2.0 + i * 1.7) * 3.0 + (i - 1.5) * 2.5, -42.0 - rise * 18.0)
 			draw_circle(puff, 2.0 + rise * 2.5, Color(0.95, 0.97, 1.0, 0.8 * (1.0 - rise)))
-	if not dead and not moving and pose == "newspaper":
+	if not fallen and not moving and pose == "newspaper":
 		draw_rect(Rect2(-20, -40, 40, 17), Color("eee7d2"))
 		for line in 3:
 			draw_line(Vector2(-16, -36 + line * 4), Vector2(16, -36 + line * 4),
 					Color("59616a"), 1.0)
-	if not dead and not moving and pose == "toolbox":
-		draw_rect(Rect2(-18, -38, 36, 20), Color("c45b32"))
-		draw_rect(Rect2(-8, -43, 16, 7), Color("d98b42"), false, 3.0)
+	if not fallen and pose == "toolbox":
+		draw_rect(Rect2(24, 5, 23, 19), Color("c45b32"))
+		draw_rect(Rect2(30, 0, 11, 6), Color("d98b42"), false, 3.0)
+		draw_line(Vector2(27, 11), Vector2(44, 11), Color("f0b34a"), 2.0, true)
 	# Backpack, shoulders, helmet.
 	_pill(Vector2(0, 12), Vector2(26, 18 + breath), outline, Color("495560"))
 	draw_circle(Vector2(-7, 17), 3.0, Color("232a31"))
@@ -205,9 +230,18 @@ func _draw() -> void:
 	draw_circle(Vector2(1, -1), 9.0, helmet_color)
 	draw_arc(Vector2(0, -3), 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
 	draw_arc(Vector2(0, -3), 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
-	draw_circle(Vector2(0, 16), 2.2, Color("39434b") if dead else lamp)
+	draw_circle(Vector2(0, 16), 2.2, Color("39434b") if fallen else lamp)
 	if dead:
 		draw_line(Vector2(-4.0, -7.0), Vector2(4.0, 1.0), Color("a9b5b8"), 1.5)
+	if knocked_out:
+		draw_set_transform(Vector2.ZERO)
+		var orbit := _time * 2.6
+		for index in 3:
+			var angle := orbit + TAU * float(index) / 3.0
+			var centre := Vector2(cos(angle) * 22.0, -37.0 + sin(angle) * 6.0)
+			var radius := 4.0 + 1.2 * sin(_time * 4.0 + index)
+			draw_line(centre + Vector2(-radius, 0), centre + Vector2(radius, 0), Color("f5d55f"), 2.0, true)
+			draw_line(centre + Vector2(0, -radius), centre + Vector2(0, radius), Color("f5d55f"), 2.0, true)
 	if not uniform_faction.is_empty():
 		# Epaulettes and the emblem are drawn last so the helmet cannot hide them.
 		draw_line(Vector2(-22.0, 0.0), Vector2(-15.0, 0.0), accent, 5.0)
@@ -256,7 +290,7 @@ func _posed_hand(side: float) -> Vector2:
 		"meal":
 			return Vector2(side * 10.0, -29.0 + sin(_time * 2.5) * 3.0)
 		"toolbox":
-			return Vector2(side * 14.0, -26.0 + sin(_time * 4.0) * 4.0)
+			return Vector2(side * 22.0, 17.0 + sin(_time * 3.0) * 1.5)
 		"talk":
 			if side > 0.0:
 				return Vector2(20.0 + sin(_time * 3.1) * 4.0, -20.0 + sin(_time * 4.3) * 6.0)

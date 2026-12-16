@@ -1,8 +1,11 @@
 extends Node2D
 ## Local presentation of anonymous hall passers. The server owns deaths and the shot history.
 
+signal counter_requested(slot: int, room: String)
+
 const Avatar := preload("res://deck/avatar.gd")
 const PathSearch := preload("res://deck/path_search.gd")
+const ShotResponse := preload("res://deck/shot_response.gd")
 const PX := 96.0
 const SPEED := 2.8
 const TARGET_RADIUS := 0.25
@@ -16,9 +19,14 @@ var _map_transform := Transform2D.IDENTITY
 var _layout: Dictionary
 var _people := {}
 var _last_shot_tick := -1
+var _session_contact_floor := -1
+var _player_knocked_out := false
 var _restored := {}
 var _search: PathSearch
 var _request_serial := 0
+var _contact_tick := 0
+var _player_position := Vector2.ZERO
+var _player_room := ""
 var _route_style: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/port_people.json"))
 
 
@@ -99,8 +107,11 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				actor.position = _restored[slot].position
 			add_child(actor)
 			person = {"avatar": actor, "room": room, "path": PackedVector2Array(),
-				"fleeing": false, "alive": true, "slot": slot, "leg": slot * 3, "pause": 0.0,
-				"previous_room": "", "request": 0, "pending": false}
+				"fleeing": false, "alive": true, "slot": slot, "leg": slot * 3,
+				"pause": _route_pause(slot, 0), "walking_speed": _passer_speed(slot),
+				"previous_room": "", "request": 0, "pending": false,
+				"fighting": false, "counter_left": 0.0, "counter_tick": -1,
+				"shot_response": ShotResponse.new()}
 			if _restored.has(slot):
 				person.path = _restored[slot].path
 				person.fleeing = bool(_restored[slot].fleeing)
@@ -129,6 +140,57 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 		_last_shot_tick = int(shot.tick)
 		on_shot(point_from_local(str(shot.room), int(shot.x_mm), int(shot.y_mm)),
 				str(shot.room))
+
+
+func set_contacts(states: Array, tick: int, player_id: int,
+		player_knocked_out := false) -> void:
+	_contact_tick = tick
+	if _session_contact_floor < 0:
+		_session_contact_floor = tick
+	if player_knocked_out:
+		_player_knocked_out = true
+	elif _player_knocked_out:
+		_player_knocked_out = false
+	for slot: int in _people:
+		var person: Dictionary = _people[slot]
+		var state := {}
+		for candidate: Dictionary in states:
+			if int(candidate.get("kind", 0)) == 3 and int(candidate.get("target", -1)) == slot:
+				state = candidate
+				break
+		var actor: Avatar = person.avatar
+		actor.knocked_out = int(state.get("until", 0)) > tick
+		if player_knocked_out and int(state.get("attacker", -1)) == player_id \
+				and int(state.get("hits", 0)) > 0:
+			person.ignored_contact_tick = int(state.get("last_tick", -1))
+			person.fighting = false
+			person.path = PackedVector2Array()
+			person.pending = false
+			person.request = -1
+			person.fleeing = false
+			person.pause = 0.0
+		person.fighting = not player_knocked_out \
+				and person.alive and not actor.knocked_out \
+				and int(state.get("hits", 0)) > 0 and int(state.get("until", 0)) == 0 \
+				and int(state.get("last_tick", -1)) >= _session_contact_floor \
+				and int(state.get("last_tick", -1)) > int(person.get("ignored_contact_tick", -1)) \
+				and int(state.get("last_tick", -1)) > _last_shot_tick \
+				and int(state.get("attacker", -1)) == player_id \
+				and (_player_room.is_empty() or str(person.room) == _player_room)
+		if bool(person.fighting) or actor.knocked_out:
+			person.path = PackedVector2Array()
+			person.pending = false
+			person.request = -1
+			person.fleeing = false
+		elif player_knocked_out:
+			person.fighting = false
+		elif int(state.get("hits", 0)) > 0:
+			person.fighting = false
+			person.path = PackedVector2Array()
+			person.pending = false
+			person.request = -1
+			person.fleeing = false
+			person.pause = 0.0
 
 
 func hit_at(point: Vector2) -> int:
@@ -166,6 +228,7 @@ func room_of_avatar(actor: Avatar) -> String:
 
 
 func on_shot(origin: Vector2, room: String) -> void:
+	_last_shot_tick = maxi(_last_shot_tick, _contact_tick)
 	var audible := {room: true}
 	for door: Dictionary in _plan.doors:
 		if room in door.between:
@@ -173,8 +236,15 @@ func on_shot(origin: Vector2, room: String) -> void:
 			audible[str(door.between[1])] = true
 	for slot: int in _people:
 		var person: Dictionary = _people[slot]
-		if not person.alive or not audible.has(person.room):
+		if not person.alive or (person.avatar as Avatar).knocked_out \
+				or not audible.has(person.room):
 			continue
+		person.fighting = false
+		person.pending = false
+		person.request = -1
+		person.path = PackedVector2Array()
+		person.fleeing = true
+		person.shot_response.start()
 		var current: Vector2 = (person.avatar as Avatar).position / PX
 		var goal := _exit_away(current, origin, str(person.room))
 		var goals: Array = []
@@ -193,7 +263,10 @@ func on_shot(origin: Vector2, room: String) -> void:
 		_request_path(slot, person, goals, true)
 
 
-func advance(delta: float) -> void:
+func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
+		openness: Array = []) -> void:
+	_player_position = player
+	_player_room = room
 	if _search == null:
 		return
 	for result: Dictionary in _search.collect():
@@ -207,17 +280,52 @@ func advance(delta: float) -> void:
 		if not person.alive:
 			continue
 		var actor: Avatar = person.avatar
+		if actor.knocked_out:
+			actor.advance(delta, Vector2.ZERO)
+			continue
+		if _player_knocked_out:
+			person.fighting = false
+		if bool(person.get("fighting", false)) and str(person.room) != _player_room:
+			person.fighting = false
+		if bool(person.get("fighting", false)):
+			var here := actor.position / PX
+			if str(person.room) == _player_room:
+				var distance := here.distance_to(_player_position)
+				actor.facing = (_player_position - here).normalized()
+				if distance > 0.85:
+					var next := here.move_toward(_player_position, walking_speed * delta)
+					if _grid.is_free(next):
+						actor.position = next * PX
+						actor.advance(delta, (next - here).normalized())
+				elif _plan.clear_melee(here, _player_position, openness):
+					person.counter_left = maxf(0.0, float(person.counter_left) - delta)
+					if person.counter_left <= 0.0:
+						person.counter_left = 1.0
+						actor.punch()
+						if int(person.get("counter_tick", -1)) != _contact_tick:
+							person.counter_tick = _contact_tick
+							counter_requested.emit(slot, str(person.room))
+			actor.advance(delta, Vector2.ZERO)
+			continue
+		if person.shot_response.active() and person.shot_response.phase == "waiting":
+			if person.shot_response.advance(delta):
+				person.fleeing = false
+				person.path = PackedVector2Array()
+				person.pause = 0.0
+			else:
+				actor.advance(delta, Vector2.ZERO)
+				continue
 		if person.path.is_empty() and not person.fleeing and not person.pending:
 			person.pause = maxf(0.0, float(person.pause) - delta)
 			if person.pause <= 0.0:
 				_request_path(slot, person, _walking_goals(person))
-				person.pause = pause_seconds
+				person.pause = _route_pause(slot, int(person.leg))
 		var path: PackedVector2Array = person.path
 		if path.is_empty():
 			actor.advance(delta, Vector2.ZERO)
 			continue
 		var current := actor.position / PX
-		var speed := SPEED if person.fleeing else walking_speed
+		var speed := SPEED if person.fleeing else float(person.walking_speed)
 		var next := current.move_toward(path[0], speed * delta)
 		var heading := (next - current).normalized()
 		if _grid.is_free(next):
@@ -230,6 +338,8 @@ func advance(delta: float) -> void:
 			if next.distance_to(path[0]) < 0.03:
 				path.remove_at(0)
 				person.path = path
+				if path.is_empty() and person.shot_response.phase == "fleeing":
+					person.shot_response.reached_safety()
 		else:
 			person.path = PackedVector2Array()
 
@@ -264,9 +374,10 @@ func _walking_goals(person: Dictionary) -> Array:
 			var other: String = neighbors[(int(person.leg) + offset) % neighbors.size()]
 			if not allow_return and other == person.previous_room:
 				continue
-			var destination := _home(int(person.leg), other)
+			var destination := _home(int(person.slot) + int(person.leg) * 7, other)
 			if not destination.is_finite():
 				continue
+			destination = _vary_destination(destination, other, int(person.slot), int(person.leg))
 			if not goals.has(destination):
 				goals.append(destination)
 	if not neighbors.is_empty():
@@ -285,6 +396,34 @@ func _walking_goals(person: Dictionary) -> Array:
 			continue
 		goals.append(point)
 	return goals
+
+
+## Each passer keeps a deterministic but individual pause, so a shared signal or update cannot
+## make the crowd depart as a synchronized line.
+func _route_pause(slot: int, leg: int) -> float:
+	var phase := float(hash("passer:%d:%d" % [slot, leg]) % 1001) / 1000.0
+	return pause_seconds * (0.55 + phase * 1.25)
+
+
+## Small stable differences between people keep their pace from forming a single moving line.
+func _passer_speed(slot: int) -> float:
+	var phase := float(hash("passer-speed:%d" % slot) % 1001) / 1000.0
+	return walking_speed * (0.88 + phase * 0.24)
+
+
+## Shift each destination slightly for each passer and leg so traffic does not form a single line.
+## The path search checks the shifted point against the room's actual walkable geometry.
+func _vary_destination(point: Vector2, room: String, slot: int, leg: int) -> Vector2:
+	var piece: Dictionary = _plan.piece_named(room)
+	if piece.is_empty():
+		return point
+	var rect: Rect2 = piece.rect.grow(-1.0)
+	var phase := float(hash("%d:%d" % [slot, leg]) % 1001) / 500.0 - 1.0
+	var offset := Vector2(phase * 0.3, float(hash("%d:%d:y" % [slot, leg]) % 1001) / 500.0 * 0.3 - 0.15)
+	var shifted := point + offset
+	if rect.has_point(shifted) and _grid.is_free(shifted):
+		return shifted
+	return point
 
 
 func point_from_local(room: String, x_mm: int, y_mm: int) -> Vector2:

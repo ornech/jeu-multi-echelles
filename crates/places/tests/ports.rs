@@ -593,20 +593,18 @@ fn layout_names_the_scene_and_turns_of_each_module() {
         serde_json::from_str(&layout(&bases, &recipe, &styles(), &modules, 1).unwrap()).unwrap();
     let ports = data["bases"].as_array().unwrap();
     assert_eq!(ports.len(), bases.len());
-    assert_eq!(
-        ports
-            .iter()
-            .map(|port| port["passer_slots"].as_array().unwrap().len())
-            .sum::<usize>(),
-        629
-    );
     let file = recipe_file();
     for (port, base) in ports.iter().zip(&bases) {
-        let expected = if base.kind == "equipe_miniere" {
-            0
-        } else {
-            6 + base.docks.unwrap_or(0) as usize
-        };
+        let own = &file["recettes_propres"][base.kind.as_str()];
+        let hall = own["passants_hall"]
+            .as_u64()
+            .or_else(|| file["passants_hall"].as_u64())
+            .unwrap();
+        let per_dock = own["passants_par_quai"]
+            .as_u64()
+            .or_else(|| file["passants_par_quai"].as_u64())
+            .unwrap();
+        let expected = (hall + per_dock * base.docks.unwrap_or(0) as u64) as usize;
         assert_eq!(
             port["passer_slots"].as_array().unwrap().len(),
             expected,

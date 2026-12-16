@@ -141,6 +141,21 @@ struct StationCharacterHitPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ContactPayload {
+    kind: u8,
+    target: u64,
+    #[serde(default)]
+    aux: u64,
+    station: bool,
+    room: String,
+    #[serde(default)]
+    shot: bool,
+    #[serde(default)]
+    counter: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PoliceEscortPayload {
     module: u32,
     x_mm: i64,
@@ -786,6 +801,28 @@ fn submit(
                 Ok(StationCharacterHitPayload { handle }) if handle > 0 => {
                     kernel::IntentBody::StationCharacterHit { handle }
                 }
+                _ => return malformed(),
+            }
+        }
+        "contact.report" => {
+            match serde_json::from_value::<ContactPayload>(body.intent.payload.clone()) {
+                Ok(ContactPayload {
+                    kind,
+                    target,
+                    aux,
+                    station,
+                    room,
+                    shot,
+                    counter,
+                }) => kernel::IntentBody::Contact {
+                    kind,
+                    target,
+                    aux,
+                    station,
+                    room,
+                    shot,
+                    counter,
+                },
                 _ => return malformed(),
             }
         }

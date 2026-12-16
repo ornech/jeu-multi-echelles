@@ -13,6 +13,7 @@ mod canonical;
 mod cargo;
 mod catalog;
 mod commerce;
+mod contact;
 mod creation;
 mod credit;
 mod crew_health;
@@ -69,6 +70,7 @@ pub use cargo::{
 };
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use commerce::{BasketLine, Commerce, LineReview, LineVerdict, Reading};
+pub use contact::ContactState;
 pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
 pub use crew_order::CrewState;

@@ -1095,3 +1095,5 @@ Le **menottage** (`cuffed`) immobilise et désarme le personnage interpellé ; l
 **Caution policière (premier incrément)** : paiement fixé à 30 000 crédits par JF pour libérer au poste un personnage menotté. Transfert de son compte personnel au compte du port ; aucun remboursement prévu dans cet incrément. Choix fictif provisoire.
 
 Le **boîtier de porte** (`door control`) commande une porte depuis un de ses côtés. Sa destruction impose l’état **à réparer** (`needs repair`). Le **Service de maintenance** (`maintenance`) de la faction du lieu dépêche un technicien visible en jaune ; ses interventions et blessures sont conservées dans les faits de la porte.
+
+Le **contact de mêlée** (`contact`) est un coup de poing réellement porté à courte portée. Cinq contacts reçus provoquent un **KO** (`knockout`) non létal de cinq minutes réelles. La **dégradation** (`damage`) d'un meuble ou terminal le rend **cassé** (`broken`) après un tir ou cinq coups de poing.

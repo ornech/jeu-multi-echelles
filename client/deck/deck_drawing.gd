@@ -25,6 +25,8 @@ const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", 
 
 var _shop_wall_layer: Node2D
 var _furniture_layer: Node2D
+var _damage_layer: Node2D
+var _broken_props := {}
 var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
@@ -51,6 +53,7 @@ func build(model: DeckPlan) -> void:
 	_layer(_paint_floors, -8)
 	_layer(_paint_pod_pipes, -6)
 	_furniture_layer = _layer(_paint_props, 0)
+	_damage_layer = _layer(_paint_damage, 1)
 	_wall_layer = _layer(_paint_walls, 8)
 	_shop_wall_layer = _layer(_paint_shop_walls, 8)
 	_layer(_paint_pod_frames, 8)
@@ -68,6 +71,31 @@ func build(model: DeckPlan) -> void:
 func refresh_furniture() -> void:
 	_furniture_layer.queue_redraw()
 	_shop_wall_layer.queue_redraw()
+	_damage_layer.queue_redraw()
+
+
+func set_broken_props(ids: Dictionary) -> void:
+	if ids == _broken_props:
+		return
+	_broken_props = ids.duplicate()
+	if _damage_layer != null:
+		_damage_layer.queue_redraw()
+	if _glow != null:
+		_glow.queue_redraw()
+
+
+func _paint_damage(canvas: CanvasItem) -> void:
+	for prop: Dictionary in plan.props:
+		if not _broken_props.has(DeckPlan.prop_contact_id(prop)):
+			continue
+		var r: Rect2 = prop.rect
+		r = Rect2(r.position * PX, r.size * PX)
+		canvas.draw_rect(r, Color(0.10, 0.13, 0.15, 0.67))
+		var centre := r.get_center()
+		canvas.draw_line(centre + Vector2(-14, -11), centre + Vector2(12, 9),
+				Color("8c4c33"), 2.0, true)
+		canvas.draw_line(centre + Vector2(12, -9), centre + Vector2(-11, 12),
+				Color("8c4c33"), 2.0, true)
 
 
 func set_hatches_open(open: Dictionary) -> void:
@@ -1133,6 +1161,8 @@ func _led(c: CanvasItem, at: Vector2, colour: Color, phase: float) -> void:
 
 func _paint_glow(c: CanvasItem) -> void:
 	for prop: Dictionary in plan.props:
+		if not _broken_props.is_empty() and _broken_props.has(DeckPlan.prop_contact_id(prop)):
+			continue
 		if str(prop.get("image", "")) != "":
 			continue
 		var r := _turned(c, prop)

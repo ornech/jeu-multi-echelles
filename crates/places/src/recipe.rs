@@ -46,6 +46,9 @@ pub struct Recipe {
     /// One information kiosk near each group of this many docks; zero disables dock kiosks.
     pub(crate) information_docks_per_terminal: u64,
     pub(crate) passer_corpse_real_ms: u64,
+    pub(crate) knockout_real_ms: u64,
+    pub(crate) knockout_punches: u64,
+    pub(crate) decor_punches: u64,
     pub(crate) police_arrival_real_ms: u64,
     pub(crate) police_warning_interval_real_ms: u64,
     pub(crate) police_warning_count: u64,
@@ -169,6 +172,9 @@ impl Recipe {
                 &file["corps_passant_duree_reelle_ms"],
                 "corps_passant_duree_reelle_ms",
             )?,
+            knockout_real_ms: positive(&file["ko_duree_reelle_ms"], "ko_duree_reelle_ms")?,
+            knockout_punches: positive(&file["ko_coups_de_poing"], "ko_coups_de_poing")?,
+            decor_punches: positive(&file["decor_coups_de_poing"], "decor_coups_de_poing")?,
             police_arrival_real_ms: positive(
                 &file["police_arrivee_reelle_ms"],
                 "police_arrivee_reelle_ms",

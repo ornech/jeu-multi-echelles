@@ -569,6 +569,8 @@ pub enum ServerMessage {
         /// Doors out of order in the place or the vessel the character is in.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         doors: Vec<DoorState>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        contacts: Vec<ContactStatus>,
         /// Other vessels occupying numbered docks of the current establishment.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         docked_vessels: Vec<DockedVessel>,
@@ -853,6 +855,8 @@ pub enum AboardAccess {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Whereabouts {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<u64>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub cuffed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1000,6 +1004,21 @@ pub struct DoorState {
     pub repair_worker: bool,
     pub repair_due: u64,
     pub resume_due: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContactStatus {
+    pub place: u64,
+    pub kind: u8,
+    pub target: u64,
+    pub aux: u64,
+    pub until: u64,
+    pub hits: u32,
+    #[serde(default)]
+    pub broken: bool,
+    pub attacker: u64,
+    pub last_tick: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,6 +1,7 @@
 //! Entry point of the kernel: records facts of the world; a robot reacts to
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
+mod contact;
 mod doors;
 
 use alloc::borrow::ToOwned;
@@ -398,6 +399,9 @@ impl Kernel {
         }
         state
             .doors
+            .load_policy(state.place_layouts.values().map(|(_, json)| json.as_str()));
+        state
+            .contacts
             .load_policy(state.place_layouts.values().map(|(_, json)| json.as_str()));
         self.log.set_zero_state(state);
         self.snapshot(0).map_err(ZeroStateError::Checkpoint)
@@ -1278,6 +1282,21 @@ impl Kernel {
                             .and_then(|place| u64::try_from(*place).ok())
                             .and_then(|place| self.station_character_target(EntityId(place), *handle))
                             .and_then(|target| i64::try_from(target.0).ok()).as_ref()),
+            IntentBody::Contact {
+                kind,
+                target,
+                aux,
+                counter,
+                ..
+            } => matches!(fact.payload(),
+                FactPayload::Declared(hit) if hit.fact.name == "contact.resulted"
+                    && (*counter || hit.fields.get("attacker") == i64::try_from(intent.character.0).ok().as_ref())
+                    && hit.fields.get("kind") == Some(&i64::from(if *counter { crate::contact::PLAYER } else { *kind }))
+                    && hit.fields.get("target") == i64::try_from(if *counter { intent.character.0 } else { *target }).ok().as_ref()
+                    && hit.fields.get("aux") == Some(&i64::try_from(if *counter { 0 } else { *aux }).unwrap_or(i64::MAX))
+                    && (!*counter || (hit.fields.get("source_kind") == Some(&i64::from(*kind))
+                        && hit.fields.get("source_target") == i64::try_from(*target).ok().as_ref()
+                        && hit.fields.get("source_aux") == i64::try_from(*aux).ok().as_ref()))),
             IntentBody::StationPoliceContact { officer } => matches!(fact.payload(),
                 FactPayload::Declared(contact) if contact.fact.name == "station.police.cuffed"
                     && contact.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()
@@ -1621,6 +1640,14 @@ impl Kernel {
         if self.crew_hp(intent.character) == Some(0) {
             return Err(IntentRejection::Projectile("character.dead"));
         }
+        if self.log.state().contacts.states.values().any(|state| {
+            state.kind == crate::contact::PLAYER
+                && state.target == intent.character.0
+                && state.until > tick
+        }) && !matches!(&intent.body, IntentBody::StationPresence { .. })
+        {
+            return Err(IntentRejection::Projectile("character.knocked_out"));
+        }
         if self.character_cuffed(intent.character)
             && !matches!(
                 &intent.body,
@@ -1643,6 +1670,19 @@ impl Kernel {
             }
             IntentBody::StationCharacterHit { handle } => {
                 return self.report_station_character_hit(tick, intent, *handle);
+            }
+            IntentBody::Contact {
+                kind,
+                target,
+                aux,
+                station,
+                room,
+                shot,
+                counter,
+            } => {
+                return self.report_contact(
+                    tick, intent, *kind, *target, *aux, *station, room, *shot, *counter,
+                );
             }
             IntentBody::StationPoliceContact { officer } => {
                 return self.report_police_contact(tick, intent, *officer);

@@ -60,7 +60,7 @@ func _initialize() -> void:
 
 	door.set_fault(1, 5)
 	door.server = {"worker_active": true, "repairing": false}
-	_run(maintenance, door, 0.2, openness)
+	_run(maintenance, door, 15.2, openness)
 	check(maintenance.avatars().size() == 1, "a technician appears for a broken door")
 	var avatar: Node2D = maintenance.avatars()[0]
 	check(maintenance.door_of_avatar(avatar) == door, "he is known by his door")
@@ -84,13 +84,31 @@ func _initialize() -> void:
 	_run(maintenance, door, 30.0, openness)
 	check(avatar.position.distance_to(door.centre * 96.0) < 1.3 * 96.0, "he comes back after 15 s of calm")
 
+	var worker_room := str(plan.piece_at(avatar.position / 96.0).get("piece", ""))
+	var flee_before := _count("worker-flee")
+	door.server = {"worker_active": true, "repairing": true}
+	maintenance.set_contacts([{"kind": 6, "target": door.key, "hits": 1,
+		"until": 0, "attacker": 99}], 2, 99)
+	maintenance.advance(0.1, [door], openness, avatar.position / 96.0, worker_room)
+	check(_count("worker-flee") == flee_before + 1,
+		"a fist attack interrupts the technician's repair once")
+	maintenance.advance(0.1, [door], openness, avatar.position / 96.0, worker_room)
+	check(_count("worker-flee") == flee_before + 1,
+		"the fight does not repeatedly interrupt the same repair")
+	maintenance.set_contacts([], 3, 99)
+	door.server = {"worker_active": true, "repairing": false}
+	maintenance.advance(0.1, [door], openness, Vector2(2, 3))
+	check(maintenance._workers[door.key].phase == "fleeing",
+		"the technician returns home before resuming work")
+	_run(maintenance, door, 30.0, openness)
+
 	door.set_fault(0, 6)
 	_run(maintenance, door, 20.0, openness)
 	check(maintenance.avatars().is_empty(), "he leaves once the door is repaired")
 
 	door.set_fault(2, 7)
 	door.server = {"worker_active": true}
-	_run(maintenance, door, 0.2, openness)
+	_run(maintenance, door, 15.2, openness)
 	check(maintenance.avatars().size() == 1, "a new fault brings a new technician")
 	door.server = {"worker_active": false}
 	_run(maintenance, door, 0.2, openness)

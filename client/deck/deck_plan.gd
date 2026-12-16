@@ -42,6 +42,15 @@ var _cockpit_collision: Array[PackedVector2Array] = []
 var openings: Array = []
 ## `{kind, rect, solid, variant, piece, turns, image}`; `turns` in quarter turns, `image` a path or "".
 var props: Array = []
+
+
+## Stable key of a physical piece of furniture across view reconstruction.
+static func prop_contact_id(prop: Dictionary) -> int:
+	var rect: Rect2 = prop.rect
+	var stable := "%s|%s|%d|%d|%d|%d" % [str(prop.piece), str(prop.kind),
+			roundi(rect.position.x * 1000.0), roundi(rect.position.y * 1000.0),
+			roundi(rect.size.x * 1000.0), roundi(rect.size.y * 1000.0)]
+	return (stable.hash() & 0x7fffffff) + 1
 ## The pieces of furniture and the nodes of an interior that could not be placed, each a sentence
 ## (specs/noyau/amenagement-des-classes.md, 3.3).
 var reports: Array = []
@@ -240,6 +249,15 @@ func is_free(point: Vector2, openness: Array) -> bool:
 			return false
 	for i in hatches.size():
 		if not bool(hatch_open.get(i, false)) and _touches(hatches[i].rect, point):
+			return false
+	return true
+
+
+## Short fist travel must not cross a wall, a closed door or solid furniture.
+func clear_melee(from: Vector2, to: Vector2, openness: Array) -> bool:
+	var steps := maxi(2, ceili(from.distance_to(to) / 0.1))
+	for index in range(1, steps):
+		if not is_free(from.lerp(to, float(index) / float(steps)), openness):
 			return false
 	return true
 

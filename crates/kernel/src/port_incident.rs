@@ -125,6 +125,16 @@ impl PortIncidents {
         self.presences.get(&character).copied()
     }
 
+    pub(crate) fn presences_at(
+        &self,
+        station: EntityId,
+    ) -> impl Iterator<Item = (EntityId, PortPresence)> + '_ {
+        self.presences
+            .iter()
+            .filter(move |(_, presence)| presence.present && presence.station == station)
+            .map(|(character, presence)| (*character, *presence))
+    }
+
     pub(crate) fn police_at(&self, station: EntityId) -> Option<PortPolice> {
         self.police.get(&station).copied()
     }
