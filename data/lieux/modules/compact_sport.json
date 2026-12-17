@@ -1,0 +1,14 @@
+{
+  "controle": "c0faa69ca2da11b9",
+  "fonction": "salle de sport",
+  "genere_depuis": "compact_sport.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

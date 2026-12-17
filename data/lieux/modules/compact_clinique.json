@@ -1,0 +1,14 @@
+{
+  "controle": "52dff913485aefd7",
+  "fonction": "clinique",
+  "genere_depuis": "compact_clinique.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

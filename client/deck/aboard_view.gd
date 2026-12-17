@@ -131,6 +131,7 @@ var avatar: Avatar
 var station_clerk: Avatar
 var _trade_counters: Array = []
 var _trade_clerks := {}
+var _shop_attendants := {}
 var _trade_subjects := {}
 var _clerk_counter := 0
 ## Avatars of the other crew members, by name.
@@ -1268,7 +1269,13 @@ func interaction_near() -> Dictionary:
 					continue
 				if declared.is_empty() or declared == "cargo_container":
 					continue
-				var apart := position_m.distance_to(prop.rect.get_center())
+				var point: Vector2 = prop.rect.get_center()
+				# Wide service desks are usable along their surface, not only opposite their centre.
+				if str(prop.get("kind", "")) == "service_counter" \
+						or (str(prop.get("kind", "")) == "console" \
+							and not str(prop.get("service_id", "")).is_empty()):
+					point = position_m.clamp(prop.rect.position, prop.rect.end)
+				var apart := position_m.distance_to(point)
 				if apart >= CONSOLE_REACH:
 					continue
 				var screen := str(prop.get("screen", ""))
@@ -1281,7 +1288,7 @@ func interaction_near() -> Dictionary:
 				candidates.append({"action": action, "distance": apart, "priority": 55,
 						"interaction_id": declared, "screen": screen, "index": -1,
 						"page": str(prop.get("page", "")),
-						"subject": str(prop.get("subject", "")), "point": prop.rect.get_center()})
+						"subject": str(prop.get("subject", "")), "point": point})
 			# Plans without a declared console still offer the one their genre carries.
 			if not console_declared and near_console():
 				candidates.append({"action": "screen", "distance":
@@ -2490,13 +2497,29 @@ func _place_in(room: String) -> void:
 	if plan == null or plan.piece_named(room).is_empty():
 		return
 	_trace_connection("place_in room=%s from=%s position=%s" % [room, shown_room, position_m])
-	position_m = plan.centre_of(room)
+	position_m = _public_port_position(room, plan.centre_of(room))
 	shown_room = room
 	_trace_connection("place_in done room=%s position=%s" % [shown_room, position_m])
 	if avatar != null:
 		avatar.position = position_m * PX
 	if camera != null:
 		camera.position = position_m * PX
+
+
+func _public_port_position(room: String, preferred: Vector2) -> Vector2:
+	var kiosks: Array = plan.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.piece) == room and str(prop.kind) == "shopfront")
+	if kiosks.is_empty():
+		return preferred
+	if plan.is_free(preferred, _openness()) \
+			and not kiosks.any(func(prop: Dictionary) -> bool: return prop.rect.has_point(preferred)):
+		return preferred
+	var span: Vector2 = plan.piece_named(room).rect.size
+	for step in range(1, ceili(span.length() / DeckPlan.RADIUS)):
+		for point: Vector2 in _places.floor_near(room, preferred, step * DeckPlan.RADIUS):
+			if not kiosks.any(func(prop: Dictionary) -> bool: return prop.rect.has_point(point)):
+				return point
+	return preferred
 
 
 func _vessel_room() -> String:
@@ -3097,6 +3120,47 @@ func _add_station_clerk() -> void:
 		return
 
 
+func _add_shop_attendants() -> void:
+	if _station_plan == null:
+		return
+	var counters := {}
+	for prop: Dictionary in _station_plan.props:
+		if str(prop.get("kind", "")) != "service_counter":
+			continue
+		var service := str(prop.get("service_id", ""))
+		if service.is_empty():
+			continue
+		if not counters.has(service):
+			counters[service] = prop
+	var seen := {}
+	for shop: Dictionary in _station_plan.props:
+		if str(shop.get("kind", "")) != "shopfront":
+			continue
+		var service := str(shop.get("service_id", ""))
+		if service.is_empty() or not counters.has(service):
+			continue
+		var counter: Dictionary = counters[service]
+		if not str(counter.get("interaction_id", "")).is_empty():
+			continue
+		var name := "%s:%s" % [str(shop.get("piece", "")), service]
+		seen[name] = true
+		var actor: Avatar = _shop_attendants.get(name)
+		if actor == null:
+			actor = _add_avatar(Color("395b72"))
+			actor.name = "ShopAttendant_" + service
+			actor.greyscale = true
+			actor.pose = "tablet"
+			_shop_attendants[name] = actor
+		var front := Vector2.DOWN.rotated(float(counter.get("turns", 0)) * PI * 0.5)
+		actor.position = (counter.rect.get_center() - front * 0.75) * PX
+		actor.facing = front
+		actor.visible = docked
+	for name: String in _shop_attendants.keys():
+		if not seen.has(name):
+			_shop_attendants[name].queue_free()
+			_shop_attendants.erase(name)
+
+
 func clerk_available() -> bool:
 	return station_clerk != null and station_clerk.visible \
 			and not _dead_npcs.has("delivery_clerk") \
@@ -3131,6 +3195,10 @@ func _refresh_trade_furniture() -> void:
 	if station_clerk != null:
 		station_clerk.visible = docked and not _dead_npcs.has("delivery_clerk")
 	_add_trade_clerks()
+	_add_shop_attendants()
+	if shown_room in changed_rooms and not outside:
+		position_m = _public_port_position(shown_room, position_m)
+		avatar.position = position_m * PX
 	# A new counter may occupy the character's former standing point; stay in this room.
 	if shown_room in changed_rooms and not outside and not plan.is_free(position_m, _openness()):
 		for step in range(1, ceili((plan.piece_named(shown_room).rect as Rect2).size.length() / DeckPlan.RADIUS)):
@@ -3286,6 +3354,7 @@ func _restore_player_display(saved: Dictionary) -> void:
 	position_m = saved.position
 	if bool(piece.get("local_only", false)) and (saved.port_position as Vector2).is_finite():
 		position_m = _station_map_transform * (saved.port_position as Vector2)
+	position_m = _public_port_position(room, position_m)
 	facing_m = saved.facing
 	pistol_drawn = bool(saved.pistol)
 	sitting = bool(saved.sitting)
@@ -3308,6 +3377,7 @@ func _clear_world() -> void:
 	_police_deployment = null
 	_escort = null
 	_trade_clerks.clear()
+	_shop_attendants.clear()
 	_trade_subjects.clear()
 	_maintenance = null
 	_repair_door = null
@@ -3584,6 +3654,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_report_ramp_overlap(vessel_class)
 	_add_station_clerk()
 	_add_trade_clerks()
+	_add_shop_attendants()
 	for data: Dictionary in plan.doors:
 		var door := Door.new()
 		_world.add_child(door)

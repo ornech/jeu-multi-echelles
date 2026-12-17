@@ -1,0 +1,14 @@
+{
+  "controle": "6b11b9cc2596bea3",
+  "fonction": "armurerie",
+  "genere_depuis": "compact_armurerie.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

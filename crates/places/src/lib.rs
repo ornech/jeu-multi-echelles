@@ -18,7 +18,7 @@ mod docking;
 pub use docking::dock_capacities;
 
 /// Stored with a materialized layout so later code can distinguish its generator revision.
-pub const GENERATOR_VERSION: &str = concat!("places/", env!("CARGO_PKG_VERSION"));
+pub const GENERATOR_VERSION: &str = concat!("places/", env!("CARGO_PKG_VERSION"), "/compact-1");
 
 /// Why the tool stopped: a stable key and what it is about.
 #[derive(Clone, Debug, PartialEq, Eq)]

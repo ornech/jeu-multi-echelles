@@ -193,6 +193,7 @@ fn layout_entry(
                 "rect": [rect.x, rect.y, rect.w, rect.h],
                 "doors": joints.iter().map(|joint| joint["at"].clone()).collect::<Vec<_>>(),
                 "joints": joints,
+                "places": module.places,
             })
         })
         .collect();
@@ -279,6 +280,10 @@ fn layout_entry(
         },
         "modules": placed,
     });
+    if active_recipe.compact.is_some() {
+        entry["public_hall"] = json!(0);
+        entry["hall_places"] = json!(port.hall_places);
+    }
     if let Some(ring) = &port.ring {
         entry["ring"] = json!([ring.from, ring.to]);
         entry["lift"] = json!([ring.lift, ring.hub]);

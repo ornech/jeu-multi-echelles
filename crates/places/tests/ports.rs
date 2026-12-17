@@ -147,6 +147,17 @@ fn count(port: &Port, function: &Value) -> usize {
         .iter()
         .filter(|m| m.function == function)
         .count()
+        + port
+            .modules
+            .iter()
+            .flat_map(|m| &m.places)
+            .filter(|name| name.as_str() == function)
+            .count()
+        + port
+            .hall_places
+            .iter()
+            .filter(|name| name.as_str() == function)
+            .count()
 }
 
 /// A fresh directory for one test.
@@ -216,7 +227,11 @@ fn another_establishment_does_not_change_a_plan() {
 fn every_establishment_has_one_berth_per_dock_and_no_overlap() {
     let (bases, modules, file) = (bases(), modules(), recipe_file());
     let recipe = recipe(&file, &modules);
-    let ways = [&file["centre"], &file["allee"]];
+    let ways = [
+        &file["centre"],
+        &file["allee"],
+        &file["implantation_compacte"]["place"],
+    ];
     let gallery = &file["galerie"];
     assert!(!bases.is_empty());
     for root in 0..100 {
@@ -489,7 +504,10 @@ fn every_ground_base_has_an_authority_and_police() {
 /// A function of the recipe without module is named at load.
 #[test]
 fn a_missing_module_is_named() {
-    let (mut modules, file) = (modules(), recipe_file());
+    let (mut modules, mut file) = (modules(), recipe_file());
+    file.as_object_mut()
+        .unwrap()
+        .remove("implantation_compacte");
     let wanted = file["centre"].as_str().unwrap();
     modules.retain(|m| m.function != wanted);
     let refused = Recipe::parse(&file.to_string(), &modules).unwrap_err();
@@ -504,6 +522,9 @@ fn a_missing_module_is_named() {
 fn a_renamed_module_needs_no_change_of_code() {
     let (scenes, sheets) = copies("rename");
     let mut file = recipe_file();
+    file.as_object_mut()
+        .unwrap()
+        .remove("implantation_compacte");
     let old = file["centre"].as_str().unwrap().to_string();
     let module = modules().into_iter().find(|m| m.function == old).unwrap();
     let text = fs::read_to_string(scenes.join(format!("{}.tscn", module.name))).unwrap();
@@ -520,6 +541,41 @@ fn a_renamed_module_needs_no_change_of_code() {
     let recipe = recipe(&file, &modules);
     let port = assemble(&base("any", 6, 100), &recipe, &modules, 1).unwrap();
     assert_eq!(count(&port, &file["centre"]), 1);
+}
+
+#[test]
+fn a_missing_compact_module_is_named() {
+    let (mut modules, file) = (modules(), recipe_file());
+    let wanted = file["implantation_compacte"]["halls"][0]["module"]
+        .as_str()
+        .unwrap();
+    modules.retain(|module| module.name != wanted);
+    let refused = Recipe::parse(&file.to_string(), &modules).unwrap_err();
+    assert_eq!(
+        (refused.reason, refused.detail.as_str()),
+        ("places.no_module", wanted)
+    );
+}
+
+#[test]
+fn a_renamed_compact_module_needs_no_change_of_code() {
+    let mut modules = modules();
+    let mut file = recipe_file();
+    let halls = file["implantation_compacte"]["halls"]
+        .as_array_mut()
+        .unwrap();
+    for (index, hall) in halls.iter_mut().enumerate() {
+        let old = hall["module"].as_str().unwrap();
+        let module = modules
+            .iter_mut()
+            .find(|module| module.name == old)
+            .unwrap();
+        module.name = format!("renamed_hall_{index}");
+        hall["module"] = json!(module.name);
+    }
+    let recipe = recipe(&file, &modules);
+    let port = assemble(&base("any", 6, 100), &recipe, &modules, 1).unwrap();
+    assert!(port.modules[0].module.starts_with("renamed_hall_"));
 }
 
 /// LX-T07: the committed sheets are those of the scenes; a changed scene is seen.
@@ -765,21 +821,15 @@ fn every_mine_has_one_dock_and_the_rooms_of_its_own_recipe() {
     for mine in &mines {
         let own = &file["recettes_propres"][&mine.kind];
         let port = assemble(mine, &recipe, &modules, 1).unwrap();
-        let count = |function: &Value| {
-            port.modules
-                .iter()
-                .filter(|m| json!(m.function) == *function)
-                .count()
-        };
         assert_eq!(mine.docks, Some(1));
-        assert_eq!(count(&pad(&file, mine)), 1, "{}", mine.name);
+        assert_eq!(count(&port, &pad(&file, mine)), 1, "{}", mine.name);
         assert!(all_reached(&port), "{}", mine.name);
         for function in own["socle"].as_array().unwrap() {
-            assert!(count(function) >= 1, "{}: {function}", mine.name);
+            assert!(count(&port, function) >= 1, "{}: {function}", mine.name);
         }
         // Nothing of the town of a port: no captaincy.
         for function in file["par_port"].as_array().unwrap() {
-            assert_eq!(count(function), 0, "{}: {function}", mine.name);
+            assert_eq!(count(&port, function), 0, "{}: {function}", mine.name);
         }
     }
     // The mines are not held to a look of their own: there are more of them than looks.

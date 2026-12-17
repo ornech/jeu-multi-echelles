@@ -1,0 +1,14 @@
+{
+  "controle": "ded4427cad41f255",
+  "fonction": "banque",
+  "genere_depuis": "compact_banque.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

@@ -21,6 +21,8 @@ const OUTLINE := Color(0.39, 0.9, 0.63, 0.7)
 @export var interaction_id := ""
 ## A hall counter is included only when the port layout advertises this service.
 @export var service_id := ""
+## The maintenance service may restore this prop after it is reported broken.
+@export var repairable := false
 @export var service_label := ""
 @export var screen := ""
 ## A specialized post names the MFD page it shows alone (`screen = "mfd"`).
@@ -41,6 +43,7 @@ func entry() -> Dictionary:
 	return {"kind": kind, "centre": position / PX, "size": size, "quarter_turns": quarter_turns,
 			"solid": solid, "console": console, "interaction_id": interaction_id,
 			"service_id": service_id, "service_label": service_label,
+			"repairable": repairable,
 			"screen": screen, "page": page, "subject": subject, "action": action,
 			"variant": variant, "image": image}
 

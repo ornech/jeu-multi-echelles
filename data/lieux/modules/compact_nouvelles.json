@@ -1,0 +1,14 @@
+{
+  "controle": "08f20260c9d538a5",
+  "fonction": "bureau des nouvelles",
+  "genere_depuis": "compact_nouvelles.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

@@ -2065,7 +2065,7 @@ impl Kernel {
         self.port_hall_passers(station).unwrap_or(0)
     }
 
-    /// Public reception beside the docks: the hub in orbit, the central hall on the ground.
+    /// The recorded public reception; older orbital plans used the hub by default.
     pub fn port_public_hall(&self, station: EntityId) -> u32 {
         let Some((_, text)) = self.place_layout(station) else {
             return 0;
@@ -2073,6 +2073,12 @@ impl Kernel {
         let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
             return 0;
         };
+        if let Some(hall) = layout["public_hall"]
+            .as_u64()
+            .and_then(|id| u32::try_from(id).ok())
+        {
+            return hall;
+        }
         if layout["on_ground"].as_bool() == Some(true) {
             return 0;
         }

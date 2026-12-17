@@ -1,0 +1,14 @@
+{
+  "controle": "b3d4ef97e904b82c",
+  "fonction": "bar",
+  "genere_depuis": "compact_bar.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

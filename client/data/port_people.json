@@ -2,5 +2,30 @@
   "statut": "DÉCISION DE CONCEPTION — présentation locale",
   "route_variation_m": 0.35,
   "route_waypoint_spacing_m": 2.5,
-  "description": "Small visual deviations on passers' walking paths, checked against existing collision geometry. No population or movement speed is defined here."
+  "description": "Local visual path variation and relative destination attraction: distraction, work, constraint. Population and walking speed are defined elsewhere.",
+  "destination_attraction": {
+    "weights": {
+      "distraction": 3,
+      "work": 2,
+      "constraint": 1
+    },
+    "default": "work",
+    "services": {
+      "bar": "distraction",
+      "casino": "distraction",
+      "sport": "distraction",
+      "cantine": "distraction",
+      "chapelle": "distraction",
+      "dortoir": "distraction",
+      "bains": "distraction",
+      "barbier": "distraction",
+      "tatoueur": "distraction",
+      "clinique": "constraint",
+      "commissariat": "constraint",
+      "police": "constraint",
+      "tribunal": "constraint",
+      "capitainerie": "constraint",
+      "public_reception": "work"
+    }
+  }
 }

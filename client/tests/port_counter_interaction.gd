@@ -1,0 +1,157 @@
+extends SceneTree
+## Named faction desks must answer E along their accessible public counter, without offers.
+
+const Aboard := preload("res://deck/aboard_view.gd")
+const DeckPlan := preload("res://deck/deck_plan.gd")
+const WalkGrid := preload("res://deck/walk_grid.gd")
+const Texts := preload("res://scripts/texts.gd")
+
+var failures := 0
+var checks := 0
+
+
+func _initialize() -> void:
+	create_timer(45.0).timeout.connect(func() -> void:
+		printerr("Faction desk verification timed out")
+		quit(2))
+	call_deferred("_run")
+
+
+func check(value: bool, label: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		printerr("FAIL: ", label)
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty():
+		printerr("Expected server fixture path")
+		quit(2)
+		return
+	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
+	check(verify_desks(fixture, false), "recorded faction desks verification completes")
+	check(verify_desks(fixture, true), "eight empty faction desks verification completes")
+	check(verify_fallback(fixture), "unaffiliated clerk and terminal verification completes")
+	print("Faction desk interaction: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func make_view(fixture: Dictionary, message: Dictionary) -> Aboard:
+	var view := Aboard.new()
+	view.texts = Texts.new()
+	root.add_child(view)
+	view.set_process(false)
+	view.take_port_layout(fixture.port)
+	view.receive(message)
+	view.take_systems({"state": "on", "tick": 1,
+		"vessel": {"berth": str(fixture.port.layout.name)}})
+	return view
+
+
+func verify_desks(fixture: Dictionary, full: bool) -> bool:
+	var message: Dictionary = fixture.aboard.duplicate(true)
+	if full:
+		var prototype: Dictionary = message.trade_counters[0]
+		message.trade_counters = []
+		for index in 8:
+			var entry: Dictionary = prototype.duplicate(true)
+			entry.issuer = 100 + index
+			entry.faction = "Test faction %d" % index
+			entry.hp = 3
+			entry.contracts = []
+			message.trade_counters.append(entry)
+	var view := make_view(fixture, message)
+	var events: Array = []
+	view.interaction_used.connect(func(id: String, screen: String, _index: int, _page: String, subject: String) -> void:
+		events.append({"id": id, "screen": screen, "subject": subject}))
+	var checked := 0
+	for prop: Dictionary in view.plan.props:
+		if not str(prop.get("interaction_id", "")).begins_with("trade_clerk_"):
+			continue
+		checked += 1
+		var issuer := int(prop.subject)
+		var front := Vector2.DOWN.rotated(float(prop.turns) * PI * 0.5)
+		var sideways := front.orthogonal()
+		var depth: float = prop.rect.size.y if int(prop.turns) % 2 == 0 else prop.rect.size.x
+		var room := str(prop.piece)
+		var local: DeckPlan = view.plan.navigation_copy([room])
+		var grid := WalkGrid.new(local, 0.1)
+		for offset in [-0.9, 0.0, 0.9]:
+			var at: Vector2 = prop.rect.get_center() + front * (depth * 0.5 + 0.6) + sideways * offset
+			check(grid.is_free(at), "public counter position is walkable")
+			view.position_m = at
+			view.shown_room = room
+			var near: Dictionary = view.interaction_near()
+			check(near.get("subject", "") == str(issuer),
+				"named faction %d answers at counter offset %.1f" % [issuer, offset])
+			var expected := "commercial_terminal" if offset > 0.0 else "delivery_contracts"
+			check(near.get("screen", "") == expected,
+				"vendor and terminal can each be selected from the aisle")
+			events.clear()
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_E
+			key.pressed = true
+			view.handle_game_input(key)
+			check(events.size() == 1 and events[0].subject == str(issuer),
+				"E dispatches the selected faction interaction")
+	check(checked == message.trade_counters.size(), "every represented faction is tested")
+	var reception := str(view.shown_room)
+	view.shown_room = str(message.me.room)
+	message.me.room = reception
+	message.tick = int(message.get("tick", 1)) + 1
+	view.receive(message)
+	var shops: Array = view.plan.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.piece) == reception and prop.kind == "shopfront")
+	check(not shops.any(func(shop: Dictionary) -> bool: return shop.rect.has_point(view.position_m)),
+		"arrival in the hall starts outside the kiosks")
+	view.position_m = shops[0].rect.get_center()
+	var update: Dictionary = fixture.port.duplicate(true)
+	update.layout.style.wear = int(update.layout.style.get("wear", 0)) + 1
+	view.take_port_layout(update)
+	view.receive(message)
+	shops = view.plan.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.piece) == reception and prop.kind == "shopfront")
+	check(not shops.any(func(shop: Dictionary) -> bool: return shop.rect.has_point(view.position_m)),
+		"restoring a former kiosk position returns the player to public floor")
+	var first: Dictionary = message.trade_counters[0]
+	first.hp = 0
+	first.corpse_visible = false
+	message.tick = int(message.get("tick", 1)) + 1
+	view.receive(message)
+	check(not view.faction_clerk_available(int(first.issuer)), "dead vendor still has no dialogue")
+	for prop: Dictionary in view.plan.props:
+		if str(prop.get("interaction_id", "")) != "trade_terminal_%d" % int(first.issuer):
+			continue
+		var front := Vector2.DOWN.rotated(float(prop.turns) * PI * 0.5)
+		view.shown_room = str(prop.piece)
+		view.position_m = prop.rect.get_center() + front * 0.8
+		var near: Dictionary = view.interaction_near()
+		check(near.get("interaction_id", "") == prop.interaction_id,
+			"terminal remains usable without the vendor")
+		view.position_m += front * 2.0
+		check(view.interaction_near().get("subject", "") != str(first.issuer),
+			"distant desk stays out of reach")
+	view.free()
+	return true
+
+
+func verify_fallback(fixture: Dictionary) -> bool:
+	var message: Dictionary = fixture.aboard.duplicate(true)
+	message.trade_counters = []
+	var view := make_view(fixture, message)
+	var checked := 0
+	for prop: Dictionary in view.plan.props:
+		if str(prop.get("interaction_id", "")) not in ["delivery_clerk", "commercial_terminal"]:
+			continue
+		checked += 1
+		var front := Vector2.DOWN.rotated(float(prop.turns) * PI * 0.5)
+		var depth: float = prop.rect.size.y if int(prop.turns) % 2 == 0 else prop.rect.size.x
+		view.shown_room = str(prop.piece)
+		view.position_m = prop.rect.get_center() + front * (depth * 0.5 + 0.5)
+		check(view.interaction_near().get("interaction_id", "") == prop.interaction_id,
+			"generic clerk and terminal can each be selected from the aisle")
+	check(checked == 2, "generic kiosk has a clerk and a terminal")
+	view.free()
+	return true

@@ -1,0 +1,14 @@
+{
+  "controle": "708fbb2f0a921103",
+  "fonction": "marché",
+  "genere_depuis": "compact_marche.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

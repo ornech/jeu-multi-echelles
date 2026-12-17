@@ -201,8 +201,12 @@ func _describe_module(id: int) -> void:
 	if id == PortPlan.public_hall(layout):
 		for service: String in layout.get("hall_services", []):
 			services.append(service.capitalize())
+		for service: String in layout.get("hall_places", []):
+			services.append(service.capitalize())
 	for module: Dictionary in layout.get("modules", []):
 		if int(module.get("id", -1)) == id:
+			for service: String in module.get("places", []):
+				services.append(service.capitalize())
 			if str(module.get("role", "")) in ["service", "authority"]:
 				services.append(str(module.get("function", "")).capitalize())
 	_detail_services.text = texts.text("client.port_info.available_here", {
@@ -299,7 +303,13 @@ func _build_services() -> void:
 	for service: String in layout.get("hall_services", []):
 		_add_service(rows, service, PortPlan.public_hall(layout))
 		listed += 1
+	for service: String in layout.get("hall_places", []):
+		_add_service(rows, service, PortPlan.public_hall(layout))
+		listed += 1
 	for module: Dictionary in layout.get("modules", []):
+		for service: String in module.get("places", []):
+			_add_service(rows, service, int(module.get("id", 0)))
+			listed += 1
 		var function_name := str(module.get("function", ""))
 		if function_name.is_empty() or str(module.get("role", "")) not in ["service", "authority"]:
 			continue

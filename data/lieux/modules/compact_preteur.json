@@ -1,0 +1,14 @@
+{
+  "controle": "bb58a1666c486a37",
+  "fonction": "prêteur sur gages",
+  "genere_depuis": "compact_preteur.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

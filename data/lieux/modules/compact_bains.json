@@ -1,0 +1,14 @@
+{
+  "controle": "ae9558b192716434",
+  "fonction": "bains",
+  "genere_depuis": "compact_bains.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}

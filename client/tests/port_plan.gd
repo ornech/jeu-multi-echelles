@@ -18,7 +18,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var layout := {"modules": [
+	var layout := {"lift": [0, 2], "modules": [
 		{"id": 0, "module": "sas", "turns": 0, "rect": [0, 0, 4000, 4000],
 			"joints": [{"at": [4000, 2000], "side": 1, "peer": 1},
 				{"at": [0, 2000], "side": 3, "peer": 2}]},
@@ -38,11 +38,69 @@ func _run() -> void:
 		"modules": [{"id": 0, "module": "hall", "turns": 0,
 			"rect": [0, 0, 32000, 28000], "joints": []}]}
 	var hall: Dictionary = PortPlan.build(hall_layout, 0, vessel)
+	var eight_counter_layout := hall_layout.duplicate(true)
+	eight_counter_layout["trade_counters"] = []
+	for index in 8:
+		eight_counter_layout.trade_counters.append({"issuer": index + 1,
+			"faction": "Test faction %d" % (index + 1), "kind": "organization",
+			"contracts": [], "counter": 1, "hp": 3, "corpse_visible": false})
+	var eight_counter_port: Dictionary = PortPlan.build(eight_counter_layout, 0, vessel)
+	var eight_counter_plan := DeckPlan.new(eight_counter_port,
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json")))
+	var faction_booths: Array = eight_counter_plan.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.get("service_id", "")) == "trade" and prop.kind == "shopfront")
+	if faction_booths.size() != 8:
+		printerr("expected eight faction booths, got ", faction_booths.size())
+		quit(1)
+		return
+	var contiguous := true
+	for first_index in faction_booths.size():
+		var first_rect: Rect2 = faction_booths[first_index].rect
+		var neighbours := 0
+		for second_index in faction_booths.size():
+			if second_index == first_index:
+				continue
+			var second_rect: Rect2 = faction_booths[second_index].rect
+			var overlap_x := minf(first_rect.end.x, second_rect.end.x) \
+				- maxf(first_rect.position.x, second_rect.position.x)
+			var overlap_y := minf(first_rect.end.y, second_rect.end.y) \
+				- maxf(first_rect.position.y, second_rect.position.y)
+			if overlap_x > 0.001 and overlap_y > 0.001:
+				contiguous = false
+			elif (absf(first_rect.end.x - second_rect.position.x) < 0.01 \
+					or absf(second_rect.end.x - first_rect.position.x) < 0.01) and overlap_y > 0.0:
+				neighbours += 1
+			elif (absf(first_rect.end.y - second_rect.position.y) < 0.01 \
+					or absf(second_rect.end.y - first_rect.position.y) < 0.01) and overlap_x > 0.0:
+				neighbours += 1
+		if neighbours == 0:
+			contiguous = false
+	if not contiguous:
+		printerr("faction booths must touch without overlapping")
+		quit(1)
+		return
+	var eight_counter_grid := WalkGrid.new(eight_counter_plan, 0.1)
+	var access_ok := true
+	for booth: Dictionary in faction_booths:
+		var issuer := str(booth.subject)
+		var front := Vector2.DOWN.rotated(float(booth.turns) * PI * 0.5)
+		var approach: Vector2 = booth.rect.get_center() + front * 3.0
+		access_ok = access_ok and not eight_counter_grid.path(Vector2(16, 4), approach).is_empty()
+		for prop: Dictionary in eight_counter_plan.props:
+			if str(prop.get("subject", "")) != issuer \
+					or str(prop.get("kind", "")) not in ["service_counter", "console"]:
+				continue
+			access_ok = access_ok and booth.rect.grow(0.01).encloses(prop.rect)
+	if not access_ok:
+		printerr("faction booths need reachable entrances with counters and terminals inside")
+		quit(1)
+		return
 	var hall_counters: Array = hall.pieces[0].props.filter(func(prop: Dictionary) -> bool:
 		return str(prop.get("kind", "")) == "service_counter")
 	var hall_drawn := DeckPlan.new(hall, JSON.parse_string(FileAccess.get_file_as_string(
 		"res://data/bord.json")))
 	var passers := PortPassers.new()
+	passers.pause_seconds = 0.0
 	root.add_child(passers)
 	passers.configure(hall_drawn, WalkGrid.new(hall_drawn, 0.1), hall_layout)
 	var passer_entries := []
@@ -90,9 +148,9 @@ func _run() -> void:
 	for shop: Dictionary in hall_drawn.props.filter(func(prop: Dictionary) -> bool:
 		return prop.kind == "shopfront"):
 		var entrance: Vector2 = shop.rect.get_center() + Vector2(0, 3.4)
-		var public_point: Vector2 = shop.rect.get_center() + Vector2(0, 2.1)
+		var staff_point: Vector2 = shop.rect.get_center() - Vector2(0, 0.4)
 		shops_ok = shops_ok and not hall_grid.path(Vector2(16, 14), entrance).is_empty() \
-			and not hall_grid.path(entrance, public_point).is_empty()
+			and hall_grid.path(entrance, staff_point).is_empty()
 		var back_wall: Vector2 = shop.rect.get_center() + Vector2(0, -2.75)
 		shops_ok = shops_ok and not hall_grid.is_free(back_wall)
 	if not shops_ok:

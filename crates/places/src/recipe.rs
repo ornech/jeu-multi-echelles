@@ -19,6 +19,7 @@ pub(crate) struct Clearance {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
+    pub(crate) compact: Option<Compact>,
     /// The function every wing hangs from.
     pub(crate) centre: String,
     pub(crate) gallery: String,
@@ -73,6 +74,16 @@ pub struct Recipe {
     pub(crate) attempts: u64,
     /// The kinds of establishment that have a recipe of their own.
     own: BTreeMap<String, Recipe>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Compact {
+    pub(crate) halls: Vec<(usize, String)>,
+    pub(crate) rooms: BTreeMap<String, String>,
+    pub(crate) plaza: String,
+    pub(crate) courts: BTreeMap<String, (String, usize)>,
+    pub(crate) central: Vec<String>,
+    pub(crate) shops: Vec<String>,
 }
 
 impl Recipe {
@@ -141,7 +152,72 @@ impl Recipe {
             let value = positive(&file["degagement_mm"][name], "degagement_mm")?;
             i64::try_from(value).map_err(|_| invalid("degagement_mm"))
         };
+        let compact = file
+            .get("implantation_compacte")
+            .map(|compact| {
+                let module_name = |value: &Value| -> Result<String, Error> {
+                    let name = value
+                        .as_str()
+                        .ok_or_else(|| invalid("implantation_compacte"))?;
+                    if modules.iter().any(|m| m.name == name) {
+                        Ok(name.to_owned())
+                    } else {
+                        refuse("places.no_module", name)
+                    }
+                };
+                let halls = compact["halls"]
+                    .as_array()
+                    .ok_or_else(|| invalid("halls"))?
+                    .iter()
+                    .map(|hall| {
+                        Ok((
+                            usize::try_from(positive(&hall["au_plus"], "au_plus")?)
+                                .map_err(|_| invalid("au_plus"))?,
+                            module_name(&hall["module"])?,
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, Error>>()?;
+                if halls.is_empty() || halls.windows(2).any(|p| p[0].0 >= p[1].0) {
+                    return Err(invalid("halls"));
+                }
+                let rooms = compact["locaux"]
+                    .as_object()
+                    .ok_or_else(|| invalid("locaux"))?
+                    .iter()
+                    .map(|(function, name)| {
+                        let name = module_name(name)?;
+                        if !modules
+                            .iter()
+                            .any(|m| m.name == name && m.function == *function)
+                        {
+                            return Err(invalid("locaux"));
+                        }
+                        Ok((function.clone(), name))
+                    })
+                    .collect::<Result<_, Error>>()?;
+                Ok(Compact {
+                    halls,
+                    rooms,
+                    plaza: function(&compact["place"], "place")?,
+                    central: list(&compact["services_interieurs"], "services_interieurs")?,
+                    shops: list(&compact["boutiques_interieures"], "boutiques_interieures")?,
+                    courts: compact["halls"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|hall| {
+                            let name = module_name(&hall["module"])?;
+                            let court = module_name(&hall["place_module"])?;
+                            let count = usize::try_from(positive(&hall["places"], "places")?)
+                                .map_err(|_| invalid("places"))?;
+                            Ok((name, (court, count)))
+                        })
+                        .collect::<Result<_, Error>>()?,
+                })
+            })
+            .transpose()?;
         Ok(Recipe {
+            compact,
             clearance: Clearance {
                 width: side("largeur")?,
                 back: side("recul")?,
@@ -254,15 +330,16 @@ impl Recipe {
         let is = |name: &String| name == function;
         if self.berth.iter().chain(&self.orbit_berth).any(is) {
             "berth"
-        } else if [
-            &self.centre,
-            &self.gallery,
-            &self.concourse,
-            &self.hub,
-            &self.lift,
-        ]
-        .into_iter()
-        .any(is)
+        } else if self.compact.as_ref().is_some_and(|c| c.plaza == function)
+            || [
+                &self.centre,
+                &self.gallery,
+                &self.concourse,
+                &self.hub,
+                &self.lift,
+            ]
+            .into_iter()
+            .any(is)
         {
             "circulation"
         } else if is(&self.counter)

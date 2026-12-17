@@ -45,6 +45,7 @@ pub struct Placed {
     pub rect: Rect,
     /// Its connectors in the plan, each with the module it joins, if any.
     pub joints: Vec<(Connector, Option<usize>)>,
+    pub places: Vec<String>,
 }
 
 /// The plan of one port; the centre is its first module.
@@ -54,6 +55,8 @@ pub struct Port {
     pub modules: Vec<Placed>,
     /// For a station: how its ring closes and reaches its hub.
     pub ring: Option<Ring>,
+    /// Services fitted as public counters inside the hall, rather than separate premises.
+    pub hall_places: Vec<String>,
 }
 
 /// The ring of a station, drawn unrolled: leaving it at one end of the seam enters it at the
@@ -88,10 +91,11 @@ impl Port {
             .as_ref()
             .map(|ring| format!("+{}", tree(ring.hub)));
         format!(
-            "{}:{}{}",
+            "{}:{}{}[{}]",
             self.skeleton.key(),
             tree(0),
-            hub.unwrap_or_default()
+            hub.unwrap_or_default(),
+            self.hall_places.join(",")
         )
     }
 
@@ -126,7 +130,12 @@ impl Port {
             .into_iter()
             .map(|(side, _, _, peer)| format!("{}{}", side as u8, self.branch(peer, Some(at), 0)))
             .collect();
-        format!("{}({})", module.function, inner.join(","))
+        format!(
+            "{}[{}]({})",
+            module.function,
+            module.places.join(","),
+            inner.join(",")
+        )
     }
 }
 
@@ -208,6 +217,7 @@ impl Builder<'_> {
                 h: centre.height,
             },
             joints: centre.connectors.iter().map(|c| (*c, None)).collect(),
+            places: Vec::new(),
         });
         Some(())
     }
@@ -346,7 +356,13 @@ impl Builder<'_> {
         self.free(0)
             .into_iter()
             .filter(|at| self.joint(*at).0.side == side)
-            .min_by_key(|at| (2 * self.joint(*at).0.y - 2 * rect.y - rect.h).abs())
+            .min_by_key(|at| {
+                let c = self.joint(*at).0;
+                match side {
+                    Side::North | Side::South => (2 * c.x - 2 * rect.x - rect.w).abs(),
+                    Side::East | Side::West => (2 * c.y - 2 * rect.y - rect.h).abs(),
+                }
+            })
     }
 
     /// Lengthens the two concourses to the ends of what is drawn, then joins them: the ring.
@@ -424,6 +440,16 @@ impl Builder<'_> {
     /// Puts a module of `function` on a free connector without covering another one; `straight`
     /// requires a second connector continuing in the same direction, the module lengthwise.
     fn attach(&mut self, at: Free, function: &str, straight: bool) -> Option<usize> {
+        self.attach_with(at, function, straight, false)
+    }
+
+    fn attach_with(
+        &mut self,
+        at: Free,
+        function: &str,
+        straight: bool,
+        aligned: bool,
+    ) -> Option<usize> {
         let (from, _) = self.joint(at);
         let mut options = Vec::new();
         for module in self.modules.iter().filter(|m| m.function == function) {
@@ -446,7 +472,22 @@ impl Builder<'_> {
                 }
             }
         }
-        for (module, turns, index) in self.draws.shuffled(options) {
+        let mut options = self.draws.shuffled(options);
+        if aligned {
+            options.sort_by_key(|(module, _, index)| {
+                let c = module.connectors[*index];
+                match c.side {
+                    Side::North | Side::South => {
+                        (module.height > module.width, (2 * c.x - module.width).abs())
+                    }
+                    Side::East | Side::West => (
+                        module.width > module.height,
+                        (2 * c.y - module.height).abs(),
+                    ),
+                }
+            });
+        }
+        for (module, turns, index) in options {
             let entry = module.connectors[index];
             let rect = Rect {
                 x: from.x - entry.x,
@@ -483,10 +524,83 @@ impl Builder<'_> {
                 turns,
                 rect,
                 joints,
+                places: Vec::new(),
             });
             return Some(new);
         }
         None
+    }
+
+    /// Broad commercial courts border the hall directly. Shops share these frontages;
+    /// no court is extended into a corridor when it fills up.
+    fn compact_places(&mut self, recipe: &Recipe, wanted: &Wanted, sides: &[Side]) -> Option<()> {
+        let compact = recipe.compact.as_ref()?;
+        let mut courts = vec![0];
+        let hall = self.plan[0].rect;
+        let mut tips = self.draws.shuffled(self.free(0));
+        tips.retain(|at| sides.contains(&self.joint(*at).0.side));
+        tips.sort_by_key(|at| {
+            let c = self.joint(*at).0;
+            let offset = match c.side {
+                Side::North | Side::South => (2 * c.x - hall.w).abs(),
+                Side::East | Side::West => (2 * c.y - hall.h).abs(),
+            };
+            (offset, c.side)
+        });
+        // Keep the small sites to a single hall, and give larger ports several adjacent courts.
+        let needed = compact.courts.get(&self.plan[0].module)?.1;
+        for at in tips {
+            if courts.len() > needed {
+                break;
+            }
+            if let Some(new) = self.attach_with(at, &compact.plaza, false, true) {
+                courts.push(new);
+            }
+        }
+        if courts.len() == 1 && !wanted.shops.is_empty() {
+            return None;
+        }
+        for (index, function) in wanted.shops.iter().enumerate() {
+            let court = courts[1 + index % (courts.len() - 1)];
+            self.plan[court].places.push((*function).to_owned());
+        }
+        let others = self.draws.shuffled(wanted.others.clone());
+        let mut places: Vec<_> = wanted.public.iter().copied().chain(others).collect();
+        // Fit the deepest and widest rooms before filling their neighbours with small shops.
+        places.sort_by_key(|function| {
+            std::cmp::Reverse(
+                self.modules
+                    .iter()
+                    .filter(|m| m.function == *function)
+                    .map(|m| m.width * m.height)
+                    .max()
+                    .unwrap_or(0),
+            )
+        });
+        for function in places {
+            let mut open: Vec<_> = courts.iter().flat_map(|id| self.free(*id)).collect();
+            open = self.draws.shuffled(open);
+            open.sort_by_key(|at| {
+                let c = self.joint(*at).0;
+                let authority = recipe.role(function) == "authority";
+                let court_rank = if authority {
+                    usize::from(at.0 != 0)
+                } else {
+                    usize::from(at.0 == 0)
+                };
+                (
+                    court_rank,
+                    (2 * c.x - hall.w).abs() + (2 * c.y - hall.h).abs(),
+                )
+            });
+            if !open
+                .into_iter()
+                .any(|at| self.attach(at, function, false).is_some())
+            {
+                return None;
+            }
+        }
+        Some(())
     }
 
     fn extend(&mut self, arm: &mut Arm, gallery: &str) -> Option<()> {
@@ -572,6 +686,8 @@ struct Wanted<'a> {
     public: Vec<&'a str>,
     /// Placed in a drawn order.
     others: Vec<&'a str>,
+    central: Vec<&'a str>,
+    shops: Vec<&'a str>,
 }
 
 /// What a base asks of the recipe. The pool is drawn once, so that a new attempt keeps it.
@@ -593,7 +709,27 @@ fn wanted<'a>(base: &Settlement, recipe: &'a Recipe, mut draws: Draws, wings: u6
         let count = population.div_ceil(*slice);
         others.extend((0..count).map(|_| function.as_str()));
     }
-    Wanted { public, others }
+    let mut central = Vec::new();
+    let mut shops = Vec::new();
+    if let Some(compact) = &recipe.compact {
+        others.retain(|function| {
+            if compact.central.iter().any(|name| name == function) {
+                central.push(*function);
+                false
+            } else if compact.shops.iter().any(|name| name == function) {
+                shops.push(*function);
+                false
+            } else {
+                true
+            }
+        });
+    }
+    Wanted {
+        public,
+        others,
+        central,
+        shops,
+    }
 }
 
 /// One attempt on the ground; `None` when the drawn shape does not fit.
@@ -614,6 +750,33 @@ fn ground(
         .into_iter()
         .partition(|at| builder.joint(*at).0.side as usize % 2 == docking);
     let arms = builder.galleries(dock_side, skeleton, docks, recipe)?;
+    if recipe.compact.is_some() {
+        let sides = if docking == 0 {
+            [Side::East, Side::West]
+        } else {
+            [Side::North, Side::South]
+        };
+        builder.compact_places(recipe, wanted, &sides)?;
+        builder.docks(
+            arms,
+            skeleton,
+            &recipe.berth,
+            recipe.clearance,
+            docks,
+            &recipe.gallery,
+            capacities,
+        )?;
+        return Some(Port {
+            skeleton,
+            modules: builder.plan,
+            ring: None,
+            hall_places: wanted
+                .central
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect(),
+        });
+    }
     let mut lanes = Vec::new();
     for tip in place_side {
         let mut lane = builder.arm(tip);
@@ -638,6 +801,11 @@ fn ground(
         skeleton,
         modules: builder.plan,
         ring: None,
+        hall_places: wanted
+            .central
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
     })
 }
 
@@ -658,13 +826,42 @@ fn orbit(
         builder.extend(&mut lane, &recipe.concourse)?;
         lanes.push(lane);
     }
-    let others = builder.draws.shuffled(wanted.others.clone());
-    // The lift first, as near the centre as any place can be.
-    let places = std::iter::once(recipe.lift.as_str())
-        .chain(wanted.public.iter().copied())
-        .chain(others)
-        .collect();
-    builder.places(places, &mut lanes, &recipe.concourse)?;
+    if recipe.compact.is_some() {
+        builder
+            .free(0)
+            .into_iter()
+            .filter(|at| matches!(builder.joint(*at).0.side, Side::East | Side::West))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .find_map(|at| builder.attach(at, &recipe.lift, false))?;
+        // Keep the two ring passages clear beyond their first segment, before shops occupy
+        // the adjacent courts. These reservations are only for service placement.
+        let reach: i64 = builder.modules.iter().map(|m| m.width.max(m.height)).sum();
+        for lane in &lanes {
+            let c = builder.joint(lane.tip).0;
+            let width = builder.plan[lane.tip.0].rect.h;
+            builder.reserved.push(Rect {
+                x: if lane.heading == Side::West {
+                    c.x - reach
+                } else {
+                    c.x
+                },
+                y: c.y - width / 2,
+                w: reach,
+                h: width,
+            });
+        }
+        builder.compact_places(recipe, wanted, &[Side::North, Side::South])?;
+        builder.reserved.clear();
+    } else {
+        let others = builder.draws.shuffled(wanted.others.clone());
+        // The lift first, as near the centre as any place can be.
+        let places = std::iter::once(recipe.lift.as_str())
+            .chain(wanted.public.iter().copied())
+            .chain(others)
+            .collect();
+        builder.places(places, &mut lanes, &recipe.concourse)?;
+    }
     let [west, east] = &mut lanes[..] else {
         return None;
     };
@@ -715,6 +912,11 @@ fn orbit(
     Some(Port {
         skeleton,
         modules,
+        hall_places: wanted
+            .central
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
         ring: Some(Ring {
             from,
             to,
@@ -794,6 +996,36 @@ pub fn assemble_with_capacities(
     };
     let wings = docks.div_ceil(recipe.berths_per_wing);
     let wanted = wanted(base, recipe, draws(recipe.attempts), wings);
+    let selected;
+    let modules = if let Some(compact) = &recipe.compact {
+        let count =
+            wanted.public.len() + wanted.others.len() + wanted.central.len() + wanted.shops.len();
+        let hall = &compact
+            .halls
+            .iter()
+            .find(|(limit, _)| count <= *limit)
+            .unwrap_or_else(|| compact.halls.last().unwrap())
+            .1;
+        selected = modules
+            .iter()
+            .filter(|module| {
+                if module.function == recipe.centre {
+                    return module.name == *hall;
+                }
+                if module.function == compact.plaza {
+                    return module.name == compact.courts[hall].0;
+                }
+                compact
+                    .rooms
+                    .get(&module.function)
+                    .is_none_or(|name| *name == module.name)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        selected.as_slice()
+    } else {
+        modules
+    };
     for number in 0..recipe.attempts {
         let builder = Builder {
             modules,

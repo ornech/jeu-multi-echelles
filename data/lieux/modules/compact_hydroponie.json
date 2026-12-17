@@ -1,0 +1,14 @@
+{
+  "controle": "b9309973eb05640e",
+  "fonction": "étal hydroponique",
+  "genere_depuis": "compact_hydroponie.tscn",
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 2000
+    }
+  ]
+}

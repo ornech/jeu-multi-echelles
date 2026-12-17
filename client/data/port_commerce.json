@@ -1,8 +1,36 @@
 {
   "statut": "DÉCISION DE CONCEPTION",
-  "area": [17.0, 3.0, 14.0, 24.0],
-  "columns": 2,
-  "row_spacing": 5.5,
+  "area": [
+    2.0,
+    2.0,
+    28.0,
+    24.0
+  ],
+  "columns": 4,
+  "maximum_counters": 8,
   "booth_width": 5.0,
-  "booth_height": 4.2
+  "booth_height": 4.2,
+  "compact": {
+    "booth_width": 3.0,
+    "booth_height": 3.0,
+    "area": [
+      2.0,
+      8.0,
+      16.0,
+      6.0
+    ],
+    "columns": 4,
+    "maximum_counters": 8,
+    "aisle": 1.5,
+    "information_at": [
+      1.3,
+      1.3
+    ]
+  },
+  "kiosk": {
+    "wall_thickness": 0.22,
+    "terminal_edge_margin": 0.2,
+    "terminal_front_projection": 0.08
+  },
+  "aisle": 1.5
 }
