@@ -3037,11 +3037,21 @@ func _station_officer_home(room: String, taken: Array) -> Vector2:
 		if away == Vector2.ZERO:
 			away = Vector2.DOWN
 		var target_armed := bool(_police_status.get("target_pose", {}).get("armed", true))
+		var approaching := not target_armed and not cuffed
 		var distances := [2.0, 3.0, 4.0] if target_armed else [0.65, 0.8, 0.9]
 		for distance: float in distances:
 			for point: Vector2 in _places.floor_near(room, source + away * distance, 0.15):
-				if _room_for_place(point, taken):
+				if _room_for_place(point, taken) and (not approaching \
+						or (source.distance_to(point) <= CONSOLE_REACH \
+							and _composite_grid.is_clear(source, point))):
 					return point
+		# A wall may hide every point toward the room centre. Approach from another side
+		# with a clear contact instead of stopping across that wall or returning to the desk.
+		if approaching:
+			for distance: float in distances:
+				for point: Vector2 in _places.floor_near(room, source, distance):
+					if _room_for_place(point, taken) and _composite_grid.is_clear(source, point):
+						return point
 	var public_room := "port_%d_room" % PortPlan.public_hall(_port_layout)
 	var service := "police" if room == public_room else "police_poste"
 	for prop: Dictionary in _station_plan.props:

@@ -115,5 +115,56 @@ func _initialize() -> void:
 	check(maintenance.avatars().is_empty(), "he disappears when the server says he is dead")
 	maintenance.clear()
 	door.free()
+	_test_accessible_sides(settings)
 	print("door technician: %d failures" % failures)
 	quit(1 if failures else 0)
+
+
+func _test_accessible_sides(settings: Dictionary) -> void:
+	var plan := DeckPlan.new({"pieces": [
+		{"piece": "alpha", "kind": "airlock", "rect": [0, 0, 8, 6], "furnished": true},
+		{"piece": "beta", "kind": "airlock", "rect": [8, 0, 8, 6], "furnished": true}],
+		"doors": [{"between": ["alpha", "beta"], "rect": [7.5, 2, 1, 2]}]}, settings)
+	# A partition separates the farther room's centre from its door approach.
+	plan.props.append({"piece": "beta", "kind": "partition", "solid": true, "rect": Rect2(10, 0, 1, 6)})
+	var door := Door.new()
+	root.add_child(door)
+	door.setup(plan.doors[0])
+	door.set_meta("between_first", "alpha")
+	door.set_meta("between_second", "beta")
+	door.set_fault(1, 1)
+	door.server = {"worker_active": true, "repairing": false}
+	var crowd := Crowd.new(WalkGrid.new(plan, float(settings.walk.cell)), settings.walk, [])
+	var maintenance := DoorMaintenance.new()
+	maintenance.configure(plan, crowd, func() -> Node2D: return Dummy.new())
+	maintenance.event_requested.connect(func(action: String, _d: Node2D, side: int) -> void:
+		events.append([action, side]))
+	var before := _count("worker-arrived")
+	_run(maintenance, door, 15.2, [0.0])
+	if not maintenance.avatars().is_empty():
+		var worker: DoorMaintenance.Worker = maintenance._workers[door.key]
+		worker.walker.stop()
+		_run(maintenance, door, 2.0, [0.0])
+		check(_count("worker-arrived") == before,
+			"stopping away from the work point does not announce arrival")
+		worker.walker.go_to(worker.stand)
+	_run(maintenance, door, 35.0, [0.0])
+	check(maintenance.avatars().size() == 1, "an accessible side gets a technician")
+	if not maintenance.avatars().is_empty():
+		var at: Vector2 = maintenance.avatars()[0].position / 96.0
+		check(at.distance_to(door.centre) < 1.0 and at.x < door.centre.x,
+			"he repairs from the reachable room instead of the disconnected farther room: %s" % at)
+		check(not maintenance._workers[door.key].walker.stopped_short,
+			"the technician reaches his work point without abandoning his path")
+	check(_count("worker-arrived") > before, "he announces arrival at the accessible side")
+	maintenance.clear()
+	# Both work points are obstructed: do not spawn or report arrival at a partial path's end.
+	plan.props.append({"piece": "alpha", "kind": "partition", "solid": true, "rect": Rect2(6.8, 2.5, 0.6, 1)})
+	plan.props.append({"piece": "beta", "kind": "partition", "solid": true, "rect": Rect2(8.5, 2.5, 0.6, 1)})
+	crowd.grid = WalkGrid.new(plan, float(settings.walk.cell))
+	before = _count("worker-arrived")
+	_run(maintenance, door, 35.0, [0.0])
+	check(maintenance.avatars().is_empty(), "no technician spawns with two obstructed work points")
+	check(_count("worker-arrived") == before, "no arrival is announced away from the door")
+	maintenance.clear()
+	door.free()

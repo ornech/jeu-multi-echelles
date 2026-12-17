@@ -34,7 +34,7 @@ func _run() -> void:
 	for frame in 4:
 		await process_frame
 	var room := "port_%d_room" % PortPlan.public_hall(fixture.port.layout)
-	view.position_m = view.plan.centre_of(room)
+	view.position_m = view._public_port_position(room, view.plan.centre_of(room))
 	view.shown_room = room
 	var local := view._port_passers.local_from_point(room, view.position_m)
 	message.port_police = {"room": room, "alert_tick": 1, "warnings": 1, "shots": 0,
@@ -97,7 +97,7 @@ func _run() -> void:
 	effects.advance(1)
 	check(effects.active_count() == 0, "shot effect is freed after impact")
 	var former_goal: Vector2 = view.homes[leader]
-	view.position_m += Vector2(3, 0)
+	view.position_m = view._public_port_position(room, view.position_m + Vector2(3, 0))
 	view._police_follow_left = 0
 	view._follow_police_target(1)
 	check((view.homes[leader] as Vector2).distance_to(former_goal) > 1, "officer follows shooter rather than old shot origin")
@@ -107,8 +107,13 @@ func _run() -> void:
 	check(view.bubbles[leader].text == view.texts.text("client.police.arrest_order"), "arrest announced in bubble")
 	var contacts: Array = []
 	view.police_contact_reached.connect(func(handle: int) -> void: contacts.append(handle))
-	view.crowd.walkers[leader].position_m = view.position_m + Vector2(0.7, 0)
-	view._check_police_contact(1)
+	# Walk to actual contact after holstering, rather than teleporting an officer beside the player.
+	for step in 1600:
+		view._follow_police_target(0.05)
+		view.advance(0.05, Vector2.ZERO)
+		view._check_police_contact(0.05)
+		if not contacts.is_empty():
+			break
 	check(contacts.size() == 1, "officer contact is reported once to the server")
 	view._check_police_contact(1)
 	check(contacts.size() == 1, "pending cuff observation is not duplicated")

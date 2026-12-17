@@ -173,7 +173,8 @@ func advance(delta: float, doors: Array, openness: Array, player: Vector2,
 		var home_reached: bool = not worker.walker.walking()
 		match worker.phase:
 			"going":
-				if home_reached:
+				if home_reached and not worker.walker.stopped_short \
+						and worker.walker.position_m.distance_to(worker.stand) <= Walker.REACHED:
 					worker.phase = "at_door"
 					worker.timer = 0.0
 			"at_door":
@@ -202,21 +203,32 @@ func _announce(worker: Worker, delta: float) -> void:
 
 func _spawn(door: Node2D, player: Vector2) -> void:
 	var rooms: Array = [door.get_meta("between_first"), door.get_meta("between_second")]
-	var far_home: Vector2 = door.centre
+	var home := Vector2.ZERO
+	var stand := Vector2.ZERO
 	var far := -1.0
 	for room: String in rooms:
 		var centre: Vector2 = _plan.centre_of(room)
-		if centre != Vector2.ZERO and centre.distance_to(player) > far:
-			far = centre.distance_to(player)
-			far_home = centre
-	var home := far_home
-	var normal := Vector2.DOWN.rotated(door.rotation)
-	if (home - door.centre).dot(normal) < 0.0:
-		normal = -normal
+		if centre == Vector2.ZERO or centre.distance_to(player) <= far:
+			continue
+		var normal := Vector2.DOWN.rotated(door.rotation)
+		if (centre - door.centre).dot(normal) < 0.0:
+			normal = -normal
+		var approach: Vector2 = door.centre + normal * 0.7
+		if not _crowd.grid.is_free(centre) or not _crowd.grid.is_free(approach):
+			continue
+		var route: PackedVector2Array = _crowd.grid.path(centre, approach)
+		if route.is_empty() or route[route.size() - 1].distance_to(approach) > Walker.REACHED:
+			continue
+		far = centre.distance_to(player)
+		home = centre
+		stand = approach
+	# Neither side is reachable: leave the repair pending until an approach becomes available.
+	if far < 0.0:
+		return
 	var worker := Worker.new()
 	worker.door = door
 	worker.home = home
-	worker.stand = door.centre + normal * 0.7
+	worker.stand = stand
 	worker.walker = Walker.new(0, home, _crowd.settings)
 	worker.walker.go_to(worker.stand)
 	worker.avatar = _make_avatar.call()
