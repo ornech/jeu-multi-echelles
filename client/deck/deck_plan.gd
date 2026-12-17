@@ -41,6 +41,9 @@ var nose := PackedVector2Array()
 var glazed: Array = []
 var nose_piece := {}
 var _cockpit_collision: Array[PackedVector2Array] = []
+## The vessel's own rooms when the class interior names them: berthed, the plan also holds the
+## station, whose rooms must not move the middle of the ship.
+var _ship_ids := {}
 var openings: Array = []
 ## `{kind, rect, solid, variant, piece, turns, image}`; `turns` in quarter turns, `image` a path or "".
 var props: Array = []
@@ -65,6 +68,8 @@ var settings: Dictionary
 ## `{floor, wall, light, furnished, props, lights}` (specs/noyau/amenagement-des-classes.md, 3.1).
 func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 	settings = display
+	for id: String in interior:
+		_ship_ids[id] = true
 	for piece: Dictionary in plan.get("pieces", []):
 		var kind := str(piece.get("kind", ""))
 		var genres: Dictionary = display.get("genres", {})
@@ -493,7 +498,8 @@ func _add_edge(lines: Dictionary, axis: String, line: float, lo: float, hi: floa
 func outward(room: Rect2) -> Vector2:
 	var ship := room
 	for other: Dictionary in pieces:
-		ship = ship.merge(other.rect)
+		if _ship_ids.is_empty() or _ship_ids.has(other.piece):
+			ship = ship.merge(other.rect)
 	var away := room.get_center() - ship.get_center()
 	var normal := Vector2.LEFT
 	for side: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:

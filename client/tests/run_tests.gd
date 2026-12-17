@@ -43,7 +43,7 @@ const TESTS := [
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_contact_punch_and_knockout", "test_broken_console", "test_decor_shot_contact", "test_passer_fights_back", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
-	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_polo_engine_rooms", "test_crew_common_room",
+	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_uniform_looks", "test_uniform_and_civilian", "test_uniform_taken_after_death",
@@ -2680,6 +2680,39 @@ func test_polo_cockpit() -> bool:
 			"the painted flight controls cannot be used from the aisle")
 	interior.free()
 	view.free()
+	return true
+
+
+func test_berthed_station_keeps_cockpit_nose() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
+	var vessel: Dictionary = interior.aboard_plan()
+	var layout: Dictionary = interior.layout()
+	interior.free()
+	var alone := DeckPlan.new(vessel, settings, layout)
+	var bounds := Rect2()
+	for piece: Dictionary in alone.pieces:
+		bounds = piece.rect if bounds.size == Vector2.ZERO else bounds.merge(piece.rect)
+	var nose_side := 0.0
+	for point: Vector2 in alone.nose:
+		nose_side += point.x - bounds.get_center().x
+	var berthed := vessel.duplicate(true)
+	var width := bounds.size.x * 10.0
+	var station_x := bounds.position.x - 1.0 - width if nose_side < 0.0 else bounds.end.x + 1.0
+	berthed.pieces.append({"piece": "port_far_hall", "kind": "station_room",
+		"rect": [station_x, bounds.position.y - width * 0.5, width, width]})
+	var plan := DeckPlan.new(berthed, settings, layout)
+	expect(plan.nose == alone.nose, "berthed cockpit nose moved: %s instead of %s"
+			% [plan.nose, alone.nose])
+	var corridor: Rect2 = plan.piece_named("corridor").rect
+	var open := []
+	open.resize(plan.doors.size())
+	open.fill(1.0)
+	var x := corridor.position.x + DeckPlan.RADIUS
+	while x < corridor.end.x - DeckPlan.RADIUS:
+		var point := Vector2(x, corridor.get_center().y)
+		expect(plan.is_free(point, open), "berthed corridor blocked at %s" % point)
+		x += 0.1
 	return true
 
 
