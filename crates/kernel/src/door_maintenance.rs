@@ -124,21 +124,19 @@ impl Doors {
                 layout["repair_max_real_ms"].as_u64(),
                 layout["maintenance_resume_real_ms"].as_u64(),
                 layout["maintenance_hp"].as_u64(),
-            ) {
-                if min_ms > 0
-                    && max_ms >= min_ms
-                    && resume_ms > 0
-                    && let Ok(hp) = u32::try_from(hp)
-                    && hp > 0
-                {
-                    self.policy = Some(Policy {
-                        min_ms,
-                        max_ms,
-                        resume_ms,
-                        hp,
-                    });
-                    return;
-                }
+            ) && min_ms > 0
+                && max_ms >= min_ms
+                && resume_ms > 0
+                && let Ok(hp) = u32::try_from(hp)
+                && hp > 0
+            {
+                self.policy = Some(Policy {
+                    min_ms,
+                    max_ms,
+                    resume_ms,
+                    hp,
+                });
+                return;
             }
         }
     }

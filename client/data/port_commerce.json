@@ -32,8 +32,5 @@
     "terminal_edge_margin": 0.2,
     "terminal_front_projection": 0.08
   },
-  "aisle": 1.5,
-  "commercial_services": [
-    "comptoir"
-  ]
+  "aisle": 1.5
 }

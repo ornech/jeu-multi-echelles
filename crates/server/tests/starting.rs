@@ -1573,12 +1573,14 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
         loaded.kernel.submit_intent(2, &pay).unwrap_err().reason(),
         "police.not_at_post"
     );
-    // Ring-to-hub lift is not a physical escort door.
-    let public = loaded.kernel.port_public_hall(station);
+    // Ring-to-hub lift is not a physical escort door, even when reception is in the ring.
+    let (_, text) = loaded.kernel.place_layout(station).unwrap();
+    let layout: serde_json::Value = serde_json::from_str(text).unwrap();
+    let hub = u32::try_from(layout["lift"][1].as_u64().unwrap()).unwrap();
     let invalid = intent(
         "invalid-escort",
         IntentBody::StationPoliceEscort {
-            module: public,
+            module: hub,
             x_mm: 1000,
             y_mm: 1000,
             arrived: false,

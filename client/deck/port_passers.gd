@@ -545,10 +545,6 @@ func _destination_weight(room: String) -> int:
 
 
 ## Room routes include doors and explicit portal transitions.
-func _next_room_toward(start: String, target: String) -> String:
-	return str(_next_edge_toward(start, target).get("room", ""))
-
-
 func _next_edge_toward(start: String, target: String) -> Dictionary:
 	if start == target:
 		return {"room": target}
@@ -628,18 +624,6 @@ func _module_rect(room: String) -> Rect2:
 			if r.size() == 4:
 				return Rect2(float(r[0]) / 1000, float(r[1]) / 1000, float(r[2]) / 1000, float(r[3]) / 1000)
 	return Rect2()
-
-
-func _module_size(room: String) -> Vector2:
-	var parts := room.split("_")
-	if parts.size() != 3 or parts[0] != "port":
-		return Vector2.ZERO
-	for module: Dictionary in _layout.get("modules", []):
-		if int(module.get("id", -1)) == int(parts[1]):
-			var rect: Array = module.get("rect", [])
-			if rect.size() == 4:
-				return Vector2(float(rect[2]), float(rect[3]))
-	return Vector2.ZERO
 
 
 func _public_floor(point: Vector2) -> bool:

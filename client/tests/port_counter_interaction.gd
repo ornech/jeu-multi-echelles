@@ -6,23 +6,6 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Texts := preload("res://scripts/texts.gd")
 
-class QuietClient extends "res://scripts/main.gd":
-	func _ready() -> void:
-		pass
-
-	func _process(_delta: float) -> void:
-		pass
-
-
-class EmptyCounterFeed extends "res://scripts/feed.gd":
-	func request(_view: String) -> Dictionary:
-		return {"type": "view", "counter": 123, "tick": 1,
-			"contracts": [], "prices": [], "payment_decimals": 2}
-
-	func _intent(_args: PackedStringArray) -> Dictionary:
-		return {"type": "intent.result", "outcome": "accepted"}
-
-
 var failures := 0
 var checks := 0
 
@@ -48,15 +31,9 @@ func _run() -> void:
 		quit(2)
 		return
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
-	if args.size() > 1 and args[1] == "panels":
-		check(await verify_copied_desks(fixture), "all reception counters open their actual panels")
-		print("Counter panels: %d checks, %d failures" % [checks, failures])
-		quit(1 if failures else 0)
-		return
 	check(verify_desks(fixture, false), "recorded faction desks verification completes")
 	check(verify_desks(fixture, true), "eight empty faction desks verification completes")
 	check(verify_fallback(fixture), "unaffiliated clerk and terminal verification completes")
-	check(await verify_copied_desks(fixture), "copied hall counters open their actual panels")
 	print("Faction desk interaction: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -175,72 +152,6 @@ func verify_fallback(fixture: Dictionary) -> bool:
 		view.position_m = prop.rect.get_center() + front * (depth * 0.5 + 0.5)
 		check(view.interaction_near().get("interaction_id", "") == prop.interaction_id,
 			"generic clerk and terminal can each be selected from the aisle")
-	check(checked == 2 * (fixture.port.layout.hall_places.size() + 1),
-		"all generic kiosks have a clerk and a terminal")
-	view.free()
-	return true
-
-
-func verify_copied_desks(fixture: Dictionary) -> bool:
-	var view := make_view(fixture, fixture.aboard.duplicate(true))
-	var client := QuietClient.new()
-	client.feed = EmptyCounterFeed.new()
-	client.aboard = view
-	root.add_child(client)
-	view.interaction_used.connect(client._use_interaction)
-	var checked := 0
-	var named := 0
-	var reception := "port_%d_room" % int(fixture.port.layout.public_hall)
-	for prop: Dictionary in view.plan.props:
-		if str(prop.piece) != reception:
-			continue
-		if str(prop.kind) == "service_counter":
-			check(not str(prop.service_label).is_empty(), "every service counter carries its plaque name")
-		var copied := str(prop.get("service_id", "")).begins_with("hall_counter_")
-		var faction := str(prop.get("interaction_id", "")).begins_with("trade_")
-		if not copied and not faction:
-			continue
-		if copied and str(prop.kind) == "service_counter":
-			named += 1
-		if str(prop.get("screen", "")) not in ["delivery_contracts", "commercial_terminal"]:
-			continue
-		checked += 1
-		var front := Vector2.DOWN.rotated(float(prop.turns) * PI * 0.5)
-		var depth: float = prop.rect.size.y if int(prop.turns) % 2 == 0 else prop.rect.size.x
-		view.shown_room = str(prop.piece)
-		view.position_m = prop.rect.get_center() + front * (depth * 0.5 + 0.6)
-		var near: Dictionary = view.interaction_near()
-		check(near.get("screen", "") == prop.screen, "each copied counter and terminal is selectable")
-		var key := InputEventKey.new()
-		key.physical_keycode = KEY_E
-		key.keycode = KEY_E
-		key.pressed = true
-		Input.parse_input_event(key)
-		for input_frame in 5:
-			await process_frame
-			if client.counter_desk != null:
-				break
-		check(client.counter_desk != null, "E opens the actual commercial screen for copied counters")
-		if client.counter_desk == null:
-			continue
-		for frame in 100:
-			await process_frame
-			if client.counter_desk._thread == null:
-				break
-		check(client.counter_desk._thread == null, "empty counter finishes loading")
-		check(client.counter_desk._unit.visible == (str(prop.screen) == "commercial_terminal"),
-			"vendor dialogue and terminal open independently with no offers")
-		if str(prop.screen) == "delivery_contracts":
-			var choices: Array = client.counter_desk._body.get_children().filter(
-				func(node: Node) -> bool: return node is Button and not node.is_queued_for_deletion())
-			check(choices.size() == 4, "copied vendor presents the four existing dialogue choices")
-		client._close_counter()
-		client._sync_game_controls()
-		await process_frame
-	check(named == fixture.port.layout.hall_places.size(), "each copied service has a named counter")
-	check(checked == (fixture.port.layout.hall_places.size() + fixture.aboard.trade_counters.size()) * 2,
-		"all copied and named faction counters retain vendor and terminal interactions")
-	client.aboard = null
-	client.free()
+	check(checked == 2, "generic kiosk has a clerk and a terminal")
 	view.free()
 	return true

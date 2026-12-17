@@ -435,6 +435,10 @@ impl Server {
     }
 
     /// Starts a saved world with the generator data used on the first visit to a port.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The constructor receives the saved world and its dependencies explicitly."
+    )]
     pub fn with_restored_world_and_layouts(
         enrolments: Enrollments,
         clock: Arc<dyn Clock>,
@@ -1324,7 +1328,7 @@ impl Connection {
             }),
             vessel_class: Some(view.class_designation),
             plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
-            me: Some(me),
+            me: Some(Box::new(me)),
             crew,
             station_npcs,
             passers,
@@ -1378,7 +1382,8 @@ impl Connection {
                     })
                 }
                 _ => None,
-            },
+            }
+            .map(Box::new),
             doors: [true, false]
                 .into_iter()
                 .flat_map(|station| {

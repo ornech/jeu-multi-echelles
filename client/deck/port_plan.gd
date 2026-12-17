@@ -231,17 +231,11 @@ static func _reception_kiosks(layout: Dictionary, source: Array, room: Array, co
 		return str(prop.get("service_id", "")) == "guichet")
 	for index in layout.get("hall_places", []).size():
 		var group: Array = template.duplicate(true)
-		var function_name := str(layout.hall_places[index])
-		var commercial: bool = catalogue.get("commercial_services", []).has(function_name)
-		var label := function_name.to_upper()
-		if commercial:
-			label += " %d" % (index + 1)
 		for prop: Dictionary in group:
 			prop.service_id = "hall_counter_%d" % index
-			prop.service_label = label if prop.kind == "shopfront" else ""
-			if not commercial:
-				for key: String in ["interaction_id", "screen", "action"]:
-					prop.erase(key)
+			prop.service_label = str(layout.hall_places[index]).to_upper() if prop.kind == "shopfront" else ""
+			for key: String in ["interaction_id", "screen", "action"]:
+				prop.erase(key)
 		groups.append(group)
 	var trading := _trade_props(trade, compact)
 	for faction: Dictionary in trade.slice(0, int(cfg.maximum_counters)):
@@ -328,7 +322,6 @@ static func _fit_kiosk_counters(source: Array) -> Array:
 				continue
 			var prop_size: Vector2 = prop.size
 			if str(prop.kind) == "service_counter":
-				prop.service_label = str(shop.get("service_label", ""))
 				prop.size = Vector2(size.x - float(cfg.wall_thickness), prop_size.y)
 				prop.centre = Vector2(shop.centre) + front * (face - prop_size.y * 0.5)
 				prop.quarter_turns = turns

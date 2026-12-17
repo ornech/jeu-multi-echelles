@@ -7,6 +7,11 @@ use std::path::Path;
 
 use serde_json::Value;
 
+fn metres(millimetres: u64) -> String {
+    let tenths = millimetres / 100 + u64::from(millimetres % 100 >= 50);
+    format!("{}.{:01}", tenths / 10, tenths % 10)
+}
+
 fn centre(module: &Value) -> (i64, i64) {
     let rect = module["rect"].as_array().expect("module rectangle");
     (
@@ -107,11 +112,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .map(|ship| ship.name.as_str())
                     .unwrap_or("");
                 println!(
-                    "{};{}x{};{:.1};{};{}",
+                    "{};{}x{};{};{};{}",
                     number,
                     capacity[0],
                     capacity[1],
-                    route.0 as f64 / 1000.0,
+                    metres(route.0),
                     route.1,
                     name
                 );
@@ -127,12 +132,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let middle = lengths[lengths.len() / 2];
         let lifts = lengths.iter().map(|route| route.1).max().unwrap();
         println!(
-            "{};{};{:.1};{:.1};{:.1};{}",
+            "{};{};{};{};{};{}",
             layout["name"].as_str().unwrap_or("?"),
             lengths.len(),
-            first.0 as f64 / 1000.0,
-            middle.0 as f64 / 1000.0,
-            last.0 as f64 / 1000.0,
+            metres(first.0),
+            metres(middle.0),
+            metres(last.0),
             lifts,
         );
     }

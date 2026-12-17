@@ -8,7 +8,7 @@
 
 ## 1. Objet
 
-Le panneau de la vue `vessel` montre le **pont du vaisseau du personnage en vue trois quarts** : le dessus du sol, le dessus et la face avant des cloisons et du mobilier, la coque autour des pièces, puis le vide. Le personnage s'y déplace ; la caméra le suit et cadre la pièce où il se tient et ses voisines. **Tout ce qui est dessiné vient de la vue** : le plan du pont est une donnée de la fiche de classe (IJ4), transmise déjà calculée — places de module remplies, pièces sans système retirées. Le client ne possède aucun agencement, ne garde que l'apparence (VD3, TQ2, TQ3) et ne lit aucun fichier de `data/` (A15).
+Le panneau de la vue `vessel` montre le **pont du vaisseau du personnage en vue trois quarts** : le dessus du sol, le dessus et la face avant des cloisons et du mobilier, la coque autour des pièces, puis le vide. La caméra suit le personnage et cadre sa pièce et ses voisines. **Tout ce qui est dessiné vient de la vue** : le plan du pont est une donnée de la fiche de classe (IJ4), transmise déjà calculée — places de module remplies, pièces sans système retirées. Le client ne possède aucun agencement, ne garde que l'apparence (VD3, TQ2, TQ3) et ne lit aucun fichier de `data/` (A15).
 
 L'apparence est faite de **sprites pré-rendus** (TQ2) : cloisons, portes et pupitre photographiés hors du jeu depuis le pack CC0, sol, bords bas et personnage engendrés par le même outil, tous retouchés et posés en 2D (section 3.2). Aucun moteur 3D ne tourne à l'exécution.
 

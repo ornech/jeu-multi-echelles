@@ -635,6 +635,12 @@ func _paint_props(c: CanvasItem) -> void:
 			"shopfront":
 				var room: Dictionary = plan.piece_named(str(prop.piece))
 				c.draw_texture_rect(materials.texture(str(room.get("look", {}).get("floor", "floor"))), r, true)
+				var fascia := Rect2(r.position + Vector2(18, 30), Vector2(r.size.x - 36, 60))
+				c.draw_rect(fascia, Color("142b38"))
+				c.draw_rect(fascia, CYAN, false, 3.0)
+				c.draw_string(ThemeDB.fallback_font, fascia.position + Vector2(12, 41),
+					str(prop.get("service_label", "")), HORIZONTAL_ALIGNMENT_CENTER,
+					fascia.size.x - 24, 28, Color("e4f4f6"))
 			"shop_wall":
 				pass
 			"console":
@@ -689,33 +695,12 @@ func _paint_props(c: CanvasItem) -> void:
 				_delivery_counter(c, r)
 			"service_counter":
 				_delivery_counter(c, r)
-				_counter_plaque(c, r, str(prop.get("service_label", "")))
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				var label_rect := _px(prop.rect)
+				var label_at := Vector2(label_rect.get_center().x - 110, label_rect.position.y - 10)
+				c.draw_string(ThemeDB.fallback_font, label_at,
+					str(prop.get("service_label", "")), HORIZONTAL_ALIGNMENT_CENTER, 220, 16, CYAN)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _counter_plaque(c: CanvasItem, counter: Rect2, label: String) -> void:
-	if label.is_empty():
-		return
-	var width := maxf(24.0, counter.size.x - 104.0)
-	var plaque := Rect2(Vector2(counter.position.x + 12.0,
-		counter.end.y - 36.0), Vector2(width, 25.0))
-	c.draw_rect(plaque.grow(2.0), Color("252725"))
-	c.draw_rect(plaque, Color("424941"))
-	c.draw_rect(plaque, Color("73796a"), false, 1.0)
-	for edge: float in [plaque.position.x + 5.0, plaque.end.x - 5.0]:
-		c.draw_circle(Vector2(edge, plaque.get_center().y), 1.5, Color("999785"))
-	var font: Font = ThemeDB.fallback_font
-	var size := 18
-	while size > 10 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width - 18.0:
-		size -= 1
-	var baseline := plaque.get_center().y + (font.get_ascent(size) - font.get_descent(size)) * 0.5
-	c.draw_string(font, Vector2(plaque.position.x + 9.0, baseline), label,
-		HORIZONTAL_ALIGNMENT_CENTER, width - 18.0, size, Color("c4c0aa"))
-	# Fixed, faint abrasion crosses both the old paint and the lettering.
-	for scratch in 4:
-		var at := plaque.position + Vector2(width * (0.17 + float(scratch) * 0.21),
-			4.0 + float(scratch % 2) * 11.0)
-		c.draw_line(at, at + Vector2(9.0, -2.0), Color("555a4c", 0.48), 1.0, true)
 
 
 func _delivery_counter(c: CanvasItem, r: Rect2) -> void:
