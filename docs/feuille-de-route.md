@@ -1,8 +1,10 @@
 # Feuille de route — jeu de stratégie multi-échelles
 
-Mise à jour : 2026-12-02 · Phase en cours : **3 bis. Commerce** (ajoutée le 2026-12-10, phase 3 suspendue) · Porte G2 franchie le 2026-11-27 (`docs/decisions/2026-11-27-franchissement-porte-g2.md`) · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
+Mise à jour : 2026-12-17
 
-Mise à jour : 2026-11-26, client Godot (`docs/decisions/2026-11-26-client-godot.md`) ; carte du système, ordre des lots et dérogation de phase (`docs/decisions/2026-11-26-carte-3d-et-priorites.md`).
+Phase en cours : **3 bis. Commerce** (ajoutée le 2026-12-10, phase 3 suspendue) · Porte G2 franchie le 2026-11-27 (`docs/decisions/2026-11-27-franchissement-porte-g2.md`) · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
+
+Dérogations de phase ouvertes : voir la section « Dérogations de phase ouvertes » ci-dessous.
 
 Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
@@ -186,6 +188,17 @@ Le premier incrément (`specs/noyau/client-panneaux.md`) montre les deux vues ex
 
 Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technologie du client » ci-dessus.
 
+## Dérogations de phase ouvertes
+
+Liste unique (`docs/decisions/2026-12-17-derogations-de-phase.md`). Une ligne suffit pour en ajouter, sauf si une règle du jeu, une valeur du monde ou une décision acceptée change.
+
+| Travail anticipé | Phase ou porte concernée | Référence |
+|---|---|---|
+| Vues du client Godot, puis connexion au serveur | hors G2 | `2026-11-26-client-godot.md` |
+| Carte du système, stations et vaisseaux sur la carte, persistance minimale du FactLog | hors G2 | `2026-11-26-carte-3d-et-priorites.md` |
+| Outil de dessin des plans des ports, sans raccordement au jeu | phase en cours (3 bis) | `2026-12-14-derogation-outil-plans-des-lieux.md` |
+| Visite à pied d'un port dans le client, sans personnages ni serveur (vue retirée le 2026-12-14 à la demande de JF) | phase en cours (3 bis) | `2026-12-14-derogation-visite-d-un-port.md` |
+
 ## Phases
 
 ### Phase 0 — Fondations
@@ -215,10 +228,6 @@ Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technolog
 
 - **Objectif** : prouver la chaîne source → règle → validation.
 - **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable est mesuré par M12 ; le schéma définitif reste à décider par JF.)
-- **Travaux anticipés sous dérogation** (hors porte G2) : vues du client Godot, puis connexion au serveur (`2026-11-26-client-godot.md`).
-- **Travaux anticipés sous dérogation** (hors porte G2) : carte du système, stations et vaisseaux sur la carte, persistance minimale du FactLog (`2026-11-26-carte-3d-et-priorites.md`).
-- **Travaux anticipés sous dérogation** : outil de dessin des plans des ports, sans raccordement au jeu (`2026-12-14-derogation-outil-plans-des-lieux.md`).
-- **Travaux anticipés sous dérogation** : visite à pied d'un port dans le client, sans personnages ni serveur (`2026-12-14-derogation-visite-d-un-port.md`) ; vue retirée le 2026-12-14 à la demande de JF.
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** (franchie le 2026-11-27 ; preuve, réserves et restes : `docs/decisions/2026-11-27-franchissement-porte-g2.md`) :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, motifs comptés par cas) ;

@@ -312,6 +312,6 @@ Détail : `docs/experience-joueur.md`.
 ## 16. Format des faits, émission, authentification
 
 - Format v1 des faits : `docs/decisions/2026-11-20-format-des-faits.md` ; schémas dans `schemas/facts/` et `schemas/intents/`.
-- Aucun acteur du jeu n'émet de faits : joueurs, PNJ et arbitre émettent des intentions ; seuls des composants serveur émettent des faits, selon les émetteurs autorisés par type (`x-emitters`).
+- Aucun acteur du jeu n'émet de faits : joueurs, PNJ et arbitre émettent des intentions ; seuls des composants serveur émettent des faits, selon les émetteurs autorisés par type (`x-emitters`). Le client représente la réalité du joueur et le moteur celle du monde : pour l'état d'un objet, le client envoie le changement d'état résultant dans une intention, jamais les étapes qui y ont mené ; les collisions locales (murs, projectiles) sont calculées par le client (`docs/decisions/2026-12-17-roles-client-et-moteur.md`).
 - Journal par région, calé sur les zones de réseau ; chaînage par empreintes ; perceptions individuelles limitées ; lectures par projections ; archivage.
 - Authentification : `docs/decisions/2026-11-20-authentification.md` (clé d'appareil, WebAuthn, sessions liées à la clé, TLS 1.3).

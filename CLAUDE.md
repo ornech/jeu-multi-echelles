@@ -9,7 +9,7 @@ Le monde vit sans les joueurs : sa cohérence et sa vie autonome sont la premiè
 Architecture : `docs/architecture.md`. Avant une proposition de conception, lire les sections concernées et les décisions acceptées qui s'y rapportent.
 
 ## Statut
-Phase en cours et critères de passage : `docs/feuille-de-route.md` (seul endroit où la phase est indiquée). Ne jamais commencer une phase avant que la porte précédente soit franchie, sauf dérogation consignée par JF.
+Phase en cours et critères de passage : `docs/feuille-de-route.md` (seul endroit où la phase est indiquée). Les critères de porte sont un objectif, pas un interdit : les travaux hors phase sont listés dans la feuille de route (section des dérogations ouvertes), une ligne suffit à en ajouter ; JF seul déclare une porte franchie (`docs/decisions/2026-12-17-derogations-de-phase.md`).
 AUCUN code sans spécification validée par JF dans `specs/`.
 Méthode : spécification juste à temps, un module à la fois (`docs/decisions/2026-11-22-methode-juste-a-temps.md`).
 Plafond : environ 3 000 mots par spécification de module ; au-delà, découper.
@@ -25,13 +25,15 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - Le noyau est déterministe : hasard à compteur (racine de hasard, entité, région ou bulle, tick local, type de tirage), jamais de générateur à état global.
 - Ce qui se compte (monnaie, effectifs, stocks) est en entiers ou virgule fixe ; les lois de conservation sont testées.
 - La logique est séparée de l'affichage ; le noyau tourne sans interface.
+- Le client représente la réalité du joueur, le moteur celle du monde : le client envoie l'état résultant d'un objet, jamais les étapes qui y ont mené ; les collisions locales sont calculées par le client, la collision vaisseau-astre par le noyau (`docs/decisions/2026-12-17-roles-client-et-moteur.md`).
 - Les actions sont des combinaisons de primitives (voir l'architecture), jamais des actions scriptées.
-- Chaque exigence devient un test.
-- N'écrire que le code exigé par un test ou un scénario existant : pas de code « pour plus tard », pas de code laissé en commentaire. Garde-fous mécaniques prévus (décision proposée, pas encore en place) : `docs/decisions/2026-11-23-garde-fous-et-tests-massif.md`.
+- Chaque exigence devient un test. Pour le client Godot, régime propre : `docs/decisions/2026-12-17-regime-du-client-godot.md` (jouable d'abord, test à la consolidation, tout bug corrigé reçoit un test de non-régression dans le même commit).
+- N'écrire que le code exigé par un test ou un scénario existant : pas de code « pour plus tard », pas de code laissé en commentaire (hors essai sur branche `essai/<sujet>` : voir « Régime d'exploration »). Garde-fous mécaniques prévus (décision proposée, pas encore en place) : `docs/decisions/2026-11-23-garde-fous-et-tests-massif.md`.
 
 ## Façon de travailler
-- Autonomie bornée : trancher seul tout ce qui ne modifie ni une règle du jeu, ni une valeur du monde, ni une décision acceptée, et le signaler dans le compte rendu. S'arrêter uniquement dans ces trois cas, y compris quand une ambiguïté de spécification les touche : poser alors la question, ne pas supposer.
-- Pour le jalon Commerce, le référentiel du premier prompt de la session du 2026-12-10 prime sur l'état actuel du code, des données, des tests et des `.feature`. Quand un scénario validé contredit ce référentiel ou une décision de données plus récente, Claude le met à jour et le signale dans le compte rendu, sans attendre un accord préalable.
+- Autonomie bornée : trancher seul tout ce qui ne modifie ni une règle du jeu, ni une valeur du monde, ni une décision acceptée, et le signaler dans le compte rendu. S'arrêter uniquement dans ces trois cas, y compris quand une ambiguïté de spécification les touche : poser alors la question, ne pas supposer. Pas de question sur ce qui découle de la physique ou d'une conception donnée, ni sur un cas que l'étape en cours n'exige pas (`docs/decisions/2026-12-17-autonomie-bornee-precisee.md`).
+- Pour le jalon Commerce, le référentiel est `docs/decisions/2026-12-10-jalon-commerce.md` et les spécifications B1 à B8 : il prime sur l'état actuel du code, des données, des tests et des `.feature`. Quand un scénario validé contredit ce référentiel ou une décision de données plus récente, Claude le met à jour et le signale dans le compte rendu, sans accord préalable, jusqu'à ce que JF déclare le jalon fini (`docs/decisions/2026-12-17-referentiel-commerce-et-feature.md`).
+- Régime d'exploration : un essai se fait sur une branche `essai/<sujet>` ou dans un arbre isolé ; pendant l'essai, ni spécification, ni décision, ni recherche de code mort ou de doublons. Piste abandonnée : branche supprimée. Piste gardée : une passe de consolidation avant la fusion dans `main` (`docs/decisions/2026-12-17-regime-d-exploration.md`).
 - Pour faire valider JF : une série de questions fermées, pas un document à relire.
 - Commandes explicites à copier-coller, pas de scripts opaques, pas d'éditeur interactif au milieu d'un bloc.
 - Réponses en français, ton sérieux.
@@ -46,7 +48,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - `crates/` : code Rust ; structure détaillée dans `specs/noyau/structure-du-depot.md`
 
 ## Spécification exécutable
-- Workflow Gherkin + cucumber-rs, règle anti-conflit, commande : `docs/decisions/2026-11-22-workflow-gherkin.md`. Un `.feature` validé par JF ne se modifie jamais sans son accord explicite.
+- Workflow Gherkin + cucumber-rs, règle anti-conflit, commande : `docs/decisions/2026-11-22-workflow-gherkin.md`. Un `.feature` validé par JF ne se modifie jamais sans son accord explicite, sauf pour le jalon Commerce (voir « Façon de travailler »).
 
 ## Décisions complémentaires
 - Expérience du joueur : `docs/experience-joueur.md`.
@@ -74,7 +76,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 ## Décisions
 - Seules les décisions au statut acceptée font foi : voir `docs/decisions/README.md`.
 - Toute décision créée ou modifiée par Claude est au statut « proposée » ; seul JF la passe à « acceptée ».
-- Pour changer une décision : commande `/changer-decision <fichier>`. Ne jamais effacer ni réécrire une ancienne décision.
+- Pour changer une décision : commande `/changer-decision <fichier>`. Ne jamais effacer ni réécrire une ancienne décision. Une décision d'essai se consigne au moment de la consolidation, pas pendant l'essai (`docs/decisions/2026-12-17-regime-d-exploration.md`, E6).
 
 ## Portée du réalisme
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
@@ -84,3 +86,4 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 
 ## Vérification
 - Après toute modification de `docs/`, `specs/` ou `schemas/`, lancer `python3 tools/check_docs.py` et corriger les erreurs avant de rendre la main.
+- Au commit : `tools/verifier.sh intermediate`. À la fusion dans `main` et sur demande : `tools/verifier.sh full`. Suite `@wip`, sur demande seulement : `tools/verifier.sh wip`. Niveaux et conditions : `docs/decisions/2026-12-17-verification-par-niveaux.md`.

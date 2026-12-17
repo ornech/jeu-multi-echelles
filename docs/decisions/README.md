@@ -40,7 +40,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée, modifiée par 2026-11-29-vue-de-dessus.md |
 | 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |
 | 2026-11-20-generation-des-lieux.md | Génération des lieux à la demande | acceptée |
-| 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée, modifiée par 2026-11-26-client-godot.md |
+| 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée, modifiée par 2026-11-26-client-godot.md, 2026-12-17-roles-client-et-moteur.md |
 | 2026-11-20-provenance-etiquetage.md | Provenance : étiquetage, arrondi, usage de la vérité | acceptée, modifiée par 2026-11-20-etiquetage-sans-marque-secrete.md |
 | 2026-11-20-faits-systeme-et-securite.md | Faits système, administratifs, rejets de sécurité | acceptée |
 | 2026-11-20-regions-et-bulles.md | Régions sans couverture et bulles | acceptée |
@@ -60,7 +60,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |
 | 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md, 2026-11-25-valeurs-de-catalogue-sans-source.md, 2026-11-25-sourcage-par-question.md, 2026-11-26-motifs-par-cas-et-pages-facultatives.md, 2026-11-28-duree-de-trajet-dans-le-noyau.md |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
-| 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
+| 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée, modifiée par 2026-12-17-verification-par-niveaux.md |
 | 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
 | 2026-11-22-consignation-reactive-du-robot.md | Le robot consigne par réaction à des faits, selon un protocole en données | acceptée |
 | 2026-11-22-rattachements-tranche-verticale.md | Joueur = compte ; droits sur le journal au personnage ; emplacement de l'original ; robot fidèle au détenteur des droits ; vaisseau = lieu mobile | acceptée, modifiée par 2026-12-02-commandement-equipage-embarquement.md |
@@ -196,3 +196,11 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-14-derogation-outil-plans-des-lieux.md | Dérogation de phase : l'outil des plans des ports est codé avant la phase 3, sans raccordement au jeu | acceptée |
 | 2026-12-14-docks-des-habitats-et-des-mines.md | 6 docks par habitat de la ceinture (364 au total), un dock par mine, plans limités au quartier du port (modifie lieux-et-classes-du-depart) | proposée |
 | 2026-12-14-derogation-visite-d-un-port.md | Dérogation de phase : la visite à pied d'un port est codée dans le client avant la phase 3, sans personnages ni serveur | acceptée |
+| 2026-12-16-exception-cabine-privee.md | Dérogation de phase pour spécifier puis réaliser la cabine privée du commandant pendant le jalon Commerce | acceptée |
+| 2026-12-17-derogations-de-phase.md | Les portes de phase se pilotent par une liste unique de dérogations, non par un interdit | acceptée |
+| 2026-12-17-referentiel-commerce-et-feature.md | Référentiel Commerce dans le dépôt ; règle de modification des `.feature` validés | acceptée |
+| 2026-12-17-regime-du-client-godot.md | Client Godot : jouable d'abord, test de non-régression après chaque bug | acceptée |
+| 2026-12-17-autonomie-bornee-precisee.md | Autonomie bornée : exceptions (évident, cas lointains) écrites dans CLAUDE.md | acceptée |
+| 2026-12-17-regime-d-exploration.md | Essai/erreur : branche d'essai, consolidation unique avant fusion | acceptée |
+| 2026-12-17-verification-par-niveaux.md | Vérification légère au commit, complète à la fusion | acceptée |
+| 2026-12-17-roles-client-et-moteur.md | Client = réalité du joueur, moteur = réalité du monde ; le client envoie l’état résultant d’un objet, jamais les étapes | acceptée |
