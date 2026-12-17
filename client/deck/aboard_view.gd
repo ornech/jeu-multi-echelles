@@ -3130,19 +3130,26 @@ func _add_shop_attendants() -> void:
 		var service := str(prop.get("service_id", ""))
 		if service.is_empty():
 			continue
-		if not counters.has(service):
-			counters[service] = prop
+		var key := "%s:%s" % [str(prop.get("piece", "")), service]
+		if not counters.has(key):
+			counters[key] = prop
 	var seen := {}
 	for shop: Dictionary in _station_plan.props:
 		if str(shop.get("kind", "")) != "shopfront":
 			continue
 		var service := str(shop.get("service_id", ""))
-		if service.is_empty() or not counters.has(service):
-			continue
-		var counter: Dictionary = counters[service]
-		if not str(counter.get("interaction_id", "")).is_empty():
-			continue
 		var name := "%s:%s" % [str(shop.get("piece", "")), service]
+		if service.is_empty() or not counters.has(name):
+			continue
+		var counter: Dictionary = counters[name]
+		var interaction := str(counter.get("interaction_id", ""))
+		if not interaction.is_empty() and interaction != "delivery_clerk":
+			continue
+		var front := Vector2.DOWN.rotated(float(counter.get("turns", 0)) * PI * 0.5)
+		var position_px: Vector2 = (counter.rect.get_center() - front * 0.75) * PX
+		if interaction == "delivery_clerk" and station_clerk != null \
+				and station_clerk.position.distance_squared_to(position_px) < 0.01:
+			continue
 		seen[name] = true
 		var actor: Avatar = _shop_attendants.get(name)
 		if actor == null:
@@ -3151,8 +3158,7 @@ func _add_shop_attendants() -> void:
 			actor.greyscale = true
 			actor.pose = "tablet"
 			_shop_attendants[name] = actor
-		var front := Vector2.DOWN.rotated(float(counter.get("turns", 0)) * PI * 0.5)
-		actor.position = (counter.rect.get_center() - front * 0.75) * PX
+		actor.position = position_px
 		actor.facing = front
 		actor.visible = docked
 	for name: String in _shop_attendants.keys():
