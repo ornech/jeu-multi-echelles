@@ -44,6 +44,13 @@ Fonctionnalité: Quête du colis personnel
       Alors le personnage porte un colis dont le propriétaire est le demandeur
       Et l'échéance de la quête est dans 20 jours
 
+    Scénario: Une demande prise est aussitôt remplacée
+      Étant donné une demande "colis_personnel" ouverte à "ceres_habitat"
+      Et le personnage dans le hall de "ceres_habitat"
+      Quand le personnage accepte la demande
+      Et le monde avance d'un tick
+      Alors "ceres_habitat" a de nouveau une demande ouverte
+
     Scénario: Acceptation refusée hors du hall
       Étant donné une demande "colis_personnel" ouverte à "ceres_habitat"
       Et le personnage dans le hall de "vesta_station"

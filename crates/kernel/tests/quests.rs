@@ -561,6 +561,28 @@ fn deliver(world: &mut QuestWorld) {
         .err();
 }
 
+#[when(expr = "le monde avance d'un tick")]
+fn one_tick(world: &mut QuestWorld) {
+    let tick = world.tick + 1;
+    world.kernel().advance_to(tick).expect("the world advances");
+    world.tick = tick;
+}
+
+#[then(expr = "{string} a de nouveau une demande ouverte")]
+fn offers_again(world: &mut QuestWorld, station: String) {
+    let station = world.station(&station);
+    let taken = world.request.expect("a request");
+    assert!(
+        world
+            .kernel
+            .as_ref()
+            .expect("built")
+            .quests()
+            .requests()
+            .any(|(id, r)| id != taken && r.station == station && r.stage == QuestStage::Offered)
+    );
+}
+
 #[when(expr = "{int} jours passent sans acceptation")]
 fn unaccepted(world: &mut QuestWorld, days: u64) {
     let tick = world.published_at + days * TICKS_PER_DAY;

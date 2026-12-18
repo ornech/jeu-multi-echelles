@@ -6681,6 +6681,7 @@ impl Kernel {
             && self.log.state().cargo_due(tick).is_none()
             && self.log.state().job_due(tick).is_none()
             && self.log.state().quest_due(tick).is_none()
+            && !self.quests_missing()
         {
             return Ok(());
         }
@@ -6843,6 +6844,9 @@ impl Kernel {
                 continue;
             }
             let Some(due) = station_due else {
+                if self.refill_quests(&registry, tick)? {
+                    continue;
+                }
                 break;
             };
             let at = due.tick;
@@ -7902,6 +7906,50 @@ impl Kernel {
             }
         }
         Ok(())
+    }
+
+    /// Whether a station has no open request of a template already drawn (QC-R3).
+    fn quests_missing(&self) -> bool {
+        let quests = &self.log.state().quests;
+        let stations = Quests::stations(self.population());
+        quests.drawn_periods().iter().any(|(template, _)| {
+            stations
+                .iter()
+                .any(|station| quests.open_count(*template, *station) == 0)
+        })
+    }
+
+    /// A station left without any open request, its last one taken or expired, gets its
+    /// missing requests at once, for the period drawn last (QC-R3: always at least one).
+    /// Whether anything was published.
+    fn refill_quests(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+    ) -> Result<bool, FactLogError> {
+        let seed = self.log.seed();
+        let mut published = false;
+        for (template, period) in self.log.state().quests.drawn_periods() {
+            for station in Quests::stations(self.population()) {
+                if self.log.state().quests.open_count(template, station) > 0 {
+                    continue;
+                }
+                while let Some(facts) = self.log.state().quests.publication(
+                    seed,
+                    tick,
+                    template,
+                    period,
+                    station,
+                    self.population(),
+                ) {
+                    for fact in facts {
+                        self.record_component_and_apply(registry, fact)?;
+                    }
+                    published = true;
+                }
+            }
+        }
+        Ok(published)
     }
 
     /// Records a fact a component writes, then applies the rules to it.

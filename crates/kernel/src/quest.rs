@@ -432,6 +432,26 @@ impl Quests {
             .collect()
     }
 
+    /// The last period drawn of each template.
+    pub(crate) fn drawn_periods(&self) -> Vec<(u64, u64)> {
+        self.drawn
+            .iter()
+            .map(|(template, period)| (*template, *period))
+            .collect()
+    }
+
+    /// The requests of `template` open at `station`.
+    pub(crate) fn open_count(&self, template: u64, station: EntityId) -> usize {
+        self.requests
+            .values()
+            .filter(|request| {
+                request.template == template
+                    && request.station == station
+                    && request.stage == QuestStage::Offered
+            })
+            .count()
+    }
+
     /// The number of offers of `template` a station keeps open during a period: at least one,
     /// at most the template's maximum (QC-R3).
     pub(crate) fn offer_target(
@@ -464,15 +484,7 @@ impl Quests {
         population: &Population,
     ) -> Option<[ComponentFact; 3]> {
         let definition = self.templates.get(&template)?;
-        let open = self
-            .requests
-            .values()
-            .filter(|request| {
-                request.template == template
-                    && request.station == station
-                    && request.stage == QuestStage::Offered
-            })
-            .count();
+        let open = self.open_count(template, station);
         if u64::try_from(open).ok()? >= Self::offer_target(seed, definition, period, station)? {
             return None;
         }
