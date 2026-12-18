@@ -850,7 +850,7 @@ func crew_display_room(room: String) -> String:
 	var source := plan.piece_named(room)
 	if bool(source.get("private_to_captain", false)):
 		for piece: Dictionary in plan.pieces:
-			if str(piece.get("kind", "")) == "quarters" \
+			if str(piece.get("kind", "")) == str(source.get("kind", "")) \
 					and not bool(piece.get("private_to_captain", false)):
 				return str(piece.get("piece", room))
 		for piece: Dictionary in plan.pieces:
