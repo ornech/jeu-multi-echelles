@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_storage_confirms_room",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_item_id_from_json_is_an_integer", "test_personal_storage_confirms_room",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5133,6 +5133,15 @@ func test_quests() -> bool:
 
 ## Regression: the locker refused everything when the server still held the character in the
 ## room it left; every storage call now confirms the private room first.
+func test_personal_item_id_from_json_is_an_integer() -> bool:
+	var instance: Dictionary = JSON.parse_string('{"id": 7, "item_type": 1, "equipable": true}')
+	var entry := Main._personal_item_entry(instance, {}, 7.0)
+	expect(entry.get("id") == "7" and str(entry.get("id")).is_valid_int(),
+			"the item id sent by the panel is %s" % [entry.get("id")])
+	expect(bool(entry.get("equipped")), "the equipped item is recognised")
+	return true
+
+
 func test_personal_storage_confirms_room() -> bool:
 	var calls := folder.get_current_dir().path_join("storage_calls.txt")
 	var agent := _stub("storage", "#!/bin/sh\necho \"$*\" >> '%s'\n" % calls

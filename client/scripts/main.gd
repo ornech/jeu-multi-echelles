@@ -556,14 +556,7 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 		if not instance is Dictionary:
 			continue
 		var definition: Dictionary = _personal_item_types.get(int(instance.get("item_type", 0)), {})
-		var entry: Dictionary = instance.duplicate(true)
-		entry["id"] = str(instance.get("id", ""))
-		entry["type"] = str(definition.get("type", ""))
-		entry["designation"] = str(definition.get("designation", "Objet"))
-		entry["sprite"] = str(definition.get("sprite", ""))
-		entry["equipable"] = bool(instance.get("equipable", false))
-		entry["equipped"] = _personal_item_is_equipped(
-			int(instance.get("id", 0)), answer.get("equipped"))
+		var entry := _personal_item_entry(instance, definition, answer.get("equipped"))
 		var location: Dictionary = instance.get("location", {})
 		if location.get("kind", "") == "locker":
 			_personal_stored_items.append(entry)
@@ -571,6 +564,19 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 			_personal_carried_items.append(entry)
 	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
 	personal_storage_panel.set_transfer_pending(false)
+
+
+## JSON numbers arrive as floats: the id is written from its integer, or the panel would send "7.0".
+static func _personal_item_entry(instance: Dictionary, definition: Dictionary,
+		equipped_id: Variant) -> Dictionary:
+	var entry: Dictionary = instance.duplicate(true)
+	entry["id"] = str(int(instance.get("id", 0)))
+	entry["type"] = str(definition.get("type", ""))
+	entry["designation"] = str(definition.get("designation", "Objet"))
+	entry["sprite"] = str(definition.get("sprite", ""))
+	entry["equipable"] = bool(instance.get("equipable", false))
+	entry["equipped"] = _personal_item_is_equipped(int(instance.get("id", 0)), equipped_id)
+	return entry
 
 
 static func _personal_item_is_equipped(item_id: int, equipped_id: Variant) -> bool:
