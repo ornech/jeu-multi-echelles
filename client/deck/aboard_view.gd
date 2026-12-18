@@ -150,6 +150,9 @@ var quest_requesters := {}
 const REQUESTER_NOTICE_M := 3.0
 ## Distance in metres under which a requester can be answered: in contact, like a counter.
 const REQUESTER_REACH_M := 1.0
+## What each requester says over its head, by request id: a hail within notice, the offer and the
+## choices in contact.
+var quest_bubbles := {}
 var _requester_watch := 0.0
 var _trade_counters: Array = []
 var _trade_clerks := {}
@@ -708,6 +711,9 @@ func _sync_quest_requesters() -> void:
 			if is_instance_valid(gone):
 				gone.queue_free()
 			quest_requesters.erase(id)
+			if quest_bubbles.has(id):
+				quest_bubbles[id].queue_free()
+				quest_bubbles.erase(id)
 	if open.is_empty():
 		return
 	var taken := [] if station_clerk == null else [station_clerk.position / PX]
@@ -745,18 +751,47 @@ func _watch_as_requesters(delta: float) -> void:
 		else:
 			requester.facing = Vector2.DOWN.rotated(sin(_requester_watch * 0.45) * 1.1)
 		requester.advance(delta, Vector2.ZERO)
+	_speak_as_requesters()
+
+
+## A requester hails the player coming near; in contact, it makes its offer, with the choices.
+func _speak_as_requesters() -> void:
+	var answered := current_quest()
+	for quest: Dictionary in quests:
+		var id := _quest_id(quest)
+		var requester: Avatar = quest_requesters.get(id)
+		if requester == null or quest.get("stage") != "offered":
+			continue
+		var near := requester.visible and not _refused_quests.has(id) \
+				and position_m.distance_to(requester.position / PX) < REQUESTER_NOTICE_M
+		var bubble: Bubble = quest_bubbles.get(id)
+		if not near:
+			if bubble != null:
+				bubble.visible = false
+			continue
+		if bubble == null:
+			bubble = Bubble.new(_settings.bubble)
+			bubble.z_index = 14
+			_world.add_child(bubble)
+			quest_bubbles[id] = bubble
+		var said := texts.text("client.aboard.quest_hail")
+		if answered == quest:
+			var params := quest.duplicate()
+			params["days"] = int(quest.get("delay_ms", 0)) / DAY_MS
+			said = "%s\n%s" % [texts.text(str(quest.text), params),
+					texts.text("client.aboard.quest_choice")]
+		if bubble.text != said:
+			bubble.text = said
+		bubble.position = requester.position - Vector2(0, float(_settings.bubble.lift))
+		bubble.visible = true
 
 
 func _quest_lines() -> PackedStringArray:
 	var quest := current_quest()
-	if quest.is_empty():
+	# An offer is made by its requester, in a bubble (`_speak_as_requesters`).
+	if quest.is_empty() or quest.stage == "offered":
 		return PackedStringArray()
-	var params := quest.duplicate()
-	params["days"] = int(quest.get("delay_ms", 0)) / DAY_MS
-	if quest.stage == "offered":
-		return PackedStringArray([texts.text(str(quest.text), params),
-				texts.text("client.aboard.quest_choice")])
-	return PackedStringArray([texts.text("client.aboard.quest_deliver", params)])
+	return PackedStringArray([texts.text("client.aboard.quest_deliver", quest)])
 
 
 ## Y accepts an offer or hands over the parcel, N refuses an offer.

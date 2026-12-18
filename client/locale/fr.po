@@ -2938,6 +2938,9 @@ msgstr "{requester} : « Pourriez-vous porter un colis à {recipient}, à {recip
 msgid "quest.personal_parcel.accepted"
 msgstr "Colis de {requester} pour {recipient}, à {recipient_station}."
 
+msgid "client.aboard.quest_hail"
+msgstr "Excusez-moi… Vous auriez un instant ?"
+
 msgid "client.aboard.quest_choice"
 msgstr "Y : accepter · N : refuser"
 

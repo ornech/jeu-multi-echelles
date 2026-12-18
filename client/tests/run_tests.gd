@@ -5238,6 +5238,18 @@ func test_quest_requester() -> bool:
 		view._process(1.0 / 30.0)
 	expect(absf(angle_difference(first.rotation, PI * 0.5)) < 0.2,
 			"the requester does not turn to the nearby player: %s" % first.rotation)
+	var said: Node2D = view.quest_bubbles.get(AboardView._quest_id(offer))
+	var choice := view.texts.text("client.aboard.quest_choice")
+	expect(said != null and said.visible and said.text.ends_with(choice),
+			"the requester in contact does not make its offer with the choices")
+	expect(not "\n".join(view._quest_lines()).contains(choice), "the offer is still in the help lines")
+	view.position_m = first.position / AboardView.PX + Vector2(2.0, 0)
+	view._process(1.0 / 30.0)
+	expect(said != null and said.visible and said.text == view.texts.text("client.aboard.quest_hail"),
+			"the requester does not hail the player coming near")
+	view.position_m = first.position / AboardView.PX + Vector2(30, 30)
+	view._process(1.0 / 30.0)
+	expect(said != null and not said.visible, "the requester speaks to a player across the hall")
 	var accepted := offer.duplicate()
 	accepted.stage = "accepted"
 	message["quests"] = [accepted, other]
