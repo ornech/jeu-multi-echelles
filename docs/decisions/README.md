@@ -33,7 +33,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-identite-vaisseau.md | Identité du vaisseau | acceptée |
 | 2026-11-20-transmission-journal.md | Un seul personnage, transmission du journal, mémoire du robot | remplacée par 2026-11-22-personnage-unique-et-journal-transmis.md |
 | 2026-11-20-deconnexion.md | Personnage déconnecté (1.7) | acceptée, modifiée par 2026-11-21-complement-robot-assistant.md |
-| 2026-11-20-liberte-d-action.md | Liberté d'action, objectifs (1.4), A13 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-12-18-petites-quetes-en-gabarits.md |
+| 2026-11-20-liberte-d-action.md | Liberté d'action, objectifs (1.4), A13 | remplacée par 2026-12-18-liberte-d-action-et-quetes.md |
 | 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-complement-robot-assistant.md |
 | 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée, modifiée par 2026-11-20-provenance-etiquetage.md, 2026-11-22-methode-juste-a-temps.md |
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
@@ -205,3 +205,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-17-verification-par-niveaux.md | Vérification légère au commit, complète à la fusion | acceptée |
 | 2026-12-17-roles-client-et-moteur.md | Client = réalité du joueur, moteur = réalité du monde ; le client envoie l’état résultant d’un objet, jamais les étapes | acceptée |
 | 2026-12-18-petites-quetes-en-gabarits.md | Petites quêtes en mini-scénarios décrits par des gabarits (modifie liberte-d-action) | acceptée |
+| 2026-12-18-liberte-d-action-et-quetes.md | Liberté d'action, objectifs et quêtes en deux temps : mini-quêtes, puis quêtes dynamiques à branches (remplace liberte-d-action) | acceptée |

@@ -32,7 +32,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Constat** : un monde persistant n'a pas de victoire globale.
 - **Options** : ambitions fixées par le joueur ; ambitions proposées par le jeu selon la situation du personnage ; les deux.
-- **Statut** : décidé et élargi (`docs/decisions/2026-11-20-liberte-d-action.md`).
+- **Statut** : décidé et élargi (`docs/decisions/2026-12-18-liberte-d-action-et-quetes.md`, quêtes en deux temps).
 
 ### 1.5 Rythme d'une séance de jeu
 
