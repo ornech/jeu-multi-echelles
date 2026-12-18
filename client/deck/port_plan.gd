@@ -104,9 +104,12 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 			if between.size() != 2 or not ids.has(between[0]) or not ids.has(between[1]):
 				continue
 			var local := _turned_rect(owned.rect, original, turns)
-			result.doors.append({"between": [ids[between[0]], ids[between[1]]],
+			var door := {"between": [ids[between[0]], ids[between[1]]],
 				"rect": _array_rect(origin + Vector2(local[0], local[1]),
-					Vector2(local[2], local[3]))})
+					Vector2(local[2], local[3]))}
+			if owned.has("service"):
+				door["service"] = owned.service
+			result.doors.append(door)
 		rooms[int(module.get("id", 0))] = ids.values()
 		if bool(module.get("terminal", false)):
 			berth_ids.append(int(module.get("id", 0)))

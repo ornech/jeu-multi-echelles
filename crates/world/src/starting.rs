@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Layout, LoadError, Sources, build_zero_state, read_sources,
-    sources::{check_parameter, read_json},
+    sources::{Table, check_parameter, read_json},
 };
 
 /// The region of the starting world.
@@ -48,7 +48,8 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let root = starting_world::game_root(&files).map_err(StartingError::Genesis)?;
     let accounts = starting_world::game_accounts(&files).map_err(StartingError::Genesis)?;
     let mut rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
-    add_personal_loadouts(&mut rows);
+    let (given_names, family_names) =
+        starting_world::inhabitant_names(&files).map_err(StartingError::Genesis)?;
     let contracts = read_json(&data.join("data/monde-depart/contrat_de_livraison.json"))
         .map_err(StartingError::World)?;
     let health_file = data.join("data/monde-depart/sante.json");
@@ -73,7 +74,9 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let mut sources = read_sources(&Layout::under(data))
         .map_err(StartingError::World)?
         .with_world_rows(rows)
-        .with_crew_max_hp(crew_max_hp);
+        .with_crew_max_hp(crew_max_hp)
+        .with_inhabitant_names(given_names, family_names);
+    add_personal_loadouts(&mut sources).map_err(StartingError::World)?;
     crate::validate(&sources).map_err(StartingError::World)?;
     let layouts =
         crate::place_layouts::PlaceLayouts::load(data, &sources).map_err(StartingError::Layout)?;
@@ -113,37 +116,61 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     })
 }
 
-/// Initial personal equipment is generated for each account-controlled character: one pistol
-/// and one civilian uniform, both carried. Item identifiers use their own sequence, independent
-/// of entity identifiers in the world.
-fn add_personal_loadouts(rows: &mut starting_world::Rows) {
-    let players: Vec<u64> = rows
-        .get("personnage")
-        .into_iter()
-        .flatten()
-        .filter(|row| row.get("controler").is_some())
-        .filter_map(|row| row.get("id").and_then(serde_json::Value::as_u64))
-        .collect();
-    let mut next_id = rows
+/// Each account-controlled character receives the starting loadout of the catalogue
+/// (`dotation_de_depart`), carried (`specs/noyau/capacites-des-objets.md`). Item identifiers
+/// follow the identifiers already written in the world, which are unique across its tables.
+fn add_personal_loadouts(sources: &mut Sources) -> Result<(), LoadError> {
+    let malformed = || LoadError::new(crate::Cause::FactMalformed);
+    let loadout: Vec<(String, u64)> = sources
+        .catalogue
+        .get("dotation_de_depart")
+        .map(|table| table.rows.as_slice())
+        .unwrap_or_default()
         .iter()
-        .flat_map(|(_, table)| table)
-        .filter_map(|row| row.get("id").and_then(serde_json::Value::as_u64))
+        .map(|row| {
+            let item_type = row["doter"].as_str().ok_or_else(malformed)?;
+            let quantity = row["quantite"].as_u64().unwrap_or(1);
+            Ok((item_type.to_owned(), quantity))
+        })
+        .collect::<Result<_, LoadError>>()?;
+    let players: Vec<u64> = sources
+        .world
+        .get("personnage")
+        .map(|table| table.rows.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter(|row| row.get("controler").is_some())
+        .filter_map(|row| row["id"].as_u64())
+        .collect();
+    let mut next_id = sources
+        .world
+        .values()
+        .flat_map(|table| &table.rows)
+        .filter_map(|row| row["id"].as_u64())
         .max()
         .unwrap_or(0)
         .saturating_add(1);
-    let items = rows.entry("objet_personnel").or_default();
+    let items = &mut sources
+        .world
+        .entry("objet_personnel".to_owned())
+        .or_insert_with(|| Table {
+            file: "monde-depart/objet_personnel".to_owned(),
+            rows: Vec::new(),
+        })
+        .rows;
     for owner in players {
-        for item_type in [1, 2] {
+        for (item_type, quantity) in &loadout {
             items.push(json!({
                 "id": next_id,
-                "etre_de_type": item_type.to_string(),
+                "etre_de_type": item_type,
                 "etre_possede_par_personnage": owner,
                 "emplacement": "porte",
-                "quantite": 1,
+                "quantite": quantity,
             }));
             next_id = next_id.saturating_add(1);
         }
     }
+    Ok(())
 }
 
 /// A port officer is a world character, not a local decoration. Both are drawn from the

@@ -598,6 +598,60 @@
           }
         }
       }
+    },
+    "quests": {
+      "type": "array",
+      "description": "Personal parcel requests perceived in the hall and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "stage",
+          "text",
+          "requester",
+          "recipient",
+          "recipient_station",
+          "delay_ms",
+          "here"
+        ],
+        "properties": {
+          "handle": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stage": {
+            "enum": [
+              "offered",
+              "accepted"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requester": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "recipient_station": {
+            "type": "string"
+          },
+          "delay_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "due": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "here": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "if": {
@@ -622,6 +676,10 @@
       "type": "object",
       "description": "The room where the person stands.",
       "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
         "cuffed": {
           "type": "boolean"
         },
@@ -673,6 +731,14 @@
                 "type": "string"
               }
             }
+          }
+        },
+        "services": {
+          "type": "array",
+          "description": "Services whose reserved doors a carried item opens.",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         }
       },

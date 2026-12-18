@@ -85,11 +85,18 @@ pub struct Sources {
     pub retention: Option<RetentionParameters>,
     /// Health of each individual crew member in the starting world.
     pub crew_max_hp: Option<NonZeroU32>,
+    /// The given and family names of the population, which materialized inhabitants are
+    /// named from (QC-R4).
+    pub inhabitant_names: Option<(Vec<String>, Vec<String>)>,
 }
 
 impl Sources {
     pub fn with_crew_max_hp(mut self, max_hp: NonZeroU32) -> Self {
         self.crew_max_hp = Some(max_hp);
+        self
+    }
+    pub fn with_inhabitant_names(mut self, given: Vec<String>, family: Vec<String>) -> Self {
+        self.inhabitant_names = Some((given, family));
         self
     }
     /// The same catalogue and definitions with the tables of the world replaced by `rows`, those
@@ -312,6 +319,7 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
         definitions: read_definitions(layout)?,
         retention: read_retention(layout)?,
         crew_max_hp: None,
+        inhabitant_names: None,
         schemas,
     })
 }

@@ -42,10 +42,10 @@ use crate::population::{Population, PopulationError};
 use crate::presence::{Presence, RoomOf};
 use crate::propulsion::{Propulsion, SETPOINT_MAX};
 use crate::protocol::ParamSource;
-use crate::quest::{QuestDue, QuestRequest, QuestStage, Quests};
 use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
 };
+use crate::quest::{QuestDue, QuestRequest, QuestStage, Quests};
 use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
@@ -925,6 +925,30 @@ impl Kernel {
                     .check_type_definition(item_type)
                     .map_err(DefinitionError::PersonalItem)?;
             }
+            FactPayload::PersonalItemCapabilityDefined {
+                item_type,
+                ref capability,
+            } => {
+                self.log
+                    .state()
+                    .personal_items
+                    .check_capability_definition(item_type, capability)
+                    .map_err(DefinitionError::PersonalItem)?;
+            }
+            FactPayload::InhabitantNamesDefined {
+                ref given_names,
+                ref family_names,
+            } => {
+                if given_names.is_empty()
+                    || family_names.is_empty()
+                    || given_names
+                        .iter()
+                        .chain(family_names)
+                        .any(|n| n.trim().is_empty())
+                {
+                    return Err(DefinitionError::Quest(crate::quest::QuestError::NoName));
+                }
+            }
             FactPayload::QuestTemplateDefined { .. } => {
                 let state = self.log.state();
                 state
@@ -1762,8 +1786,7 @@ impl Kernel {
         }) && !matches!(
             &intent.body,
             IntentBody::StationPresence { .. } | IntentBody::StationPoliceContact { .. }
-        )
-        {
+        ) {
             return Err(IntentRejection::Projectile("character.knocked_out"));
         }
         if self.character_cuffed(intent.character)
@@ -2356,13 +2379,13 @@ impl Kernel {
 
     /// Whether the character stands in the public hall of `station`
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R9, QC-R11).
-    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
+    pub fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
         self.docked_station_of(character) == Some(station)
             && self.port_presence(character).is_some_and(|presence| {
-            presence.present
-                && presence.station == station
-                && presence.module == self.port_public_hall(station)
-        })
+                presence.present
+                    && presence.station == station
+                    && presence.module == self.port_public_hall(station)
+            })
     }
 
     /// Accepts an open request of a quest (`specs/noyau/quete-du-colis-personnel.md`,
@@ -2407,7 +2430,12 @@ impl Kernel {
         ));
         debug_assert!(payload.is_emitted_by_intent_validator());
         self.log
-            .append_produced_by(tick, Some(intent.character), intent.intent_id.clone(), payload)
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
             .map_err(IntentRejection::Log)
     }
 
@@ -2475,7 +2503,12 @@ impl Kernel {
         ));
         debug_assert!(payload.is_emitted_by_intent_validator());
         self.log
-            .append_produced_by(tick, Some(intent.character), intent.intent_id.clone(), payload)
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
             .map_err(IntentRejection::Log)
     }
 
@@ -2915,9 +2948,7 @@ impl Kernel {
                 .as_array()?
                 .iter()
                 .find(|m| m["id"].as_u64() == Some(u64::from(current)))?;
-            if module["function"] == "commissariat"
-                || module["function"] == "poste de police"
-            {
+            if module["function"] == "commissariat" || module["function"] == "poste de police" {
                 return Some(current);
             }
             if current == public
@@ -3391,6 +3422,7 @@ impl Kernel {
         let RoomOf::InRoom { vessel, room } = self.room_of(intent.character) else {
             return Err(IntentRejection::Projectile("projectile.not_aboard"));
         };
+        let damage = self.carried_shot_damage(intent.character)?;
         let target = self
             .projectile_target(vessel, member)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
@@ -3418,6 +3450,7 @@ impl Kernel {
                 ("target".into(), id(target)),
                 ("vessel".into(), id(vessel)),
                 ("place".into(), id(place)),
+                ("hp_loss".into(), damage),
             ]
             .into_iter()
             .collect(),
@@ -3430,6 +3463,17 @@ impl Kernel {
                 payload,
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// Damage of the strongest weapon `shooter` carries; no weapon, no hit
+    /// (`specs/noyau/capacites-des-objets.md`, rule 3).
+    fn carried_shot_damage(&self, shooter: EntityId) -> Result<i64, IntentRejection> {
+        self.log
+            .state()
+            .personal_items
+            .shot_damage(shooter)
+            .map(i64::from)
+            .ok_or(IntentRejection::Projectile("projectile.no_weapon"))
     }
 
     fn report_station_character_hit(
@@ -3447,6 +3491,7 @@ impl Kernel {
         let Ok(VesselState::Moored { station }) = self.vessel_state(vessel) else {
             return Err(IntentRejection::Projectile("projectile.not_at_station"));
         };
+        let damage = self.carried_shot_damage(intent.character)?;
         let target = self
             .station_character_target(station, handle)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
@@ -3469,6 +3514,7 @@ impl Kernel {
                         ("target".into(), id(target)),
                         ("vessel".into(), id(vessel)),
                         ("place".into(), id(station)),
+                        ("hp_loss".into(), damage),
                     ]
                     .into_iter()
                     .collect(),
@@ -8094,7 +8140,9 @@ impl Kernel {
             | FactPayload::RuleDefined(_)
             | FactPayload::FactTypeDefined(_)
             | FactPayload::PersonalItemTypeDefined { .. }
+            | FactPayload::PersonalItemCapabilityDefined { .. }
             | FactPayload::QuestTemplateDefined { .. }
+            | FactPayload::InhabitantNamesDefined { .. }
             | FactPayload::PersonalItemInstanceDeclared { .. }
             | FactPayload::PersonalItemTransferred { .. }
             | FactPayload::PersonalItemEquipmentChanged { .. }

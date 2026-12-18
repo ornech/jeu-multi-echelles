@@ -623,6 +623,21 @@ impl Session {
         .await
     }
 
+    /// Accepts or delivers a perceived parcel request by its handle.
+    pub async fn quest(&mut self, kind: &str, quest: u64) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: 1,
+                payload: json!({"quest": quest}),
+            },
+        }))
+        .await
+    }
+
     /// Reports a hit on the clerk assigned to a station counter.
     pub async fn clerk_hit(&mut self, counter: u64) -> Result<ServerMessage, ClientError> {
         self.clerk_hit_for(counter, None).await

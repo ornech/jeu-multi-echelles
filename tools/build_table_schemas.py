@@ -49,6 +49,7 @@ CATALOGUE_TABLES = {
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
     "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "TYPE_OBJET_PERSONNEL",
+    "GABARIT_DE_QUÊTE", "RÉCOMPENSER", "CAPACITÉ_D_OBJET", "DOTATION_DE_DÉPART",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -60,7 +61,10 @@ INTEGER_ATTRIBUTES = {
     *(("MANUTENTION", attr) for attr in ("durée de mouvement de rampe", "durée de tâche", "durée de trajet équipier", "probabilité de dommage", "fraction de dommage")),
     ("CAUTION_DE_TYPE", "taux de caution"),
     ("TYPE_OBJET_PERSONNEL", "code"),
+    *(("GABARIT_DE_QUÊTE", attr) for attr in ("période de déclenchement", "probabilité de publication", "durée de validité", "délai de livraison")),
     ("OBJET_PERSONNEL", "quantité"),
+    ("CAPACITÉ_D_OBJET", "dégât"),
+    ("DOTATION_DE_DÉPART", "quantité"),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
     ("LIEU", "angle"),
@@ -305,6 +309,12 @@ CONSTRAINTS = {
     "module": required("designation", "etat_initial"),
     "moteur_de_propulsion": required("designation"),
     "offrir": [*required("emplacements"), bound("greater_than", "emplacements", 0)],
+    "gabarit_de_quete": [
+        *required("cle_de_texte", "periode_de_declenchement", "probabilite_de_publication", "duree_de_validite", "delai_de_livraison", "transporter_colis"),
+        bound("greater_than", "periode_de_declenchement", 0),
+        bound("greater_than", "duree_de_validite", 0),
+        bound("greater_than", "delai_de_livraison", 0),
+    ],
     "objet_personnel": [
         *required("quantite", "emplacement", "etre_possede_par_personnage"),
         bound("greater_than", "quantite", 0),

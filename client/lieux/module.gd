@@ -25,5 +25,8 @@ func geometry() -> Dictionary:
 		elif child.get("between") is PackedStringArray:
 			var between: PackedStringArray = child.between
 			if between.size() == 2:
-				doors.append({"between": Array(between), "rect": child.metres()})
+				var door := {"between": Array(between), "rect": child.metres()}
+				if str(child.get("service")) not in ["", "<null>"]:
+					door["service"] = str(child.service)
+				doors.append(door)
 	return {"pieces": pieces, "doors": doors}

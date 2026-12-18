@@ -782,7 +782,8 @@ impl Flight {
         let (mut distance2, mut speed2) = (0i128, 0i128);
         for axis in 0..2 {
             // µm/s times ms is a nanometre.
-            let station_nm = frame.position_nm[axis] + i128::from(frame.velocity_um_s[axis]) * elapsed;
+            let station_nm =
+                frame.position_nm[axis] + i128::from(frame.velocity_um_s[axis]) * elapsed;
             let metres = (own.position_nm[axis] - station_nm) / 1_000_000_000;
             let mm_s = i128::from(own.velocity_um_s[axis] - frame.velocity_um_s[axis]) / 1_000;
             distance2 += metres * metres;
@@ -1506,7 +1507,9 @@ impl Flight {
                 return Some((vessel, None));
             }
             CLEARANCE_PROGRAMMED => {
-                let trip = self.plan_clearance(declared, around, tick, fact.id()).ok()?;
+                let trip = self
+                    .plan_clearance(declared, around, tick, fact.id())
+                    .ok()?;
                 self.destinations.insert(vessel, trip.destination);
                 self.start(vessel, trip, tick)?;
                 return Some((vessel, None));

@@ -74,7 +74,11 @@ impl Flight {
     /// The consumption of a leg of a mission by `vessel`: at the acceleration wanted, or the
     /// highest the flight allows.
     fn leg(&self, vessel: EntityId, wanted: i64, around: &Around) -> Result<Burn, FlightError> {
-        self.burn(vessel, wanted.min(self.acceleration_cap(vessel, around.cargo)?), around)
+        self.burn(
+            vessel,
+            wanted.min(self.acceleration_cap(vessel, around.cargo)?),
+            around,
+        )
     }
 
     /// The rendezvous of a rescuer leaving at `tick`, when its tank covers it and the flight

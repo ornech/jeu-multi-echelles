@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
     Cargo, Credit, DeliveryContracts, Distress, FactPayload, Flight, Industry, Market, Population,
-    Relations, Rescue, RuleDefinition, Supply,
+    Quests, Relations, Rescue, RuleDefinition, Supply,
 };
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::cargo;
 use crate::credit;
 use crate::distress;
 use crate::error::{Cause, LoadError};
-use crate::facts::{Row, by_id, each, same, typed};
+use crate::facts::{self, Row, by_id, each, same, typed};
 use crate::flight;
 use crate::population;
 use crate::rescue;
@@ -140,6 +140,12 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
                 .flatten(),
         )
         .chain(DeliveryContracts::fact_types())
+        .chain(
+            facts::has_quest_templates(src)
+                .then(Quests::fact_types)
+                .into_iter()
+                .flatten(),
+        )
         .map(|t| (t.name, t.version))
         .collect();
     let mut facts = Vec::new();

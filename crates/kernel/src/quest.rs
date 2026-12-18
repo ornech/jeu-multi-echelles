@@ -53,6 +53,7 @@ pub enum QuestError {
     BadPeriod,
     BadProbability,
     MissingText,
+    NoName,
 }
 
 impl QuestError {
@@ -64,6 +65,7 @@ impl QuestError {
             Self::BadPeriod => "quest_template_bad_period",
             Self::BadProbability => "quest_template_bad_probability",
             Self::MissingText => "quest_template_missing_text",
+            Self::NoName => "inhabitant_names_empty",
         }
     }
 }
@@ -145,11 +147,27 @@ pub struct Quests {
     drawn: BTreeMap<u64, u64>,
     #[serde(serialize_with = "as_pairs")]
     requests: BTreeMap<EntityId, QuestRequest>,
+    /// The given and family names materialized inhabitants are named from (QC-R4).
+    names: Option<(Vec<String>, Vec<String>)>,
+    /// The name seed of each materialized inhabitant.
+    #[serde(serialize_with = "as_pairs")]
+    seeds: BTreeMap<EntityId, u64>,
 }
 
 impl Quests {
     pub fn is_unused(&self) -> bool {
-        self.templates.is_empty() && self.requests.is_empty()
+        self.templates.is_empty() && self.requests.is_empty() && self.names.is_none()
+    }
+
+    /// The name of a materialized inhabitant, drawn from the population name lists by its
+    /// seed (QC-R4).
+    pub fn inhabitant_name(&self, inhabitant: EntityId) -> Option<String> {
+        let (given, family) = self.names.as_ref()?;
+        let seed = *self.seeds.get(&inhabitant)?;
+        let given_count = given.len() as u64;
+        let first = given.get((seed % given_count) as usize)?;
+        let last = family.get(((seed / given_count) % family.len() as u64) as usize)?;
+        Some(format!("{first} {last}"))
     }
 
     /// The fact types of the component, which a world with quest templates must define.
@@ -172,6 +190,10 @@ impl Quests {
     /// Whether only the world engine records facts of this type.
     pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
         [PERIOD_DRAWN, MATERIALIZED, PUBLISHED, EXPIRED, FAILED].contains(&fact.name.as_str())
+    }
+
+    pub fn templates(&self) -> impl Iterator<Item = &QuestTemplate> {
+        self.templates.values()
     }
 
     pub fn template(&self, template: u64) -> Option<&QuestTemplate> {
@@ -264,6 +286,14 @@ impl Quests {
                     defined_at: fact.tick(),
                 });
             }
+            FactPayload::InhabitantNamesDefined {
+                given_names,
+                family_names,
+            } => {
+                if self.names.is_none() {
+                    self.names = Some((given_names.clone(), family_names.clone()));
+                }
+            }
             FactPayload::Declared(declared) => self.follow_declared(declared),
             _ => {}
         }
@@ -277,6 +307,11 @@ impl Quests {
             PERIOD_DRAWN => {
                 if let (Some(template), Some(period)) = (id("template"), id("period")) {
                     self.drawn.insert(template, period);
+                }
+            }
+            MATERIALIZED => {
+                if let (Some(individual), Some(seed)) = (id("individual"), id("name_seed")) {
+                    self.seeds.entry(EntityId(individual)).or_insert(seed);
                 }
             }
             PUBLISHED => {

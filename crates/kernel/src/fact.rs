@@ -12,7 +12,7 @@ use crate::canonical::{self, CanonicalError};
 use crate::cargo::Aggregation;
 use crate::journal::Hash;
 use crate::ledger::LedgerDirection;
-use crate::personal_items::{ItemId, ItemLocation, ItemTypeId};
+use crate::personal_items::{ItemCapability, ItemId, ItemLocation, ItemTypeId};
 use crate::protocol::ParamSource;
 use crate::registry::ParamKind;
 use crate::rule::{DeclaredFact, FactTypeDefinition, RuleDefinition};
@@ -1153,6 +1153,12 @@ pub enum FactPayload {
         #[serde(default)]
         equipable: bool,
     },
+    /// `personal_item.capability.defined` v1: one capability of an item type
+    /// (`specs/noyau/capacites-des-objets.md`).
+    PersonalItemCapabilityDefined {
+        item_type: ItemTypeId,
+        capability: ItemCapability,
+    },
     /// `definition.quest_template` v1: a template of small quest
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R1).
     QuestTemplateDefined {
@@ -1164,6 +1170,12 @@ pub enum FactPayload {
         validity_ticks: u64,
         delay_ticks: u64,
         texts: BTreeMap<String, String>,
+    },
+    /// `definition.inhabitant_names` v1: the given and family names an inhabitant the world
+    /// materializes is named from (`specs/noyau/quete-du-colis-personnel.md`, QC-R4).
+    InhabitantNamesDefined {
+        given_names: Vec<String>,
+        family_names: Vec<String>,
     },
     /// `personal_item.instance.declared` v1: an individual starting-world instance.
     PersonalItemInstanceDeclared {
@@ -1777,6 +1789,11 @@ enum FactPayloadByType {
         #[serde(default)]
         equipable: bool,
     },
+    #[serde(rename = "personal_item.capability.defined")]
+    PersonalItemCapabilityDefined {
+        item_type: ItemTypeId,
+        capability: ItemCapability,
+    },
     #[serde(rename = "definition.quest_template")]
     QuestTemplateDefined {
         template: u64,
@@ -1787,6 +1804,11 @@ enum FactPayloadByType {
         validity_ticks: u64,
         delay_ticks: u64,
         texts: BTreeMap<String, String>,
+    },
+    #[serde(rename = "definition.inhabitant_names")]
+    InhabitantNamesDefined {
+        given_names: Vec<String>,
+        family_names: Vec<String>,
     },
     #[serde(rename = "personal_item.instance.declared")]
     PersonalItemInstanceDeclared {
@@ -2011,7 +2033,9 @@ impl FactPayload {
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
             FactPayload::Declared(declared) => &declared.fact.name,
             FactPayload::PersonalItemTypeDefined { .. } => "personal_item.type.defined",
+            FactPayload::PersonalItemCapabilityDefined { .. } => "personal_item.capability.defined",
             FactPayload::QuestTemplateDefined { .. } => "definition.quest_template",
+            FactPayload::InhabitantNamesDefined { .. } => "definition.inhabitant_names",
             FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
             FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
             FactPayload::PersonalItemEquipmentChanged { .. } => "personal_item.equipment.changed",
@@ -2197,7 +2221,9 @@ impl FactPayload {
                 | FactPayload::CrewRoutineDefined { .. }
                 | FactPayload::CrewSpeechDefined { .. }
                 | FactPayload::PersonalItemTypeDefined { .. }
+                | FactPayload::PersonalItemCapabilityDefined { .. }
                 | FactPayload::QuestTemplateDefined { .. }
+                | FactPayload::InhabitantNamesDefined { .. }
         )
     }
 

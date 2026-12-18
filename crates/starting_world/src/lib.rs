@@ -203,6 +203,11 @@ fn strings(t: &Table, key: &str) -> Result<Vec<String>, LoadError> {
 }
 
 /// The first names and the names, checked: none empty, none with a digit.
+/// The given and family names of the population (`noms-pnj`).
+pub fn inhabitant_names(src: &Sources) -> Result<(Vec<String>, Vec<String>), LoadError> {
+    check_names(src)
+}
+
 fn check_names(src: &Sources) -> Result<(Vec<String>, Vec<String>), LoadError> {
     let file = parse(&src.names, "noms-pnj")?;
     for key in ["prenoms", "noms"] {

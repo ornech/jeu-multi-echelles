@@ -131,6 +131,12 @@ struct PersonalItemEquipPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct QuestPayload {
+    quest: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DoorPayload {
     station: bool,
     first: String,
@@ -783,6 +789,71 @@ fn crew_member(port: &dyn WorldPort, character: EntityId, number: u64) -> Option
         .filter(|id| *id != character)
 }
 
+/// The request a quest intent names by its handle in the message `aboard`.
+fn quest_request(port: &dyn WorldPort, character: EntityId, body: &SubmitBody) -> Option<u64> {
+    let QuestPayload { quest } = serde_json::from_value(body.intent.payload.clone()).ok()?;
+    perceived_quests(port, character)
+        .into_iter()
+        .find(|(_, perceived)| perceived.handle == quest)
+        .map(|(id, _)| id.0)
+}
+
+/// The personal parcel requests the character perceives, sorted by request, as the message
+/// `aboard` lists them: the open requests of the hall the character stands in (QC-R6) and the
+/// quests it accepted (`specs/noyau/quete-du-colis-personnel.md`, section 4). Their rank from 1
+/// is the handle the client names a request with.
+pub(crate) fn perceived_quests(
+    port: &dyn WorldPort,
+    character: EntityId,
+) -> Vec<(EntityId, protocol::message::AboardQuest)> {
+    let Some(quests) = port.quests() else {
+        return Vec::new();
+    };
+    let name = |id: EntityId| quests.inhabitant_name(id).unwrap_or_default();
+    quests
+        .requests()
+        .filter_map(|(id, request)| {
+            let template = quests.template(request.template)?;
+            let (stage, due, here) = match (request.stage, request.accepted) {
+                (kernel::QuestStage::Offered, _)
+                    if port.in_public_hall(character, request.station) =>
+                {
+                    ("offered", None, true)
+                }
+                (kernel::QuestStage::Accepted, Some((holder, due))) if holder == character => {
+                    let here = port.in_public_hall(character, request.recipient_station)
+                        && port.crew_dead_at(request.recipient).is_none();
+                    ("accepted", Some(due), here)
+                }
+                _ => return None,
+            };
+            Some((
+                id,
+                protocol::message::AboardQuest {
+                    handle: 0,
+                    stage: stage.to_string(),
+                    text: template.texts.get(stage).cloned().unwrap_or_default(),
+                    requester: name(request.requester),
+                    recipient: name(request.recipient),
+                    recipient_station: port
+                        .place_name(request.recipient_station)
+                        .unwrap_or_default(),
+                    delay_ms: template
+                        .delay_ticks
+                        .saturating_mul(kernel::TickDuration::REGION_DEFAULT_MS),
+                    due,
+                    here,
+                },
+            ))
+        })
+        .enumerate()
+        .map(|(rank, (id, mut quest))| {
+            quest.handle = rank as u64 + 1;
+            (id, quest)
+        })
+        .collect()
+}
+
 /// One line of the offers view (R7), its terms computed at the snapshot's tick.
 fn delivery_contract(
     port: &dyn WorldPort,
@@ -1064,6 +1135,14 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "quest.accept" => match quest_request(port, character, body) {
+            Some(request) => kernel::IntentBody::QuestAccept { request },
+            None => return malformed(),
+        },
+        "quest.deliver" => match quest_request(port, character, body) {
+            Some(request) => kernel::IntentBody::QuestDeliver { request },
+            None => return malformed(),
+        },
         "commerce.clerk.hit.report" => {
             match serde_json::from_value::<ClerkHitPayload>(body.intent.payload.clone()) {
                 Ok(ClerkHitPayload { counter, issuer }) if counter > 0 => match issuer {

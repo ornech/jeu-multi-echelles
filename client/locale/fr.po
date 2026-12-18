@@ -2931,3 +2931,30 @@ msgstr "Fonds insuffisants pour payer la caution. Vous restez sous garde."
 
 msgid "client.police.detained"
 msgstr "Vous êtes au poste. Le paiement de la caution permettra votre libération."
+
+msgid "quest.personal_parcel.offered"
+msgstr "{requester} : « Pourriez-vous porter un colis à {recipient}, à {recipient_station} ? Il devrait arriver d'ici {days} jours. »"
+
+msgid "quest.personal_parcel.accepted"
+msgstr "Colis de {requester} pour {recipient}, à {recipient_station}."
+
+msgid "client.aboard.quest_choice"
+msgstr "Y : accepter · N : refuser"
+
+msgid "client.aboard.quest_deliver"
+msgstr "Y : remettre le colis à {recipient}"
+
+msgid "client.datapad.page.quests"
+msgstr "Engagements"
+
+msgid "client.datapad.quests.empty"
+msgstr "Aucun engagement."
+
+msgid "client.datapad.quests.row"
+msgstr "Colis de {requester} pour {recipient}, à {recipient_station} — échéance {due}"
+
+msgid "client.datapad.notice.quest_accepted"
+msgstr "Engagement pris : colis pour {recipient}, à {recipient_station}."
+
+msgid "client.datapad.notice.quest_ended"
+msgstr "Engagement terminé : colis pour {recipient}."

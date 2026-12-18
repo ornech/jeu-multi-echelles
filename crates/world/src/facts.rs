@@ -6,7 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, ItemId, ItemLocation, ItemTypeId, TypeRef,
+    BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, ItemCapability, ItemId, ItemLocation,
+    ItemTypeId, TypeRef,
 };
 use serde_json::{Value, json};
 
@@ -162,6 +163,23 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "reason": reason}),
         )?);
     }
+    for r in each(c, "type_objet_personnel") {
+        out.push(typed(
+            "personal_item.type.defined",
+            json!({"item_type": r.id("code")?, "equipable": r.row["equipable"]}),
+        )?);
+    }
+    out.extend(item_capabilities(c)?);
+    let templates = quest_templates(c)?;
+    if !templates.is_empty()
+        && let Some((given_names, family_names)) = &src.inhabitant_names
+    {
+        out.push(FactPayload::InhabitantNamesDefined {
+            given_names: given_names.clone(),
+            family_names: family_names.clone(),
+        });
+    }
+    out.extend(templates);
     for r in each(c, "categorie_d_entree") {
         let category = r.text("id")?;
         let mut claimable = Vec::new();
@@ -807,6 +825,84 @@ fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
         )?);
     }
     Ok(out)
+}
+
+/// The steps of a quest, each with the text key `<template key>.<step>` (QC-R1).
+const QUEST_STEPS: [&str; 6] = [
+    "offered",
+    "accepted",
+    "delivered",
+    "refused",
+    "expired",
+    "failed",
+];
+
+/// The item type code of a personal item type row, designated by its identifier.
+fn item_type_code(c: &BTreeMap<String, Table>, r: &Row, col: &str) -> Result<u64, LoadError> {
+    let id = r.text(col)?;
+    each(c, "type_objet_personnel")
+        .find(|t| same(t.row, "id", &id))
+        .ok_or_else(|| r.bad(col))?
+        .id("code")
+}
+
+/// One definition per item capability of the catalogue; the catalogue names the primitives
+/// in French (`specs/noyau/capacites-des-objets.md`).
+fn item_capabilities(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
+    each(c, "capacite_d_objet")
+        .map(|r| {
+            let capability = match r.text("primitive")?.as_str() {
+                "tirer" => ItemCapability::Shoot {
+                    damage: u32::try_from(r.number("degat")?).map_err(|_| r.bad("degat"))?,
+                },
+                "ouvrir" => ItemCapability::Open {
+                    services: vec![r.text("service")?],
+                },
+                _ => return Err(r.bad("primitive")),
+            };
+            Ok(FactPayload::PersonalItemCapabilityDefined {
+                item_type: ItemTypeId(item_type_code(c, &r, "conferer")?),
+                capability,
+            })
+        })
+        .collect()
+}
+
+/// One definition per quest template of the catalogue (QC-R1).
+fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
+    let mut out = Vec::new();
+    for r in each(c, "gabarit_de_quete") {
+        let id = r.text("id")?;
+        let template: u64 = id.parse().map_err(|_| r.bad("id"))?;
+        let key = r.text("cle_de_texte")?;
+        let rewards = each(c, "recompenser")
+            .filter(|l| same(l.row, "gabarit_de_quete", &id))
+            .map(|l| item_type_code(c, &l, "type_objet_personnel").map(ItemTypeId))
+            .collect::<Result<Vec<_>, _>>()?;
+        if rewards.is_empty() {
+            return Err(r.bad("id"));
+        }
+        out.push(FactPayload::QuestTemplateDefined {
+            template,
+            parcel_type: ItemTypeId(item_type_code(c, &r, "transporter_colis")?),
+            rewards,
+            period_ticks: r.number("periode_de_declenchement")?,
+            publication_ppm: u32::try_from(r.number("probabilite_de_publication")?)
+                .map_err(|_| r.bad("probabilite_de_publication"))?,
+            validity_ticks: r.number("duree_de_validite")?,
+            delay_ticks: r.number("delai_de_livraison")?,
+            texts: QUEST_STEPS
+                .iter()
+                .map(|step| (step.to_string(), format!("{key}.{step}")))
+                .collect(),
+        });
+    }
+    Ok(out)
+}
+
+/// Whether the catalogue defines a quest template.
+pub(crate) fn has_quest_templates(src: &Sources) -> bool {
+    each(&src.catalogue, "gabarit_de_quete").next().is_some()
 }
 
 /// A fact of the delivery contracting, declared with integer fields.

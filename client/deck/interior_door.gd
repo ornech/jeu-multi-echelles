@@ -8,6 +8,9 @@ const OUTLINE := Color(1.0, 0.7, 0.28, 0.8)
 
 @export var between := PackedStringArray()
 @export var exterior := ""
+## The service a door is reserved to (specs/noyau/capacites-des-objets.md, rule 4), empty when
+## anyone may pass.
+@export var service := ""
 
 ## Problems found by the root (a piece absent from the scene), shown as warnings.
 var problems := PackedStringArray()

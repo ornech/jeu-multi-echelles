@@ -1,0 +1,15 @@
+[
+  {
+    "id": "1",
+    "cle_de_texte": "quest.personal_parcel",
+    "transporter_colis": "3",
+    "periode_de_declenchement": 1440,
+    "probabilite_de_publication": 200000,
+    "duree_de_validite": 7200,
+    "delai_de_livraison": 28800,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_quest_frequency",
+    "remplace_par": "fréquence, délai et récompenses tirés des besoins des habitants (specs/noyau/quete-du-colis-personnel.md, § 7)"
+  }
+]

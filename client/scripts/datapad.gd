@@ -38,6 +38,10 @@ var available := 0
 var balance_decimals := 0
 var balance_refusal := ""
 var _baseline := false
+## Accepted personal parcel requests, as the aboard image gives them (quete-du-colis-personnel.md,
+## section 4).
+var quests: Array = []
+var _quests_read := false
 
 
 func _init(source: Dictionary = {}) -> void:
@@ -47,6 +51,33 @@ func _init(source: Dictionary = {}) -> void:
 
 func pages() -> Array:
 	return settings.pages
+
+
+## Reads the quests of one aboard image. Returns the notifications of the change: an engagement
+## taken, an engagement ended (delivered or failed); none at the first reading.
+func ingest_quests(list: Array) -> Array:
+	var accepted := list.filter(func(quest: Dictionary) -> bool: return quest.get("stage") == "accepted")
+	var fresh: Array = []
+	if _quests_read:
+		var before := {}
+		for quest: Dictionary in quests:
+			before[_quest_key(quest)] = quest
+		var now := {}
+		for quest: Dictionary in accepted:
+			now[_quest_key(quest)] = quest
+			if not before.has(_quest_key(quest)):
+				fresh.append({"kind": "quest_accepted", "params": quest})
+		for key: String in before:
+			if not now.has(key):
+				fresh.append({"kind": "quest_ended", "params": before[key]})
+	quests = accepted
+	_quests_read = true
+	return fresh
+
+
+static func _quest_key(quest: Dictionary) -> String:
+	return "%s|%s|%s" % [quest.get("requester", ""), quest.get("recipient", ""),
+			quest.get("recipient_station", "")]
 
 
 ## Reads one `delivery_contracts` view. Returns the notifications produced by the change, none at

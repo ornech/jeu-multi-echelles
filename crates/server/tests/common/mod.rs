@@ -353,8 +353,36 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().crew_dead_at(character)
     }
 
+    fn place_name(&self, place: EntityId) -> Option<String> {
+        self.kernel
+            .lock()
+            .unwrap()
+            .place_name(place)
+            .map(String::from)
+    }
+
+    fn quests(&self) -> Option<kernel::Quests> {
+        Some(self.kernel.lock().unwrap().quests().clone())
+    }
+
+    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
+        self.kernel
+            .lock()
+            .unwrap()
+            .in_public_hall(character, station)
+    }
+
     fn uniform_available(&self, victim: EntityId) -> bool {
         self.kernel.lock().unwrap().uniform_available(victim)
+    }
+
+    fn openable_services(&self, character: EntityId) -> Vec<String> {
+        let kernel = self.kernel.lock().unwrap();
+        kernel
+            .personal_items()
+            .openable_services(character)
+            .into_iter()
+            .collect()
     }
 
     fn uniform_inventory(&self, character: EntityId) -> Vec<(u64, String, String)> {

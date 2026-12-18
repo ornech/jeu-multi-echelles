@@ -186,6 +186,9 @@ pub trait WorldPort: Send {
     fn uniform_inventory(&self, _character: EntityId) -> Vec<(u64, String, String)> {
         Vec::new()
     }
+    fn openable_services(&self, _character: EntityId) -> Vec<String> {
+        Vec::new()
+    }
     fn worn_uniform_display(&self, _character: EntityId) -> Option<(String, String)> {
         None
     }
@@ -196,6 +199,12 @@ pub trait WorldPort: Send {
     /// Proper noun of a place, for the views that name a station (world data, not translated).
     fn place_name(&self, _place: EntityId) -> Option<String> {
         None
+    }
+    fn quests(&self) -> Option<kernel::Quests> {
+        None
+    }
+    fn in_public_hall(&self, _character: EntityId, _station: EntityId) -> bool {
+        false
     }
 
     /// Effective geometry of a place after materialization, if it has one.
@@ -561,6 +570,13 @@ impl WorldPort for Kernel {
         Kernel::uniform_available(self, victim)
     }
 
+    fn openable_services(&self, character: EntityId) -> Vec<String> {
+        self.personal_items()
+            .openable_services(character)
+            .into_iter()
+            .collect()
+    }
+
     fn uniform_inventory(&self, character: EntityId) -> Vec<(u64, String, String)> {
         Kernel::uniform_inventory(self, character)
             .into_iter()
@@ -599,6 +615,13 @@ impl WorldPort for Kernel {
 
     fn place_name(&self, place: EntityId) -> Option<String> {
         Kernel::place_name(self, place).map(String::from)
+    }
+    fn quests(&self) -> Option<kernel::Quests> {
+        let quests = Kernel::quests(self);
+        quests.requests().next().map(|_| quests.clone())
+    }
+    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
+        Kernel::in_public_hall(self, character, station)
     }
 
     fn place_layout(&self, place: EntityId) -> Option<String> {

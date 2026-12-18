@@ -22,6 +22,8 @@ var _lamp: Node2D
 var key := 0
 ## Bit n is set when the control box of side n is destroyed; the server owns it.
 var broken := 0
+## The service the door is reserved to, empty when anyone may pass.
+var service := ""
 ## The last state sent by the server for this door (worker, repair), empty when unknown.
 var server := {}
 var generation := 0
@@ -72,6 +74,7 @@ func set_fault(mask: int, new_generation: int) -> void:
 func setup(door: Dictionary, trim: Texture2D = null) -> void:
 	_trim = trim
 	key = key_of(str(door.between[0]), str(door.between[1]))
+	service = str(door.get("service", ""))
 	_control_frame.bg_color = Color("26343f")
 	_control_frame.border_color = Color("8c9da6")
 	_control_frame.set_border_width_all(2)

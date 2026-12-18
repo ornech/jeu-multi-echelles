@@ -1125,6 +1125,10 @@ impl Connection {
         };
         let port = world.port.lock().expect("world lock");
         let character = port.controlled_character(&open.account)?;
+        let quests: Vec<_> = crate::service::perceived_quests(&**port, character)
+            .into_iter()
+            .map(|(_, quest)| quest)
+            .collect();
         let ashore = ServerMessage::Aboard {
             tick,
             state: AboardState::Ashore,
@@ -1148,6 +1152,7 @@ impl Connection {
             ramp: 0,
             handling: Vec::new(),
             speech: Vec::new(),
+            quests: quests.clone(),
         };
         let Some(mut me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
@@ -1169,6 +1174,7 @@ impl Connection {
             .into_iter()
             .map(|(handle, name, kind)| protocol::message::UniformOption { handle, name, kind })
             .collect();
+        me.services = port.openable_services(character);
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
@@ -1515,6 +1521,7 @@ impl Connection {
                 })
                 .collect(),
             speech,
+            quests,
         })
     }
 
@@ -1738,6 +1745,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             outfit: None,
             outfit_type: None,
             uniforms: Vec::new(),
+            services: Vec::new(),
         }),
         kernel::RoomOf::NotAboard => None,
     }
