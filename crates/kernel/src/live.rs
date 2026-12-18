@@ -33,6 +33,7 @@ use crate::personal_items::PersonalItems;
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::port_incident::PortIncidents;
 use crate::presence::Presence;
+use crate::quest::{QuestDue, Quests};
 use crate::radar::Radar;
 use crate::relation::Relations;
 use crate::rescue::{self, Rescue, RescueError};
@@ -127,6 +128,8 @@ pub(crate) struct LiveState {
     pub(crate) contacts: Contacts,
     #[serde(default, skip_serializing_if = "PersonalItems::is_empty")]
     pub(crate) personal_items: PersonalItems,
+    #[serde(skip_serializing_if = "Quests::is_unused")]
+    pub(crate) quests: Quests,
     #[serde(skip_serializing_if = "Flight::is_unused")]
     pub(crate) flight: Flight,
     #[serde(skip_serializing_if = "Supply::is_unused")]
@@ -221,6 +224,7 @@ impl LiveState {
         self.doors.follow(fact);
         self.contacts.follow(fact);
         self.personal_items.follow(fact);
+        self.quests.follow(fact);
         let around = flight::Around {
             entities: &self.entities,
             catalog: &self.catalog,
@@ -376,6 +380,12 @@ impl LiveState {
     /// The next autonomous delivery contract expiration at `tick` or before.
     pub(crate) fn delivery_due(&self, tick: u64) -> Option<ComponentFact> {
         self.delivery.next_due(tick)
+    }
+
+    /// What the quests owe the world at `tick` or before
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R3, QC-R15, QC-R16).
+    pub(crate) fn quest_due(&self, tick: u64) -> Option<QuestDue> {
+        self.quests.next_due(tick)
     }
 
     fn around_rescue(&self) -> rescue::Around<'_> {

@@ -2,7 +2,7 @@
 
 - Statut : validée par JF le 2026-12-18 (code subordonné à l’acceptation de la décision)
 - Date : 2026-12-18
-- Code : non commencé
+- Code : `crates/kernel/src/quest.rs`, harnais `crates/kernel/tests/quests.rs` (10 scénarios verts le 2026-12-18)
 - Porte visée : dérogation de phase `docs/decisions/2026-12-18-petites-quetes-en-gabarits.md` (décision proposée). Aucun code avant l'acceptation de cette décision et la validation de cette spécification.
 - Suppose : inventaire personnel (`inventaire-personnel-jalons-1-a-3.md`), cohortes (`cohortes.md`), contractualisation (`contractualisation.md`, pour la forme des échéances), Datapad (`datapad-et-notifications.md`), hall (`commandes-passants-et-boutiques-du-hall.md`).
 - Source des règles : aucune source externe. Mini-scénario de conception ; toutes les valeurs sont des valeurs de catalogue (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`).

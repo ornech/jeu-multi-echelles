@@ -1150,6 +1150,18 @@ pub enum FactPayload {
         #[serde(default)]
         equipable: bool,
     },
+    /// `definition.quest_template` v1: a template of small quest
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R1).
+    QuestTemplateDefined {
+        template: u64,
+        parcel_type: ItemTypeId,
+        rewards: Vec<ItemTypeId>,
+        period_ticks: u64,
+        publication_ppm: u32,
+        validity_ticks: u64,
+        delay_ticks: u64,
+        texts: BTreeMap<String, String>,
+    },
     /// `personal_item.instance.declared` v1: an individual starting-world instance.
     PersonalItemInstanceDeclared {
         item: ItemId,
@@ -1759,6 +1771,17 @@ enum FactPayloadByType {
         #[serde(default)]
         equipable: bool,
     },
+    #[serde(rename = "definition.quest_template")]
+    QuestTemplateDefined {
+        template: u64,
+        parcel_type: ItemTypeId,
+        rewards: Vec<ItemTypeId>,
+        period_ticks: u64,
+        publication_ppm: u32,
+        validity_ticks: u64,
+        delay_ticks: u64,
+        texts: BTreeMap<String, String>,
+    },
     #[serde(rename = "personal_item.instance.declared")]
     PersonalItemInstanceDeclared {
         item: ItemId,
@@ -1981,6 +2004,7 @@ impl FactPayload {
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
             FactPayload::Declared(declared) => &declared.fact.name,
             FactPayload::PersonalItemTypeDefined { .. } => "personal_item.type.defined",
+            FactPayload::QuestTemplateDefined { .. } => "definition.quest_template",
             FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
             FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
             FactPayload::PersonalItemEquipmentChanged { .. } => "personal_item.equipment.changed",
@@ -2162,6 +2186,7 @@ impl FactPayload {
                 | FactPayload::CrewRoutineDefined { .. }
                 | FactPayload::CrewSpeechDefined { .. }
                 | FactPayload::PersonalItemTypeDefined { .. }
+                | FactPayload::QuestTemplateDefined { .. }
         )
     }
 
@@ -2206,7 +2231,9 @@ impl FactPayload {
             if fact.fact.name == "character.projectile.hit"
                 || fact.fact.name == crate::commerce::CLERK_HIT
                 || fact.fact.name == "character.uniform.taken"
-                || fact.fact.name == "character.outfit.changed")
+                || fact.fact.name == "character.outfit.changed"
+                || fact.fact.name == crate::quest::ACCEPTED
+                || fact.fact.name == crate::quest::DELIVERED)
             || matches!(
                 self,
                 FactPayload::LogbookEntryRecorded { .. }

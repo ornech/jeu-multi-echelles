@@ -45,6 +45,7 @@ use crate::protocol::ParamSource;
 use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
 };
+use crate::quest::{QuestDue, QuestRequest, QuestStage, Quests};
 use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
@@ -541,6 +542,7 @@ impl Kernel {
             || Industry::is_component_type(&source.fact)
             || Rescue::is_component_type(&source.fact)
             || DeliveryContracts::is_component_type(&source.fact)
+            || Quests::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -673,8 +675,14 @@ impl Kernel {
         &self.log.state().market
     }
 
-    fn population(&self) -> &Population {
+    /// The cohorts of the stations and their headcounts.
+    pub fn population(&self) -> &Population {
         &self.log.state().population
+    }
+
+    /// The small quests: templates, requests and materialized inhabitants.
+    pub fn quests(&self) -> &Quests {
+        &self.log.state().quests
     }
 
     pub fn fact_log(&self) -> &FactLog {
@@ -901,6 +909,13 @@ impl Kernel {
                     .personal_items
                     .check_type_definition(item_type)
                     .map_err(DefinitionError::PersonalItem)?;
+            }
+            FactPayload::QuestTemplateDefined { .. } => {
+                let state = self.log.state();
+                state
+                    .quests
+                    .check_template(&payload, |item| state.personal_items.type_exists(item))
+                    .map_err(DefinitionError::Quest)?;
             }
             FactPayload::PresenceConventionDefined { ref reason, .. }
             | FactPayload::RadarConventionDefined { ref reason, .. }
@@ -1389,6 +1404,18 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::QuestAccept { request } => matches!(fact.payload(),
+                FactPayload::Declared(accepted)
+                    if accepted.fact.name == crate::quest::ACCEPTED
+                        && accepted.fields.get("request") == i64::try_from(*request).ok().as_ref()
+                        && accepted.fields.get("character")
+                            == i64::try_from(intent.character.0).ok().as_ref()),
+            IntentBody::QuestDeliver { request } => matches!(fact.payload(),
+                FactPayload::Declared(delivered)
+                    if delivered.fact.name == crate::quest::DELIVERED
+                        && delivered.fields.get("request") == i64::try_from(*request).ok().as_ref()
+                        && delivered.fields.get("character")
+                            == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::StationUniformTake { handle } => matches!(fact.payload(),
                 FactPayload::Declared(taken)
                     if taken.fact.name == "character.uniform.taken"
@@ -1664,8 +1691,7 @@ impl Kernel {
         }) && !matches!(
             &intent.body,
             IntentBody::StationPresence { .. } | IntentBody::StationPoliceContact { .. }
-        )
-        {
+        ) {
             return Err(IntentRejection::Projectile("character.knocked_out"));
         }
         if self.character_cuffed(intent.character)
@@ -1768,6 +1794,12 @@ impl Kernel {
             }
             IntentBody::StationUniformTake { handle } => {
                 return self.take_station_uniform(tick, intent, *handle);
+            }
+            IntentBody::QuestAccept { request } => {
+                return self.accept_quest(tick, intent, *request);
+            }
+            IntentBody::QuestDeliver { request } => {
+                return self.deliver_quest(tick, intent, *request);
             }
             IntentBody::OutfitWear { uniform } => {
                 return self.wear_outfit(tick, intent, *uniform);
@@ -2209,7 +2241,159 @@ impl Kernel {
 
     fn station_character_target(&self, station: EntityId, handle: u64) -> Option<EntityId> {
         let index = usize::try_from(handle.checked_sub(1)?).ok()?;
-        self.characters_at(station).get(index).map(|(id, _)| *id)
+        let characters = self.characters_at(station);
+        // The inhabitants a quest materialized follow the characters of the station
+        // (`specs/noyau/quete-du-colis-personnel.md`, QC-R6, QC-R14).
+        let mut inhabitants: Vec<EntityId> = self
+            .log
+            .state()
+            .quests
+            .inhabitants()
+            .filter(|(_, at)| *at == station)
+            .map(|(id, _)| id)
+            .collect();
+        inhabitants.sort_unstable();
+        inhabitants.dedup();
+        characters
+            .iter()
+            .map(|(id, _)| *id)
+            .chain(inhabitants)
+            .nth(index)
+    }
+
+    /// Whether the character stands in the public hall of `station`
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R9, QC-R11).
+    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
+        self.docked_station_of(character) == Some(station)
+            && self.port_presence(character).is_some_and(|presence| {
+                presence.present
+                    && presence.station == station
+                    && presence.module == self.port_public_hall(station)
+            })
+    }
+
+    /// Accepts an open request of a quest (`specs/noyau/quete-du-colis-personnel.md`,
+    /// QC-R9, QC-R10).
+    fn accept_quest(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        request: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let quests = &self.log.state().quests;
+        let item = quests
+            .request(EntityId(request))
+            .ok_or(IntentRejection::Quest("quest.unknown_request"))?;
+        if item.stage != QuestStage::Offered || tick >= item.valid_until {
+            return Err(IntentRejection::Quest("quest.not_open"));
+        }
+        let template = quests
+            .template(item.template)
+            .ok_or(IntentRejection::Quest("quest.unknown_request"))?;
+        let (requester, station) = (item.requester, item.station);
+        let (parcel_type, delay) = (template.parcel_type, template.delay_ticks);
+        if !self.in_public_hall(intent.character, station) {
+            return Err(IntentRejection::Quest("quest.not_in_hall"));
+        }
+        if self.crew_dead_at(requester).is_some() {
+            return Err(IntentRejection::Quest("quest.requester_absent"));
+        }
+        let payload = FactPayload::Declared(crate::quest::declared(
+            crate::quest::ACCEPTED,
+            [
+                ("request", request),
+                ("character", intent.character.0),
+                ("parcel", QuestRequest::parcel(EntityId(request))),
+                ("parcel_type", parcel_type.0),
+                ("requester", requester.0),
+                ("due", tick.saturating_add(delay)),
+            ],
+        ));
+        debug_assert!(payload.is_emitted_by_intent_validator());
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    /// Hands the parcel of an accepted quest over to its recipient
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R11 to QC-R14).
+    fn deliver_quest(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        request: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let id = EntityId(request);
+        let item = self
+            .log
+            .state()
+            .quests
+            .request(id)
+            .ok_or(IntentRejection::Quest("quest.unknown_request"))?;
+        let Some((character, due)) = item.accepted.filter(|_| item.stage == QuestStage::Accepted)
+        else {
+            return Err(IntentRejection::Quest("quest.not_accepted"));
+        };
+        if character != intent.character {
+            return Err(IntentRejection::Quest("quest.not_accepted"));
+        }
+        if tick >= due {
+            return Err(IntentRejection::Quest("quest.overdue"));
+        }
+        let (recipient, station) = (item.recipient, item.recipient_station);
+        if !self.in_public_hall(intent.character, station) {
+            return Err(IntentRejection::Quest("quest.not_in_hall"));
+        }
+        if self.crew_dead_at(recipient).is_some() {
+            return Err(IntentRejection::Quest("quest.recipient_absent"));
+        }
+        let parcel = QuestRequest::parcel(id);
+        let carried = self
+            .personal_items()
+            .instance(crate::personal_items::ItemId(parcel))
+            .is_some_and(|item| {
+                item.location == crate::personal_items::ItemLocation::Carried(intent.character)
+            });
+        if !carried {
+            return Err(IntentRejection::Quest("quest.parcel_not_carried"));
+        }
+        let reward_type = self
+            .log
+            .state()
+            .quests
+            .reward_type(self.log.seed(), id)
+            .ok_or(IntentRejection::Quest("quest.no_reward"))?;
+        let payload = FactPayload::Declared(crate::quest::declared(
+            crate::quest::DELIVERED,
+            [
+                ("request", request),
+                ("character", intent.character.0),
+                ("parcel", parcel),
+                ("recipient", recipient.0),
+                ("reward", QuestRequest::reward(id)),
+                ("reward_type", reward_type.0),
+            ],
+        ));
+        debug_assert!(payload.is_emitted_by_intent_validator());
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
     }
 
     fn docked_station_of(&self, character: EntityId) -> Option<EntityId> {
@@ -6106,6 +6290,7 @@ impl Kernel {
             && self.log.state().delivery_due(tick).is_none()
             && self.log.state().cargo_due(tick).is_none()
             && self.log.state().job_due(tick).is_none()
+            && self.log.state().quest_due(tick).is_none()
         {
             return Ok(());
         }
@@ -6143,6 +6328,23 @@ impl Kernel {
                 && self.first_other_due(tick).is_none_or(|other| at <= other)
             {
                 self.step_handling_order(&registry, tick)?;
+                continue;
+            }
+            if let Some(due) = self.log.state().quest_due(tick)
+                && self
+                    .first_other_due(tick)
+                    .is_none_or(|other| due.tick() <= other)
+            {
+                match due {
+                    QuestDue::Close(closing) => {
+                        self.record_component_and_apply(&registry, closing)?;
+                    }
+                    QuestDue::Draw {
+                        tick: at,
+                        template,
+                        period,
+                    } => self.draw_quest_period(&registry, at, template, period)?,
+                }
                 continue;
             }
             if let Some(expired) = self.log.state().delivery_due(tick)
@@ -6551,6 +6753,7 @@ impl Kernel {
             state.delivery_due(tick).map(|due| due.tick),
             state.cargo_due(tick).map(|due| due.tick),
             state.job_due(tick),
+            state.quest_due(tick).map(|due| due.tick()),
         ]
         .into_iter()
         .flatten()
@@ -7282,6 +7485,34 @@ impl Kernel {
         Ok(())
     }
 
+    /// Draws a period of a quest template for every station with inhabitants, by ascending
+    /// identifier: each station is drawn on the state its predecessors left
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R3, QC-R4).
+    fn draw_quest_period(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        template: u64,
+        period: u64,
+    ) -> Result<(), FactLogError> {
+        self.record_component_and_apply(registry, Quests::period_drawn(tick, template, period))?;
+        let seed = self.log.seed();
+        for station in Quests::stations(self.population()) {
+            let state = self.log.state();
+            let Some(facts) =
+                state
+                    .quests
+                    .publication(seed, tick, template, period, station, self.population())
+            else {
+                continue;
+            };
+            for fact in facts {
+                self.record_component_and_apply(registry, fact)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Records a fact a component writes, then applies the rules to it.
     fn record_component_and_apply(
         &mut self,
@@ -7515,6 +7746,7 @@ impl Kernel {
             | FactPayload::RuleDefined(_)
             | FactPayload::FactTypeDefined(_)
             | FactPayload::PersonalItemTypeDefined { .. }
+            | FactPayload::QuestTemplateDefined { .. }
             | FactPayload::PersonalItemInstanceDeclared { .. }
             | FactPayload::PersonalItemTransferred { .. }
             | FactPayload::PersonalItemEquipmentChanged { .. }

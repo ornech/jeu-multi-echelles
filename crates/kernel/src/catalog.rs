@@ -106,6 +106,8 @@ pub enum DefinitionError {
     Rescue(RescueError),
     /// A personal item type definition was refused.
     PersonalItem(crate::personal_items::PersonalItemError),
+    /// A quest template definition was refused.
+    Quest(crate::quest::QuestError),
     Log(FactLogError),
 }
 

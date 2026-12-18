@@ -105,6 +105,14 @@ pub enum IntentBody {
     StationUniformTake {
         handle: u64,
     },
+    /// Accepts an open quest request (`specs/noyau/quete-du-colis-personnel.md`, QC-R9).
+    QuestAccept {
+        request: u64,
+    },
+    /// Hands over the parcel of an accepted quest (QC-R11).
+    QuestDeliver {
+        request: u64,
+    },
     /// Wears an owned uniform by inventory number, or civilian clothing (zero).
     OutfitWear {
         uniform: u64,
@@ -340,6 +348,8 @@ pub enum IntentRejection {
     Basket(alloc::vec::Vec<crate::commerce::LineReview>),
     SystemControl(&'static str),
     PersonalItem(&'static str),
+    /// A quest step was refused (`specs/noyau/quete-du-colis-personnel.md`, QC-R8).
+    Quest(&'static str),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -363,6 +373,7 @@ impl IntentRejection {
             IntentRejection::Basket(_) => "delivery_basket_revised",
             IntentRejection::SystemControl(reason) => reason,
             IntentRejection::PersonalItem(reason) => reason,
+            IntentRejection::Quest(reason) => reason,
             IntentRejection::Log(_) => "log.write_refused",
         }
     }
