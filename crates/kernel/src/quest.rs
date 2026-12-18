@@ -51,7 +51,7 @@ pub enum QuestError {
     NoReward,
     UnknownItemType,
     BadPeriod,
-    BadProbability,
+    BadOfferCount,
     MissingText,
     NoName,
 }
@@ -63,7 +63,7 @@ impl QuestError {
             Self::NoReward => "quest_template_without_reward",
             Self::UnknownItemType => "quest_template_unknown_item_type",
             Self::BadPeriod => "quest_template_bad_period",
-            Self::BadProbability => "quest_template_bad_probability",
+            Self::BadOfferCount => "quest_template_bad_offer_count",
             Self::MissingText => "quest_template_missing_text",
             Self::NoName => "inhabitant_names_empty",
         }
@@ -75,12 +75,12 @@ pub struct QuestTemplate {
     pub parcel_type: ItemTypeId,
     pub rewards: Vec<ItemTypeId>,
     pub period_ticks: u64,
-    pub publication_ppm: u32,
+    pub max_offers: u32,
     pub validity_ticks: u64,
     pub delay_ticks: u64,
     #[serde(serialize_with = "as_pairs")]
     pub texts: BTreeMap<String, String>,
-    /// Tick of the definition: the first period comes after it.
+    /// Tick of the definition: the first period is drawn at the next tick.
     pub defined_at: u64,
 }
 
@@ -234,7 +234,7 @@ impl Quests {
             parcel_type,
             rewards,
             period_ticks,
-            publication_ppm,
+            max_offers,
             texts,
             ..
         } = payload
@@ -253,8 +253,8 @@ impl Quests {
         if *period_ticks == 0 {
             return Err(QuestError::BadPeriod);
         }
-        if *publication_ppm > 1_000_000 {
-            return Err(QuestError::BadProbability);
+        if *max_offers == 0 {
+            return Err(QuestError::BadOfferCount);
         }
         if !STEPS.iter().all(|step| texts.contains_key(*step)) {
             return Err(QuestError::MissingText);
@@ -270,7 +270,7 @@ impl Quests {
                 parcel_type,
                 rewards,
                 period_ticks,
-                publication_ppm,
+                max_offers,
                 validity_ticks,
                 delay_ticks,
                 texts,
@@ -279,7 +279,7 @@ impl Quests {
                     parcel_type: *parcel_type,
                     rewards: rewards.clone(),
                     period_ticks: *period_ticks,
-                    publication_ppm: *publication_ppm,
+                    max_offers: *max_offers,
                     validity_ticks: *validity_ticks,
                     delay_ticks: *delay_ticks,
                     texts: texts.clone(),
@@ -386,9 +386,12 @@ impl Quests {
             .templates
             .iter()
             .map(|(id, template)| {
-                let first = template.defined_at / template.period_ticks + 1;
+                let first = template.defined_at / template.period_ticks;
                 let period = self.drawn.get(id).map_or(first, |last| last + 1).max(first);
-                (period.saturating_mul(template.period_ticks), *id, period)
+                let at = period
+                    .saturating_mul(template.period_ticks)
+                    .max(template.defined_at + 1);
+                (at, *id, period)
             })
             .filter(|(at, ..)| *at <= tick)
             .min();
@@ -429,9 +432,28 @@ impl Quests {
             .collect()
     }
 
-    /// The facts that publish a request of `template` at `station` for the period, if the
-    /// draw publishes one (QC-R3, QC-R4): the materialization of the requester, that of the
-    /// recipient, then the publication.
+    /// The number of offers of `template` a station keeps open during a period: at least one,
+    /// at most the template's maximum (QC-R3).
+    pub(crate) fn offer_target(
+        seed: u64,
+        template: &QuestTemplate,
+        period: u64,
+        station: EntityId,
+    ) -> Option<u64> {
+        let key = DrawKey {
+            seed,
+            entity: station,
+            context: Context::new(ContextKind::Region, station.0 & ((1 << 56) - 1)).ok()?,
+            local_tick: period,
+            draw_type: DrawType::Quest,
+        };
+        let extra = rng::bounded(&key, 0, u64::from(template.max_offers.max(1))).ok()?;
+        Some(1 + extra)
+    }
+
+    /// The facts that publish a request of `template` at `station` for the period, while the
+    /// station has fewer open offers than its target (QC-R3, QC-R4): the materialization of
+    /// the requester, that of the recipient, then the publication.
     pub(crate) fn publication(
         &self,
         seed: u64,
@@ -442,24 +464,26 @@ impl Quests {
         population: &Population,
     ) -> Option<[ComponentFact; 3]> {
         let definition = self.templates.get(&template)?;
-        let already_open = self.requests.values().any(|request| {
-            request.template == template
-                && request.station == station
-                && request.stage == QuestStage::Offered
-        });
-        if already_open {
+        let open = self
+            .requests
+            .values()
+            .filter(|request| {
+                request.template == template
+                    && request.station == station
+                    && request.stage == QuestStage::Offered
+            })
+            .count();
+        if u64::try_from(open).ok()? >= Self::offer_target(seed, definition, period, station)? {
             return None;
         }
+        let request = SPACE | (u64::try_from(self.requests.len()).ok()? * SLOT);
         let key = DrawKey {
             seed,
-            entity: station,
+            entity: EntityId(request),
             context: Context::new(ContextKind::Region, station.0 & ((1 << 56) - 1)).ok()?,
             local_tick: period,
             draw_type: DrawType::Quest,
         };
-        if !rng::chance_ppm(&key, 0, u64::from(definition.publication_ppm)).ok()? {
-            return None;
-        }
         let peopled = |of: EntityId| -> Vec<EntityId> {
             population
                 .cohorts()
@@ -479,7 +503,6 @@ impl Quests {
             .collect();
         let recipient_station = pick(&others, 2)?;
         let recipient_cohort = pick(&peopled(recipient_station), 3)?;
-        let request = SPACE | (u64::try_from(self.requests.len()).ok()? * SLOT);
         let name_seed = |index: u64| rng::draw(&key, index).ok().map(|raw| raw >> 1);
         let cause = format!("quest_template:{template}");
         let materialize =
@@ -554,5 +577,32 @@ pub(crate) fn declared<const N: usize>(name: &str, fields: [(&str, u64); N]) -> 
             .into_iter()
             .map(|(key, value)| (key.to_string(), i64::try_from(value).unwrap_or(i64::MAX)))
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_station_targets_between_one_offer_and_the_template_maximum() {
+        let template = QuestTemplate {
+            parcel_type: ItemTypeId(1),
+            rewards: Vec::from([ItemTypeId(2)]),
+            period_ticks: 60,
+            max_offers: 3,
+            validity_ticks: 1,
+            delay_ticks: 1,
+            texts: BTreeMap::new(),
+            defined_at: 0,
+        };
+        let targets: BTreeSet<u64> = (0..200)
+            .filter_map(|period| Quests::offer_target(7, &template, period, EntityId(10)))
+            .collect();
+        assert_eq!(targets, BTreeSet::from([1, 2, 3]));
+        assert_eq!(
+            Quests::offer_target(7, &template, 5, EntityId(10)),
+            Quests::offer_target(7, &template, 5, EntityId(10))
+        );
     }
 }

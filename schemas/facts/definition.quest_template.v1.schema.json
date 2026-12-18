@@ -16,7 +16,7 @@
     "parcel_type",
     "rewards",
     "period_ticks",
-    "publication_ppm",
+    "max_offers",
     "validity_ticks",
     "delay_ticks",
     "texts"
@@ -42,10 +42,9 @@
       "type": "integer",
       "minimum": 1
     },
-    "publication_ppm": {
+    "max_offers": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 1
     },
     "validity_ticks": {
       "type": "integer",

@@ -50,7 +50,7 @@ QC-R2. Une étape n'est franchie que par une primitive : accepter (contracter), 
 
 ### 3.2 Déclenchement et matérialisation
 
-QC-R3. À chaque période de déclenchement, pour chaque station éligible, le moteur fait un tirage à compteur (racine de hasard, station, tick local, type de tirage « quête ») qui décide si une demande est publiée. Une station n'a pas plus d'une demande ouverte du même gabarit.
+QC-R3. Chaque station éligible a toujours au moins une demande ouverte. À chaque période de déclenchement, et dès le premier tick du monde, le moteur tire à compteur (racine de hasard, station, période, type de tirage « quête ») le nombre de demandes ouvertes visé, entre 1 et le maximum du gabarit, et publie les demandes manquantes. La récompense de chaque demande (sa qualité pour le joueur) est tirée à part.
 
 QC-R4. Quand une demande est publiée, le moteur matérialise deux habitants :
 
@@ -167,8 +167,8 @@ Valeurs de catalogue proposées pour le premier gabarit, statut CHOIX FICTIF, pr
 
 | Valeur | Proposition |
 |---|---|
-| Période de déclenchement | 1 jour de jeu par station |
-| Probabilité de publication par période | 200 ‰ (une chance sur cinq) |
+| Période de déclenchement | 1 heure de jeu par station |
+| Offres maximales par station | 3 |
 | Validité d'une demande non prise | 5 jours |
 | Délai de livraison | 20 jours |
 | Récompenses possibles | une montre ancienne, une écharpe tissée, un carnet relié |
@@ -188,4 +188,4 @@ Le 2026-12-18 :
 
 - le colis est un objet personnel porté, pas une cargaison ;
 - une demande non prise expire (simplification provisoire) ;
-- les valeurs du § 7, avec une probabilité de publication relevée à 200 ‰.
+- les valeurs du § 7.

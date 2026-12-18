@@ -16,7 +16,7 @@
       "type": "integer",
       "minimum": 0
     },
-    "probabilite_de_publication": {
+    "offres_maximales": {
       "type": "integer",
       "minimum": 0
     },
@@ -73,7 +73,7 @@
     },
     {
       "kind": "required",
-      "column": "probabilite_de_publication"
+      "column": "offres_maximales"
     },
     {
       "kind": "required",
@@ -90,6 +90,11 @@
     {
       "kind": "greater_than",
       "column": "periode_de_declenchement",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "offres_maximales",
       "value": 0
     },
     {

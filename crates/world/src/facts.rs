@@ -881,8 +881,8 @@ fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, Load
             parcel_type: ItemTypeId(item_type_code(c, &r, "transporter_colis")?),
             rewards,
             period_ticks: r.number("periode_de_declenchement")?,
-            publication_ppm: u32::try_from(r.number("probabilite_de_publication")?)
-                .map_err(|_| r.bad("probabilite_de_publication"))?,
+            max_offers: u32::try_from(r.number("offres_maximales")?)
+                .map_err(|_| r.bad("offres_maximales"))?,
             validity_ticks: r.number("duree_de_validite")?,
             delay_ticks: r.number("delai_de_livraison")?,
             texts: QUEST_STEPS

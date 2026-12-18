@@ -17,13 +17,18 @@ Fonctionnalité: Quête du colis personnel
       Quand le monde publie une demande "colis_personnel" à "ceres_habitat"
       Alors un demandeur nommé est matérialisé à "ceres_habitat"
       Et un destinataire nommé est matérialisé à "vesta_station"
-      Et la cohorte de "ceres_habitat" compte 999 habitants
+      # Vesta publie aussi sa demande, dont le destinataire est tiré à Cérès.
+      Et la cohorte de "ceres_habitat" compte 998 habitants
       Et l'effectif total des habitants est inchangé
 
-    Scénario: Pas deux demandes ouvertes du même gabarit dans une station
+    Scénario: Une station ne dépasse pas son nombre de demandes ouvertes
       Étant donné une demande "colis_personnel" ouverte à "ceres_habitat"
-      Quand le tirage de la période suivante publierait une demande à "ceres_habitat"
+      Quand le tirage de la période suivante a lieu à "ceres_habitat"
       Alors aucune nouvelle demande n'est publiée à "ceres_habitat"
+
+    Scénario: Chaque station habitée a une demande dès le départ
+      Quand le monde démarre
+      Alors chaque station a une demande ouverte
 
     Scénario: Reproductibilité des demandes
       Étant donné deux mondes de même racine de hasard

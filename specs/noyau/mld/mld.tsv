@@ -296,7 +296,7 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 GABARIT_DE_QUÊTE	id gabarit de quête	!		primary_key	True					
 GABARIT_DE_QUÊTE	clé de texte			normal_attribute	False					
 GABARIT_DE_QUÊTE	période de déclenchement			normal_attribute	False					
-GABARIT_DE_QUÊTE	probabilité de publication			normal_attribute	False					
+GABARIT_DE_QUÊTE	offres maximales			normal_attribute	False					
 GABARIT_DE_QUÊTE	durée de validité			normal_attribute	False					
 GABARIT_DE_QUÊTE	délai de livraison			normal_attribute	False					
 GABARIT_DE_QUÊTE	statut			normal_attribute	False					

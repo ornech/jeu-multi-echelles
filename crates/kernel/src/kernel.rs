@@ -7888,16 +7888,17 @@ impl Kernel {
         self.record_component_and_apply(registry, Quests::period_drawn(tick, template, period))?;
         let seed = self.log.seed();
         for station in Quests::stations(self.population()) {
-            let state = self.log.state();
-            let Some(facts) =
-                state
-                    .quests
-                    .publication(seed, tick, template, period, station, self.population())
-            else {
-                continue;
-            };
-            for fact in facts {
-                self.record_component_and_apply(registry, fact)?;
+            while let Some(facts) = self.log.state().quests.publication(
+                seed,
+                tick,
+                template,
+                period,
+                station,
+                self.population(),
+            ) {
+                for fact in facts {
+                    self.record_component_and_apply(registry, fact)?;
+                }
             }
         }
         Ok(())

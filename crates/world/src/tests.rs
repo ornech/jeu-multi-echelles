@@ -704,7 +704,7 @@ fn the_quest_template_becomes_a_definition_fact() {
                 parcel_type,
                 rewards,
                 period_ticks,
-                publication_ppm,
+                max_offers,
                 validity_ticks,
                 delay_ticks,
                 texts,
@@ -712,12 +712,7 @@ fn the_quest_template_becomes_a_definition_fact() {
                 *template,
                 parcel_type.0,
                 rewards.iter().map(|r| r.0).collect::<Vec<_>>(),
-                (
-                    *period_ticks,
-                    *publication_ppm,
-                    *validity_ticks,
-                    *delay_ticks,
-                ),
+                (*period_ticks, *max_offers, *validity_ticks, *delay_ticks),
                 texts.clone(),
             )),
             _ => None,
@@ -728,7 +723,7 @@ fn the_quest_template_becomes_a_definition_fact() {
     assert_eq!(*template, 1);
     assert_eq!(*parcel, 3);
     assert_eq!(rewards, &[4, 5, 6]);
-    assert_eq!(*durations, (60, 500_000, 7200, 28_800));
+    assert_eq!(*durations, (60, 3, 7200, 28_800));
     assert_eq!(texts["offered"], "quest.personal_parcel.offered");
     assert_eq!(texts.len(), 6);
     Kernel::from_genesis("r1", facts).expect("the kernel admits the template");

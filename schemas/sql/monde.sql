@@ -653,7 +653,7 @@ create table monde."gabarit_de_quete" (
   "id" text not null check (length("id") > 0),
   "cle_de_texte" text not null check (length("cle_de_texte") > 0),
   "periode_de_declenchement" bigint not null check ("periode_de_declenchement" >= 0),
-  "probabilite_de_publication" bigint not null check ("probabilite_de_publication" >= 0),
+  "offres_maximales" bigint not null check ("offres_maximales" >= 0),
   "duree_de_validite" bigint not null check ("duree_de_validite" >= 0),
   "delai_de_livraison" bigint not null check ("delai_de_livraison" >= 0),
   "statut" text check (length("statut") > 0),
@@ -664,6 +664,7 @@ create table monde."gabarit_de_quete" (
   primary key ("id"),
   unique ("rang"),
   check ("periode_de_declenchement" > 0),
+  check ("offres_maximales" > 0),
   check ("duree_de_validite" > 0),
   check ("delai_de_livraison" > 0)
 );

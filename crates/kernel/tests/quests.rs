@@ -14,15 +14,15 @@ use std::num::NonZeroU32;
 
 use cucumber::{World, given, then, when};
 use kernel::{
-    Context, ContextKind, DrawKey, DrawType, EntityId, FactPayload, Intent, IntentBody,
-    ItemCapability, ItemId, ItemLocation, ItemTypeId, JournalHeader, Kernel, LedgerDirection,
-    Owner, QuestRequest, QuestStage, RoomOf, chance_ppm,
+    EntityId, FactPayload, Intent, IntentBody, ItemCapability, ItemId, ItemLocation, ItemTypeId,
+    JournalHeader, Kernel, LedgerDirection, Owner, QuestRequest, QuestStage, RoomOf,
 };
 
 const TICKS_PER_DAY: u64 = 1_440;
 const TEMPLATE: u64 = 1;
 const PARCEL_TYPE: u64 = 1;
-const PUBLICATION_PPM: u32 = 200_000;
+/// One offer at most per station, so that the scenarios follow a single request.
+const MAX_OFFERS: u32 = 1;
 const HALL_MODULE: u32 = 1;
 const LAYOUT: &str = r#"{"public_hall":1,"modules":[{"id":1,"rect":[0,0,10000,10000]}]}"#;
 
@@ -45,8 +45,8 @@ const WEAPON: ItemId = ItemId(9_000);
 const CATEGORY: i64 = 1;
 const ROOM: &str = "corridor";
 
-/// The root of chance and the periods it gives: Cérès publishes first at `first`, while
-/// Vesta has published nothing up to it, and Cérès would publish again at `next`.
+/// The root of chance and the periods it gives: Cérès publishes at `first`, as soon as the
+/// world starts (the tick after the definitions), and draws again at `next`.
 #[derive(Clone, Copy, Debug)]
 struct Root {
     seed: u64,
@@ -54,29 +54,12 @@ struct Root {
     next: u64,
 }
 
-fn publishes(seed: u64, station: EntityId, period: u64) -> bool {
-    let key = DrawKey {
-        seed,
-        entity: station,
-        context: Context::new(ContextKind::Region, station.0 & ((1 << 56) - 1))
-            .expect("a station identifier of 56 bits"),
-        local_tick: period,
-        draw_type: DrawType::Quest,
-    };
-    chance_ppm(&key, 0, u64::from(PUBLICATION_PPM)).expect("a valid draw")
-}
-
-fn root(validity_days: u64) -> Root {
-    (1..10_000)
-        .find_map(|seed| {
-            let first = (1..=10).find(|&p| publishes(seed, CERES, p))?;
-            if (1..=first).any(|p| publishes(seed, VESTA, p)) {
-                return None;
-            }
-            let next = (first + 1..first + validity_days).find(|&p| publishes(seed, CERES, p))?;
-            Some(Root { seed, first, next })
-        })
-        .expect("a root of chance that fits the scenarios")
+fn root() -> Root {
+    Root {
+        seed: 1,
+        first: 0,
+        next: 1,
+    }
 }
 
 #[derive(Debug, Default, World)]
@@ -107,8 +90,7 @@ impl QuestWorld {
     }
 
     fn root(&mut self) -> Root {
-        let validity = self.validity_days;
-        *self.root.get_or_insert_with(|| root(validity))
+        *self.root.get_or_insert_with(root)
     }
 
     fn definitions(&self) -> Vec<FactPayload> {
@@ -172,7 +154,7 @@ impl QuestWorld {
                 .map(|id| ItemTypeId(*id))
                 .collect(),
             period_ticks: TICKS_PER_DAY,
-            publication_ppm: PUBLICATION_PPM,
+            max_offers: MAX_OFFERS,
             validity_ticks: self.validity_days * TICKS_PER_DAY,
             delay_ticks: self.delay_days * TICKS_PER_DAY,
             texts,
@@ -328,7 +310,7 @@ impl QuestWorld {
 
     /// Advances to the first publication of Cérès and keeps its request.
     fn open_request(&mut self) {
-        let tick = self.root().first * TICKS_PER_DAY;
+        let tick = (self.root().first * TICKS_PER_DAY).max(1);
         self.kernel().advance_to(tick).expect("the world advances");
         self.tick = tick;
         self.published_at = tick;
@@ -543,14 +525,18 @@ fn recipient_dead(world: &mut QuestWorld) {
     world.enter_hall(PLAYER, station);
 }
 
-#[when(expr = "le tirage de la période suivante publierait une demande à {string}")]
+#[when(expr = "le tirage de la période suivante a lieu à {string}")]
 fn next_draw(world: &mut QuestWorld, station: String) {
     assert_eq!(world.station(&station), CERES);
     let root = world.root();
-    assert!(publishes(root.seed, CERES, root.next));
     let tick = root.next * TICKS_PER_DAY;
     world.kernel().advance_to(tick).expect("the world advances");
     world.tick = tick;
+}
+
+#[when(expr = "le monde démarre")]
+fn starts(world: &mut QuestWorld) {
+    world.kernel().advance_to(1).expect("the world advances");
 }
 
 #[when(expr = "les deux avancent de {int} jours")]
@@ -653,6 +639,19 @@ fn no_new_request(world: &mut QuestWorld, station: String) {
         world.requests_at(station),
         vec![world.request.expect("a request")]
     );
+}
+
+#[then(expr = "chaque station a une demande ouverte")]
+fn every_station_offers(world: &mut QuestWorld) {
+    let quests = world.kernel.as_ref().expect("built").quests();
+    for station in world.stations.values() {
+        assert!(
+            quests
+                .requests()
+                .any(|(_, r)| r.station == *station && r.stage == QuestStage::Offered),
+            "an open request at {station:?}"
+        );
+    }
 }
 
 #[then(expr = "ils publient les mêmes demandes avec les mêmes habitants")]
