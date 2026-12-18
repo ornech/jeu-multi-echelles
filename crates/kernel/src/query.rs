@@ -45,6 +45,8 @@ pub enum QueryRefusal {
     /// The character holds no account: there is no balance to read. The reader is always the
     /// character itself, so the refusal reveals nothing about anyone else.
     NoAccount,
+    /// The character is not authorized to inspect the private cabin's personal storage.
+    PersonalStorageUnavailable,
 }
 
 impl QueryRefusal {
@@ -59,6 +61,7 @@ impl QueryRefusal {
             QueryRefusal::NotAboard => "vessel.not_aboard",
             QueryRefusal::VesselIncomplete => "vessel.incomplete",
             QueryRefusal::NoAccount => "balance.no_account",
+            QueryRefusal::PersonalStorageUnavailable => "personal_storage.not_authorized",
         }
     }
 }

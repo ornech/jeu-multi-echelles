@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/personal_item.transferred.v1.schema.json",
+  "title": "personal_item.transferred",
+  "description": "Moves an owned personal item between its carried inventory and private locker.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["item", "owner", "from", "to", "quantity"],
+  "properties": {
+    "item": {"type": "integer", "minimum": 1},
+    "owner": {"type": "integer", "minimum": 1},
+    "from": {"$ref": "#/$defs/location"},
+    "to": {"$ref": "#/$defs/location"},
+    "quantity": {"type": "integer", "minimum": 1}
+  },
+  "$defs": {
+    "location": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["kind", "holder"], "properties": {"kind": {"const": "carried"}, "holder": {"type": "integer", "minimum": 1}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "holder"], "properties": {"kind": {"const": "locker"}, "holder": {"type": "integer", "minimum": 1}}}
+      ]
+    }
+  }
+}

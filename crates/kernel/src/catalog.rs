@@ -104,6 +104,8 @@ pub enum DefinitionError {
     Distress(DistressError),
     /// A response to a distress nature was refused.
     Rescue(RescueError),
+    /// A personal item type definition was refused.
+    PersonalItem(crate::personal_items::PersonalItemError),
     Log(FactLogError),
 }
 

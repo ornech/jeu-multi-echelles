@@ -29,6 +29,7 @@ use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
 };
 use crate::market::{ComponentFact, Market};
+use crate::personal_items::PersonalItems;
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::port_incident::PortIncidents;
 use crate::presence::Presence;
@@ -41,7 +42,6 @@ use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchore
 use crate::space::Space;
 use crate::supply::{self, Supply, SupplyError};
 use crate::time::{TickDuration, WorldTime};
-use crate::uniform::Uniforms;
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
@@ -125,8 +125,8 @@ pub(crate) struct LiveState {
     pub(crate) doors: crate::door_maintenance::Doors,
     #[serde(skip_serializing_if = "Contacts::is_unused")]
     pub(crate) contacts: Contacts,
-    #[serde(skip_serializing_if = "Uniforms::is_unused")]
-    pub(crate) uniforms: Uniforms,
+    #[serde(default, skip_serializing_if = "PersonalItems::is_empty")]
+    pub(crate) personal_items: PersonalItems,
     #[serde(skip_serializing_if = "Flight::is_unused")]
     pub(crate) flight: Flight,
     #[serde(skip_serializing_if = "Supply::is_unused")]
@@ -220,7 +220,7 @@ impl LiveState {
         self.port_incidents.follow(fact);
         self.doors.follow(fact);
         self.contacts.follow(fact);
-        self.uniforms.follow(fact);
+        self.personal_items.follow(fact);
         let around = flight::Around {
             entities: &self.entities,
             catalog: &self.catalog,

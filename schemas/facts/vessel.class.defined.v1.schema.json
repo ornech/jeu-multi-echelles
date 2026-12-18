@@ -140,6 +140,10 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "Category the piece houses; system rooms only."
+              },
+              "private_to_captain": {
+                "type": "boolean",
+                "description": "Whether this quarters room is reserved to the player captain."
               }
             }
           }

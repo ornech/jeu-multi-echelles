@@ -895,6 +895,13 @@ impl Kernel {
                     .check_definition(&payload)
                     .map_err(DefinitionError::Rescue)?;
             }
+            FactPayload::PersonalItemTypeDefined { item_type, .. } => {
+                self.log
+                    .state()
+                    .personal_items
+                    .check_type_definition(item_type)
+                    .map_err(DefinitionError::PersonalItem)?;
+            }
             FactPayload::PresenceConventionDefined { ref reason, .. }
             | FactPayload::RadarConventionDefined { ref reason, .. }
             | FactPayload::CrewRoutineDefined { ref reason, .. }
@@ -1622,6 +1629,16 @@ impl Kernel {
                     && fact_value == value
             ),
             IntentBody::SystemControlActivate { .. } => false,
+            IntentBody::PersonalItemTransfer { item, destination } => matches!(
+                fact.payload(),
+                FactPayload::PersonalItemTransferred { item: fact_item, owner, to, .. }
+                    if fact_item == item && *owner == intent.character && to == destination
+            ),
+            IntentBody::PersonalItemEquip { item } => matches!(
+                fact.payload(),
+                FactPayload::PersonalItemEquipmentChanged { wearer, current, .. }
+                    if *wearer == intent.character && current == item
+            ),
         };
         if same {
             IntentStatus::Same(fact)
@@ -1668,6 +1685,12 @@ impl Kernel {
                 claim,
             } => (logbook, category, claim),
             IntentBody::RoomMove { room } => return self.move_to(tick, intent, room),
+            IntentBody::PersonalItemTransfer { item, destination } => {
+                return self.transfer_personal_item(tick, intent, *item, *destination);
+            }
+            IntentBody::PersonalItemEquip { item } => {
+                return self.equip_personal_item(tick, intent, *item);
+            }
             IntentBody::ProjectileHit { member } => {
                 return self.report_projectile_hit(tick, intent, *member);
             }
@@ -1994,6 +2017,153 @@ impl Kernel {
 
     /// A move aboard (`specs/noyau/presence-a-bord.md`, section 3.3): the start of a walk,
     /// produced by the intention.
+    fn transfer_personal_item(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        item: crate::personal_items::ItemId,
+        destination: crate::personal_items::ItemLocation,
+    ) -> Result<&Fact, IntentRejection> {
+        use crate::personal_items::ItemLocation;
+
+        let refuse = IntentRejection::PersonalItem;
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, room } = self.room_of(intent.character) else {
+            return Err(refuse("personal_storage.not_in_cabin"));
+        };
+        let state = self.log.state();
+        let private_cabin = state
+            .cargo
+            .class_of(vessel)
+            .and_then(|class| state.catalog.vessel_class(class))
+            .is_some_and(|class| {
+                class
+                    .plan
+                    .pieces
+                    .iter()
+                    .any(|piece| piece.piece == room && piece.private_to_captain)
+            });
+        if !private_cabin
+            || !self
+                .log
+                .state()
+                .presence
+                .commands_vessel(intent.character, vessel)
+        {
+            return Err(refuse("personal_storage.not_authorized"));
+        }
+        if !matches!(destination, ItemLocation::Carried(holder) | ItemLocation::Locker(holder) if holder == intent.character)
+        {
+            return Err(refuse("personal_storage.invalid_destination"));
+        }
+        let Some(instance) = self.personal_items().instance(item).copied() else {
+            return Err(refuse("personal_storage.unknown_item"));
+        };
+        if instance.owner != intent.character {
+            return Err(refuse("personal_storage.not_owner"));
+        }
+        if self
+            .personal_items()
+            .equipped(intent.character)
+            .is_some_and(|equipped| equipped == Some(item))
+        {
+            return Err(refuse("personal_storage.item_equipped"));
+        }
+        let expected_source = match destination {
+            ItemLocation::Locker(_) => ItemLocation::Carried(intent.character),
+            ItemLocation::Carried(_) => ItemLocation::Locker(intent.character),
+        };
+        if instance.location != expected_source {
+            return Err(refuse("personal_storage.stale_location"));
+        }
+        if destination == ItemLocation::Locker(intent.character)
+            && self
+                .personal_items()
+                .instances()
+                .filter(|stored| stored.location == ItemLocation::Locker(intent.character))
+                .count()
+                >= 8
+        {
+            return Err(refuse("personal_storage.full"));
+        }
+        let fact = FactPayload::PersonalItemTransferred {
+            item,
+            owner: intent.character,
+            from: instance.location,
+            to: destination,
+            quantity: instance.quantity,
+        };
+        self.log
+            .append_produced_by(tick, Some(intent.character), intent.intent_id.clone(), fact)
+            .map_err(IntentRejection::Log)
+    }
+
+    fn equip_personal_item(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        item: Option<crate::personal_items::ItemId>,
+    ) -> Result<&Fact, IntentRejection> {
+        use crate::personal_items::ItemLocation;
+
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let RoomOf::InRoom { vessel, room } = self.room_of(intent.character) else {
+            return Err(IntentRejection::PersonalItem(
+                "personal_storage.not_in_cabin",
+            ));
+        };
+        let state = self.log.state();
+        let private_cabin = state
+            .cargo
+            .class_of(vessel)
+            .and_then(|class| state.catalog.vessel_class(class))
+            .is_some_and(|class| {
+                class
+                    .plan
+                    .pieces
+                    .iter()
+                    .any(|piece| piece.piece == room && piece.private_to_captain)
+            });
+        if !private_cabin || !state.presence.commands_vessel(intent.character, vessel) {
+            return Err(IntentRejection::PersonalItem(
+                "personal_storage.not_authorized",
+            ));
+        }
+        if let Some(item) = item {
+            let instance = self
+                .personal_items()
+                .instance(item)
+                .copied()
+                .ok_or(IntentRejection::PersonalItem("personal_item.unknown_item"))?;
+            if instance.owner != intent.character {
+                return Err(IntentRejection::PersonalItem("personal_item.not_owner"));
+            }
+            if instance.location != ItemLocation::Carried(intent.character) {
+                return Err(IntentRejection::PersonalItem("personal_item.not_carried"));
+            }
+            if !self
+                .personal_items()
+                .type_definition(instance.item_type)
+                .is_some_and(|definition| definition.equipable)
+            {
+                return Err(IntentRejection::PersonalItem("personal_item.not_equipable"));
+            }
+        }
+        let previous = self.personal_items().equipped(intent.character).flatten();
+        let fact = FactPayload::PersonalItemEquipmentChanged {
+            wearer: intent.character,
+            previous,
+            current: item,
+        };
+        self.log
+            .append_produced_by(tick, Some(intent.character), intent.intent_id.clone(), fact)
+            .map_err(IntentRejection::Log)
+    }
+
     fn move_to(
         &mut self,
         tick: u64,
@@ -3062,7 +3232,7 @@ impl Kernel {
         if self.room_of(victim) != (RoomOf::InRoom { vessel, room }) {
             return Err(IntentRejection::Projectile("uniform.target_elsewhere"));
         }
-        if self.log.state().uniforms.taken(victim) {
+        if self.personal_items().legacy_uniform_taken(victim) {
             return Err(IntentRejection::Projectile("uniform.already_taken"));
         }
         let (uniform, _) = self
@@ -3122,7 +3292,7 @@ impl Kernel {
         if tick.saturating_sub(death) >= 120_000u64.div_ceil(TickDuration::REGION_DEFAULT_MS) {
             return Err(IntentRejection::Projectile("uniform.corpse_expired"));
         }
-        if self.log.state().uniforms.taken(victim) {
+        if self.personal_items().legacy_uniform_taken(victim) {
             return Err(IntentRejection::Projectile("uniform.already_taken"));
         }
         let (uniform, _) = self
@@ -5088,7 +5258,25 @@ impl Kernel {
 
     /// Organizations whose uniform this character owns, ordered by entity identifier.
     pub fn uniform_inventory(&self, character: EntityId) -> Vec<EntityId> {
-        let mut inventory = self.log.state().uniforms.inventory(character);
+        let mut inventory: Vec<_> = self
+            .personal_items()
+            .instances()
+            .filter(|item| {
+                item.owner == character
+                    && item.location == crate::personal_items::ItemLocation::Carried(character)
+                    && self
+                        .personal_items()
+                        .type_definition(item.item_type)
+                        .is_some_and(|definition| {
+                            definition.equipable && definition.uniform_affiliation.is_some()
+                        })
+            })
+            .filter_map(|item| {
+                self.personal_items()
+                    .type_definition(item.item_type)
+                    .and_then(|definition| definition.uniform_affiliation)
+            })
+            .collect();
         if let Some((initial, _)) = self.initial_affiliation_of(character) {
             inventory.push(initial);
         }
@@ -5099,16 +5287,74 @@ impl Kernel {
 
     pub fn uniform_available(&self, victim: EntityId) -> bool {
         self.crew_dead_at(victim).is_some()
-            && !self.log.state().uniforms.taken(victim)
+            && !self.personal_items().legacy_uniform_taken(victim)
             && self.initial_affiliation_of(victim).is_some()
+    }
+
+    /// Personal item types and state-zero instances, as reconstructed from
+    /// catalogue definitions and the authenticated zero-state snapshot.
+    pub fn personal_items(&self) -> &crate::personal_items::PersonalItems {
+        &self.log.state().personal_items
+    }
+
+    /// Personal inventory projection, available only to its commander in the private cabin.
+    pub fn personal_storage_view(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<crate::personal_items::PersonalItemInstance>, QueryRefusal> {
+        let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
+            return Err(QueryRefusal::PersonalStorageUnavailable);
+        };
+        let state = self.log.state();
+        let private_cabin = state
+            .cargo
+            .class_of(vessel)
+            .and_then(|class| state.catalog.vessel_class(class))
+            .is_some_and(|class| {
+                class
+                    .plan
+                    .pieces
+                    .iter()
+                    .any(|piece| piece.piece == room && piece.private_to_captain)
+            });
+        if !private_cabin || !state.presence.commands_vessel(character, vessel) {
+            return Err(QueryRefusal::PersonalStorageUnavailable);
+        }
+        Ok(state
+            .personal_items
+            .instances()
+            .filter(|item| item.owner == character)
+            .copied()
+            .collect())
+    }
+
+    pub fn personal_storage_equipped(
+        &self,
+        character: EntityId,
+    ) -> Result<Option<crate::personal_items::ItemId>, QueryRefusal> {
+        self.personal_storage_view(character)?;
+        Ok(self.personal_items().equipped(character).flatten())
+    }
+
+    pub fn personal_item_equipable(&self, item_type: crate::personal_items::ItemTypeId) -> bool {
+        self.personal_items()
+            .type_definition(item_type)
+            .is_some_and(|definition| definition.equipable)
     }
 
     /// None means civilian clothing; absent change means the initial uniform.
     pub fn worn_uniform(&self, character: EntityId) -> Option<EntityId> {
-        self.log
-            .state()
-            .uniforms
-            .worn(character)
+        self.personal_items()
+            .equipped(character)
+            .map(|item| {
+                item.and_then(|item| {
+                    self.personal_items().instance(item).and_then(|instance| {
+                        self.personal_items()
+                            .type_definition(instance.item_type)
+                            .and_then(|definition| definition.uniform_affiliation)
+                    })
+                })
+            })
             .unwrap_or_else(|| self.initial_affiliation_of(character).map(|(id, _)| id))
     }
 
@@ -7268,6 +7514,10 @@ impl Kernel {
             | FactPayload::PlaceLayoutMaterialized { .. }
             | FactPayload::RuleDefined(_)
             | FactPayload::FactTypeDefined(_)
+            | FactPayload::PersonalItemTypeDefined { .. }
+            | FactPayload::PersonalItemInstanceDeclared { .. }
+            | FactPayload::PersonalItemTransferred { .. }
+            | FactPayload::PersonalItemEquipmentChanged { .. }
             | FactPayload::Declared(_) => return Ok(()),
         };
         let fact_type = fact.fact_type();

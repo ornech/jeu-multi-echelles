@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/personal_item.type.defined.v1.schema.json",
+  "title": "personal_item.type.defined",
+  "description": "Defines the identity and declared capabilities of a personal item type.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["item_type"],
+  "properties": {
+    "item_type": {"type": "integer", "minimum": 1},
+    "equipable": {"type": "boolean"}
+  }
+}

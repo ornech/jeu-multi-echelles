@@ -4,6 +4,8 @@
 //! (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`).
 #![allow(dead_code)]
 
+pub mod cabin;
+
 use kernel::{
     BOOTSTRAP_REASON, ClaimableType, ComponentSpec, DeckPiece, DeckPlan, EntityId, FactPayload,
     Kernel, ModuleSpec, PresetCategory, ProtocolLine, SystemSpec,
@@ -21,12 +23,14 @@ pub fn plan() -> DeckPlan {
                 kind: "bridge".to_string(),
                 rect: [0, 0, 4, 4],
                 category: None,
+                private_to_captain: false,
             },
             DeckPiece {
                 piece: "corridor".to_string(),
                 kind: "corridor".to_string(),
                 rect: [4, 1, 6, 2],
                 category: None,
+                private_to_captain: false,
             },
         ],
         doors: Vec::new(),

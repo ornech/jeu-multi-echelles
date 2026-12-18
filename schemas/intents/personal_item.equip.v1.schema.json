@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/personal_item.equip.v1.schema.json",
+  "title": "personal_item.equip",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "item": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]}
+  }
+}

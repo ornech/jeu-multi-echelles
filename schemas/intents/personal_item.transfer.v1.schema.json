@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/personal_item.transfer.v1.schema.json",
+  "title": "personal_item.transfer v1 (payload of the intent)",
+  "description": "Requests moving one owned item between carried inventory and the captain's private locker.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["item", "target"],
+  "properties": {
+    "item": {"type": "integer", "minimum": 1},
+    "target": {"enum": ["carried", "locker"]}
+  }
+}

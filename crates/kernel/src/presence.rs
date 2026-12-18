@@ -113,6 +113,12 @@ pub fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) -> Option
 }
 
 impl Presence {
+    pub(crate) fn commands_vessel(&self, character: EntityId, vessel: EntityId) -> bool {
+        self.crew_vessel.get(&character) == Some(&vessel)
+            && self.routine.is_controlled(character)
+            && self.routine.commands(character)
+    }
+
     pub(crate) fn is_unused(&self) -> bool {
         self.convention.is_none()
             && self.rooms.is_empty()

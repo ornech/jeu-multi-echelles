@@ -12,6 +12,7 @@ use crate::canonical::{self, CanonicalError};
 use crate::cargo::Aggregation;
 use crate::journal::Hash;
 use crate::ledger::LedgerDirection;
+use crate::personal_items::{ItemId, ItemLocation, ItemTypeId};
 use crate::protocol::ParamSource;
 use crate::registry::ParamKind;
 use crate::rule::{DeclaredFact, FactTypeDefinition, RuleDefinition};
@@ -65,6 +66,13 @@ pub struct DeckPiece {
     /// Category the piece houses, for a system room only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// True only for the room reserved to the player captain, when this class is commandable.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub private_to_captain: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 /// A door between two pieces of a deck plan.
@@ -1136,6 +1144,34 @@ pub enum FactPayload {
     FactTypeDefined(Box<FactTypeDefinition>),
     /// A fact of a type declared by `fact_type.defined`; its name and version are its own.
     Declared(DeclaredFact),
+    /// `personal_item.type.defined` v1: identity of an item type in the world catalogue.
+    PersonalItemTypeDefined {
+        item_type: ItemTypeId,
+        #[serde(default)]
+        equipable: bool,
+    },
+    /// `personal_item.instance.declared` v1: an individual starting-world instance.
+    PersonalItemInstanceDeclared {
+        item: ItemId,
+        item_type: ItemTypeId,
+        owner: EntityId,
+        location: ItemLocation,
+        quantity: u64,
+    },
+    /// `personal_item.transferred` v1: an owned instance changes physical location.
+    PersonalItemTransferred {
+        item: ItemId,
+        owner: EntityId,
+        from: ItemLocation,
+        to: ItemLocation,
+        quantity: u64,
+    },
+    /// `personal_item.equipment.changed` v1: atomically replaces or clears one worn item.
+    PersonalItemEquipmentChanged {
+        wearer: EntityId,
+        previous: Option<ItemId>,
+        current: Option<ItemId>,
+    },
 }
 
 /// Mirror of `FactPayload` used only to read it: externally tagged, with the
@@ -1717,6 +1753,34 @@ enum FactPayloadByType {
         robot: EntityId,
         model_version: String,
     },
+    #[serde(rename = "personal_item.type.defined")]
+    PersonalItemTypeDefined {
+        item_type: ItemTypeId,
+        #[serde(default)]
+        equipable: bool,
+    },
+    #[serde(rename = "personal_item.instance.declared")]
+    PersonalItemInstanceDeclared {
+        item: ItemId,
+        item_type: ItemTypeId,
+        owner: EntityId,
+        location: ItemLocation,
+        quantity: u64,
+    },
+    #[serde(rename = "personal_item.transferred")]
+    PersonalItemTransferred {
+        item: ItemId,
+        owner: EntityId,
+        from: ItemLocation,
+        to: ItemLocation,
+        quantity: u64,
+    },
+    #[serde(rename = "personal_item.equipment.changed")]
+    PersonalItemEquipmentChanged {
+        wearer: EntityId,
+        previous: Option<ItemId>,
+        current: Option<ItemId>,
+    },
 }
 
 /// Presents a bare payload object to serde as an enum whose variant is
@@ -1916,6 +1980,10 @@ impl FactPayload {
             FactPayload::RuleDefined(_) => "rule.defined",
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
             FactPayload::Declared(declared) => &declared.fact.name,
+            FactPayload::PersonalItemTypeDefined { .. } => "personal_item.type.defined",
+            FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
+            FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
+            FactPayload::PersonalItemEquipmentChanged { .. } => "personal_item.equipment.changed",
         }
     }
 
@@ -2093,6 +2161,7 @@ impl FactPayload {
                 | FactPayload::RadarConventionDefined { .. }
                 | FactPayload::CrewRoutineDefined { .. }
                 | FactPayload::CrewSpeechDefined { .. }
+                | FactPayload::PersonalItemTypeDefined { .. }
         )
     }
 
@@ -2145,6 +2214,8 @@ impl FactPayload {
                     | FactPayload::CrewOrderAccepted { .. }
                     | FactPayload::CrewOrderEnded { .. }
                     | FactPayload::SystemControlSetAccepted { .. }
+                    | FactPayload::PersonalItemTransferred { .. }
+                    | FactPayload::PersonalItemEquipmentChanged { .. }
             )
     }
 

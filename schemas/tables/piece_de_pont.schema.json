@@ -28,6 +28,9 @@
       "type": "integer",
       "minimum": 0
     },
+    "cabine_privee": {
+      "type": "boolean"
+    },
     "composer_pont": {
       "type": "string",
       "minLength": 1

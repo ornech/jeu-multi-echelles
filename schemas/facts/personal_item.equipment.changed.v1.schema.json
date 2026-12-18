@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/personal_item.equipment.changed.v1.schema.json",
+  "title": "personal_item.equipment.changed",
+  "description": "Atomically equips, replaces or clears one personal item worn by a character.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["wearer", "previous", "current"],
+  "properties": {
+    "wearer": {"type": "integer", "minimum": 1},
+    "previous": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+    "current": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]}
+  }
+}

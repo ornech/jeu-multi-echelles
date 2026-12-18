@@ -37,6 +37,7 @@ mod ledger;
 mod live;
 mod market;
 mod mine;
+mod personal_items;
 mod pilot;
 mod population;
 mod port_incident;
@@ -60,7 +61,6 @@ mod speech;
 mod supply;
 mod time;
 mod trajectory;
-mod uniform;
 mod zero_state;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
@@ -110,6 +110,10 @@ pub use kernel_snapshot::{
 pub use ledger::{Ledger, LedgerDirection, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
+pub use personal_items::{
+    ItemId, ItemLocation, ItemTypeId, PersonalItemError, PersonalItemInstance, PersonalItemType,
+    PersonalItems,
+};
 pub use pilot::{
     PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView, PropulsionEngineView,
     PropulsionLevelView,

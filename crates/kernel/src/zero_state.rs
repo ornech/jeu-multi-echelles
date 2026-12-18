@@ -16,6 +16,7 @@ use crate::flight::{Flight, FlightError};
 use crate::kernel_snapshot::RetentionError;
 use crate::live::{CreditRefusal, LiveState};
 use crate::market::{Market, MarketError};
+use crate::personal_items::{PersonalItemError, from_zero_state_payload};
 use crate::population::PopulationError;
 use crate::rule::DeclaredFact;
 use crate::space::SpaceError;
@@ -62,13 +63,15 @@ pub enum ZeroObjectError {
     Cargo(CargoError),
     Credit(CreditError),
     Supply(SupplyError),
+    PersonalItem(PersonalItemError),
 }
 
 /// Whether `payload` describes an object a zero state holds in the form of a declared fact:
 /// a tank filling or a holding, a market line, an account, a container or a supply service
 /// (`specs/noyau/ravitaillement-du-monde-de-depart.md`, section 4).
 pub fn is_zero_state_declaration(payload: &FactPayload) -> bool {
-    Flight::is_zero_state_object(payload)
+    matches!(payload, FactPayload::PersonalItemInstanceDeclared { .. })
+        || Flight::is_zero_state_object(payload)
         || matches!(payload, FactPayload::Declared(fact) if is_declared_object(fact))
 }
 
@@ -164,6 +167,21 @@ pub(crate) fn check(
                 .space
                 .check_attachment(object, kind)
                 .map_err(ZeroObjectError::Space)
+        }
+        FactPayload::PersonalItemInstanceDeclared { .. } => {
+            let instance = from_zero_state_payload(object).expect("matched personal item");
+            state
+                .personal_items
+                .check_instance(&instance)
+                .map_err(ZeroObjectError::PersonalItem)?;
+            let character = |id| state.entities.known().get(&id) == Some(&EntityKind::Character);
+            if !character(instance.owner) {
+                return Err(ZeroObjectError::PersonalItem(PersonalItemError::OwnerUnknown));
+            }
+            if !character(instance.location.holder()) {
+                return Err(ZeroObjectError::PersonalItem(PersonalItemError::HolderUnknown));
+            }
+            Ok(())
         }
         FactPayload::OrganizationDeclared { .. }
         | FactPayload::PlaceAuthorityDeclared { .. }

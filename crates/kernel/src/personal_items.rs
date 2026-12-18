@@ -245,7 +245,7 @@ impl PersonalItems {
                     }
                 }
             }
-            FactPayload::Declared(declared) if declared.fact.name == crate::quest::ACCEPTED => {
+            FactPayload::Declared(declared) if declared.fact.name == "quest.request.accepted" => {
                 // The parcel of an accepted quest (`specs/noyau/quete-du-colis-personnel.md`,
                 // QC-R10): owned by the requester, carried by the character.
                 let id = |field: &str| {
@@ -273,7 +273,7 @@ impl PersonalItems {
                     );
                 }
             }
-            FactPayload::Declared(declared) if declared.fact.name == crate::quest::DELIVERED => {
+            FactPayload::Declared(declared) if declared.fact.name == "quest.parcel.delivered" => {
                 // The delivery (QC-R12): the parcel goes to the recipient, the reward to the
                 // character.
                 let id = |field: &str| {

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/views/personal_items.schema.json",
+  "title": "view personal_items v1",
+  "description": "The authorized commander's personal item projection in the private cabin.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request", "view", "items", "equipped"],
+  "properties": {
+    "type": {"const": "view"},
+    "request": {"type": "integer", "minimum": 0},
+    "view": {"const": "personal_items"},
+    "equipped": {"type": ["integer", "null"], "minimum": 1},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "item_type", "location", "quantity", "equipable"],
+        "properties": {
+          "id": {"type": "integer", "minimum": 1},
+          "item_type": {"type": "integer", "minimum": 1},
+          "location": {
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["kind", "holder"], "properties": {"kind": {"const": "carried"}, "holder": {"type": "integer", "minimum": 1}}},
+              {"type": "object", "additionalProperties": false, "required": ["kind", "holder"], "properties": {"kind": {"const": "locker"}, "holder": {"type": "integer", "minimum": 1}}}
+            ]
+          },
+          "quantity": {"type": "integer", "minimum": 1},
+          "equipable": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

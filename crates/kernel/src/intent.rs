@@ -109,6 +109,15 @@ pub enum IntentBody {
     OutfitWear {
         uniform: u64,
     },
+    /// Moves a personally owned item between carried inventory and the captain's locker.
+    PersonalItemTransfer {
+        item: crate::personal_items::ItemId,
+        destination: crate::personal_items::ItemLocation,
+    },
+    /// Equips a carried personal item by instance identity, or clears the worn outfit.
+    PersonalItemEquip {
+        item: Option<crate::personal_items::ItemId>,
+    },
     /// A reported hit on the clerk assigned to a station counter.
     ClerkHit {
         counter: EntityId,
@@ -330,6 +339,7 @@ pub enum IntentRejection {
     /// A basket was refused as a whole; the lines carry the revised basket.
     Basket(alloc::vec::Vec<crate::commerce::LineReview>),
     SystemControl(&'static str),
+    PersonalItem(&'static str),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -352,6 +362,7 @@ impl IntentRejection {
             IntentRejection::Delivery(error) => error.code(),
             IntentRejection::Basket(_) => "delivery_basket_revised",
             IntentRejection::SystemControl(reason) => reason,
+            IntentRejection::PersonalItem(reason) => reason,
             IntentRejection::Log(_) => "log.write_refused",
         }
     }
