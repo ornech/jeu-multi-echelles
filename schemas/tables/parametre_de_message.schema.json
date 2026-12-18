@@ -48,7 +48,8 @@
       "column": "source",
       "values": [
         "base",
-        "tick"
+        "tick",
+        "payload"
       ]
     }
   ]

@@ -21,7 +21,7 @@
 %  - une nouvelle définition ne s'applique qu'aux créations postérieures à son tick ; un objet existant change par un fait explicite ;
 %  - la catégorie d'un système réel se lit par sa catégorie citée (CONCRÉTISER_SYSTÈME) ;
 %  - le type d'un fait affirmable ou consigné est le nom d'un schéma de `schemas/facts/` ;
-%  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, ou tick ;
+%  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, tick, ou champ entier du fait nommé comme le paramètre (`payload`) ;
 %  - statut et source d'une valeur déclarée valent pour toute la ligne ;
 %  - MEL et cargaison viendront plus tard, juste à temps.
 

@@ -1000,7 +1000,7 @@ create table monde."parametre_de_message" (
   "definir_message" text not null check (length("definir_message") > 0),
   primary key ("id"),
   unique ("rang"),
-  check ("source" in ('base', 'tick'))
+  check ("source" in ('base', 'tick', 'payload'))
 );
 
 create table monde."parole" (

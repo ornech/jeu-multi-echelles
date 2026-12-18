@@ -321,7 +321,7 @@ CONSTRAINTS = {
         *required("nom", "nature"),
         {"kind": "value_or_prefix", "column": "nature", "values": ["text"], "prefix": "entity:"},
     ],
-    "parametre_de_message": [*required("nom", "source"), one_of("source", "base", "tick")],
+    "parametre_de_message": [*required("nom", "source"), one_of("source", "base", "tick", "payload")],
     "propriete": [
         *required("designation", "unite", "agregation", "exigee"),
         one_of("agregation", "somme", "minimum", "maximum"),
