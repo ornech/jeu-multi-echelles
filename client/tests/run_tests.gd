@@ -5131,8 +5131,6 @@ func test_quests() -> bool:
 	return true
 
 
-## QC-R7: the requester of an open offer waits still in the public hall, parcel in hand, and
-## leaves once the offer is taken.
 ## Regression: the locker refused everything when the server still held the character in the
 ## room it left; every storage call now confirms the private room first.
 func test_personal_storage_confirms_room() -> bool:
@@ -5157,43 +5155,53 @@ func test_personal_storage_confirms_room() -> bool:
 	return true
 
 
+## QC-R7: each open offer has its own requester, waiting still in the public hall, parcel in
+## hand; the player answers the nearest one, and a requester leaves once its offer is taken.
 func test_quest_requester() -> bool:
 	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
 		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",
 		"delay_ms": 86_400_000, "here": true}
+	var other := offer.duplicate()
+	other.handle = 2
+	other.requester = "Cid"
 	var view := _new_aboard()
 	view.dock_name = "Relais des Quais"
 	var message := _aboard_message()
 	view.receive(message)
-	expect(view.quest_requester == null or not view.quest_requester.visible,
-			"a requester waits without any offer")
-	message["quests"] = [offer]
+	expect(view.quest_requesters.is_empty(), "a requester waits without any offer")
+	message["quests"] = [offer, other]
 	view.receive(message)
-	var requester: Avatar = view.quest_requester
-	expect(requester != null and requester.visible and requester.pose == "waiting",
-			"the requester of an open offer is not shown waiting")
-	if requester == null:
+	expect(view.quest_requesters.size() == 2, "one requester per open offer: %d" % view.quest_requesters.size())
+	var first: Avatar = view.quest_requesters.get(AboardView._quest_id(offer))
+	var second: Avatar = view.quest_requesters.get(AboardView._quest_id(other))
+	if first == null or second == null:
 		view.free()
 		return true
+	expect(first.pose == "waiting" and second.pose == "waiting", "the requesters are not shown waiting")
+	expect(first.position != second.position, "the two requesters stand on the same spot")
 	var counters: Array = view._station_plan.props.filter(
 			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "delivery_clerk")
 	var hall_rect: Rect2 = view.plan.piece_named(str(counters[0].piece)).rect
-	expect(hall_rect.has_point(requester.position / AboardView.PX),
+	expect(hall_rect.has_point(first.position / AboardView.PX),
 			"the requester does not stand in the reception hall")
-	var at := requester.position
+	var at := first.position
 	for i in 120:
 		view._process(1.0 / 30.0)
-	expect(requester.position == at and not requester.moving, "the requester walks around")
-	view.position_m = requester.position / AboardView.PX + Vector2(1.5, 0)
+	expect(first.position == at and not first.moving, "the requester walks around")
+	view.position_m = second.position / AboardView.PX + Vector2(0.3, 0)
+	expect(view.current_quest().get("handle") == 2, "the nearest requester does not answer")
+	view.position_m = first.position / AboardView.PX + Vector2(1.5, 0)
+	expect(view.current_quest().get("handle") == 1, "the nearest requester does not answer")
 	for i in 90:
 		view._process(1.0 / 30.0)
-	expect(absf(angle_difference(requester.rotation, PI * 0.5)) < 0.2,
-			"the requester does not turn to the nearby player: %s" % requester.rotation)
+	expect(absf(angle_difference(first.rotation, PI * 0.5)) < 0.2,
+			"the requester does not turn to the nearby player: %s" % first.rotation)
 	var accepted := offer.duplicate()
 	accepted.stage = "accepted"
-	message["quests"] = [accepted]
+	message["quests"] = [accepted, other]
 	view.receive(message)
-	expect(not requester.visible, "the requester stays after the offer is taken")
+	expect(view.quest_requesters.size() == 1 and view.quest_requesters.values()[0] == second,
+			"the requester stays after the offer is taken")
 	view.free()
 	return true
 
