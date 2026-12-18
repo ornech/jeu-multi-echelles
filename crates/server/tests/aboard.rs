@@ -401,6 +401,56 @@ fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
     assert!(moves > 0, "someone changes room within the hour");
 }
 
+/// The view lists the carried items that can be taken in hand with their primitives
+/// (`specs/noyau/capacites-des-objets.md`): no capability, nothing to take in hand.
+#[test]
+fn the_view_lists_carried_items_with_their_hand_actions() {
+    let (character, _) = crews().players[0];
+    let seen = |kernel: kernel::Kernel| {
+        let probe = Probe {
+            kernel: Arc::new(Mutex::new(kernel)),
+            calls: Arc::default(),
+            control: Arc::new(Mutex::new(Some(HashMap::from([(
+                ACCOUNT.to_string(),
+                character.0,
+            )])))),
+            pause: Duration::ZERO,
+        };
+        let rig = world_rig_timed(probe, world().time);
+        let client = open(&rig.server, 1);
+        let ServerMessage::Aboard { me: Some(me), .. } = client.conn.aboard(0).unwrap() else {
+            panic!("aboard");
+        };
+        me.items
+    };
+    let mut kernel = world().kernel.clone();
+    let before: Vec<u64> = seen(kernel.clone()).iter().map(|held| held.item).collect();
+    let carried = kernel
+        .personal_items()
+        .instances()
+        .find(|item| {
+            item.location == kernel::ItemLocation::Carried(character)
+                && !before.contains(&item.id.0)
+        })
+        .cloned()
+        .expect("a carried item without capability");
+    kernel
+        .record_world_fact(
+            1,
+            kernel::FactPayload::PersonalItemCapabilityDefined {
+                item_type: carried.item_type,
+                capability: kernel::ItemCapability::Shoot { damage: 2 },
+            },
+        )
+        .expect("capability defined");
+    let after = seen(kernel);
+    let held = after
+        .iter()
+        .find(|held| held.item == carried.id.0)
+        .expect("the item can be taken in hand");
+    assert_eq!(held.actions, ["shoot"]);
+}
+
 /// CO-R4 (`specs/noyau/capacites-des-objets.md`): the view lists the services
 /// a carried item opens, and nothing when none does.
 #[test]

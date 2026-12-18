@@ -189,6 +189,9 @@ pub trait WorldPort: Send {
     fn openable_services(&self, _character: EntityId) -> Vec<String> {
         Vec::new()
     }
+    fn hand_items(&self, _character: EntityId) -> Vec<(u64, Vec<String>)> {
+        Vec::new()
+    }
     fn worn_uniform_display(&self, _character: EntityId) -> Option<(String, String)> {
         None
     }
@@ -568,6 +571,14 @@ impl WorldPort for Kernel {
 
     fn uniform_available(&self, victim: EntityId) -> bool {
         Kernel::uniform_available(self, victim)
+    }
+
+    fn hand_items(&self, character: EntityId) -> Vec<(u64, Vec<String>)> {
+        self.personal_items()
+            .carried_actions(character)
+            .into_iter()
+            .map(|(item, actions)| (item.0, actions.into_iter().map(str::to_string).collect()))
+            .collect()
     }
 
     fn openable_services(&self, character: EntityId) -> Vec<String> {

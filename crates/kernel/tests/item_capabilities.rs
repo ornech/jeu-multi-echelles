@@ -65,6 +65,7 @@ fn co_t03_a_weapon_in_the_locker_does_not_shoot() {
     let mut kernel = kernel_with(ItemLocation::Locker(CAPTAIN));
     define(&mut kernel, 1, ItemCapability::Shoot { damage: 2 });
     assert_eq!(kernel.personal_items().shot_damage(CAPTAIN), None);
+    assert!(kernel.personal_items().carried_actions(CAPTAIN).is_empty());
     let before = kernel.fact_log().len();
     assert_eq!(
         shoot(&mut kernel, 2),
@@ -96,4 +97,17 @@ fn co_t05_a_capability_defined_during_play_applies_at_once() {
     assert_eq!(kernel.personal_items().shot_damage(CAPTAIN), None);
     define(&mut kernel, 5, ItemCapability::Shoot { damage: 3 });
     assert_eq!(kernel.personal_items().shot_damage(CAPTAIN), Some(3));
+}
+
+/// An action is offered only for an item that can be taken in hand: a carried one.
+#[test]
+fn a_carried_weapon_offers_the_shoot_action_in_hand() {
+    let mut kernel = kernel_with(ItemLocation::Carried(CAPTAIN));
+    assert!(kernel.personal_items().carried_actions(CAPTAIN).is_empty());
+    define(&mut kernel, 1, ItemCapability::Shoot { damage: 2 });
+    assert_eq!(
+        kernel.personal_items().carried_actions(CAPTAIN),
+        vec![(kernel::ItemId(900), vec!["shoot"])]
+    );
+    assert!(kernel.personal_items().carried_actions(NPC).is_empty());
 }

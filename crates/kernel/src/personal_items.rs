@@ -180,6 +180,26 @@ impl PersonalItems {
             })
     }
 
+    /// Carried items with a capability, and the primitive each capability allows in hand.
+    pub fn carried_actions(&self, carrier: EntityId) -> Vec<(ItemId, Vec<&'static str>)> {
+        self.instances
+            .values()
+            .filter(|instance| instance.location == ItemLocation::Carried(carrier))
+            .filter_map(|instance| {
+                let actions: Vec<&'static str> = self
+                    .capabilities
+                    .get(&instance.item_type)?
+                    .iter()
+                    .map(|capability| match capability {
+                        ItemCapability::Shoot { .. } => "shoot",
+                        ItemCapability::Open { .. } => "open",
+                    })
+                    .collect();
+                (!actions.is_empty()).then_some((instance.id, actions))
+            })
+            .collect()
+    }
+
     /// Damage of the strongest shooting item carried by `shooter`, if any (rule 3).
     pub fn shot_damage(&self, shooter: EntityId) -> Option<u32> {
         self.carried_capabilities(shooter)

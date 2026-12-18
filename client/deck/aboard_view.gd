@@ -200,6 +200,10 @@ var _contact_tick := 0
 var _self_id := 0
 ## Services whose reserved doors the character opens, from the server (`me.services`).
 var _services: Array = []
+## Carried items that can be taken in hand, by item id, with the primitives each allows.
+var _hand_items: Dictionary = {}
+## The carried item in hand, zero when the hand is empty: an action needs it to allow it.
+var _hand_item := 0
 var _punch_cooldown := 0.0
 var _npc_counter_left := {}
 var _npc_counter_tick := {}
@@ -490,6 +494,8 @@ func receive(message: Dictionary) -> void:
 	var me: Dictionary = message.get("me", {})
 	_self_id = int(me.get("id", 0))
 	_services = me.get("services", [])
+	_hand_items = hand_items_of(me)
+	_sync_pistol()
 	_contact_tick = int(message.get("tick", 0))
 	_contacts = message.get("contacts", [])
 	if _maintenance != null:
@@ -2283,7 +2289,7 @@ func _punch_at(aim: Vector2) -> void:
 
 
 func _fire_at(aim: Vector2) -> void:
-	if dead or cuffed or not pistol_drawn or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
+	if dead or cuffed or not pistol_drawn or not _hand_allows("shoot") or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
 			or pistol_reload_left > 0.0 or pistol_loaded <= 0 \
 			or _world == null or camera == null:
 		return
@@ -2452,20 +2458,49 @@ func _reload_pistol() -> void:
 	_show_state()
 
 
+## JSON numbers arrive as floats: item ids are keyed by their integer.
+static func hand_items_of(me: Dictionary) -> Dictionary:
+	var items := {}
+	for entry: Variant in me.get("items", []):
+		if entry is Dictionary:
+			items[int(entry.get("item", 0))] = Array(entry.get("actions", []))
+	return items
+
+
+## The first carried item allowing `action`, zero if none does.
+static func item_allowing(items: Dictionary, action: String) -> int:
+	for item: int in items:
+		if (items[item] as Array).has(action):
+			return item
+	return 0
+
+
+func _hand_allows(action: String) -> bool:
+	return (_hand_items.get(_hand_item, []) as Array).has(action)
+
+
+## Drawing takes a carried shooting item in hand; without one there is nothing to draw.
 func _toggle_pistol() -> void:
 	if cuffed:
 		return
-	if not pistol_drawn and not _hands_free_for_pistol():
-		return
+	if not pistol_drawn:
+		if not _hands_free_for_pistol():
+			return
+		_hand_item = item_allowing(_hand_items, "shoot")
+		if _hand_item == 0:
+			return
 	pistol_drawn = not pistol_drawn
 	_sync_pistol()
 	_show_state()
 
 
-## The pistol is put away as soon as the character sits or takes something in hand.
+## The pistol is put away as soon as the character sits, takes something else in hand or no
+## longer carries it (left in the locker).
 func _sync_pistol() -> void:
-	if pistol_drawn and not _hands_free_for_pistol():
+	if pistol_drawn and (not _hands_free_for_pistol() or not _hand_allows("shoot")):
 		pistol_drawn = false
+	if not pistol_drawn:
+		_hand_item = 0
 	if avatar != null:
 		avatar.pistol_drawn = pistol_drawn
 
@@ -3616,7 +3651,7 @@ func _restore_player_display(saved: Dictionary) -> void:
 		position_m = _station_map_transform * (saved.port_position as Vector2)
 	position_m = _public_port_position(room, position_m)
 	facing_m = saved.facing
-	pistol_drawn = bool(saved.pistol)
+	pistol_drawn = bool(saved.pistol) and _hand_allows("shoot")
 	sitting = bool(saved.sitting)
 	holding = str(saved.holding)
 	_holding_room = str(saved.holding_room)
@@ -5193,7 +5228,8 @@ func _show_state() -> void:
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
 	lines.append(texts.text("client.aboard.civilian" if not wardrobe.worn_uniform.is_empty() \
 			else "client.aboard.uniform", {"faction": wardrobe.last_uniform}))
-	if order_menu.is_empty() and _hands_free_for_pistol():
+	if order_menu.is_empty() and _hands_free_for_pistol() \
+			and (pistol_drawn or item_allowing(_hand_items, "shoot") != 0):
 		lines.append(texts.text("client.aboard.pistol_hide" if pistol_drawn \
 				else "client.aboard.pistol_draw"))
 		if pistol_drawn:

@@ -930,6 +930,18 @@ pub struct Whereabouts {
     /// (`specs/noyau/capacites-des-objets.md`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub services: Vec<String>,
+    /// Carried items that can be taken in hand, with the primitives each one allows:
+    /// an action is offered only for the item in hand (`specs/noyau/capacites-des-objets.md`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<HandItem>,
+}
+
+/// A carried item and the primitives it allows once in hand.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandItem {
+    pub item: u64,
+    pub actions: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

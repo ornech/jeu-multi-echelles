@@ -740,6 +740,19 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "items": {
+          "type": "array",
+          "description": "Carried items that can be taken in hand, with the primitives each allows.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item", "actions"],
+            "properties": {
+              "item": {"type": "integer", "minimum": 1},
+              "actions": {"type": "array", "items": {"type": "string", "minLength": 1}}
+            }
+          }
         }
       },
       "required": [

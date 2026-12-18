@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_item_id_from_json_is_an_integer", "test_personal_storage_confirms_room",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_item_id_from_json_is_an_integer", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -543,7 +543,7 @@ func _aboard_message() -> Dictionary:
 	var start := _console_room(plan)
 	var next := _neighbour(plan, start)
 	return {"type": "aboard", "tick": 1, "state": "aboard", "vessel_class": _class_key(),
-		"plan": plan, "me": {"room": start},
+		"plan": plan, "me": {"room": start, "items": [{"item": 1, "actions": ["shoot"]}]},
 		"crew": [{"handle": 1, "name": "Alma", "room": start},
 			{"handle": 2, "name": "Iris", "room": start},
 			{"handle": 4, "name": "Noor", "room": next}]}
@@ -1934,7 +1934,7 @@ func test_decor_shot_contact() -> bool:
 			other.visible = false
 		view.position_m = origin
 		view.avatar.position = origin * AboardView.PX
-		view.pistol_drawn = true
+		view._toggle_pistol()
 		view._fire_at(console.get_center())
 		view._advance_shot(1.0)
 		expect(contacts.any(func(contact: Array) -> bool:
@@ -5139,6 +5139,23 @@ func test_personal_item_id_from_json_is_an_integer() -> bool:
 	expect(entry.get("id") == "7" and str(entry.get("id")).is_valid_int(),
 			"the item id sent by the panel is %s" % [entry.get("id")])
 	expect(bool(entry.get("equipped")), "the equipped item is recognised")
+	return true
+
+
+## The pistol is drawn only while a carried item allows shooting: once stored away, it is gone.
+func test_pistol_needs_a_carried_weapon() -> bool:
+	var view := _new_aboard()
+	var unarmed := _aboard_message()
+	unarmed.me.erase("items")
+	view.receive(unarmed)
+	view._toggle_pistol()
+	expect(not view.pistol_drawn, "the pistol is drawn without a carried weapon")
+	view.receive(_aboard_message())
+	view._toggle_pistol()
+	expect(view.pistol_drawn, "the carried weapon cannot be drawn")
+	unarmed.tick = 2
+	view.receive(unarmed)
+	expect(not view.pistol_drawn, "the pistol stays drawn after the weapon left the character")
 	return true
 
 
