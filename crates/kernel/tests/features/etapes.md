@@ -246,3 +246,16 @@ Définies dans `crates/kernel/tests/rescue_steps/mod.rs`, avec les étapes du vo
 | `le service de dépannage de V à S à A mm/s², à P crédits par kilogramme avec une marge de M pour mille` | `rescue.service.declared`, accepté |
 | `la mission de dépannage de D vers C commence au tick T` | l'unique `rescue.mission.started` de D vers C |
 | `aucune mission de dépannage n'a commencé` | aucun `rescue.mission.started`, après un dernier fait accepté |
+
+## Étapes de la quête du colis personnel (`quete-du-colis-personnel.feature`)
+
+Définies dans `crates/kernel/tests/quests.rs`, harnais propre. Le monde de test est importé en état zéro (deux stations, leurs cohortes, un vaisseau amarré à chacune, le personnage et un tireur) ; la racine de hasard est cherchée pour que la première publication tombe à Cérès et non à Vesta.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `un gabarit de quête "G" avec un délai de livraison de N jours`, `une validité de demande de N jours`, `une récompense possible "O"` | définitions `QuestTemplateDefined` et `PersonalItemTypeDefined` (colis, récompense) |
+| `le monde publie une demande "G" à "S"` | avance jusqu'au premier `quest.request.published` |
+| `le personnage dans le hall de "S"` | changement de pièce si besoin, puis présence au hall public |
+| `le personnage accepte la demande`, `le personnage remet le colis` | intentions `QuestAccept`, `QuestDeliver` |
+| `le destinataire mort` | tir mortel du tireur sur le destinataire matérialisé |
+| `N jours passent sans acceptation`, `N jours passent sans remise` | avance du monde ; lecture de `quest.request.expired` ou `quest.request.failed` |

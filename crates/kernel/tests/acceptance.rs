@@ -1119,7 +1119,7 @@ const FROM_TIME_ZERO: [&str; 7] = [
 
 /// Features run by another harness: the genesis needs `starting_world` and `world`, whose
 /// acceptance harness runs it (crates/world/tests/acceptance.rs).
-const OTHER_HARNESSES: [&str; 9] = [
+const OTHER_HARNESSES: [&str; 10] = [
     "boucle-du-contrat.feature",
     "reception-et-paiement.feature",
     "conteneurs.feature",
@@ -1129,6 +1129,7 @@ const OTHER_HARNESSES: [&str; 9] = [
     "genese_du_monde.feature",
     "comptes_du_monde_de_depart.feature",
     "ravitaillement_du_monde_de_depart.feature",
+    "quete-du-colis-personnel.feature",
 ];
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;

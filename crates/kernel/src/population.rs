@@ -234,6 +234,14 @@ pub struct Population {
     carried: BTreeMap<EntityId, Carried>,
     #[serde(serialize_with = "as_pairs")]
     pending: BTreeMap<EntityId, Pending>,
+    /// The inhabitants materialized out of a cohort, by individual
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R4).
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "as_pairs"
+    )]
+    materialized: BTreeMap<EntityId, EntityId>,
     /// Index: the cohorts of each station.
     #[serde(skip)]
     residents: BTreeMap<EntityId, BTreeSet<EntityId>>,
@@ -1023,6 +1031,15 @@ impl Population {
             FactPayload::CohortMembersMoved { from, to, .. } => {
                 [from, to].into_iter().filter_map(station_of).collect()
             }
+            FactPayload::Declared(declared) if declared.fact.name == crate::quest::MATERIALIZED => {
+                declared
+                    .fields
+                    .get("cohort")
+                    .and_then(|id| u64::try_from(*id).ok())
+                    .and_then(|id| station_of(&EntityId(id)))
+                    .into_iter()
+                    .collect()
+            }
             FactPayload::PopulationConsumptionDefined { category, .. }
             | FactPayload::PopulationDepartureDefined { category, .. }
             | FactPayload::PopulationDemographyDefined { category, .. } => self
@@ -1388,6 +1405,16 @@ impl Population {
                     {
                         self.born.remove(&old);
                     }
+                }
+            }
+            crate::quest::MATERIALIZED => {
+                if let (Some(individual), Some(cohort)) = (
+                    field("individual").and_then(|id| u64::try_from(id).ok()),
+                    field("cohort").and_then(|id| u64::try_from(id).ok()),
+                ) && self.leave(EntityId(cohort), 1).is_ok()
+                {
+                    self.materialized
+                        .insert(EntityId(individual), EntityId(cohort));
                 }
             }
             demography::ASSESSED => {

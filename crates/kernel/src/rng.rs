@@ -54,6 +54,11 @@ pub enum DrawType {
     /// Shape of the port plan of a ground base (`specs/noyau/plans-des-lieux.md`, 3.3).
     PlaceLayout,
     DoorRepair,
+    /// Publication of a quest request at a station and choice of its people
+    /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R3 and QC-R4).
+    Quest,
+    /// Choice of the reward of a delivered quest (QC-R13).
+    QuestReward,
 }
 
 impl DrawType {
@@ -67,6 +72,8 @@ impl DrawType {
             DrawType::Stowage => 5,
             DrawType::PlaceLayout => 6,
             DrawType::DoorRepair => 7,
+            DrawType::Quest => 8,
+            DrawType::QuestReward => 9,
         }
     }
 
@@ -80,6 +87,8 @@ impl DrawType {
             5 => Ok(DrawType::Stowage),
             6 => Ok(DrawType::PlaceLayout),
             7 => Ok(DrawType::DoorRepair),
+            8 => Ok(DrawType::Quest),
+            9 => Ok(DrawType::QuestReward),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }
