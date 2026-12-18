@@ -1,7 +1,7 @@
 # Décision : plan des ports en aérogare
 
 - **Date** : 2026-12-18
-- **Statut** : proposée
+- **Statut** : abandonnée (JF, 2026-12-18 : pas assez crédible, lieux face aux quais, formes trop régulières), remplacée par `2026-12-18-station-par-croissance.md`
 - **Concerne** : `specs/noyau/plans-des-lieux.md` (section 3.3, révision du 2026-12-18) ; `2026-11-20-generation-des-lieux.md` (acceptée, inchangée) ; `2026-12-18-exception-pesanteur-des-stations.md` (proposée)
 - **Origine** : JF, 2026-12-18 : l'ancien plan est pénible, avec trop de vide et trop de marche. Il délègue le choix selon deux critères, l'expérience de jeu et une architecture crédible. Rédaction de Claude.
 
