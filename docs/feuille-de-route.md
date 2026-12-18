@@ -198,6 +198,7 @@ Liste unique (`docs/decisions/2026-12-17-derogations-de-phase.md`). Une ligne su
 | Carte du système, stations et vaisseaux sur la carte, persistance minimale du FactLog | hors G2 | `2026-11-26-carte-3d-et-priorites.md` |
 | Outil de dessin des plans des ports, sans raccordement au jeu | phase en cours (3 bis) | `2026-12-14-derogation-outil-plans-des-lieux.md` |
 | Visite à pied d'un port dans le client, sans personnages ni serveur (vue retirée le 2026-12-14 à la demande de JF) | phase en cours (3 bis) | `2026-12-14-derogation-visite-d-un-port.md` |
+| Petites quêtes en mini-scénarios : colis personnel, récompense en objet (décision proposée, modifie une décision acceptée) | phase en cours (3 bis) | `2026-12-18-petites-quetes-en-gabarits.md` |
 
 ## Phases
 

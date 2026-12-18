@@ -204,3 +204,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-17-regime-d-exploration.md | Essai/erreur : branche d'essai, consolidation unique avant fusion | acceptée |
 | 2026-12-17-verification-par-niveaux.md | Vérification légère au commit, complète à la fusion | acceptée |
 | 2026-12-17-roles-client-et-moteur.md | Client = réalité du joueur, moteur = réalité du monde ; le client envoie l’état résultant d’un objet, jamais les étapes | acceptée |
+| 2026-12-18-petites-quetes-en-gabarits.md | Petites quêtes en mini-scénarios décrits par des gabarits (modifie liberte-d-action à l'acceptation) | proposée |
