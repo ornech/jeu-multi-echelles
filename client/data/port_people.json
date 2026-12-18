@@ -3,6 +3,7 @@
   "route_variation_m": 0.35,
   "route_waypoint_spacing_m": 2.5,
   "description": "Local visual path variation and relative destination attraction: distraction, work, constraint. Population and walking speed are defined elsewhere.",
+  "quest_requester_services": ["bar", "cantine"],
   "destination_attraction": {
     "weights": {
       "distraction": 3,

@@ -483,7 +483,8 @@ func _interest_rooms() -> Array[String]:
 		var is_interest: bool = id == public_hall \
 			or str(module.get("role", "")) in ["service", "authority"] \
 			or not module.get("places", []).is_empty()
-		is_interest = is_interest and str(module.get("module", "")) not in ["sas", "manchon", "ascenseur"]
+		is_interest = is_interest and str(module.get("module", "")) not in ["sas", "manchon", "ascenseur"] \
+			and str(module.get("function", "")) not in ["sas", "manchon", "ascenseur"]
 		if is_interest:
 			modules[id] = true
 	var result: Array[String] = []
@@ -492,6 +493,55 @@ func _interest_rooms() -> Array[String]:
 		if parts.size() == 3 and parts[0] == "port" and parts[2] == "room" and modules.has(int(parts[1])):
 			result.append(str(piece.piece))
 	return result
+
+
+## Rooms where a quest requester may wait: public rooms reachable from the reception hall,
+## never an airlock, a sleeve or a lift; the preferred services (bar, canteen) come first.
+func requester_rooms() -> Array[String]:
+	var reception := "port_%d_room" % preload("res://deck/port_plan.gd").public_hall(_layout)
+	var preferred: Array = _route_style.get("quest_requester_services", [])
+	var first: Array[String] = []
+	var others: Array[String] = []
+	for room: String in _interest_rooms():
+		if room == reception or _next_edge_toward(reception, room).is_empty():
+			continue
+		if _module_service(room) in preferred:
+			first.append(room)
+		else:
+			others.append(room)
+	first.sort()
+	others.sort()
+	return first + others
+
+
+## How many of `rooms` offer a preferred requester service.
+func preferred_count(rooms: Array[String]) -> int:
+	var preferred: Array = _route_style.get("quest_requester_services", [])
+	return rooms.filter(func(room: String) -> bool: return _module_service(room) in preferred).size()
+
+
+## The free public floor point of `room` nearest its centre that `accept` takes.
+func free_floor_in(room: String, accept: Callable) -> Vector2:
+	var piece: Dictionary = _plan.piece_named(room)
+	if piece.is_empty():
+		return Vector2.INF
+	var centre: Vector2 = (piece.rect as Rect2).get_center()
+	for ring in 41:
+		for direction in 16:
+			var candidate := centre + Vector2.from_angle(TAU * direction / 16.0) * (ring * 0.1)
+			if str(_plan.piece_at(candidate).get("piece", "")) != room or not _public_floor(candidate):
+				continue
+			if accept.call(candidate):
+				return candidate
+	return Vector2.INF
+
+
+func _module_service(room: String) -> String:
+	var module_id := int(room.split("_")[1])
+	for module: Dictionary in _layout.get("modules", []):
+		if int(module.get("id", -1)) == module_id:
+			return str(module.get("function", module.get("module", "")))
+	return ""
 
 
 ## A lift landing can coincide with furniture; use the nearest free floor in the same room.

@@ -5091,12 +5091,36 @@ func test_datapad_view() -> bool:
 
 ## The accepted contract of a delivery of three containers, one delivered: shown with the number
 ## planned, listed as active, then in the history once closed; Credits shows the payment, no total.
+## A public gallery leading to a bar, a canteen, an airlock and the berth, one after the other.
+func _quest_port_layout() -> Dictionary:
+	var functions := ["hall public", "bar", "cantine", "sas"]
+	var modules: Array = []
+	for id in functions.size():
+		var joints: Array = []
+		if id > 0:
+			joints.append({"peer": id - 1, "side": 3, "at": [id * 12000, 2000]})
+		if id < functions.size() - 1:
+			joints.append({"peer": id + 1, "side": 1, "at": [(id + 1) * 12000, 2000]})
+		modules.append({"id": id, "module": "galerie", "function": functions[id],
+			"role": "service" if id > 0 else "", "rect": [id * 12000, 0, 12000, 4000],
+			"joints": joints})
+	var end := functions.size() * 12000
+	modules.back().joints.append({"peer": functions.size(), "side": 1, "at": [end, 2000]})
+	modules.append({"id": functions.size(), "module": "manchon", "function": "manchon",
+		"terminal": true, "rect": [end, 0, 8000, 4000],
+		"joints": [{"peer": functions.size() - 1, "side": 3, "at": [end, 2000]}]})
+	return {"name": "quest-test", "public_hall": 0, "information_terminals": [], "modules": modules}
+
+
+
 func test_quests() -> bool:
 	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
 		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",
 		"delay_ms": 2 * 86_400_000, "here": true}
 	var view := _new_aboard()
-	var message := _aboard_message()
+	view.take_port_layout({"dock": 1, "layout": _quest_port_layout()})
+	view.dock_name = "quest-test"
+	var message := _polo_message()
 	message["quests"] = [offer]
 	var asked: Array = []
 	view.quest_requested.connect(func(kind: String, handle: int) -> void: asked.append([kind, handle]))
@@ -5204,8 +5228,9 @@ func test_quest_requester() -> bool:
 	other.handle = 2
 	other.requester = "Cid"
 	var view := _new_aboard()
-	view.dock_name = "Relais des Quais"
-	var message := _aboard_message()
+	view.take_port_layout({"dock": 1, "layout": _quest_port_layout()})
+	view.dock_name = "quest-test"
+	var message := _polo_message()
 	view.receive(message)
 	expect(view.quest_requesters.is_empty(), "a requester waits without any offer")
 	message["quests"] = [offer, other]
@@ -5218,11 +5243,15 @@ func test_quest_requester() -> bool:
 		return true
 	expect(first.pose == "waiting" and second.pose == "waiting", "the requesters are not shown waiting")
 	expect(first.position != second.position, "the two requesters stand on the same spot")
-	var counters: Array = view._station_plan.props.filter(
-			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "delivery_clerk")
-	var hall_rect: Rect2 = view.plan.piece_named(str(counters[0].piece)).rect
-	expect(hall_rect.has_point(first.position / AboardView.PX),
-			"the requester does not stand in the reception hall")
+	var rooms: Array[String] = view._port_passers.requester_rooms()
+	var first_room := str(view.plan.piece_at(first.position / AboardView.PX).get("piece", ""))
+	var second_room := str(view.plan.piece_at(second.position / AboardView.PX).get("piece", ""))
+	expect(first_room != second_room, "the two requesters wait in the same room: %s" % first_room)
+	expect(first_room in rooms and second_room in rooms,
+			"a requester waits outside the public rooms: %s, %s in %s" % [first_room, second_room, rooms])
+	var preferred := rooms.slice(0, view._port_passers.preferred_count(rooms))
+	expect(preferred.size() < 2 or (first_room in preferred and second_room in preferred),
+			"a requester waits elsewhere than a bar or the canteen: %s, %s" % [first_room, second_room])
 	var at := first.position
 	for i in 120:
 		view._process(1.0 / 30.0)
@@ -5240,16 +5269,22 @@ func test_quest_requester() -> bool:
 			"the requester does not turn to the nearby player: %s" % first.rotation)
 	var said: Node2D = view.quest_bubbles.get(AboardView._quest_id(offer))
 	var choice := view.texts.text("client.aboard.quest_choice")
+	expect(said != null and not said.visible, "the requester's bubble stays more than a short while")
+	view.position_m = first.position / AboardView.PX + Vector2(2.0, 0)
+	view._process(1.0 / 30.0)
+	expect(said != null and not said.visible, "the bubble comes back when the player steps back")
+	view.position_m = first.position / AboardView.PX + Vector2(0.8, 0)
+	view._process(1.0 / 30.0)
 	expect(said != null and said.visible and said.text.ends_with(choice),
 			"the requester in contact does not make its offer with the choices")
 	expect(not "\n".join(view._quest_lines()).contains(choice), "the offer is still in the help lines")
+	view.position_m = first.position / AboardView.PX + Vector2(30, 30)
+	view._process(1.0 / 30.0)
+	expect(said != null and not said.visible, "the requester speaks to a player across the hall")
 	view.position_m = first.position / AboardView.PX + Vector2(2.0, 0)
 	view._process(1.0 / 30.0)
 	expect(said != null and said.visible and said.text == view.texts.text("client.aboard.quest_hail"),
 			"the requester does not hail the player coming near")
-	view.position_m = first.position / AboardView.PX + Vector2(30, 30)
-	view._process(1.0 / 30.0)
-	expect(said != null and not said.visible, "the requester speaks to a player across the hall")
 	var accepted := offer.duplicate()
 	accepted.stage = "accepted"
 	message["quests"] = [accepted, other]

@@ -816,7 +816,7 @@ pub(crate) fn perceived_quests(
             let template = quests.template(request.template)?;
             let (stage, due, here) = match (request.stage, request.accepted) {
                 (kernel::QuestStage::Offered, _)
-                    if port.in_public_hall(character, request.station) =>
+                    if port.in_station_port(character, request.station) =>
                 {
                     ("offered", None, true)
                 }

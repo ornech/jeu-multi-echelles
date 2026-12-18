@@ -2378,6 +2378,15 @@ impl Kernel {
     }
 
     /// Whether the character stands in the public hall of `station`
+    /// Whether the character walks inside the port of a station, in any of its rooms: a
+    /// requester waits in a public room of the port (QC-R6).
+    pub fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
+        self.docked_station_of(character) == Some(station)
+            && self
+                .port_presence(character)
+                .is_some_and(|presence| presence.present && presence.station == station)
+    }
+
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R9, QC-R11).
     pub fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
         self.docked_station_of(character) == Some(station)
@@ -2411,7 +2420,7 @@ impl Kernel {
             .ok_or(IntentRejection::Quest("quest.unknown_request"))?;
         let (requester, station) = (item.requester, item.station);
         let (parcel_type, delay) = (template.parcel_type, template.delay_ticks);
-        if !self.in_public_hall(intent.character, station) {
+        if !self.in_station_port(intent.character, station) {
             return Err(IntentRejection::Quest("quest.not_in_hall"));
         }
         if self.crew_dead_at(requester).is_some() {

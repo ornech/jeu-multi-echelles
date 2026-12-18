@@ -365,6 +365,13 @@ impl WorldPort for Probe {
         Some(self.kernel.lock().unwrap().quests().clone())
     }
 
+    fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
+        self.kernel
+            .lock()
+            .unwrap()
+            .in_station_port(character, station)
+    }
+
     fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
         self.kernel
             .lock()

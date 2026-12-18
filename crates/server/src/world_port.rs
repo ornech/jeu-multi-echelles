@@ -206,6 +206,9 @@ pub trait WorldPort: Send {
     fn quests(&self) -> Option<kernel::Quests> {
         None
     }
+    fn in_station_port(&self, _character: EntityId, _station: EntityId) -> bool {
+        false
+    }
     fn in_public_hall(&self, _character: EntityId, _station: EntityId) -> bool {
         false
     }
@@ -633,6 +636,9 @@ impl WorldPort for Kernel {
     }
     fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
         Kernel::in_public_hall(self, character, station)
+    }
+    fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
+        Kernel::in_station_port(self, character, station)
     }
 
     fn place_layout(&self, place: EntityId) -> Option<String> {

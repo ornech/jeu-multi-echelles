@@ -146,6 +146,10 @@ var station_clerk: Avatar
 ## QC-R7: the requesters of the open offers, waiting in the public hall with their parcel, by
 ## request id (`_quest_id`): one person per offer.
 var quest_requesters := {}
+## The room each requester waits in, by offer.
+var _requester_rooms := {}
+## How far each requester has spoken to the player in reach: "near" (hail) or "contact" (offer).
+var _requester_heard := {}
 ## Distance in metres under which a requester turns to the player (display only).
 const REQUESTER_NOTICE_M := 3.0
 ## Distance in metres under which a requester can be answered: in contact, like a counter.
@@ -689,21 +693,15 @@ func current_quest() -> Dictionary:
 	return {}
 
 
-## QC-R7: each offer open here has its own requester, standing still in the public hall with a
-## parcel in hand, watching the room; it turns to the player who comes near.
+## QC-R7: each offer open here has its own requester, standing still with a parcel in hand,
+## watching the room; it turns to the player who comes near. Each waits in its own public room,
+## a bar or the canteen first, drawn from its offer, never an airlock nor a closed room.
 func _sync_quest_requesters() -> void:
 	var open := {}
 	for quest: Dictionary in quests:
 		if quest.get("stage") == "offered" and bool(quest.get("here", false)):
 			open[_quest_id(quest)] = true
-	# The delivery counter stands in the public reception hall (QC-R6).
-	var hall := ""
-	if _station_plan != null:
-		for prop: Dictionary in _station_plan.props:
-			if prop.get("interaction_id", "") == "delivery_clerk":
-				hall = str(prop.get("piece", ""))
-	var piece := {} if hall.is_empty() else _station_plan.piece_named(hall)
-	if not docked or piece.is_empty():
+	if not docked or _port_passers == null:
 		open.clear()
 	for id: String in quest_requesters.keys():
 		var gone: Avatar = quest_requesters[id]
@@ -711,6 +709,8 @@ func _sync_quest_requesters() -> void:
 			if is_instance_valid(gone):
 				gone.queue_free()
 			quest_requesters.erase(id)
+			_requester_rooms.erase(id)
+			_requester_heard.erase(id)
 			if quest_bubbles.has(id):
 				quest_bubbles[id].queue_free()
 				quest_bubbles.erase(id)
@@ -719,17 +719,28 @@ func _sync_quest_requesters() -> void:
 	var taken := [] if station_clerk == null else [station_clerk.position / PX]
 	for requester: Avatar in quest_requesters.values():
 		taken.append(requester.position / PX)
-	var centre: Vector2 = (piece.rect as Rect2).get_center()
-	# The station's own geometry: the ship's plan may overlap it before the port layout arrives.
-	var station_places := Places.new(_station_plan, {})
-	for id: String in open:
+	var rooms := _port_passers.requester_rooms()
+	var preferred := _port_passers.preferred_count(rooms)
+	var ids := open.keys()
+	ids.sort()
+	for id: String in ids:
 		if quest_requesters.has(id):
 			continue
+		var free_preferred: Array[String] = []
+		var free_others: Array[String] = []
+		for index in rooms.size():
+			if not _requester_rooms.values().has(rooms[index]):
+				(free_preferred if index < preferred else free_others).append(rooms[index])
+		var choices := free_preferred if not free_preferred.is_empty() else free_others
 		var spot := Vector2.INF
-		for distance: float in [0.0, 0.8, 1.6, 2.4, 3.2]:
-			for point: Vector2 in station_places.floor_near(hall, centre, distance):
-				if spot == Vector2.INF and _room_for_place(point, taken):
-					spot = point
+		var room := ""
+		var draw := ("quest-requester:%s" % id).sha256_text().left(8).hex_to_int()
+		for offset in choices.size():
+			room = choices[(draw + offset) % choices.size()]
+			spot = _port_passers.free_floor_in(room,
+					func(point: Vector2) -> bool: return _room_for_place(point, taken))
+			if spot != Vector2.INF:
+				break
 		if spot == Vector2.INF:
 			continue
 		var requester := _add_avatar(Color("6e5a48"))
@@ -738,6 +749,7 @@ func _sync_quest_requesters() -> void:
 		requester.pose = "waiting"
 		requester.position = spot * PX
 		quest_requesters[id] = requester
+		_requester_rooms[id] = room
 		taken.append(spot)
 
 
@@ -751,21 +763,26 @@ func _watch_as_requesters(delta: float) -> void:
 		else:
 			requester.facing = Vector2.DOWN.rotated(sin(_requester_watch * 0.45) * 1.1)
 		requester.advance(delta, Vector2.ZERO)
-	_speak_as_requesters()
+	_speak_as_requesters(delta)
 
 
 ## A requester hails the player coming near; in contact, it makes its offer, with the choices.
-func _speak_as_requesters() -> void:
+## Each bubble stays a short while, comes back at contact, and goes when the player walks away.
+func _speak_as_requesters(delta: float) -> void:
 	var answered := current_quest()
 	for quest: Dictionary in quests:
 		var id := _quest_id(quest)
 		var requester: Avatar = quest_requesters.get(id)
 		if requester == null or quest.get("stage") != "offered":
 			continue
-		var near := requester.visible and not _refused_quests.has(id) \
-				and position_m.distance_to(requester.position / PX) < REQUESTER_NOTICE_M
+		var distance := position_m.distance_to(requester.position / PX)
+		var phase := ""
+		if requester.visible and not _refused_quests.has(id) and distance < REQUESTER_NOTICE_M:
+			phase = "contact" if distance < REQUESTER_REACH_M else "near"
 		var bubble: Bubble = quest_bubbles.get(id)
-		if not near:
+		var heard := str(_requester_heard.get(id, ""))
+		if phase.is_empty():
+			_requester_heard.erase(id)
 			if bubble != null:
 				bubble.visible = false
 			continue
@@ -783,7 +800,13 @@ func _speak_as_requesters() -> void:
 		if bubble.text != said:
 			bubble.text = said
 		bubble.position = requester.position - Vector2(0, float(_settings.bubble.lift))
-		bubble.visible = true
+		if phase != heard:
+			_requester_heard[id] = phase
+			if phase == "contact" or heard.is_empty():
+				bubble.left = float(_settings.bubble.requester_seconds)
+		else:
+			bubble.left -= delta
+		bubble.visible = bubble.left > 0.0
 
 
 func _quest_lines() -> PackedStringArray:
