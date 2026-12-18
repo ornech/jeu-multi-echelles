@@ -596,6 +596,10 @@ pub enum ServerMessage {
         /// (specs/noyau/paroles-de-l-equipage.md, section 3.4).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         speech: Vec<Utterance>,
+        /// The personal parcel requests the character perceives in the hall and the quests it
+        /// accepted (specs/noyau/quete-du-colis-personnel.md, QC-R6, QC-R7, section 4).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        quests: Vec<AboardQuest>,
     },
     /// The bodies of the world and the pace of its time, sent once after the authentication
     /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
@@ -910,6 +914,29 @@ pub struct CrewWhereabouts {
     pub activity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+}
+
+/// A personal parcel request, offered in the hall or accepted by the character.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AboardQuest {
+    /// Rank in the list, beginning at one; never an entity identifier.
+    pub handle: u64,
+    /// `offered` or `accepted`.
+    pub stage: String,
+    /// Text key of the stage, parameterized by the names, the station and the delay.
+    pub text: String,
+    pub requester: String,
+    pub recipient: String,
+    pub recipient_station: String,
+    /// Delivery delay once accepted, in ticks.
+    pub delay_ticks: u64,
+    /// Delivery deadline of an accepted quest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<u64>,
+    /// Whether the person to see (requester, or recipient once accepted) stands in the hall
+    /// the character is in.
+    pub here: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

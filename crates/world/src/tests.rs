@@ -712,7 +712,12 @@ fn the_quest_template_becomes_a_definition_fact() {
                 *template,
                 parcel_type.0,
                 rewards.iter().map(|r| r.0).collect::<Vec<_>>(),
-                (*period_ticks, *publication_ppm, *validity_ticks, *delay_ticks),
+                (
+                    *period_ticks,
+                    *publication_ppm,
+                    *validity_ticks,
+                    *delay_ticks,
+                ),
                 texts.clone(),
             )),
             _ => None,
@@ -818,4 +823,15 @@ fn r4_an_offer_outside_a_counter_is_refused() {
         1,
         "comptoir_offre",
     );
+}
+
+#[test]
+fn the_inhabitant_names_become_a_definition_fact_beside_quest_templates() {
+    let src = sources().with_inhabitant_names(vec!["Ada".into()], vec!["Okafor".into()]);
+    let facts = build_facts(&src).unwrap();
+    assert!(facts.iter().any(|f| matches!(
+        f,
+        FactPayload::InhabitantNamesDefined { given_names, family_names }
+            if given_names == &["Ada"] && family_names == &["Okafor"]
+    )));
 }

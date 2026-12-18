@@ -910,6 +910,20 @@ impl Kernel {
                     .check_type_definition(item_type)
                     .map_err(DefinitionError::PersonalItem)?;
             }
+            FactPayload::InhabitantNamesDefined {
+                ref given_names,
+                ref family_names,
+            } => {
+                if given_names.is_empty()
+                    || family_names.is_empty()
+                    || given_names
+                        .iter()
+                        .chain(family_names)
+                        .any(|n| n.trim().is_empty())
+                {
+                    return Err(DefinitionError::Quest(crate::quest::QuestError::NoName));
+                }
+            }
             FactPayload::QuestTemplateDefined { .. } => {
                 let state = self.log.state();
                 state
@@ -2258,7 +2272,7 @@ impl Kernel {
 
     /// Whether the character stands in the public hall of `station`
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R9, QC-R11).
-    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
+    pub fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
         self.docked_station_of(character) == Some(station)
             && self.port_presence(character).is_some_and(|presence| {
                 presence.present
@@ -7726,6 +7740,7 @@ impl Kernel {
             | FactPayload::FactTypeDefined(_)
             | FactPayload::PersonalItemTypeDefined { .. }
             | FactPayload::QuestTemplateDefined { .. }
+            | FactPayload::InhabitantNamesDefined { .. }
             | FactPayload::PersonalItemInstanceDeclared { .. }
             | FactPayload::PersonalItemTransferred { .. }
             | FactPayload::PersonalItemEquipmentChanged { .. }

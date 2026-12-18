@@ -147,6 +147,10 @@ impl QuestWorld {
             (step.to_string(), format!("quest.{template}.{step}"))
         })
         .collect();
+        facts.push(FactPayload::InhabitantNamesDefined {
+            given_names: vec!["Ada".to_string(), "Noor".to_string()],
+            family_names: vec!["Okafor".to_string()],
+        });
         facts.push(FactPayload::QuestTemplateDefined {
             template: TEMPLATE,
             parcel_type: ItemTypeId(PARCEL_TYPE),
@@ -572,6 +576,13 @@ fn requester_materialized(world: &mut QuestWorld, station: String) {
     let (_, request) = world.request();
     assert_eq!(request.station, world.station(&station));
     assert_eq!(world.materialized(request.requester), Some(request.station));
+    assert!(
+        world
+            .kernel()
+            .quests()
+            .inhabitant_name(request.requester)
+            .is_some()
+    );
 }
 
 #[then(expr = "un destinataire nommé est matérialisé à {string}")]
@@ -581,6 +592,13 @@ fn recipient_materialized(world: &mut QuestWorld, station: String) {
     assert_eq!(
         world.materialized(request.recipient),
         Some(request.recipient_station)
+    );
+    assert!(
+        world
+            .kernel()
+            .quests()
+            .inhabitant_name(request.recipient)
+            .is_some()
     );
 }
 

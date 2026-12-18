@@ -162,7 +162,16 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             json!({"item_type": r.id("code")?, "equipable": r.row["equipable"]}),
         )?);
     }
-    out.extend(quest_templates(c)?);
+    let templates = quest_templates(c)?;
+    if !templates.is_empty()
+        && let Some((given_names, family_names)) = &src.inhabitant_names
+    {
+        out.push(FactPayload::InhabitantNamesDefined {
+            given_names: given_names.clone(),
+            family_names: family_names.clone(),
+        });
+    }
+    out.extend(templates);
     for r in each(c, "categorie_d_entree") {
         let category = r.text("id")?;
         let mut claimable = Vec::new();

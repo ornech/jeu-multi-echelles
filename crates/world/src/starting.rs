@@ -48,6 +48,8 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let root = starting_world::game_root(&files).map_err(StartingError::Genesis)?;
     let accounts = starting_world::game_accounts(&files).map_err(StartingError::Genesis)?;
     let mut rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
+    let (given_names, family_names) =
+        starting_world::inhabitant_names(&files).map_err(StartingError::Genesis)?;
     add_personal_loadouts(&mut rows);
     let contracts = read_json(&data.join("data/monde-depart/contrat_de_livraison.json"))
         .map_err(StartingError::World)?;
@@ -73,7 +75,8 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let mut sources = read_sources(&Layout::under(data))
         .map_err(StartingError::World)?
         .with_world_rows(rows)
-        .with_crew_max_hp(crew_max_hp);
+        .with_crew_max_hp(crew_max_hp)
+        .with_inhabitant_names(given_names, family_names);
     crate::validate(&sources).map_err(StartingError::World)?;
     let layouts =
         crate::place_layouts::PlaceLayouts::load(data, &sources).map_err(StartingError::Layout)?;

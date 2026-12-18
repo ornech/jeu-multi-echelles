@@ -1162,6 +1162,12 @@ pub enum FactPayload {
         delay_ticks: u64,
         texts: BTreeMap<String, String>,
     },
+    /// `definition.inhabitant_names` v1: the given and family names an inhabitant the world
+    /// materializes is named from (`specs/noyau/quete-du-colis-personnel.md`, QC-R4).
+    InhabitantNamesDefined {
+        given_names: Vec<String>,
+        family_names: Vec<String>,
+    },
     /// `personal_item.instance.declared` v1: an individual starting-world instance.
     PersonalItemInstanceDeclared {
         item: ItemId,
@@ -1782,6 +1788,11 @@ enum FactPayloadByType {
         delay_ticks: u64,
         texts: BTreeMap<String, String>,
     },
+    #[serde(rename = "definition.inhabitant_names")]
+    InhabitantNamesDefined {
+        given_names: Vec<String>,
+        family_names: Vec<String>,
+    },
     #[serde(rename = "personal_item.instance.declared")]
     PersonalItemInstanceDeclared {
         item: ItemId,
@@ -2005,6 +2016,7 @@ impl FactPayload {
             FactPayload::Declared(declared) => &declared.fact.name,
             FactPayload::PersonalItemTypeDefined { .. } => "personal_item.type.defined",
             FactPayload::QuestTemplateDefined { .. } => "definition.quest_template",
+            FactPayload::InhabitantNamesDefined { .. } => "definition.inhabitant_names",
             FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
             FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
             FactPayload::PersonalItemEquipmentChanged { .. } => "personal_item.equipment.changed",
@@ -2187,6 +2199,7 @@ impl FactPayload {
                 | FactPayload::CrewSpeechDefined { .. }
                 | FactPayload::PersonalItemTypeDefined { .. }
                 | FactPayload::QuestTemplateDefined { .. }
+                | FactPayload::InhabitantNamesDefined { .. }
         )
     }
 
