@@ -274,8 +274,14 @@ func personal_items_in(room: String) -> Dictionary:
 	return request("personal_items")
 
 
-func transfer_personal_item_in(room: String, item_id: int, target: String) -> Dictionary:
+## The kernel refuses to store an equipped item: one dropped into the locker is unequipped first.
+func transfer_personal_item_in(room: String, item_id: int, target: String,
+		equipped := false) -> Dictionary:
 	_confirm_room(room)
+	if equipped and target == "locker":
+		var released := unequip_personal_item()
+		if released.get("outcome") != "accepted":
+			return released
 	return transfer_personal_item(item_id, target)
 
 

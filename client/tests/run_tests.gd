@@ -5152,6 +5152,13 @@ func test_personal_storage_confirms_room() -> bool:
 	for i in range(0, lines.size(), 2):
 		expect(lines[i].contains("move --room " + room),
 				"call %d is not preceded by the move to the private room: %s" % [i + 1, lines])
+	# Regression: the equipped pistol dropped into the locker was refused as equipped.
+	DirAccess.remove_absolute(calls)
+	feed.transfer_personal_item_in(room, 7, "locker", true)
+	lines = FileAccess.get_file_as_string(calls).strip_edges().split("\n")
+	expect(lines.size() == 3 and lines[1].contains("personal-item-equip") and not lines[1].contains("--item")
+			and lines[2].contains("personal-item-transfer --item 7 --target locker"),
+			"an equipped item is unequipped before it is stored: %s" % [lines])
 	return true
 
 

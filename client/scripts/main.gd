@@ -506,8 +506,10 @@ func _on_personal_storage_transfer(item_id: String, target: String) -> void:
 		return
 	personal_storage_panel.set_transfer_pending(true)
 	var room := aboard.captain_private_room()
+	var equipped := _personal_carried_items.any(func(entry: Dictionary) -> bool:
+		return entry.get("id") == item_id and bool(entry.get("equipped", false)))
 	_personal_storage_run("transfer", func() -> Dictionary:
-		return feed.transfer_personal_item_in(room, int(item_id), target))
+		return feed.transfer_personal_item_in(room, int(item_id), target, equipped))
 
 
 func _on_personal_storage_equip(item_id: String) -> void:
