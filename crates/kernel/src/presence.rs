@@ -317,6 +317,7 @@ mod tests {
             kind: kind.into(),
             rect,
             category: None,
+            private_to_captain: false,
         }
     }
 

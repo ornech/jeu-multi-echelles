@@ -27,6 +27,7 @@ fn room(id: &str, kind: &str, rect: [u64; 4]) -> DeckPiece {
         kind: kind.into(),
         rect,
         category: None,
+        private_to_captain: false,
     }
 }
 

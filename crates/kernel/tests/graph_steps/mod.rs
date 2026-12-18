@@ -49,6 +49,7 @@ fn rooms(world: &mut KernelWorld, step: &Step) {
             kind: row[1].clone(),
             rect: [0, 0, 1, 1],
             category: None,
+            private_to_captain: false,
         })
         .collect();
 }
