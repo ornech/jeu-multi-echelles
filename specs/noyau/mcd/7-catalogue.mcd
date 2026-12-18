@@ -36,7 +36,7 @@ CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, éq
 CLASSER, 0N CLASSE_DE_VAISSEAU, 0N CATÉGORIE_DE_SYSTÈME
 OFFRIR, 0N CLASSE_DE_VAISSEAU, 0N SORTE: emplacements
 
-PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
+PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur, cabine privée
 COMPOSER_PONT, 11 PIÈCE_DE_PONT, 0N CLASSE_DE_VAISSEAU
 LOGER_SYSTÈME, 01 PIÈCE_DE_PONT, 0N CATÉGORIE_DE_SYSTÈME
 PERCER, 0N [première pièce] PIÈCE_DE_PONT, 0N [seconde pièce] PIÈCE_DE_PONT: x, y, largeur, hauteur

@@ -55,6 +55,7 @@ MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
 MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
 NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, réponse, statut, source
+OBJET_PERSONNEL: id objet personnel, quantité, emplacement
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
@@ -62,7 +63,7 @@ PAROLE: id parole, occasion, variantes, statut, source, provisoire, remplacé pa
 PAUSE: id pause, activité, genre, durée, statut, source, provisoire, remplacé par
 PERSONNAGE: id personnage, nom, statut, état, métier
 PIÈCE: id pièce, type, contenu
-PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
+PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur, cabine privée
 PORTE_EXTÉRIEURE: id porte extérieure, x, y, largeur, hauteur
 PROCESSUS_INDUSTRIEL: id processus industriel, activité, bien, capacité nominale, durée de période, première échéance, statut, source
 PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
@@ -79,6 +80,7 @@ SYSTÈME: id système
 SYSTÈME_EMBARQUÉ: id système embarqué, désignation, état initial, écran, désignation d écran
 TYPE_AFFIRMABLE: id type de fait, désignation
 TYPE_D_INTERFACE: id type d interface, désignation
+TYPE_OBJET_PERSONNEL: id type objet personnel, désignation, code, équipable, statut, source
 UNITÉ: id unité, désignation, décimales, statut, source
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
@@ -198,5 +200,7 @@ VISER_ORGANISATION, 01 RÈGLE_D_ENGAGEMENT, 0N [cible] ORGANISATION
 ÉQUIPER_VAISSEAU, 11 MODULE_INSTALLÉ, 0N VAISSEAU
 ÊTRE_AFFIRMABLE, 0N TYPE_AFFIRMABLE, 0N CATÉGORIE_D_ENTRÉE
 ÊTRE_DE_CLASSE, 11 VAISSEAU, 0N CLASSE_DE_VAISSEAU
+ÊTRE_DE_TYPE, 11 OBJET_PERSONNEL, 0N TYPE_OBJET_PERSONNEL
 ÊTRE_D_UN_TYPE_D_INTERFACE, 11 INTERFACE, 0N TYPE_D_INTERFACE
 ÊTRE_ENVERS, 0N [de] ORGANISATION, 0N [envers] ORGANISATION: niveau, statut, source
+ÊTRE_POSSÉDÉ_PAR_PERSONNAGE, 01 OBJET_PERSONNEL, 0N PERSONNAGE

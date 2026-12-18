@@ -48,7 +48,7 @@ CATALOGUE_TABLES = {
     "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
-    "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE",
+    "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "TYPE_OBJET_PERSONNEL",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -59,6 +59,8 @@ INTEGER_ATTRIBUTES = {
     *(("CONTENEUR", attr) for attr in ("capacité", "durée de préparation")),
     *(("MANUTENTION", attr) for attr in ("durée de mouvement de rampe", "durée de tâche", "durée de trajet équipier", "probabilité de dommage", "fraction de dommage")),
     ("CAUTION_DE_TYPE", "taux de caution"),
+    ("TYPE_OBJET_PERSONNEL", "code"),
+    ("OBJET_PERSONNEL", "quantité"),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
     ("LIEU", "angle"),
@@ -171,7 +173,11 @@ INTEGER_ATTRIBUTES = {
 TEXT_ID_TABLES = {"CATÉGORIE_DE_POPULATION"}
 
 # Attributes holding a yes/no value (specs/noyau/attente-et-docks.md).
-BOOLEAN_ATTRIBUTES = {("CLASSE_DE_VAISSEAU", "amarrable")}
+BOOLEAN_ATTRIBUTES = {
+    ("CLASSE_DE_VAISSEAU", "amarrable"),
+    ("PIÈCE_DE_PONT", "cabine privée"),
+    ("TYPE_OBJET_PERSONNEL", "équipable"),
+}
 # Associations écrites dans les données sous le nom de l'organisation visée, sans clé étrangère : le noyau refuse un nom
 # non déclaré (specs/noyau/cohortes.md, sections 3.1 et 3.4). (table, association) -> colonne.
 NAME_REFERENCES = {
@@ -299,6 +305,11 @@ CONSTRAINTS = {
     "module": required("designation", "etat_initial"),
     "moteur_de_propulsion": required("designation"),
     "offrir": [*required("emplacements"), bound("greater_than", "emplacements", 0)],
+    "objet_personnel": [
+        *required("quantite", "emplacement", "etre_possede_par_personnage"),
+        bound("greater_than", "quantite", 0),
+        one_of("emplacement", "porte", "placard"),
+    ],
     "prereglage": required("designation", "configurer"),
     "modele_de_foreuse": required("designation"),
     "modele_de_mine": required("designation"),

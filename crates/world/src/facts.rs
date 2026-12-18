@@ -5,7 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, TypeRef};
+use kernel::{
+    BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, ItemId, ItemLocation, ItemTypeId, TypeRef,
+};
 use serde_json::{Value, json};
 
 use crate::cargo;
@@ -152,6 +154,12 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             "interface.type.defined",
             json!({"interface_type": r.text("id")?, "designation": r.text("designation")?,
                    "reason": reason}),
+        )?);
+    }
+    for r in each(c, "type_objet_personnel") {
+        out.push(typed(
+            "personal_item.type.defined",
+            json!({"item_type": r.id("code")?, "equipable": r.row["equipable"]}),
         )?);
     }
     for r in each(c, "categorie_d_entree") {
@@ -436,6 +444,9 @@ fn plan_of(
         });
         if let Some(category) = p.row["loger_systeme"].as_str() {
             entry["category"] = json!(category);
+        }
+        if p.row["cabine_privee"].as_bool() == Some(true) {
+            entry["private_to_captain"] = json!(true);
         }
         rects.insert(
             key.clone(),
@@ -723,6 +734,27 @@ fn creations(src: &Sources, reason: &str, zero: bool) -> Result<Vec<FactPayload>
                    "interface_type": interface_type,
                    "model_version": r.text("installer_version")?, "reason": reason}),
         )?);
+    }
+    if zero {
+        for r in by_id(w, "objet_personnel") {
+            let owner = r.id("etre_possede_par_personnage")?;
+            let location = match r.text("emplacement")?.as_str() {
+                "porte" => ItemLocation::Carried(kernel::EntityId(owner)),
+                "placard" => ItemLocation::Locker(kernel::EntityId(owner)),
+                _ => return Err(r.bad("emplacement")),
+            };
+            out.push(FactPayload::PersonalItemInstanceDeclared {
+                item: ItemId(r.id("id")?),
+                item_type: ItemTypeId(
+                    r.text("etre_de_type")?
+                        .parse()
+                        .map_err(|_| r.bad("etre_de_type"))?,
+                ),
+                owner: kernel::EntityId(owner),
+                location,
+                quantity: r.id("quantite")?,
+            });
+        }
     }
     Ok(out)
 }

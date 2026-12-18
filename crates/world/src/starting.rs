@@ -48,6 +48,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let root = starting_world::game_root(&files).map_err(StartingError::Genesis)?;
     let accounts = starting_world::game_accounts(&files).map_err(StartingError::Genesis)?;
     let mut rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
+    add_personal_loadouts(&mut rows);
     let contracts = read_json(&data.join("data/monde-depart/contrat_de_livraison.json"))
         .map_err(StartingError::World)?;
     let health_file = data.join("data/monde-depart/sante.json");
@@ -110,6 +111,39 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         layouts,
         accounts,
     })
+}
+
+/// Initial personal equipment is generated for each account-controlled character: one pistol
+/// and one civilian uniform, both carried. Item identifiers use their own sequence, independent
+/// of entity identifiers in the world.
+fn add_personal_loadouts(rows: &mut starting_world::Rows) {
+    let players: Vec<u64> = rows
+        .get("personnage")
+        .into_iter()
+        .flatten()
+        .filter(|row| row.get("controler").is_some())
+        .filter_map(|row| row.get("id").and_then(serde_json::Value::as_u64))
+        .collect();
+    let mut next_id = rows
+        .iter()
+        .flat_map(|(_, table)| table)
+        .filter_map(|row| row.get("id").and_then(serde_json::Value::as_u64))
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1);
+    let items = rows.entry("objet_personnel").or_default();
+    for owner in players {
+        for item_type in [1, 2] {
+            items.push(json!({
+                "id": next_id,
+                "etre_de_type": item_type.to_string(),
+                "etre_possede_par_personnage": owner,
+                "emplacement": "porte",
+                "quantite": 1,
+            }));
+            next_id = next_id.saturating_add(1);
+        }
+    }
 }
 
 /// A port officer is a world character, not a local decoration. Both are drawn from the
