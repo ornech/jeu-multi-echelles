@@ -82,6 +82,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 ## Portée du réalisme
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
 - La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
+- Exception consignée : pesanteur de 1 g, sans rotation, dans les établissements en orbite (`docs/decisions/2026-12-18-exception-pesanteur-des-stations.md`).
 - Les hypothèses technologiques consignées (propulsion par fusion, longévité, matériaux durables) ne sont pas des exceptions à la physique ; elles se limitent à ce que leurs décisions décrivent.
 - Exception encadrée (fiction documentée, provisoire) : R5 de `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, étendue à la technologie par `docs/decisions/2026-11-23-fiction-documentee-technologique.md`.
 

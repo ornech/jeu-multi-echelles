@@ -38,7 +38,7 @@ Un jeu de stratégie géopolitique avec une dimension tactique, massivement mult
 | Longévité | traitements de longévité coûteux et inégalement accessibles (hypothèse technologique) | `2026-11-20-valeur-de-k.md` |
 | Matériaux | durables : usure négligeable sauf réacteur à fusion (flux de neutrons) ; dégradations par dommages externes et erreurs humaines | `2026-11-20-materiaux-et-reparations.md` |
 
-**Portée du réalisme** : les comportements sont sourcés. La physique ne comporte aucune exception ; les seules hypothèses technologiques admises sont celles consignées (propulsion par fusion, longévité, matériaux durables).
+**Portée du réalisme** : les comportements sont sourcés. La physique ne comporte qu'une exception : une pesanteur de 1 g, sans rotation, dans les établissements en orbite (`docs/decisions/2026-12-18-exception-pesanteur-des-stations.md`) ; les seules hypothèses technologiques admises sont celles consignées (propulsion par fusion, longévité, matériaux durables).
 
 Point de départ historique des juridictions : traité de 1967 sur l'espace extra-atmosphérique [@onu1967traite].
 

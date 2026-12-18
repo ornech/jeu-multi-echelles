@@ -38,7 +38,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée, modifiée par 2026-11-20-provenance-etiquetage.md, 2026-11-22-methode-juste-a-temps.md |
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
 | 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée, modifiée par 2026-11-29-vue-de-dessus.md |
-| 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |
+| 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée ; gravité des stations remplacée par 2026-12-18-exception-pesanteur-des-stations.md |
 | 2026-11-20-generation-des-lieux.md | Génération des lieux à la demande | acceptée |
 | 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée, modifiée par 2026-11-26-client-godot.md, 2026-12-17-roles-client-et-moteur.md |
 | 2026-11-20-provenance-etiquetage.md | Provenance : étiquetage, arrondi, usage de la vérité | acceptée, modifiée par 2026-11-20-etiquetage-sans-marque-secrete.md |

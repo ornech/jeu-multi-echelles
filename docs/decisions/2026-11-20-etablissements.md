@@ -1,7 +1,7 @@
 # Décision : établissements au sol et stations orbitales
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée ; phrase sur la gravité des stations (section des stations orbitales) remplacée par `2026-12-18-exception-pesanteur-des-stations.md`
 - **Concerne** : architecture (section 10) ; exigences A3, A8, A10, A13 ; `2026-11-20-recrutement-autoselection.md` ; `2026-11-20-assistant-personnel.md` ; `2026-11-20-interface-visualisation.md`
 
 ## 1. Définition
