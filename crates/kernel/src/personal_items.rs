@@ -1,0 +1,417 @@
+//! Canonical types and state-zero instances for personal items.
+//!
+//! Ownership and physical location are separate fields. J1 only imports and
+//! projects the initial state; actions on these instances belong to later jalons.
+
+use alloc::collections::BTreeMap;
+use serde::{Deserialize, Serialize};
+
+use crate::fact::{EntityId, Fact, FactPayload};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ItemTypeId(pub u64);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ItemId(pub u64);
+
+/// A physical place held by a character. The tagged enum guarantees one
+/// physical location per instance while keeping its owner independent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "holder", rename_all = "snake_case")]
+pub enum ItemLocation {
+    Carried(EntityId),
+    Locker(EntityId),
+}
+
+impl ItemLocation {
+    pub fn holder(self) -> EntityId {
+        match self {
+            Self::Carried(holder) | Self::Locker(holder) => holder,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonalItemInstance {
+    pub id: ItemId,
+    pub item_type: ItemTypeId,
+    pub owner: EntityId,
+    pub location: ItemLocation,
+    /// Number of units represented by this identified instance. Stack
+    /// splitting, merging and conservation rules are specified separately.
+    pub quantity: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonalItemType {
+    pub equipable: bool,
+    pub uniform_affiliation: Option<EntityId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PersonalItemError {
+    TypeIdInvalid,
+    TypeIdReserved,
+    TypeAlreadyDefined,
+    UnknownType,
+    ItemIdInvalid,
+    ItemIdReserved,
+    ItemAlreadyExists,
+    QuantityZero,
+    OwnerUnknown,
+    HolderUnknown,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonalItems {
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "crate::market::as_pairs"
+    )]
+    types: BTreeMap<ItemTypeId, PersonalItemType>,
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "crate::market::as_pairs"
+    )]
+    instances: BTreeMap<ItemId, PersonalItemInstance>,
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "crate::market::as_pairs"
+    )]
+    equipped: BTreeMap<EntityId, Option<ItemId>>,
+}
+
+impl PersonalItems {
+    pub fn is_empty(&self) -> bool {
+        self.types.is_empty() && self.instances.is_empty()
+    }
+
+    #[cfg(test)]
+    fn define_type(&mut self, item_type: ItemTypeId) -> Result<(), PersonalItemError> {
+        if item_type.0 == 0 {
+            return Err(PersonalItemError::TypeIdInvalid);
+        }
+        if item_type.0 & LEGACY_UNIFORM_TYPE_NAMESPACE != 0 {
+            return Err(PersonalItemError::TypeIdReserved);
+        }
+        if self.types.contains_key(&item_type) {
+            return Err(PersonalItemError::TypeAlreadyDefined);
+        }
+        self.types.insert(item_type, PersonalItemType::default());
+        Ok(())
+    }
+
+    pub(crate) fn check_instance(
+        &self,
+        instance: &PersonalItemInstance,
+    ) -> Result<(), PersonalItemError> {
+        if instance.id.0 == 0 {
+            return Err(PersonalItemError::ItemIdInvalid);
+        }
+        if instance.id.0 & LEGACY_UNIFORM_ITEM_NAMESPACE != 0 {
+            return Err(PersonalItemError::ItemIdReserved);
+        }
+        if self.instances.contains_key(&instance.id) {
+            return Err(PersonalItemError::ItemAlreadyExists);
+        }
+        if !self.types.contains_key(&instance.item_type) {
+            return Err(PersonalItemError::UnknownType);
+        }
+        if instance.quantity == 0 {
+            return Err(PersonalItemError::QuantityZero);
+        }
+        Ok(())
+    }
+
+    pub fn type_exists(&self, item_type: ItemTypeId) -> bool {
+        self.types.contains_key(&item_type)
+    }
+
+    pub fn type_definition(&self, item_type: ItemTypeId) -> Option<PersonalItemType> {
+        self.types.get(&item_type).copied()
+    }
+
+    pub fn equipped(&self, wearer: EntityId) -> Option<Option<ItemId>> {
+        self.equipped.get(&wearer).copied()
+    }
+
+    pub fn instance(&self, item: ItemId) -> Option<&PersonalItemInstance> {
+        self.instances.get(&item)
+    }
+
+    pub fn instances(&self) -> impl Iterator<Item = &PersonalItemInstance> {
+        self.instances.values()
+    }
+
+    /// Whether a legacy corpse uniform has been migrated into its taker's inventory.
+    pub(crate) fn legacy_uniform_taken(&self, victim: EntityId) -> bool {
+        self.instances
+            .contains_key(&ItemId(LEGACY_UNIFORM_ITEM_NAMESPACE | victim.0))
+    }
+
+    pub(crate) fn follow(&mut self, fact: &Fact) {
+        match fact.payload() {
+            FactPayload::PersonalItemTypeDefined {
+                item_type,
+                equipable,
+            } => {
+                // Admitted definitions have already passed `check_type_definition`.
+                self.types.insert(
+                    *item_type,
+                    PersonalItemType {
+                        equipable: *equipable,
+                        uniform_affiliation: None,
+                    },
+                );
+            }
+            FactPayload::PersonalItemTransferred { item, to, .. } => {
+                if let Some(instance) = self.instances.get_mut(item) {
+                    instance.location = *to;
+                }
+            }
+            FactPayload::PersonalItemEquipmentChanged {
+                wearer, current, ..
+            } => {
+                self.equipped.insert(*wearer, *current);
+            }
+            FactPayload::Declared(declared) if declared.fact.name == "character.uniform.taken" => {
+                let id = |field: &str| {
+                    declared
+                        .fields
+                        .get(field)
+                        .and_then(|value| u64::try_from(*value).ok())
+                };
+                if let (Some(taker), Some(victim), Some(uniform)) =
+                    (id("taker"), id("victim"), id("uniform"))
+                {
+                    let item_id = ItemId(LEGACY_UNIFORM_ITEM_NAMESPACE | victim);
+                    let item_type = ItemTypeId(LEGACY_UNIFORM_TYPE_NAMESPACE | uniform);
+                    self.types.insert(
+                        item_type,
+                        PersonalItemType {
+                            equipable: true,
+                            uniform_affiliation: Some(EntityId(uniform)),
+                        },
+                    );
+                    self.instances
+                        .entry(item_id)
+                        .or_insert(PersonalItemInstance {
+                            id: item_id,
+                            item_type,
+                            owner: EntityId(taker),
+                            location: ItemLocation::Carried(EntityId(taker)),
+                            quantity: 1,
+                        });
+                }
+            }
+            FactPayload::Declared(declared) if declared.fact.name == "character.outfit.changed" => {
+                let wearer = declared
+                    .fields
+                    .get("wearer")
+                    .and_then(|value| u64::try_from(*value).ok())
+                    .map(EntityId);
+                let uniform = declared
+                    .fields
+                    .get("uniform")
+                    .and_then(|value| u64::try_from(*value).ok());
+                if let (Some(wearer), Some(uniform)) = (wearer, uniform) {
+                    if uniform == 0 {
+                        self.equipped.insert(wearer, None);
+                    } else {
+                        if let Some(item) = self
+                            .instances
+                            .values()
+                            .find(|instance| {
+                                instance.owner == wearer
+                                    && self.types.get(&instance.item_type).is_some_and(
+                                        |definition| {
+                                            definition.uniform_affiliation
+                                                == Some(EntityId(uniform))
+                                        },
+                                    )
+                                    && instance.location == ItemLocation::Carried(wearer)
+                            })
+                            .map(|instance| instance.id)
+                        {
+                            self.equipped.insert(wearer, Some(item));
+                        }
+                        // The initial uniform is represented by the absence of an override.
+                        // Existing outfit facts that select it therefore keep the initial state.
+                    }
+                }
+            }
+            FactPayload::Declared(declared) if declared.fact.name == crate::quest::ACCEPTED => {
+                // The parcel of an accepted quest (`specs/noyau/quete-du-colis-personnel.md`,
+                // QC-R10): owned by the requester, carried by the character.
+                let id = |field: &str| {
+                    declared
+                        .fields
+                        .get(field)
+                        .and_then(|value| u64::try_from(*value).ok())
+                };
+                if let (Some(parcel), Some(parcel_type), Some(requester), Some(character)) = (
+                    id("parcel"),
+                    id("parcel_type"),
+                    id("requester"),
+                    id("character"),
+                ) {
+                    let item = ItemId(parcel);
+                    self.instances.insert(
+                        item,
+                        PersonalItemInstance {
+                            id: item,
+                            item_type: ItemTypeId(parcel_type),
+                            owner: EntityId(requester),
+                            location: ItemLocation::Carried(EntityId(character)),
+                            quantity: 1,
+                        },
+                    );
+                }
+            }
+            FactPayload::Declared(declared) if declared.fact.name == crate::quest::DELIVERED => {
+                // The delivery (QC-R12): the parcel goes to the recipient, the reward to the
+                // character.
+                let id = |field: &str| {
+                    declared
+                        .fields
+                        .get(field)
+                        .and_then(|value| u64::try_from(*value).ok())
+                };
+                if let (Some(parcel), Some(recipient), Some(character), Some(reward), Some(kind)) = (
+                    id("parcel"),
+                    id("recipient"),
+                    id("character"),
+                    id("reward"),
+                    id("reward_type"),
+                ) {
+                    if let Some(instance) = self.instances.get_mut(&ItemId(parcel)) {
+                        instance.owner = EntityId(recipient);
+                        instance.location = ItemLocation::Carried(EntityId(recipient));
+                    }
+                    let item = ItemId(reward);
+                    self.instances.insert(
+                        item,
+                        PersonalItemInstance {
+                            id: item,
+                            item_type: ItemTypeId(kind),
+                            owner: EntityId(character),
+                            location: ItemLocation::Carried(EntityId(character)),
+                            quantity: 1,
+                        },
+                    );
+                }
+            }
+            payload => {
+                if let Some(instance) = from_zero_state_payload(payload) {
+                    // The zero-state importer checked the complete batch first.
+                    self.instances.insert(instance.id, instance);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn check_type_definition(
+        &self,
+        item_type: ItemTypeId,
+    ) -> Result<(), PersonalItemError> {
+        if item_type.0 == 0 {
+            return Err(PersonalItemError::TypeIdInvalid);
+        }
+        if self.types.contains_key(&item_type) {
+            return Err(PersonalItemError::TypeAlreadyDefined);
+        }
+        Ok(())
+    }
+}
+
+/// High-bit namespace for deterministic instance identities migrated from legacy corpse uniforms.
+const LEGACY_UNIFORM_ITEM_NAMESPACE: u64 = 1 << 63;
+const LEGACY_UNIFORM_TYPE_NAMESPACE: u64 = 1 << 63;
+
+pub(crate) fn from_zero_state_payload(payload: &FactPayload) -> Option<PersonalItemInstance> {
+    match payload {
+        FactPayload::PersonalItemInstanceDeclared {
+            item,
+            item_type,
+            owner,
+            location,
+            quantity,
+        } => Some(PersonalItemInstance {
+            id: *item,
+            item_type: *item_type,
+            owner: *owner,
+            location: *location,
+            quantity: *quantity,
+        }),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pi_t01_type_identity_is_separate_from_instance_identity() {
+        let mut items = PersonalItems::default();
+        let item_type = ItemTypeId(10);
+        items.define_type(item_type).expect("type defined");
+        let first = PersonalItemInstance {
+            id: ItemId(101),
+            item_type,
+            owner: EntityId(1),
+            location: ItemLocation::Carried(EntityId(1)),
+            quantity: 1,
+        };
+        let second = PersonalItemInstance {
+            id: ItemId(102),
+            ..first
+        };
+        assert_eq!(first.item_type, second.item_type);
+        assert_ne!(first.id, second.id);
+        items.instances.insert(first.id, first);
+        items.instances.insert(second.id, second);
+        assert_eq!(items.instances().count(), 2);
+    }
+
+    #[test]
+    fn pi_t02_owner_and_physical_holder_are_independent() {
+        let mut items = PersonalItems::default();
+        items.define_type(ItemTypeId(10)).expect("type defined");
+        let instance = PersonalItemInstance {
+            id: ItemId(101),
+            item_type: ItemTypeId(10),
+            owner: EntityId(1),
+            location: ItemLocation::Locker(EntityId(2)),
+            quantity: 1,
+        };
+        items.instances.insert(instance.id, instance);
+        let stored = items.instance(ItemId(101)).expect("instance available");
+        assert_eq!(stored.owner, EntityId(1));
+        assert_eq!(stored.location, ItemLocation::Locker(EntityId(2)));
+    }
+
+    #[test]
+    fn pi_t03_duplicate_instance_identity_is_rejected_atomically() {
+        let mut items = PersonalItems::default();
+        items.define_type(ItemTypeId(10)).expect("type defined");
+        let instance = PersonalItemInstance {
+            id: ItemId(101),
+            item_type: ItemTypeId(10),
+            owner: EntityId(1),
+            location: ItemLocation::Carried(EntityId(1)),
+            quantity: 1,
+        };
+        items.instances.insert(instance.id, instance);
+        assert_eq!(
+            items.check_instance(&instance),
+            Err(PersonalItemError::ItemAlreadyExists)
+        );
+        assert!(items.instance(ItemId(101)).is_some());
+    }
+}
