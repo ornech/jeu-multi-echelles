@@ -148,6 +148,8 @@ var station_clerk: Avatar
 var quest_requesters := {}
 ## Distance in metres under which a requester turns to the player (display only).
 const REQUESTER_NOTICE_M := 3.0
+## Distance in metres under which a requester can be answered: in contact, like a counter.
+const REQUESTER_REACH_M := 1.0
 var _requester_watch := 0.0
 var _trade_counters: Array = []
 var _trade_clerks := {}
@@ -662,7 +664,7 @@ func _is_received(item: Dictionary) -> bool:
 
 
 ## The request the player can answer here: the offer of the hall not refused whose requester stands
-## nearest the player (QC-R6, QC-R7), else an accepted request whose recipient is here (QC-R11).
+## nearest the player, in contact (QC-R6, QC-R7), else an accepted request whose recipient is here (QC-R11).
 func current_quest() -> Dictionary:
 	var nearest := {}
 	var best := INF
@@ -673,7 +675,7 @@ func current_quest() -> Dictionary:
 		var requester: Avatar = quest_requesters.get(_quest_id(quest))
 		var distance := INF if requester == null or not requester.visible \
 				else position_m.distance_to(requester.position / PX)
-		if nearest.is_empty() or distance < best:
+		if distance < REQUESTER_REACH_M and (nearest.is_empty() or distance < best):
 			nearest = quest
 			best = distance
 	if not nearest.is_empty():

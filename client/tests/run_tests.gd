@@ -5101,6 +5101,12 @@ func test_quests() -> bool:
 	var asked: Array = []
 	view.quest_requested.connect(func(kind: String, handle: int) -> void: asked.append([kind, handle]))
 	view.receive(message)
+	var requester: Avatar = view.quest_requesters.get(AboardView._quest_id(offer))
+	expect(requester != null, "the offer has no requester")
+	if requester == null:
+		view.free()
+		return true
+	view.position_m = requester.position / AboardView.PX + Vector2(0.5, 0)
 	expect(view.current_quest() == offer, "an offer heard here is not proposed")
 	var key := InputEventKey.new()
 	key.keycode = KEY_Y
@@ -5223,8 +5229,11 @@ func test_quest_requester() -> bool:
 	expect(first.position == at and not first.moving, "the requester walks around")
 	view.position_m = second.position / AboardView.PX + Vector2(0.3, 0)
 	expect(view.current_quest().get("handle") == 2, "the nearest requester does not answer")
-	view.position_m = first.position / AboardView.PX + Vector2(1.5, 0)
+	view.position_m = first.position / AboardView.PX + Vector2(0.8, 0)
 	expect(view.current_quest().get("handle") == 1, "the nearest requester does not answer")
+	view.position_m = first.position / AboardView.PX + Vector2(30, 30)
+	expect(view.current_quest().is_empty(), "a requester answers from across the hall")
+	view.position_m = first.position / AboardView.PX + Vector2(0.8, 0)
 	for i in 90:
 		view._process(1.0 / 30.0)
 	expect(absf(angle_difference(first.rotation, PI * 0.5)) < 0.2,
