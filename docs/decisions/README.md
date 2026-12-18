@@ -208,3 +208,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-17-exception-du-saut.md | Exception fictive du saut (hyperespace) : énergie conservée, vitesse faible, émergence au contrôle | proposée |
 | 2026-12-18-petites-quetes-en-gabarits.md | Petites quêtes en mini-scénarios décrits par des gabarits (modifie liberte-d-action) | acceptée |
 | 2026-12-18-liberte-d-action-et-quetes.md | Liberté d'action, objectifs et quêtes en deux temps : mini-quêtes, puis quêtes dynamiques à branches (remplace liberte-d-action) | acceptée |
+| 2026-12-18-exception-pesanteur-des-stations.md | Exception fictive : pesanteur de 1 g dans les établissements en orbite, sans anneau ni moyeu | proposée |
+| 2026-12-18-plan-en-aerogare.md | Plan des ports en aérogare : îlot compact, galerie des quais, plafonds de distance ; justification architecturale | proposée |

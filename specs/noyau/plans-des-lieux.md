@@ -1,6 +1,6 @@
 # Outil de plans des lieux : le quartier du port
 
-- Statut : validée par JF le 2026-12-14 ; complétée le même jour d'après ses retours sur les premiers plans (police, guichet, boutiques groupées autour du hall) et étendue aux stations et relais (anneau tournant, même recette : réponses de JF à des questions fermées)
+- Statut : validée par JF le 2026-12-14 ; complétée le même jour d'après ses retours sur les premiers plans (police, guichet, boutiques groupées autour du hall) et étendue aux stations et relais (même recette : réponses de JF à des questions fermées) ; révisée le 2026-12-18 (plan en aérogare, fin de l'anneau, plafonds de distance), en attente de validation par JF
 - Date : 2026-12-14
 - Porte visée : aucune (outil d'étude ; il prépare la génération des lieux de la phase 3, autorisé par anticipation : `docs/decisions/2026-12-14-derogation-outil-plans-des-lieux.md`)
 
@@ -49,11 +49,11 @@ La recette, elle aussi en données, dit ce qu'un port contient. Toutes les valeu
 | Élément | Nombre | Origine |
 | --- | --- | --- |
 | au sol : aire de pose, manchon d'accès, sas | un par quai | JF, 2026-12-14 |
-| en orbite : manchon d'accès, sas | un par quai | JF, 2026-12-14 (les quais sont au moyeu) |
-| en orbite : moyeu, ascenseur | un de chaque | Claude, d'après le choix de l'anneau par JF |
-| aile (groupe d'aires sur une même galerie) | 6 aires au plus | JF, 2026-12-14 |
+| en orbite : manchon d'accès, sas | un par quai | JF, 2026-12-14 |
+| aile (tronçon droit de la galerie des quais) | 6 postes au plus | JF, 2026-12-14 |
 | hall avec accueil de la capitainerie | un par port, sauf recette propre sans capitainerie | JF, 2026-12-14 |
-| comptoir, atelier | un par aile | JF, 2026-12-14 |
+| comptoir, atelier | un par aile, sur sa face intérieure | JF, 2026-12-14 ; placement : Claude, 2026-12-18 |
+| plafonds de distance (section 3.3) | selon le nombre de quais | Claude, 2026-12-18, sur délégation de JF |
 | bar | un par tranche entamée de 10 000 habitants | JF, 2026-12-14 |
 | police | selon le genre, si le lieu dépend d'un État : commissariat (avec cellules) et tribunal dans une capitale, poste de police dans une base secondaire, une station ou un relais | JF, 2026-12-14 |
 | guichet dans le hall | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
@@ -66,29 +66,40 @@ Exemples : une base secondaire de 2 400 habitants a 4 boutiques tirées ; une ca
 
 Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, le hall, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord, atelier de robots et bains ; ni capitainerie ni bar. Choix de Claude, provisoire.
 
-### 3.3 Disposition et squelettes
+### 3.3 Disposition : le plan en aérogare
 
-#### Au sol
+Révision du 2026-12-18 ; le pourquoi et les mesures de l'ancien plan sont dans `docs/decisions/2026-12-18-plan-en-aerogare.md` (proposée). Une station en orbite suit le même plan qu'une base au sol (`docs/decisions/2026-12-18-exception-pesanteur-des-stations.md`, proposée).
 
-Le hall central contient l'accueil de la capitainerie (sauf recette propre qui l'exclut), le guichet de l'organisation qui contrôle le lieu et, lorsqu'un service de police existe, son point d'accueil. Ces comptoirs sont des meubles du hall, pas des pièces séparées. Le poste de police ou le commissariat, avec ses cellules éventuelles, reste en périphérie ; les bars, ateliers et services annexes aussi. Le hall a trois portes par côté. Deux côtés opposés reçoivent les ailes d'aires de pose ; les deux autres reçoivent les allées marchandes, de courtes galeries qui partent des portes d'angle. Chaque lieu périphérique donne directement sur le hall ou sur une allée, jamais sur une galerie d'aires. Le local de police est placé en premier près du hall ; l'ordre des autres lieux est tiré.
+- **L'îlot.** Le hall est au centre. Il contient l'accueil de la capitainerie (sauf si une recette propre l'exclut), le guichet de l'organisation qui contrôle le lieu et, quand un service de police existe, son point d'accueil. Ces comptoirs sont des meubles du hall. Autour du hall, les places marchandes et les lieux forment un îlot compact, dont chaque lieu donne directement sur le hall, sur une place marchande ou sur la galerie des quais. Le local de police est placé en premier, au bord de l'îlot ; l'ordre des autres lieux est tiré.
+- **La galerie des quais.** C'est le couloir le plus étroit du catalogue. Il longe l'îlot : les postes sont sur sa face extérieure, les lieux sur sa face intérieure. En sortant d'un sas, on a un lieu en face. Chaque aile reçoit son comptoir et son atelier sur sa face intérieure, au plus près de ses postes.
+- **Les passages.** Chaque aile rejoint le hall par le chemin le plus court qu'on puisse tracer à travers l'îlot. Une galerie ou un passage qui ne mène à rien est retiré.
 
-Le squelette fixe la forme des ailes ; le tirage en choisit un par base parmi trois : le peigne (aires d'un seul côté de la galerie), le double peigne (aires des deux côtés), l'étoile (jusqu'à quatre galeries courtes partant du hall). Le tirage choisit aussi les côtés du hall consacrés aux ailes.
+La forme du port, son squelette, est tirée parmi celles qui tiennent sous les plafonds de distance :
 
-#### En orbite : anneau et moyeu
+| Squelette | Dessin | Pour |
+| --- | --- | --- |
+| façade | les postes sont posés directement sur les murs du hall ou d'une place marchande, sans galerie | les mines et les petits ports |
+| barre | une galerie droite le long d'un côté de l'îlot | jusqu'à une aile |
+| équerre | une galerie en L sur deux côtés de l'îlot | deux ailes |
+| ceinture | une galerie qui fait le tour de l'îlot, avec un passage vers le hall au milieu de chaque côté | trois ailes ou plus |
 
-Une station, un relais ou une capitale orbitale a deux zones.
+Le tirage choisit aussi l'orientation et les côtés de l'îlot qui portent les ailes. Les postes ne changent qu'au sol, où le poste reçoit une aire de pose ; en orbite, le manchon et le sas donnent sur le vide.
 
-- **L'anneau** tourne, ce qui donne sa pesanteur. Il est dessiné déroulé : une bande dont les deux bouts se rejoignent (on sort à droite, on revient à gauche). Le hall est au milieu ; deux allées marchandes en partent, à droite et à gauche, et se raccordent l'une à l'autre à la couture. Tous les lieux sauf les postes de quai y sont, groupés au plus près du hall ; l'ascenseur est placé le premier.
-- **Le moyeu** ne tourne pas : on y est sans pesanteur. Il tient les quais : une salle centrale à deux portes par côté, d'où partent les galeries (manchon d'accès et sas, sans aire de pose). Le squelette fixe leur forme comme au sol : une galerie par aile pour le peigne et le double peigne, une par quai jusqu'à huit pour l'étoile. La limite de 6 postes par galerie est la même.
-- L'anneau et le moyeu ne communiquent que par l'ascenseur : on le prend dans l'anneau, on sort dans la salle du moyeu, et inversement.
+**Plafonds de distance.** Les distances se mesurent à pied, par le plus court chemin, entre les portes. Un plan qui dépasse un plafond est refusé, et le tirage suivant est essayé. Ces valeurs sont des DÉCISIONS DE CONCEPTION provisoires, inscrites dans la recette :
 
-Le dessin place le moyeu au-dessus de l'anneau, séparé de lui. Le plan ne fixe ni rayon ni vitesse de rotation.
+| Quais | sas → hall, au plus | sas → n'importe quel lieu, au plus | sas → comptoir et atelier de son aile, au plus |
+| --- | --- | --- | --- |
+| jusqu'à 8 | 40 m | 60 m | 30 m |
+| 9 à 18 | 80 m | 110 m | 30 m |
+| plus de 18 | 120 m | 150 m | 30 m |
+
+Au-delà de 18 quais, la géométrie interdit des sas tous proches du hall : d'où les services essentiels à 30 m de chaque aile.
 
 #### Dégagement des postes d'accostage (demande de JF, 2026-12-14 ; texte non relu)
 
-La rampe cargo d'un vaisseau à quai ne doit toucher aucun bâtiment. Chaque poste réserve une bande libre autour de la face où le vaisseau présente sa porte : l'entrée de l'aire de pose au sol, le bout du manchon en orbite. Seuls les modules du poste y sont admis, et deux bandes ne se recouvrent pas ; une galerie laisse donc un tronçon sur deux sans poste d'un même côté. Dimensions dans la recette (DÉCISION DE CONCEPTION, provisoire) : 18 m de large, 7 m vers la station, 8 m vers le vaisseau.
+La rampe cargo d'un vaisseau à quai ne doit toucher aucun bâtiment. Chaque poste réserve une bande libre autour de la face où le vaisseau présente sa porte : l'entrée de l'aire de pose au sol, le bout du manchon en orbite. Seuls les modules du poste y sont admis ; deux bandes ne se recouvrent pas. Dimensions dans la recette (DÉCISION DE CONCEPTION, provisoire) : 18 m de large, 7 m vers la station, 8 m vers le vaisseau.
 
-Chaque poste du monde reçoit désormais une capacité `[longueur, largeur]` correspondant à une classe amarrable. Le dégagement réel englobe cette emprise avec la marge de marquage de 1,5 m. Le tirage des postes libres suit une courbe gaussienne centrée sur 60 × 18 m ; les postes occupés au départ gardent au minimum la taille du vaisseau présent. Kourou passe de 40 à 20 quais et Lagrange de 30 à 15 afin que les grands postes puissent être placés sans recouvrement. Le plan et ses capacités sont inclus dans l'état zéro ; changer la recette demande donc un nouveau monde ou un reset explicite.
+Chaque poste du monde reçoit désormais une capacité `[longueur, largeur]` correspondant à une classe amarrable. Le dégagement réel englobe cette emprise avec la marge de marquage de 1,5 m. Le tirage des postes libres suit une courbe gaussienne centrée sur 60 × 18 m ; les postes occupés au départ gardent au minimum la taille du vaisseau présent. Plan et capacités sont dans l'état zéro : changer la recette demande un nouveau monde ou un reset explicite.
 
 ### 3.4 Commande et page
 
@@ -96,11 +107,11 @@ Une commande unique, avec la racine de hasard et le chemin de sortie. La page mo
 
 ### 3.5 Termes à ajouter au glossaire avant le code
 
-Squelette, recette du port, aile, aire de pose, manchon d'accès, allée marchande, guichet, socle, tirage de boutiques, moyeu, anneau, ascenseur.
+Squelette, recette du port, aile, aire de pose, manchon d'accès, guichet, socle, tirage de boutiques, îlot, galerie des quais, plafond de distance. Les termes moyeu, anneau, ascenseur et allée marchande ne servent plus aux plans des lieux.
 
 ### 3.6 Plan en données
 
-`places layout <racine> <fichier.json>` écrit les mêmes ports en données. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le centre du port. Pour une station ou un relais, le fichier donne en plus les deux bords de l'anneau et les deux pièces de l'ascenseur. Rien ne lit ce fichier dans le client.
+`places layout <racine> <fichier.json>` écrit les mêmes ports en données. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le centre du port. Rien ne lit ce fichier dans le client.
 
 Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.json` avec la racine de hasard : un matériau (couleurs des murs et du sol), une couleur d'accent et une usure ; deux ports n'ont jamais à la fois le même matériau et le même accent ; les mines tirent librement. DÉCISION DE CONCEPTION, provisoire.
 
@@ -108,12 +119,12 @@ Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.js
 
 - `LX-I1` : un plan est une fonction pure des données et de la racine de hasard.
 - `LX-I2` : ajouter, retirer ou déplacer un autre établissement dans le fichier ne change pas le plan d'une base.
-- `LX-I3` : un port dessiné a exactement un poste par quai (une aire au sol, un sas en orbite), et chaque lieu est joignable depuis chaque sas, ascenseur compris.
+- `LX-I3` : un port dessiné a exactement un poste par quai (une aire au sol, un sas en orbite), et chaque lieu est joignable depuis chaque sas.
 - `LX-I4` : deux modules d'un plan ne se recouvrent jamais.
 - `LX-I5` : aucun nom de module, de fonction ni de squelette de base n'est écrit dans le code hors des formes géométriques des squelettes.
 - `LX-I6` : l'outil ne modifie aucun fichier suivi du dépôt.
-- `LX-I7` : tout lieu qui n'est ni une circulation ni un module de poste d'aire donne directement sur le hall ou sur une allée marchande (la salle du moyeu excepté).
-- `LX-I8` : en orbite, l'anneau est fermé (ses deux bouts se raccordent à la même hauteur et aucun de ses modules ne dépasse la couture) ; il n'a aucun poste de quai, le moyeu n'a ni commerce ni autorité.
+- `LX-I7` : tout lieu qui n'est ni une circulation ni un module de poste donne directement sur le hall, sur une place marchande ou sur la face intérieure de la galerie des quais.
+- `LX-I8` : chaque plan respecte les plafonds de distance de sa recette (section 3.3) ; aucune circulation n'est une impasse.
 
 L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici : l'outil ne matérialise rien. Tant que les plans ne sont pas dans le jeu, changer la recette change les dessins, et c'est le but.
 
@@ -128,11 +139,12 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | `LX-T05` | validateurs | Une recette impossible à satisfaire échoue avec l'identifiant de la base, après un nombre borné de tirages, sans page partielle. | exemple |
 | `LX-T06` | `LX-I5` | Renommer un module de test (scène et fiche) ne demande aucune retouche du code. | exemple |
 | `LX-T07` | section 3.1 | Une fiche dont la somme de contrôle ne correspond plus à sa scène fait échouer les tests. | automatique |
-| `LX-T08` | `LX-I7` | Sur les 50 établissements et 100 racines, chaque lieu donne sur le hall ou sur une allée. | propriété |
+| `LX-T08` | `LX-I7` | Sur les 50 établissements et 100 racines, chaque lieu donne sur le hall, une place marchande ou la galerie des quais. | propriété |
 | `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucun accueil de police ; sans organisation au contrôle, aucun guichet. Les accueils sont dans le hall et les locaux de police restent périphériques. | exemple |
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
 | `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |
-| `LX-T11` | `LX-I8` | Sur les 32 établissements en orbite et 100 racines, l'anneau est fermé et les zones ne se touchent que par l'ascenseur. | propriété |
+| `LX-T11` | `LX-I8` | Sur toutes les bases et 100 racines, chaque plan tient sous ses plafonds de distance et n'a aucune impasse ; une station en orbite n'a ni moyeu ni ascenseur. | propriété |
+| `LX-T16` | section 3.3 | Une base de test à 6 quais tire la barre ou la façade ; une base à 20 quais tire la ceinture, et chaque aile a son comptoir et son atelier à 30 m au plus de ses sas. | exemple |
 | `LX-T13` | section 3.6 | Le plan en données nomme la scène et les quarts de tour de chaque module. | exemple |
 | `LX-T14` | section 3.6 | Chaque port a une identité tirée des données, la même à racine égale ; aucune paire matériau et accent n'est partagée. | exemple |
 | `LX-T15` | section 3.2, mines | Chaque équipe d'un genre à quais a son plan : un seul quai, le socle de sa recette, pas de capitainerie ; même racine, mêmes mines. | exemple |
@@ -142,17 +154,15 @@ Le jugement des formes par JF n'est pas un test : c'est le but de l'outil.
 ## 6. Cas limites
 
 - Un établissement sans quai : aucun dessin, il est signalé en tête de page.
-- Les deux allées ne finissent pas à la même hauteur : le tirage suivant est essayé.
+- Aucun squelette ne tient sous les plafonds : après le nombre borné de tirages, l'erreur de `LX-T05` nomme la base.
 - Deux ailes qui se recouvrent sur un squelette : le validateur refuse, le tirage suivant est essayé.
 - Aucun module pour une fonction demandée par la recette : erreur de chargement qui nomme la fonction.
 
-Hors périmètre : la signature d'établissement (matériaux, palette, usure, signalétique), le repère fait main par quartier, les occupants, les objets et leurs accès, les schémas `schemas/lieux/`, le raccordement au serveur et au client. Tout cela reste dû avant qu'un lieu généré entre dans le jeu.
+Hors périmètre : signature d'établissement (matériaux, palette, usure, signalétique), repère fait main par quartier, occupants, objets et leurs accès, schémas `schemas/lieux/`.
 
 ## 7. Questions ouvertes
 
-Aucune en attente. Réponses de JF le 2026-12-14 : les modules sont des scènes Godot ; la recette va dans `data/lieux/port.json` ; l'outil est codé maintenant, par dérogation ; police dans tout État, selon la taille de la base ; un guichet par base pour l'organisation qui contrôle le lieu ; un socle partout et le reste tiré ; 3 boutiques tirées, plus une par tranche entamée de 4 000 habitants ; stations en anneau tournant ; relais avec la même recette.
-
-À trancher avant l'entrée dans le jeu, pas pour l'outil : la pesanteur d'un anneau. Un anneau de relais fait quelques dizaines de mètres de long, soit une rotation rapide ou une pesanteur faible.
+Aucune. Réponses de JF reprises aux sections 3 et 4 et dans `docs/decisions/2026-12-18-plan-en-aerogare.md`.
 
 ## 8. Sources
 
