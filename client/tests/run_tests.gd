@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5143,6 +5143,10 @@ func test_quests() -> bool:
 	message["quests"] = [accepted]
 	view.receive(message)
 	key.keycode = KEY_Y
+	var recipient: Avatar = view.quest_requesters.get(AboardView._quest_person_id(accepted))
+	expect(recipient != null, "the accepted request has no recipient here")
+	if recipient != null:
+		view.position_m = recipient.position / AboardView.PX + Vector2(0.5, 0)
 	expect(view._quest_key(key) and asked.back() == ["quest_deliver", 1], "Y does not deliver")
 	view.free()
 	var pad := DatapadModel.new()
@@ -5294,7 +5298,6 @@ func test_quest_requester() -> bool:
 	view._process(1.0 / 30.0)
 	expect(said != null and said.visible and said.text.ends_with(choice),
 			"the requester in contact does not make its offer with the choices")
-	expect(not "\n".join(view._quest_lines()).contains(choice), "the offer is still in the help lines")
 	view.position_m = first.position / AboardView.PX + Vector2(30, 30)
 	view._process(1.0 / 30.0)
 	expect(said != null and not said.visible, "the requester speaks to a player across the hall")
@@ -5304,6 +5307,7 @@ func test_quest_requester() -> bool:
 			"the requester does not hail the player coming near")
 	var accepted := offer.duplicate()
 	accepted.stage = "accepted"
+	accepted.here = false
 	message["quests"] = [accepted, other]
 	view.receive(message)
 	expect(view.quest_requesters.size() == 1 and view.quest_requesters.values()[0] == second,
@@ -5319,6 +5323,47 @@ func test_quest_requester() -> bool:
 			expect(first.position != start, "the requester does not walk away once its offer is taken")
 	expect(view._leaving_requesters.is_empty() and first.is_queued_for_deletion(),
 			"the requester never leaves the scene after walking away")
+	view.free()
+	return true
+
+
+## Regression: the recipient of an accepted request was nowhere, and the parcel was handed over
+## from anywhere in its station.
+func test_quest_recipient() -> bool:
+	var accepted := {"handle": 1, "stage": "accepted", "text": "quest.personal_parcel.accepted",
+		"requester": "Ada", "recipient": "Ben", "recipient_station": "quest-test",
+		"delay_ms": 86_400_000, "here": true}
+	var view := _new_aboard()
+	view.take_port_layout({"dock": 1, "layout": _quest_port_layout()})
+	view.dock_name = "quest-test"
+	var message := _polo_message()
+	message["quests"] = [accepted]
+	view.receive(message)
+	var recipient: Avatar = view.quest_requesters.get(AboardView._quest_person_id(accepted))
+	expect(recipient != null, "the recipient of an accepted request is not in its station")
+	if recipient == null:
+		view.free()
+		return true
+	var room := str(view.plan.piece_at(recipient.position / AboardView.PX).get("piece", ""))
+	expect(room in view._port_passers.requester_rooms(), "the recipient waits outside the public rooms: %s" % room)
+	view.position_m = recipient.position / AboardView.PX + Vector2(30, 30)
+	expect(view.current_quest().is_empty(), "the parcel is handed over away from the recipient")
+	view.position_m = recipient.position / AboardView.PX + Vector2(2.0, 0)
+	view._process(1.0 / 30.0)
+	var said: Node2D = view.quest_bubbles.get(AboardView._quest_person_id(accepted))
+	expect(said != null and said.visible
+			and said.text == view.texts.text("client.aboard.quest_recipient_hail", accepted),
+			"the recipient does not hail the player coming near")
+	view.position_m = recipient.position / AboardView.PX + Vector2(0.8, 0)
+	view._process(1.0 / 30.0)
+	expect(view.current_quest() == accepted, "the recipient in contact does not take the parcel")
+	expect(said != null and said.visible
+			and said.text.ends_with(view.texts.text("client.aboard.quest_deliver", accepted)),
+			"the recipient in contact does not ask for its parcel")
+	message["quests"] = []
+	view.receive(message)
+	expect(view.quest_requesters.is_empty() and not view._leaving_requesters.is_empty(),
+			"the recipient does not walk away once served")
 	view.free()
 	return true
 

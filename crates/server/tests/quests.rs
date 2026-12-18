@@ -55,7 +55,7 @@ fn hall_with_request() -> (Kernel, EntityId, u64) {
             },
         )
         .expect("the character enters the public hall");
-    assert!(kernel.in_public_hall(character, station));
+    assert!(kernel.in_station_port(character, station));
     (kernel, character, tick + 1)
 }
 

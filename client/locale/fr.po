@@ -2944,6 +2944,12 @@ msgstr "Excusez-moi… Vous auriez un instant ?"
 msgid "client.aboard.quest_choice"
 msgstr "Y : accepter · N : refuser"
 
+msgid "client.aboard.quest_recipient_hail"
+msgstr "Vous me cherchez ? Je suis {recipient}."
+
+msgid "client.aboard.quest_recipient_greeting"
+msgstr "Un colis de {requester} ? Je l'attendais."
+
 msgid "client.aboard.quest_deliver"
 msgstr "Y : remettre le colis à {recipient}"
 

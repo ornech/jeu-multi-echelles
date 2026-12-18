@@ -821,7 +821,7 @@ pub(crate) fn perceived_quests(
                     ("offered", None, true)
                 }
                 (kernel::QuestStage::Accepted, Some((holder, due))) if holder == character => {
-                    let here = port.in_public_hall(character, request.recipient_station)
+                    let here = port.in_station_port(character, request.recipient_station)
                         && port.crew_dead_at(request.recipient).is_none();
                     ("accepted", Some(due), here)
                 }

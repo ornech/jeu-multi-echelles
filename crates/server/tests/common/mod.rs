@@ -372,13 +372,6 @@ impl WorldPort for Probe {
             .in_station_port(character, station)
     }
 
-    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
-        self.kernel
-            .lock()
-            .unwrap()
-            .in_public_hall(character, station)
-    }
-
     fn uniform_available(&self, victim: EntityId) -> bool {
         self.kernel.lock().unwrap().uniform_available(victim)
     }

@@ -209,9 +209,6 @@ pub trait WorldPort: Send {
     fn in_station_port(&self, _character: EntityId, _station: EntityId) -> bool {
         false
     }
-    fn in_public_hall(&self, _character: EntityId, _station: EntityId) -> bool {
-        false
-    }
 
     /// Effective geometry of a place after materialization, if it has one.
     fn place_layout(&self, _place: EntityId) -> Option<String> {
@@ -633,9 +630,6 @@ impl WorldPort for Kernel {
     fn quests(&self) -> Option<kernel::Quests> {
         let quests = Kernel::quests(self);
         quests.requests().next().map(|_| quests.clone())
-    }
-    fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
-        Kernel::in_public_hall(self, character, station)
     }
     fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
         Kernel::in_station_port(self, character, station)

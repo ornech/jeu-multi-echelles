@@ -91,7 +91,7 @@ Le colis n'est pas une cargaison : il ne passe ni par la soute ni par le marché
 QC-R11. Remettre est une intention `quest.deliver` du personnage, validée si :
 
 - la quête est à l'étape `accepted` et l'échéance n'est pas dépassée ;
-- le personnage est dans le hall de la station du destinataire et le destinataire y est présent ;
+- le personnage est dans le port de la station du destinataire (dans l'une de ses pièces) et le destinataire y est présent ;
 - le personnage porte le colis de la quête.
 
 QC-R12. Validée, l'intention produit dans le même fait atomique :

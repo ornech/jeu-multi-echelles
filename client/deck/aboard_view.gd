@@ -672,37 +672,48 @@ func _is_received(item: Dictionary) -> bool:
 	return not destination.is_empty() and destination == dock_name
 
 
-## The request the player can answer here: the offer of the hall not refused whose requester stands
-## nearest the player, in contact (QC-R6, QC-R7), else an accepted request whose recipient is here (QC-R11).
+## The request the player can answer here, from the person in contact nearest the player: an offer
+## not refused, from its requester (QC-R6, QC-R7), or an accepted request, from its recipient (QC-R11).
 func current_quest() -> Dictionary:
 	var nearest := {}
 	var best := INF
 	for quest: Dictionary in quests:
-		if quest.get("stage") != "offered" or not bool(quest.get("here", false)) \
-				or _refused_quests.has(_quest_id(quest)):
+		if not _quest_met_here(quest) or _quest_refused(quest):
 			continue
-		var requester: Avatar = quest_requesters.get(_quest_id(quest))
+		var requester: Avatar = quest_requesters.get(_quest_person_id(quest))
 		var distance := INF if requester == null or not requester.visible \
 				else position_m.distance_to(requester.position / PX)
 		if distance < REQUESTER_REACH_M and (nearest.is_empty() or distance < best):
 			nearest = quest
 			best = distance
-	if not nearest.is_empty():
-		return nearest
-	for quest: Dictionary in quests:
-		if quest.get("stage") == "accepted" and bool(quest.get("here", false)):
-			return quest
-	return {}
+	return nearest
+
+
+## An offer is made here by its requester; an accepted request is handed over here to its recipient.
+static func _quest_met_here(quest: Dictionary) -> bool:
+	return quest.get("stage") in ["offered", "accepted"] and bool(quest.get("here", false))
+
+
+## An offer the player turned down here; an accepted request is never refused.
+func _quest_refused(quest: Dictionary) -> bool:
+	return quest.get("stage") == "offered" and _refused_quests.has(_quest_id(quest))
+
+
+## The person of a request in the port: its requester while offered, its recipient once accepted.
+static func _quest_person_id(quest: Dictionary) -> String:
+	var id := _quest_id(quest)
+	return id if quest.get("stage") == "offered" else "recipient|" + id
 
 
 ## QC-R7: each offer open here has its own requester, standing still with a parcel in hand,
 ## watching the room; it turns to the player who comes near. Each waits in its own public room,
-## a bar or the canteen first, drawn from its offer, never an airlock nor a closed room.
+## a bar or the canteen first, drawn from its offer, never an airlock nor a closed room. The recipient
+## of an accepted request waits the same way at its station (QC-R11), empty-handed.
 func _sync_quest_requesters() -> void:
 	var open := {}
 	for quest: Dictionary in quests:
-		if quest.get("stage") == "offered" and bool(quest.get("here", false)):
-			open[_quest_id(quest)] = true
+		if _quest_met_here(quest):
+			open[_quest_person_id(quest)] = quest.get("stage") == "offered"
 	if not docked or _port_passers == null:
 		open.clear()
 		for leaving: Dictionary in _leaving_requesters:
@@ -755,10 +766,10 @@ func _sync_quest_requesters() -> void:
 				break
 		if spot == Vector2.INF:
 			continue
-		var requester := _add_avatar(Color("6e5a48"))
-		requester.name = "QuestRequester"
+		var requester := _add_avatar(Color("6e5a48") if open[id] else Color("4f5e6e"))
+		requester.name = "QuestRequester" if open[id] else "QuestRecipient"
 		requester.greyscale = true
-		requester.pose = "waiting"
+		requester.pose = "waiting" if open[id] else ""
 		requester.position = spot * PX
 		quest_requesters[id] = requester
 		_requester_rooms[id] = room
@@ -802,18 +813,21 @@ func _walk_out_requesters(delta: float) -> void:
 
 
 ## A requester hails the player coming near; in contact, it makes its offer, with the choices.
-## The hail stays a short while; the offer stays as long as the contact; both go when the player
-## walks away.
+## A recipient does the same, and asks for its parcel. The hail stays a short while; the offer stays
+## as long as the contact; both go when the player walks away.
 func _speak_as_requesters(delta: float) -> void:
 	var answered := current_quest()
 	for quest: Dictionary in quests:
-		var id := _quest_id(quest)
-		var requester: Avatar = quest_requesters.get(id)
-		if requester == null or quest.get("stage") != "offered":
+		if not _quest_met_here(quest):
 			continue
+		var id := _quest_person_id(quest)
+		var requester: Avatar = quest_requesters.get(id)
+		if requester == null:
+			continue
+		var offered: bool = quest.stage == "offered"
 		var distance := position_m.distance_to(requester.position / PX)
 		var phase := ""
-		if requester.visible and not _refused_quests.has(id) and distance < REQUESTER_NOTICE_M:
+		if requester.visible and not _quest_refused(quest) and distance < REQUESTER_NOTICE_M:
 			phase = "contact" if distance < REQUESTER_REACH_M else "near"
 		var bubble: Bubble = quest_bubbles.get(id)
 		var heard := str(_requester_heard.get(id, ""))
@@ -827,12 +841,16 @@ func _speak_as_requesters(delta: float) -> void:
 			bubble.z_index = 14
 			_world.add_child(bubble)
 			quest_bubbles[id] = bubble
-		var said := texts.text("client.aboard.quest_hail")
-		if answered == quest:
+		var said := texts.text("client.aboard.quest_hail") if offered \
+				else texts.text("client.aboard.quest_recipient_hail", quest)
+		if answered == quest and offered:
 			var params := quest.duplicate()
 			params["days"] = int(quest.get("delay_ms", 0)) / DAY_MS
 			said = "%s\n%s" % [texts.text(str(quest.text), params),
 					texts.text("client.aboard.quest_choice")]
+		elif answered == quest:
+			said = "%s\n%s" % [texts.text("client.aboard.quest_recipient_greeting", quest),
+					texts.text("client.aboard.quest_deliver", quest)]
 		if bubble.text != said:
 			bubble.text = said
 		bubble.position = requester.position - Vector2(0, float(_settings.bubble.lift))
@@ -845,14 +863,6 @@ func _speak_as_requesters(delta: float) -> void:
 		elif phase == "near":
 			bubble.left -= delta
 		bubble.visible = bubble.left > 0.0
-
-
-func _quest_lines() -> PackedStringArray:
-	var quest := current_quest()
-	# An offer is made by its requester, in a bubble (`_speak_as_requesters`).
-	if quest.is_empty() or quest.stage == "offered":
-		return PackedStringArray()
-	return PackedStringArray([texts.text("client.aboard.quest_deliver", quest)])
 
 
 ## Y accepts an offer or hands over the parcel, N refuses an offer.
@@ -5322,7 +5332,6 @@ func _show_state() -> void:
 		_prompt.text = ""
 		_prompt.visible = false
 		return
-	lines.append_array(_quest_lines())
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
 	lines.append(texts.text("client.aboard.civilian" if not wardrobe.worn_uniform.is_empty() \
 			else "client.aboard.uniform", {"faction": wardrobe.last_uniform}))
