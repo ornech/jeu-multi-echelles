@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.clearance.completed.v1.schema.json",
+  "title": "vessel.clearance.completed",
+  "description": "A vessel reaches the clearance distance from its station and drifts, ready to jump (specs/noyau/saut-et-emergence.md, rule 1 bis).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "arrived_at",
+    "burned"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "arrived_at": {
+      "type": "integer",
+      "description": "World time of the arrival at the clearance distance, in ms."
+    },
+    "burned": {
+      "type": "integer",
+      "description": "Fuel burned by the clearance, in the unit of the tanks."
+    }
+  }
+}

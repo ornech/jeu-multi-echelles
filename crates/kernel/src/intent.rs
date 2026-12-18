@@ -59,6 +59,12 @@ pub enum IntentBody {
         shot: bool,
         counter: bool,
     },
+    /// Maintenance service restores a broken world object after reaching it.
+    ContactRepair {
+        target: u64,
+        station: bool,
+        room: String,
+    },
     /// A gunshot in a room of the docked port, with coordinates relative to its module.
     /// Provisional contact observation: the specified local officer reaches the unarmed shooter.
     StationPoliceContact {
@@ -148,6 +154,21 @@ pub enum IntentBody {
         destination: String,
         acceleration_mm_s2: i64,
     },
+    /// `vessel.jump.order` v1 (`specs/noyau/saut-et-emergence.md`).
+    JumpOrder {
+        /// Name of a station with a dock.
+        destination: String,
+        /// Overdrive of the jump, in percent (rule 4): 100 when the order names none.
+        overdrive_pct: i64,
+    },
+    /// `vessel.clearance.order` v1 (`specs/noyau/saut-et-emergence.md`, rule 1 bis).
+    ClearanceOrder {
+        /// Name of a station with a dock: the jump destination.
+        destination: String,
+        acceleration_mm_s2: i64,
+        /// Distance from the station where the clearance stops, in metres.
+        distance_m: i64,
+    },
     /// `cargo.container.load` v1.
     CargoLoad {
         container: EntityId,
@@ -173,6 +194,7 @@ pub enum IntentBody {
     },
     /// `commerce.counter.entered` v1.
     CounterEnter {
+        issuer: Option<EntityId>,
         counter: EntityId,
     },
     /// `commerce.counter.left` v1.
@@ -307,6 +329,12 @@ pub enum DepartureRefusal {
     BadAcceleration,
     /// The destination stands around another central body: the flight cannot be computed.
     OutOfReach,
+    /// A jump from too near the place left (specs/noyau/saut-et-emergence.md, rule 1).
+    TooClose,
+    /// A jump faster than the entry speed allows.
+    TooFast,
+    /// A jump longer than the jump reserve holds.
+    ReserveTooLow,
     Refused,
 }
 
@@ -319,6 +347,9 @@ impl DepartureRefusal {
             DepartureRefusal::InFlight => "departure.in_flight",
             DepartureRefusal::BadAcceleration => "departure.bad_acceleration",
             DepartureRefusal::OutOfReach => "departure.out_of_reach",
+            DepartureRefusal::TooClose => "departure.too_close",
+            DepartureRefusal::TooFast => "departure.too_fast",
+            DepartureRefusal::ReserveTooLow => "departure.reserve_too_low",
             DepartureRefusal::Refused => "departure.refused",
         }
     }

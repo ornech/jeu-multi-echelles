@@ -329,8 +329,14 @@ static func _fit_kiosk_counters(source: Array) -> Array:
 			var prop_size: Vector2 = prop.size
 			if str(prop.kind) == "service_counter":
 				prop.service_label = str(shop.get("service_label", ""))
-				prop.size = Vector2(size.x - float(cfg.wall_thickness), prop_size.y)
-				prop.centre = Vector2(shop.centre) + front * (face - prop_size.y * 0.5)
+				var left_end := -(size.x - float(cfg.wall_thickness)) * 0.5
+				var right_end := -left_end
+				if service in cfg.staff_gate_services:
+					left_end = _front_opening_start(result, shop, service, subject, front, right) \
+						+ float(cfg.staff_gate_width)
+				prop.size = Vector2(right_end - left_end, prop_size.y)
+				prop.centre = Vector2(shop.centre) + right * ((left_end + right_end) * 0.5) \
+					+ front * (face - prop_size.y * 0.5)
 				prop.quarter_turns = turns
 			elif str(prop.kind) == "console":
 				var offset := size.x * 0.5 - float(cfg.wall_thickness) * 0.5 \
@@ -339,6 +345,24 @@ static func _fit_kiosk_counters(source: Array) -> Array:
 					+ front * (face + float(cfg.terminal_front_projection) - prop_size.y * 0.5)
 				prop.quarter_turns = turns
 	return result
+
+
+## Where the front opening of a kiosk starts on its left side, measured along `right` from the
+## kiosk centre: the inner edge of the left front wall segment.
+static func _front_opening_start(props: Array, shop: Dictionary, service: String,
+		subject: String, front: Vector2, right: Vector2) -> float:
+	var start := -float(shop.size.x) * 0.5
+	for wall: Dictionary in props:
+		if str(wall.get("kind", "")) != "shop_wall" or str(wall.get("service_id", "")) != service \
+				or str(wall.get("subject", "")) != subject:
+			continue
+		var offset: Vector2 = Vector2(wall.centre) - Vector2(shop.centre)
+		if offset.dot(front) < float(shop.size.y) * 0.5 - 0.3 or offset.dot(right) > -0.1:
+			continue
+		var turned := int(wall.get("quarter_turns", 0)) % 2 == 1
+		var length: float = Vector2(wall.size).y if turned else Vector2(wall.size).x
+		start = maxf(start, offset.dot(right) + length * 0.5)
+	return start
 
 
 ## Rebuild only reception furniture in the current attached coordinate system.

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.jump.emerged.v1.schema.json",
+  "title": "vessel.jump.emerged",
+  "description": "A vessel leaves its jump and holds near the destination, to ask the control for a dock (specs/noyau/saut-et-emergence.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the establishment near which the vessel emerges."
+    }
+  }
+}

@@ -7,6 +7,7 @@ extends RefCounted
 ## client, with no extra data from the server.
 
 const Flight := preload("res://pilot/mfd/flight.gd")
+const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const TANK := Rect2(52, 94, 70, 140)
 const THRUST_AT := Vector2(285, 170)
 const ATTITUDE_AT := Vector2(490, 162)
@@ -56,7 +57,6 @@ static func paint(screen: Control) -> void:
 	if not now.flight.is_empty():
 		_budget(screen, now)
 		_phases(screen, now)
-	var none: String = screen.t("none")
 	_figures(screen, 8, screen.t("prop.engine"), screen.GREEN, [
 		[screen.t("prop.engines"), "%d" % now.engines],
 		[screen.t("prop.acceleration"), _acceleration(screen, now.acceleration)],
@@ -67,8 +67,8 @@ static func paint(screen: Control) -> void:
 	])
 	var rows: Array = [
 		[screen.t("prop.fuel"), _tonnes(screen, now.fuel)],
-		[screen.t("prop.endurance"), screen.span(now.fuel / now.flow * 1000.0)
-				if now.flow > 0.0 else none],
+		[screen.t("prop.delta_v"), screen.t("unit.km_s", {"v": "%.1f" % (PlanPage.delta_v(
+				now.fuel, now.ceiling * 1000.0, now.flow_ceiling * 1000.0) / 1000.0)})],
 	]
 	if not now.flight.is_empty():
 		var margin: float = now.fuel - now.to_spend

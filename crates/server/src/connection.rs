@@ -911,6 +911,7 @@ impl Connection {
                     thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
+                    clearance: f.clearance,
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {
@@ -921,6 +922,13 @@ impl Connection {
                 fuel_flow_g_s: v.fuel_flow,
                 berth: v.berth,
                 max_acceleration_mm_s2: v.max_acceleration,
+                jump_reserve_m: v.jump_reserve,
+                jump_reserve_capacity_m: v.jump_reserve_capacity,
+                jump: v.jump.map(|j| protocol::message::PilotJump {
+                    started_ms: j.started_ms,
+                    emerges_ms: j.emerges_ms,
+                    to: j.to,
+                }),
                 propulsion: v
                     .propulsion
                     .into_iter()
@@ -1042,6 +1050,7 @@ impl Connection {
                     thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
+                    clearance: f.clearance,
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {
@@ -1052,6 +1061,13 @@ impl Connection {
                 fuel_flow_g_s: v.fuel_flow,
                 berth: v.berth,
                 max_acceleration_mm_s2: v.max_acceleration,
+                jump_reserve_m: v.jump_reserve,
+                jump_reserve_capacity_m: v.jump_reserve_capacity,
+                jump: v.jump.map(|j| protocol::message::PilotJump {
+                    started_ms: j.started_ms,
+                    emerges_ms: j.emerges_ms,
+                    to: j.to,
+                }),
                 propulsion: v
                     .propulsion
                     .into_iter()

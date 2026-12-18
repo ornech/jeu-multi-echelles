@@ -116,10 +116,11 @@ pub use personal_items::{
     PersonalItems,
 };
 pub use pilot::{
-    PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView, PropulsionEngineView,
-    PropulsionLevelView,
+    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotVessel, PilotView,
+    PropulsionEngineView, PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
+pub use quest::{QuestError, QuestRequest, QuestStage, QuestTemplate, Quests};
 pub use port_incident::{PortPolice, PortPresence, PortShot, PortVictim};
 pub use presence::{MoveRefusal, RoomOf, route};
 pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
@@ -132,7 +133,6 @@ pub use query::{
     VesselCargoView, VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselPlanView,
     VesselPropertyView, VesselSystemView, VesselView,
 };
-pub use quest::{QuestError, QuestRequest, QuestStage, QuestTemplate, Quests};
 pub use radar::{Blip, RadarImage};
 pub use regimes::{
     Accumulation, AccumulationError, DECAY_TABLE, DECAY_VALUE_MAX, DecayError, DecayState,

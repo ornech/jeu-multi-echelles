@@ -832,8 +832,32 @@ Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée
 | plein (ajout de carburant à un réservoir) | `refuel` |
 | plein initial (carburant d'un réservoir au départ du monde) | `tank filling` |
 | limite de vol (accélération maximale d'un vaisseau) | `flight limit` |
+| plafond d'accélération (accélération maximale d'un vaisseau : le plus bas de la limite de vol et de l'accélération maximale déclarée par ses modules) | `acceleration cap` |
 | convention de vol (identifiants du catalogue que lit le vol : unité, motifs, propriétés) | `flight convention`, `FlightConvention` |
 | convention de crédit, de cargaison, de population (identifiants du catalogue que lit chacun de ces composants) | `credit convention`, `cargo convention`, `population convention` ; `CreditConvention`, `CargoConvention` |
+| profil de trajet (part du plafond d'accélération proposée au départ : économe, standard, pressé ; `specs/noyau/profils-de-trajet.md`) | `trip profile` |
+| Δv (changement de vitesse encore possible avec le carburant à bord : carburant × plafond / débit) | `delta-v`, `delta_v` |
+| marge de retour (le même trajet, refait avec le carburant restant à l'arrivée, ne tombe pas en panne sèche) | `return margin`, `back` |
+
+## Saut
+
+Statut : provisoire, introduits avec `specs/noyau/saut-et-emergence.md` (proposée).
+
+| Français | Anglais |
+| --- | --- |
+| saut (déplacement hors de l'espace ordinaire entre deux lieux) | `jump` |
+| en saut (vaisseau en transit, sans position définie) | `jumping`, `Course::Jumping` |
+| émergence (sortie du saut à la limite de la zone de contrôle de la destination) | `emergence`, `emerged` |
+| dégagement (courte poussée qui éloigne le vaisseau du lieu de départ jusqu'à la distance de saut) | `clearance` |
+| réserve de saut (énergie de l'hyperdrive, exprimée en distance de saut, rechargée par le réacteur) | `jump reserve` |
+| surcharge de saut (facteur choisi par le joueur : le saut dure d'autant moins et consomme d'autant plus de réserve) | `jump overdrive` |
+| manette de saut (commande en deux temps du poste de pilotage : armer, puis tirer) | `jump lever` |
+| indicateur de route (page NAV : vaisseau au centre, ligne vers la destination, flèche de vitesse) | `route indicator` |
+| écart de route (angle signé entre la ligne de visée de la destination et la vitesse relative) | `route error` |
+| prochain point (page NAV : prochain événement du trajet, avec distance, temps et vitesse visée) | `next point` |
+| étapes du trajet (page PROG : événements du trajet avec heure et état passé, en cours ou à venir) | `trip stages` |
+| liste avant départ (page PROG : vérifications cochées automatiquement, qui avertissent sans bloquer) | `pre-departure checklist` |
+| bilan de carburant (page PROG : carburant prévu par l'ordre de vol comparé au carburant réel) | `fuel balance` |
 
 ## Appels de détresse
 
@@ -1106,3 +1130,7 @@ Le **menottage** (`cuffed`) immobilise et désarme le personnage interpellé ; l
 Le **boîtier de porte** (`door control`) commande une porte depuis un de ses côtés. Sa destruction impose l’état **à réparer** (`needs repair`). Le **Service de maintenance** (`maintenance`) de la faction du lieu dépêche un technicien visible en jaune ; ses interventions et blessures sont conservées dans les faits de la porte.
 
 Le **contact de mêlée** (`contact`) est un coup de poing réellement porté à courte portée. Cinq contacts reçus provoquent un **KO** (`knockout`) non létal de cinq minutes réelles. La **dégradation** (`damage`) d'un meuble ou terminal le rend **cassé** (`broken`) après un tir ou cinq coups de poing.
+
+Un **objet réparable** (`repairable object`) est un meuble dont la scène autorise l'intervention automatique du Service de maintenance après sa dégradation. Son état visible passe de **cassé** à **en service**, puis revient à son état fonctionnel après la remise en service acceptée par le serveur.
+
+| affectation de commission au comptoir vendeur | `CommissionAssignment` |

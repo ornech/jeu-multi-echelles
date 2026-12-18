@@ -299,6 +299,10 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
                 ("available", literal(credit(*available, *payment_decimals))),
             ],
         ),
+        ServerMessage::View {
+            content: ViewContent::PersonalItems { items, .. },
+            ..
+        } => literal(items.len().to_string()),
         ServerMessage::BasketRevised { lines, .. } => {
             let mut out = catalog.render("basket.revised", &[]);
             for review in lines {

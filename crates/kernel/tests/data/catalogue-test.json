@@ -688,6 +688,81 @@
         "source": "tick"
        }
       ]
+     },
+     {
+      "fact_type": "vessel.destination.programmed",
+      "category": "navigation",
+      "message_id": "trajet.depart",
+      "params": [
+       {
+        "name": "destination",
+        "source": "payload"
+       },
+       {
+        "name": "tick",
+        "source": "tick"
+       }
+      ]
+     },
+     {
+      "fact_type": "vessel.clearance.programmed",
+      "category": "navigation",
+      "message_id": "trajet.depart",
+      "params": [
+       {
+        "name": "destination",
+        "source": "payload"
+       },
+       {
+        "name": "tick",
+        "source": "tick"
+       }
+      ]
+     },
+     {
+      "fact_type": "vessel.jump.started",
+      "category": "navigation",
+      "message_id": "trajet.saut",
+      "params": [
+       {
+        "name": "destination",
+        "source": "payload"
+       },
+       {
+        "name": "tick",
+        "source": "tick"
+       }
+      ]
+     },
+     {
+      "fact_type": "vessel.jump.emerged",
+      "category": "navigation",
+      "message_id": "trajet.emergence",
+      "params": [
+       {
+        "name": "station",
+        "source": "payload"
+       },
+       {
+        "name": "tick",
+        "source": "tick"
+       }
+      ]
+     },
+     {
+      "fact_type": "vessel.docking.completed",
+      "category": "navigation",
+      "message_id": "trajet.arrivee",
+      "params": [
+       {
+        "name": "station",
+        "source": "payload"
+       },
+       {
+        "name": "tick",
+        "source": "tick"
+       }
+      ]
      }
     ],
     "reason": "reference_world"

@@ -133,6 +133,13 @@ func contact(kind: int, target: int, aux: int, room: String, station: bool,
 	return _intent(args)
 
 
+func contact_repair(target: int, room: String, station: bool) -> Dictionary:
+	var args := PackedStringArray(["contact-repair", "--target", str(target), "--room", room])
+	if station:
+		args.append("--station")
+	return _intent(args)
+
+
 func station_presence(module: int, x_mm: int, y_mm: int, armed: bool,
 		present: bool) -> Dictionary:
 	return _intent(PackedStringArray(["station-presence", "--module", str(module),
@@ -177,6 +184,20 @@ func depart(to: String, acceleration_mm_s2: int) -> Dictionary:
 			str(acceleration_mm_s2)]))
 
 
+## Orders the clearance towards the station of a later jump (specs/noyau/saut-et-emergence.md,
+## rule 1 bis): the result of the intent, or a refusal. Blocks: call it off the main thread.
+func clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> Dictionary:
+	return _intent(PackedStringArray(["clearance", "--to", to, "--acceleration",
+			str(acceleration_mm_s2), "--distance", str(distance_m)]))
+
+
+## Orders the vessel to jump to the station `to` at the overdrive `overdrive_pct`, in percent
+## (`client jump`, specs/noyau/saut-et-emergence.md): the result of the intent, or a refusal.
+## Blocks while the agent runs: call it off the main thread.
+func jump(to: String, overdrive_pct: int) -> Dictionary:
+	return _intent(PackedStringArray(["jump", "--to", to, "--overdrive", str(overdrive_pct)]))
+
+
 func system_set(subject: String, operation: String, target: String, value: String) -> Dictionary:
 	return _intent(PackedStringArray(["system-set", "--subject", subject, "--operation",
 			operation, "--target", target, "--value", value]))
@@ -213,8 +234,11 @@ func delivery_complete(contract: int) -> Dictionary:
 
 
 ## The character steps up to the counter `counter` (specs/noyau/comptoir-et-terminal-commercial.md).
-func counter_enter(counter: int) -> Dictionary:
-	return _intent(PackedStringArray(["counter-enter", "--counter", str(counter)]))
+func counter_enter(counter: int, issuer := 0) -> Dictionary:
+	var command := PackedStringArray(["counter-enter", "--counter", str(counter)])
+	if issuer > 0:
+		command.append_array(["--issuer", str(issuer)])
+	return _intent(command)
 
 
 func counter_leave() -> Dictionary:
@@ -235,6 +259,24 @@ func basket_submit(vessel: int, lines: Array) -> Dictionary:
 			text += ":%d" % int(line["quantity"])
 		command.append_array(["--line", text])
 	return _intent(command)
+
+
+## Requests an authoritative inventory transfer; the caller refreshes its view afterward.
+func transfer_personal_item(item_id: int, target: String) -> Dictionary:
+	if not target in ["carried", "locker"]:
+		return _refusal("client.bad_param")
+	return _intent(PackedStringArray(["personal-item-transfer", "--item", str(item_id),
+			"--target", target]))
+
+
+func equip_personal_item(item_id: int) -> Dictionary:
+	if item_id <= 0:
+		return _refusal("client.bad_param")
+	return _intent(PackedStringArray(["personal-item-equip", "--item", str(item_id)]))
+
+
+func unequip_personal_item() -> Dictionary:
+	return _intent(PackedStringArray(["personal-item-equip"]))
 
 
 ## Runs the agent with `command` and gives its single line, an intent result or a refusal.

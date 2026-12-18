@@ -31,6 +31,7 @@ pub enum MoveRefusal {
     SameRoom,
     RoomUnreachable,
     CrewOnly,
+    PrivateCabin,
 }
 
 impl MoveRefusal {
@@ -41,6 +42,7 @@ impl MoveRefusal {
             MoveRefusal::SameRoom => "presence.same_room",
             MoveRefusal::RoomUnreachable => "presence.room_unreachable",
             MoveRefusal::CrewOnly => "presence.crew_only",
+            MoveRefusal::PrivateCabin => "presence.private_cabin",
         }
     }
 }
@@ -81,8 +83,22 @@ fn piece<'a>(plan: &'a DeckPlan, id: &str) -> Option<&'a DeckPiece> {
 /// (section 3.4); at equal length, the first by the identifiers of its rooms. A room whose
 /// genre is in `closed` is neither entered nor crossed.
 pub fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) -> Option<u64> {
+    route_access(plan, from, to, closed, false)
+}
+
+/// Route used by a character whose access includes a captain's private cabin.
+pub(crate) fn route_access(
+    plan: &DeckPlan,
+    from: &str,
+    to: &str,
+    closed: &[String],
+    allow_private: bool,
+) -> Option<u64> {
     let start = piece(plan, from)?;
-    let open = |p: &DeckPiece| !closed.contains(&p.kind);
+    // A crew member already recorded in the private room may leave it, but can never
+    // route back through it. This lets old room facts and active orders recover safely.
+    let open =
+        |p: &DeckPiece| !closed.contains(&p.kind) && (allow_private || !p.private_to_captain);
     let mut best: BTreeMap<&str, (u64, Vec<&str>)> = BTreeMap::new();
     let mut queue = BinaryHeap::new();
     queue.push(Reverse((0u64, vec![start.piece.as_str()])));
@@ -272,6 +288,11 @@ impl Presence {
             return Err(MoveRefusal::SameRoom);
         }
         let crew = self.crew_vessel.get(&character) == Some(&vessel);
+        if target.private_to_captain
+            && (!self.routine.is_controlled(character) || !self.routine.commands(character))
+        {
+            return Err(MoveRefusal::PrivateCabin);
+        }
         let closed: &[String] = if crew {
             &[]
         } else {
@@ -280,12 +301,16 @@ impl Presence {
         if closed.contains(&target.kind) {
             return Err(MoveRefusal::CrewOnly);
         }
-        if route(plan, &from, room, closed).is_none() {
-            return Err(if route(plan, &from, room, &[]).is_some() {
-                MoveRefusal::CrewOnly
-            } else {
-                MoveRefusal::RoomUnreachable
-            });
+        let allow_private =
+            self.routine.is_controlled(character) && self.routine.commands(character);
+        if route_access(plan, &from, room, closed, allow_private).is_none() {
+            return Err(
+                if route_access(plan, &from, room, &[], allow_private).is_some() {
+                    MoveRefusal::CrewOnly
+                } else {
+                    MoveRefusal::RoomUnreachable
+                },
+            );
         }
         Ok(FactPayload::CharacterRoomChanged {
             character,
@@ -348,6 +373,33 @@ mod tests {
             ],
             exterior_doors: Vec::new(),
         }
+    }
+
+    #[test]
+    fn npc_routes_cannot_enter_or_cross_the_private_cabin() {
+        let mut cabin = room("cabin", "quarters", [10, 0, 10, 10]);
+        cabin.private_to_captain = true;
+        let plan = DeckPlan {
+            hull: [30, 10],
+            pieces: vec![
+                room("corridor_a", "corridor", [0, 0, 10, 10]),
+                cabin,
+                room("corridor_b", "corridor", [20, 0, 10, 10]),
+            ],
+            doors: vec![
+                door("corridor_a", "cabin", [10, 2, 1, 2], 1_000),
+                door("cabin", "corridor_b", [20, 2, 1, 2], 1_000),
+            ],
+            exterior_doors: Vec::new(),
+        };
+
+        assert_eq!(route(&plan, "corridor_a", "cabin", &[]), None);
+        assert_eq!(route(&plan, "corridor_a", "corridor_b", &[]), None);
+        assert_eq!(route(&plan, "cabin", "corridor_b", &[]), Some(1_000));
+        assert_eq!(
+            route_access(&plan, "corridor_a", "cabin", &[], true),
+            Some(1_000)
+        );
     }
 
     /// PA-T04: a closed genre is neither entered nor crossed; a longer way around it is taken.

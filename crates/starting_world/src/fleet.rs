@@ -61,6 +61,8 @@ pub(crate) struct Port {
 pub(crate) struct Vessel {
     pub fleet: usize,
     pub class: usize,
+    /// The preset among those of its class.
+    pub preset: usize,
     pub registration: String,
     pub crew: i64,
     /// The establishment it is at or holds near.
@@ -117,6 +119,25 @@ fn centre(draw_params: &ClassDraw, n: usize, members: i64) -> i128 {
     i128::try_from(n.saturating_sub(1)).unwrap_or(0) * SCALE * position / span
 }
 
+/// Draws the preset of a vessel among those of its class, each in proportion to its share; a
+/// class with a single preset takes no draw (`specs/noyau/choix-du-prereglage.md`).
+fn draw_preset(root: u64, vessel: u64, class: &VesselClass) -> usize {
+    if class.presets.len() < 2 {
+        return 0;
+    }
+    let total: i64 = class.presets.iter().map(|p| p.share).sum();
+    let total = u64::try_from(total).unwrap_or(1).max(1);
+    let mut r = draw(root, "vessel_preset", vessel, 0) % total;
+    for (at, preset) in class.presets.iter().enumerate() {
+        let share = u64::try_from(preset.share).unwrap_or(0);
+        if r < share {
+            return at;
+        }
+        r -= share;
+    }
+    class.presets.len() - 1
+}
+
 /// Draws the class of a vessel among `candidates` (indices in `classes`, by maximum crew).
 fn draw_class(
     root: u64,
@@ -163,7 +184,7 @@ fn classes_of(
         for id in &fleet.classes {
             match classes.iter().find(|c| &c.id == id) {
                 None => return refuse("genesis.unknown_class", id.clone()),
-                Some(c) if c.preset.is_none() => {
+                Some(c) if c.presets.is_empty() => {
                     return refuse("genesis.preset_missing", id.clone());
                 }
                 Some(_) => {}
@@ -382,13 +403,14 @@ pub(crate) fn vessels(
     let crew = crews(root, &drawn, fleets, classes, rules.crew_total)?;
     let mut counts: BTreeMap<usize, i64> = BTreeMap::new();
     let mut vessels: Vec<Vessel> = Vec::new();
-    for ((f, class), crew) in drawn.into_iter().zip(crew) {
+    for (index, ((f, class), crew)) in drawn.into_iter().zip(crew).enumerate() {
         let k = counts.entry(f).or_insert(0);
         *k += 1;
         let port = fleets[f].port;
         vessels.push(Vessel {
             fleet: f,
             class,
+            preset: draw_preset(root, u64::try_from(index).unwrap_or(0), &classes[class]),
             registration: format!("{}-{:02}", fleets[f].prefix, k),
             crew,
             place: ports[port].neighbour.unwrap_or(port),

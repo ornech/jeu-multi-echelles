@@ -1,19 +1,22 @@
 extends RefCounted
-## PLAN (specs/noyau/ordre-de-depart.md, 3.4): the search among the stations with a dock, the
-## acceleration step, the estimate of the flight and the last answer to an order. The estimate is
-## a display computation; the kernel alone decides, at the order. The lower half also renders the
+## PLAN (specs/noyau/ordre-de-depart.md, 3.4; specs/noyau/saut-et-emergence.md): every station
+## with a dock, nearest first, each with the way to reach it: a flight when it turns around the
+## central body of the vessel, a jump otherwise. A search and a body filter narrow the list; the
+## estimate of the flight or of the jump follows the station chosen. DÉPART sends a flight order;
+## for a jump, DÉGAGER sends the clearance from the berth and CIBLE gives the station to the jump
+## lever of the cockpit, which fires the jump. The estimate is a display computation; the kernel alone decides, at the order.
 ## Active-flight progress is displayed on PROG; PLAN only prepares a departure.
 
 const Flight := preload("res://pilot/mfd/flight.gd")
 
-## At most this many stations listed.
+## At most this many stations shown at once; the list scrolls with the choice.
 const LISTED := 12
-## Step shown at the opening: the largest permitted that does not exceed it.
-const OPENING_MM_S2 := 1000
 const ROUTE := Rect2(8, 326, 260, 148)
 const TIMELINE := Rect2(8, 504, 584, 54)
 const ROUTE_SAMPLES := 48
 const INVERSION_PULSE_MS := 1000.0
+## Beyond this distance, in metres, the list counts in millions of km.
+const FAR_M := 10.0e9
 ## Accented letters and what they fold to, for a search without accents.
 const FOLDED := {"à": "a", "â": "a", "ä": "a", "á": "a", "ã": "a", "å": "a", "ç": "c",
 		"é": "e", "è": "e", "ê": "e", "ë": "e", "í": "i", "ì": "i", "î": "i", "ï": "i", "ñ": "n",
@@ -29,21 +32,63 @@ static func fold(text: String) -> String:
 	return folded
 
 
-## The stations whose name or body contains the search, the berth left out, at most `LISTED`.
+## The vessel from the root of the sky, in metres.
+static func _here(screen: Control) -> Vector2:
+	var frame := str(screen.sky.operational(screen.subject).get("frame", ""))
+	return screen.sky.vessel(Time.get_ticks_msec()) + screen.sky.absolute(frame, screen.time_ms())
+
+
+## The distance from the vessel to the body of `dock`, in metres.
+static func distance(screen: Control, dock: Dictionary) -> float:
+	return _here(screen).distance_to(screen.sky.absolute(str(dock.body), screen.time_ms()))
+
+
+## Every station but the berth, nearest first, then by name: {name, body, distance_m}.
+static func _all(screen: Control) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var berth := str(screen.vessel().get("berth", ""))
+	var here := _here(screen)
+	for dock: Dictionary in screen.sky.docks:
+		if dock.name == berth:
+			continue
+		var entry := dock.duplicate()
+		entry.distance_m = here.distance_to(screen.sky.absolute(str(dock.body), screen.time_ms()))
+		found.append(entry)
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.distance_m < b.distance_m or (a.distance_m == b.distance_m
+				and str(a.name) < str(b.name)))
+	return found
+
+
+## The bodies with a station, nearest first: what the body filter goes through.
+static func bodies(screen: Control) -> Array[String]:
+	var found: Array[String] = []
+	for dock in _all(screen):
+		if not str(dock.body) in found:
+			found.append(str(dock.body))
+	return found
+
+
+## The stations kept by the search and the body filter, nearest first.
 static func matches(screen: Control) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var wanted := fold(screen.search)
-	var berth := str(screen.vessel().get("berth", ""))
-	for dock: Dictionary in screen.sky.docks:
-		if dock.name == berth:
+	for dock in _all(screen):
+		if not screen.body_filter.is_empty() and dock.body != screen.body_filter:
 			continue
 		# An empty search keeps every station: `contains` finds no empty text.
 		if wanted.is_empty() or fold(dock.name).contains(wanted) \
 				or fold(screen.texts.text(dock.body)).contains(wanted):
 			found.append(dock)
-			if found.size() == LISTED:
-				break
 	return found
+
+
+## The index of the station chosen among `found`: the one named, or the nearest.
+static func chosen_index(screen: Control, found: Array[Dictionary]) -> int:
+	for at in found.size():
+		if found[at].name == screen.chosen_name:
+			return at
+	return 0
 
 
 ## The station chosen, or empty.
@@ -51,50 +96,132 @@ static func chosen(screen: Control) -> Dictionary:
 	var found := matches(screen)
 	if found.is_empty():
 		return {}
-	return found[clampi(screen.choice, 0, found.size() - 1)]
+	return found[chosen_index(screen, found)]
 
 
-## The steps of `pilote.json` that do not exceed the highest acceleration permitted.
-static func steps(screen: Control) -> Array[int]:
-	var permitted: Array[int] = []
-	var highest := int(screen.vessel().get("max_acceleration_mm_s2", 0))
-	for step: Variant in screen.settings.get("accelerations_mm_s2", []):
-		if int(step) <= highest:
-			permitted.append(int(step))
-	return permitted
+## The trip profiles of `pilote.json` (specs/noyau/profils-de-trajet.md, 3.1): {key, acceleration},
+## the acceleration in mm/s², the ceiling times the share, rounded down; 0 greys the profile out.
+static func profiles(screen: Control) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var ceiling := int(screen.vessel().get("max_acceleration_mm_s2", 0))
+	for profile: Dictionary in screen.settings.get("trip_profiles", []):
+		found.append({"key": str(profile.key),
+				"acceleration": ceiling * int(profile.share_permille) / 1000})
+	return found
 
 
-## The index of the step set, among the permitted ones; -1 when none is.
+## The index of the profile set; at the opening, the one `pilote.json` names. -1 when none is.
 static func step_index(screen: Control) -> int:
-	var permitted := steps(screen)
-	if permitted.is_empty():
+	var offered := profiles(screen)
+	if offered.is_empty():
 		return -1
 	if screen.step < 0:
-		var opening := 0
-		for at in permitted.size():
-			if permitted[at] <= OPENING_MM_S2:
-				opening = at
-		return opening
-	return mini(screen.step, permitted.size() - 1)
+		var opening := str(screen.settings.get("trip_profile_opening", ""))
+		for at in offered.size():
+			if offered[at].key == opening:
+				return at
+		return 0
+	return mini(screen.step, offered.size() - 1)
 
 
-## The acceleration set, in mm/s², or 0.
+## The acceleration of the profile set, in mm/s², or 0.
 static func acceleration(screen: Control) -> int:
 	var at := step_index(screen)
-	return steps(screen)[at] if at >= 0 else 0
+	return int(profiles(screen)[at].acceleration) if at >= 0 else 0
 
 
-## Whether the station turns around the central body the vessel stands around.
+## The change of speed the fuel still allows, in m/s (specs/noyau/profils-de-trajet.md, 5.1):
+## at the ceiling the vessel burns the flow each second and gains the ceiling in speed.
+static func delta_v(fuel_kg: float, ceiling_mm_s2: float, flow_g_s: float) -> float:
+	return maxf(fuel_kg, 0.0) * ceiling_mm_s2 / flow_g_s if flow_g_s > 0.0 else 0.0
+
+
+## A flight over `length_m` at `a_mm_s2`, by the law of the kernel (specs/noyau/profils-de-trajet.md,
+## 4.2): {duration_s, burned_kg, left_kg, dry, back}. `back`: the same flight again, with the fuel
+## left at the arrival, does not run dry.
+static func trip(length_m: float, a_mm_s2: float, fuel_kg: float, ceiling_mm_s2: float,
+		flow_g_s: float) -> Dictionary:
+	var duration_s := 2.0 * sqrt(length_m / (a_mm_s2 / 1000.0))
+	var share := minf(a_mm_s2 / maxf(ceiling_mm_s2, 1.0), 1.0)
+	var burned := ceilf(flow_g_s / 1000.0 * share * duration_s)
+	var left := fuel_kg - burned
+	return {"duration_s": duration_s, "burned_kg": burned, "left_kg": left, "dry": left < 0.0,
+			"back": left >= burned}
+
+
+## Whether a flight reaches the station: it turns around the central body of the vessel.
+## Another station is reached by a jump.
 static func reachable(screen: Control, dock: Dictionary) -> bool:
 	var body: Dictionary = screen.sky.bodies.get(dock.body, {})
 	var centre := str(body.get("centre", dock.body))
 	return centre == str(screen.sky.operational(screen.subject).get("frame", ""))
 
 
-## Whether DÉPART can send the order.
+## Whether DÉPART can send a flight order.
 static func can_depart(screen: Control) -> bool:
 	var dock := chosen(screen)
 	return not dock.is_empty() and acceleration(screen) > 0 and reachable(screen, dock)
+
+
+## Whether the chosen station is reached by a jump.
+static func can_jump(screen: Control) -> bool:
+	var dock := chosen(screen)
+	return not dock.is_empty() and not reachable(screen, dock)
+
+
+## Whether the vessel is at a berth: a jump then starts with a clearance
+## (specs/noyau/saut-et-emergence.md, rule 1 bis).
+static func moored(screen: Control) -> bool:
+	return not str(screen.vessel().get("berth", "")).is_empty() \
+			and screen.vessel().get("berth") != null
+
+
+## The clearance distances of `pilote.json`, in metres.
+static func clearance_distances(screen: Control) -> Array[int]:
+	var offered: Array[int] = []
+	for distance: Variant in screen.settings.get("clearance_distances_m", []):
+		offered.append(int(distance))
+	return offered
+
+
+## The clearance distance set, in metres, or 0 when none is offered.
+static func clearance_distance(screen: Control) -> int:
+	var offered := clearance_distances(screen)
+	return offered[screen.clearance_at % offered.size()] if not offered.is_empty() else 0
+
+
+## The overdrives of `pilote.json`, in percent (specs/noyau/saut-et-emergence.md, rule 4).
+static func overdrives(screen: Control) -> Array[int]:
+	var offered: Array[int] = []
+	for level: Variant in screen.settings.get("jump_overdrives_pct", []):
+		offered.append(int(level))
+	return offered
+
+
+## The overdrive set, in percent; 100 when none is offered.
+static func overdrive(screen: Control) -> int:
+	var offered := overdrives(screen)
+	return offered[screen.overdrive_at % offered.size()] if not offered.is_empty() else 100
+
+
+## An overdrive as a factor: ×1, ×1.5, ×2.
+static func factor(screen: Control, pct: int) -> String:
+	return screen.t("plan.overdrive_x", {"v": "%d" % (pct / 100) if pct % 100 == 0
+			else "%.1f" % (pct / 100.0)})
+
+
+## Whether DÉGAGER can send a clearance order towards the chosen station of a jump.
+static func can_clear(screen: Control) -> bool:
+	return can_jump(screen) and moored(screen) and acceleration(screen) > 0 \
+			and clearance_distance(screen) > 0
+
+
+## The share of the jump reserve charged, 0 to 1 (specs/noyau/saut-et-emergence.md, rule 3).
+static func charge(screen: Control) -> float:
+	var vessel: Dictionary = screen.vessel()
+	var capacity := float(vessel.get("jump_reserve_capacity_m", 0))
+	return clampf(float(vessel.get("jump_reserve_m", 0)) / capacity, 0.0, 1.0) \
+			if capacity > 0.0 else 0.0
 
 
 ## The visual phase, derived only from the last pilot projection and its displayed time.
@@ -113,21 +240,51 @@ static func phase(screen: Control) -> String:
 	return "braking"
 
 
+## A distance for the list: km near, millions of km far.
+static func _length(screen: Control, metres: float) -> String:
+	if metres >= FAR_M:
+		return screen.t("plan.mkm", {"v": "%.1f" % (metres / 1.0e9)})
+	return screen.t("unit.km", {"v": "%d" % roundi(metres / 1000.0)})
+
+
+## A length of time, in days past a day.
+static func _duration(screen: Control, length_s: float) -> String:
+	var days := int(length_s / 86400.0)
+	var rest: String = screen.span(fmod(length_s, 86400.0) * 1000.0)
+	return screen.t("plan.days", {"d": days, "time": rest}) if days > 0 else rest
+
+
 static func paint(screen: Control) -> void:
 	var y := 46.0
 	var cursor := "_" if screen.typing else ""
 	screen.text(8, y, screen.t("plan.search", {"text": screen.search + cursor}),
 			screen.YELLOW if screen.typing else screen.GREEN)
 	var found := matches(screen)
-	var dock := chosen(screen)
+	screen.right(screen.SIDE - 8, y, screen.t("plan.filter", {"body":
+			screen.texts.text(screen.body_filter) if not screen.body_filter.is_empty()
+			else screen.t("plan.every_body"), "n": found.size()}), screen.GREEN_DIM)
 	if found.is_empty():
 		screen.text(16, y + 24, screen.t("plan.none"), screen.GREY_DIM)
-	for listed in found:
+	var at := chosen_index(screen, found)
+	var first := clampi(at - LISTED / 2, 0, maxi(found.size() - LISTED, 0))
+	for index in range(first, mini(first + LISTED, found.size())):
+		var listed: Dictionary = found[index]
 		y += screen.LINE
-		var mine: bool = listed == dock
-		screen.text(16, y + 6, screen.t("plan.station", {"name": listed.name,
-				"body": screen.texts.text(listed.body)}), screen.YELLOW if mine else screen.GREEN_DIM)
-	_estimate(screen, dock)
+		var colour: Color = screen.YELLOW if index == at else screen.GREEN_DIM
+		screen.text(16, y + 6, (">" if index == at else " ") + screen.t("plan.station",
+				{"name": listed.name, "body": screen.texts.text(listed.body)}), colour)
+		screen.right(500, y + 6, _length(screen, float(listed.distance_m)), colour, 12)
+		screen.right(screen.SIDE - 8, y + 6, screen.t("plan.mode." + ("flight"
+				if reachable(screen, listed) else "jump")), colour, 12)
+	if first > 0:
+		screen.right(screen.SIDE - 8, 58, "▲", screen.GREEN_DIM, 12)
+	if first + LISTED < found.size():
+		screen.right(screen.SIDE - 8, 46 + screen.LINE * (LISTED + 1), "▼", screen.GREEN_DIM, 12)
+	var dock := {} if found.is_empty() else found[at]
+	if not dock.is_empty() and not reachable(screen, dock):
+		_jump_estimate(screen, dock)
+	else:
+		_estimate(screen, dock)
 	var answer: Dictionary = screen.answer
 	if not answer.is_empty():
 		var accepted: bool = answer.get("type") == "intent.result" \
@@ -137,40 +294,103 @@ static func paint(screen: Control) -> void:
 				answer.get("params", {})), screen.GREEN if accepted else screen.RED, 12)
 
 
-## The chosen station, its distance, and the flight at the acceleration set.
+## The profile set, then the chosen station, its distance, and one line per profile: the time,
+## the fuel burnt, the Δv left at the arrival, the way back (specs/noyau/profils-de-trajet.md, 3.2).
+## A dry tank or no way back warns without blocking DÉPART.
 static func _estimate(screen: Control, dock: Dictionary) -> void:
 	var y := 300.0
-	var a := acceleration(screen)
-	screen.text(8, y, screen.t("plan.acceleration", {"value": "%.1f" % (a / 1000.0)}),
-			screen.GREEN)
+	_profile_line(screen, y)
 	if dock.is_empty():
 		return
 	y += screen.LINE + 6
 	screen.text(8, y, screen.t("plan.destination", {"name": dock.name,
 			"body": screen.texts.text(dock.body)}), screen.GREY)
-	if not reachable(screen, dock):
-		screen.text(8, y + screen.LINE + 6, screen.t("plan.out_of_reach"), screen.AMBER)
-		return
-	var now := Time.get_ticks_msec()
-	var target: Vector2 = screen.sky.orbit_point(screen.sky.bodies[dock.body], screen.time_ms())
-	var length: float = screen.sky.vessel(now).distance_to(target)
-	var rows := [[screen.t("plan.distance"), screen.t("unit.km",
-			{"v": "%d" % roundi(length / 1000.0)})]]
-	if a > 0:
-		var duration_s := 2.0 * sqrt(length / (a / 1000.0))
-		var vessel: Dictionary = screen.vessel()
-		var ceiling := maxf(float(vessel.get("max_acceleration_mm_s2", 0)), 1.0)
-		var flow := float(vessel.get("fuel_flow_g_s", 0)) / 1000.0
-		var burned := ceilf(flow * minf(a / ceiling, 1.0) * duration_s)
-		var left := float(vessel.get("fuel_kg", 0)) - burned
-		rows.append([screen.t("plan.duration"), screen.t("plan.about",
-				{"v": screen.span(duration_s * 1000.0)})])
-		rows.append([screen.t("plan.burned"), screen.t("plan.about",
-				{"v": screen.t("plan.kg", {"v": "%d" % roundi(burned)})})])
-		rows.append([screen.t("plan.left"), screen.t("plan.about",
-				{"v": screen.t("plan.kg", {"v": "%d" % roundi(left)})}) if left >= 0.0
-				else screen.t("plan.dry")])
-	screen.column(8, y + screen.LINE + 6, screen.t("plan.flight"), screen.GREEN, rows)
+	var length := float(dock.distance_m)
+	y += screen.LINE
+	screen.text(8, y, screen.t("plan.distance"), screen.GREEN_DIM, 12)
+	screen.right(230, y, _length(screen, length), screen.GREEN, 12)
+	y += screen.LINE + 6
+	screen.text(8, y, screen.t("plan.flight"), screen.GREEN)
+	y += screen.LINE
+	for column: Array in [[8, "plan.col.profile"], [230, "plan.col.duration"],
+			[330, "plan.col.burned"], [450, "plan.col.delta_v"], [screen.SIDE - 8, "plan.col.back"]]:
+		if column[0] == 8:
+			screen.text(column[0], y, screen.t(column[1]), screen.GREY, 12)
+		else:
+			screen.right(column[0], y, screen.t(column[1]), screen.GREY, 12)
+	var vessel: Dictionary = screen.vessel()
+	var ceiling := float(vessel.get("max_acceleration_mm_s2", 0))
+	var flow := float(vessel.get("fuel_flow_g_s", 0))
+	var fuel := float(vessel.get("fuel_kg", 0))
+	var set_at := step_index(screen)
+	var offered := profiles(screen)
+	for at in offered.size():
+		y += screen.LINE
+		var profile: Dictionary = offered[at]
+		var colour: Color = screen.YELLOW if at == set_at else screen.GREEN_DIM
+		var label: String = (">" if at == set_at else " ") + screen.t("profile." + profile.key)
+		if int(profile.acceleration) <= 0:
+			screen.text(8, y, label, screen.GREY_DIM, 12)
+			screen.right(screen.SIDE - 8, y, screen.t("none"), screen.GREY_DIM, 12)
+			continue
+		var found := trip(length, float(profile.acceleration), fuel, ceiling, flow)
+		screen.text(8, y, label, colour, 12)
+		screen.right(230, y, _duration(screen, found.duration_s), colour, 12)
+		screen.right(330, y, _kg(screen, found.burned_kg), colour, 12)
+		if found.dry:
+			screen.right(450, y, screen.t("plan.dry"), screen.RED, 12)
+		else:
+			screen.right(450, y, _km_s(screen, delta_v(found.left_kg, ceiling, flow)), colour, 12)
+		screen.right(screen.SIDE - 8, y, screen.t("plan.back_yes" if found.back else "plan.back_no"),
+				colour if found.back else screen.AMBER, 12)
+
+
+## The profile set and its acceleration.
+static func _profile_line(screen: Control, y: float) -> void:
+	var at := step_index(screen)
+	screen.text(8, y, screen.t("plan.profile", {"name": screen.t("profile."
+			+ profiles(screen)[at].key) if at >= 0 else screen.t("none"),
+			"value": "%.1f" % (acceleration(screen) / 1000.0)}), screen.GREEN)
+
+
+## A speed in km/s.
+static func _km_s(screen: Control, m_s: float) -> String:
+	return screen.t("unit.km_s", {"v": "%.1f" % (m_s / 1000.0)})
+
+
+## The chosen station out of the system of the vessel, and the jump to it: the distance and the
+## time in transit at the overdrive set, the emergence at the edge of its control zone, and the
+## reserve the jump burns, the distance times the overdrive (specs/noyau/saut-et-emergence.md, rule 4).
+static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
+	var y := 300.0
+	screen.text(8, y, screen.t("plan.jump_mode"), screen.YELLOW)
+	y += screen.LINE + 6
+	screen.text(8, y, screen.t("plan.destination", {"name": dock.name,
+			"body": screen.texts.text(dock.body)}), screen.GREY)
+	var length := float(dock.distance_m)
+	var rows := [[screen.t("plan.distance"), _length(screen, length)]]
+	var pct := overdrive(screen)
+	rows.append([screen.t("plan.overdrive"), factor(screen, pct)])
+	var speed := float(screen.settings.get("jump_speed_m_s", 0))
+	if speed > 0.0:
+		rows.append([screen.t("plan.transit"), screen.t("plan.about",
+				{"v": _duration(screen, length / (speed * pct / 100.0))})])
+	var need := length * pct / 100.0
+	rows.append([screen.t("plan.emergence"), screen.t("plan.control_edge")])
+	var vessel: Dictionary = screen.vessel()
+	var reserve := float(vessel.get("jump_reserve_m", 0))
+	rows.append([screen.t("plan.reserve"), screen.t("plan.charge",
+			{"n": "%d" % floori(charge(screen) * 100.0)})])
+	rows.append([screen.t("plan.reserve_need"), screen.t("plan.reserve_enough"
+			if reserve >= need else ("plan.reserve_short"
+			if float(vessel.get("jump_reserve_capacity_m", 0)) >= need
+			else "plan.reserve_never"))])
+	rows.append([screen.t("plan.clearance"), screen.t("plan.clear_first",
+			{"km": clearance_distance(screen) / 1000}) if moored(screen)
+			else screen.t("plan.clear_done")])
+	y += screen.LINE + 6
+	screen.column(8, y, screen.t("plan.jump"), screen.GREEN, rows)
+	_profile_line(screen, y + (rows.size() + 1) * (screen.LINE + 4))
 
 
 ## The active flight plan, rendered from the server flight projection. No state is sent back.

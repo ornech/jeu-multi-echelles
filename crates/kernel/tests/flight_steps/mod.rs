@@ -37,7 +37,20 @@ pub(crate) fn flight_limit(world: &mut KernelWorld, max_acceleration: i64) {
             reason: common::reason(),
         },
     );
-    record(world, market_support::flight_convention(common::reason()));
+    // The convention names the acceleration cap once its property is defined, as the data does.
+    let cap_defined = world.kernel.fact_log().iter().any(|fact| {
+        matches!(fact.payload(), FactPayload::PropertyDefined { property, .. }
+            if property == market_support::ACCELERATION_CAP)
+    });
+    let mut convention = market_support::flight_convention(common::reason());
+    if let FactPayload::FlightConventionDefined {
+        acceleration_cap_property,
+        ..
+    } = &mut convention
+    {
+        *acceleration_cap_property = cap_defined.then(|| market_support::ACCELERATION_CAP.into());
+    }
+    record(world, convention);
     let tick = world.tick;
     world
         .kernel
@@ -215,6 +228,56 @@ fn only_fact(world: &mut KernelWorld, name: &str, vessel: &str) -> (u64, BTreeMa
 fn fuel_is_conserved(world: &mut KernelWorld, vessel: String, expected: i64) {
     let burned = only_fact(world, "vessel.flight.arrived", &vessel).1["burned"];
     assert_eq!(tank(world, &vessel) + burned, expected);
+}
+
+#[then(expr = "le carburant à bord et le carburant brûlé de {string} totalisent {int} kg")]
+fn fuel_burned_is_conserved(world: &mut KernelWorld, vessel: String, expected: i64) {
+    fuel_is_conserved(world, vessel, expected);
+}
+
+#[then(expr = "le carburant brûlé par {string} est {int} kg, à {int} pour cent près")]
+fn fuel_burned_is(world: &mut KernelWorld, vessel: String, expected: i64, percent: i64) {
+    let burned = only_fact(world, "vessel.flight.arrived", &vessel).1["burned"];
+    assert_close("burned fuel", burned, expected, expected * percent / 100);
+}
+
+/// Advances day by day until the vessel has a fact of this type; a year at most.
+fn advance_until(world: &mut KernelWorld, name: &str, vessel: &str) {
+    const DAY_TICKS: u64 = 24 * 60;
+    let id = number(world, vessel);
+    let seen = |world: &KernelWorld| {
+        world.kernel.fact_log().iter().any(|fact| {
+            matches!(fact.payload(), FactPayload::Declared(d)
+                if d.fact.name == name && d.fields["vessel_id"] == id)
+        })
+    };
+    for _ in 0..366 {
+        if seen(world) {
+            return;
+        }
+        let next = world.tick + DAY_TICKS;
+        advance(world, next);
+    }
+    assert!(seen(world), "no {name} for {vessel} within a year");
+}
+
+#[when(expr = "le monde avance jusqu'à l'amarrage de {string}")]
+fn advancing_to_docking(world: &mut KernelWorld, vessel: String) {
+    advance_until(world, "vessel.docking.completed", &vessel);
+}
+
+#[when(expr = "le monde avance jusqu'à la panne sèche de {string}")]
+fn advancing_to_exhaustion(world: &mut KernelWorld, vessel: String) {
+    advance_until(world, "vessel.flight.exhausted", &vessel);
+}
+
+#[then(expr = "la programmation donne {string}")]
+fn programming_gives(world: &mut KernelWorld, outcome: String) {
+    if outcome == "acceptée" {
+        accepted(world);
+    } else {
+        refused(world, &outcome);
+    }
 }
 
 #[then(expr = "l'arrivée de {string} à {string} est enregistrée au tick {int}")]

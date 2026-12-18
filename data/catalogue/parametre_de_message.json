@@ -10,5 +10,65 @@
     "nom": "tick",
     "source": "tick",
     "definir_message": "valdrik_m1_v1.vessel.departure.occurred"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.destination.programmed.destination",
+    "nom": "destination",
+    "source": "payload",
+    "definir_message": "valdrik_m1_v1.vessel.destination.programmed"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.destination.programmed.tick",
+    "nom": "tick",
+    "source": "tick",
+    "definir_message": "valdrik_m1_v1.vessel.destination.programmed"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.clearance.programmed.destination",
+    "nom": "destination",
+    "source": "payload",
+    "definir_message": "valdrik_m1_v1.vessel.clearance.programmed"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.clearance.programmed.tick",
+    "nom": "tick",
+    "source": "tick",
+    "definir_message": "valdrik_m1_v1.vessel.clearance.programmed"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.jump.started.destination",
+    "nom": "destination",
+    "source": "payload",
+    "definir_message": "valdrik_m1_v1.vessel.jump.started"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.jump.started.tick",
+    "nom": "tick",
+    "source": "tick",
+    "definir_message": "valdrik_m1_v1.vessel.jump.started"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.jump.emerged.station",
+    "nom": "station",
+    "source": "payload",
+    "definir_message": "valdrik_m1_v1.vessel.jump.emerged"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.jump.emerged.tick",
+    "nom": "tick",
+    "source": "tick",
+    "definir_message": "valdrik_m1_v1.vessel.jump.emerged"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.docking.completed.station",
+    "nom": "station",
+    "source": "payload",
+    "definir_message": "valdrik_m1_v1.vessel.docking.completed"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.docking.completed.tick",
+    "nom": "tick",
+    "source": "tick",
+    "definir_message": "valdrik_m1_v1.vessel.docking.completed"
   }
 ]

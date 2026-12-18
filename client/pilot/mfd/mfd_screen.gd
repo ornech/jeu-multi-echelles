@@ -15,6 +15,12 @@ const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
 
 ## DÉPART was pressed on PLAN (specs/noyau/ordre-de-depart.md, 3.4): the station and the step.
 signal depart_asked(to: String, acceleration_mm_s2: int)
+## DÉGAGER pressed on PLAN: the clearance from the berth before a jump to the station `to`
+## (specs/noyau/saut-et-emergence.md, rule 1 bis).
+signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
+## DÉGAGER, CIBLE or SURCH pressed on PLAN: the station of the jump the lever fires, at
+## `distance_m`, and the overdrive set, in percent.
+signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int)
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
 const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
@@ -56,15 +62,21 @@ var acceleration_in_g := true
 var flow_in_kg_s := false
 var brightness := 1.0
 ## PLAN: the search typed, whether the keyboard goes to it, the station chosen in the list, the
-## step set (-1 until a key sets it) and the last answer to an order.
+## step set (-1 until a key sets it), the clearance distance set and the last answer to an order.
 var search := ""
 var typing := false
-var choice := 0
+var chosen_name := ""
+var body_filter := ""
 var step := -1
+var clearance_at := 0
+## The overdrive set on PLAN, an index in the levels of `pilote.json`.
+var overdrive_at := 0
 var answer: Dictionary = {}
 var font: Font
 ## The texts of the last image, in the order drawn.
 var drawn := PackedStringArray()
+## Where each text of `drawn` starts, in the same order: its left edge and its baseline.
+var drawn_at := PackedVector2Array()
 
 
 func _init() -> void:
@@ -102,6 +114,7 @@ func vessel() -> Dictionary:
 
 func _draw() -> void:
 	drawn.clear()
+	drawn_at.clear()
 	if page == RADAR or sky == null:
 		return
 	draw_set_transform(_origin(), 0.0, Vector2(_scale(), _scale()))
@@ -142,10 +155,20 @@ func keys() -> Dictionary:
 			found[0] = [t("key.search"), typing, _type]
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]
 			found[2] = [t("key.next"), null, _choose.bind(1)]
+			found[3] = [t("key.body"), not body_filter.is_empty(), _next_body]
 			found[6] = [t("key.slower"), null, _step.bind(-1)]
 			found[7] = [t("key.faster"), null, _step.bind(1)]
 			if PlanPage.can_depart(self):
 				found[8] = [t("key.depart"), null, _depart]
+			elif PlanPage.can_clear(self):
+				found[8] = [t("key.clear"), null, _clear]
+				found[4] = [t("key.distance", {"km": PlanPage.clearance_distance(self) / 1000}),
+						null, _farther]
+			elif PlanPage.can_jump(self) and not PlanPage.moored(self):
+				found[8] = [t("key.target"), null, _target]
+			if PlanPage.can_jump(self) and not PlanPage.overdrives(self).is_empty():
+				found[9] = [t("key.overdrive", {"v": PlanPage.factor(self,
+						PlanPage.overdrive(self))}), null, _overdrive]
 		RADAR:
 			if radar != null:
 				found[0] = [t("key.range", {"km": int(radar.scales[radar.scale_index])}), null,
@@ -184,11 +207,9 @@ func type_key(event: InputEventKey) -> bool:
 			typing = false
 		KEY_BACKSPACE:
 			search = search.left(-1)
-			choice = 0
 		_:
 			if event.unicode >= 32:
 				search += char(event.unicode)
-				choice = 0
 	queue_redraw()
 	return true
 
@@ -196,18 +217,54 @@ func type_key(event: InputEventKey) -> bool:
 func _choose(by: int) -> void:
 	var found := PlanPage.matches(self)
 	if not found.is_empty():
-		choice = clampi(choice + by, 0, found.size() - 1)
+		var at := clampi(PlanPage.chosen_index(self, found) + by, 0, found.size() - 1)
+		chosen_name = str(found[at].name)
+
+
+## CORPS: every body, then each body with a station in turn, nearest first.
+func _next_body() -> void:
+	var listed := PlanPage.bodies(self)
+	var at := listed.find(body_filter)
+	body_filter = listed[at + 1] if at + 1 < listed.size() else ""
+	chosen_name = ""
 
 
 func _step(by: int) -> void:
-	var permitted := PlanPage.steps(self)
+	var permitted := PlanPage.profiles(self)
 	if not permitted.is_empty():
 		step = clampi(PlanPage.step_index(self) + by, 0, permitted.size() - 1)
+
+
+## DIST: the next clearance distance offered, back to the least after the farthest.
+func _farther() -> void:
+	var offered := PlanPage.clearance_distances(self)
+	if not offered.is_empty():
+		clearance_at = (clearance_at + 1) % offered.size()
 
 
 func _depart() -> void:
 	answer = {}
 	depart_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self))
+
+
+func _clear() -> void:
+	answer = {}
+	_target()
+	clearance_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self),
+			PlanPage.clearance_distance(self))
+
+
+## SURCH: the next overdrive offered, back to the first after the highest. Off the berth the lever
+## takes it at once; at a berth DÉGAGER gives it.
+func _overdrive() -> void:
+	overdrive_at = (overdrive_at + 1) % PlanPage.overdrives(self).size()
+	if not PlanPage.moored(self):
+		_target()
+
+
+func _target() -> void:
+	var dock := PlanPage.chosen(self)
+	jump_target_chosen.emit(str(dock.name), float(dock.distance_m), PlanPage.overdrive(self))
 
 
 func _flip(property: String) -> void:
@@ -237,6 +294,7 @@ static func span(length_ms: float) -> String:
 func say(at: Vector2, content: String, alignment: HorizontalAlignment, width: float, size: int,
 		colour: Color) -> void:
 	drawn.append(content)
+	drawn_at.append(at)
 	draw_string(font, at, content, alignment, width, size, colour)
 
 

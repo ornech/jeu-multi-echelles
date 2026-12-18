@@ -8,6 +8,8 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 var openness := 0.0
 ## Whether the door was last told to open.
 var wanted_open := false
+## Captain's cabin door: the player toggles it explicitly; ordinary doors open on approach.
+var manual := false
 var length := 1.4
 var centre := Vector2.ZERO
 var _occluders: Array[LightOccluder2D] = []

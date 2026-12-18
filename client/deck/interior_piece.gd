@@ -10,6 +10,8 @@ const OUTLINE := Color(0.37, 0.88, 0.94, 0.55)
 
 @export var genre := ""
 @export var categorie := ""
+## True for the quarters reserved to the player captain.
+@export var private_to_captain := false
 ## Name of a material of `bord.json`; empty: the genre's.
 @export var floor_material := ""
 @export var wall_material := ""

@@ -86,7 +86,7 @@ pub struct DockedVesselView {
     pub hull: [u64; 2],
 }
 
-/// A faction with at least one active offer or contract touching this port.
+/// A faction represented at this port, whether or not it currently has a contract.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TradeFactionView {
     pub issuer: EntityId,

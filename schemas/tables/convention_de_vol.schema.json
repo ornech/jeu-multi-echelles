@@ -36,6 +36,10 @@
       "type": "string",
       "minLength": 1
     },
+    "plafond_d_acceleration": {
+      "type": "string",
+      "minLength": 1
+    },
     "statut": {
       "type": "string",
       "minLength": 1

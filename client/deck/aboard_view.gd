@@ -11,6 +11,7 @@ signal move_requested(room: String)
 ## that screen when it names one.
 signal interaction_used(interaction_id: String, screen: String, index: int, page: String,
 		subject: String)
+signal personal_storage_requested
 signal cargo_delivery_requested(container: int, quantity: int)
 ## Handling tasks of the vessel as the server reports them (task, actor, container, direction, slot).
 var handling: Array = []
@@ -28,6 +29,7 @@ signal faction_clerk_hit_requested(counter: int, issuer: int)
 signal station_npc_hit_requested(handle: int)
 signal contact_requested(kind: int, target: int, aux: int, room: String,
 		station: bool, shot: bool, counter: bool)
+signal object_repair_requested(target: int, room: String, station: bool)
 signal police_contact_reached(handle: int)
 signal police_escort_progressed(module: int, x_mm: int, y_mm: int, arrived: bool)
 signal police_bail_requested()
@@ -53,6 +55,7 @@ const DeckLights := preload("res://deck/deck_lights.gd")
 const Door := preload("res://deck/door.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const DoorMaintenance := preload("res://deck/door_maintenance.gd")
+const ObjectMaintenance := preload("res://deck/object_maintenance.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
@@ -73,6 +76,7 @@ const Wardrobe := preload("res://deck/wardrobe.gd")
 const PoliceProjectiles := preload("res://deck/police_projectiles.gd")
 const PoliceDeployment := preload("res://deck/police_deployment.gd")
 const PortPassers := preload("res://deck/port_passers.gd")
+const PortSigns := preload("res://deck/port_signs.gd")
 const PortSignsScene := preload("res://deck/port_signs.tscn")
 
 const SETTINGS := "res://data/bord.json"
@@ -139,6 +143,7 @@ var crew_avatars := {}
 ## The crew members walking (specs/noyau/marche-de-l-equipage.md), by name.
 var crowd: Crowd
 var _maintenance: DoorMaintenance
+var _object_maintenance
 ## The server's view of each door, by key, and the door the character is repairing.
 var _door_states := {}
 var _repair_door: Node2D
@@ -220,6 +225,7 @@ var _shot_cooldown_left := 0.0
 var _shot_layer: Layer
 var _shot_sound: ShotSound
 var _station_ambience: StationAmbience
+var _port_signs: PortSigns
 var _shot_hit_avatar: Avatar
 var _shot_hit_left := 0.0
 var _training_target: TrainingTarget
@@ -467,6 +473,8 @@ func receive(message: Dictionary) -> void:
 	_contacts = message.get("contacts", [])
 	if _maintenance != null:
 		_maintenance.set_contacts(_contacts, _contact_tick, _self_id)
+	if _object_maintenance != null:
+		_object_maintenance.set_contacts(_contacts)
 	knocked_out = _contact_ko(8, _self_id, 0)
 	var broken_props := {}
 	for contact: Dictionary in _contacts:
@@ -732,6 +740,20 @@ func _add_technician() -> Node2D:
 	return technician
 
 
+func _on_object_maintenance_status(broken: Dictionary, in_service: Dictionary) -> void:
+	if _drawing != null:
+		_drawing.set_broken_props(broken)
+		_drawing.set_maintenance_props(in_service)
+	if _station_drawing != null:
+		_station_drawing.set_broken_props(broken)
+		_station_drawing.set_maintenance_props(in_service)
+
+
+func object_repair_result(target: int, answer: Dictionary) -> void:
+	if _object_maintenance != null:
+		_object_maintenance.repair_result(target, answer.get("outcome") == "accepted")
+
+
 func show_action_refusal(answer: Dictionary) -> void:
 	notice = _refusal_text(answer)
 	_show_state()
@@ -764,6 +786,14 @@ func listener() -> String:
 func crew_display_room(room: String) -> String:
 	var fallback: Dictionary = _settings.places.get("display_fallback", {})
 	var source := plan.piece_named(room)
+	if bool(source.get("private_to_captain", false)):
+		for piece: Dictionary in plan.pieces:
+			if str(piece.get("kind", "")) == "quarters" \
+					and not bool(piece.get("private_to_captain", false)):
+				return str(piece.get("piece", room))
+		for piece: Dictionary in plan.pieces:
+			if not bool(piece.get("private_to_captain", false)):
+				return str(piece.get("piece", room))
 	if source.is_empty() or str(source.get("kind", "")) != str(fallback.get("from", "")) \
 			or room == server_room:
 		return room
@@ -773,6 +803,17 @@ func crew_display_room(room: String) -> String:
 		var target := str(piece.get("piece", room))
 		return room if target == server_room else target
 	return room
+
+
+## The living crew members the view knows (y) and those of them in a room of the vessel plan (x),
+## for the pre-departure checklist of PROG (specs/noyau/mfd-prog.md, 3.3).
+func crew_aboard() -> Vector2i:
+	var aboard := 0
+	for member: Dictionary in _crew_entries.values():
+		var room = member.get("room")
+		if room != null and plan != null and not plan.piece_named(str(room)).is_empty():
+			aboard += 1
+	return Vector2i(aboard, _crew_entries.size())
 
 
 ## The key `code` in the menu of the orders, whether it was used: F opens or closes it, Escape
@@ -1262,6 +1303,8 @@ func interaction_near() -> Dictionary:
 				if not _broken_props.is_empty() and _broken_props.has(_prop_contact_id(prop)):
 					continue
 				var declared := str(prop.get("interaction_id", ""))
+				if declared == "personal_locker" and shown_room != _captain_private_room():
+					continue
 				if declared == "delivery_clerk" and not clerk_available():
 					continue
 				if declared.begins_with("trade_clerk_") and not faction_clerk_available(
@@ -1289,6 +1332,14 @@ func interaction_near() -> Dictionary:
 						"interaction_id": declared, "screen": screen, "index": -1,
 						"page": str(prop.get("page", "")),
 						"subject": str(prop.get("subject", "")), "point": point})
+			for door in doors:
+				if not door.manual:
+					continue
+				var door_distance: float = position_m.distance_to(door.centre)
+				if door_distance < CONSOLE_REACH:
+					candidates.append({"action": "private_door", "distance": door_distance,
+						"priority": 60, "door_key": door.key, "open": door.wanted_open,
+						"point": door.centre})
 			# Plans without a declared console still offer the one their genre carries.
 			if not console_declared and near_console():
 				candidates.append({"action": "screen", "distance":
@@ -1334,6 +1385,16 @@ func interaction_near() -> Dictionary:
 					and int(candidate.priority) > int(best.priority)):
 			best = candidate
 	return best
+
+
+## The room reserved to the player captain, as declared in the vessel class plan.
+func _captain_private_room() -> String:
+	if plan == null:
+		return ""
+	for piece: Dictionary in plan.pieces:
+		if bool(piece.get("private_to_captain", false)):
+			return str(piece.get("piece", ""))
+	return ""
 
 
 ## The prompt of an interaction declared by the plan: its own translated label when the catalogue
@@ -1398,6 +1459,8 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	if _port_signs != null and not outside:
+		_port_signs.set_player_position(position_m)
 	_punch_cooldown = maxf(0.0, _punch_cooldown - delta)
 	_presence_left = maxf(0, _presence_left - delta)
 	_follow_police_target(delta)
@@ -1574,7 +1637,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		position_m = next
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
-	if cuffed and _escort != null:
+	if cuffed and _escort != null and not knocked_out:
 		_escort.advance(delta, openness, crowd, bool(_police_status.get("detained", false)))
 		position_m = _escort.walker.position_m
 		heading = _escort.walker.heading
@@ -1596,25 +1659,28 @@ func advance(delta: float, heading: Vector2) -> void:
 	_start_talks()
 	_update_npc_fights(delta)
 	crowd.advance(delta, openness, position_m, true)
-	if _police_deployment != null:
-		_police_deployment.advance()
 	_move_crew(delta)
 	# A door opens for anyone near it, the character or a crew member (3.6).
 	for door in doors:
 		var was_open: bool = door.wanted_open
-		var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
-		var near := position_m.distance_to(door.centre) < reach
-		for walker in crowd.walkers.values():
-			near = near or walker.position_m.distance_to(door.centre) < reach
-		if _port_passers != null:
-			near = near or _port_passers.anyone_near(door.centre, reach)
-		door.advance(delta, near)
+		if door.manual:
+			door.advance(delta, door.wanted_open)
+		else:
+			var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
+			var near := position_m.distance_to(door.centre) < reach
+			for walker in crowd.walkers.values():
+				near = near or walker.position_m.distance_to(door.centre) < reach
+			if _port_passers != null:
+				near = near or _port_passers.anyone_near(door.centre, reach)
+			door.advance(delta, near)
 		if _station_ambience != null and door.wanted_open != was_open \
 				and (str(door.get_meta("between_first", "")).begins_with("port_") \
 					or str(door.get_meta("between_second", "")).begins_with("port_")):
 			_station_ambience.door_changed(door.centre, door.wanted_open)
 	if _maintenance != null:
 		_maintenance.advance(delta, doors, _openness(), position_m, shown_room)
+	if _object_maintenance != null:
+		_object_maintenance.advance(delta, _openness())
 	_follow_repair()
 	var here: String = navigation.piece_at(position_m).get("piece", "")
 	if not here.is_empty() and here != shown_room:
@@ -1717,6 +1783,18 @@ func handle_game_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and _try_repair_door():
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E \
+			and str(interaction.get("action", "")) == "personal_storage":
+		personal_storage_requested.emit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E \
+			and str(interaction.get("action", "")) == "private_door":
+		for door in doors:
+			if door.manual and int(door.key) == int(interaction.get("door_key", -1)):
+				door.advance(0.0, not door.wanted_open)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E \
@@ -1889,7 +1967,7 @@ func _on_technician_counter(door: Node2D, room: String) -> void:
 
 
 func _counter_if_near(actor: Avatar, target: Dictionary, delta: float) -> void:
-	if knocked_out or dead or target.is_empty() or actor == null or actor.dead \
+	if cuffed or knocked_out or dead or target.is_empty() or actor == null or actor.dead \
 			or actor.knocked_out or str(target.room) != shown_room:
 		return
 	var at := actor.position / PX
@@ -1919,6 +1997,9 @@ func _update_npc_fights(delta: float) -> void:
 			if walker != null:
 				walker.stop()
 			continue
+		if _station_npc_handles.has(name) and bool(_police_status.get("addressed_to_me", false)) \
+				and not bool(_police_status.get("closed", false)):
+			continue # The arrest handles the officer's melee contacts.
 		if not _contact_fighting(int(target.kind), int(target.target), 0) \
 				or str(rooms.get(name, "")) != shown_room:
 			continue
@@ -2506,6 +2587,8 @@ func _place_in(room: String) -> void:
 		camera.position = position_m * PX
 
 
+## A room centre or a saved point may now be inside a staffed kiosk. Public arrivals and
+## restored player positions stay in the same room, on free floor outside those enclosures.
 func _public_port_position(room: String, preferred: Vector2) -> Vector2:
 	var kiosks: Array = plan.props.filter(func(prop: Dictionary) -> bool:
 		return str(prop.piece) == room and str(prop.kind) == "shopfront")
@@ -2611,7 +2694,7 @@ func _show_crew(crew: Array) -> void:
 		var police_visible := true
 		if _station_npc_handles.has(name) and _police_deployment != null:
 			var post_points := _police_deployment.post_points(str(_police_status.get("escort_post", "")))
-			if bool(_police_status.get("cuffed", false)) and not post_points.is_empty():
+			if bool(_police_status.get("cuffed", false)) and not knocked_out and not post_points.is_empty():
 				var guard_goal: Vector2 = post_points[(handle - 1) % mini(2, post_points.size())]
 				police_visible = _police_deployment.escort(name, handle, at, guard_goal)
 				at = guard_goal
@@ -2876,20 +2959,27 @@ func police_custody_result(kind: String, answer: Dictionary) -> void:
 
 func _check_police_contact(delta: float) -> void:
 	_cuff_retry_left = maxf(0, _cuff_retry_left - delta)
-	if cuffed or dead or pistol_drawn or _cuff_pending or _cuff_retry_left > 0 \
+	if cuffed or dead or _cuff_pending or _cuff_retry_left > 0 \
 			or not bool(_police_status.get("addressed_to_me", false)) \
-			or bool(_police_status.get("closed", false)) \
-			or bool(_police_status.get("target_pose", {}).get("armed", true)):
+			or bool(_police_status.get("closed", false)):
 		return
 	for name: String in _station_npc_handles:
 		var walker = crowd.walkers.get(name)
-		if walker != null and not _dead_npcs.has(name) and crew_avatars[name].visible \
+		var handle := int(_station_npc_handles[name])
+		var officer: Avatar = crew_avatars.get(name)
+		if walker != null and not _dead_npcs.has(name) and officer != null and officer.visible \
+				and not officer.knocked_out and not _contact_ko(2, handle, 0) \
 				and str(plan.piece_at(walker.position_m).get("piece", "")) == shown_room \
-				and walker.position_m.distance_to(position_m) <= CONSOLE_REACH \
-				and _composite_grid.is_clear(walker.position_m, position_m):
+				and walker.position_m.distance_to(position_m) <= (CONSOLE_REACH if knocked_out else PUNCH_RANGE) \
+				and plan.clear_melee(walker.position_m, position_m, _openness()):
+			officer.pistol_drawn = false
+			officer.facing = (position_m - walker.position_m).normalized()
+			if not knocked_out:
+				_counter_if_near(officer, _combat_target_for_name(name), delta)
+				return
 			_sync_port_presence(true)
 			_cuff_pending = true
-			police_contact_reached.emit(int(_station_npc_handles[name]))
+			police_contact_reached.emit(handle)
 			return
 
 
@@ -2990,13 +3080,6 @@ func _police_say(name: String, key: String) -> void:
 	bubble.visible = true
 
 
-func _police_returned(name: String) -> void:
-	if crew_avatars.has(name):
-		crew_avatars[name].visible = false
-	if _crew_tags.has(name):
-		_crew_tags[name].visible = false
-
-
 ## Spawn behind the local counter; only the connected floor is considered for deployment.
 func _police_posts() -> Array:
 	var posts: Array = []
@@ -3036,9 +3119,8 @@ func _station_officer_home(room: String, taken: Array) -> Vector2:
 		var away := (plan.centre_of(room) - source).normalized()
 		if away == Vector2.ZERO:
 			away = Vector2.DOWN
-		var target_armed := bool(_police_status.get("target_pose", {}).get("armed", true))
-		var approaching := not target_armed and not cuffed
-		var distances := [2.0, 3.0, 4.0] if target_armed else [0.65, 0.8, 0.9]
+		var approaching := not cuffed or knocked_out
+		var distances := [0.65, 0.8, 0.9]
 		for distance: float in distances:
 			for point: Vector2 in _places.floor_near(room, source + away * distance, 0.15):
 				if _room_for_place(point, taken) and (not approaching \
@@ -3130,6 +3212,7 @@ func _add_station_clerk() -> void:
 		return
 
 
+## Adds a visible, non-interactive attendant to each fixed shop without an existing clerk.
 func _add_shop_attendants() -> void:
 	if _station_plan == null:
 		return
@@ -3389,6 +3472,7 @@ func _restore_player_display(saved: Dictionary) -> void:
 
 func _clear_world() -> void:
 	_station_ambience = null
+	_port_signs = null
 	_police_projectiles = null
 	_police_deployment = null
 	_escort = null
@@ -3396,6 +3480,7 @@ func _clear_world() -> void:
 	_shop_attendants.clear()
 	_trade_subjects.clear()
 	_maintenance = null
+	_object_maintenance = null
 	_repair_door = null
 	_port_passers = null
 	_last_port_presence.clear()
@@ -3618,7 +3703,6 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	activities = kept_activities
 	_places = Places.new(plan, _settings.places)
 	_police_deployment = PoliceDeployment.new(plan, crowd, _police_posts())
-	_police_deployment.returned.connect(_police_returned)
 	_world = Node2D.new()
 	_viewport.add_child(_world)
 	_world.add_child(_port_passers)
@@ -3663,10 +3747,14 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 		_station_ambience.configure(_station_plan, _port_layout)
 		_world.add_child(_station_ambience)
 	if not _port_layout.is_empty():
-		var signs := PortSignsScene.instantiate()
-		signs.configure(_port_layout, texts, _station_plan)
-		signs.z_index = 3
-		_world.add_child(signs)
+		var signs: PortSigns = PortSignsScene.instantiate() as PortSigns
+		if signs == null:
+			push_error("PortSignsScene must attach res://deck/port_signs.gd")
+		else:
+			_port_signs = signs
+			_port_signs.configure(_port_layout, texts, _station_plan)
+			_port_signs.z_index = 3
+			_world.add_child(_port_signs)
 	_report_ramp_overlap(vessel_class)
 	_add_station_clerk()
 	_add_trade_clerks()
@@ -3680,6 +3768,10 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 			if trim != null:
 				break
 		door.setup(data, trim)
+		var first_piece := plan.piece_named(str(data.between[0]))
+		var second_piece := plan.piece_named(str(data.between[1]))
+		door.manual = bool(first_piece.get("private_to_captain", false)) \
+				or bool(second_piece.get("private_to_captain", false))
 		door.set_meta("between_first", str(data.between[0]))
 		door.set_meta("between_second", str(data.between[1]))
 		doors.append(door)
@@ -3687,6 +3779,11 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_maintenance.configure(plan, crowd, func() -> Node2D: return _add_technician())
 	_maintenance.event_requested.connect(_on_door_event)
 	_maintenance.counter_requested.connect(_on_technician_counter)
+	_object_maintenance = ObjectMaintenance.new()
+	_object_maintenance.configure(plan, crowd, func() -> Node2D: return _add_technician())
+	_object_maintenance.repair_requested.connect(func(target: int, room: String,
+			station: bool) -> void: object_repair_requested.emit(target, room, station))
+	_object_maintenance.status_changed.connect(_on_object_maintenance_status)
 	_sync_doors()
 	_add_training_target()
 	if not plan.console.is_empty() and not plan.piece_named(str(plan.console.piece)) \
@@ -4123,32 +4220,6 @@ func _paint_dock_details(c: CanvasItem) -> void:
 			for x in [r.position.x + 5.0, r.end.x - 5.0]:
 				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
 				c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d", glow))
-	_paint_port_dock_numbers(c)
-
-
-## Every numbered terminal receives its own floor stencil.
-func _paint_port_dock_numbers(c: CanvasItem) -> void:
-	if _port_dock_markings.is_empty():
-		return
-	var cfg := TarmacMarks.config()
-	var font := ThemeDB.fallback_font
-	var size := int(cfg.port_number_px)
-	var paint := Color(str(cfg.colors.main))
-	var stroke := float(cfg.line_m) * PX
-	for mark: Dictionary in _port_dock_markings:
-		var label := "D%d" % int(mark.number)
-		var pixels := Vector2(mark.at) * PX
-		var extent := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size)
-		c.draw_string(font, pixels + Vector2(-extent.x * 0.5, extent.y * 0.35), label,
-			HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, paint)
-		var half_width := extent.x * 0.5 + stroke
-		var top := pixels.y - extent.y * 0.55
-		var bottom := pixels.y + extent.y * 0.55
-		for side: float in [-1.0, 1.0]:
-			var edge := pixels.x + side * half_width
-			c.draw_line(Vector2(edge, top), Vector2(edge, bottom), paint, stroke)
-
-
 ## The same tarmac recipe draws every numbered stand, including unoccupied ones.
 func _paint_port_footprints(c: CanvasItem, cfg: Dictionary) -> void:
 	var paint := Color(str(cfg.colors.main))
@@ -5020,8 +5091,13 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.cargo.return_to_ship")
 		"port_lift":
 			return texts.text("client.port.use_lift")
+		"private_door":
+			return texts.text("client.aboard.private_door.close" if interaction.open \
+					else "client.aboard.private_door.open")
 		"intercom":
 			return texts.text("client.interaction.intercom")
+		"personal_storage":
+			return texts.text("client.aboard.use_object")
 		"galley":
 			return texts.text("client.interaction.galley")
 		"sit":

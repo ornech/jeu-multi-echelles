@@ -97,33 +97,60 @@ func _run() -> void:
 	effects.advance(1)
 	check(effects.active_count() == 0, "shot effect is freed after impact")
 	var former_goal: Vector2 = view.homes[leader]
+	var original_position: Vector2 = view.position_m
 	view.position_m = view._public_port_position(room, view.position_m + Vector2(3, 0))
 	view._police_follow_left = 0
 	view._follow_police_target(1)
 	check((view.homes[leader] as Vector2).distance_to(former_goal) > 1, "officer follows shooter rather than old shot origin")
+	# The stationary player must be arrested as well, even when the approach skirts a kiosk wall.
+	view.position_m = original_position
 	message.port_police.target_pose.armed = false
 	view.receive(message)
 	check(view._police_deployment.visible(leader), "holstering does not send agents home")
 	check(view.bubbles[leader].text == view.texts.text("client.police.arrest_order"), "arrest announced in bubble")
+	message.port_police.target_pose.armed = true
+	view.pistol_drawn = true
+	view.receive(message)
 	var contacts: Array = []
+	var punches: Array[int] = []
 	view.police_contact_reached.connect(func(handle: int) -> void: contacts.append(handle))
-	# Walk to actual contact after holstering, rather than teleporting an officer beside the player.
+	view.contact_requested.connect(func(kind: int, handle: int, _aux: int, _room: String,
+			station: bool, shot: bool, counter: bool) -> void:
+		if kind == 2 and station and not shot and counter:
+			punches.append(handle))
+	# Walk to the actual armed player and master him before reporting an arrest contact.
 	for step in 1600:
+		if step % 20 == 0:
+			message.tick += 1
+			if punches.size() >= 5 and not view.knocked_out:
+				message.contacts = [{"kind": 8, "target": view._self_id, "aux": 0,
+					"hits": 5, "until": message.tick + 100}]
+			view.receive(message)
 		view._follow_police_target(0.05)
 		view.advance(0.05, Vector2.ZERO)
 		view._check_police_contact(0.05)
 		if not contacts.is_empty():
 			break
+	check(punches.size() >= 5 and view.knocked_out, "arrest follows the server's KO confirmation")
 	check(contacts.size() == 1, "officer contact is reported once to the server")
 	view._check_police_contact(1)
 	check(contacts.size() == 1, "pending cuff observation is not duplicated")
 	message.me.cuffed = true
 	message.port_police.cuffed = true
+	for post: Dictionary in view._police_posts():
+		if post.room != room:
+			message.port_police.escort_post = post.room
+			break
 	view.receive(message)
 	check(view.cuffed and view.avatar.cuffed and not view.pistol_drawn, "server restraint applies visible cuffs and disarms")
 	var restrained_at := view.position_m
+	var escort_reports: Array = []
+	view.police_escort_progressed.connect(func(module: int, _x: int, _y: int, _arrived: bool) -> void:
+		escort_reports.append(module))
+	check(view._escort != null, "cuffed player has an assigned escort")
 	view.advance(0.2, Vector2.RIGHT)
 	check(view.position_m == restrained_at, "cuffed character cannot walk")
+	check(escort_reports.is_empty(), "escort waits for the knocked-out player to wake")
 	view._toggle_pistol()
 	check(not view.pistol_drawn, "cuffed character cannot draw its weapon")
 	check(view.bubbles[leader].text == view.texts.text("client.police.cuffed"), "restraint announced over officer")

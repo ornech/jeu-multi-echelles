@@ -318,6 +318,12 @@ impl Session {
             .await
     }
 
+    pub async fn personal_items(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::PersonalItems { request }))
+            .await
+    }
+
     /// Asks the character to walk to `room` of its vessel (`character.room.move` v1,
     /// specs/noyau/presence-a-bord.md).
     pub async fn move_to(&mut self, room: &str) -> Result<ServerMessage, ClientError> {
@@ -431,6 +437,25 @@ impl Session {
                 type_version: 1,
                 payload: json!({"kind": kind, "target": target, "aux": aux,
                     "station": station, "room": room, "shot": shot, "counter": counter}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn contact_repair(
+        &mut self,
+        target: u64,
+        station: bool,
+        room: &str,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "contact.repair".into(),
+                type_version: 1,
+                payload: json!({"target": target, "station": station, "room": room}),
             },
         }))
         .await
@@ -563,6 +588,41 @@ impl Session {
         .await
     }
 
+    pub async fn transfer_personal_item(
+        &mut self,
+        item: u64,
+        target: &str,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "personal_item.transfer".into(),
+                type_version: 1,
+                payload: json!({"item": item, "target": target}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn equip_personal_item(
+        &mut self,
+        item: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "personal_item.equip".into(),
+                type_version: 1,
+                payload: json!({"item": item}),
+            },
+        }))
+        .await
+    }
+
     /// Reports a hit on the clerk assigned to a station counter.
     pub async fn clerk_hit(&mut self, counter: u64) -> Result<ServerMessage, ClientError> {
         self.clerk_hit_for(counter, None).await
@@ -635,6 +695,51 @@ impl Session {
                 kind: "vessel.departure.order".into(),
                 type_version: 1,
                 payload: json!({"destination": to, "acceleration_mm_s2": acceleration}),
+            },
+        }))
+        .await
+    }
+
+    /// Orders the vessel of the character to clear its station towards `to`, before a jump
+    /// (`vessel.clearance.order` v1, specs/noyau/saut-et-emergence.md, rule 1 bis).
+    pub async fn clearance(
+        &mut self,
+        to: &str,
+        acceleration: i64,
+        distance: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.clearance.order".into(),
+                type_version: 1,
+                payload: json!({
+                    "destination": to,
+                    "acceleration_mm_s2": acceleration,
+                    "distance_m": distance,
+                }),
+            },
+        }))
+        .await
+    }
+
+    /// Orders the vessel of the character to jump to the station `to`, out of its system
+    /// (`vessel.jump.order` v1, specs/noyau/saut-et-emergence.md).
+    pub async fn jump(
+        &mut self,
+        to: &str,
+        overdrive_pct: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.jump.order".into(),
+                type_version: 1,
+                payload: json!({"destination": to, "overdrive_pct": overdrive_pct}),
             },
         }))
         .await
@@ -825,8 +930,19 @@ impl Session {
 
     /// Enters the counter of the station the character is at (R1).
     pub async fn counter_enter(&mut self, counter: u64) -> Result<ServerMessage, ClientError> {
-        self.delivery_intent("commerce.counter.enter", json!({"counter": counter}))
-            .await
+        self.counter_enter_faction(counter, None).await
+    }
+
+    pub async fn counter_enter_faction(
+        &mut self,
+        counter: u64,
+        issuer: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent(
+            "commerce.counter.enter",
+            json!({"counter": counter, "issuer": issuer}),
+        )
+        .await
     }
 
     pub async fn counter_leave(&mut self) -> Result<ServerMessage, ClientError> {

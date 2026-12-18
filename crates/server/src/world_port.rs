@@ -60,6 +60,21 @@ pub trait WorldPort: Send {
     }
     /// The sheet of the vessel whose place is the character's place.
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal>;
+    fn personal_storage_view(
+        &self,
+        _character: EntityId,
+    ) -> Result<Vec<kernel::PersonalItemInstance>, QueryRefusal> {
+        Err(QueryRefusal::PersonalStorageUnavailable)
+    }
+    fn personal_storage_equipped(
+        &self,
+        _character: EntityId,
+    ) -> Result<Option<kernel::ItemId>, QueryRefusal> {
+        Err(QueryRefusal::PersonalStorageUnavailable)
+    }
+    fn personal_item_equipable(&self, _item_type: kernel::ItemTypeId) -> bool {
+        false
+    }
     fn local_delivery_contracts(&self, station: EntityId) -> Vec<kernel::DeliveryContract> {
         let _ = station;
         Vec::new()
@@ -422,6 +437,24 @@ impl WorldPort for Kernel {
 
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         Kernel::vessel_view(self, character)
+    }
+
+    fn personal_storage_view(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<kernel::PersonalItemInstance>, QueryRefusal> {
+        Kernel::personal_storage_view(self, character)
+    }
+
+    fn personal_storage_equipped(
+        &self,
+        character: EntityId,
+    ) -> Result<Option<kernel::ItemId>, QueryRefusal> {
+        Kernel::personal_storage_equipped(self, character)
+    }
+
+    fn personal_item_equipable(&self, item_type: kernel::ItemTypeId) -> bool {
+        Kernel::personal_item_equipable(self, item_type)
     }
 
     fn local_delivery_contracts(&self, station: EntityId) -> Vec<kernel::DeliveryContract> {

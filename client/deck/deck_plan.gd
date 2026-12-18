@@ -80,6 +80,7 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 			look = _own_look(look, interior[str(piece.piece)])
 		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
 				"look": look, "category": piece.get("category", ""), "module": piece.get("module", ""),
+				"private_to_captain": bool(piece.get("private_to_captain", false)),
 				"local_only": bool(piece.get("local_only", false)),
 				"open_deck": bool(piece.get("open_deck", false)),
 				"furnished": bool(piece.get("furnished", false)),

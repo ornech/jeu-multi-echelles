@@ -7,17 +7,24 @@ extends Control
 signal closed
 ## DÉPART was pressed on a PLAN page (specs/noyau/ordre-de-depart.md, 3.4).
 signal depart_asked(to: String, acceleration_mm_s2: int)
+## TIRER was pressed on the lever: the station and the overdrive, in percent
+## (specs/noyau/saut-et-emergence.md).
+signal jump_asked(to: String, overdrive_pct: int)
+## DÉGAGER on PLAN: the vessel leaves its berth for a point far enough to jump.
+signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal propulsion_set_asked(target: String, value: String)
 
 const SETTINGS := "res://data/pilote.json"
 const WorldStore := preload("res://scripts/world_store.gd")
 const Windshield := preload("res://pilot/windshield.gd")
+const Hyperspace := preload("res://pilot/hyperspace.gd")
 const Glass := preload("res://pilot/glass.gd")
 const MfdUnit := preload("res://pilot/mfd/mfd_unit.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const ThrottleControl := preload("res://pilot/throttle_control.gd")
+const JumpLever := preload("res://pilot/jump_lever.gd")
 
 ## The share of the height given to the windshield.
 const GLASS := 0.46
@@ -27,6 +34,8 @@ var texts: RefCounted
 var settings: Dictionary
 var sky := WorldStore.new()
 var windshield: Windshield
+## The hyperspace passage over the windshield, off outside a jump.
+var hyperspace := Hyperspace.new()
 var glass := Glass.new()
 var units: Array[MfdUnit] = []
 var radar: RadarPanel
@@ -35,6 +44,14 @@ var hint := Label.new()
 var zoomed := -1
 var _shade := ColorRect.new()
 var throttle_bar := VBoxContainer.new()
+## The right column: the throttle, then the jump lever under it.
+var controls := VBoxContainer.new()
+var jump_lever: JumpLever
+## True while the last order sent is a jump: its answer goes to the lever.
+var _jump_pending := false
+## The window of the last jump seen in a `pilot` message: kept to play the emergence once
+## the vessel is out of the jump.
+var _jump_window: Dictionary = {}
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -46,6 +63,7 @@ func _init(catalogue: RefCounted) -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	windshield = Windshield.new(settings)
 	add_child(windshield)
+	add_child(hyperspace)
 	glass.texts = texts
 	glass.sky = sky
 	glass.camera = windshield.camera
@@ -63,6 +81,8 @@ func _init(catalogue: RefCounted) -> void:
 		unit.page_chosen.connect(show_page.bind(units.size()))
 		unit.enlarge_asked.connect(_enlarge.bind(units.size()))
 		unit.screen.depart_asked.connect(depart_asked.emit)
+		unit.screen.clearance_asked.connect(clearance_asked.emit)
+		unit.screen.jump_target_chosen.connect(_aim)
 		add_child(unit)
 		units.append(unit)
 		show_page(first, units.size() - 1)
@@ -71,7 +91,12 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(hint)
 	throttle_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	throttle_bar.add_theme_constant_override("separation", 8)
-	add_child(throttle_bar)
+	controls.add_theme_constant_override("separation", 24)
+	controls.add_child(throttle_bar)
+	jump_lever = JumpLever.new(texts)
+	jump_lever.fire_asked.connect(_fire)
+	controls.add_child(jump_lever)
+	add_child(controls)
 	resized.connect(_lay_out)
 
 
@@ -83,12 +108,10 @@ func _ready() -> void:
 ## enlarged MFD in the middle, over the rest darkened.
 func _lay_out() -> void:
 	var upper := Rect2(0, 0, size.x, size.y * GLASS)
-	for part: Control in [windshield, glass]:
+	for part: Control in [windshield, hyperspace, glass]:
 		part.position = upper.position
 		part.size = upper.size
 	hint.position = Vector2(12, 8)
-	throttle_bar.position = Vector2(12, size.y - 48)
-	throttle_bar.size = Vector2(size.x - 24, 36)
 	_shade.position = Vector2.ZERO
 	_shade.size = size
 	var lower := size.y - upper.end.y
@@ -107,8 +130,8 @@ func _lay_out() -> void:
 		else:
 			var middle := (size.x - controls_width - gap) * (index + 0.5) / units.size()
 			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side))
-	throttle_bar.position = Vector2(size.x - controls_width, upper.end.y + 20.0)
-	throttle_bar.size = Vector2(controls_width - 12.0, lower - 28.0)
+	controls.position = Vector2(size.x - controls_width, upper.end.y + 20.0)
+	controls.size = Vector2(controls_width - 12.0, lower - 28.0)
 	_shade.visible = zoomed >= 0
 	if zoomed >= 0:
 		move_child(_shade, -1)
@@ -163,8 +186,11 @@ func take_key(event: InputEventKey) -> bool:
 	return false
 
 
-## The answer to an order, shown on every PLAN page.
+## The answer to an order, shown on every PLAN page, and on the lever for a jump.
 func depart_result(answer: Dictionary) -> void:
+	if _jump_pending:
+		_jump_pending = false
+		jump_lever.result(answer)
 	for unit in units:
 		unit.screen.answer = answer
 		unit.refresh()
@@ -180,6 +206,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 		_resume_feed()
 	sky.take_pilot(message, now_ms)
 	_refresh_throttle()
+	_follow_lever(now_ms)
 	if message.get("state") != "on" and visible:
 		closed.emit()
 
@@ -188,6 +215,7 @@ func take_systems(message: Dictionary, now_ms: int) -> void:
 	if message.get("state") == "on":
 		_resume_feed()
 	sky.take_systems(message, now_ms)
+	_follow_lever(now_ms)
 
 
 func _resume_feed() -> void:
@@ -222,6 +250,44 @@ func _refresh_throttle() -> void:
 	throttle_bar.add_child(control)
 
 
+## The lamp of the lever from the vessel pushed last: a flight not yet arrived counts as flying.
+func _follow_lever(now_ms: int) -> void:
+	var flight: Dictionary = sky.pilot.get("flight", {})
+	var flying := not flight.is_empty() \
+			and sky.world_ms(now_ms) < float(flight.get("arrival_ms", 0))
+	jump_lever.follow(sky.operational().get("vessel", {}), flying)
+
+
+## The station of the jump chosen on PLAN, given to the lever.
+func _aim(to: String, distance_m: float, overdrive_pct: int) -> void:
+	jump_lever.aim(to, distance_m, overdrive_pct)
+
+
+func _fire(to: String, overdrive_pct: int) -> void:
+	_jump_pending = true
+	jump_asked.emit(to, overdrive_pct)
+
+
+## The passage over the windshield from the jump of the last `pilot` message, played until
+## the emergence ends.
+func _play_jump(now_ms: int) -> void:
+	var vessel: Dictionary = sky.pilot.get("vessel", {})
+	var window: Dictionary = vessel.get("jump", {})
+	if not window.is_empty():
+		_jump_window = window
+	var shown := Hyperspace.phase_at(
+			_jump_window, sky.world_ms(now_ms), sky.time_rate, settings.get("jump_effect_ms", {}))
+	if shown[0] == Hyperspace.OFF and window.is_empty():
+		_jump_window = {}
+	if shown[0] != hyperspace.phase or shown[0] != Hyperspace.OFF:
+		show_jump(shown[0], shown[1])
+
+
+## The phase of a jump and its progress, 0 to 1: the passage over the windshield.
+func show_jump(phase: String, progress: float) -> void:
+	hyperspace.show_phase(phase, progress)
+
+
 func take_radar(message: Dictionary) -> bool:
 	sky.take_radar(message)
 	return radar.receive(message, Time.get_ticks_msec())
@@ -237,4 +303,6 @@ func end() -> void:
 
 func _process(_delta: float) -> void:
 	if visible and sky.on():
-		glass.scene = windshield.show_sky(sky, Time.get_ticks_msec())
+		var now := Time.get_ticks_msec()
+		glass.scene = windshield.show_sky(sky, now)
+		_play_jump(now)

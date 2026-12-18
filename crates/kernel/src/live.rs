@@ -30,10 +30,10 @@ use crate::kernel_snapshot::{
 };
 use crate::market::{ComponentFact, Market};
 use crate::personal_items::PersonalItems;
+use crate::quest::{QuestDue, Quests};
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::port_incident::PortIncidents;
 use crate::presence::Presence;
-use crate::quest::{QuestDue, Quests};
 use crate::radar::Radar;
 use crate::relation::Relations;
 use crate::rescue::{self, Rescue, RescueError};

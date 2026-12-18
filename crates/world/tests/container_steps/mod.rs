@@ -115,7 +115,10 @@ impl Container {
                 &intent(
                     character,
                     "enter-counter",
-                    IntentBody::CounterEnter { counter },
+                    IntentBody::CounterEnter {
+                        counter,
+                        issuer: None,
+                    },
                 ),
             )
             .expect("entered the counter");

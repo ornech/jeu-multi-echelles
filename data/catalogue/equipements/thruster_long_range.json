@@ -1,0 +1,18 @@
+{
+  "id": "thruster_long_range",
+  "designation": "onboard_system.thruster_long_range",
+  "sorte": "thruster",
+  "etat_initial": "operational",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "propulsion_range_calibration",
+  "remplace_par": "un calibrage de propulsion tenant compte des bilans énergétiques et thermiques",
+  "proprietes": {
+    "fuel_flow": 6,
+    "max_acceleration": 780
+  },
+  "ecran": {
+    "nom": "propulsion",
+    "designation": "screen.propulsion"
+  }
+}

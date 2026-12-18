@@ -65,6 +65,8 @@ func plan_sheet() -> Dictionary:
 		var entry := {"id": str(piece.name), "genre": piece.genre}
 		if piece.categorie != "":
 			entry["categorie"] = piece.categorie
+		if piece.private_to_captain:
+			entry["private_to_captain"] = true
 		entry["rect"] = piece.metres()
 		listed.append(entry)
 	for door: Door in doors():
@@ -85,7 +87,7 @@ func aboard_plan() -> Dictionary:
 	var exits := []
 	for piece: Piece in pieces():
 		listed.append({"piece": str(piece.name), "kind": piece.genre, "rect": piece.metres(),
-				"category": piece.categorie})
+				"category": piece.categorie, "private_to_captain": piece.private_to_captain})
 	for door: Door in doors():
 		if door.exterior != "":
 			exits.append({"piece": door.exterior, "rect": door.metres()})

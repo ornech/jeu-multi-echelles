@@ -117,6 +117,20 @@ struct OutfitWearPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PersonalItemTransferPayload {
+    item: u64,
+    target: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PersonalItemEquipPayload {
+    #[serde(default)]
+    item: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DoorPayload {
     station: bool,
     first: String,
@@ -152,6 +166,14 @@ struct ContactPayload {
     shot: bool,
     #[serde(default)]
     counter: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContactRepairPayload {
+    target: u64,
+    station: bool,
+    room: String,
 }
 
 #[derive(Deserialize)]
@@ -270,9 +292,30 @@ impl CrewOrderPayload {
 /// `character` field: the one who orders is the session's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct JumpPayload {
+    destination: String,
+    #[serde(default = "full_overdrive")]
+    overdrive_pct: i64,
+}
+
+/// The overdrive of a jump order that names none: overdrive 1.
+fn full_overdrive() -> i64 {
+    100
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DeparturePayload {
     destination: String,
     acceleration_mm_s2: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClearancePayload {
+    destination: String,
+    acceleration_mm_s2: i64,
+    distance_m: i64,
 }
 
 #[derive(Deserialize)]
@@ -351,6 +394,8 @@ struct DeliveryContractAcceptPayload {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CounterEnterPayload {
+    #[serde(default)]
+    issuer: Option<u64>,
     counter: u64,
 }
 
@@ -447,6 +492,7 @@ pub(crate) fn handle(
                 QueryBody::DeliveryContracts { request } => (*request, "delivery_contracts"),
                 QueryBody::MarketPrices { request } => (*request, "market_prices"),
                 QueryBody::Balance { request } => (*request, "balance"),
+                QueryBody::PersonalItems { request } => (*request, "personal_items"),
             };
             logs.write(
                 Category::Query,
@@ -673,6 +719,38 @@ pub(crate) fn handle(
             }
             Err(e) => refusal(*request, e.reason()),
         },
+        Signed::Query(QueryBody::PersonalItems { request }) => {
+            match port.personal_storage_view(character) {
+                Ok(items) => ServerMessage::View {
+                    request: *request,
+                    content: ViewContent::PersonalItems {
+                        equipped: port
+                            .personal_storage_equipped(character)
+                            .ok()
+                            .flatten()
+                            .map(|item| item.0),
+                        items: items
+                            .into_iter()
+                            .map(|item| protocol::message::PersonalItemEntry {
+                                id: item.id.0,
+                                item_type: item.item_type.0,
+                                location: match item.location {
+                                    kernel::ItemLocation::Carried(holder) => {
+                                        protocol::message::PersonalItemLocation::Carried(holder.0)
+                                    }
+                                    kernel::ItemLocation::Locker(holder) => {
+                                        protocol::message::PersonalItemLocation::Locker(holder.0)
+                                    }
+                                },
+                                quantity: item.quantity,
+                                equipable: port.personal_item_equipable(item.item_type),
+                            })
+                            .collect(),
+                    },
+                },
+                Err(error) => refusal(*request, error.reason()),
+            }
+        }
         Signed::AuthResponse(_) => unreachable!("handled above"),
     }
 }
@@ -826,6 +904,16 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "contact.repair" => {
+            match serde_json::from_value::<ContactRepairPayload>(body.intent.payload.clone()) {
+                Ok(payload) => kernel::IntentBody::ContactRepair {
+                    target: payload.target,
+                    station: payload.station,
+                    room: payload.room,
+                },
+                _ => return malformed(),
+            }
+        }
         "station.police.contact.report" => {
             match serde_json::from_value::<StationCharacterHitPayload>(body.intent.payload.clone())
             {
@@ -949,6 +1037,33 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "personal_item.transfer" => {
+            match serde_json::from_value::<PersonalItemTransferPayload>(body.intent.payload.clone())
+            {
+                Ok(PersonalItemTransferPayload { item, target }) if item > 0 => {
+                    let destination = match target.as_str() {
+                        "carried" => kernel::ItemLocation::Carried(character),
+                        "locker" => kernel::ItemLocation::Locker(character),
+                        _ => return malformed(),
+                    };
+                    kernel::IntentBody::PersonalItemTransfer {
+                        item: kernel::ItemId(item),
+                        destination,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "personal_item.equip" => {
+            match serde_json::from_value::<PersonalItemEquipPayload>(body.intent.payload.clone()) {
+                Ok(PersonalItemEquipPayload { item }) if item != Some(0) => {
+                    kernel::IntentBody::PersonalItemEquip {
+                        item: item.map(kernel::ItemId),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
         "commerce.clerk.hit.report" => {
             match serde_json::from_value::<ClerkHitPayload>(body.intent.payload.clone()) {
                 Ok(ClerkHitPayload { counter, issuer }) if counter > 0 => match issuer {
@@ -992,6 +1107,34 @@ fn submit(
                         acceleration_mm_s2,
                     }
                 }
+                _ => return malformed(),
+            }
+        }
+        "vessel.clearance.order" => {
+            match serde_json::from_value::<ClearancePayload>(body.intent.payload.clone()) {
+                Ok(ClearancePayload {
+                    destination,
+                    acceleration_mm_s2,
+                    distance_m,
+                }) if !destination.is_empty() && acceleration_mm_s2 > 0 && distance_m > 0 => {
+                    kernel::IntentBody::ClearanceOrder {
+                        destination,
+                        acceleration_mm_s2,
+                        distance_m,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "vessel.jump.order" => {
+            match serde_json::from_value::<JumpPayload>(body.intent.payload.clone()) {
+                Ok(JumpPayload {
+                    destination,
+                    overdrive_pct,
+                }) if !destination.is_empty() => kernel::IntentBody::JumpOrder {
+                    destination,
+                    overdrive_pct,
+                },
                 _ => return malformed(),
             }
         }
@@ -1115,9 +1258,12 @@ fn submit(
         }
         "commerce.counter.enter" => {
             match serde_json::from_value::<CounterEnterPayload>(body.intent.payload.clone()) {
-                Ok(payload) if payload.counter > 0 => kernel::IntentBody::CounterEnter {
-                    counter: EntityId(payload.counter),
-                },
+                Ok(payload) if payload.counter > 0 && payload.issuer.is_none_or(|id| id > 0) => {
+                    kernel::IntentBody::CounterEnter {
+                        issuer: payload.issuer.map(EntityId),
+                        counter: EntityId(payload.counter),
+                    }
+                }
                 _ => return malformed(),
             }
         }

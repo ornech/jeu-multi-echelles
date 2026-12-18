@@ -1,0 +1,23 @@
+{
+  "id": "polo.longue_portee",
+  "classe": "polo",
+  "designation": "vessel_preset.polo.longue_portee",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "propulsion_range_calibration",
+  "remplace_par": "une configuration Polo dont les équipements et les bilans sont vérifiés",
+  "part": 1,
+  "systemes": [
+    { "systeme": "fusion_reactor", "quantite": 1 },
+    { "systeme": "thruster_long_range", "quantite": 2 },
+    { "systeme": "fuel_tank", "quantite": 1 },
+    { "systeme": "generator", "quantite": 1 },
+    { "systeme": "radiator_polo", "quantite": 1 },
+    { "systeme": "recycler", "quantite": 1 },
+    { "systeme": "antenna", "quantite": 1 },
+    { "systeme": "flight_computer", "quantite": 1 },
+    { "systeme": "airlock_control", "quantite": 1 },
+    { "systeme": "exoskeleton", "quantite": 1 }
+  ],
+  "modules": ["hold", "infirmary"]
+}

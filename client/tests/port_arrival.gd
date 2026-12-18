@@ -44,7 +44,7 @@ func _run() -> void:
 	check(not room.is_empty(), "arrival room exists in unified scene")
 	var shops: Array = view._station_plan.props.filter(func(prop: Dictionary) -> bool:
 		return prop.kind == "shopfront")
-	check(shops.size() == 3, "three public services")
+	check(shops.size() >= 3, "fixed services plus represented faction counters")
 	for shop: Dictionary in shops:
 		check(shop.piece == reception, "shop is at arrival, not behind ring lift")
 	check(view._station_drawing.is_visible_in_tree(), "public services drawing is visible")

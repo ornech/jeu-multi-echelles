@@ -13,6 +13,7 @@ use crate::rule::TypeRef;
 
 pub const COUNTER_DECLARED: &str = "commerce.counter.declared";
 pub const COUNTER_ENTERED: &str = "commerce.counter.entered";
+pub const COMMISSION_ASSIGNED: &str = "commerce.commission.assigned";
 pub const COUNTER_LEFT: &str = "commerce.counter.left";
 pub const PRICE_OBSERVED: &str = "market.price.observed";
 pub const CLERK_HIT: &str = "commerce.clerk.hit";
@@ -65,6 +66,8 @@ pub struct LineReview {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Commerce {
+    sellers: BTreeMap<EntityId, EntityId>,
+    commissions: BTreeMap<EntityId, (EntityId, i64)>,
     counters: BTreeMap<EntityId, EntityId>,
     clerk_hits: BTreeMap<EntityId, u32>,
     clerk_dead_at: BTreeMap<EntityId, u64>,
@@ -77,8 +80,18 @@ pub struct Commerce {
 /// Canonical JSON has string keys only: maps are written as lists of pairs.
 impl Serialize for Commerce {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer
-            .serialize_struct("Commerce", if self.faction_hits.is_empty() { 5 } else { 7 })?;
+        let mut state = serializer.serialize_struct(
+            "Commerce",
+            (if self.faction_hits.is_empty() { 5 } else { 7 })
+                + usize::from(!self.sellers.is_empty())
+                + usize::from(!self.commissions.is_empty()),
+        )?;
+        if !self.sellers.is_empty() {
+            state.serialize_field("sellers", &self.sellers.iter().collect::<Vec<_>>())?;
+        }
+        if !self.commissions.is_empty() {
+            state.serialize_field("commissions", &self.commissions.iter().collect::<Vec<_>>())?;
+        }
         state.serialize_field("counters", &self.counters.iter().collect::<Vec<_>>())?;
         state.serialize_field("clerk_hits", &self.clerk_hits.iter().collect::<Vec<_>>())?;
         if !self.faction_hits.is_empty() {
@@ -113,8 +126,9 @@ impl Serialize for Commerce {
 }
 
 impl Commerce {
-    pub fn fact_types() -> [TypeRef; 5] {
+    pub fn fact_types() -> [TypeRef; 6] {
         [
+            COMMISSION_ASSIGNED,
             COUNTER_DECLARED,
             COUNTER_ENTERED,
             COUNTER_LEFT,
@@ -155,35 +169,47 @@ impl Commerce {
                 if let (Some(counter), Some(issuer)) = (id("counter"), id("issuer")) {
                     let hits = self.faction_hits.entry((counter, issuer)).or_default();
                     *hits = hits.saturating_add(1).min(CLERK_MAX_HP);
-                    if *hits == CLERK_MAX_HP
-                        && let Some(tick) = field("tick").and_then(|n| u64::try_from(n).ok())
-                    {
-                        self.faction_dead_at
-                            .entry((counter, issuer))
-                            .or_insert(tick);
+                    if *hits == CLERK_MAX_HP {
+                        if let Some(tick) = field("tick").and_then(|n| u64::try_from(n).ok()) {
+                            self.faction_dead_at
+                                .entry((counter, issuer))
+                                .or_insert(tick);
+                        }
                     }
                     return;
                 }
                 if let Some(counter) = id("counter") {
                     let hits = self.clerk_hits.entry(counter).or_default();
                     *hits = hits.saturating_add(1).min(CLERK_MAX_HP);
-                    if *hits == CLERK_MAX_HP
-                        && !self.clerk_dead_at.contains_key(&counter)
-                        && let Some(tick) =
+                    if *hits == CLERK_MAX_HP && !self.clerk_dead_at.contains_key(&counter) {
+                        if let Some(tick) =
                             field("tick").and_then(|value| u64::try_from(value).ok())
-                    {
-                        self.clerk_dead_at.insert(counter, tick);
+                        {
+                            self.clerk_dead_at.insert(counter, tick);
+                        }
                     }
+                }
+            }
+            COMMISSION_ASSIGNED => {
+                if let (Some(contract), Some(issuer), Some(rate)) =
+                    (id("contract"), id("issuer"), field("rate"))
+                {
+                    self.commissions.entry(contract).or_insert((issuer, rate));
                 }
             }
             COUNTER_ENTERED => {
                 if let (Some(character), Some(counter)) = (id("character"), id("counter")) {
                     self.present.insert(character, counter);
+                    self.sellers.remove(&character);
+                    if let Some(issuer) = id("issuer") {
+                        self.sellers.insert(character, issuer);
+                    }
                 }
             }
             COUNTER_LEFT => {
                 if let Some(character) = id("character") {
                     self.present.remove(&character);
+                    self.sellers.remove(&character);
                 }
             }
             PRICE_OBSERVED => {
@@ -209,6 +235,19 @@ impl Commerce {
             }
             _ => {}
         }
+    }
+
+    pub(crate) fn seller_for(&self, character: EntityId) -> Option<EntityId> {
+        self.sellers.get(&character).copied()
+    }
+
+    pub(crate) fn commission(&self, contract: EntityId, gross: i64) -> Option<(EntityId, i64)> {
+        self.commissions.get(&contract).map(|(issuer, rate)| {
+            (
+                *issuer,
+                (i128::from(gross) * i128::from(*rate) / 100) as i64,
+            )
+        })
     }
 
     /// The station a counter belongs to.

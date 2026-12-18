@@ -6,6 +6,7 @@
   "source": "aucune",
   "provisoire": "polo_preset_calibration",
   "remplace_par": "une configuration Polo dont les équipements et les bilans sont vérifiés",
+  "part": 3,
   "systemes": [
     { "systeme": "fusion_reactor", "quantite": 1 },
     { "systeme": "thruster", "quantite": 2 },

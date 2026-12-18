@@ -83,14 +83,22 @@ pub(crate) struct VesselClass {
     pub crew_min: i64,
     pub crew_max: i64,
     pub dockable: bool,
-    /// The preset of the class, if it has exactly one.
-    pub preset: Option<String>,
+    /// The container slots of the class sheet.
+    pub container_slots: i64,
+    /// The presets of the class, by identifier.
+    pub presets: Vec<Preset>,
+}
+
+/// A preset of a class and what it gives a vessel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Preset {
+    pub id: String,
+    /// Its weight in the draw of the presets of its class (`part`, 1 when absent).
+    pub share: i64,
     /// What a full tank holds with that preset.
     pub full_tank: i64,
     /// What the preset installs.
     pub fitting: Fitting,
-    /// The container slots of the class sheet.
-    pub container_slots: i64,
     /// The first module of the preset that holds containers: one whose sheet declares the
     /// capacity of a container.
     pub hold: Option<String>,
@@ -146,9 +154,8 @@ fn string(v: &Value, path: &[&str], what: &str) -> Result<String, LoadError> {
     }
 }
 
-/// The classes of the catalogue, with their preset and what its tanks hold in the property
-/// `capacity`. A class with several presets has none here: the starting world refuses it if a
-/// type of organization may own it, since nothing yet says which preset to apply.
+/// The classes of the catalogue, with their presets and what their tanks hold in the property
+/// `capacity`.
 pub(crate) fn classes(
     catalogue: &Catalogue,
     capacity: &str,
@@ -179,83 +186,11 @@ pub(crate) fn classes(
             .iter()
             .filter(|p| p.get("classe").and_then(Value::as_str) == Some(id.as_str()))
             .collect();
-        let mut hold = None;
-        let (preset, full_tank, fitting) = match own.as_slice() {
-            [preset] => {
-                let preset_id = string(preset, &["id"], "prereglage")?;
-                let mut full = 0_i64;
-                let mut fitting = Fitting::default();
-                let Some(systems) = field(preset, &["systemes"], &preset_id)?.as_array() else {
-                    return refuse("genesis.missing_field", format!("{preset_id}: systemes"));
-                };
-                for s in systems {
-                    let system = string(s, &["systeme"], &preset_id)?;
-                    let Some(item) = equipment
-                        .iter()
-                        .find(|e| e.get("id").and_then(Value::as_str) == Some(system.as_str()))
-                    else {
-                        return refuse(
-                            "genesis.unknown_equipment",
-                            format!("{preset_id}: {system}"),
-                        );
-                    };
-                    let held = item
-                        .get("proprietes")
-                        .and_then(|p| p.get(capacity))
-                        .and_then(Value::as_i64)
-                        .unwrap_or(0);
-                    let quantity = int(s, &["quantite"], &preset_id)?;
-                    full += held * quantity;
-                    let sort = string(item, &["sorte"], &system)?;
-                    let Some(category) = sorts
-                        .iter()
-                        .find(|k| k.get("id").and_then(Value::as_str) == Some(sort.as_str()))
-                        .and_then(|k| k.get("appartenir"))
-                        .and_then(Value::as_str)
-                    else {
-                        return refuse("genesis.unknown_equipment", format!("{system}: {sort}"));
-                    };
-                    let state = string(item, &["etat_initial"], &system)?;
-                    let at = match fitting.systems.iter().position(|(c, _)| c == category) {
-                        Some(at) => at,
-                        None => {
-                            fitting.systems.push((category.to_string(), Vec::new()));
-                            fitting.systems.len() - 1
-                        }
-                    };
-                    for _ in 0..quantity {
-                        fitting.systems[at].1.push((system.clone(), state.clone()));
-                    }
-                }
-                let names = field(preset, &["modules"], &preset_id)?
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default();
-                for name in names {
-                    let Some(name) = name.as_str() else {
-                        return refuse("genesis.missing_field", format!("{preset_id}: modules"));
-                    };
-                    let Some(module) = modules
-                        .iter()
-                        .find(|m| m.get("id").and_then(Value::as_str) == Some(name))
-                    else {
-                        return refuse("genesis.unknown_equipment", format!("{preset_id}: {name}"));
-                    };
-                    let state = string(module, &["etat_initial"], name)?;
-                    if hold.is_none()
-                        && module
-                            .get("proprietes")
-                            .and_then(|p| p.get(container))
-                            .is_some()
-                    {
-                        hold = Some(name.to_string());
-                    }
-                    fitting.modules.push((name.to_string(), state));
-                }
-                (Some(preset_id), full, fitting)
-            }
-            _ => (None, 0, Fitting::default()),
-        };
+        let mut own = own
+            .into_iter()
+            .map(|p| preset(p, &equipment, &modules, &sorts, capacity, container))
+            .collect::<Result<Vec<_>, _>>()?;
+        own.sort_by(|a, b| a.id.cmp(&b.id));
         classes.push(VesselClass {
             crew_min: int(&class, &["informations", "equipage", "minimum"], &id)?,
             crew_max: int(&class, &["informations", "equipage", "maximum"], &id)?,
@@ -264,11 +199,104 @@ pub(crate) fn classes(
                 .unwrap_or(false),
             container_slots: int(&class, &["soute", "caissons"], &id)?,
             id,
-            preset,
-            full_tank,
-            fitting,
-            hold,
+            presets: own,
         });
     }
     Ok(classes)
+}
+
+/// A preset sheet read for the starting world (`specs/noyau/choix-du-prereglage.md`).
+fn preset(
+    preset: &Value,
+    equipment: &[Value],
+    modules: &[Value],
+    sorts: &[Value],
+    capacity: &str,
+    container: &str,
+) -> Result<Preset, LoadError> {
+    let mut hold = None;
+    let preset_id = string(preset, &["id"], "prereglage")?;
+    let mut full = 0_i64;
+    let mut fitting = Fitting::default();
+    let Some(systems) = field(preset, &["systemes"], &preset_id)?.as_array() else {
+        return refuse("genesis.missing_field", format!("{preset_id}: systemes"));
+    };
+    for s in systems {
+        let system = string(s, &["systeme"], &preset_id)?;
+        let Some(item) = equipment
+            .iter()
+            .find(|e| e.get("id").and_then(Value::as_str) == Some(system.as_str()))
+        else {
+            return refuse(
+                "genesis.unknown_equipment",
+                format!("{preset_id}: {system}"),
+            );
+        };
+        let held = item
+            .get("proprietes")
+            .and_then(|p| p.get(capacity))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let quantity = int(s, &["quantite"], &preset_id)?;
+        full += held * quantity;
+        let sort = string(item, &["sorte"], &system)?;
+        let Some(category) = sorts
+            .iter()
+            .find(|k| k.get("id").and_then(Value::as_str) == Some(sort.as_str()))
+            .and_then(|k| k.get("appartenir"))
+            .and_then(Value::as_str)
+        else {
+            return refuse("genesis.unknown_equipment", format!("{system}: {sort}"));
+        };
+        let state = string(item, &["etat_initial"], &system)?;
+        let at = match fitting.systems.iter().position(|(c, _)| c == category) {
+            Some(at) => at,
+            None => {
+                fitting.systems.push((category.to_string(), Vec::new()));
+                fitting.systems.len() - 1
+            }
+        };
+        for _ in 0..quantity {
+            fitting.systems[at].1.push((system.clone(), state.clone()));
+        }
+    }
+    let names = field(preset, &["modules"], &preset_id)?
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for name in names {
+        let Some(name) = name.as_str() else {
+            return refuse("genesis.missing_field", format!("{preset_id}: modules"));
+        };
+        let Some(module) = modules
+            .iter()
+            .find(|m| m.get("id").and_then(Value::as_str) == Some(name))
+        else {
+            return refuse("genesis.unknown_equipment", format!("{preset_id}: {name}"));
+        };
+        let state = string(module, &["etat_initial"], name)?;
+        if hold.is_none()
+            && module
+                .get("proprietes")
+                .and_then(|p| p.get(container))
+                .is_some()
+        {
+            hold = Some(name.to_string());
+        }
+        fitting.modules.push((name.to_string(), state));
+    }
+    let share = match preset.get("part") {
+        None => 1,
+        Some(v) => match v.as_i64() {
+            Some(n) if n > 0 => n,
+            _ => return refuse("genesis.invalid_preset_share", preset_id),
+        },
+    };
+    Ok(Preset {
+        id: preset_id,
+        share,
+        full_tank: full,
+        fitting,
+        hold,
+    })
 }

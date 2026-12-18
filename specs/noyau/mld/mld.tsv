@@ -182,6 +182,7 @@ CONVENTION_DE_VOL	motif de combustion			normal_attribute	False
 CONVENTION_DE_VOL	débit de carburant			normal_attribute	False					
 CONVENTION_DE_VOL	capacité du réservoir			normal_attribute	False					
 CONVENTION_DE_VOL	capacité de caisson			normal_attribute	False					
+CONVENTION_DE_VOL	plafond d'accélération			normal_attribute	False					
 CONVENTION_DE_VOL	statut			normal_attribute	False					
 CONVENTION_DE_VOL	source			normal_attribute	False					
 CONVENTION_D_ORDRE	id convention d'ordre	!		primary_key	True					
@@ -412,6 +413,11 @@ NATURE_DE_DÉTRESSE	code de transpondeur			normal_attribute	False
 NATURE_DE_DÉTRESSE	réponse			normal_attribute	False					
 NATURE_DE_DÉTRESSE	statut			normal_attribute	False					
 NATURE_DE_DÉTRESSE	source			normal_attribute	False					
+OBJET_PERSONNEL	id objet personnel	!		primary_key	True					
+OBJET_PERSONNEL	quantité			normal_attribute	False					
+OBJET_PERSONNEL	emplacement			normal_attribute	False					
+OBJET_PERSONNEL	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	ÊTRE_DE_TYPE		
+OBJET_PERSONNEL	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÊTRE_POSSÉDÉ_PAR_PERSONNAGE		
 OFFRIR	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	OFFRIR		
 OFFRIR	id sorte	!		primary_foreign_key	True	SORTE	SORTE	OFFRIR		
 OFFRIR	emplacements			association_attribute	False			OFFRIR		
@@ -493,6 +499,7 @@ PIÈCE_DE_PONT	x			normal_attribute	False
 PIÈCE_DE_PONT	y			normal_attribute	False					
 PIÈCE_DE_PONT	largeur			normal_attribute	False					
 PIÈCE_DE_PONT	hauteur			normal_attribute	False					
+PIÈCE_DE_PONT	cabine privée			normal_attribute	False					
 PIÈCE_DE_PONT	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	COMPOSER_PONT		
 PIÈCE_DE_PONT	id catégorie de système	?		foreign_key	False	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	LOGER_SYSTÈME		
 PORTE_EXTÉRIEURE	id porte extérieure	!		primary_key	True					
@@ -581,6 +588,12 @@ TYPE_AFFIRMABLE	id type de fait	!		primary_key	True
 TYPE_AFFIRMABLE	désignation			normal_attribute	False					
 TYPE_D_INTERFACE	id type d interface	!		primary_key	True					
 TYPE_D_INTERFACE	désignation			normal_attribute	False					
+TYPE_OBJET_PERSONNEL	id type objet personnel	!		primary_key	True					
+TYPE_OBJET_PERSONNEL	désignation			normal_attribute	False					
+TYPE_OBJET_PERSONNEL	code			normal_attribute	False					
+TYPE_OBJET_PERSONNEL	équipable			normal_attribute	False					
+TYPE_OBJET_PERSONNEL	statut			normal_attribute	False					
+TYPE_OBJET_PERSONNEL	source			normal_attribute	False					
 UNITÉ	id unité	!		primary_key	True					
 UNITÉ	désignation			normal_attribute	False					
 UNITÉ	décimales			normal_attribute	False					

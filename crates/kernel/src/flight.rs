@@ -38,6 +38,33 @@ pub(crate) const RESUMPTION_PROGRAMMED: &str = "vessel.resumption.programmed";
 pub(crate) const FUEL_TRANSFERRED: &str = "vessel.fuel.transferred";
 pub(crate) const TOW_PROGRAMMED: &str = "vessel.tow.programmed";
 pub(crate) const HOLDING_STARTED: &str = "vessel.holding.started";
+pub(crate) const JUMP_STARTED: &str = "vessel.jump.started";
+pub(crate) const JUMP_EMERGED: &str = "vessel.jump.emerged";
+/// Speed of a jump at overdrive 1, in meters per second: 24 astronomical units per day.
+/// CHOIX FICTIF provisoire (specs/noyau/saut-et-emergence.md, section 4).
+const JUMP_SPEED_M_S: i64 = 41_554_964;
+/// Overdrives a jump order may choose, in percent (specs/noyau/saut-et-emergence.md, rule 4).
+/// DÉCISION DE CONCEPTION provisoire.
+const JUMP_OVERDRIVES_PCT: [i64; 3] = [100, 150, 200];
+/// The overdrive of a jump fact that names none.
+pub(crate) const DEFAULT_OVERDRIVE_PCT: i64 = 100;
+pub(crate) const CLEARANCE_PROGRAMMED: &str = "vessel.clearance.programmed";
+pub(crate) const CLEARANCE_COMPLETED: &str = "vessel.clearance.completed";
+/// Distance a vessel must keep from the place it leaves to jump, in metres: 5 000 km.
+/// CHOIX FICTIF provisoire (specs/noyau/saut-et-emergence.md, section 4).
+pub(crate) const CLEARANCE_M: i64 = 100_000;
+/// The point a clearance aims at lies this far beyond `CLEARANCE_M`, so that the rounding of
+/// the flight never leaves the vessel short of it.
+const CLEARANCE_MARGIN_M: i64 = 1_000;
+/// Highest speed relative to the place left at which a vessel enters a jump: 10 km/s.
+/// CHOIX FICTIF provisoire.
+const JUMP_ENTRY_SPEED_MM_S: i64 = 10_000_000;
+/// Capacity of the jump reserve, in metres of jump: 8 astronomical units.
+/// CHOIX FICTIF provisoire.
+const JUMP_RESERVE_M: i64 = 8 * 149_597_870_700;
+/// Time the reactor takes to fill an empty jump reserve: one hour of game time.
+/// CHOIX FICTIF provisoire.
+const JUMP_CHARGE_MS: i64 = 3_600_000;
 const VERSION: u32 = 1;
 /// The docking names its dock (specs/noyau/attente-et-docks.md); version 1, without one,
 /// stays readable.
@@ -57,6 +84,9 @@ struct FlightConvention {
     fuel_flow: String,
     tank_capacity: String,
     container_capacity: String,
+    /// The property that caps the acceleration of a vessel, when the catalogue names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    acceleration_cap: Option<String>,
 }
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
@@ -95,6 +125,14 @@ pub enum FlightError {
     MissingField,
     /// A docking refused (specs/noyau/attente-et-docks.md).
     Dock(DockError),
+    /// A jump from too near the place left (specs/noyau/saut-et-emergence.md, rule 1).
+    TooClose,
+    /// A jump faster than the entry speed allows.
+    TooFast,
+    /// A jump longer than the jump reserve holds.
+    ReserveTooLow,
+    /// A jump overdrive outside the levels allowed.
+    UnknownOverdrive,
 }
 
 impl FlightError {
@@ -127,6 +165,10 @@ impl FlightError {
             Self::Overflow => "depassement",
             Self::MissingField => "champs_non_conformes",
             Self::Dock(error) => error.code(),
+            Self::TooClose => "flight_too_close",
+            Self::TooFast => "flight_too_fast",
+            Self::ReserveTooLow => "flight_reserve_too_low",
+            Self::UnknownOverdrive => "flight_unknown_overdrive",
         }
     }
 }
@@ -159,6 +201,10 @@ pub enum VesselState {
     /// Near an establishment, without a dock (specs/noyau/attente-et-docks.md).
     Holding {
         station: EntityId,
+    },
+    /// In a jump, until it emerges near its destination (specs/noyau/saut-et-emergence.md).
+    Jumping {
+        destination: EntityId,
     },
     Adrift,
     /// With the drifting vessel it has joined.
@@ -200,6 +246,8 @@ pub struct FlightProgress {
     /// Fuel at the departure, fuel left at the end.
     pub departure_fuel: i64,
     pub end_fuel: i64,
+    /// A clearance before a jump: `destination` is the station of the jump.
+    pub clearance: bool,
 }
 
 /// The engines and tank of a vessel at a time, in the units of the convention of the flight
@@ -225,6 +273,10 @@ struct Trip {
     /// The vessel this flight takes along.
     #[serde(skip_serializing_if = "Option::is_none")]
     towed: Option<EntityId>,
+    /// A clearance before a jump: `destination` is the station of the jump, `target` the
+    /// point the vessel stops at.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    clearance: bool,
     departure_ms: i64,
     /// The whole trip, were the tank large enough.
     trajectory: Trajectory,
@@ -269,6 +321,11 @@ enum Course {
         #[serde(skip_serializing_if = "Option::is_none")]
         cause: Option<String>,
     },
+    /// In a jump: the fact that started it is the cause of the emergence.
+    Jumping {
+        destination: EntityId,
+        cause: String,
+    },
     Adrift(Drift),
     /// With a vessel it has joined, along the drift of that vessel.
     Alongside {
@@ -308,6 +365,13 @@ pub struct Flight {
     /// When each vessel entered its current state; 0 for one that never moved.
     #[serde(serialize_with = "as_pairs")]
     since: BTreeMap<EntityId, i64>,
+    /// The jump reserve of each vessel that jumped: when its last jump started, and what
+    /// was left of it then, in metres. A vessel absent has a full reserve.
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    jump_reserves: BTreeMap<EntityId, (i64, i64)>,
     /// Index: the tick at which the engine writes the next fact of a vessel.
     #[serde(skip)]
     due: BTreeSet<(u64, EntityId)>,
@@ -405,6 +469,24 @@ fn free_compatible_dock(vessel: EntityId, station: EntityId, around: &Around) ->
     }
 }
 
+#[cfg(test)]
+mod dock_capacity_tests {
+    use super::best_compatible_dock;
+
+    #[test]
+    fn a_large_vessel_skips_small_free_docks_and_uses_the_tightest_fit() {
+        let capacities = [[18, 9], [180, 54], [120, 36], [120, 36]];
+        assert_eq!(
+            best_compatible_dock([120, 36], &capacities, [1, 2, 3, 4].into_iter()),
+            Some(3)
+        );
+        assert_eq!(
+            best_compatible_dock([120, 36], &capacities, [1].into_iter()),
+            None
+        );
+    }
+}
+
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, FlightError> {
     fact.fields
         .get(name)
@@ -488,7 +570,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 13] {
+    pub fn fact_types() -> [TypeRef; 17] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -503,6 +585,10 @@ impl Flight {
             FUEL_TRANSFERRED,
             TOW_PROGRAMMED,
             HOLDING_STARTED,
+            JUMP_STARTED,
+            JUMP_EMERGED,
+            CLEARANCE_PROGRAMMED,
+            CLEARANCE_COMPLETED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -530,6 +616,8 @@ impl Flight {
             DOCKING_COMPLETED,
             RENDEZVOUS_COMPLETED,
             HOLDING_STARTED,
+            JUMP_EMERGED,
+            CLEARANCE_COMPLETED,
         ]
         .contains(&fact.name.as_str())
     }
@@ -638,8 +726,87 @@ impl Flight {
             RESUMPTION_PROGRAMMED => self.plan_resumption(fact, around, tick, "").map(drop),
             FUEL_TRANSFERRED => self.check_transfer(fact, around).map(drop),
             TOW_PROGRAMMED => self.plan_tow(fact, around, tick, "").map(drop),
+            CLEARANCE_PROGRAMMED => self.plan_clearance(fact, around, tick, "").map(drop),
+            JUMP_STARTED => {
+                let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+                let destination = entity(field(fact, "destination")?)
+                    .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
+                let overdrive = field(fact, "overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT);
+                let (emerges_at, _) =
+                    self.plan_jump(vessel, destination, overdrive, around, tick)?;
+                if u64::try_from(field(fact, "emerges_at")?) != Ok(emerges_at) {
+                    return Err(FlightError::Overflow);
+                }
+                Ok(())
+            }
             _ => Ok(()),
         }
+    }
+
+    /// The tick a vessel emerges at, when it jumps at `tick` to `destination` with
+    /// `overdrive_pct`, and the length of the jump in metres (specs/noyau/saut-et-emergence.md,
+    /// rules 1, 3 and 4). Only a drifting vessel jumps: far enough from the place it left, slow
+    /// enough relative to it, with reserve enough for its length times its overdrive. The
+    /// duration is the distance at the speed of a jump times the overdrive, rounded up to a
+    /// tick.
+    pub(crate) fn plan_jump(
+        &self,
+        vessel: EntityId,
+        destination: EntityId,
+        overdrive_pct: i64,
+        around: &Around,
+        tick: u64,
+    ) -> Result<(u64, i64), FlightError> {
+        if !JUMP_OVERDRIVES_PCT.contains(&overdrive_pct) {
+            return Err(FlightError::UnknownOverdrive);
+        }
+        let drift = match self.courses.get(&vessel) {
+            Some(Course::Adrift(drift)) => *drift,
+            Some(Course::Holding { .. }) => return Err(FlightError::TooClose),
+            None if around.entities.moored_at(vessel).is_some() => {
+                return Err(FlightError::TooClose);
+            }
+            _ => return Err(FlightError::NotAdrift),
+        };
+        let origin = drift.from;
+        if origin == destination {
+            return Err(FlightError::NotMoored);
+        }
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let time_ms = time_of(tick)?;
+        // The frame of departure: the place as it moved when the vessel left it, carried on
+        // in a straight line (rule 1).
+        let frame = around.space.motion_of(place(origin), drift.start_ms)?;
+        let own = drift.motion(time_ms)?;
+        let elapsed = i128::from(time_ms - drift.start_ms);
+        let (mut distance2, mut speed2) = (0i128, 0i128);
+        for axis in 0..2 {
+            // µm/s times ms is a nanometre.
+            let station_nm = frame.position_nm[axis] + i128::from(frame.velocity_um_s[axis]) * elapsed;
+            let metres = (own.position_nm[axis] - station_nm) / 1_000_000_000;
+            let mm_s = i128::from(own.velocity_um_s[axis] - frame.velocity_um_s[axis]) / 1_000;
+            distance2 += metres * metres;
+            speed2 += mm_s * mm_s;
+        }
+        if distance2 < i128::from(CLEARANCE_M).pow(2) {
+            return Err(FlightError::TooClose);
+        }
+        if speed2 > i128::from(JUMP_ENTRY_SPEED_MM_S).pow(2) {
+            return Err(FlightError::TooFast);
+        }
+        let distance_m = around
+            .space
+            .distance(place(origin), place(destination), time_ms)?;
+        if i128::from(self.jump_reserve(vessel, time_ms)) < jump_cost(distance_m, overdrive_pct) {
+            return Err(FlightError::ReserveTooLow);
+        }
+        let duration_ms = jump_duration_ms(distance_m, overdrive_pct);
+        let ticks = (duration_ms + i128::from(TICK_MS) - 1) / i128::from(TICK_MS);
+        let emerges_at = u64::try_from(ticks)
+            .ok()
+            .and_then(|ticks| tick.checked_add(ticks.max(1)))
+            .ok_or(FlightError::Overflow)?;
+        Ok((emerges_at, distance_m))
     }
 
     /// Whether a docking respects the docks (AD-T03, AD-T06): one that the engine did not
@@ -775,10 +942,29 @@ impl Flight {
         }
     }
 
-    /// The highest acceleration a vessel can be programmed at: the limit of the flight (section 3.4).
-    pub(crate) fn allowed_acceleration(&self) -> Result<i64, FlightError> {
+    /// The limit of the flight (section 3.4).
+    fn flight_limit(&self) -> Result<i64, FlightError> {
         self.max_acceleration_mm_s2
             .ok_or(FlightError::LimitUndefined)
+    }
+
+    /// The highest acceleration `vessel` can be programmed at, its acceleration cap: the lowest
+    /// of the flight limit and of the value its parts declare; the limit when none declares one
+    /// (specs/noyau/propulsion-longue-portee.md, PL-I1).
+    pub(crate) fn acceleration_cap(
+        &self,
+        vessel: EntityId,
+        cargo: &Cargo,
+    ) -> Result<i64, FlightError> {
+        let limit = self.flight_limit()?;
+        let Some(property) = self.names()?.acceleration_cap.as_deref() else {
+            return Ok(limit);
+        };
+        match cargo.vessel_property(vessel, property) {
+            Ok(cap) => Ok(cap.min(limit)),
+            Err(CargoError::PropertyAbsent) => Ok(limit),
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// What the tank of a vessel can still receive.
@@ -847,7 +1033,7 @@ impl Flight {
         acceleration: i64,
         around: &Around,
     ) -> Result<Burn, FlightError> {
-        let limit = self.allowed_acceleration()?;
+        let limit = self.acceleration_cap(vessel, around.cargo)?;
         if acceleration <= 0 {
             return Err(FlightError::BadAcceleration);
         }
@@ -898,6 +1084,107 @@ impl Flight {
         Self::interception_trip(origin, *drift, leg, around)
     }
 
+    /// The flight a clearance fact starts (specs/noyau/saut-et-emergence.md, rule 1 bis): from
+    /// the berth to a point the chosen distance away, at least `CLEARANCE_M`, towards the destination of the jump, where
+    /// the vessel stops at the velocity the station had when it left.
+    fn plan_clearance(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+        tick: u64,
+        cause: &str,
+    ) -> Result<Trip, FlightError> {
+        let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        if around.catalog.ledger_direction(&self.names()?.burn_reason)
+            != Some(LedgerDirection::Destruction)
+        {
+            return Err(FlightError::UnknownReason);
+        }
+        let origin = self.origin(vessel, around).ok_or(FlightError::NotMoored)?;
+        let destination = entity(field(fact, "destination")?)
+            .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
+        if destination == origin {
+            return Err(FlightError::NotMoored);
+        }
+        let acceleration = field(fact, "acceleration")?;
+        let burn = self.burn(vessel, acceleration, around)?;
+        let fuel = self.tank(vessel);
+        if fuel == 0 {
+            return Err(FlightError::EmptyTank);
+        }
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let start_ms = time_of(tick)?;
+        let motion = around.space.motion_of(place(origin), start_ms)?;
+        let (dx, dy) = around
+            .space
+            .offset(place(origin), place(destination), start_ms)?;
+        let length = (i128::from(dx).pow(2) + i128::from(dy).pow(2)).isqrt();
+        if length == 0 {
+            return Err(FlightError::NotMoored);
+        }
+        let distance = field(fact, "distance")?;
+        if distance < CLEARANCE_M {
+            return Err(FlightError::TooClose);
+        }
+        let reach = i128::from(distance) + i128::from(CLEARANCE_MARGIN_M);
+        let point = |position_nm: i128, delta: i64| {
+            i64::try_from(position_nm / 1_000_000_000 + reach * i128::from(delta) / length)
+                .map_err(|_| FlightError::Overflow)
+        };
+        let drift = Drift {
+            start_ms,
+            from: origin,
+            x_m: point(motion.position_nm[0], dx)?,
+            y_m: point(motion.position_nm[1], dy)?,
+            velocity_x_mm_s: motion.velocity_um_s[0] / 1_000,
+            velocity_y_mm_s: motion.velocity_um_s[1] / 1_000,
+        };
+        let leg = Leg {
+            vessel_to: destination,
+            burn,
+            fuel,
+            tick,
+            cause,
+        };
+        let mut trip = Self::interception_trip(origin, drift, leg, around)?;
+        trip.clearance = true;
+        Ok(trip)
+    }
+
+    /// What is left of the jump reserve of `vessel` at `time_ms`: full for a vessel that
+    /// never jumped, refilled linearly since its last jump (specs/noyau/saut-et-emergence.md,
+    /// rule 3).
+    pub fn jump_reserve(&self, vessel: EntityId, time_ms: i64) -> i64 {
+        let Some(&(since_ms, left_m)) = self.jump_reserves.get(&vessel) else {
+            return JUMP_RESERVE_M;
+        };
+        let elapsed = i128::from(time_ms.saturating_sub(since_ms).max(0));
+        let refilled = elapsed * i128::from(JUMP_RESERVE_M) / i128::from(JUMP_CHARGE_MS);
+        let reserve = (i128::from(left_m) + refilled).min(i128::from(JUMP_RESERVE_M));
+        i64::try_from(reserve).unwrap_or(JUMP_RESERVE_M)
+    }
+
+    /// When the jump under way of `vessel` started and when it emerges, in world milliseconds,
+    /// and its destination; `None` outside a jump (specs/noyau/saut-et-emergence.md).
+    pub fn jump_window(&self, vessel: EntityId) -> Option<(i64, i64, EntityId)> {
+        let Some(&Course::Jumping { destination, .. }) = self.courses.get(&vessel) else {
+            return None;
+        };
+        let started = self.since.get(&vessel).copied()?;
+        let tick = self.due.iter().find(|&&(_, due)| due == vessel)?.0;
+        Some((started, time_of(tick).ok()?, destination))
+    }
+
+    /// The capacity of a jump reserve, in metres of jump.
+    pub fn jump_reserve_capacity() -> i64 {
+        JUMP_RESERVE_M
+    }
+
+    /// The overdrives a jump order may choose, in percent.
+    pub fn jump_overdrives() -> &'static [i64] {
+        &JUMP_OVERDRIVES_PCT
+    }
+
     /// The flight from a berth to the vessel `leg.vessel_to` along its drift.
     fn interception_trip(
         origin: EntityId,
@@ -929,7 +1216,7 @@ impl Flight {
     fn awaited(&self, vessel: EntityId) -> bool {
         self.courses.values().any(|course| {
             matches!(course, Course::Flying(trip)
-                if trip.target.is_some() && trip.destination == vessel)
+                if trip.target.is_some() && !trip.clearance && trip.destination == vessel)
         })
     }
 
@@ -1103,6 +1390,7 @@ impl Flight {
                 fuel_flow_property,
                 tank_capacity_property,
                 container_capacity_property,
+                acceleration_cap_property,
                 ..
             } => {
                 let registry = [initial_reason, refuel_reason, burn_reason]
@@ -1120,6 +1408,7 @@ impl Flight {
                     fuel_flow: fuel_flow_property.clone(),
                     tank_capacity: tank_capacity_property.clone(),
                     container_capacity: container_capacity_property.clone(),
+                    acceleration_cap: acceleration_cap_property.clone(),
                 });
             }
             FactPayload::Declared(declared)
@@ -1173,6 +1462,41 @@ impl Flight {
                 self.start(vessel, trip?, tick)?;
                 return Some((vessel, None));
             }
+            JUMP_STARTED => {
+                let destination = read("destination").and_then(entity)?;
+                let emerges_at = u64::try_from(read("emerges_at")?).ok()?;
+                let overdrive = read("overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT);
+                let time_ms = time_of(tick).ok()?;
+                if let Some(Course::Adrift(drift)) = self.courses.get(&vessel) {
+                    // The jump spends its length times its overdrive from the reserve (rule 3).
+                    let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+                    let length = around
+                        .space
+                        .distance(place(drift.from), place(destination), time_ms)
+                        .ok()?;
+                    let cost = i64::try_from(jump_cost(length, overdrive)).ok()?;
+                    let left = self.jump_reserve(vessel, time_ms).saturating_sub(cost);
+                    self.jump_reserves.insert(vessel, (time_ms, left));
+                }
+                self.due.insert((emerges_at, vessel));
+                self.since.insert(vessel, time_ms);
+                let jumping = Course::Jumping {
+                    destination,
+                    cause: String::from(fact.id()),
+                };
+                self.courses.insert(vessel, jumping);
+                return Some((vessel, None));
+            }
+            JUMP_EMERGED => {
+                let station = read("station").and_then(entity)?;
+                self.due.retain(|&(_, due)| due != vessel);
+                self.since.insert(vessel, time_of(tick).ok()?);
+                let holding = Course::Holding {
+                    station,
+                    cause: None,
+                };
+                self.courses.insert(vessel, holding);
+            }
             RENDEZVOUS_PROGRAMMED => {
                 let trip = self
                     .plan_rendezvous(declared, around, tick, fact.id())
@@ -1180,6 +1504,22 @@ impl Flight {
                 self.destinations.remove(&vessel);
                 self.start(vessel, trip, tick)?;
                 return Some((vessel, None));
+            }
+            CLEARANCE_PROGRAMMED => {
+                let trip = self.plan_clearance(declared, around, tick, fact.id()).ok()?;
+                self.destinations.insert(vessel, trip.destination);
+                self.start(vessel, trip, tick)?;
+                return Some((vessel, None));
+            }
+            CLEARANCE_COMPLETED => {
+                self.destroy(vessel, read("burned")?);
+                let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
+                    return None;
+                };
+                let drift = trip.target?;
+                self.due.retain(|&(_, due)| due != vessel);
+                self.adrift(vessel, drift);
+                self.since.insert(vessel, read("arrived_at")?);
             }
             RENDEZVOUS_COMPLETED => {
                 self.destroy(vessel, read("burned")?);
@@ -1390,6 +1730,14 @@ impl Flight {
                 ];
                 (FLIGHT_EXHAUSTED, &trip.cause, fields)
             }
+            Some(Course::Flying(trip)) if trip.clearance => {
+                let fields = alloc::vec![
+                    ("vessel_id", id),
+                    ("arrived_at", trip.end_ms),
+                    ("burned", trip.burned(trip.end_ms)?),
+                ];
+                (CLEARANCE_COMPLETED, &trip.cause, fields)
+            }
             Some(Course::Flying(trip)) if trip.target.is_some() => {
                 let fields = alloc::vec![
                     ("vessel_id", id),
@@ -1435,6 +1783,10 @@ impl Flight {
                     }
                 }
             }
+            Some(Course::Jumping { destination, cause }) => {
+                let fields = alloc::vec![("vessel_id", id), ("station", integer(*destination))];
+                (JUMP_EMERGED, cause, fields)
+            }
             // Only a flight and an approach are due.
             _ => return Err(FlightError::NotMoored),
         };
@@ -1470,6 +1822,9 @@ impl Flight {
                 VesselState::Approaching { station: *station }
             }
             Some(Course::Holding { station, .. }) => VesselState::Holding { station: *station },
+            Some(Course::Jumping { destination, .. }) => VesselState::Jumping {
+                destination: *destination,
+            },
             Some(Course::Adrift(_)) => VesselState::Adrift,
             Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
             Some(Course::Towed { tug }) => VesselState::Towed { tug: *tug },
@@ -1555,6 +1910,7 @@ impl Flight {
             thrust_nm_s2: trajectory.thrusts_nm_s2()?,
             departure_fuel: trip.fuel,
             end_fuel: trip.fuel - trip.burned(trip.end_ms)?,
+            clearance: trip.clearance,
         }))
     }
 
@@ -1609,6 +1965,8 @@ impl Flight {
                 return drift.at(time_ms);
             }
             Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => *station,
+            // In a jump, a vessel is nowhere to be seen.
+            Some(Course::Jumping { .. }) => return Err(FlightError::NotMoored),
             // A vessel in flight or towed was answered above.
             Some(Course::Flying(_) | Course::Towed { .. }) | None => around
                 .entities
@@ -1695,6 +2053,7 @@ impl Trip {
             destination: leg.vessel_to,
             target,
             towed: None,
+            clearance: false,
             departure_ms,
             trajectory,
             acceleration_mm_s2: leg.burn.acceleration_mm_s2,
@@ -1799,20 +2158,36 @@ impl Drift {
     }
 }
 
-#[cfg(test)]
-mod dock_capacity_tests {
-    use super::best_compatible_dock;
+/// What a jump of `length_m` at `overdrive_pct` spends from the reserve, in metres
+/// (specs/noyau/saut-et-emergence.md, rules 3 and 4): rounded up.
+fn jump_cost(length_m: i64, overdrive_pct: i64) -> i128 {
+    (i128::from(length_m) * i128::from(overdrive_pct) + 99) / 100
+}
 
+/// How long a jump of `length_m` at `overdrive_pct` lasts, in milliseconds, rounded up
+/// (specs/noyau/saut-et-emergence.md, rule 4).
+fn jump_duration_ms(length_m: i64, overdrive_pct: i64) -> i128 {
+    // metres × 1000 × 100 ÷ (m/s × percent) is a millisecond.
+    let speed = i128::from(JUMP_SPEED_M_S) * i128::from(overdrive_pct);
+    (i128::from(length_m) * 100_000 + speed - 1) / speed
+}
+
+#[cfg(test)]
+mod jump_overdrive_tests {
+    use super::{jump_cost, jump_duration_ms};
+
+    const AU_M: i64 = 149_597_870_700;
+
+    /// SE-10: Earth to Ceres, 2.8 astronomical units, lasts 7 real minutes (2.8 game hours)
+    /// at overdrive 1 and half as long at overdrive 2, spending twice the reserve.
     #[test]
-    fn a_large_vessel_skips_small_free_docks_and_uses_the_tightest_fit() {
-        let capacities = [[18, 9], [180, 54], [120, 36], [120, 36]];
-        assert_eq!(
-            best_compatible_dock([120, 36], &capacities, [1, 2, 3, 4].into_iter()),
-            Some(3)
-        );
-        assert_eq!(
-            best_compatible_dock([120, 36], &capacities, [1].into_iter()),
-            None
-        );
+    fn se_t08_the_overdrive_halves_the_transit() {
+        let length = 28 * AU_M / 10;
+        let slow = jump_duration_ms(length, 100);
+        let fast = jump_duration_ms(length, 200);
+        assert!((slow - 2 * 3_600_000 - 48 * 60_000).abs() < 1_000, "{slow}");
+        assert!((slow - 2 * fast).abs() <= 1);
+        assert_eq!(jump_cost(length, 200), 2 * i128::from(length));
+        assert_eq!(jump_cost(length, 150), i128::from(length) * 3 / 2);
     }
 }

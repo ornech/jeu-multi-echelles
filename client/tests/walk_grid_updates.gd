@@ -40,5 +40,24 @@ func _initialize() -> void:
 	plan.replace_furniture("hall", [])
 	grid.refresh_obstacles(plan.piece_named("hall").rect)
 	check(grid.is_free(Vector2(4, 2)), "removing counter clears its collision")
+	_test_collision_boundary(settings)
 	print("walk grid updates: %d failures" % failures)
 	quit(1 if failures else 0)
+
+
+func _test_collision_boundary(settings: Dictionary) -> void:
+	# A long wall aligned with the clearance of a cell row at large port coordinates.
+	var plan := DeckPlan.new({"pieces": [{"piece": "hall", "kind": "airlock",
+		"rect": [24, 192, 14, 12], "furnished": true}]}, settings)
+	var wall := {"piece": "hall", "kind": "shop_wall", "solid": true,
+		"rect": Rect2(27.25, 194.41, 3.0, 0.18)}
+	plan.props.append(wall)
+	var grid := WalkGrid.new(plan, 0.1)
+	var from := Vector2(26.85, 194.15)
+	var to := Vector2(33.65, 194.15)
+	var route := grid.grid_path(from, to)
+	check(not route.is_empty(), "a route around the kiosk wall exists")
+	for at: Vector2 in route:
+		var rect: Rect2 = wall.rect
+		check(at.distance_to(at.clamp(rect.position, rect.end)) > DeckPlan.RADIUS,
+			"grid route has positive collision clearance at %s" % at)

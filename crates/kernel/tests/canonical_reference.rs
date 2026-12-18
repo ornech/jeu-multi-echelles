@@ -163,11 +163,11 @@ fn the_fact_hashes_of_the_test_catalogue_chain_are_frozen() {
         "25bfbd050af142f423e904cb147dee22964c5beace3945e4c2e76535a9dc5fe2",
         "0a5b796d4485ac581e29c45b17ef4aeea2254271ff13f8560d5d5524ac8f2bad",
         "e19332ad1f864302cec5322333f18a9770ee8b241c34d2c5113965fd16fbbf76",
-        "21228b16c87a1c5143b1623a776754dcf9d7f0b654954b99ab52a876ffb54fec",
-        "063f61d46cccee5f1794f64e8b28ca9b29463ecb57e0d3c4a7cf6bbe9e4cb350",
-        "e967900881fb3816e0ec25d26cf9e477f7ba6bd8c4ec313ea744589edf73b283",
-        "b66163a7a1bf4e89674824962d1461e8751c433a7f2eea3a2d69ddc0b0cd7c2c",
-        "673aa9ada2a09d7c3b07ebf008a9d5725d7a51b31fe7457f83933ab07221ec93",
+        "a30d30c846f7dc55c59202c6479178ed4fb960723176407cf9fcaf25906cbb24",
+        "a50b369041d6fb94434bdb9d20966b9be3db00b33eda59c7f66dc8be9ae43e3d",
+        "96dd4e99a740a902b4293f8099e617ceea28baf32f428fb49c2040a388ada85d",
+        "49c3387338c851c14a920055fd2eea38a9bec4fcc69471d698bca790dd736d0c",
+        "e7756ed01f115c1d3e3cee93d6d4e7be6ee416ec9487288924fe1c10e472468c",
     ];
     let kernel = common::kernel_with_catalog();
     let log = kernel.fact_log();

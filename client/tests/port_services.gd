@@ -22,15 +22,13 @@ func _run() -> void:
 		return
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var message: Dictionary = fixture.aboard.duplicate(true)
-	check(message.get("trade_counters", []).size() == 1, "initial offer materializes its issuer")
-	if message.get("trade_counters", []).is_empty():
+	check(message.get("trade_counters", []).size() >= 2,
+		"the station represents local and allied or neutral factions")
+	if message.get("trade_counters", []).size() < 2:
 		quit(1)
 		return
 	var first: Dictionary = message.trade_counters[0]
-	var second: Dictionary = first.duplicate(true)
-	second.issuer = int(first.issuer) + 1
-	second.faction = "Second test faction"
-	message.trade_counters.append(second)
+	var second: Dictionary = message.trade_counters[1]
 	var view := Aboard.new()
 	view.texts = Texts.new()
 	root.add_child(view)
@@ -38,7 +36,7 @@ func _run() -> void:
 	view.take_port_layout(fixture.port)
 	view.receive(message)
 	view.take_systems({"state": "on", "tick": 1, "vessel": {"berth": fixture.port.layout.name}})
-	check(view._trade_clerks.size() == 2, "one vendor for each faction")
+	check(view._trade_clerks.size() == message.trade_counters.size(), "one vendor per represented faction")
 	for prop: Dictionary in view._station_plan.props:
 		if not str(prop.get("interaction_id", "")).begins_with("trade_clerk_"):
 			continue
@@ -71,9 +69,9 @@ func _run() -> void:
 		check(view.interaction_near().get("interaction_id", "") == prop.interaction_id,
 			"terminal of the dead vendor remains usable")
 	var desk := Desk.new()
-	desk.issuer = int(first.issuer)
-	check(desk._for_issuer({"contracts": [{"issuer": first.issuer}, {"issuer": second.issuer}]}).contracts.size() == 1,
-		"faction desk filters its offers")
+	desk.issuer = 0
+	check(desk._for_issuer({"contracts": [{"issuer": first.issuer}, {"issuer": second.issuer}]}).contracts.size() == 2,
+		"each faction desk shows every station contract")
 	desk._unit.free()
 	desk.free()
 	var reception := "port_%d_room" % PortPlan.public_hall(fixture.port.layout)

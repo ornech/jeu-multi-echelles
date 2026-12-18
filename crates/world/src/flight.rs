@@ -20,6 +20,9 @@ const CONVENTION: [(&str, &str); 7] = [
     ("capacite_de_caisson", "container_capacity_property"),
 ];
 
+/// The optional column naming the property that caps the acceleration of a vessel.
+const ACCELERATION_CAP: &str = "plafond_d_acceleration";
+
 /// The flight conventions, in file order: the kernel accepts one.
 pub(crate) fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     each(&src.catalogue, "convention_de_vol")
@@ -27,6 +30,14 @@ pub(crate) fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
             let mut fields = serde_json::Map::new();
             for (column, field) in CONVENTION {
                 fields.insert(field.to_string(), json!(r.text(column)?));
+            }
+            // Optional: without it, the flight limit alone caps the acceleration
+            // (specs/noyau/propulsion-longue-portee.md, PL-I1).
+            if !r.row[ACCELERATION_CAP].is_null() {
+                fields.insert(
+                    "acceleration_cap_property".to_string(),
+                    json!(r.text(ACCELERATION_CAP)?),
+                );
             }
             fields.insert("reason".to_string(), json!(reason));
             typed("flight.convention.defined", fields.into())

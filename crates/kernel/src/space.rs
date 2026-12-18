@@ -549,6 +549,16 @@ impl Space {
         point(&self.track(place)?.circles, time_ms)
     }
 
+    /// Position and velocity of a place, in the frame of its system.
+    pub(crate) fn motion_of(
+        &self,
+        place: (EntityId, Option<EntityKind>),
+        time_ms: i64,
+    ) -> Result<Motion, SpaceError> {
+        check_time(time_ms)?;
+        motion(&self.track(place)?.circles, time_ms)
+    }
+
     /// Distance between two places, in the frame of their system, or of their root when their
     /// systems differ (section 3.4).
     pub(crate) fn distance(
@@ -557,13 +567,37 @@ impl Space {
         to: (EntityId, Option<EntityKind>),
         time_ms: i64,
     ) -> Result<i64, SpaceError> {
+        let (a, b) = self.ends(from, to, time_ms)?;
+        segment(a, b)
+    }
+
+    /// The vector from one place to another, in metres: the frames of the systems differ only
+    /// by a translation, so its direction holds in the system of either place.
+    pub(crate) fn offset(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        time_ms: i64,
+    ) -> Result<(i64, i64), SpaceError> {
+        let (a, b) = self.ends(from, to, time_ms)?;
+        let delta = |p: i64, q: i64| q.checked_sub(p).ok_or(SpaceError::Overflow);
+        Ok((delta(a.x_m, b.x_m)?, delta(a.y_m, b.y_m)?))
+    }
+
+    /// Both places in a common frame: their system, or their root when their systems differ.
+    fn ends(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        time_ms: i64,
+    ) -> Result<(OrbitalPoint, OrbitalPoint), SpaceError> {
         check_time(time_ms)?;
         let (first, second) = (self.track(from)?, self.track(to)?);
         if first.system == second.system {
-            return segment(
+            return Ok((
                 point(&first.circles, time_ms)?,
                 point(&second.circles, time_ms)?,
-            );
+            ));
         }
         if first.root != second.root {
             return Err(SpaceError::DifferentCenter);
@@ -573,10 +607,10 @@ impl Space {
             circles.extend(self.above(track.system)?);
             Ok(circles)
         };
-        segment(
+        Ok((
             point(&whole_track(&first)?, time_ms)?,
             point(&whole_track(&second)?, time_ms)?,
-        )
+        ))
     }
 
     /// The tracks of two places of the same system.

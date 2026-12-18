@@ -58,6 +58,7 @@ func verify_layout(profile: String, turns: int) -> bool:
 	var grid := WalkGrid.new(deck, 0.1)
 	var shops: Array = deck.props.filter(func(prop: Dictionary) -> bool: return prop.kind == "shopfront")
 	check(not shops.is_empty(), "kiosks exist")
+	var gated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/port_commerce.json")).kiosk
 	var start := Vector2(0.8, 0.8)
 	var staff := Vector2.INF
 	var occupied: Array[Rect2] = []
@@ -77,14 +78,21 @@ func verify_layout(profile: String, turns: int) -> bool:
 		var counter: Dictionary = counters[0]
 		var counter_width: float = counter.rect.size.x if int(counter.turns) % 2 == 0 else counter.rect.size.y
 		var counter_depth: float = counter.rect.size.y if int(counter.turns) % 2 == 0 else counter.rect.size.x
-		check(counter_width >= width - 0.23, "counter spans between the kiosk walls")
+		var gate: float = float(gated.staff_gate_width) if str(shop.service_id) in gated.staff_gate_services else 0.0
+		if gate > 0.0:
+			check(counter_width <= width - 0.23 - gate + 0.001, "police counter leaves the staff gate open")
+		else:
+			check(counter_width >= width - 0.23, "counter spans between the kiosk walls")
 		var face: float = (counter.rect.get_center() - shop.rect.get_center()).dot(front) + counter_depth * 0.5
 		check(absf(face - (height * 0.5 - 0.11)) < 0.01, "counter sits immediately inside the front wall")
 		var approach: Vector2 = shop.rect.get_center() + front * (height * 0.5 + 0.5)
 		staff = shop.rect.get_center() - front * 0.4
 		check(grid.is_free(staff), "staff has usable floor behind the desk")
 		check(not grid.path(start, approach).is_empty(), "aisle reaches the public side of the kiosk")
-		check(grid.path(approach, staff).is_empty(), "player and passers cannot walk behind the counter")
+		if gate > 0.0:
+			check(not grid.path(approach, staff).is_empty(), "police staff can leave the kiosk by the gate")
+		else:
+			check(grid.path(approach, staff).is_empty(), "player and passers cannot walk behind the counter")
 		for offset in [-0.9, 0.0, 0.9]:
 			check(grid.is_free(approach + sideways * offset), "full public counter frontage stays walkable")
 		for terminal: Dictionary in deck.props:

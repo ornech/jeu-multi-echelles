@@ -1,20 +1,36 @@
 extends RefCounted
-## NAV (specs/noyau/mfd-pilote.md, 3.3), after the prototype (tools/deck/mfd/nav_page.gd): a map
-## with three views, the destination and the vessel in figures, two profiles of the approach, then
-## times, light delays and the watch on the other bodies.
+## NAV (specs/noyau/mfd-pilote.md, 3.3, and specs/noyau/mfd-nav.md), after the prototype
+## (tools/deck/mfd/nav_page.gd): in flight, a map with three views, the route indicator, the vessel
+## in figures, the next point, two profiles of the approach, then times, light delays and the
+## watch on the other bodies; in a jump, the transit; at a berth, the situation there.
 
 const Flight := preload("res://pilot/mfd/flight.gd")
+const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const VIEWS := ["system", "route", "approach"]
-const MAP := Rect2(8, 64, 384, 330)
+const MAP := Rect2(8, 64, 384, 318)
+## The route indicator: its centre and its radius.
+const DIAL := Vector2(496, 116)
+const DIAL_RADIUS := 28.0
+## Below this route error, in degrees, the vessel is on course.
+const ON_COURSE_DEG := 0.05
 
 
 static func paint(screen: Control) -> void:
 	var shown: float = screen.time_ms()
+	var jump: Dictionary = screen.vessel().get("jump", {})
+	if not jump.is_empty() and shown < float(jump.get("emerges_ms", 0)):
+		_transit(screen, jump, shown)
+		return
 	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
 	if flight.is_empty():
-		screen.text(8, 38, screen.texts.text("client.pilot.no_flight"), screen.YELLOW)
+		var berth = screen.vessel().get("berth")
 		_map(screen, flight, shown, "system")
-		_vessel(screen, Flight.vessel(screen.sky, shown))
+		if berth == null or str(berth).is_empty():
+			screen.text(8, 38, screen.texts.text("client.pilot.no_flight"), screen.YELLOW)
+			_vessel(screen, Flight.vessel(screen.sky, shown))
+		else:
+			screen.text(8, 38, screen.t("nav.berth_title", {"station": berth}), screen.YELLOW)
+			_berth(screen, str(berth))
 		return
 	screen.text(8, 38, screen.t("nav.route", {"from": flight.from, "to": flight.to}),
 			screen.YELLOW)
@@ -24,8 +40,70 @@ static func paint(screen: Control) -> void:
 			{"view": screen.t("nav.view." + view)}), screen.GREY, 12)
 	screen.right(MAP.end.x - 6, MAP.end.y - 8, _status(screen, flight, shown), screen.GREEN)
 	_figures(screen, flight, shown)
+	_next(screen, flight, shown)
 	_profiles(screen, flight, shown)
 	_bottom(screen, flight, shown)
+
+
+## In a jump the position is not defined: the frame of the map holds the transit
+## (specs/noyau/mfd-nav.md, 3.3), and the next point is the emergence.
+static func _transit(screen: Control, jump: Dictionary, shown: float) -> void:
+	var to := str(jump.get("to", ""))
+	var started := float(jump.get("started_ms", 0))
+	var emerges := float(jump.get("emerges_ms", 0))
+	var done := clampf((shown - started) / maxf(emerges - started, 1.0), 0.0, 1.0)
+	screen.text(8, 38, screen.t("nav.jump_title", {"to": to}), screen.YELLOW)
+	screen.draw_rect(MAP, screen.GREEN_DIM, false)
+	var x := MAP.position.x + 16
+	var y := MAP.position.y + 40
+	screen.text(x, y, screen.t("nav.transit"), screen.YELLOW, 14)
+	screen.text(x, y + 30, screen.t("nav.jump_to", {"to": to}), screen.GREEN)
+	var bar := Rect2(x, y + 50, MAP.size.x - 32, 16)
+	screen.draw_rect(bar, screen.GREEN_DIM, false)
+	screen.draw_rect(Rect2(bar.position, Vector2(bar.size.x * done, bar.size.y)), screen.GREEN)
+	screen.right(bar.end.x, y + 90, screen.t("unit.pct_value", {"v": "%d" % floori(done * 100.0)}),
+			screen.GREEN, 14)
+	screen.text(x, y + 120, screen.t("nav.emerges", {"span": screen.span(emerges - shown),
+			"clock": screen.clock(emerges)}), screen.GREEN)
+	screen.text(x, y + 150, screen.t("nav.emergence_zone", {"to": to}), screen.GREY)
+	screen.text(x, y + 180, screen.t("nav.call_control", {"to": to}), screen.YELLOW)
+	screen.text(8, MAP.end.y + 18, screen.t("nav.next", {"name": screen.t("nav.point.emergence"),
+			"distance": screen.t("none"), "span": screen.span(emerges - shown),
+			"speed": screen.t("nav.kept")}), screen.GREEN, 12)
+
+
+## At a berth (specs/noyau/mfd-nav.md, 3.4). Every station with a dock is taken as controlled
+## (simplification, until the control zone of each place is in the data).
+static func _berth(screen: Control, station: String) -> void:
+	var body := ""
+	for dock: Dictionary in screen.sky.docks:
+		if str(dock.get("name", "")) == station:
+			body = screen.texts.text(str(dock.get("body", "")))
+	var offered := PlanPage.clearance_distances(screen)
+	var vessel: Dictionary = screen.vessel()
+	_rows(screen, 400, 76, 192, screen.t("nav.berth"), screen.GREEN, [
+		[screen.t("nav.station"), station],
+		[screen.t("nav.body"), body if not body.is_empty() else screen.t("none")],
+		[screen.t("nav.control"), screen.t("nav.control_name", {"station": station})],
+		[screen.t("nav.clearance"), screen.t("nav.clearance_value", {
+				"km": PlanPage.clearance_distance(screen) / 1000,
+				"min": offered[0] / 1000}) if not offered.is_empty() else screen.t("none")],
+		[screen.t("nav.reserve"), screen.t("nav.reserve_value", {
+				"au": "%.2f" % (float(vessel.get("jump_reserve_m", 0)) / Flight.AU_M),
+				"n": "%d" % floori(PlanPage.charge(screen) * 100.0)})],
+	])
+
+
+## The line under the map: the next point, its distance, the time left and the speed aimed at
+## there (specs/noyau/mfd-nav.md, 3.2).
+static func _next(screen: Control, flight: Dictionary, shown: float) -> void:
+	var next := Flight.next_point(screen.sky, flight, shown)
+	var line: String = screen.t("nav.next_drift") if next.point == "drift" \
+			else screen.t("nav.next", {"name": screen.t("nav.point." + str(next.point)),
+			"distance": _distance(screen, next.distance),
+			"span": screen.span(maxf(float(next.time_ms) - shown, 0.0)),
+			"speed": _speed(screen, next.speed)})
+	screen.text(8, MAP.end.y + 18, line, screen.GREEN, 12)
 
 
 static func _status(screen: Control, flight: Dictionary, time_ms: float) -> String:
@@ -40,22 +118,47 @@ static func _figures(screen: Control, flight: Dictionary, time: float) -> void:
 	var near := Flight.approach(screen.sky, flight, time)
 	var none: String = screen.t("none")
 	var sighted: bool = near.has("closing")
-	_rows(screen, 400, 76, 192, screen.t("nav.destination"), screen.YELLOW, [
+	var error: float = Flight.route_error(near)
+	screen.text(400, 76, screen.t("nav.indicator"), screen.YELLOW, 12)
+	_dial(screen, near)
+	_rows(screen, 400, 148, 192, "", screen.YELLOW, [
 		[screen.t("nav.distance"), _distance(screen, near.distance)],
 		[screen.t("nav.closing"), _speed(screen, near.closing) if sighted else none],
-		[screen.t("nav.relative"), _speed(screen, near.velocity.length())],
-		[screen.t("nav.lateral"), _speed(screen, near.lateral) if sighted else none],
-		[screen.t("nav.sight_rate"), screen.t("unit.deg_min", {"v": "%.3f" % rad_to_deg(
-				near.sight_rate * 60.0)}) if sighted else none],
-		[screen.t("nav.bearing"), _heading(screen, near.sight) if sighted else none],
+		[screen.t("nav.error"), _error(screen, error)],
+		[screen.t("nav.correction"), _error(screen, -error)],
+		[screen.t("nav.miss"), none if is_nan(error) else (screen.t("nav.receding")
+				if absf(error) >= PI / 2.0 else _distance(screen, near.distance * sin(absf(error))))],
 	])
-	_vessel(screen, near.own)
+	_vessel(screen, near.own, 256)
 
 
-static func _vessel(screen: Control, own: Dictionary) -> void:
+## The route indicator: the line of sight to the target, up, and the relative velocity
+## against it; the angle between the two is the route error.
+static func _dial(screen: Control, near: Dictionary) -> void:
+	screen.draw_arc(DIAL, DIAL_RADIUS, 0.0, TAU, 32, screen.GREEN_DIM, 1.0, true)
+	screen.draw_line(DIAL, DIAL + Vector2(0, -DIAL_RADIUS), screen.GREY, 1.0, true)
+	var sight: Vector2 = near.sight if near.has("closing") else Vector2.ZERO
+	var velocity: Vector2 = near.velocity
+	if sight.is_zero_approx() or velocity.is_zero_approx():
+		return
+	_arrow(DIAL, velocity.rotated(PI / 2.0 - sight.angle()), DIAL_RADIUS - 2.0, screen.GREEN,
+			screen)
+
+
+## An angle with its side; a positive angle is to the left.
+static func _error(screen: Control, angle: float) -> String:
+	if is_nan(angle):
+		return screen.t("none")
+	var degrees := rad_to_deg(absf(angle))
+	if degrees < ON_COURSE_DEG:
+		return screen.t("nav.on_course")
+	return screen.t("nav.left" if angle > 0.0 else "nav.right", {"v": "%.1f" % degrees})
+
+
+static func _vessel(screen: Control, own: Dictionary, y := 220.0) -> void:
 	var frame := str(screen.sky.operational(screen.subject).get("frame", ""))
 	var altitude: float = own.position.length() - Flight.radius(screen.sky, frame)
-	_rows(screen, 400, 220, 192, screen.t("nav.vessel"), screen.GREEN, [
+	_rows(screen, 400, y, 192, screen.t("nav.vessel"), screen.GREEN, [
 		[screen.t("nav.speed"), _speed(screen, own.velocity.length())],
 		[screen.t("nav.velocity_heading"), _heading(screen, own.velocity)],
 		[screen.t("nav.thrust_heading"), _heading(screen, own.thrust)],
@@ -65,8 +168,6 @@ static func _vessel(screen: Control, own: Dictionary) -> void:
 				_distance(screen, own.position.length())],
 		[screen.t("nav.altitude"), _distance(screen, altitude) if altitude > 0.0
 				else screen.t("nav.below_ground")],
-		["x", _distance(screen, own.position.x)],
-		["y", _distance(screen, own.position.y)],
 	])
 
 
@@ -181,7 +282,7 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 		"approach":
 			var half: float = maxf(near.distance * 1.25, 20000.0)
 			bounds = Rect2(-half, -half, 2 * half, 2 * half)
-	var factor: float = minf(MAP.size.x / bounds.size.x, MAP.size.y / bounds.size.y) * screen.map_zoom
+	var factor := scale(bounds, screen.map_zoom)
 	var middle := bounds.get_center()
 	# Enlarged, the map follows the vessel.
 	if screen.map_zoom > 1.0:
@@ -252,6 +353,14 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 			screen.YELLOW, 11)
 	screen.text(MAP.position.x + 6, MAP.position.y + 60, screen.t("nav.legend_switch"),
 			screen.GREY, 11)
+
+
+## Screen pixels per metre for `bounds`. Bounds without area (no body known yet, the vessel at the
+## origin) are widened to a kilometre, so the factor stays finite.
+static func scale(bounds: Rect2, zoom: float) -> float:
+	if not bounds.has_area():
+		bounds = bounds.grow(1000.0)
+	return minf(MAP.size.x / bounds.size.x, MAP.size.y / bounds.size.y) * zoom
 
 
 ## A body at its true size, or a dot where it would be too small to be seen.

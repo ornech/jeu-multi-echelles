@@ -17,7 +17,7 @@ var feed: RefCounted
 var texts: Texts
 ## Provided by the aboard scene when the counter opens; the terminal works without its clerk.
 var clerk_available := true
-## Zero keeps the existing shared terminal; a faction representative shows only its contracts.
+## Seller faction remembered for commission; every counter shows the station contract list.
 var issuer := 0
 
 var _thread: Thread
@@ -69,7 +69,7 @@ func open(start: String) -> void:
 			return view
 		if view.get("counter") == null:
 			return {"type": "refusal", "reason": "client.counter.none"}
-		var entered: Dictionary = feed.counter_enter(int(view.counter))
+		var entered: Dictionary = feed.counter_enter(int(view.counter), issuer) if issuer > 0 else feed.counter_enter(int(view.counter))
 		if entered.get("type") == "refusal" or entered.get("outcome") == "rejected":
 			return entered
 		return feed.request("delivery_contracts"),
@@ -237,15 +237,7 @@ func _terminal_read(answer: Dictionary, said: String) -> void:
 
 
 func _for_issuer(view: Dictionary) -> Dictionary:
-	if issuer <= 0:
-		return view
-	var filtered := view.duplicate()
-	var contracts: Array = []
-	for contract: Dictionary in view.get("contracts", []):
-		if int(contract.get("issuer", 0)) == issuer:
-			contracts.append(contract)
-	filtered["contracts"] = contracts
-	return filtered
+	return view
 
 
 func _show_terminal(shown: bool) -> void:

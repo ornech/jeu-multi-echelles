@@ -26,5 +26,12 @@
     "unite": "unit.kilogram",
     "agregation": "minimum",
     "exigee": 0
+  },
+  {
+    "id": "max_acceleration",
+    "designation": "property.max_acceleration",
+    "unite": "unit.mm_per_second_sq",
+    "agregation": "minimum",
+    "exigee": 0
   }
 ]

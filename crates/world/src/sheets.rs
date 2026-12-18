@@ -434,6 +434,7 @@ struct Piece {
     genre: String,
     rect: [u64; 4],
     category: Option<String>,
+    private_to_captain: bool,
 }
 
 /// The rows of the deck plan: one per piece, then one per door.
@@ -458,6 +459,7 @@ fn plan(
     let places = sheet.at("places_de_module").as_u64().unwrap_or_default();
     let mut pieces: BTreeMap<String, Piece> = BTreeMap::new();
     let mut rooms: BTreeSet<String> = BTreeSet::new();
+    let mut private_room = false;
     let written = sheet.content["plan"]["pieces"]
         .as_array()
         .cloned()
@@ -474,6 +476,17 @@ fn plan(
             return Err(invalid(&format!("{path}/rect")));
         }
         let category = piece["categorie"].as_str().map(str::to_string);
+        let private_to_captain = match piece.get("private_to_captain") {
+            None => false,
+            Some(Value::Bool(value)) => *value,
+            Some(_) => return Err(invalid(&format!("{path}/private_to_captain"))),
+        };
+        if private_to_captain && genre != "quarters" {
+            return Err(invalid(&format!("{path}/private_to_captain")));
+        }
+        if private_to_captain && core::mem::replace(&mut private_room, true) {
+            return Err(invalid(&format!("{path}/private_to_captain")));
+        }
         if genre == "system_room" {
             let category = category
                 .as_ref()
@@ -493,6 +506,7 @@ fn plan(
                 genre: genre.to_string(),
                 rect,
                 category,
+                private_to_captain,
             },
         );
     }
@@ -571,6 +585,10 @@ fn plan(
         if let Some(category) = &piece.category {
             row.insert("loger_systeme".to_string(), json!(category));
             fields.push(("loger_systeme", format!("{path}/categorie")));
+        }
+        if piece.private_to_captain {
+            row.insert("cabine_privee".to_string(), json!(true));
+            fields.push(("cabine_privee", format!("{path}/private_to_captain")));
         }
         let origin = sheet.origin(fields);
         sheets.push(layout, "piece_de_pont", Value::Object(row), origin);

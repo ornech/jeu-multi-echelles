@@ -199,6 +199,7 @@ pub async fn serve_with_logs(
                                     prices.len()
                                 ),
                                 ViewContent::Balance { .. } => "balance".to_string(),
+                                ViewContent::PersonalItems { .. } => "personal_items".to_string(),
                                 ViewContent::DeliveryContracts {
                                     station, contracts, ..
                                 } => {

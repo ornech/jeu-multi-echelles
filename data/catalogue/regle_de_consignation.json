@@ -5,5 +5,40 @@
     "identifiant_de_message": "decollage",
     "classer_en": "navigation",
     "consigner_selon": "valdrik_m1_v1"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.destination.programmed",
+    "type_de_fait": "vessel.destination.programmed",
+    "identifiant_de_message": "trajet.depart",
+    "classer_en": "navigation",
+    "consigner_selon": "valdrik_m1_v1"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.clearance.programmed",
+    "type_de_fait": "vessel.clearance.programmed",
+    "identifiant_de_message": "trajet.depart",
+    "classer_en": "navigation",
+    "consigner_selon": "valdrik_m1_v1"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.jump.started",
+    "type_de_fait": "vessel.jump.started",
+    "identifiant_de_message": "trajet.saut",
+    "classer_en": "navigation",
+    "consigner_selon": "valdrik_m1_v1"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.jump.emerged",
+    "type_de_fait": "vessel.jump.emerged",
+    "identifiant_de_message": "trajet.emergence",
+    "classer_en": "navigation",
+    "consigner_selon": "valdrik_m1_v1"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.docking.completed",
+    "type_de_fait": "vessel.docking.completed",
+    "identifiant_de_message": "trajet.arrivee",
+    "classer_en": "navigation",
+    "consigner_selon": "valdrik_m1_v1"
   }
 ]

@@ -78,7 +78,8 @@
                 "source": {
                   "enum": [
                     "base",
-                    "tick"
+                    "tick",
+                    "payload"
                   ]
                 }
               }

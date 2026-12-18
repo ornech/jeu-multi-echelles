@@ -299,6 +299,30 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().vessel_view(character)
     }
 
+    fn personal_storage_view(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<kernel::PersonalItemInstance>, QueryRefusal> {
+        self.kernel.lock().unwrap().personal_storage_view(character)
+    }
+
+    fn personal_storage_equipped(
+        &self,
+        character: EntityId,
+    ) -> Result<Option<kernel::ItemId>, QueryRefusal> {
+        self.kernel
+            .lock()
+            .unwrap()
+            .personal_storage_equipped(character)
+    }
+
+    fn personal_item_equipable(&self, item_type: kernel::ItemTypeId) -> bool {
+        self.kernel
+            .lock()
+            .unwrap()
+            .personal_item_equipable(item_type)
+    }
+
     fn delivery_station_for_character(
         &self,
         character: EntityId,

@@ -148,7 +148,13 @@ impl Contract {
         kernel
             .submit_intent(
                 tick,
-                &intent("enter-counter", IntentBody::CounterEnter { counter }),
+                &intent(
+                    "enter-counter",
+                    IntentBody::CounterEnter {
+                        counter,
+                        issuer: None,
+                    },
+                ),
             )
             .expect("entered the counter");
     }

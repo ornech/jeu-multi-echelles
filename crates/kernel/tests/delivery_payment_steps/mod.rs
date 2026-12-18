@@ -205,7 +205,16 @@ fn accept_by_character(kernel: &mut Kernel, tick: u64) {
         )
         .expect("a counter");
         kernel
-            .submit_intent(tick, &intent("enter", IntentBody::CounterEnter { counter }))
+            .submit_intent(
+                tick,
+                &intent(
+                    "enter",
+                    IntentBody::CounterEnter {
+                        counter,
+                        issuer: None,
+                    },
+                ),
+            )
             .expect("entered the counter");
     }
     let body = IntentBody::DeliveryContractAccept {
@@ -503,4 +512,96 @@ fn world_before(payment: &Payment) -> Kernel {
     declare(&mut kernel, 1, payment);
     accept_by_character(&mut kernel, 2);
     kernel
+}
+
+#[given("un contrat personnel avec une commission de 9 pour cent pour le vendeur")]
+fn seller_commission(world: &mut KernelWorld) {
+    let config = Payment {
+        quantity: 100,
+        ..Payment::default()
+    };
+    let mut kernel = build_world(&config, true);
+    accept(&mut kernel, vec![character(PILOT)]);
+    open(&mut kernel, PILOT, 0);
+    declare(&mut kernel, 1, &config);
+    accept_by_character(&mut kernel, 2);
+    kernel
+        .inject_source_fact(
+            2,
+            kernel::Emitter::IntentValidator,
+            kernel::TypeRef {
+                name: "commerce.commission.assigned".into(),
+                version: 1,
+            },
+            [
+                ("contract".into(), CONTRACT),
+                ("issuer".into(), raw(ORGANISATION)),
+                ("rate".into(), 9),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .expect("separate commission assignment");
+    world.payment = config;
+    world.payment.kernel = Some(kernel);
+    mark(&mut world.payment);
+}
+
+#[then("le vendeur reçoit 18 crédits de commission")]
+fn seller_received_commission(world: &mut KernelWorld) {
+    assert_eq!(
+        kernel(world).credit_balance(ORGANISATION),
+        Some(thousandths(18))
+    );
+    assert_eq!(
+        kernel(world)
+            .delivery_contract(contract_id())
+            .unwrap()
+            .payment,
+        thousandths(200)
+    );
+}
+
+#[given("une commission due avec une station sans crédits et un transporteur sans crédits")]
+fn commission_with_empty_accounts(world: &mut KernelWorld) {
+    let config = Payment {
+        quantity: 100,
+        cash: 0,
+        ..Payment::default()
+    };
+    let mut kernel = build_world(&config, true);
+    accept(&mut kernel, vec![character(PILOT)]);
+    open(&mut kernel, PILOT, 0);
+    declare(&mut kernel, 1, &config);
+    accept_by_character(&mut kernel, 2);
+    kernel
+        .inject_source_fact(
+            2,
+            kernel::Emitter::IntentValidator,
+            kernel::TypeRef {
+                name: "commerce.commission.assigned".into(),
+                version: 1,
+            },
+            [
+                ("contract".into(), CONTRACT),
+                ("issuer".into(), raw(ORGANISATION)),
+                ("rate".into(), 9),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .unwrap();
+    world.payment = config;
+    world.payment.kernel = Some(kernel);
+    mark(&mut world.payment);
+}
+
+#[then("le transporteur doit 18 crédits au vendeur sans création de monnaie")]
+fn commission_is_debt(world: &mut KernelWorld) {
+    assert_eq!(kernel(world).credit_balance(ORGANISATION), Some(0));
+    let debts = kernel(world).debts(PILOT);
+    assert_eq!(debts.len(), 1);
+    assert_eq!(debts[0].creditor, ORGANISATION);
+    assert_eq!(debts[0].amount, thousandths(18));
+    total_unchanged(world);
 }

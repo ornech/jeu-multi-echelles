@@ -27,6 +27,7 @@ var _shop_wall_layer: Node2D
 var _furniture_layer: Node2D
 var _damage_layer: Node2D
 var _broken_props := {}
+var _maintenance_props := {}
 var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
@@ -84,6 +85,14 @@ func set_broken_props(ids: Dictionary) -> void:
 		_glow.queue_redraw()
 
 
+func set_maintenance_props(ids: Dictionary) -> void:
+	if ids == _maintenance_props:
+		return
+	_maintenance_props = ids.duplicate()
+	if _damage_layer != null:
+		_damage_layer.queue_redraw()
+
+
 func _paint_damage(canvas: CanvasItem) -> void:
 	for prop: Dictionary in plan.props:
 		if not _broken_props.has(DeckPlan.prop_contact_id(prop)):
@@ -96,6 +105,12 @@ func _paint_damage(canvas: CanvasItem) -> void:
 				Color("8c4c33"), 2.0, true)
 		canvas.draw_line(centre + Vector2(12, -9), centre + Vector2(-11, 12),
 				Color("8c4c33"), 2.0, true)
+		var target := DeckPlan.prop_contact_id(prop)
+		var label := "EN SERVICE" if _maintenance_props.has(target) else "CASSE"
+		var label_rect := Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 15))
+		canvas.draw_rect(label_rect, Color("351e19", 0.9))
+		canvas.draw_string(ThemeDB.fallback_font, label_rect.position + Vector2(2, 12), label,
+				HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 4, 10, Color("ffd7bb"))
 
 
 func set_hatches_open(open: Dictionary) -> void:

@@ -16,6 +16,7 @@ const AboardView := preload("res://deck/aboard_view.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
+const PersonalStoragePanel := preload("res://panels/personal_storage_panel.gd")
 
 var texts := Texts.new()
 var feed := Feed.new()
@@ -26,6 +27,12 @@ var delivery_view: PanelHost
 ## The counter of the station: its clerk and its commercial terminal.
 var counter_desk: CounterDesk
 var port_information: Control
+var personal_storage_panel: Control
+var _personal_carried_items: Array[Dictionary] = []
+var _personal_stored_items: Array[Dictionary] = []
+var _personal_item_types: Dictionary[int, Dictionary] = {}
+var _personal_storage_thread: Thread
+var _personal_storage_action := ""
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## A single MFD page on a specialized post, over the aboard view.
@@ -90,6 +97,7 @@ func _trace_connection(text: String) -> void:
 
 
 func _ready() -> void:
+	_load_personal_items()
 	get_window().title = texts.text("window.title")
 	_follow_retry.one_shot = true
 	_follow_retry.timeout.connect(_retry_follow)
@@ -261,6 +269,7 @@ func _enter_aboard() -> void:
 	aboard.faction_clerk_hit_requested.connect(_report_faction_clerk_hit)
 	aboard.station_npc_hit_requested.connect(_report_station_npc_hit)
 	aboard.contact_requested.connect(_report_contact)
+	aboard.object_repair_requested.connect(_report_contact_repair)
 	aboard.station_shot_fired.connect(_report_station_shot)
 	aboard.door_event_requested.connect(_report_door_event)
 	aboard.station_presence_changed.connect(_report_station_presence)
@@ -276,6 +285,7 @@ func _enter_aboard() -> void:
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
 	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
+	aboard.personal_storage_requested.connect(_open_personal_storage)
 	aboard.hide()
 	_sync_game_controls()
 	pilot = PilotView.new(texts)
@@ -287,6 +297,8 @@ func _enter_aboard() -> void:
 		pilot.take_pilot(_last_pilot, Time.get_ticks_msec())
 	pilot.closed.connect(close_pilot)
 	pilot.depart_asked.connect(_depart)
+	pilot.jump_asked.connect(_jump)
+	pilot.clearance_asked.connect(_clearance)
 	pilot.propulsion_set_asked.connect(_propulsion_set)
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
@@ -454,6 +466,117 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 			pass
 
 
+func _open_personal_storage() -> void:
+	if aboard == null or aboard.outside:
+		return
+	if personal_storage_panel == null:
+		personal_storage_panel = PersonalStoragePanel.new()
+		personal_storage_panel.transfer_requested.connect(_on_personal_storage_transfer)
+		personal_storage_panel.equip_requested.connect(_on_personal_storage_equip)
+		personal_storage_panel.closed.connect(_close_personal_storage)
+		add_child(personal_storage_panel)
+		personal_storage_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
+	personal_storage_panel.show()
+	_sync_game_controls()
+	_personal_storage_run("query", func() -> Dictionary:
+		return feed.request("personal_items"))
+
+
+func _load_personal_items() -> void:
+	var file := FileAccess.open("res://data/objets-personnels.json", FileAccess.READ)
+	if file == null:
+		push_error("Unable to read the personal item starting data")
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not parsed is Dictionary or not parsed.get("types", []) is Array:
+		push_error("Malformed personal item starting data")
+		return
+	_personal_item_types.clear()
+	for item_type: Variant in parsed.get("types", []):
+		if item_type is Dictionary and int(item_type.get("id", 0)) > 0:
+			_personal_item_types[int(item_type.id)] = item_type.duplicate(true)
+
+
+func _on_personal_storage_transfer(item_id: String, target: String) -> void:
+	if not item_id.is_valid_int():
+		return
+	personal_storage_panel.set_transfer_pending(true)
+	_personal_storage_run("transfer", func() -> Dictionary:
+		return feed.transfer_personal_item(int(item_id), target))
+
+
+func _on_personal_storage_equip(item_id: String) -> void:
+	if not item_id.is_empty() and not item_id.is_valid_int():
+		return
+	personal_storage_panel.set_transfer_pending(true)
+	_personal_storage_run("equip", func() -> Dictionary:
+		return feed.unequip_personal_item() if item_id.is_empty() \
+			else feed.equip_personal_item(int(item_id)))
+
+
+func _personal_storage_run(action: String, work: Callable) -> void:
+	if _personal_storage_thread != null:
+		return
+	_personal_storage_action = action
+	_personal_storage_thread = Thread.new()
+	_personal_storage_thread.start(func() -> void:
+		_personal_storage_done.call_deferred(action, work.call()))
+
+
+func _personal_storage_done(action: String, answer: Dictionary) -> void:
+	if _personal_storage_thread != null:
+		_personal_storage_thread.wait_to_finish()
+		_personal_storage_thread = null
+	_personal_storage_action = ""
+	if personal_storage_panel == null or not personal_storage_panel.visible:
+		return
+	if action in ["transfer", "equip"]:
+		if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+			_personal_storage_run("query", func() -> Dictionary:
+				return feed.request("personal_items"))
+		else:
+			personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "log.write_refused"))))
+			personal_storage_panel.set_transfer_pending(false)
+		return
+	if answer.get("type") != "view" or answer.get("view") != "personal_items":
+		personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "client.feed_failed"))))
+		personal_storage_panel.set_transfer_pending(false)
+		return
+	_personal_carried_items.clear()
+	_personal_stored_items.clear()
+	for instance: Variant in answer.get("items", []):
+		if not instance is Dictionary:
+			continue
+		var definition: Dictionary = _personal_item_types.get(int(instance.get("item_type", 0)), {})
+		var entry: Dictionary = instance.duplicate(true)
+		entry["id"] = str(instance.get("id", ""))
+		entry["type"] = str(definition.get("type", ""))
+		entry["designation"] = str(definition.get("designation", "Objet"))
+		entry["sprite"] = str(definition.get("sprite", ""))
+		entry["equipable"] = bool(instance.get("equipable", false))
+		entry["equipped"] = _personal_item_is_equipped(
+			int(instance.get("id", 0)), answer.get("equipped"))
+		var location: Dictionary = instance.get("location", {})
+		if location.get("kind", "") == "locker":
+			_personal_stored_items.append(entry)
+		else:
+			_personal_carried_items.append(entry)
+	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
+	personal_storage_panel.set_transfer_pending(false)
+
+
+static func _personal_item_is_equipped(item_id: int, equipped_id: Variant) -> bool:
+	return equipped_id != null and item_id == int(equipped_id)
+
+
+func _close_personal_storage() -> void:
+	if personal_storage_panel != null:
+		personal_storage_panel.hide()
+	if aboard != null:
+		_sync_game_controls()
+
+
 func _open_counter(start: String, issuer := 0) -> void:
 	if counter_desk != null or delivery_view != null or aboard == null or aboard.outside:
 		return
@@ -464,6 +587,7 @@ func _open_counter(start: String, issuer := 0) -> void:
 	counter_desk.feed = feed
 	counter_desk.texts = texts
 	counter_desk.clerk_available = available
+	# Every faction's counter at this station opens the station-wide contract view.
 	counter_desk.issuer = issuer
 	add_child(counter_desk)
 	counter_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -705,7 +829,8 @@ func _sync_game_controls() -> void:
 		or (datapad_view != null and datapad_view.visible) \
 		or (counter_desk != null and counter_desk.visible) \
 		or (delivery_view != null and delivery_view.visible) \
-		or (port_information != null and port_information.visible)
+		or (port_information != null and port_information.visible) \
+		or (personal_storage_panel != null and personal_storage_panel.visible)
 	if not aboard.frozen:
 		var focused := get_viewport().gui_get_focus_owner()
 		if focused != null:
@@ -816,6 +941,11 @@ func _report_contact(kind: int, target: int, aux: int, room: String,
 	_send_next_hit()
 
 
+func _report_contact_repair(target: int, room: String, station: bool) -> void:
+	_hit_queue.append(["contact_repair", target, room, station])
+	_send_next_hit()
+
+
 func _report_door_event(action: String, station: bool, first: String, second: String,
 		side: int, generation: int) -> void:
 	_hit_queue.append(["door", action, station, first, second, side, generation])
@@ -878,6 +1008,8 @@ func _send_next_hit() -> void:
 		match str(next[0]):
 			"contact": answer = feed.contact(int(next[1]), int(next[2]), int(next[3]),
 					str(next[4]), bool(next[5]), bool(next[6]), bool(next[7]))
+			"contact_repair": answer = feed.contact_repair(int(next[1]), str(next[2]),
+					bool(next[3]))
 			"station_presence": answer = feed.station_presence(int(next[1]), int(next[2]),
 					int(next[3]), bool(next[4]), bool(next[5]))
 			"station_police_escort": answer = feed.police_escort(int(next[1]), int(next[2]), int(next[3]), bool(next[4]))
@@ -896,6 +1028,8 @@ func _send_next_hit() -> void:
 			_: answer = feed.projectile_hit(int(next[1]))
 		var done_kind := "contact_counter" if next[0] == "contact" and bool(next[7]) \
 				else str(next[0]) if next[0] != "door" else "door_" + str(next[1])
+		if next[0] == "contact_repair":
+			done_kind = "contact_repair:%d" % int(next[1])
 		_hit_done.call_deferred(done_kind, answer))
 
 
@@ -908,6 +1042,8 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 		aboard.door_result(kind.trim_prefix("door_"), answer)
 	if aboard != null and kind == "station_police_contact":
 		aboard.police_contact_result(answer)
+	if aboard != null and kind.begins_with("contact_repair:"):
+		aboard.object_repair_result(int(kind.trim_prefix("contact_repair:")), answer)
 	if aboard != null and kind == "contact" and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
 	if aboard != null and (kind in ["take", "station_take", "wear"] or kind.begins_with("station_")) \
@@ -957,6 +1093,24 @@ func _depart(to: String, acceleration_mm_s2: int) -> void:
 		_depart_done.call_deferred(feed.depart(to, acceleration_mm_s2)))
 
 
+## Sends the clearance order, off the main thread; the answer goes to the PLAN pages.
+func _clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.clearance(to, acceleration_mm_s2, distance_m)))
+
+
+## Sends the jump order, off the main thread; the answer goes to the PLAN pages as a departure's.
+func _jump(to: String, overdrive_pct: int) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.jump(to, overdrive_pct)))
+
+
 var _propulsion_thread: Thread
 
 
@@ -984,6 +1138,9 @@ func _depart_done(answer: Dictionary) -> void:
 
 
 func _exit_tree() -> void:
+	if _personal_storage_thread != null:
+		_personal_storage_thread.wait_to_finish()
+		_personal_storage_thread = null
 	if _move_thread != null:
 		_move_thread.wait_to_finish()
 		_move_thread = null

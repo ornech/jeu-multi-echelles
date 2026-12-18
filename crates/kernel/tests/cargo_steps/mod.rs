@@ -226,6 +226,10 @@ pub(crate) fn register_vessel(
     for row in rows.iter().skip(1) {
         let model = row[0].clone();
         let quantity: u32 = row[1].parse().expect("a whole number");
+        if quantity == 0 {
+            // No module of this model aboard: no slot to declare.
+            continue;
+        }
         if world.cargo.models[&model].0.is_empty() {
             module_places += quantity;
         } else {

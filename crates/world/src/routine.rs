@@ -161,6 +161,7 @@ pub(crate) fn fallbacks(src: &Sources) -> Vec<(String, String)> {
         };
         let pieces: Vec<(String, String)> = each(c, "piece_de_pont")
             .filter(|p| same(p.row, "composer_pont", &class))
+            .filter(|p| p.row["cabine_privee"].as_bool() != Some(true))
             .filter_map(|p| Some((piece_name(&p.text("id").ok()?), p.text("genre").ok()?)))
             .collect();
         for genre in &genres {

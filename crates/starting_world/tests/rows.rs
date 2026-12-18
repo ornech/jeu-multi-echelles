@@ -74,11 +74,13 @@ fn set_number(text: &str, key: &str, value: i64) -> String {
     format!("{}{value}{}", &text[..start], &text[end..])
 }
 
-/// What the catalogue says of each class: its file, its preset and what its tanks hold.
+/// What the catalogue says of each class and preset: the class files, the class and share of
+/// each preset, and what the tanks of each preset hold.
 struct Expected {
     classes: BTreeMap<String, Value>,
     full_tank: BTreeMap<String, i64>,
     preset: BTreeMap<String, String>,
+    share: BTreeMap<String, i64>,
 }
 
 fn expected() -> Expected {
@@ -89,8 +91,10 @@ fn expected() -> Expected {
         .collect();
     let mut full_tank = BTreeMap::new();
     let mut preset = BTreeMap::new();
+    let mut share = BTreeMap::new();
     for p in catalogue("prereglages") {
         let class = p["classe"].as_str().expect("a class").to_string();
+        let id = p["id"].as_str().expect("an id").to_string();
         let full: i64 = p["systemes"]
             .as_array()
             .expect("systems")
@@ -102,8 +106,12 @@ fn expected() -> Expected {
                     * s["quantite"].as_i64().expect("a quantity")
             })
             .sum();
-        full_tank.insert(class.clone(), full);
-        preset.insert(class, p["id"].as_str().expect("an id").to_string());
+        full_tank.insert(id.clone(), full);
+        share.insert(
+            id.clone(),
+            p.get("part").map_or(1, |n| n.as_i64().expect("a share")),
+        );
+        preset.insert(id, class);
     }
     Expected {
         classes: catalogue("vaisseaux")
@@ -112,6 +120,7 @@ fn expected() -> Expected {
             .collect(),
         full_tank,
         preset,
+        share,
     }
 }
 
@@ -432,11 +441,12 @@ fn every_vessel_has_the_preset_of_its_class_and_a_full_tank() {
         let class = v["etre_de_classe"].as_str().expect("a class");
         let dockable = expected.classes[class]["amarrable"].as_bool() == Some(true);
         assert!(dockable || v.get("amarrer").is_none(), "{v}");
-        assert_eq!(v["appliquer_prereglage"], expected.preset[class].as_str());
+        let preset = v["appliquer_prereglage"].as_str().expect("a preset");
+        assert_eq!(expected.preset[preset], class, "{v}");
         let tank = tanks[&v["id"].as_i64().expect("an id")];
         assert_eq!(tank["unite"], unit);
-        assert_eq!(tank["quantite"], expected.full_tank[class], "{v}");
-        assert!(expected.full_tank[class] > 0, "{v}");
+        assert_eq!(tank["quantite"], expected.full_tank[preset], "{v}");
+        assert!(expected.full_tank[preset] > 0, "{v}");
     }
 }
 
@@ -649,4 +659,135 @@ fn the_played_character_alone_holds_a_logbook_on_its_vessel() {
     assert_eq!(logbooks.len(), 1, "{logbooks:?}");
     assert_eq!(logbooks[0]["detenir_droits"], character["id"]);
     assert_eq!(logbooks[0]["placer_original"], crew["exploiter"]);
+}
+
+/// The preset of each vessel, by vessel id.
+fn presets_of(rows: &Rows) -> BTreeMap<i64, String> {
+    rows["vaisseau"]
+        .iter()
+        .map(|v| {
+            (
+                v["id"].as_i64().expect("an id"),
+                v["appliquer_prereglage"]
+                    .as_str()
+                    .expect("a preset")
+                    .to_string(),
+            )
+        })
+        .collect()
+}
+
+/// The starting world at `root`, the vessels the game accounts name left where genesis puts
+/// them: only the game root keeps them at their establishment.
+fn try_rows_at(root: u64) -> Option<Rows> {
+    let mut data = sources();
+    data.game = data
+        .game
+        .lines()
+        .filter(|l| !l.starts_with("vaisseau = "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    load(&data, root).ok()
+}
+
+/// CH-T01: the same files and root give each vessel the same preset.
+#[test]
+fn the_same_root_draws_the_same_presets() {
+    assert_eq!(
+        try_rows_at(7).map(|r| presets_of(&r)),
+        try_rows_at(7).map(|r| presets_of(&r))
+    );
+}
+
+/// CH-T02: over many roots, the presets of a class follow their shares.
+#[test]
+fn the_presets_of_a_class_follow_their_shares() {
+    let expected = expected();
+    let mut drawn: BTreeMap<String, i64> = BTreeMap::new();
+    // Roots that other draws of genesis refuse are left out; twelve worlds are counted.
+    let worlds: Vec<Rows> = (1..200).filter_map(try_rows_at).take(12).collect();
+    assert_eq!(worlds.len(), 12, "twelve roots load");
+    for rows in &worlds {
+        for preset in presets_of(rows).into_values() {
+            *drawn.entry(preset).or_default() += 1;
+        }
+    }
+    for (class, _) in expected.classes.iter() {
+        let own: Vec<&String> = expected
+            .preset
+            .iter()
+            .filter(|(_, c)| *c == class)
+            .map(|(p, _)| p)
+            .collect();
+        let total_share: i64 = own.iter().map(|p| expected.share[*p]).sum();
+        let total_drawn: i64 = own
+            .iter()
+            .map(|p| drawn.get(*p).copied().unwrap_or(0))
+            .sum();
+        if own.len() < 2 || total_drawn < 40 {
+            continue;
+        }
+        for p in own {
+            let observed = drawn.get(p).copied().unwrap_or(0) as f64 / total_drawn as f64;
+            let wanted = expected.share[p] as f64 / total_share as f64;
+            assert!(
+                (observed - wanted).abs() < 0.02,
+                "{p}: {observed:.3} drawn, {wanted:.3} expected over {total_drawn} vessels"
+            );
+        }
+    }
+}
+
+/// CH-T03: a class with one preset draws nothing; removing the other presets of a class
+/// changes only the presets of its vessels.
+#[test]
+fn a_single_preset_draws_nothing() {
+    let expected = expected();
+    let mut data = sources();
+    let mut kept: BTreeSet<String> = BTreeSet::new();
+    data.catalogue.presets.retain(|text| {
+        let p: Value = serde_json::from_str(text).expect("a preset");
+        kept.insert(p["classe"].as_str().expect("a class").to_string())
+    });
+    let single = load(&data, 42).expect("loads");
+    let full = rows();
+    let strip = |rows: &Rows| -> Vec<Value> {
+        rows["vaisseau"]
+            .iter()
+            .map(|v| {
+                let mut v = v.clone();
+                v.as_object_mut()
+                    .expect("a row")
+                    .remove("appliquer_prereglage");
+                v
+            })
+            .collect()
+    };
+    assert_eq!(strip(&single), strip(&full));
+    for v in &single["vaisseau"] {
+        let preset = v["appliquer_prereglage"].as_str().expect("a preset");
+        assert_eq!(
+            expected.preset[preset],
+            v["etre_de_classe"].as_str().expect("a class")
+        );
+    }
+}
+
+/// CH-T04: a null or negative share is refused.
+#[test]
+fn a_share_that_is_not_positive_is_refused() {
+    for share in ["0", "-1"] {
+        let mut data = sources();
+        let index = data
+            .catalogue
+            .presets
+            .iter()
+            .position(|t| t.contains("\"part\": "))
+            .expect("a preset with a share");
+        let text = &data.catalogue.presets[index];
+        let start = text.find("\"part\": ").expect("a share") + 8;
+        let end = start + text[start..].find(',').expect("the end of the share");
+        data.catalogue.presets[index] = format!("{}{share}{}", &text[..start], &text[end..]);
+        assert_eq!(reason(&data), "genesis.invalid_preset_share");
+    }
 }

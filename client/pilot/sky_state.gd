@@ -71,6 +71,24 @@ static func orbit_point(body: Dictionary, time_ms: float) -> Vector2:
 	return Vector2.from_angle(deg_to_rad(angle / 1.0e9)) * float(body.orbit_radius_m)
 
 
+## The position of a body from the root of the sky at `time_ms`, in metres: its orbit added to
+## those of the bodies it turns around, the orbit of a system included.
+func absolute(key: String, time_ms: float) -> Vector2:
+	var at := Vector2.ZERO
+	for depth in bodies.size():
+		if not bodies.has(key):
+			break
+		var body: Dictionary = bodies[key]
+		var up := str(body.get("centre", body.get("system_centre", "")))
+		if up.is_empty():
+			break
+		var orbit := body.duplicate()
+		orbit.centre = up
+		at += orbit_point(orbit, time_ms)
+		key = up
+	return at
+
+
 ## The vessel at `now_ms`: the last position, moved by its velocity over the world time since.
 func vessel(now_ms: int) -> Vector2:
 	var at := Vector2(float(pilot.get("x_m", 0)), float(pilot.get("y_m", 0)))

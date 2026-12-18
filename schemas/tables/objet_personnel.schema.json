@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "objet_personnel",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quantite": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "emplacement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "etre_de_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "etre_possede_par_personnage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "etre_de_type"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "etre_de_type": "type_objet_personnel",
+    "etre_possede_par_personnage": "personnage"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "quantite"
+    },
+    {
+      "kind": "required",
+      "column": "emplacement"
+    },
+    {
+      "kind": "required",
+      "column": "etre_possede_par_personnage"
+    },
+    {
+      "kind": "greater_than",
+      "column": "quantite",
+      "value": 0
+    },
+    {
+      "kind": "one_of",
+      "column": "emplacement",
+      "values": [
+        "porte",
+        "placard"
+      ]
+    }
+  ]
+}

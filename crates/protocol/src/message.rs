@@ -125,6 +125,10 @@ pub enum QueryBody {
     Balance {
         request: u64,
     },
+    #[serde(rename = "personal_items")]
+    PersonalItems {
+        request: u64,
+    },
 }
 
 /// What a signed message can be, with its body. The type name is the wire `type`.
@@ -401,6 +405,27 @@ pub enum ViewContent {
         /// The balance less the deposits blocked on accepted parts.
         available: i64,
     },
+    #[serde(rename = "personal_items")]
+    PersonalItems {
+        items: Vec<PersonalItemEntry>,
+        equipped: Option<u64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonalItemEntry {
+    pub id: u64,
+    pub item_type: u64,
+    pub location: PersonalItemLocation,
+    pub quantity: u64,
+    pub equipable: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "holder", rename_all = "snake_case")]
+pub enum PersonalItemLocation {
+    Carried(u64),
+    Locker(u64),
 }
 
 /// The last price the character read for a station and a good, with its tick and the series of
@@ -673,8 +698,27 @@ pub struct PilotVessel {
     /// The highest acceleration a departure order may ask.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_acceleration_mm_s2: Option<i64>,
+    /// Jump reserve and its capacity, in metres (specs/noyau/saut-et-emergence.md, rule 3).
+    #[serde(default)]
+    pub jump_reserve_m: i64,
+    #[serde(default)]
+    pub jump_reserve_capacity_m: i64,
+    /// The jump under way, played over the windshield (specs/noyau/saut-et-emergence.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jump: Option<PilotJump>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub propulsion: Vec<PropulsionEngine>,
+}
+
+/// When a jump started and when the vessel emerges, in world milliseconds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotJump {
+    pub started_ms: i64,
+    pub emerges_ms: i64,
+    /// Name of the destination (specs/noyau/mfd-nav.md, section 3.5).
+    #[serde(default)]
+    pub to: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -833,6 +877,9 @@ pub struct PilotFlight {
     pub departure_fuel_kg: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel_kg: i64,
+    /// A clearance before a jump: `to` is the station of the jump, the arrival the drift point.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clearance: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

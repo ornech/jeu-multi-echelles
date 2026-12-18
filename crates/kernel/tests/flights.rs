@@ -404,6 +404,7 @@ fn check_fleet(kernel: &Kernel, tick: u64) -> Tally {
                 assert_eq!((berth, flying, adrift, moored), (None, None, true, None));
                 assert_eq!(fuel(kernel, vessel, now), 0);
             }
+            VesselState::Jumping { .. } => panic!("vessel {vessel} jumped without an order"),
             // The engine docks in the tick of the arrival.
             VesselState::Approaching { .. } => panic!("vessel {vessel} left approaching"),
             VesselState::Alongside { .. } => panic!("vessel {vessel} joined without rendezvous"),

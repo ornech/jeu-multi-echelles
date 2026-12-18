@@ -23,6 +23,11 @@
     "counter": {
       "type": "integer",
       "description": "Entity identifier of the counter."
+    },
+    "issuer": {
+      "type": "integer",
+      "minimum": 1,
+      "x-optional": true
     }
   }
 }

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.jump.started.v1.schema.json",
+  "title": "vessel.jump.started",
+  "description": "A vessel enters a jump toward a destination; it emerges near it at the tick given (specs/noyau/saut-et-emergence.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "emerges_at"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the establishment the vessel jumps to."
+    },
+    "emerges_at": {
+      "type": "integer",
+      "description": "Tick at which the vessel emerges near the destination."
+    },
+    "overdrive_pct": {
+      "type": "integer",
+      "description": "Overdrive of the jump, in percent: the jump lasts that much less and spends that much more reserve. 100 when absent."
+    }
+  }
+}

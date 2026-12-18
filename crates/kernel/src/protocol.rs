@@ -12,4 +12,7 @@ pub enum ParamSource {
     Base,
     /// The tick of the fact.
     Tick,
+    /// The integer field of the fact payload named like the parameter, in decimal
+    /// (specs/noyau/logbook-du-trajet.md, LT-3).
+    Payload,
 }

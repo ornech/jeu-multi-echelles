@@ -193,6 +193,9 @@
               },
               "categorie": {
                 "$ref": "#/$defs/texte"
+              },
+              "private_to_captain": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -289,6 +292,9 @@
               },
               "categorie": {
                 "$ref": "#/$defs/texte"
+              },
+              "private_to_captain": {
+                "type": "boolean"
               }
             },
             "required": [

@@ -72,6 +72,7 @@
       {
         "id": "quarters",
         "genre": "quarters",
+        "private_to_captain": true,
         "rect": [
           8,
           12,

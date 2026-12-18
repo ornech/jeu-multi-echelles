@@ -5,6 +5,87 @@ use crate::contact::{
 };
 
 impl Kernel {
+    pub(super) fn report_contact_repair(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        target: u64,
+        station: bool,
+        room: &str,
+    ) -> Result<&Fact, IntentRejection> {
+        if target == 0 || room.is_empty() || room.len() > 96 {
+            return Err(IntentRejection::Projectile("contact.invalid_target"));
+        }
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let place = if station {
+            let place = self
+                .docked_station_of(intent.character)
+                .ok_or(IntentRejection::Projectile("contact.not_at_station"))?;
+            let reported_module = room
+                .strip_prefix("port_")
+                .and_then(|rest| rest.split_once('_'))
+                .and_then(|(number, _)| number.parse::<u32>().ok());
+            if !self.contact_room_valid(place, room)
+                || self
+                    .log
+                    .state()
+                    .port_incidents
+                    .presence(intent.character)
+                    .is_none_or(|presence| {
+                        !presence.present
+                            || presence.station != place
+                            || Some(presence.module) != reported_module
+                    })
+            {
+                return Err(IntentRejection::Projectile("contact.target_elsewhere"));
+            }
+            place
+        } else {
+            let RoomOf::InRoom {
+                vessel,
+                room: own_room,
+            } = self.room_of(intent.character)
+            else {
+                return Err(IntentRejection::Projectile("contact.not_aboard"));
+            };
+            if own_room != room {
+                return Err(IntentRejection::Projectile("contact.target_elsewhere"));
+            }
+            vessel
+        };
+        let Some(state) = self.log.state().contacts.get(place, OBJECT, target, 0) else {
+            return Err(IntentRejection::Projectile("contact.not_broken"));
+        };
+        if !state.broken {
+            return Err(IntentRejection::Projectile("contact.not_broken"));
+        }
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                FactPayload::Declared(crate::rule::DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: "contact.repaired".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("place".into(), i64::try_from(place.0).unwrap_or(i64::MAX)),
+                        ("target".into(), i64::try_from(target).unwrap_or(i64::MAX)),
+                        (
+                            "actor".into(),
+                            i64::try_from(intent.character.0).unwrap_or(i64::MAX),
+                        ),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+            )
+            .map_err(IntentRejection::Log)
+    }
+
     pub(super) fn contact_active(
         &self,
         place: EntityId,
@@ -263,7 +344,12 @@ impl Kernel {
         let old = self.log.state().contacts.get(place, kind, target, aux);
         if counter {
             let assaulted = self.contact_fighting(place, kind, target, aux, intent.character);
-            if !assaulted {
+            let police_intervention = station
+                && kind == STATION_STAFF
+                && self.port_police(place).is_some_and(|police| {
+                    !police.closed && !police.cuffed && police.target == Some(intent.character)
+                });
+            if !assaulted && !police_intervention {
                 return Err(bad("contact.no_fight"));
             }
             let previous = self
@@ -274,7 +360,13 @@ impl Kernel {
             if previous.is_some_and(|state| state.last_tick == tick) {
                 return Err(bad("contact.too_soon"));
             }
-            let hits = previous.map_or(1, |state| state.hits.saturating_add(1));
+            let hits = previous.map_or(1, |state| {
+                if state.until > 0 && state.until <= tick {
+                    1
+                } else {
+                    state.hits.saturating_add(1)
+                }
+            });
             let until = if hits >= knockout_hits {
                 tick.saturating_add(ko_ticks)
             } else {

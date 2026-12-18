@@ -252,6 +252,18 @@ msgstr "{name}"
 msgid "view.logbook.author.robot"
 msgstr "un robot"
 
+msgid "trajet.depart"
+msgstr "Départ vers {destination}."
+
+msgid "trajet.saut"
+msgstr "Saut vers {destination}."
+
+msgid "trajet.emergence"
+msgstr "Émergence près de {station}."
+
+msgid "trajet.arrivee"
+msgstr "Amarrage à {station}."
+
 msgid "view.vessel"
 msgstr "Fiche du vaisseau : {name} — {class}"
 
@@ -507,6 +519,9 @@ msgstr "Emplacements de caisson"
 msgid "property.fuel_flow"
 msgstr "Débit de carburant"
 
+msgid "property.max_acceleration"
+msgstr "Accélération maximale"
+
 msgid "property.fuel_capacity"
 msgstr "Capacité en carburant"
 
@@ -515,6 +530,9 @@ msgstr "caissons"
 
 msgid "unit.gram_per_second"
 msgstr "gramme par seconde"
+
+msgid "unit.mm_per_second_sq"
+msgstr "millimètre par seconde carrée"
 
 msgid "unit.kilogram"
 msgstr "kilogramme"
@@ -617,6 +635,9 @@ msgstr "Propulseur PF-XXL"
 
 msgid "onboard_system.thruster_pf_m_long_range"
 msgstr "Propulseur PF-M longue portée"
+
+msgid "onboard_system.thruster_long_range"
+msgstr "Propulseur longue portée"
 
 msgid "screen.cargo"
 msgstr "Soute"
@@ -722,6 +743,9 @@ msgstr "Cargo léger"
 
 msgid "vessel_preset.polo.standard"
 msgstr "Polo standard"
+
+msgid "vessel_preset.polo.longue_portee"
+msgstr "Polo longue portée"
 
 msgid "interior.piece.airlock"
 msgstr "Sas"
@@ -962,6 +986,9 @@ msgstr "Aucune intervention ne permet ce menottage."
 
 msgid "police.target_armed"
 msgstr "Le tireur porte encore son arme."
+
+msgid "police.target_not_mastered"
+msgstr "Le tireur doit être maîtrisé avant le menottage."
 
 msgid "client.police.escorting"
 msgstr "Les policiers vous escortent au poste."

@@ -155,6 +155,10 @@
           "type": "integer",
           "minimum": 0,
           "description": "Fuel left at end_ms."
+        },
+        "clearance": {
+          "type": "boolean",
+          "description": "A clearance before a jump: to is the station of the jump, the arrival the drift point (specs/noyau/mfd-nav.md, section 3.5). Absent means false."
         }
       }
     },
@@ -167,6 +171,8 @@
         "class",
         "fuel_kg",
         "tank_capacity_kg",
+        "jump_reserve_m",
+        "jump_reserve_capacity_m",
         "fuel_flow_g_s",
         "containers",
         "modules"
@@ -188,6 +194,37 @@
         "tank_capacity_kg": {
           "type": "integer",
           "minimum": 0
+        },
+        "jump_reserve_m": {
+          "description": "The jump reserve of the vessel at the time of the image, in metres of jump (specs/noyau/saut-et-emergence.md, rule 3).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "jump_reserve_capacity_m": {
+          "description": "The full jump reserve of the vessel, in metres of jump.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "jump": {
+          "description": "The jump under way: when it started and when the vessel emerges, in world milliseconds (specs/noyau/saut-et-emergence.md).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "started_ms",
+            "emerges_ms"
+          ],
+          "properties": {
+            "started_ms": {
+              "type": "integer"
+            },
+            "emerges_ms": {
+              "type": "integer"
+            },
+            "to": {
+              "type": "string",
+              "description": "Name of the destination of the jump (specs/noyau/mfd-nav.md, section 3.5)."
+            }
+          }
         },
         "containers": {
           "type": "array",

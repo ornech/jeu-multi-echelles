@@ -204,5 +204,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-17-regime-d-exploration.md | Essai/erreur : branche d'essai, consolidation unique avant fusion | acceptée |
 | 2026-12-17-verification-par-niveaux.md | Vérification légère au commit, complète à la fusion | acceptée |
 | 2026-12-17-roles-client-et-moteur.md | Client = réalité du joueur, moteur = réalité du monde ; le client envoie l’état résultant d’un objet, jamais les étapes | acceptée |
+| 2026-12-17-portee-et-sauts.md | Portée des vaisseaux : recalibrage de la propulsion d'abord, sauts (hyperdrive) étudiés ensuite | proposée |
+| 2026-12-17-exception-du-saut.md | Exception fictive du saut (hyperespace) : énergie conservée, vitesse faible, émergence au contrôle | proposée |
 | 2026-12-18-petites-quetes-en-gabarits.md | Petites quêtes en mini-scénarios décrits par des gabarits (modifie liberte-d-action) | acceptée |
 | 2026-12-18-liberte-d-action-et-quetes.md | Liberté d'action, objectifs et quêtes en deux temps : mini-quêtes, puis quêtes dynamiques à branches (remplace liberte-d-action) | acceptée |

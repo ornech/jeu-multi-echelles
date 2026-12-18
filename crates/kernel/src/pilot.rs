@@ -50,8 +50,23 @@ pub struct PilotVessel {
     pub berth: Option<String>,
     /// The highest acceleration a departure order may ask, mm/s².
     pub max_acceleration: Option<i64>,
+    /// Jump reserve at the time of the view and its capacity, in metres
+    /// (specs/noyau/saut-et-emergence.md, rule 3).
+    pub jump_reserve: i64,
+    pub jump_reserve_capacity: i64,
+    /// The jump under way (specs/noyau/mfd-nav.md, section 3.5).
+    pub jump: Option<PilotJump>,
     /// Propulsion engines installed aboard, by definition identifier.
     pub propulsion: Vec<PropulsionEngineView>,
+}
+
+/// A jump under way: when it started and when the vessel emerges, world milliseconds, and the
+/// name of its destination.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PilotJump {
+    pub started_ms: i64,
+    pub emerges_ms: i64,
+    pub to: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,4 +121,7 @@ pub struct PilotFlight {
     pub departure_fuel: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel: i64,
+    /// A clearance before a jump: `to` is the station of the jump, `arrival` the drift point
+    /// (specs/noyau/mfd-nav.md, section 3.5).
+    pub clearance: bool,
 }

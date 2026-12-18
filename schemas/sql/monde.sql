@@ -451,6 +451,7 @@ create table monde."convention_de_vol" (
   "debit_de_carburant" text not null check (length("debit_de_carburant") > 0),
   "capacite_du_reservoir" text not null check (length("capacite_du_reservoir") > 0),
   "capacite_de_caisson" text not null check (length("capacite_de_caisson") > 0),
+  "plafond_d_acceleration" text check (length("plafond_d_acceleration") > 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   primary key ("id"),
@@ -942,6 +943,19 @@ create table monde."nature_de_detresse" (
   check ("code_de_transpondeur" > 0)
 );
 
+create table monde."objet_personnel" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "quantite" bigint not null check ("quantite" >= 0),
+  "emplacement" text not null check (length("emplacement") > 0),
+  "etre_de_type" text not null check (length("etre_de_type") > 0),
+  "etre_possede_par_personnage" bigint not null check ("etre_possede_par_personnage" >= 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("quantite" > 0),
+  check ("emplacement" in ('porte', 'placard'))
+);
+
 create table monde."offrir" (
   "rang" bigint not null check ("rang" >= 0),
   "classe_de_vaisseau" text not null check (length("classe_de_vaisseau") > 0),
@@ -1082,6 +1096,7 @@ create table monde."piece_de_pont" (
   "y" bigint not null check ("y" >= 0),
   "largeur" bigint not null check ("largeur" >= 0),
   "hauteur" bigint not null check ("hauteur" >= 0),
+  "cabine_privee" boolean,
   "composer_pont" text not null check (length("composer_pont") > 0),
   "loger_systeme" text check (length("loger_systeme") > 0),
   primary key ("id"),
@@ -1320,6 +1335,18 @@ create table monde."type_d_interface" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "designation" text not null check (length("designation") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."type_objet_personnel" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "code" bigint check ("code" >= 0),
+  "equipable" boolean,
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1621,6 +1648,12 @@ alter table monde."module_installe" add foreign key ("installer_module")
 
 alter table monde."module_installe" add foreign key ("equiper_vaisseau")
   references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."objet_personnel" add foreign key ("etre_de_type")
+  references monde."type_objet_personnel" ("id") deferrable initially deferred;
+
+alter table monde."objet_personnel" add foreign key ("etre_possede_par_personnage")
+  references monde."personnage" ("id") deferrable initially deferred;
 
 alter table monde."offrir" add foreign key ("classe_de_vaisseau")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;

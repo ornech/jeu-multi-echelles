@@ -122,6 +122,10 @@ pub const FLIGHT_CONVENTION: [&str; 7] = [
     "container_capacity",
 ];
 
+/// The property that caps the acceleration of a vessel, named by the flight convention of the
+/// test worlds that define it (PL-I1).
+pub const ACCELERATION_CAP: &str = "max_acceleration";
+
 /// The credit convention of the test worlds: the unit of the accounts and their opening
 /// reason, both to define before it.
 pub const CREDIT_CONVENTION: [&str; 2] = ["credit", "credit.initial"];
@@ -167,6 +171,7 @@ pub fn flight_convention(reason: String) -> FactPayload {
         fuel_flow_property: fuel_flow,
         tank_capacity_property: tank_capacity,
         container_capacity_property: container_capacity,
+        acceleration_cap_property: None,
         reason,
     }
 }

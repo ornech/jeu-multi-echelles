@@ -515,6 +515,143 @@ fn s11c_the_same_identifier_with_another_content_is_refused_and_the_log_is_uncha
 }
 
 #[test]
+fn a_personal_uniform_can_be_equipped_queried_and_resubmitted_idempotently() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).expect("starting world");
+    let probe = Probe {
+        kernel: Arc::new(std::sync::Mutex::new(starting.kernel)),
+        ..Probe::load()
+    };
+    let r = world_rig_with(probe);
+    let mut c = open(&r.server, 1);
+    r.clock.advance(2_500);
+    let intent = |request, id: &str, kind: &str, payload| {
+        Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: id.into(),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: 1,
+                payload,
+            },
+        })
+    };
+    assert_eq!(
+        send(
+            &mut c,
+            &intent(
+                1,
+                "enter-private-cabin",
+                "character.room.move",
+                json!({"room": "cabin_2"})
+            )
+        )
+        .send,
+        accepted(1)
+    );
+    let initial_view = send(
+        &mut c,
+        &Signed::Query(protocol::message::QueryBody::PersonalItems { request: 2 }),
+    );
+    let Some(ServerMessage::View {
+        content: ViewContent::PersonalItems { items, .. },
+        ..
+    }) = initial_view.send
+    else {
+        panic!(
+            "expected initial personal item projection: {:?}",
+            initial_view.send
+        );
+    };
+    let uniform = items
+        .iter()
+        .find(|entry| entry.equipable)
+        .expect("starting uniform is equipable")
+        .id;
+
+    let equip = intent(
+        3,
+        "equip-personal-uniform",
+        "personal_item.equip",
+        json!({"item": uniform}),
+    );
+    let before = r.probe.fact_count();
+    assert_eq!(send(&mut c, &equip).send, accepted(3));
+    assert_eq!(r.probe.fact_count(), before + 1);
+    assert_eq!(
+        send(
+            &mut c,
+            &intent(
+                4,
+                "equip-personal-uniform",
+                "personal_item.equip",
+                json!({"item": uniform})
+            )
+        )
+        .send,
+        accepted(4)
+    );
+    assert_eq!(r.probe.fact_count(), before + 1);
+    assert_eq!(
+        send(
+            &mut c,
+            &intent(
+                5,
+                "equip-personal-uniform",
+                "personal_item.equip",
+                json!({"item": 1})
+            )
+        )
+        .send,
+        refusal(5, reason::INTENT_ID_REUSED)
+    );
+    assert_eq!(r.probe.fact_count(), before + 1);
+
+    let view = send(
+        &mut c,
+        &Signed::Query(protocol::message::QueryBody::PersonalItems { request: 6 }),
+    );
+    let Some(ServerMessage::View {
+        content: ViewContent::PersonalItems { equipped, items },
+        ..
+    }) = view.send
+    else {
+        panic!("expected personal item projection: {:?}", view.send);
+    };
+    assert_eq!(equipped, Some(uniform));
+    assert!(
+        items
+            .iter()
+            .any(|entry| entry.id == uniform && entry.equipable)
+    );
+
+    assert_eq!(
+        send(
+            &mut c,
+            &intent(
+                7,
+                "unequip-personal-uniform",
+                "personal_item.equip",
+                json!({"item": null})
+            )
+        )
+        .send,
+        accepted(7)
+    );
+    let view = send(
+        &mut c,
+        &Signed::Query(protocol::message::QueryBody::PersonalItems { request: 8 }),
+    );
+    assert!(matches!(
+        view.send,
+        Some(ServerMessage::View {
+            content: ViewContent::PersonalItems { equipped: None, .. },
+            ..
+        })
+    ));
+}
+
+#[test]
 fn s11d_a_resubmission_uses_a_fresh_counter_and_is_still_subject_to_replay() {
     let r = world_rig();
     let mut c = open(&r.server, 1);

@@ -1,6 +1,6 @@
 # Commandes, circulation et boutiques du hall
 
-- Statut : corrections demandées par JF le 2026-12-15.
+- Statut : corrections demandées par JF le 2026-12-15 ; catalogue d'actions validé par JF le 2026-12-16.
 - Source : DÉCISION DE CONCEPTION ; présentation locale du port existant.
 
 ## Commandes
@@ -11,9 +11,19 @@ Le propriétaire de l'interface distribue les touches avant leur consommation pa
 
 Vivants, les passants suivent des trajets praticables entre pièces reliées par des portes. Ils poursuivent leur circulation en boucle et évitent de reprendre immédiatement la porte d'arrivée quand une autre issue est accessible ; une impasse impose de rebrousser chemin. Leur animation de marche suit leur déplacement et les portes s'ouvrent à leur approche. Le flux serveur ne les replace pas à leur départ ; une reconstruction conserve leur chemin et leur pièce courante. Un tir interrompt leur trajet normal au profit de la fuite déjà demandée. Les corps restent immobiles. Le serveur valide la pièce du tir et l'accessibilité de celle-ci depuis l'emplacement initial du passant, puis garde la victime dans la pièce où elle a été touchée.
 
+Les passants choisissent aléatoirement une destination parmi les services accessibles du port, y compris les services de l’accueil public. À chaque arrivée, ils choisissent un autre service, sans pondération par la proximité et sans circuit local répété. Les sas, quais, manchons et couloirs ne sont jamais des destinations ; les couloirs servent uniquement au transit. Les ascenseurs et autres passages du plan sont des transitions explicites : le passant rejoint leur accès à pied puis poursuit depuis un sol praticable à leur sortie. La recherche d’une destination tient compte de ces transitions. Le tirage privilégie, dans l’ordre demandé par JF le 17 décembre 2026, la distraction, le travail puis la contrainte. Les poids relatifs de présentation sont 3, 2 et 1 ; leur classement par type de service figure dans `client/data/port_people.json`. Le compteur du tirage avance à chaque nouvelle destination, indépendamment du nombre de pièces traversées, et il est conservé à la reconstruction. Les cellules du commissariat sont exclues des services publics. Un plan sans services conserve une circulation locale. Cette règle remplace la répartition antérieure à la demande de JF du 17 décembre 2026.
+
 ## Hall
 
-Les services déjà annoncés par le plan prennent la forme de boutiques disposées en rangées : façade, enseigne, cloisons, comptoir et accès public. Les boutiques laissent une allée centrale, une allée transversale et les accès périphériques libres. Aucun service supplémentaire n'est inventé. Les interactions existantes du vendeur et du terminal restent attachées à leur point d'accueil. Les cloisons dessinées sont des obstacles pour le joueur et les passants ; l'entrée de la boutique reste ouverte. La scène commune du hall permet d'ajuster cette disposition pour tous les ports.
+Les services déjà annoncés par le plan prennent la forme de boutiques disposées en rangées : façade, enseigne, cloisons, comptoir, une personne visible derrière le comptoir et accès public. Les comptoirs commerciaux de faction sont mitoyens, avec un vendeur chacun, jusqu'à huit dans le hall du prototype ; les factions alliées sont retenues avant les factions neutres si la place manque. Les autres boutiques ont un préposé visuel. Cette présence visuelle n'ajoute pas d'action ni d'interaction. Les actions possibles dans chaque boutique feront l'objet d'un travail ultérieur. Les boutiques laissent les allées centrales et transversales ainsi que les accès périphériques libres. Aucun service supplémentaire n'est inventé. Les interactions existantes du vendeur et du terminal restent attachées à leur point d'accueil. Les cloisons dessinées sont des obstacles pour le joueur et les passants ; l'entrée de la boutique reste ouverte. La scène commune du hall permet d'ajuster cette disposition pour tous les ports.
+
+### Actions à prévoir — catalogue validé par JF le 2026-12-16
+
+Ce catalogue valide les actions à concevoir pour les boutiques ; leurs conditions, conséquences et interfaces restent à spécifier avant leur implémentation.
+
+- **Capitainerie** : consulter les informations du port ; déclarer une arrivée ou un départ ; demander une autorisation d'accès ou d'intervention ; signaler un problème de quai.
+- **Commerce** : consulter les offres disponibles, y compris celles d'autres factions. Le flux existant des contrats de transport de conteneurs reste inchangé : aucune action, règle ou étape de ce flux n'est modifiée par ce catalogue.
+- **Police** : déclarer un incident ; demander de l'aide ; déposer une plainte ou un témoignage ; demander la raison d'une mesure de sécurité.
 
 L'accueil public est la grande salle desservant les quais : le moyeu des stations orbitales et le hall central des ports au sol. Les boutiques, leur borne, les six passants d'accueil et le policier de garde utilisent ce même module. Le second policier garde son poste. Le plan du terminal indique les services à cet accueil. Dans une station en anneau, les services publics ne sont plus cachés dans le hall de l'anneau derrière l'ascenseur. Le serveur et le client calculent cet emplacement depuis les modules du plan, y compris pour un plan déjà sauvegardé.
 

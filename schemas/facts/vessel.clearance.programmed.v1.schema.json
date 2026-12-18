@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.clearance.programmed.v1.schema.json",
+  "title": "vessel.clearance.programmed",
+  "description": "A vessel leaves its station towards a jump destination and stops at the clearance distance (specs/noyau/saut-et-emergence.md, rule 1 bis).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "acceleration",
+    "distance"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the establishment the vessel will jump to."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration of the clearance, in mm/s^2."
+    },
+    "distance": {
+      "type": "integer",
+      "minimum": 100000,
+      "description": "Distance from the station where the clearance stops, in metres, chosen by the pilot."
+    }
+  }
+}

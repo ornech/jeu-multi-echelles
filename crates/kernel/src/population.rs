@@ -323,6 +323,11 @@ impl Population {
         self.cohorts.get(&cohort)
     }
 
+    /// The inhabitants materialized out of a cohort, with their cohort.
+    pub fn materialized(&self) -> impl Iterator<Item = (EntityId, EntityId)> + '_ {
+        self.materialized.iter().map(|(id, cohort)| (*id, *cohort))
+    }
+
     /// The cohorts by ascending identifier.
     pub fn cohorts(&self) -> impl Iterator<Item = (EntityId, &Cohort)> {
         self.cohorts.iter().map(|(id, cohort)| (*id, cohort))
@@ -753,6 +758,11 @@ impl Population {
                 organization.organization_type.as_str(),
             )
         })
+    }
+
+    /// Organization identifiers in deterministic order for local faction projections.
+    pub(crate) fn organization_ids(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.organizations.keys().copied()
     }
 
     fn declared_organization(&self, name: &str) -> Result<(), PopulationError> {

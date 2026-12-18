@@ -99,6 +99,24 @@ impl Contacts {
         let FactPayload::Declared(changed) = fact.payload() else {
             return;
         };
+        if changed.fact.name == "contact.repaired" {
+            let field = |key| {
+                changed
+                    .fields
+                    .get(key)
+                    .and_then(|value| u64::try_from(*value).ok())
+            };
+            if let (Some(place), Some(target)) = (field("place"), field("target")) {
+                let key = (EntityId(place), OBJECT, target, 0);
+                if let Some(state) = self.states.get_mut(&key) {
+                    state.hits = 0;
+                    state.broken = false;
+                    state.attacker = 0;
+                    state.last_tick = fact.tick();
+                }
+            }
+            return;
+        }
         if changed.fact.name != "contact.resulted" {
             return;
         }

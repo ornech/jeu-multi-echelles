@@ -107,8 +107,11 @@ impl Commerce {
             .kernel()
             .station_counter(station)
             .expect("a counter at the station");
-        self.submit(IntentBody::CounterEnter { counter })
-            .expect("entered the counter");
+        self.submit(IntentBody::CounterEnter {
+            counter,
+            issuer: None,
+        })
+        .expect("entered the counter");
     }
 
     fn open_terminal(&mut self) {

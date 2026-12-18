@@ -745,6 +745,11 @@ impl Presence {
                         crate::presence::MoveRefusal::RoomUnknown,
                     ));
                 };
+                if target.private_to_captain {
+                    return Err(IntentRejection::Move(
+                        crate::presence::MoveRefusal::PrivateCabin,
+                    ));
+                }
                 if route(plan, &here, &target.piece, &[]).is_none() {
                     return Err(IntentRejection::Move(
                         crate::presence::MoveRefusal::RoomUnreachable,

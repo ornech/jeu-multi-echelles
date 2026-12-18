@@ -82,7 +82,7 @@ fn room_of_genre(plan: &DeckPlan, genre: &str, seat: usize) -> Option<String> {
     let mut rooms: Vec<&String> = plan
         .pieces
         .iter()
-        .filter(|p| p.kind == genre)
+        .filter(|p| p.kind == genre && !p.private_to_captain)
         .map(|p| &p.piece)
         .collect();
     rooms.sort();

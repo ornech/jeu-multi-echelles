@@ -35,17 +35,17 @@ use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::pilot::{
-    PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView, PropulsionEngineView,
-    PropulsionLevelView,
+    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotVessel, PilotView,
+    PropulsionEngineView, PropulsionLevelView,
 };
 use crate::population::{Population, PopulationError};
 use crate::presence::{Presence, RoomOf};
 use crate::propulsion::{Propulsion, SETPOINT_MAX};
 use crate::protocol::ParamSource;
+use crate::quest::{QuestDue, QuestRequest, QuestStage, Quests};
 use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
 };
-use crate::quest::{QuestDue, QuestRequest, QuestStage, Quests};
 use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
@@ -313,6 +313,19 @@ pub struct Kernel {
     reached: u64,
     /// Time scale of the last advance, used to turn real durations into ticks (not a fact).
     door_clock: (u64, u64),
+}
+
+/// Why a jump is refused, for the pilot (specs/noyau/saut-et-emergence.md, rule 1).
+fn jump_refusal(error: &FlightError) -> DepartureRefusal {
+    match error {
+        FlightError::TooClose => DepartureRefusal::TooClose,
+        FlightError::TooFast => DepartureRefusal::TooFast,
+        FlightError::ReserveTooLow => DepartureRefusal::ReserveTooLow,
+        FlightError::NotAdrift => DepartureRefusal::InFlight,
+        FlightError::NotMoored => DepartureRefusal::SamePlace,
+        FlightError::Space(SpaceError::DifferentCenter) => DepartureRefusal::OutOfReach,
+        _ => DepartureRefusal::Refused,
+    }
 }
 
 impl Kernel {
@@ -618,8 +631,10 @@ impl Kernel {
         .map_err(SubmitError::Log)?
         .clone();
         let fact_id = fact.id().to_string();
+        let consigned = fact.clone();
         self.apply_rules(&registry, position, fact)
             .map_err(SubmitError::Log)?;
+        self.consign(&consigned).map_err(SubmitError::Log)?;
         Ok(fact_id)
     }
 
@@ -1055,7 +1070,7 @@ impl Kernel {
         tick: u64,
     ) -> Vec<crate::query::TradeFactionView> {
         let state = self.log.state();
-        let mut by_issuer: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+        let mut contracts = Vec::new();
         for contract in state.delivery.contracts() {
             if contract.offer_station != station && contract.destination != station {
                 continue;
@@ -1071,19 +1086,37 @@ impl Kernel {
             if !active {
                 continue;
             }
-            if let Some(issuer) = state.delivery.issuer_of(contract.contract) {
-                by_issuer.entry(issuer).or_default().push(contract.contract);
-            }
+            contracts.push(contract.contract);
         }
-        by_issuer
+        let authority = state
+            .population
+            .authority(station)
+            .and_then(|name| state.population.organization_id(name));
+        let Some(authority) = authority else {
+            return Vec::new();
+        };
+        let mut candidates: Vec<(i64, EntityId)> = state
+            .population
+            .organization_ids()
+            .filter_map(|issuer| {
+                if issuer == authority {
+                    return Some((0, issuer));
+                }
+                let attitude = state.relations.attitude(authority, issuer)?;
+                (0..=2).contains(&attitude).then_some((attitude, issuer))
+            })
+            .collect();
+        candidates.sort_unstable();
+        candidates
             .into_iter()
-            .filter_map(|(issuer, contracts)| {
+            .take(8)
+            .filter_map(|(_, issuer)| {
                 let (name, kind) = state.population.organization_appearance(issuer)?;
                 Some(crate::query::TradeFactionView {
                     issuer,
                     name: name.into(),
                     kind: kind.into(),
-                    contracts,
+                    contracts: contracts.clone(),
                 })
             })
             .collect()
@@ -1319,6 +1352,10 @@ impl Kernel {
                     && (!*counter || (hit.fields.get("source_kind") == Some(&i64::from(*kind))
                         && hit.fields.get("source_target") == i64::try_from(*target).ok().as_ref()
                         && hit.fields.get("source_aux") == i64::try_from(*aux).ok().as_ref()))),
+            IntentBody::ContactRepair { target, .. } => matches!(fact.payload(),
+                FactPayload::Declared(changed) if changed.fact.name == "contact.repaired"
+                    && changed.fields.get("target") == i64::try_from(*target).ok().as_ref()
+                    && changed.fields.get("actor") == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::StationPoliceContact { officer } => matches!(fact.payload(),
                 FactPayload::Declared(contact) if contact.fact.name == "station.police.cuffed"
                     && contact.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()
@@ -1487,6 +1524,39 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::ClearanceOrder {
+                destination,
+                acceleration_mm_s2,
+                distance_m,
+            } => match fact.payload() {
+                FactPayload::Declared(declared) => {
+                    let field = |name: &str| declared.fields.get(name).copied();
+                    declared.fact.name == flight::CLEARANCE_PROGRAMMED
+                        && field("acceleration") == Some(*acceleration_mm_s2)
+                        && field("distance") == Some(*distance_m)
+                        && field("destination")
+                            .and_then(|id| u64::try_from(id).ok())
+                            .and_then(|id| self.entities().place_name(EntityId(id)))
+                            == Some(destination.as_str())
+                }
+                _ => false,
+            },
+            IntentBody::JumpOrder {
+                destination,
+                overdrive_pct,
+            } => match fact.payload() {
+                FactPayload::Declared(declared) => {
+                    declared.fact.name == flight::JUMP_STARTED
+                        && declared.fields.get("overdrive_pct").copied() == Some(*overdrive_pct)
+                        && declared
+                            .fields
+                            .get("destination")
+                            .and_then(|id| u64::try_from(*id).ok())
+                            .and_then(|id| self.entities().place_name(EntityId(id)))
+                            == Some(destination.as_str())
+                }
+                _ => false,
+            },
             IntentBody::CargoLoad {
                 container,
                 good,
@@ -1542,10 +1612,11 @@ impl Kernel {
                         }
                         && fact.executor() == Some(intent.character)
             ),
-            IntentBody::CounterEnter { counter } => matches!(
+            IntentBody::CounterEnter { counter, issuer } => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::commerce::COUNTER_ENTERED
+                        && declared.fields.get("issuer").copied() == issuer.map(|id| id.0 as i64)
                         && declared.fields.get("counter") == Some(&i64::try_from(counter.0).unwrap_or(i64::MAX))
                         && declared.fields.get("character") == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
             ),
@@ -1691,7 +1762,8 @@ impl Kernel {
         }) && !matches!(
             &intent.body,
             IntentBody::StationPresence { .. } | IntentBody::StationPoliceContact { .. }
-        ) {
+        )
+        {
             return Err(IntentRejection::Projectile("character.knocked_out"));
         }
         if self.character_cuffed(intent.character)
@@ -1735,6 +1807,13 @@ impl Kernel {
                 return self.report_contact(
                     tick, intent, *kind, *target, *aux, *station, room, *shot, *counter,
                 );
+            }
+            IntentBody::ContactRepair {
+                target,
+                station,
+                room,
+            } => {
+                return self.report_contact_repair(tick, intent, *target, *station, room);
             }
             IntentBody::StationPoliceContact { officer } => {
                 return self.report_police_contact(tick, intent, *officer);
@@ -1816,6 +1895,25 @@ impl Kernel {
                 destination,
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
+            IntentBody::JumpOrder {
+                destination,
+                overdrive_pct,
+            } => {
+                return self.order_jump(tick, intent, destination, *overdrive_pct);
+            }
+            IntentBody::ClearanceOrder {
+                destination,
+                acceleration_mm_s2,
+                distance_m,
+            } => {
+                return self.order_clearance(
+                    tick,
+                    intent,
+                    destination,
+                    *acceleration_mm_s2,
+                    *distance_m,
+                );
+            }
             IntentBody::CargoLoad {
                 container,
                 good,
@@ -1837,8 +1935,8 @@ impl Kernel {
                     tick, intent, *contract, *vessel, *container, *quantity,
                 );
             }
-            IntentBody::CounterEnter { counter } => {
-                return self.counter_enter(tick, intent, *counter);
+            IntentBody::CounterEnter { counter, issuer } => {
+                return self.counter_enter(tick, intent, *counter, *issuer);
             }
             IntentBody::CounterLeave => return self.counter_leave(tick, intent),
             IntentBody::TerminalOpen => return self.terminal_open(tick, intent),
@@ -2261,10 +2359,10 @@ impl Kernel {
     fn in_public_hall(&self, character: EntityId, station: EntityId) -> bool {
         self.docked_station_of(character) == Some(station)
             && self.port_presence(character).is_some_and(|presence| {
-                presence.present
-                    && presence.station == station
-                    && presence.module == self.port_public_hall(station)
-            })
+            presence.present
+                && presence.station == station
+                && presence.module == self.port_public_hall(station)
+        })
     }
 
     /// Accepts an open request of a quest (`specs/noyau/quete-du-colis-personnel.md`,
@@ -2309,12 +2407,7 @@ impl Kernel {
         ));
         debug_assert!(payload.is_emitted_by_intent_validator());
         self.log
-            .append_produced_by(
-                tick,
-                Some(intent.character),
-                intent.intent_id.clone(),
-                payload,
-            )
+            .append_produced_by(tick, Some(intent.character), intent.intent_id.clone(), payload)
             .map_err(IntentRejection::Log)
     }
 
@@ -2382,12 +2475,7 @@ impl Kernel {
         ));
         debug_assert!(payload.is_emitted_by_intent_validator());
         self.log
-            .append_produced_by(
-                tick,
-                Some(intent.character),
-                intent.intent_id.clone(),
-                payload,
-            )
+            .append_produced_by(tick, Some(intent.character), intent.intent_id.clone(), payload)
             .map_err(IntentRejection::Log)
     }
 
@@ -2623,8 +2711,17 @@ impl Kernel {
                     )?;
                     break;
                 }
-                // The known shooter remains the target after holstering: agents approach to cuff.
-                if current.cuffed || !presence.is_some_and(|p| p.armed) {
+                // Officers can master the shooter regardless of weapon state.
+                if current.cuffed
+                    || self.contact_active(
+                        incident.station,
+                        crate::contact::PLAYER,
+                        character.0,
+                        0,
+                        tick,
+                    )
+                    || !presence.is_some_and(|p| p.armed)
+                {
                     break;
                 }
                 let Some(officer) = self
@@ -2808,6 +2905,7 @@ impl Kernel {
         let public = self.port_public_hall(station);
         let mut pending = alloc::collections::VecDeque::from([from]);
         let mut seen = Vec::new();
+        let mut reception_post = None;
         while let Some(current) = pending.pop_front() {
             if seen.contains(&current) {
                 continue;
@@ -2819,16 +2917,19 @@ impl Kernel {
                 .find(|m| m["id"].as_u64() == Some(u64::from(current)))?;
             if module["function"] == "commissariat"
                 || module["function"] == "poste de police"
-                || (current == public
-                    && layout["hall_services"]
-                        .as_array()
-                        .is_some_and(|s| s.iter().any(|v| v == "police")))
             {
                 return Some(current);
             }
+            if current == public
+                && layout["hall_services"]
+                    .as_array()
+                    .is_some_and(|s| s.iter().any(|v| v == "police"))
+            {
+                reception_post = Some(current);
+            }
             pending.extend(Self::physical_port_neighbors(&layout, current));
         }
-        None
+        reception_post
     }
 
     /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
@@ -3001,13 +3102,19 @@ impl Kernel {
             .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
         let presence = self
             .port_presence(intent.character)
-            .filter(|p| p.station == station && p.present && !p.armed)
-            .ok_or(IntentRejection::Projectile("police.target_armed"))?;
+            .filter(|p| p.station == station && p.present)
+            .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
         let agent = self
             .station_character_target(station, officer)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
         if self.crew_hp(agent) == Some(0) {
             return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        if self.contact_active(station, crate::contact::STATION_STAFF, officer, 0, tick) {
+            return Err(IntentRejection::Projectile("contact.knocked_out"));
+        }
+        if !self.contact_active(station, crate::contact::PLAYER, intent.character.0, 0, tick) {
+            return Err(IntentRejection::Projectile("police.target_not_mastered"));
         }
         if self.port_module_size(station, presence.module).is_none() || incident.closed {
             return Err(IntentRejection::Projectile("projectile.unknown_room"));
@@ -3038,7 +3145,6 @@ impl Kernel {
             .map_err(IntentRejection::Log)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn report_station_presence(
         &mut self,
         tick: u64,
@@ -3547,13 +3653,14 @@ impl Kernel {
         if self.station_counter(station) != Some(counter) {
             return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
-        if let Some(issuer) = issuer
-            && !self
+        if let Some(issuer) = issuer {
+            if !self
                 .trade_factions_at(station, tick)
                 .iter()
                 .any(|faction| faction.issuer == issuer)
-        {
-            return Err(IntentRejection::Projectile("projectile.unknown_target"));
+            {
+                return Err(IntentRejection::Projectile("projectile.unknown_target"));
+            }
         }
         let hp = issuer
             .and_then(|issuer| self.faction_clerk(counter, issuer).map(|state| state.0))
@@ -3603,11 +3710,12 @@ impl Kernel {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
         }
-        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character)
-            && let Some(target) = self.projectile_target(vessel, member)
-            && self.crew_hp(target) == Some(0)
-        {
-            return Err(IntentRejection::Projectile("crew.target_dead"));
+        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) {
+            if let Some(target) = self.projectile_target(vessel, member) {
+                if self.crew_hp(target) == Some(0) {
+                    return Err(IntentRejection::Projectile("crew.target_dead"));
+                }
+            }
         }
         let state = self.log.state();
         let facts = state.presence.order(
@@ -3684,7 +3792,7 @@ impl Kernel {
         }
         let allowed = state
             .flight
-            .allowed_acceleration()
+            .acceleration_cap(vessel, &state.cargo)
             .map_err(|_| refused(DepartureRefusal::Refused))?;
         if !(1..=allowed).contains(&acceleration) {
             return Err(refused(DepartureRefusal::BadAcceleration));
@@ -3746,6 +3854,152 @@ impl Kernel {
             .map_err(IntentRejection::Log)?;
         self.store_departed_containers(tick, vessel)
             .map_err(IntentRejection::Log)?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(refused(DepartureRefusal::Refused))?;
+        Ok(self.log.indexed(key))
+    }
+
+    /// A clearance order (specs/noyau/saut-et-emergence.md, rule 1 bis): the vessel leaves its
+    /// station towards the jump destination and stops at the clearance distance.
+    fn order_clearance(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        destination: &str,
+        acceleration: i64,
+        distance: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        let refused = |refusal| IntentRejection::Departure(refusal);
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        let mut named = self
+            .docks()
+            .into_iter()
+            .filter(|(_, name, _)| name == destination);
+        let station = match (named.next(), named.next()) {
+            (Some((station, _, _)), None) => station,
+            _ => return Err(refused(DepartureRefusal::UnknownDestination)),
+        };
+        let state = self.log.state();
+        let around = state.around_flight();
+        match state.flight.state(vessel, &around) {
+            Ok(VesselState::Moored { station: here } | VesselState::Holding { station: here })
+                if here == station =>
+            {
+                return Err(refused(DepartureRefusal::SamePlace));
+            }
+            Ok(VesselState::Moored { .. } | VesselState::Holding { .. }) => {}
+            Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
+            Err(_) => return Err(refused(DepartureRefusal::Refused)),
+        }
+        let allowed = state
+            .flight
+            .acceleration_cap(vessel, &state.cargo)
+            .map_err(|_| refused(DepartureRefusal::Refused))?;
+        if !(1..=allowed).contains(&acceleration) {
+            return Err(refused(DepartureRefusal::BadAcceleration));
+        }
+        if distance < flight::CLEARANCE_M {
+            return Err(refused(DepartureRefusal::TooClose));
+        }
+        if state.cargo.ramp_state(vessel) != crate::cargo::RAMP_CLOSED {
+            return Err(refused(DepartureRefusal::Refused));
+        }
+        let entity =
+            |id: EntityId| i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused));
+        let clearance = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: String::from(flight::CLEARANCE_PROGRAMMED),
+                version: 1,
+            },
+            fields: [
+                (String::from("acceleration"), acceleration),
+                (String::from("destination"), entity(station)?),
+                (String::from("distance"), distance),
+                (String::from("vessel_id"), entity(vessel)?),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        let by = (intent.character, intent.intent_id.clone());
+        self.record_source_by(tick, Emitter::IntentValidator, clearance, Some(by))
+            .map_err(|error| match error {
+                SubmitError::Log(error) => IntentRejection::Log(error),
+                SubmitError::Flight(FlightError::Space(SpaceError::DifferentCenter)) => {
+                    refused(DepartureRefusal::OutOfReach)
+                }
+                _ => refused(DepartureRefusal::Refused),
+            })?;
+        self.damage_unsecured(tick, vessel)
+            .map_err(IntentRejection::Log)?;
+        self.store_departed_containers(tick, vessel)
+            .map_err(IntentRejection::Log)?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(refused(DepartureRefusal::Refused))?;
+        Ok(self.log.indexed(key))
+    }
+
+    /// A jump order (specs/noyau/saut-et-emergence.md): the vessel the character is at the
+    /// console of leaves for the destination and emerges near it.
+    fn order_jump(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        destination: &str,
+        overdrive_pct: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        let refused = |refusal| IntentRejection::Departure(refusal);
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        let mut named = self
+            .docks()
+            .into_iter()
+            .filter(|(_, name, _)| name == destination);
+        let station = match (named.next(), named.next()) {
+            (Some((station, _, _)), None) => station,
+            _ => return Err(refused(DepartureRefusal::UnknownDestination)),
+        };
+        let state = self.log.state();
+        let around = state.around_flight();
+        let (emerges_at, _) = state
+            .flight
+            .plan_jump(vessel, station, overdrive_pct, &around, tick)
+            .map_err(|error| refused(jump_refusal(&error)))?;
+        let entity = |id: u64| i64::try_from(id).map_err(|_| refused(DepartureRefusal::Refused));
+        let jump = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: String::from(flight::JUMP_STARTED),
+                version: 1,
+            },
+            fields: [
+                (String::from("destination"), entity(station.0)?),
+                (String::from("emerges_at"), entity(emerges_at)?),
+                (String::from("overdrive_pct"), overdrive_pct),
+                (String::from("vessel_id"), entity(vessel.0)?),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        let by = (intent.character, intent.intent_id.clone());
+        self.record_source_by(tick, Emitter::IntentValidator, jump, Some(by))
+            .map_err(|error| match error {
+                SubmitError::Log(error) => IntentRejection::Log(error),
+                _ => refused(DepartureRefusal::Refused),
+            })?;
         let key = self
             .log
             .state()
@@ -3882,6 +4136,7 @@ impl Kernel {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
         })?;
+        self.assign_counter_commission(tick, intent, station, &source)?;
         if container.is_none() {
             self.pack_part(tick, contract, &source)?;
         }
@@ -4249,22 +4504,44 @@ impl Kernel {
         tick: u64,
         intent: &Intent,
         counter: EntityId,
+        issuer: Option<EntityId>,
     ) -> Result<&Fact, IntentRejection> {
         let station = self.counter_session(intent)?;
+        if issuer.is_some_and(|issuer| {
+            !self
+                .trade_factions_at(station, tick)
+                .iter()
+                .any(|f| f.issuer == issuer)
+        }) {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
         let commerce = self.log.state().delivery.commerce();
         if commerce.station_of(counter) != Some(station) {
             return Err(IntentRejection::Delivery(DeliveryError::NotAtOfferStation));
         }
         let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
-        self.record_commerce(
-            tick,
-            intent,
-            crate::commerce::COUNTER_ENTERED,
-            &[
-                ("character", id(intent.character)),
-                ("counter", id(counter)),
-            ],
-        )?;
+        if let Some(issuer) =
+            issuer.filter(|issuer| self.log.state().credit.balance(*issuer).is_none())
+        {
+            let FactPayload::Declared(opening) =
+                crate::credit::Credit::owner_opening(id(issuer), 0)
+            else {
+                unreachable!()
+            };
+            self.record_source_by(tick, Emitter::WorldEngine, opening, None)
+                .map_err(|error| match error {
+                    SubmitError::Log(error) => IntentRejection::Log(error),
+                    _ => IntentRejection::Delivery(DeliveryError::AccountMissing),
+                })?;
+        }
+        let mut fields = alloc::vec![
+            ("character", id(intent.character)),
+            ("counter", id(counter))
+        ];
+        if let Some(issuer) = issuer {
+            fields.push(("issuer", id(issuer)));
+        }
+        self.record_commerce(tick, intent, crate::commerce::COUNTER_ENTERED, &fields)?;
         self.intent_fact(intent)
     }
 
@@ -4703,6 +4980,49 @@ impl Kernel {
     }
 
     /// A basket is validated as one batch: one refused line refuses all and records nothing.
+    fn assign_counter_commission(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        station: EntityId,
+        source: &DeclaredFact,
+    ) -> Result<(), IntentRejection> {
+        if let Some(issuer) = self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .seller_for(intent.character)
+        {
+            let contract = source
+                .fields
+                .get("part")
+                .or_else(|| source.fields.get("contract"))
+                .copied()
+                .unwrap();
+            let rate = 11 - self.trade_factions_at(station, tick).len().clamp(1, 8) as i64;
+            let assignment = DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::commerce::COMMISSION_ASSIGNED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("contract".into(), contract),
+                    ("issuer".into(), issuer.0 as i64),
+                    ("rate".into(), rate),
+                ]
+                .into_iter()
+                .collect(),
+            };
+            self.record_source_by(tick, Emitter::IntentValidator, assignment, None)
+                .map_err(|error| match error {
+                    SubmitError::Log(error) => IntentRejection::Log(error),
+                    _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
+                })?;
+        }
+        Ok(())
+    }
+
     fn basket_submit(
         &mut self,
         tick: u64,
@@ -4779,6 +5099,7 @@ impl Kernel {
                 SubmitError::Log(error) => IntentRejection::Log(error),
                 _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
             })?;
+            self.assign_counter_commission(tick, intent, station, &source)?;
             if line.container.is_none() {
                 self.pack_part(tick, line.contract, &source)?;
             }
@@ -5235,6 +5556,33 @@ impl Kernel {
                 .check_bill(bill)
                 .map_err(|_| IntentRejection::Delivery(DeliveryError::AccountMissing))?;
         }
+        let commission = self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .commission(contract, due)
+            .filter(|(issuer, amount)| *issuer != character && *amount > 0)
+            .map(|(issuer, amount)| DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::credit::BILL_ISSUED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("debtor".into(), id(character)),
+                    ("creditor".into(), id(issuer)),
+                    ("amount".into(), amount),
+                ]
+                .into_iter()
+                .collect(),
+            });
+        if let Some(commission) = &commission {
+            self.log
+                .state()
+                .credit
+                .check_bill(commission)
+                .map_err(|_| IntentRejection::Delivery(DeliveryError::AccountMissing))?;
+        }
         let refusal = |error: SubmitError| match error {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
@@ -5248,6 +5596,10 @@ impl Kernel {
         }
         if let Some(bill) = bill {
             self.record_source_by(tick, Emitter::IntentValidator, bill, None)
+                .map_err(refusal)?;
+        }
+        if let Some(commission) = commission {
+            self.record_source_by(tick, Emitter::IntentValidator, commission, None)
                 .map_err(refusal)?;
         }
         Ok(())
@@ -5947,6 +6299,7 @@ impl Kernel {
                 thrust_nm_s2: p.thrust_nm_s2,
                 departure_fuel: p.departure_fuel,
                 end_fuel: p.end_fuel,
+                clearance: p.clearance,
             }),
             vessel: self.pilot_vessel(vessel, time_ms),
         }))
@@ -6021,7 +6374,21 @@ impl Kernel {
             containers,
             modules,
             berth,
-            max_acceleration: state.flight.allowed_acceleration().ok(),
+            max_acceleration: state.flight.acceleration_cap(vessel, cargo).ok(),
+            jump_reserve: state.flight.jump_reserve(vessel, time_ms),
+            jump_reserve_capacity: Flight::jump_reserve_capacity(),
+            jump: state
+                .flight
+                .jump_window(vessel)
+                .map(|(started_ms, emerges_ms, to)| PilotJump {
+                    started_ms,
+                    emerges_ms,
+                    to: self
+                        .entities()
+                        .place_name(to)
+                        .map(String::from)
+                        .unwrap_or_default(),
+                }),
             propulsion,
         })
     }
@@ -6940,7 +7307,7 @@ impl Kernel {
         let state = self.log.state();
         let acceleration = state
             .flight
-            .allowed_acceleration()
+            .acceleration_cap(vessel, &state.cargo)
             .ok()
             .filter(|value| *value > 0);
         let Some(acceleration) = acceleration else {
@@ -7429,10 +7796,10 @@ impl Kernel {
             ] {
                 let mut fact = fields(pairs);
                 fact.fact.name = name.into();
-                if name == crate::delivery::CONTRACT_DECLARED
-                    && let Some(issuer) = issuer
-                {
-                    fact.fields.insert("issuer".into(), id(issuer));
+                if name == crate::delivery::CONTRACT_DECLARED {
+                    if let Some(issuer) = issuer {
+                        fact.fields.insert("issuer".into(), id(issuer));
+                    }
                 }
                 self.record_component_and_apply(
                     registry,
@@ -7500,7 +7867,9 @@ impl Kernel {
     ) -> Result<(), FactLogError> {
         let position = self.log.len();
         let fact = self.record_component(component)?;
-        self.apply_rules(registry, position, fact)
+        let consigned = fact.clone();
+        self.apply_rules(registry, position, fact)?;
+        self.consign(&consigned)
     }
 
     fn record_component(&mut self, component: ComponentFact) -> Result<Fact, FactLogError> {
@@ -7731,50 +8100,88 @@ impl Kernel {
             | FactPayload::PersonalItemEquipmentChanged { .. }
             | FactPayload::Declared(_) => return Ok(()),
         };
-        let fact_type = fact.fact_type();
         let fact_id = String::from(fact.id());
-        // The protocol is the one of the version installed on the robot,
-        // as the catalogue defines it.
-        let (Some(robot), Some(logbook)) = (
-            self.entities().serving_robot(vessel),
-            self.entities().logbook_of_vessel(vessel),
-        ) else {
+        let Some((robot, payload)) = self.robot_entry(fact, vessel, Some(&base)) else {
             return Ok(());
-        };
-        let rule = self
-            .entities()
-            .installed_version_of(robot)
-            .and_then(|v| self.catalog().version(v))
-            .and_then(|v| v.protocol.iter().find(|l| l.fact_type == fact_type))
-            .cloned();
-        let Some(rule) = rule else {
-            return Ok(());
-        };
-        let params: MessageParams = rule
-            .params
-            .iter()
-            .map(|p| {
-                let value = match p.source {
-                    ParamSource::Base => base.clone(),
-                    ParamSource::Tick => tick.to_string(),
-                };
-                (p.name.clone(), value)
-            })
-            .collect();
-        let payload = FactPayload::LogbookEntryRecorded {
-            logbook,
-            category: rule.category,
-            author: robot,
-            content: EntryContent::Robot {
-                message_id: rule.message_id,
-                params,
-            },
         };
         entry::validate(self.entities(), self.catalog(), &payload).map_err(SubmitError::Entry)?;
         self.log
             .append_caused_by(tick, Some(robot), Some(fact_id), payload)
             .map_err(SubmitError::Log)?;
         Ok(())
+    }
+
+    /// The robot of the vessel a declared fact names consigns it, by its protocol
+    /// (specs/noyau/logbook-du-trajet.md, LT-1 to LT-5). Called once the rules are applied
+    /// to the fact; an entry the validator refuses is not written (LT-4).
+    fn consign(&mut self, fact: &Fact) -> Result<(), FactLogError> {
+        let FactPayload::Declared(declared) = fact.payload() else {
+            return Ok(());
+        };
+        let Some(vessel) = declared
+            .fields
+            .get("vessel_id")
+            .and_then(|id| u64::try_from(*id).ok())
+        else {
+            return Ok(());
+        };
+        let Some((robot, payload)) = self.robot_entry(fact, EntityId(vessel), None) else {
+            return Ok(());
+        };
+        if entry::validate(self.entities(), self.catalog(), &payload).is_err() {
+            return Ok(());
+        }
+        // The rules applied to the fact may have recorded later facts.
+        let tick = fact.tick().max(self.log.last().tick());
+        self.log
+            .append_caused_by(tick, Some(robot), Some(String::from(fact.id())), payload)?;
+        Ok(())
+    }
+
+    /// The entry the robot serving `vessel` writes for `fact`, by the protocol of the version
+    /// installed on it, as the catalogue defines it; `None` without robot, logbook, protocol
+    /// line or parameter value (LT-2, LT-3).
+    fn robot_entry(
+        &self,
+        fact: &Fact,
+        vessel: EntityId,
+        base: Option<&str>,
+    ) -> Option<(EntityId, FactPayload)> {
+        let robot = self.entities().serving_robot(vessel)?;
+        let logbook = self.entities().logbook_of_vessel(vessel)?;
+        let fact_type = fact.fact_type();
+        let rule = self
+            .entities()
+            .installed_version_of(robot)
+            .and_then(|v| self.catalog().version(v))
+            .and_then(|v| v.protocol.iter().find(|l| l.fact_type == fact_type))?;
+        let params = rule
+            .params
+            .iter()
+            .map(|p| {
+                let value = match p.source {
+                    ParamSource::Base => base.map(String::from),
+                    ParamSource::Tick => Some(fact.tick().to_string()),
+                    ParamSource::Payload => match fact.payload() {
+                        FactPayload::Declared(declared) => {
+                            declared.fields.get(&p.name).map(i64::to_string)
+                        }
+                        _ => None,
+                    },
+                }?;
+                Some((p.name.clone(), value))
+            })
+            .collect::<Option<MessageParams>>()?;
+        let payload = FactPayload::LogbookEntryRecorded {
+            logbook,
+            category: rule.category.clone(),
+            author: robot,
+            content: EntryContent::Robot {
+                message_id: rule.message_id.clone(),
+                params,
+            },
+        };
+        Some((robot, payload))
     }
 
     /// Test support: the number of recorded facts the kernel has read back (EM-I5).

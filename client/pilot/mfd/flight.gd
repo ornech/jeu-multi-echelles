@@ -7,6 +7,8 @@ extends RefCounted
 const SkyState := preload("res://pilot/sky_state.gd")
 const DAY_S := 86400.0
 const LIGHT_M_S := 299792458.0
+## The astronomical unit, m (exact by definition, IAU 2012).
+const AU_M := 149597870700.0
 ## Standard gravity, m/s² (exact by definition).
 const STANDARD_G := 9.80665
 
@@ -86,11 +88,12 @@ static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 			"velocity": Vector2.ZERO, "thrust": Vector2.ZERO}
 
 
-## The destination of the flight at `time_ms`: its body when placed in the frame, the arrival
-## point otherwise.
+## The destination of the flight at `time_ms`: the arrival point for a clearance, whose named
+## destination is the station of the jump (specs/noyau/mfd-nav.md, 3.1); otherwise its body when
+## placed in the frame, the arrival point when not.
 static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
 	var key := str(flight.get("to_body", ""))
-	if in_frame(sky, key):
+	if not bool(flight.get("clearance", false)) and in_frame(sky, key):
 		return body_state(sky, key, time_ms)
 	return {"position": Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m)),
 			"velocity": Vector2.ZERO}
@@ -109,9 +112,40 @@ static func approach(sky: SkyState, flight: Dictionary, time_ms: float) -> Dicti
 	if distance > 100.0:
 		var towards := sight / distance
 		found.closing = velocity.dot(towards)
-		found.lateral = absf(velocity.cross(towards))
-		found.sight_rate = found.lateral / distance
 	return found
+
+
+## The route error (specs/noyau/mfd-nav.md, 3.1): the signed angle, in radians, from the line of
+## sight to the relative velocity, positive to the left (counter-clockwise, north up); NAN closer
+## than 100 m or at rest relative to the destination.
+static func route_error(near: Dictionary) -> float:
+	if not near.has("closing") or near.velocity.is_zero_approx():
+		return NAN
+	return (near.sight as Vector2).angle_to(near.velocity)
+
+
+## The next point of the flight at `time_ms` (specs/noyau/mfd-nav.md, 3.2): {"point", "time_ms",
+## "distance", "speed"}, the point being clearance_end, switch, arrival or drift; distance and
+## speed are relative to the destination.
+static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var end := float(flight.get("end_ms", flight.arrival_ms))
+	if time_ms >= end:
+		return {"point": "drift" if bool(flight.get("runs_dry", false)) else "arrival",
+				"time_ms": end, "distance": 0.0, "speed": 0.0}
+	var at := float(flight.arrival_ms)
+	var point := "arrival"
+	if bool(flight.get("clearance", false)):
+		point = "clearance_end"
+	elif time_ms < float(flight.switch_at_ms):
+		point = "switch"
+		at = float(flight.switch_at_ms)
+	var there := state(flight, at)
+	var speed: Vector2 = there.velocity
+	if point != "switch":
+		speed -= target(sky, flight, at).velocity
+	return {"point": point, "time_ms": at,
+			"distance": state(flight, time_ms).position.distance_to(there.position),
+			"speed": speed.length()}
 
 
 ## Seconds light takes from the vessel to a body of the frame; -1 for a body out of it.

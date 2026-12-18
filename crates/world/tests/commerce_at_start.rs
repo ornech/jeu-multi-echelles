@@ -41,7 +41,10 @@ fn base() -> &'static Base {
         submit(
             &mut base.kernel,
             "enter",
-            IntentBody::CounterEnter { counter },
+            IntentBody::CounterEnter {
+                counter,
+                issuer: None,
+            },
         )
         .expect("entered the counter");
         base
@@ -165,4 +168,205 @@ fn ct_t04_the_reading_schema_declares_emitters_and_kinds() {
         serde_json::json!(["intent-validator"])
     );
     assert_eq!(schema["x-kinds"], serde_json::json!(["world"]));
+}
+
+#[test]
+fn seller_commission_is_fixed_separately_from_the_contract() {
+    let mut kernel = base().kernel.clone();
+    let counter = kernel.station_counter(ORIGIN).unwrap();
+    let faction = kernel.trade_factions_at(ORIGIN, START)[0].issuer;
+
+    submit(
+        &mut kernel,
+        "seller-counter",
+        IntentBody::CounterEnter {
+            counter,
+            issuer: Some(faction),
+        },
+    )
+    .unwrap();
+    assert_eq!(kernel.credit_balance(faction), Some(0));
+    let snapshot = kernel.snapshot(START).unwrap();
+    kernel
+        .submit_intent(
+            START + 1,
+            &Intent {
+                intent_id: "seller-basket".into(),
+                character: base_character(),
+                session_character: base_character(),
+                body: basket(1_000),
+            },
+        )
+        .unwrap();
+    let assignments: Vec<_> = kernel
+        .fact_log()
+        .iter()
+        .filter_map(|fact| match fact.payload() {
+            kernel::FactPayload::Declared(fact)
+                if fact.fact.name == "commerce.commission.assigned" =>
+            {
+                Some(fact)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(assignments.len(), 1);
+    assert_eq!(assignments[0].fields["issuer"], faction.0 as i64);
+    assert_eq!(
+        assignments[0].fields["rate"],
+        11 - kernel.trade_factions_at(ORIGIN, START).len() as i64
+    );
+    let accepted_contract = EntityId(assignments[0].fields["contract"] as u64);
+    let rate = assignments[0].fields["rate"];
+    let log = kernel.fact_log().clone();
+    let head = log.head();
+    let mut restored = Kernel::restore(&snapshot, log, head).unwrap();
+    assert_eq!(restored.check_live_state(), kernel.check_live_state());
+    assert_eq!(
+        restored.credit_balance(faction),
+        kernel.credit_balance(faction)
+    );
+    let retry = Intent {
+        intent_id: "seller-basket".into(),
+        character: base_character(),
+        session_character: base_character(),
+        body: basket(1_000),
+    };
+    assert!(
+        matches!(kernel.intent_status(&retry), kernel::IntentStatus::Same(_)),
+        "server must recognise a retry"
+    );
+    let other = restored.trade_factions_at(ORIGIN, START)[1].issuer;
+    let character = base_character();
+    let mut now = START + 2;
+    let send = |kernel: &mut Kernel, tick, name: &str, body| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: name.into(),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .map(|_| ())
+    };
+    send(
+        &mut restored,
+        now,
+        "switch",
+        IntentBody::CounterEnter {
+            counter,
+            issuer: Some(other),
+        },
+    )
+    .unwrap();
+    let contract = restored.delivery_contract(accepted_contract).unwrap();
+    send(
+        &mut restored,
+        now,
+        "load",
+        IntentBody::CargoLoad {
+            container: base().container,
+            good: contract.good,
+            quantity: contract.quantity,
+            executor: None,
+        },
+    )
+    .unwrap();
+    let acceleration = match restored.pilot_view(character, 0) {
+        kernel::PilotView::On(image) => image.vessel.unwrap().max_acceleration.unwrap(),
+        _ => panic!("pilot view"),
+    };
+    let destination = restored
+        .place_name(contract.destination)
+        .unwrap()
+        .to_string();
+    send(
+        &mut restored,
+        now,
+        "depart",
+        IntentBody::DepartureOrder {
+            destination,
+            acceleration_mm_s2: acceleration,
+        },
+    )
+    .unwrap();
+    loop {
+        now += 50;
+        assert!(now < 1_000_000);
+        restored.advance_to(now).unwrap();
+        if matches!(restored.vessel_state(base().vessel), Ok(kernel::VesselState::Moored { station }) if station == contract.destination)
+        {
+            break;
+        }
+    }
+    let seller_before = restored.credit_balance(faction).unwrap();
+    let other_before = restored.credit_balance(other).unwrap();
+    send(
+        &mut restored,
+        now + 1,
+        "unload",
+        IntentBody::CargoUnload {
+            container: base().container,
+            quantity: contract.quantity,
+            executor: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        restored.credit_balance(faction),
+        Some(seller_before + contract.payment * rate / 100)
+    );
+    assert_eq!(restored.credit_balance(other), Some(other_before));
+    assert_eq!(
+        restored
+            .delivery_contract(accepted_contract)
+            .unwrap()
+            .payment,
+        contract.payment
+    );
+}
+
+#[test]
+fn a_split_basket_assigns_each_contract_and_a_refusal_assigns_nothing() {
+    let mut kernel = base().kernel.clone();
+    let counter = kernel.station_counter(ORIGIN).unwrap();
+    let sellers = kernel.trade_factions_at(ORIGIN, START);
+    submit(
+        &mut kernel,
+        "seller",
+        IntentBody::CounterEnter {
+            counter,
+            issuer: Some(sellers[0].issuer),
+        },
+    )
+    .unwrap();
+    let mut lines = match basket(1_000) {
+        IntentBody::BasketSubmit { lines, .. } => lines,
+        _ => unreachable!(),
+    };
+    lines.push(lines[0]);
+    submit(
+        &mut kernel,
+        "two-parts",
+        IntentBody::BasketSubmit {
+            vessel: base().vessel,
+            lines,
+        },
+    )
+    .unwrap();
+    let assigned = |kernel: &Kernel| {
+        kernel
+            .fact_log()
+            .iter()
+            .filter(|fact| fact.fact_type() == "commerce.commission.assigned")
+            .count()
+    };
+    assert_eq!(assigned(&kernel), 2);
+    let remainder = kernel.delivery_remainder(OFFER);
+    assert!(submit(&mut kernel, "too-much", basket(i64::MAX)).is_err());
+    assert_eq!(kernel.delivery_remainder(OFFER), remainder);
+    assert_eq!(assigned(&kernel), 2);
 }

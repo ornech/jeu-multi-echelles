@@ -93,9 +93,16 @@
               "type": "integer",
               "minimum": 0
             },
-            "view": {
-              "const": "delivery_contracts"
-            }
+            "view": {"const": "delivery_contracts"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request", "view"],
+          "properties": {
+            "request": {"type": "integer", "minimum": 0},
+            "view": {"const": "personal_items"}
           }
         }
       ]

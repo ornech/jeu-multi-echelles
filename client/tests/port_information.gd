@@ -4,6 +4,7 @@ const Scene := preload("res://scripts/port_information.tscn")
 const Texts := preload("res://scripts/texts.gd")
 const Signs := preload("res://deck/port_signs.tscn")
 const PortPlan := preload("res://deck/port_plan.gd")
+const DeckPlan := preload("res://deck/deck_plan.gd")
 const Aboard := preload("res://deck/aboard_view.gd")
 
 var failures := 0
@@ -40,16 +41,29 @@ func _run() -> void:
 		{"id": 0, "function": "hall", "dock_number": null,
 			"rect": [0, 0, 32000, 28000], "joints": []},
 		{"id": 1, "function": "galerie", "dock_number": null,
-			"rect": [32000, 12000, 12000, 4000], "joints": [{"peer": 2}]},
-		{"id": 2, "function": "sas", "dock_number": 4,
+			"rect": [32000, 12000, 12000, 4000], "joints": [{"peer": 0}, {"peer": 2}]},
+		{"id": 2, "function": "sas", "dock_number": 4, "terminal": true,
 			"rect": [44000, 12000, 12000, 4000], "joints": []},
 	], "hall_services": ["police", "capitainerie"]},
 		[{"dock": 4, "name": "Transit", "registration": "PI-42"}], "port_0_room", 4, Vector2(9, 7))
 	root.add_child(kiosk)
+	var signage_plan := DeckPlan.new({"pieces": [
+		{"piece": "port_0_room", "kind": "station_room", "rect": [0, 0, 10, 6],
+			"furnished": true, "props": [{"kind": "service_counter", "centre": [2, 2],
+				"size": [1, 0.5], "service_id": "police", "service_label": "POLICE"}]},
+		{"piece": "port_1_room", "kind": "station_corridor", "rect": [10, 0, 5, 6],
+			"furnished": true},
+		{"piece": "port_2_room", "kind": "station_room", "rect": [15, 0, 6, 6],
+			"furnished": true}], "doors": [
+		{"between": ["port_0_room", "port_1_room"], "rect": [9.5, 2.5, 1, 1]},
+		{"between": ["port_1_room", "port_2_room"], "rect": [14.5, 2.5, 1, 1]}]},
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json")))
 	var signs := Signs.instantiate()
-	signs.configure(kiosk.layout, kiosk.texts)
+	signs.configure(kiosk.layout, kiosk.texts, signage_plan)
 	root.add_child(signs)
 	await _frames()
+	check(signs._dock_number(signs._module_for_piece("port_2_room")) == 1,
+		"dock floor marking follows the berth number assigned by the plan")
 	var map: Control = kiosk._map
 	check(map.layout.modules.size() == 3, "complete map")
 	check(map.current_room == "port_0_room", "current room injected")

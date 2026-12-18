@@ -151,6 +151,7 @@ offset_right = 480.0
 offset_bottom = 672.0
 script = ExtResource("2")
 genre = "quarters"
+private_to_captain = true
 furnished = true
 
 [node name="berth" type="Node2D" parent="cabin_2"]
@@ -191,6 +192,15 @@ quarter_turns = 1
 solid = false
 interaction_id = "intercom"
 action = "intercom"
+
+[node name="personal_locker" type="Node2D" parent="cabin_2"]
+position = Vector2(158, 100)
+script = ExtResource("3")
+kind = "lockers"
+size = Vector2(0.7, 0.35)
+solid = false
+interaction_id = "personal_locker"
+action = "personal_storage"
 
 [node name="corridor" type="Control" parent="."]
 offset_left = 288.0

@@ -29,11 +29,15 @@ const PilotView := preload("res://pilot/pilot_view.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const WorldStore := preload("res://scripts/world_store.gd")
 const Windshield := preload("res://pilot/windshield.gd")
+const Hyperspace := preload("res://pilot/hyperspace.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
+const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
+const ProgPage := preload("res://pilot/mfd/prog_page.gd")
+const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
@@ -51,10 +55,10 @@ const TESTS := [
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
-		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
-	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo",
+		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside",
+	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
-	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
+	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
 	"test_pilot_surfaces",
 	"test_systems_are_frames", "test_flight_room_sync",
 ]
@@ -2683,6 +2687,9 @@ func test_polo_cockpit() -> bool:
 	return true
 
 
+## Berthed, the plan also holds the station. A station spreading on the nose side of the vessel must
+## not move the middle of the ship: the cockpit nose stays where it is without the station, and
+## the corridor at the cockpit door stays walkable (invisible wall seen at a Ceres base).
 func test_berthed_station_keeps_cockpit_nose() -> bool:
 	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
@@ -3155,6 +3162,14 @@ func _flight() -> Dictionary:
 		"departure_fuel_kg": 20000, "end_fuel_kg": 12000}
 
 
+## A body that turns around another centre than `_frame`: its stations are reached by a jump.
+func _far_body() -> String:
+	for body: Dictionary in _sky_message().bodies:
+		if body.has("centre") and body.centre != _frame() and body.body != _frame():
+			return body.body
+	return ""
+
+
 ## A body around the central body of `_frame`.
 func _satellite() -> String:
 	for body: Dictionary in _sky_message().bodies:
@@ -3227,6 +3242,47 @@ func test_pilot_windshield() -> bool:
 		expect(absf(shown / real - 1.0) < 0.01, "%s: %f, real %f" % [key, shown, real])
 		expect(sphere.position.length() < float(settings.bounded_m), "%s is not bounded" % key)
 	windshield.free()
+	return true
+
+
+# Jump: the charge bends the sky then draws the veil, the transit holds it, the emergence lifts
+# it; every phase starts where the previous one ended, so the passage never cuts; outside a jump
+# the passage is hidden.
+func test_hyperspace_passage() -> bool:
+	var level := func(phase: String, progress: float) -> Dictionary:
+		return Hyperspace.intensity(phase, progress)
+	var opening: Dictionary = level.call(Hyperspace.OFF, 0.0)
+	var charge: Dictionary = level.call(Hyperspace.CHARGE, 0.5)
+	var full: Dictionary = level.call(Hyperspace.CHARGE, 1.0)
+	expect(charge.warp > 0.0 and charge.warp < full.warp, "the charge bends the sky")
+	expect(level.call(Hyperspace.CHARGE, 0.0) == opening, "the charge opens on the untouched sky")
+	expect(full == level.call(Hyperspace.TRANSIT, 0.3), "the transit continues the charge")
+	expect(level.call(Hyperspace.EMERGENCE, 0.0) == full, "the emergence starts from the transit")
+	expect(level.call(Hyperspace.EMERGENCE, 1.0).values().all(func(v: float) -> bool: return absf(v) < 0.0001),
+			"the emergence ends on the untouched sky")
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	expect(not view.hyperspace.visible, "hidden outside a jump")
+	view.show_jump(Hyperspace.TRANSIT, 0.5)
+	expect(view.hyperspace.visible, "shown in transit")
+	view.show_jump(Hyperspace.OFF, 0.0)
+	expect(not view.hyperspace.visible, "hidden after the jump")
+	var window := {"started_ms": 600000, "emerges_ms": 660000}
+	var lasting := {"charge": 3000, "emergence": 2000}
+	var at := func(now_ms: float) -> String:
+		return Hyperspace.phase_at(window, now_ms, 1.0, lasting)[0]
+	expect(at.call(599000.0) == Hyperspace.OFF, "nothing before the jump")
+	expect(at.call(601000.0) == Hyperspace.CHARGE, "the charge opens the jump")
+	expect(at.call(630000.0) == Hyperspace.TRANSIT, "the tunnel until the emergence")
+	expect(at.call(661000.0) == Hyperspace.EMERGENCE, "the emergence after the kernel's time")
+	expect(at.call(663000.0) == Hyperspace.OFF, "the stars back after the emergence")
+	expect(Hyperspace.phase_at(window, 630000.0, 10.0, lasting)[0] == Hyperspace.TRANSIT,
+			"a faster world shortens the charge in world time")
+	var pilot := {"state": "on", "time_ms": 630000, "vessel": {"jump": window}}
+	view.sky.take_pilot(pilot, Time.get_ticks_msec())
+	view._play_jump(Time.get_ticks_msec())
+	expect(view.hyperspace.phase == Hyperspace.TRANSIT, "the pilot message plays the tunnel")
+	view.free()
 	return true
 
 
@@ -3334,6 +3390,131 @@ func test_mfd_nav() -> bool:
 	await _redrawn(view)
 	expect(screen.drawn.has(view.texts.text("client.pilot.no_flight")),
 			"off a flight: %s" % [screen.drawn])
+	# Regression: with no body known and the vessel at the origin, the bounds had no area and
+	# the scale bar was drawn at an infinite length (Vector2.normalized warnings every frame).
+	var empty_scale: float = NavPage.scale(Rect2(), 1.0)
+	expect(is_finite(empty_scale) and empty_scale > 0.0, "empty bounds scale %f" % empty_scale)
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## Whether a drawn text of `screen` holds `part`.
+func _drawn_part(screen: MfdScreen, part: String) -> bool:
+	for text: String in screen.drawn:
+		if text.contains(part):
+			return true
+	return false
+
+
+# NV-1 (specs/noyau/mfd-nav.md, 3.4): at a berth NAV names the station, its body, its control, the
+# clearance distance set and its minimum, and the jump reserve.
+func test_mfd_nav_berth() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.berth = "Station d'essai"
+	message.vessel.jump_reserve_m = 598391482800
+	message.vessel.jump_reserve_capacity_m = 1196782965600
+	var view: PilotView = await _drawn_pilot(message)
+	var sky := _sky_message()
+	sky.docks = [{"name": "Station d'essai", "body": _satellite()}]
+	view.take_sky(sky)
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	await _redrawn(view)
+	var screen: MfdScreen = view.units[0].screen
+	var offered := PlanPage.clearance_distances(screen)
+	for expected: String in [
+		screen.t("nav.berth_title", {"station": "Station d'essai"}),
+		view.texts.text(_satellite()),
+		screen.t("nav.control_name", {"station": "Station d'essai"}),
+		screen.t("nav.clearance_value", {"km": PlanPage.clearance_distance(screen) / 1000,
+				"min": offered[0] / 1000}),
+		screen.t("nav.reserve_value", {"au": "4.00", "n": "50"}),
+	]:
+		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
+	expect(not screen.drawn.has(view.texts.text("client.pilot.no_flight")), "berth is no flight")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# NV-2 (3.2): before the switch the next point is the switch, at its time; after it, the arrival.
+func test_mfd_nav_next_point() -> bool:
+	var flight := _flight()
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, flight))
+	var screen: MfdScreen = view.units[0].screen
+	var shown: float = screen.time_ms()
+	var next := Flight.next_point(view.sky, flight, shown)
+	expect(next.point == "switch" and float(next.time_ms) == float(flight.switch_at_ms),
+			"before the switch: %s" % [next])
+	expect(_drawn_part(screen, screen.span(float(flight.switch_at_ms) - shown)),
+			"time to the switch not in %s" % [screen.drawn])
+	expect(_drawn_part(screen, screen.t("nav.point.switch")), "switch not in %s" % [screen.drawn])
+	var later := Flight.next_point(view.sky, flight, float(flight.switch_at_ms) + 1000.0)
+	expect(later.point == "arrival" and float(later.time_ms) == float(flight.arrival_ms),
+			"after the switch: %s" % [later])
+	var after := Flight.next_point(view.sky, flight, float(flight.end_ms) + 1000.0)
+	expect(after.point == "arrival" and float(after.distance) == 0.0, "flight over: %s" % [after])
+	view.free()
+	return true
+
+
+# NV-3 (3.1, 3.2): in a clearance the indicator aims at the end point, not at the body, and the next
+# point is the end of the clearance, at rest.
+func test_mfd_nav_clearance() -> bool:
+	var flight := _flight()
+	flight.clearance = true
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, flight))
+	var screen: MfdScreen = view.units[0].screen
+	var aimed := Flight.target(view.sky, flight, screen.time_ms())
+	expect(aimed.position == Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m)),
+			"clearance aims at %s" % [aimed.position])
+	var next := Flight.next_point(view.sky, flight, screen.time_ms())
+	expect(next.point == "clearance_end" and float(next.speed) == 0.0, "next: %s" % [next])
+	expect(_drawn_part(screen, screen.t("nav.point.clearance_end")),
+			"clearance end not in %s" % [screen.drawn])
+	expect(screen.drawn.has(screen.t("nav.indicator")), "no route indicator")
+	view.free()
+	return true
+
+
+# NV-4 (3.1): a relative velocity 10° to the left of the line of sight is an error of 10° to the
+# left, corrected 10° to the right; behind the line of sight the vessel moves away.
+func test_mfd_nav_route_error() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var screen: MfdScreen = view.units[0].screen
+	var sight := Vector2(0, 5000)
+	var near := {"sight": sight, "distance": sight.length(), "closing": 1.0,
+		"velocity": sight.normalized().rotated(deg_to_rad(10.0)) * 30.0}
+	var error := Flight.route_error(near)
+	expect(is_equal_approx(rad_to_deg(error), 10.0), "error %f" % rad_to_deg(error))
+	expect(NavPage._error(screen, error) == screen.t("nav.left", {"v": "10.0"}),
+			"error %s" % NavPage._error(screen, error))
+	expect(NavPage._error(screen, -error) == screen.t("nav.right", {"v": "10.0"}),
+			"correction %s" % NavPage._error(screen, -error))
+	near.erase("closing")
+	expect(is_nan(Flight.route_error(near)), "no error without a line of sight")
+	view.free()
+	return true
+
+
+# NV-5 (3.3): in a jump NAV shows the transit instead of the map: the destination, the share done,
+# the emergence and the call to the control there.
+func test_mfd_nav_jump() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.jump = {"started_ms": 0, "emerges_ms": 1200000, "to": "Colonie d'essai"}
+	var view: PilotView = await _drawn_pilot(message)
+	var screen: MfdScreen = view.units[0].screen
+	var done := floori(screen.time_ms() / 1200000.0 * 100.0)
+	for expected: String in [
+		screen.t("nav.jump_title", {"to": "Colonie d'essai"}),
+		screen.t("unit.pct_value", {"v": "%d" % done}),
+		screen.t("nav.emergence_zone", {"to": "Colonie d'essai"}),
+		screen.t("nav.call_control", {"to": "Colonie d'essai"}),
+	]:
+		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
+	expect(done == 50, "share done %d" % done)
+	expect(not screen.drawn.has(view.texts.text("client.pilot.no_flight")), "jump is no flight")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -3353,7 +3534,9 @@ func test_mfd_prop() -> bool:
 		screen.t("unit.t_value", {"v": "%.3f" % (float(vessel.fuel_kg) / 1000.0)}),
 		screen.t("unit.g_value", {"v": "%.3f" % (reading.acceleration / Flight.STANDARD_G)}),
 		screen.t("unit.kg_s", {"v": "%.3f" % reading.flow}),
-		screen.span(float(vessel.fuel_kg) / reading.flow * 1000.0),
+		# PT-T08: the Δv left, fuel × ceiling / flow at the ceiling, in km/s.
+		screen.t("unit.km_s", {"v": "%.1f" % (float(vessel.fuel_kg)
+				* float(vessel.max_acceleration_mm_s2) / float(vessel.fuel_flow_g_s) / 1000.0)}),
 	]:
 		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
 	for at: int in [0, 1]:
@@ -3365,6 +3548,31 @@ func test_mfd_prop() -> bool:
 			"ACC does not show m/s²: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
+	return true
+
+
+# PT-T08, PT-T10 (specs/noyau/profils-de-trajet.md): the Δv and the estimate of a flight, by the
+# law of the kernel: duration 2√(L/a), fuel burnt rounded up, dry and back.
+func test_trip_profile() -> bool:
+	expect(is_equal_approx(PlanPage.delta_v(20000.0, 9810.0, 5450.0), 20000.0 * 9810.0 / 5450.0),
+			"Δv %f" % PlanPage.delta_v(20000.0, 9810.0, 5450.0))
+	expect(PlanPage.delta_v(20000.0, 9810.0, 0.0) == 0.0, "Δv without flow")
+	var flight := PlanPage.trip(1.0e7, 1000.0, 20000.0, 9810.0, 5450.0)
+	expect(is_equal_approx(flight.duration_s, 2.0 * sqrt(1.0e7)), "duration %f" % flight.duration_s)
+	expect(flight.burned_kg == ceilf(5.45 * 1000.0 / 9810.0 * flight.duration_s),
+			"burned %f" % flight.burned_kg)
+	expect(not flight.dry and flight.back, "a short flight: %s" % [flight])
+	var previous := {}
+	for a: float in [250.0, 1000.0, 4000.0, 9810.0]:
+		var at := PlanPage.trip(1.0e11, a, 3000.0, 9810.0, 5450.0)
+		if not previous.is_empty():
+			expect(at.duration_s < previous.duration_s and at.burned_kg >= previous.burned_kg,
+					"not monotonous at %f: %s then %s" % [a, previous, at])
+		previous = at
+	var far := PlanPage.trip(1.0e11, 9810.0, 3000.0, 9810.0, 5450.0)
+	expect(far.dry and not far.back, "a flight beyond the fuel: %s" % [far])
+	var half := PlanPage.trip(1.0e7, 1000.0, 5000.0, 9810.0, 5450.0)
+	expect(not half.dry and not half.back, "one way only: %s" % [half])
 	return true
 
 
@@ -3393,6 +3601,10 @@ class FakeHold:
 	var handling: Array = []
 	var market: Array = [{"good": 5, "good_designation": "good.sugar"}]
 	var ramp := 0
+	var crew := Vector2i(2, 2)
+
+	func crew_aboard() -> Vector2i:
+		return crew
 
 
 # MC-T01..T03 (specs/noyau/mfd-cargo.md): CARGO is a read-only display, one card per slot with the
@@ -3763,10 +3975,17 @@ func test_plan_page() -> bool:
 	var unit: Control = view.units[0]
 	var screen: MfdScreen = unit.screen
 	await _redrawn(view)
-	var names := PlanPage.matches(screen).map(func(dock: Dictionary) -> String: return dock.name)
-	expect(names.size() == PlanPage.LISTED and not "Quai Berceau" in names,
+	var found := PlanPage.matches(screen)
+	var names := found.map(func(dock: Dictionary) -> String: return dock.name)
+	expect(names.size() == _docks().size() - 1 and not "Quai Berceau" in names,
 			"listed: %s" % [names])
-	expect(PlanPage.acceleration(screen) == 1000, "opening step %d" % PlanPage.acceleration(screen))
+	for at in range(1, found.size()):
+		expect(found[at - 1].distance_m <= found[at].distance_m, "not nearest first: %s" % [names])
+	# PT-T07: the profiles are shares of the ceiling, rounded down; the standard one opens.
+	var shares := PlanPage.profiles(screen).map(func(p: Dictionary) -> int: return p.acceleration)
+	expect(shares == [625, 1250, 2500], "profiles %s" % [shares])
+	expect(PlanPage.acceleration(screen) == 1250, "opening profile %d" % PlanPage.acceleration(screen))
+	expect(screen.t("profile.standard") in "".join(screen.drawn), "the profile is not shown")
 	unit.press(_key(unit, "key.search"))
 	expect(_lit(unit, 0), "RECH. is not lit while typing")
 	_typed(view, "ÉLA")
@@ -3776,28 +3995,31 @@ func test_plan_page() -> bool:
 	expect(names == ["Quai Élan"], "« ÉLA » finds %s" % [names])
 	unit.press(_key(unit, "key.search"))
 	_typed(view, "x")
-	_pressed(view, KEY_BACKSPACE)
-	_pressed(view, KEY_BACKSPACE)
-	_pressed(view, KEY_BACKSPACE)
-	_pressed(view, KEY_BACKSPACE)
+	for press in 4:
+		_pressed(view, KEY_BACKSPACE)
+	_typed(view, "quai 0")
 	_pressed(view, KEY_ENTER)
-	expect(screen.search.is_empty() and not screen.typing, "search left: « %s »" % screen.search)
+	expect(screen.search == "quai 0" and not screen.typing, "search left: « %s »" % screen.search)
 	for press in 3:
 		unit.press(_whole_key(unit, "key.next"))
 	unit.press(_whole_key(unit, "key.previous"))
-	# The third: the second is the station out of reach.
 	var picked: String = PlanPage.matches(screen)[2].name
 	expect(PlanPage.chosen(screen).name == picked, "DEST chose %s" % PlanPage.chosen(screen).name)
 	for press in 4:
 		unit.press(_whole_key(unit, "key.faster"))
-	expect(PlanPage.acceleration(screen) == 2000, "ACC + reaches %d" % PlanPage.acceleration(screen))
+	expect(PlanPage.acceleration(screen) == 2500, "PROFIL ▼ reaches %d"
+			% PlanPage.acceleration(screen))
 	unit.press(_whole_key(unit, "key.slower"))
-	expect(PlanPage.acceleration(screen) == 1000, "ACC − gives %d" % PlanPage.acceleration(screen))
+	expect(PlanPage.acceleration(screen) == 1250, "PROFIL ▲ gives %d" % PlanPage.acceleration(screen))
+	await _redrawn(view)
+	for key in ["plan.col.duration", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
+		expect(screen.t(key) in screen.drawn, "column %s is not shown" % key)
 	var asked := []
 	view.depart_asked.connect(func(to: String, acceleration: int) -> void:
 		asked.append([to, acceleration]))
 	unit.press(_key(unit, "key.depart"))
-	expect(asked == [[picked, 1000]], "DÉPART asked %s" % [asked])
+	# PT-T09: DÉPART sends the acceleration of the profile chosen.
+	expect(asked == [[picked, 1250]], "DÉPART asked %s" % [asked])
 	view.depart_result({"type": "intent.result", "outcome": "rejected",
 		"reason": "departure.in_flight"})
 	await _redrawn(view)
@@ -3805,18 +4027,154 @@ func test_plan_page() -> bool:
 	view.depart_result({"type": "intent.result", "outcome": "accepted"})
 	await _redrawn(view)
 	expect(screen.t("plan.accepted") in screen.drawn, "the acceptance is not shown")
+	# The search narrowed, the station chosen stays chosen.
 	unit.press(_key(unit, "key.search"))
+	_pressed(view, KEY_BACKSPACE)
+	_pressed(view, KEY_ENTER)
+	expect(PlanPage.chosen(screen).name == picked, "the choice moved to %s"
+			% PlanPage.chosen(screen).name)
+	# A station out of the system of the vessel: a jump, no flight.
+	unit.press(_key(unit, "key.search"))
+	for press in 6:
+		_pressed(view, KEY_BACKSPACE)
 	_typed(view, "lointain")
 	_pressed(view, KEY_ENTER)
 	await _redrawn(view)
-	expect(_key(unit, "key.depart") < 0, "DÉPART is offered out of reach")
-	expect(screen.t("plan.out_of_reach") in screen.drawn, "out of reach is not shown")
+	expect(_key(unit, "key.depart") < 0, "DÉPART is offered for a jump")
+	expect(_key(unit, "key.faster") >= 0, "ACC is not offered for the clearance of a jump")
+	expect(screen.t("plan.jump") in screen.drawn and screen.t("plan.mode.jump") in screen.drawn,
+			"the jump is not shown: %s" % [screen.drawn])
+	# The lines of the jump estimate, down the left edge, never overlap.
+	var lefts: Array[float] = []
+	for at in screen.drawn.size():
+		if screen.drawn_at[at].x == 8.0 and screen.drawn_at[at].y >= 300.0:
+			lefts.append(screen.drawn_at[at].y)
+	lefts.sort()
+	for at in range(1, lefts.size()):
+		expect(lefts[at] - lefts[at - 1] >= screen.LINE, "the jump lines overlap at %s" % [lefts])
+	# SURCH: the overdrives of pilote.json in turn; the transit falls as the overdrive rises.
+	var length := float(PlanPage.chosen(screen).distance_m)
+	var speed := float(screen.settings.jump_speed_m_s)
+	expect(PlanPage.overdrive(screen) == 100, "the overdrive opens at %d" % PlanPage.overdrive(screen))
+	unit.press(_key(unit, "key.overdrive"))
+	unit.press(_key(unit, "key.overdrive"))
+	await _redrawn(view)
+	expect(PlanPage.overdrive(screen) == 200 and PlanPage.factor(screen, 200) in screen.drawn,
+			"SURCH gives %d: %s" % [PlanPage.overdrive(screen), screen.drawn])
+	expect(screen.t("plan.about", {"v": PlanPage._duration(screen, length / (speed * 2.0))})
+			in screen.drawn, "the transit is not halved: %s" % [screen.drawn])
+	# At a berth, DÉGAGER: the clearance, and the station given to the lever.
+	var cleared := []
+	view.clearance_asked.connect(func(to: String, acceleration: int, distance: int) -> void:
+		cleared.append([to, acceleration, distance]))
+	# DIST: the least clearance distance first, then the next one offered.
+	expect(PlanPage.clearance_distance(screen) == 100000, "the clearance opens at %d m"
+			% PlanPage.clearance_distance(screen))
+	unit.press(_key(unit, "key.distance"))
+	unit.press(_key(unit, "key.clear"))
+	expect(cleared == [["Quai Lointain", 1250, 200000]], "DÉGAGER asked %s" % [cleared])
+	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.overdrive_pct == 200,
+			"the lever aims at %s ×%d" % [view.jump_lever.target, view.jump_lever.overdrive_pct])
+	# Past the highest overdrive SURCH comes back to the first; at a berth the lever waits.
+	unit.press(_key(unit, "key.overdrive"))
+	expect(PlanPage.overdrive(screen) == 100 and view.jump_lever.overdrive_pct == 200,
+			"SURCH at a berth: %d, lever %d" % [PlanPage.overdrive(screen), view.jump_lever.overdrive_pct])
+	expect(view.jump_lever.state == JumpLever.TOO_CLOSE, "at a berth the lamp is %s"
+			% view.jump_lever.state)
+	# Off the berth, no flight, the reserve full: CIBLE, then the lever is ready.
+	var drifting := message.duplicate(true)
+	drifting.vessel.berth = null
+	drifting.vessel.jump_reserve_m = 1e15
+	drifting.vessel.jump_reserve_capacity_m = 1e15
+	view.jump_lever.aim("", 0.0)
+	view.take_pilot(drifting, Time.get_ticks_msec())
+	view.sky.stopped = true
+	await _redrawn(view)
+	expect(_key(unit, "key.clear") < 0 and _key(unit, "key.target") >= 0,
+			"off the berth DÉGAGER stays or CIBLE is missing")
+	unit.press(_key(unit, "key.target"))
+	view.take_pilot(drifting, Time.get_ticks_msec())
+	view.sky.stopped = true
+	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY,
+			"CIBLE gives %s, %s" % [view.jump_lever.target, view.jump_lever.state])
+	# Off the berth SURCH aims the lever at once.
+	unit.press(_key(unit, "key.overdrive"))
+	expect(view.jump_lever.overdrive_pct == 150, "SURCH off the berth gives the lever %d"
+			% view.jump_lever.overdrive_pct)
+	# The lever fires the jump at the overdrive, and the refusal of the kernel goes to it.
+	var jumps := []
+	view.jump_asked.connect(func(to: String, overdrive: int) -> void: jumps.append([to, overdrive]))
+	view.jump_lever.armed = true
+	view.jump_lever._fired()
+	expect(jumps == [["Quai Lointain", 150]], "TIRER asked %s" % [jumps])
+	view.depart_result({"type": "intent.result", "outcome": "rejected",
+		"reason": "departure.too_fast"})
+	expect(view.jump_lever._lamp.text == view.texts.text("departure.too_fast"),
+			"the lever shows %s" % view.jump_lever._lamp.text)
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	# CORPS: each body with a station in turn, then every body again.
+	unit.press(_key(unit, "key.search"))
+	for press in 8:
+		_pressed(view, KEY_BACKSPACE)
+	_pressed(view, KEY_ENTER)
+	var bodies := PlanPage.bodies(screen)
+	unit.press(_whole_key(unit, "key.body"))
+	expect(screen.body_filter == bodies[0] and _lit(unit, 3), "CORPS filters %s" % screen.body_filter)
+	expect(PlanPage.matches(screen).all(func(dock: Dictionary) -> bool:
+		return dock.body == bodies[0]), "the filter keeps another body")
+	for press in bodies.size():
+		unit.press(_whole_key(unit, "key.body"))
+	expect(screen.body_filter.is_empty() and PlanPage.matches(screen).size() == _docks().size() - 1,
+			"CORPS does not come back to every body: %s" % screen.body_filter)
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
 
 
 # PROG: active-flight progress is separate from PLAN departure programming.
+## The lever: its lamp from the vessel, and TIRER only once armed. The jump starts from a drift
+## after the clearance, never from a berth (non-regression: « déjà en vol » on the SAUT key).
+func test_jump_lever() -> bool:
+	var full := {"berth": null, "jump_reserve_m": 4e11, "jump_reserve_capacity_m": 6e11}
+	expect(JumpLever.lamp(full, false, "", 0.0) == JumpLever.NO_TARGET, "no target")
+	expect(JumpLever.lamp({"berth": "Quai Berceau"}, false, "Quai Lointain", 1.0)
+			== JumpLever.TOO_CLOSE, "a berth is not too close")
+	expect(JumpLever.lamp(full, true, "Quai Lointain", 1.0) == JumpLever.TOO_CLOSE,
+			"the clearance flight is not too close")
+	expect(JumpLever.lamp(full, false, "Quai Lointain", 5e11) == JumpLever.CHARGING, "not charging")
+	expect(JumpLever.lamp(full, false, "Quai Lointain", 7e11) == JumpLever.RESERVE_NEVER,
+			"a jump beyond the capacity is only charging")
+	expect(JumpLever.lamp(full, false, "Quai Lointain", 3e11) == JumpLever.READY, "not ready")
+	expect(JumpLever.charge(full) == 66, "charge %d" % JumpLever.charge(full))
+	var lever := JumpLever.new(Texts.new())
+	root.add_child(lever)
+	var fired := []
+	lever.fire_asked.connect(func(to: String, overdrive: int) -> void: fired.append([to, overdrive]))
+	lever._fired()
+	expect(fired.is_empty(), "TIRER fired without a target")
+	lever.aim("Quai Lointain", 3e11)
+	lever.follow(full, false)
+	lever._fired()
+	expect(fired.is_empty(), "TIRER fired unarmed")
+	lever._arm.button_pressed = true
+	expect(lever.armed, "ARMER does not arm")
+	lever._fired()
+	expect(fired == [["Quai Lointain", 100]] and not lever.armed and not lever._arm.button_pressed,
+			"TIRER gives %s, armed %s" % [fired, lever.armed])
+	# The overdrive doubles the reserve the jump burns: 6e11 m, more than the 4e11 m held.
+	lever.aim("Quai Lointain", 3e11, 200)
+	expect(lever.state == JumpLever.CHARGING, "×2 is %s" % lever.state)
+	lever.aim("Quai Lointain", 3e11, 100)
+	lever.result({"type": "intent.result", "outcome": "rejected", "reason": "departure.too_close"})
+	expect(lever._lamp.text == lever.texts.text("departure.too_close"), "the refusal is not shown")
+	lever._arm.button_pressed = true
+	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.ready"),
+			"arming again keeps the refusal: %s" % lever._lamp.text)
+	lever.queue_free()
+	return true
+
+
 func test_plan_visual_flight() -> bool:
 	var flight := _flight()
 	var message := _pilot_message(0, 0, flight)
@@ -3832,7 +4190,7 @@ func test_plan_visual_flight() -> bool:
 	await _redrawn(view)
 	expect(PlanPage.phase(screen) == "accelerating", "initial plan phase is not acceleration")
 	expect(screen.t("prog.sequence") in screen.drawn
-			and str(screen.drawn).contains(screen.t("plan.stage.inversion")),
+			and screen.t("prog.inversion") in screen.drawn,
 			"the flight sequence is not drawn: %s" % [screen.drawn])
 	expect(screen.t("prog.departure") in screen.drawn
 			and screen.t("prog.arrival") in screen.drawn,
@@ -3860,9 +4218,137 @@ func test_plan_visual_flight() -> bool:
 	view.take_pilot(exhausted, 0)
 	await _redrawn(view)
 	expect(PlanPage.phase(screen) == "fuel_exhausted", "plan does not show fuel exhaustion")
-	expect(str(screen.drawn).contains(screen.t("plan.phase.fuel_exhausted")),
+	expect(screen.t("prog.thrust_end") in screen.drawn,
 			"fuel exhaustion is not drawn: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## A pilot view showing PROG on its first unit, for `message` and the stations `docks`.
+func _prog(message: Dictionary, docks: Array = []) -> PilotView:
+	var view: PilotView = await _drawn_pilot(message)
+	if not docks.is_empty():
+		var sky := _sky_message()
+		sky.docks = docks
+		view.take_sky(sky)
+		view.take_pilot(message, Time.get_ticks_msec())
+		view.sky.stopped = true
+	view.show_page("prog", 0)
+	await _redrawn(view)
+	return view
+
+
+# PG-1 (specs/noyau/mfd-prog.md): before the turnaround the departure is in progress, the
+# turnaround and the arrival are to come, each with its time; the time to the turnaround is shown.
+func test_mfd_prog_stages() -> bool:
+	var view := await _prog(_pilot_message(0, 0, _flight()))
+	var screen: MfdScreen = view.units[0].screen
+	var drawn := Array(screen.drawn)
+	for expected: String in [ProgPage.CURRENT, screen.t("prog.departure"), screen.clock(0),
+			screen.t("prog.inversion"), screen.clock(7200000), screen.t("prog.arrival"),
+			screen.clock(14400000), screen.t("prog.in", {"t": screen.span(7200000 - 600000)})]:
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	expect(drawn.count(ProgPage.COMING) == 2 and not drawn.has(ProgPage.PASSED),
+			"the stage marks are wrong: %s" % [drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# PG-2: a clearance ends with a jump without time; a jump shows its start and its emergence.
+func test_mfd_prog_clearance_and_jump() -> bool:
+	var flight := _flight()
+	flight.clearance = true
+	var view := await _prog(_pilot_message(0, 0, flight))
+	var screen: MfdScreen = view.units[0].screen
+	var drawn := Array(screen.drawn)
+	for expected: String in [screen.t("prog.clearance_end"), screen.t("prog.jump"),
+			screen.t("prog.no_time")]:
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	expect(not drawn.has(screen.t("prog.arrival")), "a clearance shows an arrival")
+	view.free()
+	var jumping := _pilot_message(0, 0)
+	jumping.vessel.jump = {"started_ms": 0, "emerges_ms": 1200000, "to": "Station lointaine"}
+	view = await _prog(jumping)
+	screen = view.units[0].screen
+	drawn = Array(screen.drawn)
+	for expected: String in [screen.t("prog.title_jump", {"to": "Station lointaine"}),
+			screen.t("prog.jump_start"), screen.t("prog.emergence"), screen.clock(1200000),
+			screen.t("prog.reserve")]:
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	expect(not drawn.has(screen.t("prog.fuel")), "a jump shows the fuel balance")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# PG-3: at a berth, towards a station reached by a flight, the checklist is ready with the crew
+# aboard and the hold stowed; one member away and one loose container give two warnings.
+func test_mfd_prog_checklist() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.berth = "Station d'essai"
+	var view := await _prog(message, [{"name": "Station d'essai", "body": _frame()},
+			{"name": "Station voisine", "body": _satellite()}])
+	var screen: MfdScreen = view.units[0].screen
+	var hold := FakeHold.new()
+	hold.cargo = [{"id": 41, "slot": 1, "locked": true}]
+	screen.aboard = hold
+	await _redrawn(view)
+	expect(screen.drawn.has(screen.t("prog.ready")), "not ready: %s" % [screen.drawn])
+	hold.crew = Vector2i(1, 2)
+	hold.cargo.append({"id": 42, "slot": 2, "locked": false})
+	await _redrawn(view)
+	for expected: String in [screen.t("prog.crew_value", {"n": 1, "m": 2}),
+			screen.t("prog.loose", {"n": 1}), screen.t("prog.warnings", {"n": 2})]:
+		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
+	screen.aboard = null
+	await _redrawn(view)
+	expect(screen.drawn.has(screen.t("prog.ready")) and screen.drawn.has(screen.t("prog.unknown")),
+			"an unknown line counts as a warning: %s" % [screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# PG-4: towards a station reached by a jump, a reserve short of the distance times the overdrive
+# is to recharge; a capacity short of it is not enough.
+func test_mfd_prog_checklist_reserve() -> bool:
+	var view := await _prog(_pilot_message(0, 0), [{"name": "Station lointaine",
+			"body": _far_body()}])
+	var screen: MfdScreen = view.units[0].screen
+	var dock := PlanPage.chosen(screen)
+	expect(not PlanPage.reachable(screen, dock), "the far station is reached by a flight")
+	var need := float(dock.distance_m) * PlanPage.overdrive(screen) / 100.0
+	var reserve := func() -> String:
+		for row: Dictionary in ProgPage.checklist(screen, dock):
+			if row.label == screen.t("prog.check.reserve"):
+				return str(row.value)
+		return ""
+	screen.vessel().jump_reserve_m = need / 2.0
+	screen.vessel().jump_reserve_capacity_m = need * 2.0
+	expect(reserve.call() == screen.t("prog.recharge"), "reserve: %s" % reserve.call())
+	screen.vessel().jump_reserve_capacity_m = need / 2.0
+	expect(reserve.call() == screen.t("prog.short"), "reserve: %s" % reserve.call())
+	screen.vessel().jump_reserve_m = need
+	expect(reserve.call() == screen.t("plan.reserve_enough"), "reserve: %s" % reserve.call())
+	view.free()
+	return true
+
+
+# PG-5: halfway through the thrust of a flight from 20 000 to 12 000 kg, 16 000 kg are expected;
+# with 15 900 kg left the gap is -100 kg.
+func test_mfd_prog_fuel_balance() -> bool:
+	var message := _pilot_message(0, 0, _flight())
+	message.time_ms = 7200000
+	message.vessel.fuel_kg = 15900
+	expect(ProgPage.planned_fuel(_flight(), 7200000) == 16000.0, "the planned fuel is wrong")
+	var view := await _prog(message)
+	var screen: MfdScreen = view.units[0].screen
+	for expected: String in [screen.t("plan.kg", {"v": "16000"}),
+			screen.t("plan.kg", {"v": "15900"}), screen.t("plan.kg", {"v": "-100"})]:
+		expect(Array(screen.drawn).any(func(line: String) -> bool: return line.contains(expected)),
+				"%s not in %s" % [expected, screen.drawn])
 	view.free()
 	return true
 

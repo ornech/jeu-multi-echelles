@@ -288,4 +288,5 @@ size = Vector2(1.2, 0.8)
 solid = false
 interaction_id = "port_information"
 screen = "port_information"
+repairable = true
 action = "screen"

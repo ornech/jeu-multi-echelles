@@ -138,6 +138,10 @@
         "$ref": "#/$defs/texte"
       }
     },
+    "part": {
+      "type": "integer",
+      "minimum": 1
+    },
     "statut": {
       "$ref": "#/$defs/texte"
     },

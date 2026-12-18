@@ -388,7 +388,7 @@ impl DeliveryContracts {
             && self.commerce.is_unused()
     }
 
-    pub fn fact_types() -> [TypeRef; 29] {
+    pub fn fact_types() -> [TypeRef; 30] {
         let mut types = [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
@@ -417,6 +417,7 @@ impl DeliveryContracts {
             crate::commerce::COUNTER_ENTERED,
             crate::commerce::COUNTER_LEFT,
             crate::commerce::PRICE_OBSERVED,
+            crate::commerce::COMMISSION_ASSIGNED,
             crate::commerce::CLERK_HIT,
             PART_ACCEPTED,
         ]
@@ -425,7 +426,7 @@ impl DeliveryContracts {
             version: VERSION,
         });
         // The last entry is the second version of the part acceptance, without container.
-        types[28].version = PART_ACCEPTED_V2;
+        types[29].version = PART_ACCEPTED_V2;
         types
     }
 

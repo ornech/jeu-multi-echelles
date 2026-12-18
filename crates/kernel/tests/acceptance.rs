@@ -4,6 +4,8 @@
 
 mod anchored;
 mod bill_steps;
+#[path = "common/cabin_steps.rs"]
+mod cabin_steps;
 mod cargo_steps;
 mod common;
 mod credit_steps;
@@ -17,7 +19,6 @@ mod market_support;
 mod orbit_steps;
 mod population_steps;
 mod population_support;
-mod port_layout_steps;
 mod preset_steps;
 mod propulsion_steps;
 mod rendezvous_steps;
@@ -89,6 +90,7 @@ struct KernelWorld {
     payment: delivery_payment_steps::Payment,
     /// Deck graph steps.
     deck: graph_steps::Deck,
+    cabin: cabin_steps::Cabin,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -140,6 +142,7 @@ impl Default for KernelWorld {
             docks: dock_steps::Docks::default(),
             payment: delivery_payment_steps::Payment::default(),
             deck: graph_steps::Deck::default(),
+            cabin: cabin_steps::Cabin::default(),
         }
     }
 }
@@ -1108,10 +1111,11 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
 }
 
 /// Names of the features whose world starts at tick 0.
-const FROM_TIME_ZERO: [&str; 7] = [
+const FROM_TIME_ZERO: [&str; 8] = [
     "Attente près d'un établissement et docks comptés",
     "Appels de détresse",
     "Dépannage",
+    "Propulsion longue portée",
     "Rendez-vous",
     "Reprise de vol et remorquage",
     "Service de ravitaillement",

@@ -751,8 +751,8 @@ pub enum FactPayload {
         max_acceleration: i64,
         reason: String,
     },
-    /// `flight.convention.defined` v1: the identifiers of the catalogue the flight component
-    /// reads, so that none is written in the code.
+    /// `flight.convention.defined` v1, v2 with the acceleration cap: the identifiers of the
+    /// catalogue the flight component reads, so that none is written in the code.
     FlightConventionDefined {
         unit: String,
         initial_reason: String,
@@ -761,6 +761,9 @@ pub enum FactPayload {
         fuel_flow_property: String,
         tank_capacity_property: String,
         container_capacity_property: String,
+        /// v2: the property whose aggregated value caps the acceleration of a vessel (PL-I1).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        acceleration_cap_property: Option<String>,
         reason: String,
     },
     /// `credit.convention.defined` v1: the unit of the accounts and the reason that opens them,
@@ -1530,6 +1533,9 @@ enum FactPayloadByType {
         fuel_flow_property: String,
         tank_capacity_property: String,
         container_capacity_property: String,
+        /// v2: the property whose aggregated value caps the acceleration of a vessel (PL-I1).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        acceleration_cap_property: Option<String>,
         reason: String,
     },
     #[serde(rename = "credit.convention.defined")]
@@ -1896,6 +1902,7 @@ impl FactPayload {
             "space.body.defined"
                 | "place.body.declared"
                 | "handling.convention.defined"
+                | "flight.convention.defined"
                 | "crew.order.accepted"
                 | "crew.order.ended"
         );
@@ -2029,6 +2036,10 @@ impl FactPayload {
             } if anchor.is_some() || distance_m.is_some() || angle_ndeg.is_some() => 2,
             FactPayload::HandlingConventionDefined {
                 crew_travel: Some(_),
+                ..
+            } => 2,
+            FactPayload::FlightConventionDefined {
+                acceleration_cap_property: Some(_),
                 ..
             } => 2,
             FactPayload::CrewOrderAccepted {

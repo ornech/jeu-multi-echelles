@@ -1,62 +1,210 @@
 extends RefCounted
-## PROG: read-only progress of the active flight. Route programming belongs to PLAN.
+## PROG: the progress of the trip and what is missing before leaving (specs/noyau/mfd-prog.md).
+## Read-only: the route is chosen on PLAN.
+
+const Flight := preload("res://pilot/mfd/flight.gd")
+const PlanPage := preload("res://pilot/mfd/plan_page.gd")
+
+const STAGES_Y := 70.0
+const ROW := 24.0
+const PASSED := "●"
+const CURRENT := "▶"
+const COMING := "○"
+const CHECKED := "✓"
+const WARNED := "!"
+const UNKNOWN := "·"
+
 
 static func paint(screen: Control) -> void:
+	var now: float = screen.time_ms()
+	var jump: Dictionary = screen.vessel().get("jump", {})
+	if not jump.is_empty() and now < float(jump.get("emerges_ms", 0)):
+		screen.text(8, 38, screen.t("prog.title_jump", {"to": str(jump.get("to", ""))}),
+				screen.YELLOW)
+		_reserve(screen, 8, _stages(screen, jump_stages(screen, jump), now))
+		return
 	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
 	if flight.is_empty():
-		screen.text(8, 80, screen.t("prog.no_flight"), screen.GREY_DIM)
+		_checklist(screen)
 		return
-	var now: float = screen.time_ms()
-	var current_fuel := float(screen.vessel().get("fuel_kg",
-			flight.get("departure_fuel_kg", 0)))
-	var departure_fuel := float(flight.get("departure_fuel_kg", current_fuel))
-	var end_fuel := float(flight.get("end_fuel_kg", current_fuel))
-	screen.text(8, 54, screen.t("prog.state", {"value": _phase(screen, flight, now)}),
-			screen.YELLOW)
-	screen.column(8, 82, screen.t("prog.navigation"), screen.GREEN, [
-		[screen.t("prog.destination"), str(flight.get("destination", ""))],
-		[screen.t("prog.departure"), screen.clock(float(flight.get("departure_ms", now)))],
-		[screen.t("prog.inversion"), screen.clock(float(flight.get("switch_at_ms", now)))],
-		[screen.t("prog.arrival"), screen.clock(float(flight.get("arrival_ms", now)))],
-		[screen.t("prog.remaining"), _remaining(screen, flight, now)],
-	])
-	screen.column(314, 82, screen.t("prog.fuel"), screen.GREEN, [
-		[screen.t("prog.at_departure"), _kg(screen, departure_fuel)],
-		[screen.t("prog.current"), _kg(screen, current_fuel)],
-		[screen.t("prog.burned"), _kg(screen, maxf(departure_fuel - current_fuel, 0.0))],
-		[screen.t("prog.at_arrival"), _kg(screen, end_fuel)],
-	])
-	screen.text(8, 224, screen.t("prog.sequence"), screen.GREEN)
-	var stages := [
-		[screen.t("plan.stage.departure"), float(flight.get("departure_ms", now))],
-		[screen.t("plan.stage.inversion"), float(flight.get("switch_at_ms", now))],
-		[screen.t("plan.stage.arrival"), float(flight.get("arrival_ms", now))],
+	screen.text(8, 38, screen.t("prog.title_flight", {"from": str(flight.get("from", "")),
+			"to": str(flight.get("to", ""))}), screen.YELLOW)
+	var y := _stages(screen, flight_stages(screen, flight), now)
+	_fuel(screen, flight, now, 8, y)
+	_reserve(screen, 314, y)
+
+
+## The stages of a flight, in order: {name, at} with `at` in ms, or -1 for a stage that has no time
+## (the jump after a clearance depends on the pilot), and `warn` for the end of thrust of a flight
+## that runs dry (3.2).
+static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictionary]:
+	var stages: Array[Dictionary] = [
+		{"name": screen.t("prog.departure"), "at": float(flight.get("departure_ms", 0))},
 	]
+	var switch_at := float(flight.get("switch_at_ms", 0))
+	var arrival := float(flight.get("arrival_ms", 0))
+	if bool(flight.get("runs_dry", false)):
+		var end := float(flight.get("end_ms", arrival))
+		if switch_at < end:
+			stages.append({"name": screen.t("prog.inversion"), "at": switch_at})
+		stages.append({"name": screen.t("prog.thrust_end"), "at": end, "warn": true})
+		return stages
+	stages.append({"name": screen.t("prog.inversion"), "at": switch_at})
+	if bool(flight.get("clearance", false)):
+		stages.append({"name": screen.t("prog.clearance_end"), "at": arrival})
+		stages.append({"name": screen.t("prog.jump"), "at": -1.0})
+	else:
+		stages.append({"name": screen.t("prog.arrival"), "at": arrival})
+	return stages
+
+
+## The stages of a jump: its start and its emergence (3.2).
+static func jump_stages(screen: Control, jump: Dictionary) -> Array[Dictionary]:
+	return [
+		{"name": screen.t("prog.jump_start"), "at": float(jump.get("started_ms", 0))},
+		{"name": screen.t("prog.emergence"), "at": float(jump.get("emerges_ms", 0))},
+	]
+
+
+## The index of the stage in progress: the last whose time has passed, -1 before the first.
+static func current_stage(stages: Array[Dictionary], now: float) -> int:
+	var current := -1
 	for index in stages.size():
-		var stage: Array = stages[index]
-		var passed: bool = now >= float(stage[1])
-		screen.text(18, 252 + index * 24, ("● " if passed else "○ ") + str(stage[0]),
-				screen.GREEN if passed else screen.GREEN_DIM)
-		screen.text(160, 252 + index * 24, screen.clock(float(stage[1])),
+		var at := float(stages[index].at)
+		if at >= 0.0 and now >= at:
+			current = index
+	return current
+
+
+## Draws the stages and gives the height below them.
+static func _stages(screen: Control, stages: Array[Dictionary], now: float) -> float:
+	screen.text(8, STAGES_Y, screen.t("prog.sequence"), screen.GREEN)
+	var current := current_stage(stages, now)
+	var y := STAGES_Y
+	for index in stages.size():
+		y += ROW
+		var stage: Dictionary = stages[index]
+		var at := float(stage.at)
+		var colour: Color = screen.GREEN if index <= current else screen.GREEN_DIM
+		if bool(stage.get("warn", false)):
+			colour = screen.AMBER
+		screen.text(18, y, PASSED if index < current else (CURRENT if index == current
+				else COMING), colour)
+		screen.text(40, y, str(stage.name), colour)
+		screen.text(220, y, screen.clock(at) if at >= 0.0 else screen.t("prog.no_time"),
 				screen.GREY)
+		if index == current + 1 and at >= 0.0:
+			screen.text(420, y, screen.t("prog.in", {"t": screen.span(at - now)}),
+					screen.YELLOW)
+	return y + ROW + 12.0
 
 
-static func _phase(screen: Control, flight: Dictionary, now: float) -> String:
-	if bool(flight.get("runs_dry", false)) and now >= float(flight.get("end_ms",
-			flight.get("arrival_ms", now))):
-		return screen.t("plan.phase.fuel_exhausted")
-	if now >= float(flight.get("arrival_ms", now)):
-		return screen.t("plan.phase.docked")
-	if now < float(flight.get("switch_at_ms", now)):
-		return screen.t("plan.phase.accelerating")
-	return screen.t("plan.phase.braking")
+## The fuel the flight order expects at `now`: thrust and flow are constant while thrusting, so
+## the fuel falls linearly from the departure to the end of thrust (3.4).
+static func planned_fuel(flight: Dictionary, now: float) -> float:
+	var departure := float(flight.get("departure_fuel_kg", 0))
+	var end := float(flight.get("end_fuel_kg", departure))
+	var start := float(flight.get("departure_ms", 0))
+	var stop := float(flight.get("end_ms", flight.get("arrival_ms", start)))
+	var part := clampf((now - start) / (stop - start), 0.0, 1.0) if stop > start else 1.0
+	return departure - (departure - end) * part
 
 
-static func _remaining(screen: Control, flight: Dictionary, now: float) -> String:
-	var arrival: float = float(flight.get("arrival_ms", now))
-	if now >= arrival:
-		return screen.t("plan.complete")
-	return screen.span(arrival - now)
+static func _fuel(screen: Control, flight: Dictionary, now: float, x: float, y: float) -> void:
+	var planned := planned_fuel(flight, now)
+	var real := float(screen.vessel().get("fuel_kg", planned))
+	screen.column(x, y, screen.t("prog.fuel"), screen.GREEN, [
+		[screen.t("prog.at_departure"), _kg(screen, float(flight.get("departure_fuel_kg", 0)))],
+		[screen.t("prog.planned"), _kg(screen, planned)],
+		[screen.t("prog.current"), _kg(screen, real)],
+		[screen.t("prog.gap"), screen.t("plan.kg", {"v": "%+d" % roundi(real - planned)})],
+		[screen.t("prog.at_arrival"), _kg(screen, float(flight.get("end_fuel_kg", 0)))],
+	])
+
+
+static func _reserve(screen: Control, x: float, y: float) -> void:
+	screen.column(x, y, screen.t("prog.reserve"), screen.GREEN, [
+		[screen.t("prog.charge"), screen.t("plan.charge",
+				{"n": "%d" % floori(PlanPage.charge(screen) * 100.0)})],
+		[screen.t("prog.covers"), screen.t("prog.au", {"au": "%.2f"
+				% (float(screen.vessel().get("jump_reserve_m", 0)) / Flight.AU_M)})],
+	])
+
+
+## The pre-departure checklist for the station chosen on PLAN (3.3).
+static func _checklist(screen: Control) -> void:
+	screen.text(8, 38, screen.t("prog.checklist"), screen.YELLOW)
+	var dock := PlanPage.chosen(screen)
+	if dock.is_empty():
+		screen.text(8, STAGES_Y, screen.t("prog.choose_station"), screen.GREY)
+		return
+	screen.text(8, 64, screen.t("prog.to", {"name": dock.name,
+			"body": screen.texts.text(dock.body)}), screen.GREY)
+	var rows := checklist(screen, dock)
+	var warnings := rows.filter(func(row: Dictionary) -> bool: return row.state == "warn").size()
+	screen.text(8, 96, screen.t("prog.ready") if warnings == 0
+			else screen.t("prog.warnings", {"n": warnings}),
+			screen.GREEN if warnings == 0 else screen.AMBER)
+	var y := 104.0
+	for row: Dictionary in rows:
+		y += ROW + 4.0
+		var colour: Color = {"ok": screen.GREEN, "warn": screen.AMBER}.get(row.state, screen.GREY)
+		screen.text(18, y, {"ok": CHECKED, "warn": WARNED}.get(row.state, UNKNOWN), colour)
+		screen.text(40, y, str(row.label), screen.GREEN_DIM)
+		screen.text(240, y, str(row.value), colour)
+
+
+## The checklist rows: {label, value, state} with state "ok", "warn" or "unknown" (3.3).
+static func checklist(screen: Control, dock: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var vessel: Dictionary = screen.vessel()
+	var length := float(dock.get("distance_m", 0))
+	if PlanPage.reachable(screen, dock):
+		rows.append(_fuel_row(screen, length))
+	else:
+		rows.append(_fuel_row(screen, float(PlanPage.clearance_distance(screen)))
+				if PlanPage.moored(screen)
+				else _row(screen, "prog.check.fuel", screen.t("prog.no_burn"), "ok"))
+		var need := length * PlanPage.overdrive(screen) / 100.0
+		if float(vessel.get("jump_reserve_m", 0)) >= need:
+			rows.append(_row(screen, "prog.check.reserve", screen.t("plan.reserve_enough"), "ok"))
+		elif float(vessel.get("jump_reserve_capacity_m", 0)) >= need:
+			rows.append(_row(screen, "prog.check.reserve", screen.t("prog.recharge"), "warn"))
+		else:
+			rows.append(_row(screen, "prog.check.reserve", screen.t("prog.short"), "warn"))
+	var aboard: Object = screen.aboard
+	if aboard == null or not aboard.has_method("crew_aboard"):
+		rows.append(_row(screen, "prog.check.crew", screen.t("prog.unknown"), "unknown"))
+	else:
+		var crew: Vector2i = aboard.crew_aboard()
+		rows.append(_row(screen, "prog.check.crew", screen.t("prog.crew_value",
+				{"n": crew.x, "m": crew.y}), "ok" if crew.x == crew.y else "warn"))
+	if aboard == null:
+		rows.append(_row(screen, "prog.check.cargo", screen.t("prog.unknown"), "unknown"))
+	else:
+		var loose: int = aboard.cargo.filter(func(item: Dictionary) -> bool:
+				return not bool(item.get("locked", false))).size()
+		rows.append(_row(screen, "prog.check.cargo", screen.t("prog.stowed"), "ok") if loose == 0
+				else _row(screen, "prog.check.cargo", screen.t("prog.loose", {"n": loose}), "warn"))
+	return rows
+
+
+## The fuel row for a flight over `length_m` at the profile chosen on PLAN.
+static func _fuel_row(screen: Control, length_m: float) -> Dictionary:
+	var acceleration := PlanPage.acceleration(screen)
+	if acceleration <= 0 or length_m <= 0.0:
+		return _row(screen, "prog.check.fuel", screen.t("prog.unknown"), "unknown")
+	var vessel: Dictionary = screen.vessel()
+	var trip := PlanPage.trip(length_m, acceleration, float(vessel.get("fuel_kg", 0)),
+			float(vessel.get("max_acceleration_mm_s2", 0)), float(vessel.get("fuel_flow_g_s", 0)))
+	if bool(trip.dry):
+		return _row(screen, "prog.check.fuel", screen.t("prog.dry"), "warn")
+	return _row(screen, "prog.check.fuel", screen.t("prog.fuel_left",
+			{"v": "%d" % roundi(float(trip.left_kg))}), "ok")
+
+
+static func _row(screen: Control, label: String, value: String, state: String) -> Dictionary:
+	return {"label": screen.t(label), "value": value, "state": state}
 
 
 static func _kg(screen: Control, value: float) -> String:

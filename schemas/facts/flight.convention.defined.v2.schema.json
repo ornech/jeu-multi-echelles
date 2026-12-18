@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/flight.convention.defined.v2.schema.json",
+  "title": "flight.convention.defined",
+  "description": "Definition of the catalogue identifiers the flight component reads: the unit of the tanks, the reasons that move fuel and the properties of a vessel, including the property that caps the acceleration of a vessel.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "unit",
+    "initial_reason",
+    "refuel_reason",
+    "burn_reason",
+    "fuel_flow_property",
+    "tank_capacity_property",
+    "container_capacity_property",
+    "acceleration_cap_property",
+    "reason"
+  ],
+  "properties": {
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger unit of the tanks."
+    },
+    "initial_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the starting tanks (creation)."
+    },
+    "refuel_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of a refuel (creation)."
+    },
+    "burn_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the fuel burnt (destruction)."
+    },
+    "tank_capacity_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Vessel property of the capacity of the tank."
+    },
+    "container_capacity_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Property of the capacity of a container, compared to the mass."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    },
+    "fuel_flow_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Vessel property of the fuel flow."
+    },
+    "acceleration_cap_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Vessel property whose aggregated value caps the acceleration of the vessel, below the flight limit."
+    }
+  }
+}

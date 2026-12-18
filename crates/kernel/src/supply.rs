@@ -572,7 +572,7 @@ impl Supply {
                 &fields,
             ));
         }
-        let allowed = around.flight.allowed_acceleration().ok()?;
+        let allowed = around.flight.acceleration_cap(vessel, around.cargo).ok()?;
         let fields = [
             ("vessel_id", integer(vessel)),
             ("destination", integer(other)),

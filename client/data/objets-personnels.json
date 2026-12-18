@@ -1,0 +1,19 @@
+{
+  "statut": "CHOIX FICTIF",
+  "types": [
+    {"id": 1, "type": "pistolet", "designation": "Pistolet", "sprite": "pistolet"},
+    {"id": 2, "type": "uniforme_civil", "designation": "Uniforme civil", "sprite": "veste"}
+  ],
+  "inventaire_initial": [
+    {
+      "id": 1001,
+      "item_type": 1,
+      "designation": "Pistolet"
+    },
+    {
+      "id": 1002,
+      "item_type": 2,
+      "designation": "Uniforme civil"
+    }
+  ]
+}

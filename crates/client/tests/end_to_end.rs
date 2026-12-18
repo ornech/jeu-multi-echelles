@@ -1229,6 +1229,15 @@ async fn a_handling_begin_is_submitted_through_the_line_client() {
 /// controlled character.
 #[tokio::test]
 async fn a_delivery_situation_is_perceived_through_the_server() {
+    delivery_round_trip(false).await;
+}
+
+#[tokio::test]
+async fn seller_commission_survives_switching_counter_through_the_server() {
+    delivery_round_trip(true).await;
+}
+
+async fn delivery_round_trip(with_commission: bool) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let files = starting_world::Sources::read(
         &root.join("data/monde-depart"),
@@ -1249,6 +1258,8 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .controlled_character(&account)
         .expect("controlled character");
     let initial_character_balance = starting.kernel.credit_balance(character).unwrap_or(0);
+    let sellers = starting.kernel.trade_factions_at(EntityId(1), 0);
+    let commission_rate = 11 - sellers.len() as i64;
     assert!(
         starting.kernel.credit_balance(character).is_some(),
         "no account for {character:?}"
@@ -1314,7 +1325,10 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
                 intent_id: "delivery-test-counter".into(),
                 character,
                 session_character: character,
-                body: kernel::IntentBody::CounterEnter { counter },
+                body: kernel::IntentBody::CounterEnter {
+                    counter,
+                    issuer: None,
+                },
             },
         )
         .expect("probe counter entry");
@@ -1444,7 +1458,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .await
         .expect("session");
     let entered = session
-        .counter_enter(counter.0)
+        .counter_enter_faction(counter.0, with_commission.then(|| sellers[0].issuer.0))
         .await
         .expect("enter counter");
     let entered = serde_json::to_value(entered).expect("counter protocol JSON");
@@ -1507,6 +1521,17 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     let accepted = serde_json::to_value(accepted).expect("accepted protocol JSON");
     assert_eq!(accepted["type"], "intent.result", "{accepted}");
     assert_eq!(accepted["outcome"], "accepted", "{accepted}");
+    if with_commission {
+        assert!(sellers.len() >= 2);
+        let switched = session
+            .counter_enter_faction(counter.0, Some(sellers[1].issuer.0))
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(switched).unwrap()["outcome"],
+            "accepted"
+        );
+    }
     let loaded = session
         .load_cargo(container, 2, 10_000, None)
         .await
@@ -1543,6 +1568,13 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .expect("complete delivery");
     let completed = serde_json::to_value(completed).expect("completed protocol JSON");
     assert_eq!(completed["outcome"], "accepted", "{completed}");
+    let final_balance = serde_json::to_value(session.balance().await.unwrap()).unwrap();
+    let fee = if with_commission {
+        10_000 * 1_000 * commission_rate / 100
+    } else {
+        0
+    };
+    assert_eq!(final_balance["balance"].as_i64(), Some(paid - fee));
 }
 
 /// Runs `client depart --to <to> --acceleration <acceleration>` against `run` and gives its line.

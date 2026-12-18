@@ -197,6 +197,16 @@ enum Command {
         #[arg(long, default_value_t = false)]
         counter: bool,
     },
+    ContactRepair {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        target: u64,
+        #[arg(long)]
+        room: String,
+        #[arg(long, default_value_t = false)]
+        station: bool,
+    },
     StationPresence {
         #[command(flatten)]
         link: Link,
@@ -238,6 +248,22 @@ enum Command {
         #[arg(long)]
         uniform: u64,
     },
+    /// Moves a personal item between the carried inventory and private locker.
+    PersonalItemTransfer {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        item: u64,
+        #[arg(long, value_parser = ["carried", "locker"])]
+        target: String,
+    },
+    /// Equips a carried personal item, or clears the current equipment when omitted.
+    PersonalItemEquip {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        item: Option<u64>,
+    },
     /// Orders the vessel of the character to leave for a station with a dock, and writes the
     /// result as one JSON line (specs/noyau/ordre-de-depart.md, section 3.5).
     Depart {
@@ -249,6 +275,33 @@ enum Command {
         /// The acceleration of the flight, in mm/s².
         #[arg(long)]
         acceleration: i64,
+    },
+    /// Orders the vessel of the character to clear its station towards the station of a later
+    /// jump, and writes the result as one JSON line (specs/noyau/saut-et-emergence.md, rule 1 bis).
+    Clearance {
+        #[command(flatten)]
+        link: Link,
+        /// The station of the later jump, as the docks of the sky name it.
+        #[arg(long)]
+        to: String,
+        /// The acceleration of the clearance, in mm/s².
+        #[arg(long)]
+        acceleration: i64,
+        /// The distance from the station where the clearance stops, in metres.
+        #[arg(long)]
+        distance: i64,
+    },
+    /// Orders the vessel of the character to jump to a station out of its system, and writes
+    /// the result as one JSON line (specs/noyau/saut-et-emergence.md).
+    Jump {
+        #[command(flatten)]
+        link: Link,
+        /// The station, as the docks of the sky name it.
+        #[arg(long)]
+        to: String,
+        /// Overdrive of the jump, in percent (specs/noyau/saut-et-emergence.md, rule 4).
+        #[arg(long, default_value_t = 100)]
+        overdrive: i64,
     },
     /// Sets a declared onboard system control value.
     SystemSet {
@@ -413,6 +466,8 @@ enum Command {
         link: Link,
         #[arg(long)]
         counter: u64,
+        #[arg(long)]
+        issuer: Option<u64>,
     },
     /// Leaves the counter.
     CounterLeave(#[command(flatten)] Link),
@@ -431,7 +486,7 @@ enum Command {
     },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
-        /// View name: position, logbook, vessel, delivery_contracts, market_prices or balance.
+        /// View name: position, logbook, vessel, delivery_contracts, market_prices, balance, personal_items.
         view: String,
         #[command(flatten)]
         link: Link,
@@ -563,6 +618,7 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
         "delivery_contracts",
         "market_prices",
         "balance",
+        "personal_items",
     ]
     .contains(&view)
     {
@@ -578,6 +634,7 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
         "delivery_contracts" => session.delivery_contracts().await,
         "market_prices" => session.market_prices().await,
         "balance" => session.balance().await,
+        "personal_items" => session.personal_items().await,
         _ => session.read_logbook(logbook).await,
     };
     match answer {
@@ -840,6 +897,45 @@ async fn depart_agent(key: &KeyChoice, link: &Link, to: &str, acceleration: i64)
     }
 }
 
+/// The clearance agent (`specs/noyau/saut-et-emergence.md`, rule 1 bis): the result of the
+/// order as one line.
+async fn clearance_agent(
+    key: &KeyChoice,
+    link: &Link,
+    to: &str,
+    acceleration: i64,
+    distance: i64,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.clearance(to, acceleration, distance).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+/// The jump agent (`specs/noyau/saut-et-emergence.md`): the result of the order as one line.
+async fn jump_agent(key: &KeyChoice, link: &Link, to: &str, overdrive: i64) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.jump(to, overdrive).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// The order agent (`specs/noyau/ordres-a-l-equipage.md`, sections 3.2 and 3.10): the result of
 /// the order as one line.
 async fn order_agent(
@@ -1000,6 +1096,7 @@ enum DeliveryIntent {
         contract: u64,
     },
     CounterEnter {
+        issuer: Option<u64>,
         counter: u64,
     },
     CounterLeave,
@@ -1058,7 +1155,9 @@ async fn delivery_agent(key: &KeyChoice, link: &Link, intent: DeliveryIntent) ->
         DeliveryIntent::Inspection { contract } => session.delivery_inspection(contract).await,
         DeliveryIntent::Seize { contract } => session.delivery_seize(contract).await,
         DeliveryIntent::Complete { contract } => session.delivery_complete(contract).await,
-        DeliveryIntent::CounterEnter { counter } => session.counter_enter(counter).await,
+        DeliveryIntent::CounterEnter { counter, issuer } => {
+            session.counter_enter_faction(counter, issuer).await
+        }
         DeliveryIntent::CounterLeave => session.counter_leave().await,
         DeliveryIntent::TerminalOpen => session.terminal_open().await,
         DeliveryIntent::Basket { vessel, lines } => session.basket_submit(vessel, &lines).await,
@@ -1241,6 +1340,25 @@ async fn main() -> ExitCode {
             )
             .await
         }
+        Command::ContactRepair {
+            link,
+            target,
+            room,
+            station,
+        } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.contact_repair(target, station, &room).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
         Command::StationPresence {
             link,
             module,
@@ -1263,11 +1381,46 @@ async fn main() -> ExitCode {
         Command::OutfitWear { link, uniform } => {
             uniform_agent(&key, &link, None, Some(uniform), None).await
         }
+        Command::PersonalItemTransfer { link, item, target } => {
+            match agent_session(&key, &link).await {
+                Ok(mut session) => match session.transfer_personal_item(item, &target).await {
+                    Ok(message) => line(&message),
+                    Err(ClientError::Connection(detail)) => {
+                        refusal("client.connection_failed", &[("detail", detail)])
+                    }
+                    Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                    Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+                },
+                Err(code) => code,
+            }
+        }
+        Command::PersonalItemEquip { link, item } => match agent_session(&key, &link).await {
+            Ok(mut session) => match session.equip_personal_item(item).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            },
+            Err(code) => code,
+        },
         Command::Depart {
             link,
             to,
             acceleration,
         } => depart_agent(&key, &link, &to, acceleration).await,
+        Command::Clearance {
+            link,
+            to,
+            acceleration,
+            distance,
+        } => clearance_agent(&key, &link, &to, acceleration, distance).await,
+        Command::Jump {
+            link,
+            to,
+            overdrive,
+        } => jump_agent(&key, &link, &to, overdrive).await,
         Command::SystemSet {
             link,
             subject,
@@ -1334,8 +1487,17 @@ async fn main() -> ExitCode {
         Command::HandlingEnd { link, task, cancel } => {
             handling_agent(&key, &link, HandlingIntent::End { task, cancel }).await
         }
-        Command::CounterEnter { link, counter } => {
-            delivery_agent(&key, &link, DeliveryIntent::CounterEnter { counter }).await
+        Command::CounterEnter {
+            link,
+            counter,
+            issuer,
+        } => {
+            delivery_agent(
+                &key,
+                &link,
+                DeliveryIntent::CounterEnter { counter, issuer },
+            )
+            .await
         }
         Command::CounterLeave(link) => {
             delivery_agent(&key, &link, DeliveryIntent::CounterLeave).await

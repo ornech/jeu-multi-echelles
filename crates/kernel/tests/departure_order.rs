@@ -9,12 +9,14 @@ mod market_support;
 use flight_support::*;
 use kernel::{
     DepartureRefusal, EntityId, FactPayload, Intent, IntentBody, IntentRejection, IntentStatus,
-    Kernel, PilotView,
+    Kernel, PilotFlight, PilotJump, PilotView, VesselState,
 };
 
 const VESSEL: u64 = 11;
 const CREW: EntityId = EntityId(7_001);
 const DOCKS: u32 = 2;
+/// The least clearance distance of `specs/noyau/saut-et-emergence.md`, in metres.
+const CLEARANCE_M: i64 = 100_000;
 /// A station with docks on a central body of its own.
 const FAR: i64 = 5_010;
 const FAR_BODY: &str = "test_far_centre";
@@ -211,6 +213,10 @@ fn od_t01_an_order_from_the_console_starts_the_flight() {
     };
     let flight = image.flight.expect("a flight");
     assert_eq!(flight.to, to);
+    assert!(
+        !flight.clearance,
+        "an ordinary flight is no clearance (NV-6)"
+    );
     assert_eq!(image.vessel.expect("the vessel").berth, None);
 }
 
@@ -311,4 +317,489 @@ fn od_t04_docks_berth_and_maximum() {
             .max_acceleration
             .is_some_and(|max| max > 0 && max <= LIMIT)
     );
+}
+
+fn jump(destination: &str, id: &str) -> Intent {
+    overdriven(destination, id, 100)
+}
+
+fn overdriven(destination: &str, id: &str, overdrive_pct: i64) -> Intent {
+    Intent {
+        intent_id: id.to_string(),
+        character: CREW,
+        session_character: CREW,
+        body: IntentBody::JumpOrder {
+            destination: destination.to_string(),
+            overdrive_pct,
+        },
+    }
+}
+
+fn written(kernel: &Kernel, fact_type: &str) -> usize {
+    kernel
+        .fact_log()
+        .iter()
+        .filter(|f| f.payload().fact_type() == fact_type)
+        .count()
+}
+
+fn clearance(destination: &str, id: &str) -> Intent {
+    clearance_to(destination, id, CLEARANCE_M)
+}
+
+fn clearance_to(destination: &str, id: &str, distance_m: i64) -> Intent {
+    Intent {
+        intent_id: id.to_string(),
+        character: CREW,
+        session_character: CREW,
+        body: IntentBody::ClearanceOrder {
+            destination: destination.to_string(),
+            acceleration_mm_s2: LIMIT / 2,
+            distance_m,
+        },
+    }
+}
+
+/// Clears the berth towards `to` and advances until the vessel drifts at the clearance
+/// distance; gives the tick reached.
+fn cleared(kernel: &mut Kernel, to: &str) -> u64 {
+    if written(kernel, "vessel.clearance.programmed") == 0 {
+        kernel
+            .submit_intent(1, &clearance(to, "clear"))
+            .expect("an accepted clearance");
+    }
+    let mut tick = 1;
+    while written(kernel, "vessel.clearance.completed") == 0 {
+        tick += 10;
+        assert!(tick < 10_000, "the clearance never ends");
+        kernel.advance_to(tick).expect("advanced");
+    }
+    tick
+}
+
+/// World time of `tick`, in ms.
+fn ms(tick: u64) -> i64 {
+    i64::try_from(tick).unwrap() * 60_000
+}
+
+fn reserve(kernel: &Kernel, time_ms: i64) -> (i64, i64) {
+    match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => {
+            let vessel = image.vessel.expect("the vessel");
+            (vessel.jump_reserve, vessel.jump_reserve_capacity)
+        }
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    }
+}
+
+/// SE-1 (`specs/noyau/saut-et-emergence.md`): the clearance leaves the berth and ends adrift;
+/// a jump order then writes the start fact, the vessel is jumping and out of sight, then
+/// emerges holding near the destination.
+#[test]
+fn se_t01_a_jump_leaves_then_emerges_holding() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let fact = kernel
+        .submit_intent(1, &clearance(&to, "clear-1"))
+        .expect("an accepted clearance")
+        .clone();
+    assert_eq!(fact.payload().fact_type(), "vessel.clearance.programmed");
+    assert!(kernel.moored_at(EntityId(VESSEL)).is_none());
+    kernel.advance_to(1_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.clearance.completed"), 1);
+    assert_eq!(
+        kernel.vessel_state(EntityId(VESSEL)),
+        Ok(VesselState::Adrift)
+    );
+    kernel
+        .submit_intent(1_000, &jump(&to, "jump-1"))
+        .expect("an accepted jump");
+    assert_eq!(written(&kernel, "vessel.jump.started"), 1);
+    assert!(matches!(
+        kernel.vessel_state(EntityId(VESSEL)),
+        Ok(VesselState::Jumping { .. })
+    ));
+    kernel.advance_to(5_000_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
+    assert!(!matches!(
+        kernel.vessel_state(EntityId(VESSEL)),
+        Ok(VesselState::Jumping { .. })
+    ));
+}
+
+/// SE-2: the refusals write nothing: a jump from the berth is too close, a jump during the
+/// clearance finds the vessel in flight, a clearance needs a berth.
+#[test]
+fn se_t02_refusals_write_nothing() {
+    let refused = |refusal| Err(IntentRejection::Departure(refusal));
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let berth = dock_name(&kernel, B1).expect("a berth");
+    let len = kernel.fact_log().len();
+    for (destination, refusal) in [
+        ("", DepartureRefusal::UnknownDestination),
+        (to.as_str(), DepartureRefusal::TooClose),
+    ] {
+        assert_eq!(
+            kernel.submit_intent(1, &jump(destination, "x")).map(drop),
+            refused(refusal)
+        );
+        assert_eq!(kernel.fact_log().len(), len);
+    }
+    assert_eq!(
+        kernel.submit_intent(1, &clearance(&berth, "x")).map(drop),
+        refused(DepartureRefusal::SamePlace)
+    );
+    assert_eq!(kernel.fact_log().len(), len);
+    kernel
+        .submit_intent(1, &clearance(&to, "y"))
+        .expect("accepted");
+    let len = kernel.fact_log().len();
+    assert_eq!(
+        kernel.submit_intent(2, &jump(&to, "z")).map(drop),
+        refused(DepartureRefusal::InFlight)
+    );
+    assert_eq!(
+        kernel.submit_intent(2, &clearance(&to, "z")).map(drop),
+        refused(DepartureRefusal::InFlight)
+    );
+    assert_eq!(kernel.fact_log().len(), len);
+}
+
+/// SE-3: the replay of the facts gives the same state, while clearing, jumping and after
+/// emerging.
+#[test]
+fn se_t03_replay_is_reproducible() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &clearance(&to, "c"))
+        .expect("accepted");
+    kernel
+        .check_live_state()
+        .expect("same state while clearing");
+    let tick = cleared(&mut kernel, &to);
+    kernel.check_live_state().expect("same state adrift");
+    kernel
+        .submit_intent(tick, &jump(&to, "j"))
+        .expect("accepted");
+    kernel.check_live_state().expect("same state while jumping");
+    kernel.advance_to(tick + 5_000_000).expect("advanced");
+    kernel.check_live_state().expect("same state once emerged");
+    let before = kernel.vessel_state(EntityId(VESSEL));
+    kernel.rebuild_live_state();
+    assert_eq!(kernel.vessel_state(EntityId(VESSEL)), before);
+}
+
+/// SE-7: the jump spends its distance from the reserve, which refills in an hour.
+#[test]
+fn se_t04_the_jump_spends_the_reserve_which_refills() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let (full, capacity) = reserve(&kernel, 0);
+    assert_eq!(full, capacity);
+    assert!(capacity > 0);
+    let tick = cleared(&mut kernel, &to);
+    kernel
+        .submit_intent(tick, &jump(&to, "j"))
+        .expect("accepted");
+    let jumped_ms = ms(tick);
+    let (left, _) = reserve(&kernel, jumped_ms);
+    assert!(left < capacity);
+    let (later, _) = reserve(&kernel, jumped_ms + 3_600_000);
+    assert_eq!(later, capacity);
+}
+
+/// SE-8: the pilot chooses the clearance distance, never under the least one: a shorter one
+/// is refused as too close and writes nothing, a longer one is accepted.
+#[test]
+fn se_t05_the_clearance_distance_is_chosen_above_the_least() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let before = kernel.fact_log().len();
+    assert_eq!(
+        kernel
+            .submit_intent(1, &clearance_to(&to, "clear-short", CLEARANCE_M - 1))
+            .map(|_| ()),
+        Err(IntentRejection::Departure(DepartureRefusal::TooClose))
+    );
+    assert_eq!(kernel.fact_log().len(), before);
+    kernel
+        .submit_intent(1, &clearance_to(&to, "clear-long", 3 * CLEARANCE_M))
+        .expect("an accepted clearance");
+    kernel.advance_to(1_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.clearance.completed"), 1);
+    kernel
+        .submit_intent(1_000, &jump(&to, "jump-long"))
+        .expect("an accepted jump");
+}
+
+fn jump_window(kernel: &Kernel, time_ms: i64) -> Option<(i64, i64)> {
+    jump_view(kernel, time_ms).map(|j| (j.started_ms, j.emerges_ms))
+}
+
+fn jump_view(kernel: &Kernel, time_ms: i64) -> Option<PilotJump> {
+    match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => image.vessel.expect("the vessel").jump,
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    }
+}
+
+fn flight_view(kernel: &Kernel, time_ms: i64) -> Option<PilotFlight> {
+    match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => image.flight,
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    }
+}
+
+/// NV-6 (`specs/noyau/mfd-nav.md`, section 3.5): the pilot view marks a clearance as such and
+/// names the destination of the jump under way.
+#[test]
+fn nv_t06_the_pilot_view_names_the_clearance_and_the_jump() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &clearance(&to, "clear-n"))
+        .expect("an accepted clearance");
+    let flight = flight_view(&kernel, ms(2)).expect("a clearance under way");
+    assert!(flight.clearance);
+    assert_eq!(flight.to, to);
+    let tick = cleared(&mut kernel, &to);
+    kernel
+        .submit_intent(tick, &jump(&to, "jump-n"))
+        .expect("an accepted jump");
+    assert_eq!(jump_view(&kernel, ms(tick)).expect("a jump").to, to);
+}
+
+/// SE-9: the pilot view gives the window of the jump under way, start and emergence, which the
+/// cockpit plays; none before the jump nor after the emergence.
+#[test]
+fn se_t06_the_pilot_view_gives_the_jump_window() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = cleared(&mut kernel, &to);
+    assert_eq!(jump_window(&kernel, ms(tick)), None);
+    kernel
+        .submit_intent(tick, &jump(&to, "jump-w"))
+        .expect("an accepted jump");
+    let (started, emerges) = jump_window(&kernel, ms(tick)).expect("a jump under way");
+    assert_eq!(started, ms(tick));
+    assert!(emerges > started);
+    kernel.advance_to(5_000_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
+    assert_eq!(jump_window(&kernel, ms(5_000_000)), None);
+}
+
+/// SE-10 (`specs/noyau/saut-et-emergence.md`, rule 4): at overdrive 2 the jump lasts no longer
+/// and spends twice the reserve; an overdrive outside the levels is refused, writing
+/// nothing.
+#[test]
+fn se_t07_the_overdrive_trades_reserve_for_time() {
+    let run = |overdrive_pct: i64| {
+        let mut kernel = world();
+        let to = elsewhere(&kernel);
+        let tick = cleared(&mut kernel, &to);
+        let (full, _) = reserve(&kernel, ms(tick));
+        kernel
+            .submit_intent(tick, &overdriven(&to, "jump-o", overdrive_pct))
+            .expect("an accepted jump");
+        let (started, emerges) = jump_window(&kernel, ms(tick)).expect("a jump under way");
+        let (left, _) = reserve(&kernel, ms(tick));
+        (emerges - started, full - left)
+    };
+    let (slow, spent) = run(100);
+    let (fast, spent_twice) = run(200);
+    // The durations themselves are checked in flight.rs: in this world a jump lasts one tick.
+    assert!(fast <= slow);
+    assert!(
+        (spent_twice - 2 * spent).abs() <= 2,
+        "{spent_twice} against {spent}"
+    );
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = cleared(&mut kernel, &to);
+    let len = kernel.fact_log().len();
+    assert_eq!(
+        kernel
+            .submit_intent(tick, &overdriven(&to, "jump-x", 120))
+            .map(drop),
+        Err(IntentRejection::Departure(DepartureRefusal::Refused))
+    );
+    assert_eq!(kernel.fact_log().len(), len);
+}
+
+/// The Logbook of the vessel and the robot serving it (`specs/noyau/logbook-du-trajet.md`).
+const LOGBOOK: EntityId = EntityId(9_001);
+const ROBOT: EntityId = EntityId(9_002);
+
+/// The world with a Logbook held by the crew member and a robot of the test model aboard.
+fn world_with_robot() -> Kernel {
+    let mut kernel = world();
+    kernel
+        .record_world_fact(
+            1,
+            FactPayload::LogbookCreationCompleted {
+                logbook: LOGBOOK,
+                rights_holder: CREW,
+                original_vessel: EntityId(VESSEL),
+                reason: common::reason(),
+            },
+        )
+        .expect("the Logbook is created");
+    kernel
+        .record_world_fact(
+            1,
+            FactPayload::RobotCreationCompleted {
+                robot: ROBOT,
+                logbook: LOGBOOK,
+                place: EntityId(100 * VESSEL + 99),
+                interface_port: EntityId(9_003),
+                interface_type: common::interface_type(),
+                model_version: common::model_version().0,
+                reason: common::reason(),
+            },
+        )
+        .expect("the robot is created");
+    kernel
+}
+
+/// The robot entries of the Logbook, as (message, causing fact type).
+fn trip_entries(kernel: &Kernel) -> Vec<(String, String)> {
+    kernel
+        .logbook_entries(LOGBOOK)
+        .filter_map(|entry| {
+            let FactPayload::LogbookEntryRecorded {
+                author,
+                content: kernel::EntryContent::Robot { message_id, .. },
+                ..
+            } = entry.payload()
+            else {
+                return None;
+            };
+            assert_eq!(*author, ROBOT);
+            let cause = entry.causation().expect("a robot entry has a cause");
+            let caused = kernel
+                .fact_log()
+                .iter()
+                .find(|f| f.id() == cause)
+                .expect("the cause is in the FactLog");
+            Some((message_id.clone(), caused.fact_type().to_string()))
+        })
+        .filter(|(message, _)| message.starts_with("trajet."))
+        .collect()
+}
+
+fn entry(message: &str, cause: &str) -> (String, String) {
+    (message.to_string(), cause.to_string())
+}
+
+/// LT-A1 (LT-1): a departure by intention gives one `trajet.depart` entry of the robot, caused by
+/// the programmed destination.
+#[test]
+fn lt_a1_a_departure_order_is_logged_by_the_robot() {
+    let mut kernel = world_with_robot();
+    let to = elsewhere(&kernel);
+    let fact = kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "order-1"))
+        .expect("an accepted order")
+        .clone();
+    let entries: Vec<_> = kernel.logbook_entries(LOGBOOK).collect();
+    let depart = entries
+        .iter()
+        .find(|e| {
+            matches!(e.payload(), FactPayload::LogbookEntryRecorded {
+                content: kernel::EntryContent::Robot { message_id, .. }, ..
+            } if message_id == "trajet.depart")
+        })
+        .expect("a trajet.depart entry");
+    assert_eq!(depart.causation(), Some(fact.id()));
+    assert_eq!(
+        trip_entries(&kernel),
+        vec![entry("trajet.depart", "vessel.destination.programmed")]
+    );
+}
+
+/// LT-A2 (LT-2, LT-3): a clearance, its jump and the emergence each give their entry, in that
+/// order; the berthing that ends a flight gives `trajet.arrivee`. After an emergence the vessel
+/// holds until a dock or the approach of CONTACT berths it, so the arrival is checked on an
+/// ordinary flight.
+#[test]
+fn lt_a2_jump_emergence_and_arrival_are_logged_in_order() {
+    let mut kernel = world_with_robot();
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &clearance(&to, "clear-1"))
+        .expect("an accepted clearance");
+    kernel.advance_to(1_000).expect("advanced");
+    kernel
+        .submit_intent(1_000, &jump(&to, "jump-1"))
+        .expect("an accepted jump");
+    kernel.advance_to(5_000_000).expect("advanced");
+    assert_eq!(
+        trip_entries(&kernel),
+        vec![
+            entry("trajet.depart", "vessel.clearance.programmed"),
+            entry("trajet.saut", "vessel.jump.started"),
+            entry("trajet.emergence", "vessel.jump.emerged"),
+        ]
+    );
+
+    let mut kernel = world_with_robot();
+    kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "order-1"))
+        .expect("an accepted order");
+    kernel.advance_to(50_000_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
+    assert_eq!(
+        trip_entries(&kernel),
+        vec![
+            entry("trajet.depart", "vessel.destination.programmed"),
+            entry("trajet.arrivee", "vessel.docking.completed"),
+        ]
+    );
+}
+
+/// LT-A3 (LT-4): a fact outside the protocol gives no entry.
+#[test]
+fn lt_a3_a_fact_outside_the_protocol_gives_no_entry() {
+    let mut kernel = world_with_robot();
+    let before = kernel.logbook_entries(LOGBOOK).count();
+    for fact in [
+        FactPayload::CharacterCreationCompleted {
+            character: EntityId(7_002),
+            name: "second".to_string(),
+            place: EntityId(100 * VESSEL + 99),
+            reason: common::reason(),
+        },
+        FactPayload::VesselCrewMemberAssigned {
+            vessel: EntityId(VESSEL),
+            character: EntityId(7_002),
+            role: None,
+            reason: common::reason(),
+        },
+    ] {
+        kernel.record_world_fact(2, fact).expect("an accepted fact");
+    }
+    assert_eq!(kernel.logbook_entries(LOGBOOK).count(), before);
+    assert!(trip_entries(&kernel).is_empty());
+}
+
+/// LT-A4: two identical worlds given the same orders hold the same entries, with the same ids.
+#[test]
+fn lt_a4_the_trip_entries_are_reproducible() {
+    let run = || {
+        let mut kernel = world_with_robot();
+        let to = elsewhere(&kernel);
+        kernel
+            .submit_intent(1, &order(&to, LIMIT / 2, "order-1"))
+            .expect("an accepted order");
+        kernel.advance_to(50_000_000).expect("advanced");
+        kernel
+            .logbook_entries(LOGBOOK)
+            .map(|e| (e.id().to_string(), e.tick(), e.payload().clone()))
+            .collect::<Vec<_>>()
+    };
+    let first = run();
+    assert!(!first.is_empty());
+    assert_eq!(first, run());
 }

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/commerce.commission.assigned.v1.schema.json",
+  "title": "commerce.commission.assigned",
+  "description": "The seller faction and commission percentage fixed when accepting at its counter.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "issuer",
+    "rate"
+  ],
+  "properties": {
+    "contract": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "issuer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rate": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 10
+    }
+  }
+}

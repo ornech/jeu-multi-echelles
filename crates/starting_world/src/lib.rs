@@ -1733,6 +1733,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     let mut module_ids: Vec<Vec<(String, usize)>> = Vec::new();
     for v in &vessels {
         let class = &classes[v.class];
+        let preset = &class.presets[v.preset];
         let interior = new_id();
         let vessel = new_id();
         let crew = new_id();
@@ -1752,7 +1753,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "constituer_lieu": interior,
             "posseder_par_organisation": fleets[v.fleet].owner,
             "etre_de_classe": class.id,
-            "appliquer_prereglage": class.preset,
+            "appliquer_prereglage": preset.id,
         });
         match v.dock {
             Some(dock) => {
@@ -1765,7 +1766,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             }
         }
         rows.entry("vaisseau").or_default().push(row);
-        for (category, components) in &class.fitting.systems {
+        for (category, components) in &preset.fitting.systems {
             let system = new_id();
             rows.entry("systeme").or_default().push(json!({
                 "id": system,
@@ -1781,7 +1782,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 }));
             }
         }
-        for (module, state) in &class.fitting.modules {
+        for (module, state) in &preset.fitting.modules {
             let installed = new_id();
             if let Some(modules) = module_ids.last_mut() {
                 modules.push((module.clone(), installed));
@@ -1805,7 +1806,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 .last()
                 .into_iter()
                 .flatten()
-                .find(|(module, _)| class.hold.as_ref() == Some(module))
+                .find(|(module, _)| preset.hold.as_ref() == Some(module))
         {
             for _ in 0..class.container_slots {
                 rows.entry("caisson")
@@ -1821,7 +1822,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         rows.entry("plein_initial").or_default().push(json!({
             "vaisseau": vessel,
             "unite": tank_unit,
-            "quantite": class.full_tank,
+            "quantite": preset.full_tank,
             "statut": settlement.vessel_status.status,
             "source": settlement.vessel_status.source,
         }));
@@ -1894,9 +1895,9 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             return refuse("genesis.unknown_class", service.class.clone());
         };
         let class = &classes[class_at];
-        let Some(hold) = class.hold.as_ref().filter(|_| class.container_slots > 0) else {
+        if class.container_slots <= 0 || class.presets.iter().all(|p| p.hold.is_none()) {
             return refuse("genesis.carrier_without_hold", service.class.clone());
-        };
+        }
         let candidates: Vec<usize> = (0..vessels.len())
             .filter(|at| {
                 let v = &vessels[*at];
@@ -1910,6 +1911,9 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         }
         let carrier =
             candidates[usize::try_from(draw(root, "ravitaillement", rank, 0) % count).unwrap_or(0)];
+        let Some(hold) = class.presets[vessels[carrier].preset].hold.as_ref() else {
+            return refuse("genesis.carrier_without_hold", service.class.clone());
+        };
         let Some((_, module)) = module_ids[carrier].iter().find(|(m, _)| m == hold) else {
             return refuse("genesis.carrier_without_hold", service.class.clone());
         };

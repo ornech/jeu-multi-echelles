@@ -503,8 +503,8 @@ fn em_t01_intentions_queries_and_robot_reactions() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "466cbbc0853958789e02745d76c46253cbbb4584399addec2850e574726e05ba",
-            "845a0385ef3a72a0cabdaa3eb7347879524cf13902e93aaffe979f9c322d5bc0",
+            "1669777cc465b78a02ebcc3d0b2ec54632e480ed6edacb0b5cb71e028ae509a5",
+            "3d7e52bdd77123ba5208f5a38924c6b5f6f3dd1182959b6b19ed1c73c710dc78",
         )
     );
 }

@@ -1,8 +1,6 @@
 extends RefCounted
-## Two existing officers leave a local post, respond, then return out of sight.
+## Existing officers remain visible at their local post and return there after a response.
 ## The room graph contains doors only: no route crosses a lift or another level.
-
-signal returned(name: String)
 
 var _plan
 var _crowd
@@ -39,6 +37,14 @@ func _init(plan, crowd, posts: Array) -> void:
 
 func sync(name: String, handle: int, goal: Vector2, active: bool) -> bool:
 	var person: Dictionary = _people.get(name, {"active": false, "visible": false})
+	if not person.visible:
+		var post := _post_for(goal, handle)
+		if not post.is_finite():
+			return false
+		person["post"] = post
+		person.visible = true
+		_crowd.forget(name)
+		_crowd.send(name, handle, post, post)
 	if active:
 		var walker = _crowd.walkers.get(name)
 		if person.visible and walker != null:
@@ -50,13 +56,6 @@ func sync(name: String, handle: int, goal: Vector2, active: bool) -> bool:
 				_people[name] = person
 				_crowd.send(name, handle, person.post, person.post)
 				return true
-		if not person.visible:
-			var post := _post_for(goal, handle)
-			if not post.is_finite():
-				return false
-			person["post"] = post
-			_crowd.forget(name)
-			person.visible = true
 		person.active = true
 		_crowd.send(name, handle, person.post, goal)
 	elif person.active:
@@ -79,17 +78,6 @@ func escort(name: String, handle: int, start: Vector2, goal: Vector2) -> bool:
 		_crowd.send(name, handle, start, goal)
 		return true
 	return sync(name, handle, goal, true)
-
-
-func advance() -> void:
-	for name: String in _people:
-		var person: Dictionary = _people[name]
-		var walker = _crowd.walkers.get(name)
-		if person.visible and not person.active and walker != null \
-				and walker.position_m.distance_to(person.post) < 0.06:
-			person.visible = false
-			_crowd.forget(name)
-			returned.emit(name)
 
 
 func forget(name: String) -> void:

@@ -30,7 +30,9 @@
   "kiosk": {
     "wall_thickness": 0.22,
     "terminal_edge_margin": 0.2,
-    "terminal_front_projection": 0.08
+    "terminal_front_projection": 0.08,
+    "staff_gate_services": ["police", "police_poste"],
+    "staff_gate_width": 0.9
   },
   "aisle": 1.5,
   "commercial_services": [

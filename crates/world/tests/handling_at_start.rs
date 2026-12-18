@@ -91,7 +91,10 @@ impl Run {
             .kernel
             .station_counter(ORIGIN)
             .expect("a counter at the origin");
-        assert!(run.submit(IntentBody::CounterEnter { counter }));
+        assert!(run.submit(IntentBody::CounterEnter {
+            counter,
+            issuer: None
+        }));
         let capacity = run
             .kernel
             .vessel_property(vessel, "container_capacity")

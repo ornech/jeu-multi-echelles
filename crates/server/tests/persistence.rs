@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kernel::{Intent, IntentBody, Kernel, KernelSnapshot, WorldTime};
+use kernel::{
+    BOOTSTRAP_REASON, EntityId, FactPayload, Intent, IntentBody, ItemId, ItemLocation, ItemTypeId,
+    Kernel, KernelSnapshot, WorldTime,
+};
 use server::persistence::Store;
 
 fn zero_state() -> (Kernel, KernelSnapshot) {
@@ -21,6 +24,156 @@ fn state_dir() -> PathBuf {
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ))
+}
+
+#[test]
+fn personal_item_transfer_survives_server_store_reopen_and_fact_replay() {
+    let owner = EntityId(2);
+    let place = EntityId(1);
+    let item = ItemId(100);
+    let item_type = ItemTypeId(10);
+    let mut kernel = Kernel::from_genesis(
+        "r1",
+        vec![
+            FactPayload::WorldCreationReasonDefined {
+                creation_reason: "test".into(),
+                designation: "reason.test".into(),
+                genesis_admitted: true,
+                reason: BOOTSTRAP_REASON.into(),
+            },
+            FactPayload::PersonalItemTypeDefined {
+                item_type,
+                equipable: false,
+            },
+        ],
+    )
+    .expect("item type defined");
+    let snapshot = kernel
+        .import_zero_state(vec![
+            FactPayload::PlaceCreationCompleted {
+                place,
+                enclosing_place: None,
+                name: Some("Test place".into()),
+                docks: None,
+                reason: "test".into(),
+            },
+            FactPayload::CharacterCreationCompleted {
+                character: owner,
+                name: "Player".into(),
+                place,
+                reason: "test".into(),
+            },
+            FactPayload::PersonalItemInstanceDeclared {
+                item,
+                item_type,
+                owner,
+                location: ItemLocation::Carried(owner),
+                quantity: 3,
+            },
+        ])
+        .expect("item added to the tick-zero snapshot");
+    let state = state_dir();
+    let (store, _, _) = Store::open(&state, kernel.clone(), &snapshot).expect("new run");
+    let mut log = kernel.fact_log().clone();
+    log.append_produced_by(
+        1,
+        Some(owner),
+        "persist-personal-item-transfer".into(),
+        FactPayload::PersonalItemTransferred {
+            item,
+            owner,
+            from: ItemLocation::Carried(owner),
+            to: ItemLocation::Locker(owner),
+            quantity: 3,
+        },
+    )
+    .expect("transfer fact appended");
+    store.save(&log, Some(1)).expect("transfer fact persisted");
+    drop(store);
+
+    let (store, resumed, tick) = Store::open(&state, kernel, &snapshot).expect("reopen and replay");
+    assert_eq!(tick, 1);
+    assert_eq!(
+        resumed.personal_items().instance(item).unwrap().location,
+        ItemLocation::Locker(owner)
+    );
+    assert_eq!(resumed.personal_items().instance(item).unwrap().quantity, 3);
+    drop(store);
+    std::fs::remove_dir_all(state).expect("remove test run");
+}
+
+#[test]
+fn personal_item_equipment_survives_server_store_reopen_and_fact_replay() {
+    let owner = EntityId(2);
+    let place = EntityId(1);
+    let item = ItemId(101);
+    let item_type = ItemTypeId(11);
+    let mut kernel = Kernel::from_genesis(
+        "r1",
+        vec![
+            FactPayload::WorldCreationReasonDefined {
+                creation_reason: "test".into(),
+                designation: "reason.test".into(),
+                genesis_admitted: true,
+                reason: BOOTSTRAP_REASON.into(),
+            },
+            FactPayload::PersonalItemTypeDefined {
+                item_type,
+                equipable: true,
+            },
+        ],
+    )
+    .expect("item type defined");
+    let snapshot = kernel
+        .import_zero_state(vec![
+            FactPayload::PlaceCreationCompleted {
+                place,
+                enclosing_place: None,
+                name: Some("Test place".into()),
+                docks: None,
+                reason: "test".into(),
+            },
+            FactPayload::CharacterCreationCompleted {
+                character: owner,
+                name: "Player".into(),
+                place,
+                reason: "test".into(),
+            },
+            FactPayload::PersonalItemInstanceDeclared {
+                item,
+                item_type,
+                owner,
+                location: ItemLocation::Carried(owner),
+                quantity: 1,
+            },
+        ])
+        .expect("uniform added to snapshot");
+    let state = state_dir();
+    let (store, _, _) = Store::open(&state, kernel.clone(), &snapshot).expect("new run");
+    let mut log = kernel.fact_log().clone();
+    log.append_produced_by(
+        1,
+        Some(owner),
+        "persist-personal-item-equipment".into(),
+        FactPayload::PersonalItemEquipmentChanged {
+            wearer: owner,
+            previous: None,
+            current: Some(item),
+        },
+    )
+    .expect("equipment fact appended");
+    store.save(&log, Some(1)).expect("equipment fact persisted");
+    drop(store);
+
+    let (store, resumed, tick) = Store::open(&state, kernel, &snapshot).expect("reopen and replay");
+    assert_eq!(tick, 1);
+    assert_eq!(resumed.personal_items().equipped(owner), Some(Some(item)));
+    assert_eq!(
+        resumed.personal_items().instance(item).unwrap().location,
+        ItemLocation::Carried(owner)
+    );
+    drop(store);
+    std::fs::remove_dir_all(state).expect("remove test run");
 }
 
 #[test]
