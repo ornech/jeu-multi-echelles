@@ -1,7 +1,7 @@
 # Décision : liberté d'action et conséquences
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-journal-de-bord.md`
+- **Statut** : acceptée, modifiée par `2026-11-20-journal-de-bord.md`, `2026-12-18-petites-quetes-en-gabarits.md`
 - **Concerne** : `docs/experience-joueur.md` (question 1.4, élargie)
 
 ## Décision

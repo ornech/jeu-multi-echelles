@@ -1,7 +1,7 @@
 # Décision : petites quêtes en mini-scénarios décrits par des gabarits
 
 - **Date** : 2026-12-18
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-18, sur instruction écrite à distance ; statut inscrit par Claude)
 - **Modifie** : `2026-11-20-liberte-d-action.md`, section « Objectifs du joueur », première puce (« Pas de quêtes scriptées… »), à l'acceptation
 - **Concerne** : `2026-12-08-contrats-autonomes-et-transports.md` ; `2026-11-25-decisions-pnj-par-regle.md` ; `docs/experience-joueur.md` (§1.4, §3.6) ; objets personnels du noyau
 - **Origine** : demande de JF du 2026-12-18 (« il manque des PNJ qui nous permettraient de faire des sortes de petites quêtes avec des récompenses de divers ordres ») ; choix de JF : forme « mini-scénario », premier PNJ « colis personnel », première récompense non monétaire « objet », calendrier « dérogation maintenant » ; rédaction de Claude

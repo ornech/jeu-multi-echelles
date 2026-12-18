@@ -90,6 +90,15 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | tirage (hasard à compteur) | `Draw` |
 | cohorte | `Cohort` |
 | matérialisation (d'un individu) | `Materialization` |
+| habitant matérialisé (individu nommé tiré d'une cohorte) | `MaterializedResident` |
+| quête (mini-scénario à étapes fixes, `specs/noyau/quete-du-colis-personnel.md`) | `Quest` |
+| gabarit de quête (donnée de catalogue décrivant les étapes d'une quête) | `QuestTemplate` |
+| étape de quête | `QuestStage` |
+| demande de quête (quête publiée, pas encore prise) | `QuestRequest` |
+| demandeur (habitant qui publie une demande de quête) | `QuestRequester` |
+| destinataire (habitant à qui la quête fait remettre un objet) | `QuestRecipient` |
+| colis (objet personnel confié pour une quête) | `Parcel` |
+| récompense de quête | `QuestReward` |
 | croyance | `Belief` |
 | perception | `Perception` |
 | assertion | `Assertion` |
