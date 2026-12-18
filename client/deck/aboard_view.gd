@@ -150,6 +150,8 @@ var quest_requesters := {}
 var _requester_rooms := {}
 ## How far each requester has spoken to the player in reach: "near" (hail) or "contact" (offer).
 var _requester_heard := {}
+## The requesters whose offer was taken, walking out of the port: avatar and remaining path.
+var _leaving_requesters: Array[Dictionary] = []
 ## Distance in metres under which a requester turns to the player (display only).
 const REQUESTER_NOTICE_M := 3.0
 ## Distance in metres under which a requester can be answered: in contact, like a counter.
@@ -703,11 +705,21 @@ func _sync_quest_requesters() -> void:
 			open[_quest_id(quest)] = true
 	if not docked or _port_passers == null:
 		open.clear()
+		for leaving: Dictionary in _leaving_requesters:
+			if is_instance_valid(leaving.avatar):
+				(leaving.avatar as Avatar).queue_free()
+		_leaving_requesters.clear()
 	for id: String in quest_requesters.keys():
 		var gone: Avatar = quest_requesters[id]
 		if not open.has(id) or not is_instance_valid(gone):
 			if is_instance_valid(gone):
-				gone.queue_free()
+				var route := PackedVector2Array() if not docked or _port_passers == null \
+						else _port_passers.exit_route(gone.position / PX)
+				if route.size() > 1:
+					gone.pose = ""
+					_leaving_requesters.append({"avatar": gone, "path": route})
+				else:
+					gone.queue_free()
 			quest_requesters.erase(id)
 			_requester_rooms.erase(id)
 			_requester_heard.erase(id)
@@ -756,6 +768,7 @@ func _sync_quest_requesters() -> void:
 ## The requesters look slowly from side to side, and at the player within reach.
 func _watch_as_requesters(delta: float) -> void:
 	_requester_watch += delta
+	_walk_out_requesters(delta)
 	for requester: Avatar in quest_requesters.values():
 		var player := position_m - requester.position / PX
 		if player.length() < REQUESTER_NOTICE_M and player != Vector2.ZERO:
@@ -766,8 +779,31 @@ func _watch_as_requesters(delta: float) -> void:
 	_speak_as_requesters(delta)
 
 
+## A requester whose offer was taken walks out of the port, and leaves the scene on arrival.
+func _walk_out_requesters(delta: float) -> void:
+	if _port_passers == null:
+		return
+	for index in range(_leaving_requesters.size() - 1, -1, -1):
+		var leaving: Dictionary = _leaving_requesters[index]
+		var walker: Avatar = leaving.avatar
+		var path: PackedVector2Array = leaving.path
+		if not is_instance_valid(walker) or path.is_empty():
+			if is_instance_valid(walker):
+				walker.queue_free()
+			_leaving_requesters.remove_at(index)
+			continue
+		var here := walker.position / PX
+		var next := here.move_toward(path[0], _port_passers.walking_speed * delta)
+		walker.position = next * PX
+		walker.advance(delta, (next - here).normalized())
+		if next.distance_to(path[0]) < 0.03:
+			path.remove_at(0)
+			leaving.path = path
+
+
 ## A requester hails the player coming near; in contact, it makes its offer, with the choices.
-## Each bubble stays a short while, comes back at contact, and goes when the player walks away.
+## The hail stays a short while; the offer stays as long as the contact; both go when the player
+## walks away.
 func _speak_as_requesters(delta: float) -> void:
 	var answered := current_quest()
 	for quest: Dictionary in quests:
@@ -804,7 +840,9 @@ func _speak_as_requesters(delta: float) -> void:
 			_requester_heard[id] = phase
 			if phase == "contact" or heard.is_empty():
 				bubble.left = float(_settings.bubble.requester_seconds)
-		else:
+			else:
+				bubble.left = 0.0
+		elif phase == "near":
 			bubble.left -= delta
 		bubble.visible = bubble.left > 0.0
 

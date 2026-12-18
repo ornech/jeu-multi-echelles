@@ -514,6 +514,23 @@ func requester_rooms() -> Array[String]:
 	return first + others
 
 
+## The walk from `from` out of the port: to a lift landing of the public hall when it has one,
+## else into the hall. Empty when out of reach.
+func exit_route(from: Vector2) -> PackedVector2Array:
+	var hall := "port_%d_room" % preload("res://deck/port_plan.gd").public_hall(_layout)
+	var target := Vector2.INF
+	for portal: Dictionary in _plan.portals:
+		if str(portal.get("piece", "")) == hall:
+			target = _portal_floor(hall, portal.get("at", Vector2.INF))
+			if target.is_finite():
+				break
+	if not target.is_finite():
+		target = free_floor_in(hall, func(_point: Vector2) -> bool: return true)
+	if not target.is_finite():
+		return PackedVector2Array()
+	return _grid.path(from, target)
+
+
 ## How many of `rooms` offer a preferred requester service.
 func preferred_count(rooms: Array[String]) -> int:
 	var preferred: Array = _route_style.get("quest_requester_services", [])

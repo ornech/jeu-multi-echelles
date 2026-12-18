@@ -1753,8 +1753,8 @@ impl Kernel {
             IntentBody::SystemControlActivate { .. } => false,
             IntentBody::PersonalItemTransfer { item, destination } => matches!(
                 fact.payload(),
-                FactPayload::PersonalItemTransferred { item: fact_item, owner, to, .. }
-                    if fact_item == item && *owner == intent.character && to == destination
+                FactPayload::PersonalItemTransferred { item: fact_item, to, .. }
+                    if fact_item == item && to == destination
             ),
             IntentBody::PersonalItemEquip { item } => matches!(
                 fact.payload(),
@@ -2209,7 +2209,8 @@ impl Kernel {
         let Some(instance) = self.personal_items().instance(item).copied() else {
             return Err(refuse("personal_storage.unknown_item"));
         };
-        if instance.owner != intent.character {
+        // The character stows what it holds, owned or carried for someone else (a quest parcel).
+        if instance.location.holder() != intent.character {
             return Err(refuse("personal_storage.not_owner"));
         }
         if self
@@ -2238,7 +2239,7 @@ impl Kernel {
         }
         let fact = FactPayload::PersonalItemTransferred {
             item,
-            owner: intent.character,
+            owner: instance.owner,
             from: instance.location,
             to: destination,
             quantity: instance.quantity,
@@ -5891,7 +5892,7 @@ impl Kernel {
         Ok(state
             .personal_items
             .instances()
-            .filter(|item| item.owner == character)
+            .filter(|item| item.location.holder() == character)
             .copied()
             .collect())
     }

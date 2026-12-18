@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_item_id_from_json_is_an_integer", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5172,6 +5172,23 @@ func test_personal_item_id_from_json_is_an_integer() -> bool:
 	return true
 
 
+## A quest parcel or reward shows in the locker under its own name, like any world item type.
+func test_every_world_item_type_is_named() -> bool:
+	var world: Variant = JSON.parse_string(FileAccess.get_file_as_string(
+			ProjectSettings.globalize_path("res://../data/catalogue/type_objet_personnel.json")))
+	var client: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/objets-personnels.json"))
+	expect(world is Array and client is Dictionary, "the item catalogues cannot be read")
+	if not world is Array or not client is Dictionary:
+		return true
+	var named := {}
+	for entry: Dictionary in client.get("types", []):
+		if not str(entry.get("designation", "")).is_empty():
+			named[int(entry.get("id", 0))] = true
+	for entry: Dictionary in world:
+		expect(named.has(int(entry.get("code", 0))), "item type %s has no name" % [entry.get("code")])
+	return true
+
+
 ## The pistol is drawn only while a carried item allows shooting: once stored away, it is gone.
 func test_pistol_needs_a_carried_weapon() -> bool:
 	var view := _new_aboard()
@@ -5219,7 +5236,7 @@ func test_personal_storage_confirms_room() -> bool:
 
 
 ## QC-R7: each open offer has its own requester, waiting still in the public hall, parcel in
-## hand; the player answers the nearest one, and a requester leaves once its offer is taken.
+## hand; the player answers the nearest one, and a requester walks away once its offer is taken.
 func test_quest_requester() -> bool:
 	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
 		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",
@@ -5269,7 +5286,7 @@ func test_quest_requester() -> bool:
 			"the requester does not turn to the nearby player: %s" % first.rotation)
 	var said: Node2D = view.quest_bubbles.get(AboardView._quest_id(offer))
 	var choice := view.texts.text("client.aboard.quest_choice")
-	expect(said != null and not said.visible, "the requester's bubble stays more than a short while")
+	expect(said != null and said.visible, "the requester's offer goes while the player is in contact")
 	view.position_m = first.position / AboardView.PX + Vector2(2.0, 0)
 	view._process(1.0 / 30.0)
 	expect(said != null and not said.visible, "the bubble comes back when the player steps back")
@@ -5291,6 +5308,17 @@ func test_quest_requester() -> bool:
 	view.receive(message)
 	expect(view.quest_requesters.size() == 1 and view.quest_requesters.values()[0] == second,
 			"the requester stays after the offer is taken")
+	expect(is_instance_valid(first) and not first.is_queued_for_deletion(),
+			"the requester vanishes instead of walking away once its offer is taken")
+	var start := first.position
+	var frames := 0
+	while not view._leaving_requesters.is_empty() and frames < 3000:
+		view._process(1.0 / 30.0)
+		frames += 1
+		if frames == 30:
+			expect(first.position != start, "the requester does not walk away once its offer is taken")
+	expect(view._leaving_requesters.is_empty() and first.is_queued_for_deletion(),
+			"the requester never leaves the scene after walking away")
 	view.free()
 	return true
 

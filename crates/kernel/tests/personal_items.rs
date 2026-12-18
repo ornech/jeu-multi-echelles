@@ -159,7 +159,7 @@ fn pi_j2_t02_owner_authorization_and_capacity_refusals_do_not_mutate_items() {
     seeds.push(ItemSeed {
         id: 301,
         owner: cabin::NPC,
-        location: ItemLocation::Carried(cabin::CAPTAIN),
+        location: ItemLocation::Carried(cabin::NPC),
         quantity: 11,
     });
     let mut kernel = cabin::kernel_with_items(&seeds);
@@ -196,6 +196,42 @@ fn pi_j2_t02_owner_authorization_and_capacity_refusals_do_not_mutate_items() {
     );
     assert_eq!(kernel.personal_items(), &before);
     assert_eq!(kernel.fact_log().head(), head);
+}
+
+/// A quest parcel is owned by its requester and carried by the character: the character stows
+/// and takes it back like its own items, and it keeps its owner.
+#[test]
+fn pi_j2_t05_an_item_carried_for_someone_else_is_stowed_and_keeps_its_owner() {
+    use common::cabin::{self, ItemSeed};
+
+    let (mut kernel, zero) = cabin::kernel_with_items_and_snapshot(&[ItemSeed {
+        id: 400,
+        owner: cabin::NPC,
+        location: ItemLocation::Carried(cabin::CAPTAIN),
+        quantity: 1,
+    }]);
+    cabin::captain_move_to_cabin(&mut kernel, 1).expect("captain entered private cabin");
+    let carried = *kernel.personal_items().instance(ItemId(400)).unwrap();
+    assert_eq!(
+        kernel.personal_storage_view(cabin::CAPTAIN).unwrap(),
+        vec![carried]
+    );
+    let store = transfer(400, ItemLocation::Locker(cabin::CAPTAIN), "stow-parcel");
+    kernel.submit_intent(2, &store).expect("carried item stowed");
+    let stored = *kernel.personal_items().instance(ItemId(400)).unwrap();
+    assert_eq!(stored.owner, cabin::NPC);
+    assert_eq!(stored.location, ItemLocation::Locker(cabin::CAPTAIN));
+    assert!(matches!(kernel.intent_status(&store), IntentStatus::Same(_)));
+    let take = transfer(400, ItemLocation::Carried(cabin::CAPTAIN), "take-parcel");
+    kernel.submit_intent(3, &take).expect("stowed item taken back");
+    assert_eq!(
+        kernel.personal_items().instance(ItemId(400)).unwrap().location,
+        ItemLocation::Carried(cabin::CAPTAIN)
+    );
+    let log = kernel.fact_log().clone();
+    let head = kernel.fact_log().head();
+    let restored = Kernel::restore(&zero, log, head).expect("replayed world");
+    assert_eq!(restored.personal_items(), kernel.personal_items());
 }
 
 #[test]
