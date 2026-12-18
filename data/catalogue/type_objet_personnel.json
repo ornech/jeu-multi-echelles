@@ -14,5 +14,37 @@
     "designation": "item.civilian_uniform",
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "id": "3",
+    "code": 3,
+    "equipable": false,
+    "designation": "item.personal_parcel",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "4",
+    "code": 4,
+    "equipable": false,
+    "designation": "item.antique_watch",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "5",
+    "code": 5,
+    "equipable": false,
+    "designation": "item.woven_scarf",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "6",
+    "code": 6,
+    "equipable": false,
+    "designation": "item.bound_notebook",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

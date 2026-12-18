@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/npc.individual.materialized.v1.schema.json",
+  "title": "npc.individual.materialized",
+  "description": "Materializes a named inhabitant out of a station cohort, which loses one member (QC-R4).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "individual",
+    "cohort",
+    "station",
+    "name_seed"
+  ],
+  "properties": {
+    "individual": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cohort": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name_seed": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

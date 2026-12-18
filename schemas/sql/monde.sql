@@ -623,6 +623,26 @@ create table monde."evenement_a_signaler" (
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
+create table monde."gabarit_de_quete" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "cle_de_texte" text not null check (length("cle_de_texte") > 0),
+  "periode_de_declenchement" bigint not null check ("periode_de_declenchement" >= 0),
+  "probabilite_de_publication" bigint not null check ("probabilite_de_publication" >= 0),
+  "duree_de_validite" bigint not null check ("duree_de_validite" >= 0),
+  "delai_de_livraison" bigint not null check ("delai_de_livraison" >= 0),
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  "transporter_colis" text not null check (length("transporter_colis") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("periode_de_declenchement" > 0),
+  check ("duree_de_validite" > 0),
+  check ("delai_de_livraison" > 0)
+);
+
 create table monde."genre_reserve" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1164,6 +1184,14 @@ create table monde."propriete" (
   check ("exigee" in (0, 1))
 );
 
+create table monde."recompenser" (
+  "rang" bigint not null check ("rang" >= 0),
+  "gabarit_de_quete" text not null check (length("gabarit_de_quete") > 0),
+  "type_objet_personnel" text not null check (length("type_objet_personnel") > 0),
+  primary key ("gabarit_de_quete", "type_objet_personnel"),
+  unique ("rang")
+);
+
 create table monde."regle_active" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1561,6 +1589,9 @@ alter table monde."etre_envers" add foreign key ("de")
 alter table monde."etre_envers" add foreign key ("envers")
   references monde."organisation" ("id") deferrable initially deferred;
 
+alter table monde."gabarit_de_quete" add foreign key ("transporter_colis")
+  references monde."type_objet_personnel" ("id") deferrable initially deferred;
+
 alter table monde."groupe_propulsion_installe" add foreign key ("utiliser_groupe_de_propulsion")
   references monde."groupe_de_propulsion" ("id") deferrable initially deferred;
 
@@ -1728,6 +1759,12 @@ alter table monde."prereglage" add foreign key ("configurer")
 
 alter table monde."processus_industriel" add foreign key ("lieu")
   references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."recompenser" add foreign key ("gabarit_de_quete")
+  references monde."gabarit_de_quete" ("id") deferrable initially deferred;
+
+alter table monde."recompenser" add foreign key ("type_objet_personnel")
+  references monde."type_objet_personnel" ("id") deferrable initially deferred;
 
 alter table monde."regle_d_engagement" add foreign key ("porter_regle_d_engagement")
   references monde."organisation" ("id") deferrable initially deferred;

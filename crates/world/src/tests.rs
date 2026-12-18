@@ -691,6 +691,44 @@ fn a_sourced_value_without_status_or_source_is_refused() {
     }
 }
 
+// QC-R1: the quest template of the catalogue reaches the kernel with its parcel, rewards,
+// durations and text keys.
+#[test]
+fn the_quest_template_becomes_a_definition_fact() {
+    let facts = build_facts(&sources()).unwrap();
+    let templates: Vec<_> = facts
+        .iter()
+        .filter_map(|f| match f {
+            FactPayload::QuestTemplateDefined {
+                template,
+                parcel_type,
+                rewards,
+                period_ticks,
+                publication_ppm,
+                validity_ticks,
+                delay_ticks,
+                texts,
+            } => Some((
+                *template,
+                parcel_type.0,
+                rewards.iter().map(|r| r.0).collect::<Vec<_>>(),
+                (*period_ticks, *publication_ppm, *validity_ticks, *delay_ticks),
+                texts.clone(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(templates.len(), 1);
+    let (template, parcel, rewards, durations, texts) = &templates[0];
+    assert_eq!(*template, 1);
+    assert_eq!(*parcel, 3);
+    assert_eq!(rewards, &[4, 5, 6]);
+    assert_eq!(*durations, (1440, 200_000, 7200, 28_800));
+    assert_eq!(texts["offered"], "quest.personal_parcel.offered");
+    assert_eq!(texts.len(), 6);
+    Kernel::from_genesis("r1", facts).expect("the kernel admits the template");
+}
+
 // The mine definitions of the catalogue reach the kernel and give a spec.
 #[test]
 fn the_mine_catalogue_becomes_definition_facts_the_kernel_reads_back() {

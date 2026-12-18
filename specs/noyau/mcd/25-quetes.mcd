@@ -1,0 +1,5 @@
+% Gabarits de quête (specs/noyau/quete-du-colis-personnel.md, QC-R1).
+GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, probabilité de publication, durée de validité, délai de livraison, statut, source, provisoire, remplacé par
+TYPE_OBJET_PERSONNEL: id type objet personnel
+TRANSPORTER_COLIS, 11 GABARIT_DE_QUÊTE, 0N TYPE_OBJET_PERSONNEL
+RÉCOMPENSER, 0N GABARIT_DE_QUÊTE, 0N TYPE_OBJET_PERSONNEL

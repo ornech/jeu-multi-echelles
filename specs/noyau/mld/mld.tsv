@@ -280,6 +280,17 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 ÉVÉNEMENT_À_SIGNALER	source			normal_attribute	False					
 ÉVÉNEMENT_À_SIGNALER	provisoire			normal_attribute	False					
 ÉVÉNEMENT_À_SIGNALER	remplacé par			normal_attribute	False					
+GABARIT_DE_QUÊTE	id gabarit de quête	!		primary_key	True					
+GABARIT_DE_QUÊTE	clé de texte			normal_attribute	False					
+GABARIT_DE_QUÊTE	période de déclenchement			normal_attribute	False					
+GABARIT_DE_QUÊTE	probabilité de publication			normal_attribute	False					
+GABARIT_DE_QUÊTE	durée de validité			normal_attribute	False					
+GABARIT_DE_QUÊTE	délai de livraison			normal_attribute	False					
+GABARIT_DE_QUÊTE	statut			normal_attribute	False					
+GABARIT_DE_QUÊTE	source			normal_attribute	False					
+GABARIT_DE_QUÊTE	provisoire			normal_attribute	False					
+GABARIT_DE_QUÊTE	remplacé par			normal_attribute	False					
+GABARIT_DE_QUÊTE	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	TRANSPORTER_COLIS		
 GENRE_RÉSERVÉ	id genre réservé	!		primary_key	True					
 GENRE_RÉSERVÉ	statut			normal_attribute	False					
 GENRE_RÉSERVÉ	source			normal_attribute	False					
@@ -524,6 +535,8 @@ PROPRIÉTÉ	désignation			normal_attribute	False
 PROPRIÉTÉ	unité			normal_attribute	False					
 PROPRIÉTÉ	agrégation			normal_attribute	False					
 PROPRIÉTÉ	exigée			normal_attribute	False					
+RÉCOMPENSER	id gabarit de quête	!		primary_foreign_key	True	GABARIT_DE_QUÊTE	GABARIT_DE_QUÊTE	RÉCOMPENSER		
+RÉCOMPENSER	id type objet personnel	!		primary_foreign_key	True	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	RÉCOMPENSER		
 RÈGLE_ACTIVE	id règle active	!		primary_key	True					
 RÈGLE_ACTIVE	version			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	id règle de consignation	!		primary_key	True					

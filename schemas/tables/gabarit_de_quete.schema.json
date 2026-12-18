@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gabarit_de_quete",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cle_de_texte": {
+      "type": "string",
+      "minLength": 1
+    },
+    "periode_de_declenchement": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "probabilite_de_publication": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duree_de_validite": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "delai_de_livraison": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transporter_colis": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "transporter_colis"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "transporter_colis": "type_objet_personnel"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "cle_de_texte"
+    },
+    {
+      "kind": "required",
+      "column": "periode_de_declenchement"
+    },
+    {
+      "kind": "required",
+      "column": "probabilite_de_publication"
+    },
+    {
+      "kind": "required",
+      "column": "duree_de_validite"
+    },
+    {
+      "kind": "required",
+      "column": "delai_de_livraison"
+    },
+    {
+      "kind": "required",
+      "column": "transporter_colis"
+    },
+    {
+      "kind": "greater_than",
+      "column": "periode_de_declenchement",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_de_validite",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "delai_de_livraison",
+      "value": 0
+    }
+  ]
+}
