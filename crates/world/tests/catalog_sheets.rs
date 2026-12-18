@@ -565,10 +565,10 @@ fn cp_t03_a_preset_or_a_slot_outside_its_class_is_refused() {
         FREIGHTER,
         |class| {
             class["categories"]["security"] = json!(false);
-            class["emplacements"]
-                .as_object_mut()
-                .expect("slots")
-                .remove("airlock_control");
+            let slots = class["emplacements"].as_object_mut().expect("slots");
+            // Every slot of the security category goes with it.
+            slots.remove("airlock_control");
+            slots.remove("exoskeleton");
             drop_room(class, 13, 12);
         },
         DefinitionError::PresetCategoryAbsent,

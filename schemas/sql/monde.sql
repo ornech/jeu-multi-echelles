@@ -992,7 +992,7 @@ create table monde."objet_personnel" (
   "id" bigint not null check ("id" >= 0),
   "quantite" bigint not null check ("quantite" >= 0),
   "emplacement" text not null check (length("emplacement") > 0),
-  "etre_de_type" text not null check (length("etre_de_type") > 0),
+  "appartenir_au_type" text not null check (length("appartenir_au_type") > 0),
   "etre_possede_par_personnage" bigint not null check ("etre_possede_par_personnage" >= 0),
   primary key ("id"),
   unique ("rang"),
@@ -1710,7 +1710,7 @@ alter table monde."module_installe" add foreign key ("installer_module")
 alter table monde."module_installe" add foreign key ("equiper_vaisseau")
   references monde."vaisseau" ("id") deferrable initially deferred;
 
-alter table monde."objet_personnel" add foreign key ("etre_de_type")
+alter table monde."objet_personnel" add foreign key ("appartenir_au_type")
   references monde."type_objet_personnel" ("id") deferrable initially deferred;
 
 alter table monde."objet_personnel" add foreign key ("etre_possede_par_personnage")

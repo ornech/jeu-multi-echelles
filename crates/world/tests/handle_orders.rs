@@ -175,13 +175,14 @@ impl Run {
 fn mc_t04_a_handle_order_is_accepted_and_refused_with_the_code_of_b5() {
     let mut run = Run::new();
     let container = run.containers[0];
-    let member = run.handle(HandleDirection::Load, Some(container));
+    // The container waits on the drop zone: unloading it from the hold is refused by B5.
+    let member = run.handle(HandleDirection::Unload, Some(container));
     run.advance(60);
     let ended = run.ended();
     assert_eq!(ended.len(), 1, "{ended:?}");
     assert_eq!(ended[0].0, member);
     assert_eq!(ended[0].1, CrewOrderEnd::Refused);
-    assert!(ended[0].2.as_deref().is_some_and(|c| !c.is_empty()));
+    assert_eq!(ended[0].2.as_deref(), Some("cargo_unknown_container"));
     assert!(run.kernel.handling_tasks().is_empty());
 }
 

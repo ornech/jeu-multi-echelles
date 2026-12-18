@@ -33,6 +33,8 @@ fn the_launch_signals_the_unloaded_data() {
     let written: Vec<&str> = stderr
         .lines()
         .filter_map(|line| line.strip_prefix("[world] "))
+        // Each line carries the UTC time of day before the notice.
+        .map(|line| line.split_once(' ').map_or(line, |(_, notice)| notice))
         .collect();
     assert_eq!(written, expected);
 }

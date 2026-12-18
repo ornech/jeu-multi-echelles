@@ -197,7 +197,11 @@ fn crew_death_and_uniform_survive_reopening_then_reset() {
     let state = state_dir();
     let (store, mut kernel, _) =
         Store::open(&state, loaded.kernel.clone(), &loaded.zero_snapshot).expect("new run");
+    // The carried weapon's damage decides how many hits kill (capacites-des-objets, rule 3).
     for tick in 1..=3 {
+        if kernel.crew_hp(victim) == Some(0) {
+            break;
+        }
         kernel
             .submit_intent(
                 tick,
@@ -210,9 +214,11 @@ fn crew_death_and_uniform_survive_reopening_then_reset() {
             )
             .expect("hit");
     }
+    // The uniform is taken on the corpse before it expires.
+    let take = kernel.crew_dead_at(victim).expect("victim dead") + 1;
     kernel
         .submit_intent(
-            4,
+            take,
             &Intent {
                 intent_id: "take-uniform".into(),
                 character,
@@ -226,6 +232,9 @@ fn crew_death_and_uniform_survive_reopening_then_reset() {
         .expect("station");
     let counter = kernel.station_counter(station).expect("counter");
     for number in 1..=3 {
+        if kernel.clerk_hp(counter) == Some(0) {
+            break;
+        }
         kernel
             .submit_intent(
                 4,

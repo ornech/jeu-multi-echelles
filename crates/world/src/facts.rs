@@ -764,9 +764,9 @@ fn creations(src: &Sources, reason: &str, zero: bool) -> Result<Vec<FactPayload>
             out.push(FactPayload::PersonalItemInstanceDeclared {
                 item: ItemId(r.id("id")?),
                 item_type: ItemTypeId(
-                    r.text("etre_de_type")?
+                    r.text("appartenir_au_type")?
                         .parse()
-                        .map_err(|_| r.bad("etre_de_type"))?,
+                        .map_err(|_| r.bad("appartenir_au_type"))?,
                 ),
                 owner: kernel::EntityId(owner),
                 location,

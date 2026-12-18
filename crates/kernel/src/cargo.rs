@@ -102,7 +102,6 @@ pub enum CargoError {
     RampNotReachable,
     /// The ramp is moving.
     RampMoving,
-    HandlingRampClosed,
     HandlingSlotInvalid,
     HandlingEquipmentBusy,
     HandlingContainerBusy,
@@ -151,7 +150,6 @@ impl CargoError {
             Self::MissingField => "champs_non_conformes",
             Self::RampNotReachable => "ramp_not_reachable",
             Self::RampMoving => "ramp_moving",
-            Self::HandlingRampClosed => "handling_ramp_closed",
             Self::HandlingSlotInvalid => "handling_slot_invalid",
             Self::HandlingEquipmentBusy => "handling_equipment_busy",
             Self::HandlingContainerBusy => "handling_container_busy",

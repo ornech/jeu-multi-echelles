@@ -677,6 +677,12 @@ impl Population {
         })
     }
 
+    /// The ledger reason of a death in a cohort, given by the demography of its category.
+    pub(crate) fn death_reason(&self, cohort: EntityId) -> Option<&str> {
+        let category = self.cohorts.get(&cohort)?.category;
+        Some(self.demographies.get(&category)?.death_reason.as_str())
+    }
+
     /// The application the assessment of a cohort calls for, with the identifier of that
     /// assessment.
     pub(crate) fn demography_applied(&self, cohort: i64) -> Option<(String, FactPayload)> {

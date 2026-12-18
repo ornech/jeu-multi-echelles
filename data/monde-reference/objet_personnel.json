@@ -1,14 +1,14 @@
 [
   {
     "id": 1001,
-    "etre_de_type": "1",
+    "appartenir_au_type": "1",
     "etre_possede_par_personnage": 3,
     "emplacement": "porte",
     "quantite": 1
   },
   {
     "id": 1002,
-    "etre_de_type": "2",
+    "appartenir_au_type": "2",
     "etre_possede_par_personnage": 3,
     "emplacement": "porte",
     "quantite": 1

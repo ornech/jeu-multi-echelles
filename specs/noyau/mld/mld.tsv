@@ -439,7 +439,7 @@ NATURE_DE_DÉTRESSE	source			normal_attribute	False
 OBJET_PERSONNEL	id objet personnel	!		primary_key	True					
 OBJET_PERSONNEL	quantité			normal_attribute	False					
 OBJET_PERSONNEL	emplacement			normal_attribute	False					
-OBJET_PERSONNEL	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	ÊTRE_DE_TYPE		
+OBJET_PERSONNEL	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	APPARTENIR_AU_TYPE		
 OBJET_PERSONNEL	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÊTRE_POSSÉDÉ_PAR_PERSONNAGE		
 OFFRIR	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	OFFRIR		
 OFFRIR	id sorte	!		primary_foreign_key	True	SORTE	SORTE	OFFRIR		

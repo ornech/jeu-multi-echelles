@@ -16,7 +16,7 @@
       "type": "string",
       "minLength": 1
     },
-    "etre_de_type": {
+    "appartenir_au_type": {
       "type": "string",
       "minLength": 1
     },
@@ -34,7 +34,7 @@
   },
   "required": [
     "id",
-    "etre_de_type"
+    "appartenir_au_type"
   ],
   "additionalProperties": false,
   "x-scope": "world",
@@ -42,7 +42,7 @@
     "id"
   ],
   "x-references": {
-    "etre_de_type": "type_objet_personnel",
+    "appartenir_au_type": "type_objet_personnel",
     "etre_possede_par_personnage": "personnage"
   },
   "x-unique": [],

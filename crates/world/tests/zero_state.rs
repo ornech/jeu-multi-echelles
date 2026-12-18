@@ -131,8 +131,10 @@ fn every_starting_place_controller_reaches_the_kernel() {
 
 #[test]
 fn a_reported_hit_records_one_fact_for_a_crew_member_in_the_same_room() {
-    let (sources, world, _) = imported();
-    let mut kernel = world.clone();
+    // The full starting world: the played character carries its starting weapon.
+    let world = world::starting::load(&repo()).expect("the starting world loads");
+    let sources = &world.sources;
+    let mut kernel = world.kernel;
     let attacker = kernel
         .controlled_character("compte-test")
         .expect("played character");

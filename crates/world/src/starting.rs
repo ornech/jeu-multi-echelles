@@ -162,7 +162,7 @@ fn add_personal_loadouts(sources: &mut Sources) -> Result<(), LoadError> {
         for (item_type, quantity) in &loadout {
             items.push(json!({
                 "id": next_id,
-                "etre_de_type": item_type,
+                "appartenir_au_type": item_type,
                 "etre_possede_par_personnage": owner,
                 "emplacement": "porte",
                 "quantite": quantity,

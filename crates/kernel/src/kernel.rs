@@ -3360,13 +3360,11 @@ impl Kernel {
         if dx * dx + dy * dy > 8_000_i128.pow(2) {
             return Err(IntentRejection::Projectile("projectile.out_of_range"));
         }
-        let cohort = self
-            .log
-            .state()
-            .population
+        let population = &self.log.state().population;
+        let (cohort, ledger_reason) = population
             .cohorts()
             .find(|(_, cohort)| cohort.station == station && cohort.headcount > 0)
-            .map(|(id, _)| id)
+            .and_then(|(id, _)| Some((id, population.death_reason(id)?.to_owned())))
             .ok_or(IntentRejection::Projectile("projectile.no_population"))?;
         let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
         let killed = self
@@ -3403,7 +3401,7 @@ impl Kernel {
                 FactPayload::CohortMembersLeft {
                     cohort,
                     count: 1,
-                    ledger_reason: "population.death".into(),
+                    ledger_reason,
                 },
             )
             .map_err(IntentRejection::Log)?;

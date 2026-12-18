@@ -17,7 +17,11 @@ const REFERENCE_DEMANDS: [(i64, i64); 2] = [(STATION, 57_000), (COLONY, 11_400)]
 
 fn sources() -> Sources {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    read_sources(&Layout::under(&root)).expect("the files are readable")
+    let mut sources = read_sources(&Layout::under(&root)).expect("the files are readable");
+    // Quest requesters leave their cohort (QC-R4): they stay out of these counts.
+    sources.catalogue.remove("gabarit_de_quete");
+    sources.catalogue.remove("recompenser");
+    sources
 }
 
 fn loaded() -> Kernel {

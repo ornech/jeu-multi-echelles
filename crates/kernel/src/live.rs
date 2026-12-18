@@ -525,6 +525,8 @@ impl LiveLog {
     /// Replaces the state by the one the zero state of the world gives, before its checkpoint.
     pub(crate) fn set_zero_state(&mut self, mut state: LiveState) {
         state.set_seed(self.seed());
+        #[cfg(feature = "test-support")]
+        self.probe.set_base(&state, self.facts.len());
         self.state = state;
     }
 
@@ -766,6 +768,10 @@ impl LiveLog {
             state.index(fact);
         }
         let len = facts.len();
+        #[cfg(feature = "test-support")]
+        let mut probe = probe::Probe::default();
+        #[cfg(feature = "test-support")]
+        probe.set_base(&state, len);
         Ok(LiveLog {
             facts,
             state,
@@ -773,7 +779,7 @@ impl LiveLog {
             rules,
             booked: len,
             #[cfg(feature = "test-support")]
-            probe: probe::Probe::default(),
+            probe,
         })
     }
 
@@ -831,6 +837,7 @@ fn authenticate(
 /// live state with a replay and makes a write fail.
 #[cfg(feature = "test-support")]
 mod probe {
+    use alloc::boxed::Box;
     use core::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{LiveLog, LiveState};
@@ -842,6 +849,9 @@ mod probe {
         reads: AtomicUsize,
         /// Writes still allowed; `None`: all of them.
         writes_left: Option<usize>,
+        /// Where a replay starts: the state no fact gives (zero state or restored snapshot)
+        /// and the number of facts it holds; `None`: the empty state before any fact.
+        base: Option<(Box<LiveState>, usize)>,
     }
 
     impl Clone for Probe {
@@ -849,11 +859,16 @@ mod probe {
             Probe {
                 reads: AtomicUsize::new(self.reads.load(Ordering::Relaxed)),
                 writes_left: self.writes_left,
+                base: self.base.clone(),
             }
         }
     }
 
     impl Probe {
+        pub(super) fn set_base(&mut self, state: &LiveState, followed: usize) {
+            self.base = Some((Box::new(state.clone()), followed));
+        }
+
         pub(super) fn count_read(&self) {
             self.reads.fetch_add(1, Ordering::Relaxed);
         }
@@ -892,9 +907,15 @@ mod probe {
         }
 
         fn replayed(&self) -> LiveState {
-            let mut state = LiveState::default();
-            state.set_seed(self.seed());
-            for fact in self.facts.iter() {
+            let (mut state, from) = match &self.probe.base {
+                Some((base, followed)) => (LiveState::clone(base), *followed),
+                None => {
+                    let mut state = LiveState::default();
+                    state.set_seed(self.seed());
+                    (state, 0)
+                }
+            };
+            for fact in self.facts.iter().skip(from) {
                 state.follow(fact);
             }
             state

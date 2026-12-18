@@ -243,7 +243,15 @@ impl Run {
                 _ => assert_eq!(slot, None, "seed {seed} step {step}: {id:?} has a slot"),
             }
         }
-        let tasks = self.kernel.handling_tasks();
+        // HM-I1 holds for the tasks that run: an actor's queued tasks keep his equipment.
+        let all = self.kernel.handling_tasks();
+        let tasks: Vec<_> = all
+            .iter()
+            .filter(|(id, task)| {
+                !all.iter()
+                    .any(|(other, queued)| queued.actor == task.actor && other < id)
+            })
+            .collect();
         for (i, (_, a)) in tasks.iter().enumerate() {
             for (_, b) in &tasks[i + 1..] {
                 assert_ne!(a.equipment, b.equipment, "seed {seed} step {step}");

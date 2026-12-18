@@ -279,7 +279,12 @@ fn column_notice(table: &str, column: &str, rows: usize) -> Notice {
 /// The rooms of each vessel class, by identifier and genre, as the reference data gives them.
 fn class_rooms(s: &Sources) -> BTreeMap<String, Vec<(String, String)>> {
     let mut rooms: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
-    for row in &s.catalogue["piece_de_pont"].rows {
+    // The captain's private cabin is no room of the crew's routine.
+    let shared = s.catalogue["piece_de_pont"]
+        .rows
+        .iter()
+        .filter(|row| row.get("cabine_privee") != Some(&json!(true)));
+    for row in shared {
         let text = |c: &str| row[c].as_str().expect("a text").to_string();
         let id = text("id");
         let id = id
@@ -372,8 +377,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("declarer_classe", "remplace_par", 14),
             column_notice("declarer_module", "provisoire", 1),
             column_notice("declarer_module", "remplace_par", 1),
-            column_notice("declarer_systeme", "provisoire", 12),
-            column_notice("declarer_systeme", "remplace_par", 12),
+            column_notice("declarer_systeme", "provisoire", 14),
+            column_notice("declarer_systeme", "remplace_par", 14),
             column_notice("evenement_a_signaler", "provisoire", 6),
             column_notice("evenement_a_signaler", "remplace_par", 6),
             column_notice("journee_type", "provisoire", 6),
@@ -388,8 +393,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("metier_qui_commande", "provisoire", 1),
             column_notice("metier_qui_commande", "remplace_par", 1),
             column_notice("organisation", "regir_organisation", 2),
-            column_notice("parole", "provisoire", 7),
-            column_notice("parole", "remplace_par", 7),
+            column_notice("parole", "provisoire", 8),
+            column_notice("parole", "remplace_par", 8),
             column_notice("pause", "provisoire", 1),
             column_notice("pause", "remplace_par", 1),
             column_notice("personnage", "etat", 2),
@@ -399,7 +404,7 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         ]
     );
     assert_eq!(
-        notices(&sources())[20].to_string(),
+        column_notice("corps", "provisoire", 9).to_string(),
         "world.column_not_loaded corps provisoire 9"
     );
 }
