@@ -929,8 +929,8 @@ pub struct AboardQuest {
     pub requester: String,
     pub recipient: String,
     pub recipient_station: String,
-    /// Delivery delay once accepted, in ticks.
-    pub delay_ticks: u64,
+    /// Delivery delay once accepted, in world milliseconds.
+    pub delay_ms: u64,
     /// Delivery deadline of an accepted quest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due: Option<u64>,

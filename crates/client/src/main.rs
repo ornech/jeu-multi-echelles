@@ -238,6 +238,20 @@ enum Command {
         #[arg(long)]
         uniform: u64,
     },
+    /// Accepts a perceived parcel request by its handle (specs/noyau/quete-du-colis-personnel.md).
+    QuestAccept {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        quest: u64,
+    },
+    /// Hands over the parcel of an accepted request by its handle.
+    QuestDeliver {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        quest: u64,
+    },
     /// Orders the vessel of the character to leave for a station with a dock, and writes the
     /// result as one JSON line (specs/noyau/ordre-de-depart.md, section 3.5).
     Depart {
@@ -823,6 +837,21 @@ async fn uniform_agent(
     }
 }
 
+async fn quest_agent(key: &KeyChoice, link: &Link, kind: &str, quest: u64) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.quest(kind, quest).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// The departure agent (`specs/noyau/ordre-de-depart.md`, section 3.5): the result of the order
 /// as one line.
 async fn depart_agent(key: &KeyChoice, link: &Link, to: &str, acceleration: i64) -> ExitCode {
@@ -1262,6 +1291,12 @@ async fn main() -> ExitCode {
         } => uniform_agent(&key, &link, member, None, station_member).await,
         Command::OutfitWear { link, uniform } => {
             uniform_agent(&key, &link, None, Some(uniform), None).await
+        }
+        Command::QuestAccept { link, quest } => {
+            quest_agent(&key, &link, "quest.accept", quest).await
+        }
+        Command::QuestDeliver { link, quest } => {
+            quest_agent(&key, &link, "quest.deliver", quest).await
         }
         Command::Depart {
             link,

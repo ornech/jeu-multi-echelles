@@ -39,9 +39,15 @@ signal station_passer_hit_requested(slot: int, x_mm: int, y_mm: int)
 signal station_uniform_take_requested(handle: int)
 signal uniform_take_requested(member: int)
 signal outfit_wear_requested(uniform: int)
+## Accept or deliver a perceived parcel request (quete-du-colis-personnel.md): `kind` is
+## `quest_accept` or `quest_deliver`, `handle` the rank the server gave.
+signal quest_requested(kind: String, handle: int)
+## The quests of each aboard image, for the Datapad.
+signal quests_received(quests: Array)
 
 const PoliceEscort := preload("res://deck/police_escort.gd")
 const Amounts := preload("res://scripts/amounts.gd")
+const DAY_MS := 86_400_000
 const TraceLog := preload("res://scripts/trace_log.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const PortPlan := preload("res://deck/port_plan.gd")
@@ -125,6 +131,10 @@ var pending := ""
 var left_room := ""
 ## The translated reason of the last refused move, shown on one line.
 var notice := ""
+## The parcel requests the server lets the character perceive, with their handles.
+var quests: Array = []
+## Requests refused by the player: the refusal stays in the client (QC-R8).
+var _refused_quests := {}
 ## No walking while the screens of the console are open.
 var frozen := false
 var avatar: Avatar
@@ -399,6 +409,8 @@ func _label(at: Vector2, size_px: int) -> Label:
 ## Takes one `aboard` message of the server.
 func receive(message: Dictionary) -> void:
 	TraceLog.tick = int(message.get("tick", TraceLog.tick))
+	quests = message.get("quests", [])
+	quests_received.emit(quests)
 	_trace_connection("view.receive tick=%s state=%s room=%s shown=%s pending=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),
 		message.get("me", {}).get("room", "?"), shown_room, pending])
@@ -623,6 +635,53 @@ func _is_received(item: Dictionary) -> bool:
 		return true
 	var destination := str(item.get("destination", ""))
 	return not destination.is_empty() and destination == dock_name
+
+
+## The request the player can answer here: an offer of the hall not refused (QC-R6, QC-R7), else
+## an accepted request whose recipient is here (QC-R11).
+func current_quest() -> Dictionary:
+	for quest: Dictionary in quests:
+		if quest.get("stage") == "offered" and bool(quest.get("here", false)) \
+				and not _refused_quests.has(_quest_id(quest)):
+			return quest
+	for quest: Dictionary in quests:
+		if quest.get("stage") == "accepted" and bool(quest.get("here", false)):
+			return quest
+	return {}
+
+
+func _quest_lines() -> PackedStringArray:
+	var quest := current_quest()
+	if quest.is_empty():
+		return PackedStringArray()
+	var params := quest.duplicate()
+	params["days"] = int(quest.get("delay_ms", 0)) / DAY_MS
+	if quest.stage == "offered":
+		return PackedStringArray([texts.text(str(quest.text), params),
+				texts.text("client.aboard.quest_choice")])
+	return PackedStringArray([texts.text("client.aboard.quest_deliver", params)])
+
+
+## Y accepts an offer or hands over the parcel, N refuses an offer.
+func _quest_key(event: InputEventKey) -> bool:
+	var quest := current_quest()
+	if quest.is_empty():
+		return false
+	var key := _event_key(event)
+	if key == KEY_Y:
+		quest_requested.emit("quest_accept" if quest.stage == "offered" else "quest_deliver",
+				int(quest.handle))
+		return true
+	if key == KEY_N and quest.stage == "offered":
+		_refused_quests[_quest_id(quest)] = true
+		_show_state()
+		return true
+	return false
+
+
+static func _quest_id(quest: Dictionary) -> String:
+	return "%s|%s|%s" % [quest.get("requester", ""), quest.get("recipient", ""),
+			quest.get("recipient_station", "")]
 
 
 ## B8 R8: a Datapad notification takes the status line; `clear_notification` hands it back to the
@@ -1646,6 +1705,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The interface owner routes gameplay before GUI buttons consume keyboard events.
 func handle_game_input(event: InputEvent) -> void:
+	if state == "aboard" and not frozen and not dead and not cuffed and event is InputEventKey \
+			and event.pressed and not event.echo and _quest_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if cuffed and not dead and not frozen and state == "aboard" \
 			and bool(_police_status.get("detained", false)) and not _bail_pending \
 			and event is InputEventKey and event.pressed and not event.echo \
@@ -4957,6 +5020,7 @@ func _show_state() -> void:
 		_prompt.text = ""
 		_prompt.visible = false
 		return
+	lines.append_array(_quest_lines())
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
 	lines.append(texts.text("client.aboard.civilian" if not wardrobe.worn_uniform.is_empty() \
 			else "client.aboard.uniform", {"faction": wardrobe.last_uniform}))

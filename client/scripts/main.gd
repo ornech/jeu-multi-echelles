@@ -271,6 +271,8 @@ func _enter_aboard() -> void:
 	aboard.uniform_take_requested.connect(_take_uniform)
 	aboard.station_uniform_take_requested.connect(_take_station_uniform)
 	aboard.outfit_wear_requested.connect(_wear_outfit)
+	aboard.quest_requested.connect(_quest)
+	aboard.quests_received.connect(_quests_received)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
@@ -868,6 +870,18 @@ func _wear_outfit(uniform: int) -> void:
 	_send_next_hit()
 
 
+func _quest(kind: String, handle: int) -> void:
+	_hit_queue.append([kind, handle, ""])
+	_send_next_hit()
+
+
+func _quests_received(quests: Array) -> void:
+	var fresh := datapad.ingest_quests(quests)
+	_refresh_datapad()
+	for notice: Dictionary in fresh:
+		_notify(notice)
+
+
 func _send_next_hit() -> void:
 	if _hit_thread != null or _hit_queue.is_empty():
 		return
@@ -893,6 +907,7 @@ func _send_next_hit() -> void:
 			"take": answer = feed.uniform_take(int(next[1]))
 			"station_take": answer = feed.station_uniform_take(int(next[1]))
 			"wear": answer = feed.outfit_wear(int(next[1]))
+			"quest_accept", "quest_deliver": answer = feed.quest(str(next[0]), int(next[1]))
 			_: answer = feed.projectile_hit(int(next[1]))
 		var done_kind := "contact_counter" if next[0] == "contact" and bool(next[7]) \
 				else str(next[0]) if next[0] != "door" else "door_" + str(next[1])
@@ -910,7 +925,7 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 		aboard.police_contact_result(answer)
 	if aboard != null and kind == "contact" and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
-	if aboard != null and (kind in ["take", "station_take", "wear"] or kind.begins_with("station_")) \
+	if aboard != null and (kind in ["take", "station_take", "wear", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
 			and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
 	_send_next_hit()

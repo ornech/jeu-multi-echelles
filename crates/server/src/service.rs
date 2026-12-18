@@ -760,7 +760,9 @@ pub(crate) fn perceived_quests(
                     recipient_station: port
                         .place_name(request.recipient_station)
                         .unwrap_or_default(),
-                    delay_ticks: template.delay_ticks,
+                    delay_ms: template
+                        .delay_ticks
+                        .saturating_mul(kernel::TickDuration::REGION_DEFAULT_MS),
                     due,
                     here,
                 },

@@ -37,7 +37,7 @@ const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -4605,6 +4605,46 @@ func test_datapad_view() -> bool:
 
 ## The accepted contract of a delivery of three containers, one delivered: shown with the number
 ## planned, listed as active, then in the history once closed; Credits shows the payment, no total.
+func test_quests() -> bool:
+	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
+		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",
+		"delay_ms": 2 * 86_400_000, "here": true}
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message["quests"] = [offer]
+	var asked: Array = []
+	view.quest_requested.connect(func(kind: String, handle: int) -> void: asked.append([kind, handle]))
+	view.receive(message)
+	expect(view.current_quest() == offer, "an offer heard here is not proposed")
+	var key := InputEventKey.new()
+	key.keycode = KEY_Y
+	key.pressed = true
+	expect(view._quest_key(key) and asked == [["quest_accept", 1]], "Y does not accept: %s" % [asked])
+	key.keycode = KEY_N
+	expect(view._quest_key(key) and view.current_quest().is_empty(), "N does not refuse locally")
+	var accepted := offer.duplicate()
+	accepted.stage = "accepted"
+	message["quests"] = [accepted]
+	view.receive(message)
+	key.keycode = KEY_Y
+	expect(view._quest_key(key) and asked.back() == ["quest_deliver", 1], "Y does not deliver")
+	view.free()
+	var pad := DatapadModel.new()
+	expect(pad.ingest_quests([accepted]).is_empty(), "the first reading is news")
+	expect(pad.ingest_quests([accepted]).is_empty(), "an unchanged engagement is news")
+	var ended := pad.ingest_quests([])
+	expect(ended.size() == 1 and ended[0].kind == "quest_ended", "an ended engagement is silent")
+	var fresh := pad.ingest_quests([offer, accepted])
+	expect(fresh.size() == 1 and fresh[0].kind == "quest_accepted", "a new engagement is silent")
+	var panel := DatapadPanel.new()
+	panel.setup(pad, Texts.new())
+	panel.show_page("quests")
+	expect(_datapad_text(panel).contains("Ben"), "the Engagements page omits the recipient: %s"
+			% _datapad_text(panel))
+	panel.free()
+	return true
+
+
 func test_datapad_pages() -> bool:
 	var pad := DatapadModel.new()
 	var view := DatapadPanel.new()

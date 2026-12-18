@@ -159,6 +159,8 @@ func refresh() -> void:
 	match page:
 		"contracts":
 			_contracts(model.active_rows(), "client.datapad.contracts.empty")
+		"quests":
+			_quests()
 		"history":
 			_contracts(model.history_rows(), "client.datapad.history.empty")
 		"messages":
@@ -222,6 +224,15 @@ func _contracts(rows: Array, empty_key: String) -> void:
 		_line(_unread(), BAD)
 	for row: Dictionary in rows:
 		_card(row)
+
+
+## The engagements taken: to whom, where, by when.
+func _quests() -> void:
+	if model.quests.is_empty():
+		_line(texts.text("client.datapad.quests.empty"), DIM)
+		return
+	for quest: Dictionary in model.quests:
+		_line(texts.text("client.datapad.quests.row", quest), INK)
 
 
 ## One contract: what is carried, where, the due tick, the payment, the state.

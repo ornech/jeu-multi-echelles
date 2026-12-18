@@ -612,7 +612,7 @@
           "requester",
           "recipient",
           "recipient_station",
-          "delay_ticks",
+          "delay_ms",
           "here"
         ],
         "properties": {
@@ -639,7 +639,7 @@
           "recipient_station": {
             "type": "string"
           },
-          "delay_ticks": {
+          "delay_ms": {
             "type": "integer",
             "minimum": 0
           },

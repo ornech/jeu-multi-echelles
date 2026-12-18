@@ -96,7 +96,7 @@ fn the_hall_request_is_perceived_and_accepted_by_its_handle() {
     assert_eq!(first.handle, 1);
     assert!(first.here && first.due.is_none());
     assert!(!first.requester.is_empty() && !first.recipient.is_empty());
-    assert!(!first.recipient_station.is_empty() && first.delay_ticks > 0);
+    assert!(!first.recipient_station.is_empty() && first.delay_ms > 0);
     assert!(first.text.ends_with(".offered"), "{}", first.text);
 
     let unknown = send(&mut client, &quest("quest.accept", 1, 99));

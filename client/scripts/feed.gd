@@ -157,6 +157,11 @@ func outfit_wear(uniform: int) -> Dictionary:
 	return _intent(PackedStringArray(["outfit-wear", "--uniform", str(uniform)]))
 
 
+## Accepts (`quest_accept`) or delivers (`quest_deliver`) a perceived parcel request by its handle.
+func quest(kind: String, handle: int) -> Dictionary:
+	return _intent(PackedStringArray([kind.replace("_", "-"), "--quest", str(handle)]))
+
+
 ## Gives an order to the crew member numbered `member` (`client order`,
 ## specs/noyau/marche-de-l-equipage.md, 3.9); `room` only when the order names one. The result of
 ## the intent, or a refusal. Blocks while the agent runs: call it off the main thread.
