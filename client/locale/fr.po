@@ -2852,7 +2852,7 @@ msgid "client.port_info.select_help"
 msgstr "Cliquez sur un lieu de la carte"
 
 msgid "client.port_info.position_line"
-msgstr "Vous êtes ici : {location}"
+msgstr "Vous êtes ici : {location}, {place}"
 
 msgid "client.port_info.dock_name"
 msgstr "Quai {dock}"

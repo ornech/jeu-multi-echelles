@@ -71,6 +71,8 @@ func _run() -> void:
 	check(kiosk._room_module("port_2_room") == 2, "room identifier")
 	check(map.player_point() == Vector2(9, 7), "precise player point, not room centre")
 	check(kiosk.texts.text("client.port_info.title") == "Terminal d’information", "requested name")
+	check(kiosk._port_name.text == "Essai", "terminal headline names the station")
+	check(kiosk._position_label.text.ends_with(", Essai"), "position line names the station")
 	map.zoom_at(0.00001, map.size * 0.5)
 	check(is_equal_approx(map._scale, map._fit_scale * 0.25), "zoom-out has a finite lower bound")
 	await process_frame

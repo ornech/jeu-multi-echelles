@@ -23,6 +23,7 @@ var _detail_services: Label
 var _detail_route: Label
 var _zoom_label: Label
 var _position_label: Label
+var _port_name: Label
 var _traffic_rows: VBoxContainer
 
 
@@ -50,7 +51,7 @@ func update_player(room: String, point := Vector2.INF) -> void:
 	if _map != null:
 		_map.update_player(room, point)
 		_position_label.text = texts.text("client.port_info.position_line", {
-			"location": _map.module_label(_room_module(room))})
+			"location": _map.module_label(_room_module(room)), "place": _place_name()})
 		if _map.selected_module >= 0:
 			_describe_module(_map.selected_module)
 
@@ -80,13 +81,14 @@ func _ready() -> void:
 	header.add_child(titles)
 	var heading := Label.new()
 	heading.text = texts.text("client.port_info.title")
-	heading.add_theme_font_size_override("font_size", 23)
+	heading.add_theme_font_size_override("font_size", 13)
+	heading.add_theme_color_override("font_color", Color("8aabba"))
 	titles.add_child(heading)
-	var port_name := Label.new()
-	port_name.text = str(layout.get("name", layout.get("id", "")))
-	port_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	port_name.add_theme_color_override("font_color", Color("8aabba"))
-	titles.add_child(port_name)
+	_port_name = Label.new()
+	_port_name.text = _place_name()
+	_port_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_port_name.add_theme_font_size_override("font_size", 25)
+	titles.add_child(_port_name)
 	var close := _button("client.port_info.close", func() -> void: closed.emit())
 	header.add_child(close)
 	_tabs = TabContainer.new()
@@ -100,6 +102,10 @@ func _ready() -> void:
 	call_deferred("_responsive")
 	update_player(current_room, player_position)
 	close.grab_focus()
+
+
+func _place_name() -> String:
+	return str(layout.get("name", layout.get("id", "")))
 
 
 func _button(key: String, action: Callable) -> Button:
