@@ -17,6 +17,7 @@ mod market_support;
 mod orbit_steps;
 mod population_steps;
 mod population_support;
+mod port_layout_steps;
 mod preset_steps;
 mod propulsion_steps;
 mod rendezvous_steps;
