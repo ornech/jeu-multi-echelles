@@ -290,6 +290,14 @@ impl Recount {
                 self.cohorts.get_mut(&int(f, "cohort")).expect("a cohort").2 -= int(f, "count");
                 self.gained -= int(f, "count");
             }
+            // QC-R4: a named inhabitant drawn from a cohort is no longer one of its members.
+            "npc.individual.materialized" => {
+                let cohort = self.cohorts.get_mut(&int(f, "cohort")).expect("a cohort");
+                if cohort.2 > 0 {
+                    cohort.2 -= 1;
+                    self.gained -= 1;
+                }
+            }
             "cohort.children.left" => {
                 self.cohorts.get_mut(&int(f, "cohort")).expect("a cohort").3 -= int(f, "count");
                 self.gained -= int(f, "count");

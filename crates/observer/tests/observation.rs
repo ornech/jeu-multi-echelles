@@ -749,7 +749,7 @@ fn rows(block: &str) -> Vec<[u64; 4]> {
 fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
     let catalog = Catalog::french();
     let html = page_over(&[], Some(52), &catalog).html;
-    for (good, last_price) in [(TEXTILE, 15_012), (SUGAR, 15_012)] {
+    for (good, last_price) in [(TEXTILE, 14_996), (SUGAR, 14_995)] {
         let rows = rows(block(&html, STATION, good));
         assert_eq!(rows.len(), 53);
         for (week, row) in (0..).zip(&rows) {
@@ -775,7 +775,7 @@ fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
         "Textile, station Relais des Quais (1)",
         "Prix, en millièmes de crédit par kilogramme",
         "Stock, unité : kilogramme",
-        "maximum : 15012",
+        "maximum : 15000",
         "maximum : 228000",
         "semaine 0<",
         "semaine 52<",
@@ -921,11 +921,11 @@ fn pages_over_a_year_are_identical_inert_and_drawn_in_integers() {
     assert!(checked > 4 * 53);
     // Every drawing shows where zero is.
     assert_eq!(attributes(html, "y1"), ["170"; 12]);
-    // The textile price, barely under its maximum at the start, which it reaches at the end;
-    // one point a week.
+    // The textile price, at its maximum at the start, barely under it afterwards, as the
+    // inhabitants drawn by the quests leave its cohorts (QC-R4); one point a week.
     let drawn = attributes(block(html, STATION, TEXTILE), "points");
-    assert!(drawn[0].starts_with("10,31 21,31 "), "{}", drawn[0]);
-    assert!(drawn[0].ends_with(" 590,30"), "{}", drawn[0]);
+    assert!(drawn[0].starts_with("10,30 21,31 "), "{}", drawn[0]);
+    assert!(drawn[0].ends_with(" 590,31"), "{}", drawn[0]);
 }
 
 // OBS-T15 (A12).
@@ -980,6 +980,11 @@ fn a_world_without_a_line_and_a_line_at_zero_are_drawn_as_such() {
     copy_data(&root);
     // A cohort requires a line for every good it consumes: nobody lives here.
     std::fs::write(root.join("data/monde-reference/cohorte.json"), "[]").expect("no cohort");
+    // Without a quest template, nothing else happens in this world (QC-R3).
+    for table in ["gabarit_de_quete", "recompenser"] {
+        let path = root.join(format!("data/catalogue/{table}.json"));
+        std::fs::write(path, "[]").expect("no quest");
+    }
     let intents = root.join("intents.json");
     std::fs::write(&intents, "[]").expect("the list");
     let out = root.join("page.html");
