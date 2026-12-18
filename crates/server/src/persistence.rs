@@ -194,7 +194,6 @@ impl Store {
 fn lock_run(root: &Path) -> Result<File, String> {
     let lock = File::options()
         .create(true)
-        .truncate(false)
         .write(true)
         .open(root.join(".lock"))
         .map_err(|_| "world.persistence_io".to_owned())?;

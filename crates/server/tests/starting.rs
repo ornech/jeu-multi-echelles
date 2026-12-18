@@ -917,27 +917,6 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
     kernel
         .submit_intent(1, &intent(shooter, "armed-shooter", presence(true)))
         .unwrap();
-    kernel.advance_port_police(1, 24, 60_000).unwrap();
-    let unsolicited_punch = intent(
-        shooter,
-        "unsolicited-police-punch",
-        IntentBody::Contact {
-            kind: 2,
-            target: 1,
-            aux: 0,
-            station: true,
-            room: "port_0_room".into(),
-            shot: false,
-            counter: true,
-        },
-    );
-    assert_eq!(
-        kernel
-            .submit_intent(1, &unsolicited_punch)
-            .unwrap_err()
-            .reason(),
-        "contact.no_fight"
-    );
     kernel
         .submit_intent(
             1,
@@ -959,9 +938,9 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
         &format!("{}:cuff-contact", shooter.0),
         IntentBody::StationPoliceContact { officer: 1 },
     );
-    assert_eq!(
-        kernel.submit_intent(2, &contact).unwrap_err().reason(),
-        "police.target_not_mastered"
+    assert!(
+        kernel.submit_intent(2, &contact).is_err(),
+        "armed shooter cannot be cuffed"
     );
     kernel
         .submit_intent(2, &intent(shooter, "holster", presence(false)))
@@ -970,11 +949,6 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
     assert!(!kernel.port_police(station).unwrap().closed);
     assert_eq!(kernel.port_police(station).unwrap().target, Some(shooter));
     assert!(!kernel.port_police(station).unwrap().fired);
-    assert_eq!(
-        kernel.submit_intent(7, &contact).unwrap_err().reason(),
-        "police.target_not_mastered",
-        "holstering alone does not master the player"
-    );
     assert!(
         kernel
             .submit_intent(
@@ -999,27 +973,16 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
             )
             .is_err()
     );
-    kernel
-        .submit_intent(8, &intent(shooter, "rearm", presence(true)))
-        .unwrap();
-    let mastered_at = police_master_player(&mut kernel, shooter, station, 8);
-    kernel.submit_intent(mastered_at, &contact).unwrap();
+    kernel.submit_intent(8, &contact).unwrap();
     assert!(matches!(
         kernel.intent_status(&contact),
         kernel::IntentStatus::Same(_)
     ));
     assert!(kernel.character_cuffed(shooter));
     assert!(kernel.port_police(station).unwrap().cuffed);
-    assert!(!kernel.port_presence(shooter).unwrap().armed);
-    let wake = kernel
-        .contact_states(shooter, mastered_at)
-        .into_iter()
-        .find(|state| state.kind == 8 && state.target == shooter.0)
-        .unwrap()
-        .until;
     assert_eq!(
         kernel
-            .submit_intent(wake, &intent(shooter, "redraw", presence(true)))
+            .submit_intent(9, &intent(shooter, "redraw", presence(true)))
             .unwrap_err()
             .reason(),
         "police.handcuffed"
@@ -1027,7 +990,7 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
     assert_eq!(
         kernel
             .submit_intent(
-                wake,
+                9,
                 &intent(
                     shooter,
                     "cuffed-shot",
@@ -1048,7 +1011,6 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
         kernel.character_cuffed(shooter),
         "replay preserves restraint"
     );
-    assert!(!kernel.port_presence(shooter).unwrap().armed);
     let server = Server::with_restored_world_and_layouts(
         enrolments_of(&[(ACCOUNT, 1)]),
         Arc::new(ManualClock::default()),
@@ -1056,7 +1018,7 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
         Box::new(kernel),
         loaded.time,
         None,
-        wake,
+        9,
         Some(loaded.layouts),
     );
     for _ in 0..2 {
@@ -1065,7 +1027,7 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
             me: Some(me),
             port_police: Some(police),
             ..
-        } = client.conn.aboard(wake).unwrap()
+        } = client.conn.aboard(9).unwrap()
         else {
             panic!("aboard");
         };
@@ -1528,70 +1490,8 @@ fn sm_t05_the_server_refuses_the_database() {
     );
 }
 
-/// Apply the existing melee primitive until the configured knockout threshold.
-fn police_master_player(
-    kernel: &mut Kernel,
-    character: EntityId,
-    station: EntityId,
-    start: u64,
-) -> u64 {
-    let layout: serde_json::Value =
-        serde_json::from_str(kernel.place_layout(station).unwrap().1).unwrap();
-    let punches = layout["knockout_punches"].as_u64().unwrap();
-    let module = kernel.port_presence(character).unwrap().module;
-    let hp = kernel.crew_hp(character);
-    for hit in 0..punches {
-        let tick = start + hit;
-        kernel
-            .submit_intent(
-                tick,
-                &Intent {
-                    intent_id: format!("police-punch-{hit}"),
-                    character,
-                    session_character: character,
-                    body: IntentBody::Contact {
-                        kind: 2,
-                        target: 1,
-                        aux: 0,
-                        station: true,
-                        room: format!("port_{module}_room"),
-                        shot: false,
-                        counter: true,
-                    },
-                },
-            )
-            .unwrap();
-        let state = kernel
-            .contact_states(character, tick)
-            .into_iter()
-            .find(|state| state.kind == 8 && state.target == character.0)
-            .unwrap();
-        assert_eq!(state.hits, (hit + 1) as u32);
-        assert_eq!(state.until > tick, hit + 1 == punches);
-        assert!(!kernel.character_cuffed(character));
-        assert_eq!(
-            kernel.crew_hp(character),
-            hp,
-            "melee mastery does not remove hit points"
-        );
-        if hit + 1 < punches {
-            let premature = Intent {
-                intent_id: format!("premature-cuff-{hit}"),
-                character,
-                session_character: character,
-                body: IntentBody::StationPoliceContact { officer: 1 },
-            };
-            assert_eq!(
-                kernel.submit_intent(tick, &premature).unwrap_err().reason(),
-                "police.target_not_mastered"
-            );
-        }
-    }
-    start + punches - 1
-}
-
 /// Test setup uses the ring hall to exercise a real door to its police post.
-fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
+fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId) {
     let mut loaded = starting::load(&root()).unwrap();
     let character = controlled(&loaded.kernel);
     let station = loaded
@@ -1627,6 +1527,7 @@ fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
                 present: true,
             },
         ),
+        ("contact", IntentBody::StationPoliceContact { officer: 1 }),
     ] {
         loaded
             .kernel
@@ -1641,36 +1542,12 @@ fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
             )
             .unwrap();
     }
-    loaded
-        .kernel
-        .advance_port_police(1, loaded.time.k, loaded.time.region_tick_ms)
-        .unwrap();
-    let mastered_at = police_master_player(&mut loaded.kernel, character, station, 1);
-    loaded
-        .kernel
-        .submit_intent(
-            mastered_at,
-            &Intent {
-                intent_id: "contact".into(),
-                character,
-                session_character: character,
-                body: IntentBody::StationPoliceContact { officer: 1 },
-            },
-        )
-        .unwrap();
-    let wake = loaded
-        .kernel
-        .contact_states(character, mastered_at)
-        .into_iter()
-        .find(|state| state.kind == 8 && state.target == character.0)
-        .unwrap()
-        .until;
-    (loaded, character, station, wake)
+    (loaded, character, station)
 }
 
 #[test]
 fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
-    let (mut loaded, character, station, wake) = cuffed_port_world();
+    let (mut loaded, character, station) = cuffed_port_world();
     let intent = |name: &str, body| Intent {
         intent_id: format!("{}:{name}", character.0),
         character,
@@ -1693,27 +1570,21 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
     let port_before = loaded.kernel.credit_balance(station).unwrap();
     let pay = intent("bail", IntentBody::StationPoliceBail);
     assert_eq!(
-        loaded
-            .kernel
-            .submit_intent(wake, &pay)
-            .unwrap_err()
-            .reason(),
+        loaded.kernel.submit_intent(2, &pay).unwrap_err().reason(),
         "police.not_at_post"
     );
-    // Ring-to-hub lift is not a physical escort door, even when reception is in the ring.
-    let (_, text) = loaded.kernel.place_layout(station).unwrap();
-    let layout: serde_json::Value = serde_json::from_str(text).unwrap();
-    let hub = u32::try_from(layout["lift"][1].as_u64().unwrap()).unwrap();
+    // Ring-to-hub lift is not a physical escort door.
+    let public = loaded.kernel.port_public_hall(station);
     let invalid = intent(
         "invalid-escort",
         IntentBody::StationPoliceEscort {
-            module: hub,
+            module: public,
             x_mm: 1000,
             y_mm: 1000,
             arrived: false,
         },
     );
-    assert!(loaded.kernel.submit_intent(wake, &invalid).is_err());
+    assert!(loaded.kernel.submit_intent(2, &invalid).is_err());
     let early = intent(
         "early-arrival",
         IntentBody::StationPoliceEscort {
@@ -1724,11 +1595,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
         },
     );
     assert_eq!(
-        loaded
-            .kernel
-            .submit_intent(wake, &early)
-            .unwrap_err()
-            .reason(),
+        loaded.kernel.submit_intent(2, &early).unwrap_err().reason(),
         "police.not_at_post"
     );
     let progress = intent(
@@ -1740,7 +1607,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
             arrived: false,
         },
     );
-    loaded.kernel.submit_intent(wake, &progress).unwrap();
+    loaded.kernel.submit_intent(2, &progress).unwrap();
     assert!(matches!(
         loaded.kernel.intent_status(&progress),
         kernel::IntentStatus::Same(_)
@@ -1750,7 +1617,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
     assert_eq!(loaded.kernel.port_presence(character).unwrap().module, post);
     assert!(loaded.kernel.character_cuffed(character));
     assert!(!loaded.kernel.port_police(station).unwrap().detained);
-    assert!(loaded.kernel.submit_intent(wake + 1, &pay).is_err());
+    assert!(loaded.kernel.submit_intent(3, &pay).is_err());
     let arrival = intent(
         "arrival",
         IntentBody::StationPoliceEscort {
@@ -1760,11 +1627,11 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
             arrived: true,
         },
     );
-    loaded.kernel.submit_intent(wake + 1, &arrival).unwrap();
+    loaded.kernel.submit_intent(3, &arrival).unwrap();
     let log = loaded.kernel.fact_log().clone();
     loaded.kernel = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
     assert!(loaded.kernel.port_police(station).unwrap().detained);
-    loaded.kernel.submit_intent(wake + 2, &pay).unwrap();
+    loaded.kernel.submit_intent(4, &pay).unwrap();
     assert!(matches!(
         loaded.kernel.intent_status(&pay),
         kernel::IntentStatus::Same(_)
@@ -1782,10 +1649,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
     assert!(
         loaded
             .kernel
-            .submit_intent(
-                wake + 2,
-                &intent("second-bail", IntentBody::StationPoliceBail)
-            )
+            .submit_intent(4, &intent("second-bail", IntentBody::StationPoliceBail))
             .is_err()
     );
     assert_eq!(
@@ -1795,7 +1659,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
     loaded
         .kernel
         .submit_intent(
-            wake + 2,
+            4,
             &intent(
                 "released-controls",
                 IntentBody::StationPresence {
@@ -1822,7 +1686,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
         Box::new(loaded.kernel),
         loaded.time,
         None,
-        wake + 2,
+        4,
         Some(loaded.layouts),
     );
     for _ in 0..2 {
@@ -1853,7 +1717,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
             me: Some(me),
             port_police: Some(police),
             ..
-        } = client.conn.aboard(wake + 2).unwrap()
+        } = client.conn.aboard(4).unwrap()
         else {
             panic!("aboard")
         };
@@ -1863,7 +1727,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
 
 #[test]
 fn police_bail_without_available_funds_does_not_debit_or_release() {
-    let (mut loaded, character, station, wake) = cuffed_port_world();
+    let (mut loaded, character, station) = cuffed_port_world();
     let post = loaded
         .kernel
         .port_police(station)
@@ -1873,7 +1737,7 @@ fn police_bail_without_available_funds_does_not_debit_or_release() {
     loaded
         .kernel
         .submit_intent(
-            wake,
+            2,
             &Intent {
                 intent_id: "arrive".into(),
                 character,
@@ -1892,7 +1756,7 @@ fn police_bail_without_available_funds_does_not_debit_or_release() {
     loaded
         .kernel
         .inject_source_fact(
-            wake,
+            2,
             kernel::Emitter::WorldEngine,
             kernel::TypeRef {
                 name: "credit.bill.issued".into(),
@@ -1914,7 +1778,7 @@ fn police_bail_without_available_funds_does_not_debit_or_release() {
         loaded
             .kernel
             .submit_intent(
-                wake,
+                2,
                 &Intent {
                     intent_id: "poor-bail".into(),
                     character,

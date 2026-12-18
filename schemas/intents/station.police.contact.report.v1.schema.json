@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/intents/station.police.contact.report.v1.schema.json",
   "title": "station.police.contact.report",
-  "description": "Provisional local observation that a conscious assigned officer reaches the knocked-out shooter controlled by this authenticated session.",
+  "description": "Provisional local observation that an assigned officer reaches the unarmed shooter controlled by this authenticated session.",
   "type": "object",
   "additionalProperties": false,
   "required": [

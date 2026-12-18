@@ -1661,10 +1661,7 @@ impl Kernel {
             state.kind == crate::contact::PLAYER
                 && state.target == intent.character.0
                 && state.until > tick
-        }) && !matches!(
-            &intent.body,
-            IntentBody::StationPresence { .. } | IntentBody::StationPoliceContact { .. }
-        )
+        }) && !matches!(&intent.body, IntentBody::StationPresence { .. })
         {
             return Err(IntentRejection::Projectile("character.knocked_out"));
         }
@@ -1752,12 +1749,7 @@ impl Kernel {
                 present,
             } => {
                 return self.report_station_presence(
-                    tick,
-                    intent,
-                    *module,
-                    [*x_mm, *y_mm],
-                    *armed,
-                    *present,
+                    tick, intent, *module, *x_mm, *y_mm, *armed, *present,
                 );
             }
             IntentBody::StationPasserHit { slot, x_mm, y_mm } => {
@@ -2444,17 +2436,8 @@ impl Kernel {
                     )?;
                     break;
                 }
-                // Officers can master the shooter regardless of weapon state.
-                if current.cuffed
-                    || self.contact_active(
-                        incident.station,
-                        crate::contact::PLAYER,
-                        character.0,
-                        0,
-                        tick,
-                    )
-                    || !presence.is_some_and(|p| p.armed)
-                {
+                // The known shooter remains the target after holstering: agents approach to cuff.
+                if current.cuffed || !presence.is_some_and(|p| p.armed) {
                     break;
                 }
                 let Some(officer) = self
@@ -2638,7 +2621,6 @@ impl Kernel {
         let public = self.port_public_hall(station);
         let mut pending = alloc::collections::VecDeque::from([from]);
         let mut seen = Vec::new();
-        let mut reception_post = None;
         while let Some(current) = pending.pop_front() {
             if seen.contains(&current) {
                 continue;
@@ -2648,19 +2630,18 @@ impl Kernel {
                 .as_array()?
                 .iter()
                 .find(|m| m["id"].as_u64() == Some(u64::from(current)))?;
-            if module["function"] == "commissariat" || module["function"] == "poste de police" {
-                return Some(current);
-            }
-            if current == public
-                && layout["hall_services"]
-                    .as_array()
-                    .is_some_and(|s| s.iter().any(|v| v == "police"))
+            if module["function"] == "commissariat"
+                || module["function"] == "poste de police"
+                || (current == public
+                    && layout["hall_services"]
+                        .as_array()
+                        .is_some_and(|s| s.iter().any(|v| v == "police")))
             {
-                reception_post = Some(current);
+                return Some(current);
             }
             pending.extend(Self::physical_port_neighbors(&layout, current));
         }
-        reception_post
+        None
     }
 
     /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
@@ -2833,19 +2814,13 @@ impl Kernel {
             .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
         let presence = self
             .port_presence(intent.character)
-            .filter(|p| p.station == station && p.present)
-            .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
+            .filter(|p| p.station == station && p.present && !p.armed)
+            .ok_or(IntentRejection::Projectile("police.target_armed"))?;
         let agent = self
             .station_character_target(station, officer)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
         if self.crew_hp(agent) == Some(0) {
             return Err(IntentRejection::Projectile("projectile.target_dead"));
-        }
-        if self.contact_active(station, crate::contact::STATION_STAFF, officer, 0, tick) {
-            return Err(IntentRejection::Projectile("contact.knocked_out"));
-        }
-        if !self.contact_active(station, crate::contact::PLAYER, intent.character.0, 0, tick) {
-            return Err(IntentRejection::Projectile("police.target_not_mastered"));
         }
         if self.port_module_size(station, presence.module).is_none() || incident.closed {
             return Err(IntentRejection::Projectile("projectile.unknown_room"));
@@ -2881,11 +2856,11 @@ impl Kernel {
         tick: u64,
         intent: &Intent,
         module: u32,
-        position_mm: [i64; 2],
+        x_mm: i64,
+        y_mm: i64,
         armed: bool,
         present: bool,
     ) -> Result<&Fact, IntentRejection> {
-        let [x_mm, y_mm] = position_mm;
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
         }
@@ -3384,13 +3359,14 @@ impl Kernel {
         if self.station_counter(station) != Some(counter) {
             return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
-        if let Some(issuer) = issuer
-            && !self
+        if let Some(issuer) = issuer {
+            if !self
                 .trade_factions_at(station, tick)
                 .iter()
                 .any(|faction| faction.issuer == issuer)
-        {
-            return Err(IntentRejection::Projectile("projectile.unknown_target"));
+            {
+                return Err(IntentRejection::Projectile("projectile.unknown_target"));
+            }
         }
         let hp = issuer
             .and_then(|issuer| self.faction_clerk(counter, issuer).map(|state| state.0))
@@ -3440,11 +3416,12 @@ impl Kernel {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
         }
-        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character)
-            && let Some(target) = self.projectile_target(vessel, member)
-            && self.crew_hp(target) == Some(0)
-        {
-            return Err(IntentRejection::Projectile("crew.target_dead"));
+        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) {
+            if let Some(target) = self.projectile_target(vessel, member) {
+                if self.crew_hp(target) == Some(0) {
+                    return Err(IntentRejection::Projectile("crew.target_dead"));
+                }
+            }
         }
         let state = self.log.state();
         let facts = state.presence.order(
@@ -7247,10 +7224,10 @@ impl Kernel {
             ] {
                 let mut fact = fields(pairs);
                 fact.fact.name = name.into();
-                if name == crate::delivery::CONTRACT_DECLARED
-                    && let Some(issuer) = issuer
-                {
-                    fact.fields.insert("issuer".into(), id(issuer));
+                if name == crate::delivery::CONTRACT_DECLARED {
+                    if let Some(issuer) = issuer {
+                        fact.fields.insert("issuer".into(), id(issuer));
+                    }
                 }
                 self.record_component_and_apply(
                     registry,

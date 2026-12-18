@@ -263,9 +263,6 @@ impl PortIncidents {
                 {
                     police.cuffed = true;
                     police.escort_post = field("post").and_then(|v| u32::try_from(v).ok());
-                    if let Some(presence) = self.presences.get_mut(&target) {
-                        presence.armed = false;
-                    }
                 }
             }
             "station.police.escort.progressed" => {

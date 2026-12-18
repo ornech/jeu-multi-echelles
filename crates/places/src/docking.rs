@@ -9,9 +9,6 @@ use crate::{Error, fingerprint, refuse};
 
 /// A capacity `[length, width]` in metres for each dock, in number order. An initially moored
 /// vessel receives a stand sized for its own hull; free stands keep the drawn distribution.
-// Only the normal-curve preparation uses floating point; capacities and weighted draws stay
-// integer. This presentation-side calculation is outside the kernel.
-#[allow(clippy::float_arithmetic)]
 pub fn dock_capacities(
     place: &str,
     root: u64,

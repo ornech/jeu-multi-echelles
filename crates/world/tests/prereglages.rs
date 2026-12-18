@@ -89,8 +89,7 @@ fn cp_t02_another_onboard_system_changes_the_propulsion_only() {
         "id": "test_thruster", "designation": "onboard_system.test_thruster",
         "etat_initial": "operational", "avoir_sorte": "thruster",
     }));
-    {
-        let (property, value) = ("fuel_flow", 500);
+    for (property, value) in [("fuel_flow", 500)] {
         rows(&mut s, "declarer_systeme").push(json!({
             "systeme_embarque": "test_thruster", "propriete": property, "valeur": value,
             "statut": "CHOIX FICTIF", "source": "aucune",
@@ -204,8 +203,7 @@ fn cp_t07_validated_thrusters_are_loaded_as_definition_facts() {
                 _ => None,
             })
             .unwrap_or_else(|| panic!("missing thruster {id}"));
-        {
-            let (name, value) = ("fuel_flow", fuel_flow);
+        for (name, value) in [("fuel_flow", fuel_flow)] {
             assert!(
                 properties
                     .iter()
@@ -234,8 +232,7 @@ fn cp_t02_validated_thrusters_can_be_installed_in_existing_slots() {
             }
         }
         let kernel = load_sources("r1", &s).expect("the installed thrusters load");
-        {
-            let (property, expected) = ("fuel_flow", fuel_flow);
+        for (property, expected) in [("fuel_flow", fuel_flow)] {
             assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected), "{id}");
         }
     }

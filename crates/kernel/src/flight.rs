@@ -405,6 +405,24 @@ fn free_compatible_dock(vessel: EntityId, station: EntityId, around: &Around) ->
     }
 }
 
+#[cfg(test)]
+mod dock_capacity_tests {
+    use super::best_compatible_dock;
+
+    #[test]
+    fn a_large_vessel_skips_small_free_docks_and_uses_the_tightest_fit() {
+        let capacities = [[18, 9], [180, 54], [120, 36], [120, 36]];
+        assert_eq!(
+            best_compatible_dock([120, 36], &capacities, [1, 2, 3, 4].into_iter()),
+            Some(3)
+        );
+        assert_eq!(
+            best_compatible_dock([120, 36], &capacities, [1].into_iter()),
+            None
+        );
+    }
+}
+
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, FlightError> {
     fact.fields
         .get(name)
@@ -1796,23 +1814,5 @@ impl Drift {
             x_m: place(self.x_m, self.velocity_x_mm_s)?,
             y_m: place(self.y_m, self.velocity_y_mm_s)?,
         })
-    }
-}
-
-#[cfg(test)]
-mod dock_capacity_tests {
-    use super::best_compatible_dock;
-
-    #[test]
-    fn a_large_vessel_skips_small_free_docks_and_uses_the_tightest_fit() {
-        let capacities = [[18, 9], [180, 54], [120, 36], [120, 36]];
-        assert_eq!(
-            best_compatible_dock([120, 36], &capacities, [1, 2, 3, 4].into_iter()),
-            Some(3)
-        );
-        assert_eq!(
-            best_compatible_dock([120, 36], &capacities, [1].into_iter()),
-            None
-        );
     }
 }

@@ -268,10 +268,10 @@ impl Builder<'_> {
         skeleton: Skeleton,
         berth: &[String],
         clearance: Clearance,
+        docks: u64,
         gallery: &str,
-        berths: (u64, &[[u64; 2]]),
+        capacities: &[[u64; 2]],
     ) -> Option<()> {
-        let (docks, capacities) = berths;
         // The side of the docks of a comb, relative to the heading of each arm.
         let quarter = if self.draws.below(2) == 0 { 1 } else { 3 };
         // Docks further apart than a segment leave every other side of a gallery empty.
@@ -762,8 +762,9 @@ fn ground(
             skeleton,
             &recipe.berth,
             recipe.clearance,
+            docks,
             &recipe.gallery,
-            (docks, capacities),
+            capacities,
         )?;
         return Some(Port {
             skeleton,
@@ -792,8 +793,9 @@ fn ground(
         skeleton,
         berth,
         clearance,
+        docks,
         &recipe.gallery,
-        (docks, capacities),
+        capacities,
     )?;
     Some(Port {
         skeleton,
@@ -884,8 +886,9 @@ fn orbit(
         skeleton,
         berth,
         clearance,
+        docks,
         &recipe.gallery,
-        (docks, capacities),
+        capacities,
     )?;
 
     // The hub goes above the ring, in its middle, on the metre grid.

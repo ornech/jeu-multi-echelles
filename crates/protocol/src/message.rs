@@ -551,7 +551,7 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plan: Option<Box<VesselPlan>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        me: Option<Box<Whereabouts>>,
+        me: Option<Whereabouts>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         crew: Vec<CrewWhereabouts>,
         /// Individual station staff visible in the unified docked scene.
@@ -563,7 +563,7 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         port_shot: Option<StationShot>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        port_police: Option<Box<StationPolice>>,
+        port_police: Option<StationPolice>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         trade_counters: Vec<StationTradeCounter>,
         /// Doors out of order in the place or the vessel the character is in.
@@ -1131,10 +1131,6 @@ pub enum Outcome {
     Rejected,
 }
 
-fn is_false(value: &bool) -> bool {
-    !*value
-}
-
 #[cfg(test)]
 mod reason_list_tests {
     use super::reason;
@@ -1154,4 +1150,8 @@ mod reason_list_tests {
         sorted.dedup();
         assert_eq!(sorted.len(), declared);
     }
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
