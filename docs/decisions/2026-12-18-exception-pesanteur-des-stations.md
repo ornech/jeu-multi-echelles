@@ -1,7 +1,7 @@
 # Décision : exception fictive de la pesanteur des stations
 
 - **Date** : 2026-12-18
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-18)
 - **Concerne** : `CLAUDE.md` (« Portée du réalisme ») ; `2026-11-20-etablissements.md` (gravité d'une station : rotation ou microgravité par section) ; `specs/noyau/plans-des-lieux.md` (anneau, moyeu, ascenseur)
 - **Origine** : demande de JF du 2026-12-18 (« supprime les contraintes physiques pour les stations et la notion d'anneau ») ; rédaction de Claude
 
