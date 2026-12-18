@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/quest.accept.v1.schema.json",
+  "title": "quest.accept v1",
+  "description": "Accept an open quest request while standing in the public hall of the requester's station (QC-R9).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

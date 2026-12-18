@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/quest.deliver.v1.schema.json",
+  "title": "quest.deliver v1",
+  "description": "Hand the parcel of an accepted quest to its recipient in the public hall of the recipient's station (QC-R11).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

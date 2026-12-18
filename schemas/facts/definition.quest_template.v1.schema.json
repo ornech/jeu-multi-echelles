@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/definition.quest_template.v1.schema.json",
+  "title": "definition.quest_template",
+  "description": "Defines a quest template: parcel type, rewards, timing and text keys of its steps (QC-R1).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "template",
+    "parcel_type",
+    "rewards",
+    "period_ticks",
+    "publication_ppm",
+    "validity_ticks",
+    "delay_ticks",
+    "texts"
+  ],
+  "properties": {
+    "template": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parcel_type": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rewards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "period_ticks": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "publication_ppm": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "validity_ticks": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "delay_ticks": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "texts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

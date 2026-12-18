@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.request.published.v1.schema.json",
+  "title": "quest.request.published",
+  "description": "Publishes an open request of a quest template at the station of its requester (QC-R3, QC-R4).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "template",
+    "requester",
+    "recipient",
+    "station",
+    "recipient_station",
+    "valid_until"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "template": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "requester": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "recipient": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "recipient_station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "valid_until": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

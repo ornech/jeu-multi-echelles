@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.parcel.delivered.v1.schema.json",
+  "title": "quest.parcel.delivered",
+  "description": "The parcel passed to the recipient and the reward was created for the character (QC-R12, QC-R13).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "character",
+    "parcel",
+    "recipient",
+    "reward",
+    "reward_type"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parcel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "recipient": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reward": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reward_type": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

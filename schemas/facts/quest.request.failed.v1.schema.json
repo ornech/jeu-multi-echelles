@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.request.failed.v1.schema.json",
+  "title": "quest.request.failed",
+  "description": "An accepted quest reached its due tick without delivery (QC-R16).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

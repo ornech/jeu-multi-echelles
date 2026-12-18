@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.request.accepted.v1.schema.json",
+  "title": "quest.request.accepted",
+  "description": "A character accepted a request: the parcel is created, owned by the requester and carried by the character (QC-R10).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "character",
+    "parcel",
+    "parcel_type",
+    "requester",
+    "due"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parcel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parcel_type": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "requester": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "due": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.period.drawn.v1.schema.json",
+  "title": "quest.period.drawn",
+  "description": "Records that the world drew the publications of a quest template for one period (specs/noyau/quete-du-colis-personnel.md, QC-R3).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "template",
+    "period"
+  ],
+  "properties": {
+    "template": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "period": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
