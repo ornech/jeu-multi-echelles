@@ -2584,6 +2584,9 @@ msgstr "Aucune intervention ne permet ce menottage."
 msgid "police.target_armed"
 msgstr "Le tireur porte encore son arme."
 
+msgid "police.target_not_mastered"
+msgstr "Le tireur doit être maîtrisé avant le menottage."
+
 msgid "client.police.escorting"
 msgstr "Les policiers vous escortent au poste."
 

@@ -7,6 +7,8 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 
 ## Spacing of the samples checked along a straight line, in metres.
 const SAMPLE := 0.05
+## Keep obstacle cells off the collision boundary despite float rounding of world coordinates.
+const CELL_CLEARANCE := 0.001
 ## Side of the squares of the obstacle index, in metres.
 const BUCKET := 0.5
 ## No cell.
@@ -185,7 +187,7 @@ func path_around(from: Vector2, to: Vector2, others: Array, radius: float) -> Pa
 
 
 func _fill(rect: Rect2, solid: bool, margin: float, limit := Rect2i()) -> void:
-	var grown := rect.grow(margin)
+	var grown := rect.grow(margin + (CELL_CLEARANCE if solid else 0.0))
 	var lo := Vector2i(ceili(grown.position.x / cell - 0.5), ceili(grown.position.y / cell - 0.5))
 	var hi := Vector2i(floori(grown.end.x / cell - 0.5), floori(grown.end.y / cell - 0.5))
 	lo = lo.clamp(_region.position, _region.end - Vector2i.ONE)

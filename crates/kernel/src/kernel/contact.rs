@@ -263,7 +263,12 @@ impl Kernel {
         let old = self.log.state().contacts.get(place, kind, target, aux);
         if counter {
             let assaulted = self.contact_fighting(place, kind, target, aux, intent.character);
-            if !assaulted {
+            let police_intervention = station
+                && kind == STATION_STAFF
+                && self.port_police(place).is_some_and(|police| {
+                    !police.closed && !police.cuffed && police.target == Some(intent.character)
+                });
+            if !assaulted && !police_intervention {
                 return Err(bad("contact.no_fight"));
             }
             let previous = self
@@ -274,7 +279,13 @@ impl Kernel {
             if previous.is_some_and(|state| state.last_tick == tick) {
                 return Err(bad("contact.too_soon"));
             }
-            let hits = previous.map_or(1, |state| state.hits.saturating_add(1));
+            let hits = previous.map_or(1, |state| {
+                if state.until > 0 && state.until <= tick {
+                    1
+                } else {
+                    state.hits.saturating_add(1)
+                }
+            });
             let until = if hits >= knockout_hits {
                 tick.saturating_add(ko_ticks)
             } else {

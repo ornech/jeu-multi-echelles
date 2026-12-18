@@ -1574,7 +1574,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		position_m = next
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
-	if cuffed and _escort != null:
+	if cuffed and _escort != null and not knocked_out:
 		_escort.advance(delta, openness, crowd, bool(_police_status.get("detained", false)))
 		position_m = _escort.walker.position_m
 		heading = _escort.walker.heading
@@ -1889,7 +1889,7 @@ func _on_technician_counter(door: Node2D, room: String) -> void:
 
 
 func _counter_if_near(actor: Avatar, target: Dictionary, delta: float) -> void:
-	if knocked_out or dead or target.is_empty() or actor == null or actor.dead \
+	if cuffed or knocked_out or dead or target.is_empty() or actor == null or actor.dead \
 			or actor.knocked_out or str(target.room) != shown_room:
 		return
 	var at := actor.position / PX
@@ -1919,6 +1919,9 @@ func _update_npc_fights(delta: float) -> void:
 			if walker != null:
 				walker.stop()
 			continue
+		if _station_npc_handles.has(name) and bool(_police_status.get("addressed_to_me", false)) \
+				and not bool(_police_status.get("closed", false)):
+			continue # The arrest handles the officer's melee contacts.
 		if not _contact_fighting(int(target.kind), int(target.target), 0) \
 				or str(rooms.get(name, "")) != shown_room:
 			continue
@@ -2611,7 +2614,7 @@ func _show_crew(crew: Array) -> void:
 		var police_visible := true
 		if _station_npc_handles.has(name) and _police_deployment != null:
 			var post_points := _police_deployment.post_points(str(_police_status.get("escort_post", "")))
-			if bool(_police_status.get("cuffed", false)) and not post_points.is_empty():
+			if bool(_police_status.get("cuffed", false)) and not knocked_out and not post_points.is_empty():
 				var guard_goal: Vector2 = post_points[(handle - 1) % mini(2, post_points.size())]
 				police_visible = _police_deployment.escort(name, handle, at, guard_goal)
 				at = guard_goal
@@ -2876,20 +2879,27 @@ func police_custody_result(kind: String, answer: Dictionary) -> void:
 
 func _check_police_contact(delta: float) -> void:
 	_cuff_retry_left = maxf(0, _cuff_retry_left - delta)
-	if cuffed or dead or pistol_drawn or _cuff_pending or _cuff_retry_left > 0 \
+	if cuffed or dead or _cuff_pending or _cuff_retry_left > 0 \
 			or not bool(_police_status.get("addressed_to_me", false)) \
-			or bool(_police_status.get("closed", false)) \
-			or bool(_police_status.get("target_pose", {}).get("armed", true)):
+			or bool(_police_status.get("closed", false)):
 		return
 	for name: String in _station_npc_handles:
 		var walker = crowd.walkers.get(name)
-		if walker != null and not _dead_npcs.has(name) and crew_avatars[name].visible \
+		var handle := int(_station_npc_handles[name])
+		var officer: Avatar = crew_avatars.get(name)
+		if walker != null and not _dead_npcs.has(name) and officer != null and officer.visible \
+				and not officer.knocked_out and not _contact_ko(2, handle, 0) \
 				and str(plan.piece_at(walker.position_m).get("piece", "")) == shown_room \
-				and walker.position_m.distance_to(position_m) <= CONSOLE_REACH \
-				and _composite_grid.is_clear(walker.position_m, position_m):
+				and walker.position_m.distance_to(position_m) <= (CONSOLE_REACH if knocked_out else PUNCH_RANGE) \
+				and plan.clear_melee(walker.position_m, position_m, _openness()):
+			officer.pistol_drawn = false
+			officer.facing = (position_m - walker.position_m).normalized()
+			if not knocked_out:
+				_counter_if_near(officer, _combat_target_for_name(name), delta)
+				return
 			_sync_port_presence(true)
 			_cuff_pending = true
-			police_contact_reached.emit(int(_station_npc_handles[name]))
+			police_contact_reached.emit(handle)
 			return
 
 
@@ -3036,9 +3046,8 @@ func _station_officer_home(room: String, taken: Array) -> Vector2:
 		var away := (plan.centre_of(room) - source).normalized()
 		if away == Vector2.ZERO:
 			away = Vector2.DOWN
-		var target_armed := bool(_police_status.get("target_pose", {}).get("armed", true))
-		var approaching := not target_armed and not cuffed
-		var distances := [2.0, 3.0, 4.0] if target_armed else [0.65, 0.8, 0.9]
+		var approaching := not cuffed or knocked_out
+		var distances := [0.65, 0.8, 0.9]
 		for distance: float in distances:
 			for point: Vector2 in _places.floor_near(room, source + away * distance, 0.15):
 				if _room_for_place(point, taken) and (not approaching \

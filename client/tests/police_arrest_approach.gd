@@ -47,15 +47,21 @@ func _initialize() -> void:
 		"the approach has no wall between officer and player")
 	view.crowd.send("officer", 1, Vector2(2, 5), goal)
 	for step in 400:
+		view._contact_tick = step / 20
 		view.crowd.advance(0.05, [], view.position_m, true)
+		officer.position = view.crowd.walkers.officer.position_m * 96.0
 		view._check_police_contact(0.05)
-	check(contacts == [1], "walking up to the unarmed player reports exactly one arrest contact")
-	var before := contacts.size()
-	view._police_status.target_pose.armed = true
-	view._cuff_pending = false
+		if punches.size() == 5:
+			break
+	check(punches.size() == 5, "officer can master the player with melee, armed=%s" % armed)
+	check(contacts.is_empty(), "contact alone does not cuff the player")
+	view.knocked_out = true # The server confirms that the combat reached the KO threshold.
+	officer.knocked_out = true
 	view._check_police_contact(1.0)
-	check(contacts.size() == before, "an armed player cannot be cuffed")
+	check(contacts.is_empty(), "a knocked-out officer cannot cuff anyone")
+	officer.knocked_out = false
+	view._check_police_contact(1.0)
+	view._check_police_contact(1.0)
+	check(contacts == [1], "mastered player is cuffed exactly once, armed=%s" % armed)
 	officer.free()
 	view.free()
-	print("police arrest approach: %d failures" % failures)
-	quit(1 if failures else 0)

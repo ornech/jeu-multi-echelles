@@ -1644,7 +1644,10 @@ impl Kernel {
             state.kind == crate::contact::PLAYER
                 && state.target == intent.character.0
                 && state.until > tick
-        }) && !matches!(&intent.body, IntentBody::StationPresence { .. })
+        }) && !matches!(
+            &intent.body,
+            IntentBody::StationPresence { .. } | IntentBody::StationPoliceContact { .. }
+        )
         {
             return Err(IntentRejection::Projectile("character.knocked_out"));
         }
@@ -2271,8 +2274,17 @@ impl Kernel {
                     )?;
                     break;
                 }
-                // The known shooter remains the target after holstering: agents approach to cuff.
-                if current.cuffed || !presence.is_some_and(|p| p.armed) {
+                // Officers can master the shooter regardless of weapon state.
+                if current.cuffed
+                    || self.contact_active(
+                        incident.station,
+                        crate::contact::PLAYER,
+                        character.0,
+                        0,
+                        tick,
+                    )
+                    || !presence.is_some_and(|p| p.armed)
+                {
                     break;
                 }
                 let Some(officer) = self
@@ -2651,13 +2663,19 @@ impl Kernel {
             .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
         let presence = self
             .port_presence(intent.character)
-            .filter(|p| p.station == station && p.present && !p.armed)
-            .ok_or(IntentRejection::Projectile("police.target_armed"))?;
+            .filter(|p| p.station == station && p.present)
+            .ok_or(IntentRejection::Projectile("police.no_intervention"))?;
         let agent = self
             .station_character_target(station, officer)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
         if self.crew_hp(agent) == Some(0) {
             return Err(IntentRejection::Projectile("projectile.target_dead"));
+        }
+        if self.contact_active(station, crate::contact::STATION_STAFF, officer, 0, tick) {
+            return Err(IntentRejection::Projectile("contact.knocked_out"));
+        }
+        if !self.contact_active(station, crate::contact::PLAYER, intent.character.0, 0, tick) {
+            return Err(IntentRejection::Projectile("police.target_not_mastered"));
         }
         if self.port_module_size(station, presence.module).is_none() || incident.closed {
             return Err(IntentRejection::Projectile("projectile.unknown_room"));
