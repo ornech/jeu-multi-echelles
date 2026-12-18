@@ -385,12 +385,6 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
         }
         out.push(typed("space.body.defined", p)?);
     }
-    for r in each(c, "type_objet_personnel") {
-        out.push(typed(
-            "personal_item.type.defined",
-            json!({"item_type": r.id("code")?, "equipable": r.row["equipable"]}),
-        )?);
-    }
     Ok(out)
 }
 
