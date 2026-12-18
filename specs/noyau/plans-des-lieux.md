@@ -1,6 +1,6 @@
 # Outil de plans des lieux : le quartier du port
 
-- Statut : validée par JF le 2026-12-14 ; complétée le même jour d'après ses retours sur les premiers plans (police, guichet, boutiques groupées autour du hall) et étendue aux stations et relais (même recette : réponses de JF à des questions fermées) ; révisée le 2026-12-18 (station par croissance en deux quartiers, fin de l'anneau, aucune pièce vide de plus de 25 m², plafonds de distance), en attente de validation par JF
+- Statut : validée par JF le 2026-12-14 ; complétée le même jour d'après ses retours sur les premiers plans (police, guichet, boutiques groupées autour du hall) et étendue aux stations et relais (même recette : réponses de JF à des questions fermées) ; révisée le 2026-12-18 (station par croissance en deux quartiers, fin de l'anneau, aucune pièce vide de plus de 25 m², plafonds de distance), révision validée par JF le 2026-12-18
 - Date : 2026-12-14
 - Porte visée : aucune (outil d'étude ; il prépare la génération des lieux de la phase 3, autorisé par anticipation : `docs/decisions/2026-12-14-derogation-outil-plans-des-lieux.md`)
 
@@ -151,7 +151,7 @@ Hors périmètre : signature d'établissement (matériaux, palette, usure, signa
 
 ## 7. Questions ouvertes
 
-Aucune. Réponses de JF reprises aux sections 3 et 4 et dans `docs/decisions/2026-12-18-plan-en-aerogare.md`.
+Aucune. Réponses de JF reprises aux sections 3 et 4 et dans `docs/decisions/2026-12-18-station-par-croissance.md`.
 
 ## 8. Sources
 

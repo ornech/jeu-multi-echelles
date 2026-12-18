@@ -210,4 +210,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-18-liberte-d-action-et-quetes.md | Liberté d'action, objectifs et quêtes en deux temps : mini-quêtes, puis quêtes dynamiques à branches (remplace liberte-d-action) | acceptée |
 | 2026-12-18-exception-pesanteur-des-stations.md | Exception fictive : pesanteur de 1 g dans les établissements en orbite, sans anneau ni moyeu | acceptée |
 | 2026-12-18-plan-en-aerogare.md | Plan des ports en aérogare : îlot compact, galerie des quais, plafonds de distance | remplacée par 2026-12-18-station-par-croissance.md |
-| 2026-12-18-station-par-croissance.md | Station par croissance en deux quartiers (quais, vie), aucune pièce vide de plus de 25 m², plafonds de distance ; justification architecturale | proposée |
+| 2026-12-18-station-par-croissance.md | Station par croissance en deux quartiers (quais, vie), aucune pièce vide de plus de 25 m², plafonds de distance ; justification architecturale | acceptée |

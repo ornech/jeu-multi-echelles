@@ -1,7 +1,7 @@
 # Décision : la station par croissance, en deux quartiers
 
 - **Date** : 2026-12-18
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-18)
 - **Remplace** : `2026-12-18-plan-en-aerogare.md` (proposée, abandonnée le même jour)
 - **Concerne** : `specs/noyau/plans-des-lieux.md` (section 3.3) ; `2026-11-20-generation-des-lieux.md` (acceptée, inchangée) ; `2026-12-18-exception-pesanteur-des-stations.md` (acceptée)
 - **Origine** : JF, 2026-12-18. L'ancien plan est pénible : trop de vide, trop de marche. JF a écarté le plan en aérogare : pas assez crédible, lieux face aux quais, formes trop régulières. Il a retenu une station par croissance, en deux quartiers, et posé une règle : aucune pièce vide de plus de 25 m². Il serre les plafonds des petits ports seulement. Rédaction de Claude.
