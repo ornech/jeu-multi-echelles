@@ -213,6 +213,12 @@ func _draw() -> void:
 		for line in 3:
 			draw_line(Vector2(-16, -36 + line * 4), Vector2(16, -36 + line * 4),
 					Color("59616a"), 1.0)
+	if not fallen and not moving and pose == "waiting":
+		# A small parcel held in front, both hands on it: someone waiting to hand it over.
+		var parcel := Rect2(-11, -42, 22, 15)
+		draw_rect(parcel, Color("b98b55"))
+		draw_rect(parcel, outline, false, 2.0)
+		draw_line(Vector2(0, -42), Vector2(0, -27), Color("e6d3a3"), 2.0)
 	if not fallen and pose == "toolbox":
 		draw_rect(Rect2(24, 5, 23, 19), Color("c45b32"))
 		draw_rect(Rect2(30, 0, 11, 6), Color("d98b42"), false, 3.0)
@@ -291,6 +297,8 @@ func _posed_hand(side: float) -> Vector2:
 			return Vector2(side * 10.0, -29.0 + sin(_time * 2.5) * 3.0)
 		"toolbox":
 			return Vector2(side * 22.0, 17.0 + sin(_time * 3.0) * 1.5)
+		"waiting":
+			return Vector2(side * 9.0, -30.0)
 		"talk":
 			if side > 0.0:
 				return Vector2(20.0 + sin(_time * 3.1) * 4.0, -20.0 + sin(_time * 4.3) * 6.0)

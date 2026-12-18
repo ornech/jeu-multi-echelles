@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5128,6 +5128,49 @@ func test_quests() -> bool:
 	expect(_datapad_text(panel).contains("Ben"), "the Engagements page omits the recipient: %s"
 			% _datapad_text(panel))
 	panel.free()
+	return true
+
+
+## QC-R7: the requester of an open offer waits still in the public hall, parcel in hand, and
+## leaves once the offer is taken.
+func test_quest_requester() -> bool:
+	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
+		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",
+		"delay_ms": 86_400_000, "here": true}
+	var view := _new_aboard()
+	view.dock_name = "Relais des Quais"
+	var message := _aboard_message()
+	view.receive(message)
+	expect(view.quest_requester == null or not view.quest_requester.visible,
+			"a requester waits without any offer")
+	message["quests"] = [offer]
+	view.receive(message)
+	var requester: Avatar = view.quest_requester
+	expect(requester != null and requester.visible and requester.pose == "waiting",
+			"the requester of an open offer is not shown waiting")
+	if requester == null:
+		view.free()
+		return true
+	var counters: Array = view._station_plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "delivery_clerk")
+	var hall_rect: Rect2 = view.plan.piece_named(str(counters[0].piece)).rect
+	expect(hall_rect.has_point(requester.position / AboardView.PX),
+			"the requester does not stand in the reception hall")
+	var at := requester.position
+	for i in 120:
+		view._process(1.0 / 30.0)
+	expect(requester.position == at and not requester.moving, "the requester walks around")
+	view.position_m = requester.position / AboardView.PX + Vector2(1.5, 0)
+	for i in 90:
+		view._process(1.0 / 30.0)
+	expect(absf(angle_difference(requester.rotation, PI * 0.5)) < 0.2,
+			"the requester does not turn to the nearby player: %s" % requester.rotation)
+	var accepted := offer.duplicate()
+	accepted.stage = "accepted"
+	message["quests"] = [accepted]
+	view.receive(message)
+	expect(not requester.visible, "the requester stays after the offer is taken")
+	view.free()
 	return true
 
 

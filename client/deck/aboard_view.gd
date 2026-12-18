@@ -143,6 +143,11 @@ var _refused_quests := {}
 var frozen := false
 var avatar: Avatar
 var station_clerk: Avatar
+## QC-R7: the requester of an open offer, waiting in the public hall with the parcel.
+var quest_requester: Avatar
+## Distance in metres under which the requester turns to the player (display only).
+const REQUESTER_NOTICE_M := 3.0
+var _requester_watch := 0.0
 var _trade_counters: Array = []
 var _trade_clerks := {}
 var _shop_attendants := {}
@@ -589,6 +594,7 @@ func receive(message: Dictionary) -> void:
 	_show_aboard_people(message)
 	_show_police_events(int(message.get("tick", 0)))
 	_show_speech(message.get("speech", []), message.get("crew", []))
+	_sync_quest_requester()
 	_show_state()
 
 
@@ -659,6 +665,57 @@ func current_quest() -> Dictionary:
 		if quest.get("stage") == "accepted" and bool(quest.get("here", false)):
 			return quest
 	return {}
+
+
+## QC-R7: while an offer is open here, its requester stands still in the public hall, a parcel in
+## hand, watching the room; it turns to the player who comes near.
+func _sync_quest_requester() -> void:
+	var open := false
+	for quest: Dictionary in quests:
+		open = open or (quest.get("stage") == "offered" and bool(quest.get("here", false)))
+	# The delivery counter stands in the public reception hall (QC-R6).
+	var hall := ""
+	if _station_plan != null:
+		for prop: Dictionary in _station_plan.props:
+			if prop.get("interaction_id", "") == "delivery_clerk":
+				hall = str(prop.get("piece", ""))
+	var piece := {} if hall.is_empty() else _station_plan.piece_named(hall)
+	if not open or not docked or piece.is_empty():
+		if quest_requester != null and is_instance_valid(quest_requester):
+			quest_requester.visible = false
+		return
+	if quest_requester == null or not is_instance_valid(quest_requester):
+		quest_requester = _add_avatar(Color("6e5a48"))
+		quest_requester.name = "QuestRequester"
+		quest_requester.greyscale = true
+		quest_requester.pose = "waiting"
+		quest_requester.visible = false
+	if not quest_requester.visible:
+		var taken := [] if station_clerk == null else [station_clerk.position / PX]
+		var centre: Vector2 = (piece.rect as Rect2).get_center()
+		# The station's own geometry: the ship's plan may overlap it before the port layout arrives.
+		var station_places := Places.new(_station_plan, {})
+		var spot := Vector2.INF
+		for distance: float in [0.0, 0.8, 1.6, 2.4]:
+			for point: Vector2 in station_places.floor_near(hall, centre, distance):
+				if spot == Vector2.INF and _room_for_place(point, taken):
+					spot = point
+		if spot == Vector2.INF:
+			return
+		quest_requester.position = spot * PX
+		quest_requester.visible = true
+
+
+## The requester looks slowly from side to side, and at the player within reach.
+func _watch_as_requester(delta: float) -> void:
+	_requester_watch += delta
+	var at := quest_requester.position / PX
+	var player := position_m - at
+	if player.length() < REQUESTER_NOTICE_M and player != Vector2.ZERO:
+		quest_requester.facing = player
+	else:
+		quest_requester.facing = Vector2.DOWN.rotated(sin(_requester_watch * 0.45) * 1.1)
+	quest_requester.advance(delta, Vector2.ZERO)
 
 
 func _quest_lines() -> PackedStringArray:
@@ -1528,6 +1585,8 @@ func _process(delta: float) -> void:
 	_follow_police_target(delta)
 	if _port_passers != null:
 		_port_passers.advance(delta, position_m, shown_room, _openness())
+	if quest_requester != null and is_instance_valid(quest_requester) and quest_requester.visible:
+		_watch_as_requester(delta)
 	_age_corpses(delta * _sky.time_rate)
 	_sync_pistol()
 	if pistol_reload_left > 0.0:
