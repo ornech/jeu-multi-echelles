@@ -6,7 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, ItemId, ItemLocation, ItemTypeId, TypeRef,
+    BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, ItemCapability, ItemId, ItemLocation,
+    ItemTypeId, TypeRef,
 };
 use serde_json::{Value, json};
 
@@ -162,6 +163,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             json!({"item_type": r.id("code")?, "equipable": r.row["equipable"]}),
         )?);
     }
+    out.extend(item_capabilities(c)?);
     let templates = quest_templates(c)?;
     if !templates.is_empty()
         && let Some((given_names, family_names)) = &src.inhabitant_names
@@ -830,6 +832,28 @@ fn item_type_code(c: &BTreeMap<String, Table>, r: &Row, col: &str) -> Result<u64
         .find(|t| same(t.row, "id", &id))
         .ok_or_else(|| r.bad(col))?
         .id("code")
+}
+
+/// One definition per item capability of the catalogue; the catalogue names the primitives
+/// in French (`specs/noyau/capacites-des-objets.md`).
+fn item_capabilities(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
+    each(c, "capacite_d_objet")
+        .map(|r| {
+            let capability = match r.text("primitive")?.as_str() {
+                "tirer" => ItemCapability::Shoot {
+                    damage: u32::try_from(r.number("degat")?).map_err(|_| r.bad("degat"))?,
+                },
+                "ouvrir" => ItemCapability::Open {
+                    services: vec![r.text("service")?],
+                },
+                _ => return Err(r.bad("primitive")),
+            };
+            Ok(FactPayload::PersonalItemCapabilityDefined {
+                item_type: ItemTypeId(item_type_code(c, &r, "conferer")?),
+                capability,
+            })
+        })
+        .collect()
 }
 
 /// One definition per quest template of the catalogue (QC-R1).

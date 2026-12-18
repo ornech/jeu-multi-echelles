@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "dotation_de_depart",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quantite": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "doter": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "doter"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "doter": "type_objet_personnel"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

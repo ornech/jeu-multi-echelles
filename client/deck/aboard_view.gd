@@ -187,6 +187,8 @@ var _broken_props := {}
 var _door_box_punches := {}
 var _contact_tick := 0
 var _self_id := 0
+## Services whose reserved doors the character opens, from the server (`me.services`).
+var _services: Array = []
 var _punch_cooldown := 0.0
 var _npc_counter_left := {}
 var _npc_counter_tick := {}
@@ -475,6 +477,7 @@ func receive(message: Dictionary) -> void:
 				_expire_corpse("delivery_clerk")
 	var me: Dictionary = message.get("me", {})
 	_self_id = int(me.get("id", 0))
+	_services = me.get("services", [])
 	_contact_tick = int(message.get("tick", 0))
 	_contacts = message.get("contacts", [])
 	if _maintenance != null:
@@ -1604,7 +1607,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		_show_state()
 		return
 	var navigation: DeckPlan = _vessel_plan if access_state == AccessState.FLIGHT else plan
-	var openness := _openness()
+	var openness := _player_openness()
 	if access_state == AccessState.FLIGHT:
 		openness = []
 		openness.resize(navigation.doors.size())
@@ -1662,7 +1665,7 @@ func advance(delta: float, heading: Vector2) -> void:
 	for door in doors:
 		var was_open: bool = door.wanted_open
 		var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
-		var near := position_m.distance_to(door.centre) < reach
+		var near := may_pass(door, _services) and position_m.distance_to(door.centre) < reach
 		for walker in crowd.walkers.values():
 			near = near or walker.position_m.distance_to(door.centre) < reach
 		if _port_passers != null:
@@ -2553,6 +2556,21 @@ func _openness() -> Array:
 	var found := []
 	for door in doors:
 		found.append(door.openness)
+	return found
+
+
+## Whether the character passes `door` with the services `services`: a door reserved to a service
+## absent from them stays a wall for the character alone, a local collision
+## (specs/noyau/capacites-des-objets.md, rule 4).
+static func may_pass(door, services: Array) -> bool:
+	return door.service.is_empty() or services.has(door.service)
+
+
+## The openness of each door as the character's own steps see it.
+func _player_openness() -> Array:
+	var found := []
+	for door in doors:
+		found.append(door.openness if may_pass(door, _services) else 0.0)
 	return found
 
 

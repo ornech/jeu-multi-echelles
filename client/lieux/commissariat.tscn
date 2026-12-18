@@ -32,6 +32,7 @@ offset_right = 576.0
 offset_bottom = 192.0
 script = ExtResource("3")
 between = PackedStringArray("room", "cell_1")
+service = "securite"
 
 [node name="cell_2" type="Control" parent="."]
 offset_left = 480.0
@@ -48,6 +49,7 @@ offset_right = 576.0
 offset_bottom = 480.0
 script = ExtResource("3")
 between = PackedStringArray("room", "cell_2")
+service = "securite"
 
 [node name="cell_3" type="Control" parent="."]
 offset_left = 480.0
@@ -64,6 +66,7 @@ offset_right = 576.0
 offset_bottom = 768.0
 script = ExtResource("3")
 between = PackedStringArray("room", "cell_3")
+service = "securite"
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0

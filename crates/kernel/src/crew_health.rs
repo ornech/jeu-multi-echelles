@@ -69,8 +69,15 @@ impl CrewHealth {
         let Some(max) = self.max_hp else {
             return;
         };
+        // A hit without damage (police fire, older logs) removes one point.
+        let damage = hit
+            .fields
+            .get("hp_loss")
+            .and_then(|damage| u32::try_from(*damage).ok())
+            .filter(|damage| *damage > 0)
+            .unwrap_or(1);
         let hits = self.hits.entry(target).or_default();
-        *hits = hits.saturating_add(1).min(max);
+        *hits = hits.saturating_add(damage).min(max);
         if *hits == max && !self.dead_at.contains_key(&target) {
             self.dead_at.insert(target, fact.tick());
             if let Some(room) = room {

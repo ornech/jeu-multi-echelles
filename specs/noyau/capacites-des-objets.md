@@ -23,7 +23,7 @@ Exemples :
   - primitive `tirer` : paramètre `degat`, points de vie retirés par touche.
 - `dotation_de_depart` (nouvelle) : type d'objet et quantité remis à chaque personnage joueur au départ, porté. Elle remplace la liste écrite dans le code de `starting.rs`.
 
-Premier jet : deux objets, la carte d'accès (`ouvrir`, `services` : `["securite"]`) et le pistolet (`tirer`, `degat` : 2), désormais équipable. Dotation initiale : pistolet et uniforme, portés ; la carte n'est remise à personne.
+Premier jet : deux objets, la carte d'accès (`ouvrir`, `services` : `["securite"]`) et le pistolet (`tirer`, `degat` : 2). Dotation initiale : pistolet et uniforme, portés ; la carte n'est remise à personne.
 
 ## 3. Règles
 

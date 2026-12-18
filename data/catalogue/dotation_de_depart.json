@@ -1,0 +1,16 @@
+[
+  {
+    "id": "1",
+    "doter": "1",
+    "quantite": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "2",
+    "doter": "2",
+    "quantite": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  }
+]

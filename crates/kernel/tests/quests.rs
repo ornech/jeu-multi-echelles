@@ -15,8 +15,8 @@ use std::num::NonZeroU32;
 use cucumber::{World, given, then, when};
 use kernel::{
     Context, ContextKind, DrawKey, DrawType, EntityId, FactPayload, Intent, IntentBody,
-    ItemLocation, ItemTypeId, JournalHeader, Kernel, LedgerDirection, Owner, QuestRequest,
-    QuestStage, RoomOf, chance_ppm,
+    ItemCapability, ItemId, ItemLocation, ItemTypeId, JournalHeader, Kernel, LedgerDirection,
+    Owner, QuestRequest, QuestStage, RoomOf, chance_ppm,
 };
 
 const TICKS_PER_DAY: u64 = 1_440;
@@ -39,6 +39,9 @@ const PLAYER: EntityId = EntityId(60);
 const OTHER: EntityId = EntityId(61);
 const SHOOTER: EntityId = EntityId(62);
 const OWNER: EntityId = EntityId(63);
+/// The weapon the shooter carries: a hit needs one (capacites-des-objets).
+const WEAPON_TYPE: ItemTypeId = ItemTypeId(900);
+const WEAPON: ItemId = ItemId(9_000);
 const CATEGORY: i64 = 1;
 const ROOM: &str = "corridor";
 
@@ -133,6 +136,14 @@ impl QuestWorld {
                 equipable: false,
             });
         }
+        facts.push(FactPayload::PersonalItemTypeDefined {
+            item_type: WEAPON_TYPE,
+            equipable: false,
+        });
+        facts.push(FactPayload::PersonalItemCapabilityDefined {
+            item_type: WEAPON_TYPE,
+            capability: ItemCapability::Shoot { damage: 1 },
+        });
         let texts = [
             "offered",
             "accepted",
@@ -255,6 +266,13 @@ impl QuestWorld {
             crew(CERES_VESSEL, PLAYER),
             crew(CERES_VESSEL, OTHER),
             crew(VESTA_VESSEL, SHOOTER),
+            FactPayload::PersonalItemInstanceDeclared {
+                item: WEAPON,
+                item_type: WEAPON_TYPE,
+                owner: SHOOTER,
+                location: ItemLocation::Carried(SHOOTER),
+                quantity: 1,
+            },
         ]
     }
 

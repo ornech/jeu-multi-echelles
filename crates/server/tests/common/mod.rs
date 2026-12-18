@@ -352,6 +352,15 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().uniform_available(victim)
     }
 
+    fn openable_services(&self, character: EntityId) -> Vec<String> {
+        let kernel = self.kernel.lock().unwrap();
+        kernel
+            .personal_items()
+            .openable_services(character)
+            .into_iter()
+            .collect()
+    }
+
     fn uniform_inventory(&self, character: EntityId) -> Vec<(u64, String, String)> {
         let kernel = self.kernel.lock().unwrap();
         kernel

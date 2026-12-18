@@ -12,6 +12,7 @@
     "attacker": {"type": "integer", "minimum": 1},
     "target": {"type": "integer", "minimum": 1},
     "vessel": {"type": "integer", "minimum": 1},
-    "place": {"type": "integer", "minimum": 1}
+    "place": {"type": "integer", "minimum": 1},
+    "hp_loss": {"type": "integer", "minimum": 1, "description": "Hit points removed, from the strongest weapon the attacker carries; absent means 1 (police fire, older logs)."}
   }
 }

@@ -3,7 +3,9 @@
 //! Ownership and physical location are separate fields. J1 only imports and
 //! projects the initial state; actions on these instances belong to later jalons.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::string::String;
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::fact::{EntityId, Fact, FactPayload};
@@ -50,6 +52,17 @@ pub struct PersonalItemType {
     pub uniform_affiliation: Option<EntityId>,
 }
 
+/// What an item type lets its carrier do (`specs/noyau/capacites-des-objets.md`): a primitive
+/// the kernel already applies, with its parameters from the catalogue.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "primitive", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ItemCapability {
+    /// Hit points removed by each accepted hit of its carrier.
+    Shoot { damage: u32 },
+    /// Services whose restricted doors its carrier may pass.
+    Open { services: Vec<String> },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PersonalItemError {
     TypeIdInvalid,
@@ -60,6 +73,7 @@ pub enum PersonalItemError {
     ItemIdReserved,
     ItemAlreadyExists,
     QuantityZero,
+    CapabilityEmpty,
     OwnerUnknown,
     HolderUnknown,
 }
@@ -84,6 +98,12 @@ pub struct PersonalItems {
         serialize_with = "crate::market::as_pairs"
     )]
     equipped: BTreeMap<EntityId, Option<ItemId>>,
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "crate::market::as_pairs"
+    )]
+    capabilities: BTreeMap<ItemTypeId, Vec<ItemCapability>>,
 }
 
 impl PersonalItems {
@@ -148,6 +168,39 @@ impl PersonalItems {
         self.instances.values()
     }
 
+    fn carried_capabilities(&self, carrier: EntityId) -> impl Iterator<Item = &ItemCapability> {
+        self.instances
+            .values()
+            .filter(move |instance| instance.location == ItemLocation::Carried(carrier))
+            .flat_map(|instance| {
+                self.capabilities
+                    .get(&instance.item_type)
+                    .into_iter()
+                    .flatten()
+            })
+    }
+
+    /// Damage of the strongest shooting item carried by `shooter`, if any (rule 3).
+    pub fn shot_damage(&self, shooter: EntityId) -> Option<u32> {
+        self.carried_capabilities(shooter)
+            .filter_map(|capability| match capability {
+                ItemCapability::Shoot { damage } => Some(*damage),
+                ItemCapability::Open { .. } => None,
+            })
+            .max()
+    }
+
+    /// Services whose restricted doors `carrier` may pass, from the items it carries (rule 4).
+    pub fn openable_services(&self, carrier: EntityId) -> BTreeSet<String> {
+        self.carried_capabilities(carrier)
+            .filter_map(|capability| match capability {
+                ItemCapability::Open { services } => Some(services.iter().cloned()),
+                ItemCapability::Shoot { .. } => None,
+            })
+            .flatten()
+            .collect()
+    }
+
     /// Whether a legacy corpse uniform has been migrated into its taker's inventory.
     pub(crate) fn legacy_uniform_taken(&self, victim: EntityId) -> bool {
         self.instances
@@ -168,6 +221,15 @@ impl PersonalItems {
                         uniform_affiliation: None,
                     },
                 );
+            }
+            FactPayload::PersonalItemCapabilityDefined {
+                item_type,
+                capability,
+            } => {
+                self.capabilities
+                    .entry(*item_type)
+                    .or_default()
+                    .push(capability.clone());
             }
             FactPayload::PersonalItemTransferred { item, to, .. } => {
                 if let Some(instance) = self.instances.get_mut(item) {
@@ -324,6 +386,28 @@ impl PersonalItems {
         }
         if self.types.contains_key(&item_type) {
             return Err(PersonalItemError::TypeAlreadyDefined);
+        }
+        Ok(())
+    }
+}
+
+impl PersonalItems {
+    pub(crate) fn check_capability_definition(
+        &self,
+        item_type: ItemTypeId,
+        capability: &ItemCapability,
+    ) -> Result<(), PersonalItemError> {
+        if !self.types.contains_key(&item_type) {
+            return Err(PersonalItemError::UnknownType);
+        }
+        let empty = match capability {
+            ItemCapability::Shoot { damage } => *damage == 0,
+            ItemCapability::Open { services } => {
+                services.is_empty() || services.iter().any(String::is_empty)
+            }
+        };
+        if empty {
+            return Err(PersonalItemError::CapabilityEmpty);
         }
         Ok(())
     }

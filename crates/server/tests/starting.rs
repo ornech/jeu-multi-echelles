@@ -1164,7 +1164,8 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
             .is_err()
     );
     assert_eq!(kernel.crew_hp(target), Some(3));
-    for hit in 1..=3 {
+    // The starting pistol removes 2 health points per hit.
+    for hit in 1..=2 {
         kernel
             .submit_intent(
                 hit,
@@ -1176,13 +1177,16 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
                 },
             )
             .unwrap();
-        assert_eq!(kernel.crew_hp(target), Some(3 - hit as u32));
+        assert_eq!(
+            kernel.crew_hp(target),
+            Some(3u32.saturating_sub(2 * hit as u32))
+        );
     }
-    assert_eq!(kernel.crew_dead_at(target), Some(3));
+    assert_eq!(kernel.crew_dead_at(target), Some(2));
     assert!(kernel.uniform_available(target));
     kernel
         .submit_intent(
-            4,
+            3,
             &Intent {
                 intent_id: "police-uniform".into(),
                 character: attacker,
@@ -1199,11 +1203,11 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
         Box::new(kernel),
         loaded.time,
         None,
-        4,
+        3,
         Some(loaded.layouts),
     );
     let client = open(&server, 1);
-    let ServerMessage::Aboard { station_npcs, .. } = client.conn.aboard(4).unwrap() else {
+    let ServerMessage::Aboard { station_npcs, .. } = client.conn.aboard(3).unwrap() else {
         panic!("aboard view expected");
     };
     assert_eq!(station_npcs.len(), 2);
@@ -1216,7 +1220,7 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
         station_npcs[1].room.starts_with("port_")
             && station_npcs[1].room != public_hall_room(station)
     );
-    let expiry = 3 + 120_000u64.div_ceil(world().time.region_tick_ms.max(1));
+    let expiry = 2 + 120_000u64.div_ceil(world().time.region_tick_ms.max(1));
     let ServerMessage::Aboard {
         station_npcs: expired,
         ..
@@ -1300,7 +1304,7 @@ fn the_station_hit_intent_uses_the_local_rank_from_the_aboard_view() {
     else {
         panic!("aboard view expected");
     };
-    assert_eq!(updated[0].hp, 2);
+    assert_eq!(updated[0].hp, 1);
 }
 
 #[test]

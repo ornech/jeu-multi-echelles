@@ -210,7 +210,8 @@ fn a_reconnected_client_sees_crew_death_and_taken_uniform() {
         .find(|member| member.room.as_deref() == Some(&room))
         .expect("member in room");
     assert_eq!(target.hp, Some(3));
-    for number in 1..=3 {
+    // The starting pistol deals 2 damage: two hits kill a 3 HP crew member.
+    for number in 1..=2 {
         rig.clock
             .advance(world().time.region_tick_ms.div_ceil(world().time.k));
         let reply = send(
@@ -398,4 +399,48 @@ fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
         }
     }
     assert!(moves > 0, "someone changes room within the hour");
+}
+
+/// CO-R4 (`specs/noyau/capacites-des-objets.md`): the view lists the services
+/// a carried item opens, and nothing when none does.
+#[test]
+fn the_view_lists_the_services_a_carried_item_opens() {
+    let (character, _) = crews().players[0];
+    let services_seen = |kernel: kernel::Kernel| {
+        let probe = Probe {
+            kernel: Arc::new(Mutex::new(kernel)),
+            calls: Arc::default(),
+            control: Arc::new(Mutex::new(Some(HashMap::from([(
+                ACCOUNT.to_string(),
+                character.0,
+            )])))),
+            pause: Duration::ZERO,
+        };
+        let rig = world_rig_timed(probe, world().time);
+        let client = open(&rig.server, 1);
+        let ServerMessage::Aboard { me: Some(me), .. } = client.conn.aboard(0).unwrap() else {
+            panic!("aboard");
+        };
+        me.services
+    };
+    let mut kernel = world().kernel.clone();
+    assert!(services_seen(kernel.clone()).is_empty());
+    let carried = kernel
+        .personal_items()
+        .instances()
+        .find(|item| item.location == kernel::ItemLocation::Carried(character))
+        .map(|item| item.item_type)
+        .expect("a carried item");
+    kernel
+        .record_world_fact(
+            1,
+            kernel::FactPayload::PersonalItemCapabilityDefined {
+                item_type: carried,
+                capability: kernel::ItemCapability::Open {
+                    services: vec!["test.service".into()],
+                },
+            },
+        )
+        .expect("capability defined");
+    assert_eq!(services_seen(kernel), ["test.service"]);
 }

@@ -1158,6 +1158,7 @@ impl Connection {
             .into_iter()
             .map(|(handle, name, kind)| protocol::message::UniformOption { handle, name, kind })
             .collect();
+        me.services = port.openable_services(character);
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
@@ -1728,6 +1729,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             outfit: None,
             outfit_type: None,
             uniforms: Vec::new(),
+            services: Vec::new(),
         }),
         kernel::RoomOf::NotAboard => None,
     }

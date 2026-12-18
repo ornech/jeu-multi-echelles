@@ -49,7 +49,7 @@ CATALOGUE_TABLES = {
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
     "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "TYPE_OBJET_PERSONNEL",
-    "GABARIT_DE_QUÊTE", "RÉCOMPENSER",
+    "GABARIT_DE_QUÊTE", "RÉCOMPENSER", "CAPACITÉ_D_OBJET", "DOTATION_DE_DÉPART",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -63,6 +63,8 @@ INTEGER_ATTRIBUTES = {
     ("TYPE_OBJET_PERSONNEL", "code"),
     *(("GABARIT_DE_QUÊTE", attr) for attr in ("période de déclenchement", "probabilité de publication", "durée de validité", "délai de livraison")),
     ("OBJET_PERSONNEL", "quantité"),
+    ("CAPACITÉ_D_OBJET", "dégât"),
+    ("DOTATION_DE_DÉPART", "quantité"),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
     ("LIEU", "angle"),

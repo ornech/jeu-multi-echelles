@@ -910,6 +910,16 @@ impl Kernel {
                     .check_type_definition(item_type)
                     .map_err(DefinitionError::PersonalItem)?;
             }
+            FactPayload::PersonalItemCapabilityDefined {
+                item_type,
+                ref capability,
+            } => {
+                self.log
+                    .state()
+                    .personal_items
+                    .check_capability_definition(item_type, capability)
+                    .map_err(DefinitionError::PersonalItem)?;
+            }
             FactPayload::InhabitantNamesDefined {
                 ref given_names,
                 ref family_names,
@@ -3299,6 +3309,7 @@ impl Kernel {
         let RoomOf::InRoom { vessel, room } = self.room_of(intent.character) else {
             return Err(IntentRejection::Projectile("projectile.not_aboard"));
         };
+        let damage = self.carried_shot_damage(intent.character)?;
         let target = self
             .projectile_target(vessel, member)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
@@ -3326,6 +3337,7 @@ impl Kernel {
                 ("target".into(), id(target)),
                 ("vessel".into(), id(vessel)),
                 ("place".into(), id(place)),
+                ("hp_loss".into(), damage),
             ]
             .into_iter()
             .collect(),
@@ -3338,6 +3350,17 @@ impl Kernel {
                 payload,
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// Damage of the strongest weapon `shooter` carries; no weapon, no hit
+    /// (`specs/noyau/capacites-des-objets.md`, rule 3).
+    fn carried_shot_damage(&self, shooter: EntityId) -> Result<i64, IntentRejection> {
+        self.log
+            .state()
+            .personal_items
+            .shot_damage(shooter)
+            .map(i64::from)
+            .ok_or(IntentRejection::Projectile("projectile.no_weapon"))
     }
 
     fn report_station_character_hit(
@@ -3355,6 +3378,7 @@ impl Kernel {
         let Ok(VesselState::Moored { station }) = self.vessel_state(vessel) else {
             return Err(IntentRejection::Projectile("projectile.not_at_station"));
         };
+        let damage = self.carried_shot_damage(intent.character)?;
         let target = self
             .station_character_target(station, handle)
             .ok_or(IntentRejection::Projectile("projectile.unknown_target"))?;
@@ -3377,6 +3401,7 @@ impl Kernel {
                         ("target".into(), id(target)),
                         ("vessel".into(), id(vessel)),
                         ("place".into(), id(station)),
+                        ("hp_loss".into(), damage),
                     ]
                     .into_iter()
                     .collect(),
@@ -7739,6 +7764,7 @@ impl Kernel {
             | FactPayload::RuleDefined(_)
             | FactPayload::FactTypeDefined(_)
             | FactPayload::PersonalItemTypeDefined { .. }
+            | FactPayload::PersonalItemCapabilityDefined { .. }
             | FactPayload::QuestTemplateDefined { .. }
             | FactPayload::InhabitantNamesDefined { .. }
             | FactPayload::PersonalItemInstanceDeclared { .. }

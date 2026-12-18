@@ -879,6 +879,10 @@ pub struct Whereabouts {
     pub outfit_type: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uniforms: Vec<UniformOption>,
+    /// Services whose reserved doors a carried item opens
+    /// (`specs/noyau/capacites-des-objets.md`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

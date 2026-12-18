@@ -7,7 +7,7 @@ fn root() -> PathBuf {
 }
 
 #[test]
-fn three_hits_kill_one_crew_member_and_later_hits_are_refused() {
+fn two_pistol_hits_kill_one_crew_member_and_later_hits_are_refused() {
     let loaded = world::starting::load(&root()).expect("starting world");
     let mut kernel = loaded.kernel;
     let character = kernel
@@ -24,7 +24,8 @@ fn three_hits_kill_one_crew_member_and_later_hits_are_refused() {
         .expect("another crew member in the room");
     assert!(matches!(player_room, RoomOf::InRoom { .. }));
     assert_eq!(kernel.crew_hp(target), Some(3));
-    for tick in 1..=3 {
+    // The starting pistol removes 2 points: 3, then 1, then dead (CO-T01).
+    for (tick, hp) in [(1, 1), (2, 0)] {
         kernel
             .submit_intent(
                 tick,
@@ -38,16 +39,16 @@ fn three_hits_kill_one_crew_member_and_later_hits_are_refused() {
                 },
             )
             .expect("hit");
-        assert_eq!(kernel.crew_hp(target), Some(3 - tick as u32));
+        assert_eq!(kernel.crew_hp(target), Some(hp));
     }
-    assert_eq!(kernel.crew_dead_at(target), Some(3));
+    assert_eq!(kernel.crew_dead_at(target), Some(2));
     assert_eq!(kernel.room_of(target), player_room);
     let before = kernel.fact_log().len();
     let rejected = kernel
         .submit_intent(
-            4,
+            3,
             &Intent {
-                intent_id: "crew-hit-4".into(),
+                intent_id: "crew-hit-3".into(),
                 character,
                 session_character: character,
                 body: IntentBody::ProjectileHit {
@@ -84,14 +85,14 @@ fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
         session_character: character,
         body,
     };
-    for tick in 1..=3 {
+    for tick in 1..=2 {
         kernel
             .submit_intent(tick, &intent(tick, IntentBody::ProjectileHit { member }))
             .expect("hit");
     }
     assert!(kernel.uniform_available(victim));
     kernel
-        .submit_intent(4, &intent(4, IntentBody::UniformTake { member }))
+        .submit_intent(3, &intent(4, IntentBody::UniformTake { member }))
         .expect("take");
     assert!(!kernel.uniform_available(victim));
     assert!(
@@ -101,12 +102,12 @@ fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
     );
     let before = kernel.fact_log().len();
     let refused = kernel
-        .submit_intent(4, &intent(5, IntentBody::UniformTake { member }))
+        .submit_intent(3, &intent(5, IntentBody::UniformTake { member }))
         .expect_err("taken once");
     assert_eq!(refused.reason(), "uniform.already_taken");
     assert_eq!(kernel.fact_log().len(), before);
     kernel
-        .submit_intent(4, &intent(6, IntentBody::OutfitWear { uniform: 0 }))
+        .submit_intent(3, &intent(6, IntentBody::OutfitWear { uniform: 0 }))
         .expect("civilian clothes");
     assert_eq!(kernel.worn_uniform(character), None);
     let number = kernel
@@ -116,7 +117,7 @@ fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
         .expect("owned") as u64
         + 1;
     kernel
-        .submit_intent(4, &intent(7, IntentBody::OutfitWear { uniform: number }))
+        .submit_intent(3, &intent(7, IntentBody::OutfitWear { uniform: number }))
         .expect("stolen uniform");
     assert_eq!(kernel.worn_uniform(character), Some(victim_uniform));
 }

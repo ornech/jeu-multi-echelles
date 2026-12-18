@@ -1,0 +1,6 @@
+% Capacités des objets et dotation de départ (specs/noyau/capacites-des-objets.md).
+CAPACITÉ_D_OBJET: id capacité d'objet, primitive, dégât, service, statut, source
+TYPE_OBJET_PERSONNEL: id type objet personnel
+CONFÉRER, 11 CAPACITÉ_D_OBJET, 0N TYPE_OBJET_PERSONNEL
+DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source
+DOTER, 11 DOTATION_DE_DÉPART, 0N TYPE_OBJET_PERSONNEL

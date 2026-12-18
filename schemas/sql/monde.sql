@@ -145,6 +145,19 @@ create table monde."caisson" (
   unique ("rang")
 );
 
+create table monde."capacite_d_objet" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "primitive" text check (length("primitive") > 0),
+  "degat" bigint check ("degat" >= 0),
+  "service" text check (length("service") > 0),
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  "conferer" text not null check (length("conferer") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
 create table monde."categorie_d_entree" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -545,6 +558,17 @@ create table monde."declarer_systeme" (
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("valeur" > 0)
+);
+
+create table monde."dotation_de_depart" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "quantite" bigint check ("quantite" >= 0),
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  "doter" text not null check (length("doter") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."emporter_module" (
@@ -1478,6 +1502,9 @@ alter table monde."caisse_de_personnage" add foreign key ("unite")
 alter table monde."caisson" add foreign key ("ranger")
   references monde."module_installe" ("id") deferrable initially deferred;
 
+alter table monde."capacite_d_objet" add foreign key ("conferer")
+  references monde."type_objet_personnel" ("id") deferrable initially deferred;
+
 alter table monde."categorie_de_population" add foreign key ("motif_de_depart")
   references monde."motif_comptable" ("id") deferrable initially deferred;
 
@@ -1549,6 +1576,9 @@ alter table monde."declarer_systeme" add foreign key ("systeme_embarque")
 
 alter table monde."declarer_systeme" add foreign key ("propriete")
   references monde."propriete" ("id") deferrable initially deferred;
+
+alter table monde."dotation_de_depart" add foreign key ("doter")
+  references monde."type_objet_personnel" ("id") deferrable initially deferred;
 
 alter table monde."emporter_module" add foreign key ("prereglage")
   references monde."prereglage" ("id") deferrable initially deferred;

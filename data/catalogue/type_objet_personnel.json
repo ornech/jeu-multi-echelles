@@ -46,5 +46,13 @@
     "designation": "item.bound_notebook",
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "id": "7",
+    "code": 7,
+    "equipable": false,
+    "designation": "item.access_card",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

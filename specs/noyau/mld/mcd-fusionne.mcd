@@ -9,6 +9,7 @@ ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
 BIEN: id bien, code, désignation, unité, tarif fret, statut, source, provisoire, remplacé par
 CAISSON: id caisson
+CAPACITÉ_D_OBJET: id capacité d'objet, primitive, dégât, service, statut, source
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_DE_SYSTÈME: id catégorie de système, désignation
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
@@ -30,6 +31,7 @@ CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause
 CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
 CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
 CRAN_DE_PROPULSION: clé de cran, ordre, consigne normalisée
+DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source
 ENTRÉE: id entrée, catégorie, contenu, tick
 GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, probabilité de publication, durée de validité, délai de livraison, statut, source, provisoire, remplacé par
 GENRE_RÉSERVÉ: id genre réservé, statut, source
@@ -110,6 +112,7 @@ COMPTOIR_OFFRE, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
 CONCERNER, 11 ALARME, 0N COMPOSANT
 CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N CATÉGORIE_DE_SYSTÈME
 CONFIGURER, 11 PRÉRÉGLAGE, 0N CLASSE_DE_VAISSEAU
+CONFÉRER, 11 CAPACITÉ_D_OBJET, 0N TYPE_OBJET_PERSONNEL
 CONSIGNER_SELON, 11 RÈGLE_DE_CONSIGNATION, 0N VERSION_DE_MODÈLE_DE_ROBOT
 CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation, statut, source
 CONSOMMER_PIÈCES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
@@ -120,6 +123,7 @@ CONTENIR_RÉSERVE, 11 ASTÉROÏDE, 0N VALEUR_SOURCÉE
 CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DESSERVIR, 0N VAISSEAU, 0N [premier lieu] LIEU, 0N [second lieu] LIEU: accélération, durée par caisson, statut, source
 DONNER_SUR, 11 PORTE_EXTÉRIEURE, 0N PIÈCE_DE_PONT
+DOTER, 11 DOTATION_DE_DÉPART, 0N TYPE_OBJET_PERSONNEL
 DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DURER_RÉPARATION, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DÉCLARER_CLASSE, 0N CLASSE_DE_VAISSEAU, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par

@@ -393,6 +393,8 @@ func _door(door: Dictionary) -> Dictionary:
 	var rb: Rect2 = b.rect
 	var r := _rect(door.rect)
 	var found := {"between": [str(between[0]), str(between[1])]}
+	if door.has("service"):
+		found["service"] = str(door.service)
 	var extra := 0.0
 	if is_equal_approx(ra.end.x, rb.position.x) or is_equal_approx(rb.end.x, ra.position.x):
 		var line := ra.end.x if is_equal_approx(ra.end.x, rb.position.x) else rb.end.x
