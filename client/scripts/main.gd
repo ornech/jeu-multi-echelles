@@ -481,8 +481,9 @@ func _open_personal_storage() -> void:
 	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
 	personal_storage_panel.show()
 	_sync_game_controls()
+	var room := aboard.captain_private_room()
 	_personal_storage_run("query", func() -> Dictionary:
-		return feed.request("personal_items"))
+		return feed.personal_items_in(room))
 
 
 func _load_personal_items() -> void:
@@ -504,17 +505,19 @@ func _on_personal_storage_transfer(item_id: String, target: String) -> void:
 	if not item_id.is_valid_int():
 		return
 	personal_storage_panel.set_transfer_pending(true)
+	var room := aboard.captain_private_room()
 	_personal_storage_run("transfer", func() -> Dictionary:
-		return feed.transfer_personal_item(int(item_id), target))
+		return feed.transfer_personal_item_in(room, int(item_id), target))
 
 
 func _on_personal_storage_equip(item_id: String) -> void:
 	if not item_id.is_empty() and not item_id.is_valid_int():
 		return
 	personal_storage_panel.set_transfer_pending(true)
+	var room := aboard.captain_private_room()
 	_personal_storage_run("equip", func() -> Dictionary:
 		return feed.unequip_personal_item() if item_id.is_empty() \
-			else feed.equip_personal_item(int(item_id)))
+			else feed.equip_personal_item_in(room, int(item_id)))
 
 
 func _personal_storage_run(action: String, work: Callable) -> void:

@@ -267,6 +267,29 @@ func basket_submit(vessel: int, lines: Array) -> Dictionary:
 
 
 ## Requests an authoritative inventory transfer; the caller refreshes its view afterward.
+## The personal storage answers only in the captain's private room: the move there is confirmed
+## first, so a walk the server has not followed yet never refuses the locker.
+func personal_items_in(room: String) -> Dictionary:
+	_confirm_room(room)
+	return request("personal_items")
+
+
+func transfer_personal_item_in(room: String, item_id: int, target: String) -> Dictionary:
+	_confirm_room(room)
+	return transfer_personal_item(item_id, target)
+
+
+func equip_personal_item_in(room: String, item_id: int) -> Dictionary:
+	_confirm_room(room)
+	return equip_personal_item(item_id)
+
+
+## A move to the room the character already holds is refused as the same room: harmless.
+func _confirm_room(room: String) -> void:
+	if not room.is_empty():
+		move(room)
+
+
 func transfer_personal_item(item_id: int, target: String) -> Dictionary:
 	if not target in ["carried", "locker"]:
 		return _refusal("client.bad_param")

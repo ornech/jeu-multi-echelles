@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_personal_storage_confirms_room",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5133,6 +5133,30 @@ func test_quests() -> bool:
 
 ## QC-R7: the requester of an open offer waits still in the public hall, parcel in hand, and
 ## leaves once the offer is taken.
+## Regression: the locker refused everything when the server still held the character in the
+## room it left; every storage call now confirms the private room first.
+func test_personal_storage_confirms_room() -> bool:
+	var calls := folder.get_current_dir().path_join("storage_calls.txt")
+	var agent := _stub("storage", "#!/bin/sh\necho \"$*\" >> '%s'\n" % calls
+			+ "case \"$*\" in\n"
+			+ "  *personal_items*) printf '{\"type\":\"view\",\"view\":\"personal_items\",\"items\":[]}' ;;\n"
+			+ "  *) printf '{\"type\":\"intent.result\",\"outcome\":\"accepted\"}' ;;\n"
+			+ "esac\n")
+	var feed := Feed.new()
+	feed.agent = agent
+	var room := "private_room"
+	var answer := feed.personal_items_in(room)
+	expect(answer.get("view") == "personal_items", "the storage view answers %s" % [answer])
+	feed.transfer_personal_item_in(room, 7, "locker")
+	feed.equip_personal_item_in(room, 7)
+	var lines := FileAccess.get_file_as_string(calls).strip_edges().split("\n")
+	expect(lines.size() == 6, "storage calls: %s" % [lines])
+	for i in range(0, lines.size(), 2):
+		expect(lines[i].contains("move --room " + room),
+				"call %d is not preceded by the move to the private room: %s" % [i + 1, lines])
+	return true
+
+
 func test_quest_requester() -> bool:
 	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
 		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",

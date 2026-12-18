@@ -728,7 +728,7 @@ fn the_quest_template_becomes_a_definition_fact() {
     assert_eq!(*template, 1);
     assert_eq!(*parcel, 3);
     assert_eq!(rewards, &[4, 5, 6]);
-    assert_eq!(*durations, (1440, 200_000, 7200, 28_800));
+    assert_eq!(*durations, (60, 500_000, 7200, 28_800));
     assert_eq!(texts["offered"], "quest.personal_parcel.offered");
     assert_eq!(texts.len(), 6);
     Kernel::from_genesis("r1", facts).expect("the kernel admits the template");

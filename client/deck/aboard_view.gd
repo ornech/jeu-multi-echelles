@@ -1422,7 +1422,7 @@ func interaction_near() -> Dictionary:
 				if not _broken_props.is_empty() and _broken_props.has(_prop_contact_id(prop)):
 					continue
 				var declared := str(prop.get("interaction_id", ""))
-				if declared == "personal_locker" and shown_room != _captain_private_room():
+				if declared == "personal_locker" and shown_room != captain_private_room():
 					continue
 				if declared == "delivery_clerk" and not clerk_available():
 					continue
@@ -1507,7 +1507,8 @@ func interaction_near() -> Dictionary:
 
 
 ## The room reserved to the player captain, as declared in the vessel class plan.
-func _captain_private_room() -> String:
+## The room of the captain's personal storage, as the plan declares it.
+func captain_private_room() -> String:
 	if plan == null:
 		return ""
 	for piece: Dictionary in plan.pieces:
