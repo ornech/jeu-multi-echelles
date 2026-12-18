@@ -388,11 +388,10 @@ fn identifiers() -> BTreeSet<String> {
             if path.extension().is_none_or(|e| e != "json") {
                 continue;
             }
-            // Its identifiers are fact types of the engine, not names of the world.
-            if path
-                .file_stem()
-                .is_some_and(|stem| stem == "evenement_a_signaler")
-            {
+            // Their identifiers are fact types and fact fields of the engine, not names of the world.
+            if path.file_stem().is_some_and(|stem| {
+                stem == "evenement_a_signaler" || stem == "parametre_de_message"
+            }) {
                 continue;
             }
             let text = std::fs::read_to_string(&path).expect("a data file");

@@ -1601,3 +1601,45 @@ msgstr "commerce"
 
 msgid "fact_category.handling"
 msgstr "manutention"
+
+msgid "fact_category.definition"
+msgstr "définition"
+
+msgid "fact_category.npc"
+msgstr "personnage non joueur"
+
+msgid "fact_category.personal_item"
+msgstr "objet personnel"
+
+msgid "fact_category.quest"
+msgstr "quête"
+
+msgid "fact.definition.quest_template"
+msgstr "gabarit de quête défini"
+
+msgid "fact.npc.individual.materialized"
+msgstr "habitant matérialisé"
+
+msgid "fact.personal_item.capability.defined"
+msgstr "capacité d'objet définie"
+
+msgid "fact.personal_item.type.defined"
+msgstr "type d'objet personnel défini"
+
+msgid "fact.quest.period.drawn"
+msgstr "période de quêtes tirée"
+
+msgid "fact.quest.request.expired"
+msgstr "demande de quête expirée"
+
+msgid "fact.quest.request.published"
+msgstr "demande de quête publiée"
+
+msgid "onboard_system.thruster_long_range"
+msgstr "Propulseur longue portée"
+
+msgid "property.max_acceleration"
+msgstr "Accélération maximale"
+
+msgid "unit.mm_per_second_sq"
+msgstr "mm/s²"
