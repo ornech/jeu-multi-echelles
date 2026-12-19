@@ -33,6 +33,14 @@
               "items": {"type": "string", "minLength": 1}
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["primitive"],
+          "properties": {
+            "primitive": {"const": "repair"}
+          }
         }
       ]
     }

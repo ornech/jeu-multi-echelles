@@ -827,7 +827,7 @@ const QUEST_STEPS: [&str; 6] = [
 
 /// The functions of an object that the kernel carries out, by the name the catalogue gives them.
 /// A function the kernel does not know is refused: its name says where it runs.
-const KERNEL_FUNCTIONS: [&str; 3] = ["tirer", "ouvrir", "porter"];
+const KERNEL_FUNCTIONS: [&str; 4] = ["tirer", "ouvrir", "porter", "reparer"];
 
 /// The functions of an object that the client carries out; the kernel only lets them through.
 pub const CLIENT_FUNCTIONS: [&str; 2] = ["eclairer", "lire_heure"];
@@ -897,6 +897,7 @@ fn items(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
                             .to_string(),
                     ],
                 },
+                "reparer" => ItemCapability::Repair,
                 _ => continue,
             };
             out.push(FactPayload::PersonalItemCapabilityDefined {

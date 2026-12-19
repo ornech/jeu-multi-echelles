@@ -61,6 +61,8 @@ pub enum ItemCapability {
     Shoot { damage: u32 },
     /// Services whose restricted doors its carrier may pass.
     Open { services: Vec<String> },
+    /// Its carrier may repair a broken door.
+    Repair,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,6 +195,7 @@ impl PersonalItems {
                     .map(|capability| match capability {
                         ItemCapability::Shoot { .. } => "shoot",
                         ItemCapability::Open { .. } => "open",
+                        ItemCapability::Repair => "repair",
                     })
                     .collect();
                 (!actions.is_empty()).then_some((instance.id, actions))
@@ -205,9 +208,15 @@ impl PersonalItems {
         self.carried_capabilities(shooter)
             .filter_map(|capability| match capability {
                 ItemCapability::Shoot { damage } => Some(*damage),
-                ItemCapability::Open { .. } => None,
+                ItemCapability::Open { .. } | ItemCapability::Repair => None,
             })
             .max()
+    }
+
+    /// Whether `carrier` carries an item that repairs a broken door.
+    pub fn can_repair(&self, carrier: EntityId) -> bool {
+        self.carried_capabilities(carrier)
+            .any(|capability| *capability == ItemCapability::Repair)
     }
 
     /// Services whose restricted doors `carrier` may pass, from the items it carries (rule 4).
@@ -215,7 +224,7 @@ impl PersonalItems {
         self.carried_capabilities(carrier)
             .filter_map(|capability| match capability {
                 ItemCapability::Open { services } => Some(services.iter().cloned()),
-                ItemCapability::Shoot { .. } => None,
+                ItemCapability::Shoot { .. } | ItemCapability::Repair => None,
             })
             .flatten()
             .collect()
@@ -425,6 +434,7 @@ impl PersonalItems {
             ItemCapability::Open { services } => {
                 services.is_empty() || services.iter().any(String::is_empty)
             }
+            ItemCapability::Repair => false,
         };
         if empty {
             return Err(PersonalItemError::CapabilityEmpty);

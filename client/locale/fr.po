@@ -2992,6 +2992,9 @@ msgstr "Carte d'accès"
 msgid "item.hand_lamp"
 msgstr "Lampe torche"
 
+msgid "item.toolkit"
+msgstr "Trousse à outils"
+
 msgid "item.pistol.description"
 msgstr "Arme de poing compacte, chargeur engagé."
 
@@ -3018,3 +3021,6 @@ msgstr "Carte d'accès magnétique au service de sécurité."
 
 msgid "item.hand_lamp.description"
 msgstr "Lampe torche à faisceau large, rechargeable."
+
+msgid "item.toolkit.description"
+msgstr "Trousse de clés, tournevis et testeur pour les réparations courantes."

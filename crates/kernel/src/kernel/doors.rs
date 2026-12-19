@@ -199,6 +199,9 @@ impl Kernel {
                 if repairing {
                     return Err(reject("door.repair_in_progress"));
                 }
+                if !self.personal_items().can_repair(intent.character) {
+                    return Err(reject("door.repair_needs_tool"));
+                }
                 let due = tick
                     + self
                         .door_repair_duration(place, key, tick)

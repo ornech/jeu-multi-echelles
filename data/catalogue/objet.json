@@ -66,5 +66,13 @@
     "fonctions": [{"eclairer": {}}],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "id": "9",
+    "designation": "item.toolkit",
+    "portable": true,
+    "fonctions": [{"reparer": {}}],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

@@ -12,5 +12,12 @@
     "quantite": 1,
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "id": "3",
+    "doter": "9",
+    "quantite": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

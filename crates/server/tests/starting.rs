@@ -1983,6 +1983,50 @@ fn door_fault_is_repaired_by_the_player_and_survives_replay() {
 }
 
 #[test]
+fn door_repair_needs_a_carried_toolkit() {
+    let loaded = starting::load(&root()).unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let vessel = kernel.location_of(character).expect("the player is aboard");
+    let crewmate = kernel
+        .characters_at(vessel)
+        .into_iter()
+        .map(|(id, _)| id)
+        .find(|id| *id != character)
+        .expect("a crewmate aboard");
+    assert!(kernel.personal_items().can_repair(character));
+    assert!(!kernel.personal_items().can_repair(crewmate));
+    let door = |actor: EntityId, name: &str, generation: u32, action: kernel::DoorAction| Intent {
+        intent_id: name.into(),
+        character: actor,
+        session_character: actor,
+        body: IntentBody::Door {
+            station: true,
+            first: "hall".into(),
+            second: "dock-1".into(),
+            side: 0,
+            generation,
+            action,
+        },
+    };
+    kernel.advance_port_police(1, 24, 60_000).unwrap();
+    kernel
+        .submit_intent(1, &door(character, "hit", 0, kernel::DoorAction::Hit))
+        .unwrap();
+    let before = kernel.fact_log().len();
+    assert_eq!(
+        kernel
+            .submit_intent(2, &door(crewmate, "repair", 1, kernel::DoorAction::Repair))
+            .map(|_| ()),
+        Err(kernel::IntentRejection::Projectile(
+            "door.repair_needs_tool"
+        ))
+    );
+    assert_eq!(kernel.fact_log().len(), before);
+    assert_eq!(kernel.door_conditions(character, true)[0].broken, 1);
+}
+
+#[test]
 fn door_worker_flees_resumes_after_the_delay_and_can_die() {
     use kernel::DoorAction::*;
     let loaded = starting::load(&root()).unwrap();

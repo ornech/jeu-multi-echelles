@@ -39,7 +39,7 @@ fn each_function_of_an_object_gives_its_capability() {
     let mut s = sources();
     objects(&mut s).push(json!({
         "id": "900", "designation": "item.test", "portable": true,
-        "fonctions": [{"tirer": {"degat": 3}}, {"ouvrir": {"service": "machines"}}, {"porter": {}}],
+        "fonctions": [{"tirer": {"degat": 3}}, {"ouvrir": {"service": "machines"}}, {"porter": {}}, {"reparer": {}}],
         "statut": "CHOIX FICTIF", "source": "aucune"
     }));
     let facts = build_facts(&s).expect("loaded");
@@ -62,6 +62,13 @@ fn each_function_of_an_object_gives_its_capability() {
     assert!(mine.iter().any(|f| matches!(f,
         FactPayload::PersonalItemCapabilityDefined { capability: ItemCapability::Open { services }, .. }
             if services == &["machines".to_string()])));
+    assert!(mine.iter().any(|f| matches!(
+        f,
+        FactPayload::PersonalItemCapabilityDefined {
+            capability: ItemCapability::Repair,
+            ..
+        }
+    )));
     assert!(facts.iter().any(|f| matches!(
         f,
         FactPayload::PersonalItemTypeDefined {
@@ -83,7 +90,10 @@ fn a_client_function_is_loaded_and_handed_to_the_client_only() {
         let facts = build_facts(&s).expect("loaded");
         assert!(!facts.iter().any(|f| matches!(f,
             FactPayload::PersonalItemCapabilityDefined { item_type, .. } if *item_type == ItemTypeId(901))));
-        assert_eq!(ItemLooks::load(&s).of(901).functions, vec![name.to_string()]);
+        assert_eq!(
+            ItemLooks::load(&s).of(901).functions,
+            vec![name.to_string()]
+        );
     }
 }
 
