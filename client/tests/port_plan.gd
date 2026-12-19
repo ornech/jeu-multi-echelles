@@ -289,6 +289,9 @@ func _run() -> void:
 	lift_key.pressed = true
 	lift_key.physical_keycode = KEY_E
 	view._unhandled_input(lift_key)
+	var lift_release: InputEventKey = lift_key.duplicate()
+	lift_release.pressed = false
+	view._unhandled_input(lift_release)
 	okay = okay and view.position_m.is_equal_approx(Vector2(converted.portals[0].target))
 	var ground := {"on_ground": true, "modules": [
 		{"id": 0, "module": "sas", "turns": 0, "rect": [0, 0, 4000, 4000],

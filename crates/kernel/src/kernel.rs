@@ -5811,7 +5811,10 @@ impl Kernel {
         let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
             return None;
         };
-        match (self.docked_station_of(character), self.port_presence(character)) {
+        match (
+            self.docked_station_of(character),
+            self.port_presence(character),
+        ) {
             (Some(station), Some(presence)) if presence.present && presence.station == station => {
                 Some(ItemLocation::StationFloor {
                     station,

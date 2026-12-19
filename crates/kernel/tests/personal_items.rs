@@ -955,7 +955,11 @@ fn pi_j4_t03_an_item_put_down_at_the_port_lies_in_the_port_module() {
         kernel
             .submit_intent(
                 4,
-                &transfer(501, ItemLocation::Carried(cabin::CAPTAIN), "take-from-vessel")
+                &transfer(
+                    501,
+                    ItemLocation::Carried(cabin::CAPTAIN),
+                    "take-from-vessel"
+                )
             )
             .unwrap_err()
             .reason(),
@@ -970,7 +974,11 @@ fn pi_j4_t03_an_item_put_down_at_the_port_lies_in_the_port_module() {
         )
         .expect("item taken back in the port module");
     assert_eq!(
-        kernel.personal_items().instance(ItemId(501)).unwrap().location,
+        kernel
+            .personal_items()
+            .instance(ItemId(501))
+            .unwrap()
+            .location,
         ItemLocation::Carried(cabin::CAPTAIN)
     );
 

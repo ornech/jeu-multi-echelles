@@ -117,6 +117,9 @@ func verify_desks(fixture: Dictionary, full: bool) -> bool:
 			key.physical_keycode = KEY_E
 			key.pressed = true
 			view.handle_game_input(key)
+			var release: InputEventKey = key.duplicate()
+			release.pressed = false
+			view.handle_game_input(release)
 			check(events.size() == 1 and events[0].subject == str(issuer),
 				"E dispatches the selected faction interaction")
 	check(checked == message.trade_counters.size(), "every represented faction is tested")
@@ -216,6 +219,9 @@ func verify_copied_desks(fixture: Dictionary) -> bool:
 		key.keycode = KEY_E
 		key.pressed = true
 		Input.parse_input_event(key)
+		var release: InputEventKey = key.duplicate()
+		release.pressed = false
+		Input.parse_input_event(release)
 		for input_frame in 5:
 			await process_frame
 			if client.counter_desk != null:

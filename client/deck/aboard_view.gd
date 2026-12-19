@@ -255,6 +255,19 @@ var _selected_action := ""
 ## Seconds the unfolded action list stays shown after a wheel move.
 var _choices_left := 0.0
 const CHOICES_SECONDS := 3.0
+## The action button (E or the mouse wheel button) held while several actions are within reach:
+## when it went down, in milliseconds, or -1. A short press runs the chosen action on release;
+## a longer one unfolds the radial menu, whose sector under the mouse runs on release.
+var _hold_started_ms := -1
+var _radial_open := false
+var _radial_actions: Array = []
+var _radial_pick := -1
+var _radial_layer: Layer
+## True while the action button replays the E dispatch, so the hold logic lets it through.
+var _dispatching := false
+const RADIAL_HOLD_SECONDS := 0.25
+const RADIAL_RADIUS_PX := 110.0
+const RADIAL_DEADZONE_PX := 28.0
 var _npc_hp := {}
 var _dead_npcs := {}
 var _corpse_positions := {}
@@ -1665,6 +1678,149 @@ func cycle_action(step: int) -> bool:
 	return true
 
 
+## True for a press or release of the action button: E or the mouse wheel button.
+func _is_action_button(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		return not event.echo and _event_key(event) == KEY_E
+	return event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE
+
+
+## Holds the action button back while several actions are within reach, and runs the chosen one
+## on release. Returns true when the event is consumed here.
+func _hold_action_button(event: InputEvent) -> bool:
+	if _dispatching or not _is_action_button(event):
+		return false
+	if not event.pressed:
+		if _hold_started_ms < 0:
+			return false
+		if _radial_open and _radial_pick >= 0 and _radial_pick < _radial_actions.size():
+			_selected_action = str(_radial_actions[_radial_pick].key)
+		_close_radial()
+		_dispatch_action()
+		return true
+	if state != "aboard" or plan == null or frozen or not order_menu.is_empty():
+		return false
+	if actions_near().size() < 2:
+		if event is InputEventKey:
+			return false
+		_dispatch_action()
+		return true
+	_hold_started_ms = Time.get_ticks_msec()
+	return true
+
+
+## Runs what E runs now, the chosen action first.
+func _dispatch_action() -> void:
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_E
+	_dispatching = true
+	handle_game_input(key)
+	_dispatching = false
+
+
+func _close_radial() -> void:
+	_hold_started_ms = -1
+	_radial_open = false
+	_radial_actions = []
+	_radial_pick = -1
+	if _radial_layer != null:
+		_radial_layer.queue_redraw()
+	_show_state()
+
+
+## Unfolds the radial menu once the action button is held long enough, then follows the mouse.
+func _tick_radial() -> void:
+	if _hold_started_ms < 0:
+		return
+	if state != "aboard" or frozen or dead or cuffed or knocked_out:
+		_close_radial()
+		return
+	if not _radial_open:
+		if Time.get_ticks_msec() - _hold_started_ms < RADIAL_HOLD_SECONDS * 1000.0:
+			return
+		_radial_actions = actions_near()
+		if _radial_actions.size() < 2:
+			return
+		_radial_open = true
+		var chosen := str(interaction_near().get("key", ""))
+		for index in _radial_actions.size():
+			if _radial_actions[index].key == chosen:
+				_radial_pick = index
+		_show_state()
+	var mouse: Vector2 = get_viewport().get_mouse_position() if is_inside_tree() else Vector2.ZERO
+	var centre: Vector2 = get_viewport().get_canvas_transform() * (position_m * PX) \
+			if is_inside_tree() else Vector2.ZERO
+	var picked := radial_sector(mouse - centre, _radial_actions.size())
+	if picked >= 0:
+		_radial_pick = picked
+	if _radial_layer != null:
+		_radial_layer.queue_redraw()
+
+
+## The sector of a radial menu of `count` actions pointed at by `offset` (screen pixels from the
+## character), the first one at the top and the next ones clockwise; -1 inside the dead zone.
+static func radial_sector(offset: Vector2, count: int) -> int:
+	if count <= 0 or offset.length() < RADIAL_DEADZONE_PX:
+		return -1
+	var step := TAU / count
+	return int(round(fposmod(offset.angle() + PI / 2.0, TAU) / step)) % count
+
+
+## The radial menu around the character: one sector per action, the pointed one lit, the refused
+## ones greyed with their reason. Drawn at a constant screen size whatever the zoom.
+func _paint_radial(c: CanvasItem) -> void:
+	if not _radial_open or _radial_actions.is_empty():
+		return
+	var zoom_scale := 1.0 / maxf(camera.zoom.x, 0.01) if camera != null else 1.0
+	var centre := position_m * PX
+	var count := _radial_actions.size()
+	var step := TAU / count
+	var radius := RADIAL_RADIUS_PX * zoom_scale
+	var inner := RADIAL_DEADZONE_PX * zoom_scale
+	var font := ThemeDB.fallback_font
+	var font_size := int(round(14.0 * zoom_scale))
+	c.draw_circle(centre, radius * 1.35, Color(0.02, 0.05, 0.08, 0.55))
+	for index in count:
+		var action: Dictionary = _radial_actions[index]
+		var middle := -PI / 2.0 + index * step
+		var picked := index == _radial_pick
+		var refused := action.has("refused")
+		var wedge := PackedVector2Array()
+		for k in 9:
+			var a := middle - step * 0.46 + step * 0.92 * k / 8.0
+			wedge.append(centre + Vector2.from_angle(a) * radius)
+		for k in 9:
+			var a := middle + step * 0.46 - step * 0.92 * k / 8.0
+			wedge.append(centre + Vector2.from_angle(a) * inner)
+		var fill := Color(0.35, 0.9, 1.0, 0.45) if picked else Color(0.2, 0.35, 0.42, 0.55)
+		if refused:
+			fill = Color(0.4, 0.4, 0.42, 0.5 if picked else 0.3)
+		c.draw_colored_polygon(wedge, fill)
+		wedge.append(wedge[0])
+		c.draw_polyline(wedge, Color(0.55, 1.0, 1.0, 0.9 if picked else 0.35), 2.0 * zoom_scale, true)
+		var text := _interaction_line(action).trim_prefix("E : ").replace("\nE : ", " · ")
+		if refused:
+			text += "\n" + texts.text(str(action.refused))
+		var anchor := centre + Vector2.from_angle(middle) * radius * 1.18
+		var width := 190.0 * zoom_scale
+		var lines := text.split("\n")
+		var colour := Color("6b7784") if refused else (Color.WHITE if picked else Color("c8e6ea"))
+		var shift := 0.0
+		if absf(cos(middle)) > 0.3:
+			shift = 0.0 if cos(middle) > 0.0 else -width
+		else:
+			shift = -width * 0.5
+		var alignment := HORIZONTAL_ALIGNMENT_CENTER if absf(cos(middle)) <= 0.3 \
+				else (HORIZONTAL_ALIGNMENT_LEFT if cos(middle) > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		var top := anchor.y - (lines.size() - 1) * font_size * 0.6 + font_size * 0.35
+		for line_index in lines.size():
+			c.draw_string_outline(font, Vector2(anchor.x + shift, top + line_index * font_size * 1.2),
+					lines[line_index], alignment, width, font_size, int(4 * zoom_scale), Color(0, 0, 0, 0.85))
+			c.draw_string(font, Vector2(anchor.x + shift, top + line_index * font_size * 1.2),
+					lines[line_index], alignment, width, font_size, colour)
+
+
 ## The world's interactions within reach, unsorted.
 func _world_interactions() -> Array:
 	if plan == null or state != "aboard" or frozen or knocked_out:
@@ -1911,6 +2067,7 @@ func _process(delta: float) -> void:
 	_follow_ramp_sound(ramp_moving, ramp_target > 0.5, delta)
 	if _interaction_layer != null:
 		_interaction_layer.queue_redraw()
+	_tick_radial()
 	if _label_layer != null:
 		_label_layer.queue_redraw()
 	if docked and _dock_layer != null:
@@ -2156,6 +2313,9 @@ func handle_game_input(event: InputEvent) -> void:
 			_fire_at(aim)
 		else:
 			_punch_at(aim)
+		get_viewport().set_input_as_handled()
+		return
+	if _hold_action_button(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
@@ -4220,6 +4380,11 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	interaction_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_interaction_layer.material = interaction_material
 	_world.add_child(_interaction_layer)
+	_radial_layer = Layer.new()
+	_radial_layer.z_index = 50
+	_radial_layer.painter = _paint_radial
+	_radial_layer.material = interaction_material
+	_world.add_child(_radial_layer)
 	_station_drawing = DeckDrawing.new()
 	_world.add_child(_station_drawing)
 	_station_drawing.build(_station_plan)
@@ -5604,8 +5769,8 @@ func _show_state() -> void:
 		if not near_member.is_empty():
 			shown.append(texts.text("client.aboard.order_prompt", {"name": near_member}))
 	_prompt.text = "\n".join(shown)
-	_choices.visible = _choices_left > 0.0 and not actions.is_empty()
-	_prompt.visible = _prompt.visible and not _choices.visible
+	_choices.visible = _choices_left > 0.0 and not actions.is_empty() and not _radial_open
+	_prompt.visible = _prompt.visible and not _choices.visible and not _radial_open
 	if _choices.visible:
 		_choices.position = _prompt.position
 		_choices.text = _choices_text(actions)

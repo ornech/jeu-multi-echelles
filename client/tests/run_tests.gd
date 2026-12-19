@@ -50,7 +50,7 @@ const TESTS := [
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_floor_items_drawn","test_uniform_taken_after_death",
+	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_radial_action_menu", "test_floor_items_drawn","test_uniform_taken_after_death",
 	"test_clerk_server_health",
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -629,6 +629,9 @@ func _press_key(view: Node, keycode: Key, ctrl := false) -> void:
 	key.ctrl_pressed = ctrl
 	key.pressed = true
 	view._unhandled_input(key)
+	var release: InputEventKey = key.duplicate()
+	release.pressed = false
+	view._unhandled_input(release)
 
 
 ## Turns the wheel until the chosen action satisfies the predicate; false if no action does.
@@ -685,6 +688,54 @@ func test_unified_action_list() -> bool:
 	expect(view.actions_near().all(func(a: Dictionary) -> bool:
 			return (a.get("action", "") in ["take_item", "drop_item", "give_item", "wear", "take_uniform"]) == a.has("refused")),
 			"personal actions are not refused while the hands hold a container")
+	view.free()
+	return true
+
+
+func test_radial_action_menu() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["carried"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
+	message.me["floor"] = [{"item": 9, "designation": "objet.cle_a_molette", "sprite": ""}]
+	view.receive(message)
+	var transfers: Array = []
+	view.personal_item_transfer_requested.connect(func(item: int, target: String, to: int) -> void:
+		transfers.append([item, target, to]))
+	expect(view.radial_sector(Vector2(0, -80), 4) == 0 and view.radial_sector(Vector2(80, 0), 4) == 1
+			and view.radial_sector(Vector2(0, 80), 4) == 2 and view.radial_sector(Vector2(5, 5), 4) == -1,
+			"the radial sectors do not start at the top and turn clockwise")
+	var press := InputEventKey.new()
+	press.keycode = KEY_E
+	press.pressed = true
+	view._unhandled_input(press)
+	expect(transfers.is_empty(), "holding E with several actions acted at once")
+	view._hold_started_ms -= int(view.RADIAL_HOLD_SECONDS * 1000.0) + 50
+	view._process(0.0)
+	expect(view._radial_open and view._radial_actions.size() >= 2 and not view._prompt.visible,
+			"holding E does not unfold the radial menu")
+	var drop := -1
+	for index in view._radial_actions.size():
+		if view._radial_actions[index].get("action", "") == "drop_item":
+			drop = index
+	view._radial_pick = drop
+	var release: InputEventKey = press.duplicate()
+	release.pressed = false
+	view._unhandled_input(release)
+	expect(not view._radial_open and transfers == [[7, "floor", 0]],
+			"releasing E on a sector does not run its action: %s" % [transfers])
+	transfers.clear()
+	message.me["carried"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
+	view.receive(message)
+	view._selected_action = ""
+	var middle := InputEventMouseButton.new()
+	middle.button_index = MOUSE_BUTTON_MIDDLE
+	middle.pressed = true
+	view._unhandled_input(middle)
+	var middle_up: InputEventMouseButton = middle.duplicate()
+	middle_up.pressed = false
+	view._unhandled_input(middle_up)
+	expect(transfers.size() == 1 and transfers[0][0] == 9,
+			"a click of the wheel button does not run the default action: %s" % [transfers])
 	view.free()
 	return true
 
@@ -2167,12 +2218,16 @@ sleep 5
 	press.pressed = true
 	press.physical_keycode = KEY_E
 	var far := view.plan.centre_of(_neighbour(_aboard_message().plan, view.shown_room))
+	var release: InputEventKey = press.duplicate()
+	release.pressed = false
 	view.position_m = far
 	view._unhandled_input(press)
+	view._unhandled_input(release)
 	expect(not main.pilot.visible, "E far from the console opens the pilot view")
 	view.position_m = view.plan.console.point
 	expect(view.near_console(), "the place of the console is not near it")
 	view._unhandled_input(press)
+	view._unhandled_input(release)
 	expect(main.pilot.visible and view.frozen, "E near the console does not open the pilot view")
 	var pilot: PilotView = main.pilot
 	var pages: Array = pilot.units.map(func(unit: Control) -> String: return unit.screen.page)
@@ -4755,6 +4810,9 @@ func _press(view: AboardView, code: Key) -> void:
 	key.physical_keycode = code
 	key.pressed = true
 	view._unhandled_input(key)
+	var release: InputEventKey = key.duplicate()
+	release.pressed = false
+	view._unhandled_input(release)
 
 
 # MQ (3.7): near a crew member, F opens the menu of the orders; a digit sends the order of the
