@@ -232,7 +232,11 @@ func _quests() -> void:
 		_line(texts.text("client.datapad.quests.empty"), DIM)
 		return
 	for quest: Dictionary in model.quests:
-		_line(texts.text("client.datapad.quests.row", quest), INK)
+		var row := quest.duplicate()
+		row.due = int(quest.get("due", 0))
+		var key := "client.datapad.quests.row_here" if bool(quest.get("here", false)) \
+				else "client.datapad.quests.row"
+		_line(texts.text(key, row), INK)
 
 
 ## One contract: what is carried, where, the due tick, the payment, the state.

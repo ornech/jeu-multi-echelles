@@ -2953,6 +2953,9 @@ msgstr "Aucun engagement."
 msgid "client.datapad.quests.row"
 msgstr "Colis de {requester} pour {recipient}, à {recipient_station} — échéance {due}"
 
+msgid "client.datapad.quests.row_here"
+msgstr "Colis de {requester} pour {recipient}, à {recipient_station} (vous y êtes amarré) — échéance {due}"
+
 msgid "client.datapad.notice.quest_accepted"
 msgstr "Engagement pris : colis pour {recipient}, à {recipient_station}."
 
@@ -3087,3 +3090,6 @@ msgstr "mains prises par le conteneur"
 
 msgid "client.actions.no_floor"
 msgstr "pas encore arrivé dans cette pièce"
+
+msgid "client.aboard.radial.cancel"
+msgstr "Annuler"

@@ -713,6 +713,15 @@ func test_radial_action_menu() -> bool:
 	view._process(0.0)
 	expect(view._radial_open and view._radial_actions.size() >= 2 and not view._prompt.visible,
 			"holding E does not unfold the radial menu")
+	view._radial_pick = -1
+	var cancel_release: InputEventKey = press.duplicate()
+	cancel_release.pressed = false
+	view._unhandled_input(cancel_release)
+	expect(not view._radial_open and transfers.is_empty(),
+			"releasing E over the centre of the radial menu does not cancel it: %s" % [transfers])
+	view._unhandled_input(press)
+	view._hold_started_ms -= int(view.RADIAL_HOLD_SECONDS * 1000.0) + 50
+	view._process(0.0)
 	var drop := -1
 	for index in view._radial_actions.size():
 		if view._radial_actions[index].get("action", "") == "drop_item":
@@ -736,6 +745,13 @@ func test_radial_action_menu() -> bool:
 	view._unhandled_input(middle_up)
 	expect(transfers.size() == 1 and transfers[0][0] == 9,
 			"a click of the wheel button does not run the default action: %s" % [transfers])
+	var font := ThemeDB.fallback_font
+	var long_label := "Ranger la clé à molette dans le casier personnel du quartier d'équipage"
+	var labels: Array[Dictionary] = view.radial_labels(Vector2.ZERO, 110.0, 3, font, 14,
+			[long_label, "Prendre\nRefusé : les mains sont pleines", "Poser"])
+	var label_width := font.get_string_size(long_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	expect(labels[0].box.size.x >= label_width and view.radial_reach(Vector2.ZERO, labels[0].box)
+			> 110.0 * 1.35, "the radial menu backdrop is not widened to cover a long label")
 	view.free()
 	return true
 
@@ -5735,6 +5751,17 @@ func test_datapad_pages() -> bool:
 			"a refusal says why and keeps the last figures: %s" % text)
 	expect(view.find_child("tab_credits", true, false) != null
 			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")
+	# Engagements: the due tick as a whole number, and the delivery port said when berthed there.
+	pad.ingest_quests([{"stage": "accepted", "requester": "A", "recipient": "B",
+			"recipient_station": "Habitat de Pallas", "due": 28846.0, "here": true}])
+	view.show_page("quests")
+	text = _datapad_text(view)
+	expect(text.contains("Habitat de Pallas (vous y êtes amarré)") and text.contains("28846")
+			and not text.contains("28846.0"), "the engagement does not say the port is here: %s" % text)
+	pad.ingest_quests([{"stage": "accepted", "requester": "A", "recipient": "B",
+			"recipient_station": "Habitat de Pallas", "due": 28846, "here": false}])
+	view.refresh()
+	expect(not _datapad_text(view).contains("amarré"), "an engagement away says it is here")
 	# Logbook: empty before any reading, then the entries as the panel words them; a refused
 	# reading says why and keeps the last rows.
 	view.show_page("logbook")

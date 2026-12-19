@@ -1707,10 +1707,13 @@ func _hold_action_button(event: InputEvent) -> bool:
 	if not event.pressed:
 		if _hold_started_ms < 0:
 			return false
-		if _radial_open and _radial_pick >= 0 and _radial_pick < _radial_actions.size():
+		# Released over the centre of an unfolded menu: nothing is run, the menu just closes.
+		var cancelled := _radial_open and (_radial_pick < 0 or _radial_pick >= _radial_actions.size())
+		if _radial_open and not cancelled:
 			_selected_action = str(_radial_actions[_radial_pick].key)
 		_close_radial()
-		_dispatch_action()
+		if not cancelled:
+			_dispatch_action()
 		return true
 	if state != "aboard" or plan == null or frozen or not order_menu.is_empty():
 		return false
@@ -1757,17 +1760,12 @@ func _tick_radial() -> void:
 		if _radial_actions.size() < 2:
 			return
 		_radial_open = true
-		var chosen := str(interaction_near().get("key", ""))
-		for index in _radial_actions.size():
-			if _radial_actions[index].key == chosen:
-				_radial_pick = index
 		_show_state()
-	var mouse: Vector2 = get_viewport().get_mouse_position() if is_inside_tree() else Vector2.ZERO
-	var centre: Vector2 = get_viewport().get_canvas_transform() * (position_m * PX) \
-			if is_inside_tree() else Vector2.ZERO
-	var picked := radial_sector(mouse - centre, _radial_actions.size())
-	if picked >= 0:
-		_radial_pick = picked
+	if not is_inside_tree():
+		return
+	# The world is drawn in the inner viewport: the character on screen goes through its camera.
+	var centre: Vector2 = _viewport.get_canvas_transform() * (position_m * PX)
+	_radial_pick = radial_sector(get_local_mouse_position() - centre, _radial_actions.size())
 	if _radial_layer != null:
 		_radial_layer.queue_redraw()
 
@@ -1782,7 +1780,8 @@ static func radial_sector(offset: Vector2, count: int) -> int:
 
 
 ## The radial menu around the character: one sector per action, the pointed one lit, the refused
-## ones greyed with their reason. Drawn at a constant screen size whatever the zoom.
+## ones greyed with their reason. Drawn at a constant screen size whatever the zoom; the backdrop
+## grows to cover the longest label.
 func _paint_radial(c: CanvasItem) -> void:
 	if not _radial_open or _radial_actions.is_empty():
 		return
@@ -1794,7 +1793,12 @@ func _paint_radial(c: CanvasItem) -> void:
 	var inner := RADIAL_DEADZONE_PX * zoom_scale
 	var font := ThemeDB.fallback_font
 	var font_size := int(round(14.0 * zoom_scale))
-	c.draw_circle(centre, radius * 1.35, Color(0.02, 0.05, 0.08, 0.55))
+	var labels := radial_labels(centre, radius, count, font, font_size,
+			_radial_actions.map(func(action: Dictionary) -> String: return _radial_text(action)))
+	var backdrop := radius * 1.35
+	for label: Dictionary in labels:
+		backdrop = maxf(backdrop, radial_reach(centre, label.box) + 10.0 * zoom_scale)
+	c.draw_circle(centre, backdrop, Color(0.02, 0.05, 0.08, 0.55))
 	for index in count:
 		var action: Dictionary = _radial_actions[index]
 		var middle := -PI / 2.0 + index * step
@@ -1813,26 +1817,64 @@ func _paint_radial(c: CanvasItem) -> void:
 		c.draw_colored_polygon(wedge, fill)
 		wedge.append(wedge[0])
 		c.draw_polyline(wedge, Color(0.55, 1.0, 1.0, 0.9 if picked else 0.35), 2.0 * zoom_scale, true)
-		var text := _interaction_line(action).trim_prefix("E : ").replace("\nE : ", " · ")
-		if refused:
-			text += "\n" + texts.text(str(action.refused))
-		var anchor := centre + Vector2.from_angle(middle) * radius * 1.18
-		var width := 190.0 * zoom_scale
-		var lines := text.split("\n")
+		var label: Dictionary = labels[index]
 		var colour := Color("6b7784") if refused else (Color.WHITE if picked else Color("c8e6ea"))
-		var shift := 0.0
-		if absf(cos(middle)) > 0.3:
-			shift = 0.0 if cos(middle) > 0.0 else -width
-		else:
-			shift = -width * 0.5
-		var alignment := HORIZONTAL_ALIGNMENT_CENTER if absf(cos(middle)) <= 0.3 \
-				else (HORIZONTAL_ALIGNMENT_LEFT if cos(middle) > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
-		var top := anchor.y - (lines.size() - 1) * font_size * 0.6 + font_size * 0.35
-		for line_index in lines.size():
-			c.draw_string_outline(font, Vector2(anchor.x + shift, top + line_index * font_size * 1.2),
-					lines[line_index], alignment, width, font_size, int(4 * zoom_scale), Color(0, 0, 0, 0.85))
-			c.draw_string(font, Vector2(anchor.x + shift, top + line_index * font_size * 1.2),
-					lines[line_index], alignment, width, font_size, colour)
+		var box: Rect2 = label.box
+		for line_index in label.lines.size():
+			var at := Vector2(box.position.x, label.first_baseline + line_index * font_size * 1.2)
+			c.draw_string_outline(font, at, label.lines[line_index], label.alignment, box.size.x,
+					font_size, int(4 * zoom_scale), Color(0, 0, 0, 0.85))
+			c.draw_string(font, at, label.lines[line_index], label.alignment, box.size.x, font_size,
+					colour)
+	if _radial_pick < 0:
+		var cancel := texts.text("client.aboard.radial.cancel")
+		var cancel_size := font.get_string_size(cancel, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		c.draw_string_outline(font, centre + Vector2(-cancel_size.x * 0.5, font_size * 0.35), cancel,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, int(4 * zoom_scale), Color(0, 0, 0, 0.85))
+		c.draw_string(font, centre + Vector2(-cancel_size.x * 0.5, font_size * 0.35), cancel,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("c8e6ea"))
+
+
+## What one sector of the radial menu says: the action, and the reason when it is refused.
+func _radial_text(action: Dictionary) -> String:
+	var text := _interaction_line(action).trim_prefix("E : ").replace("\nE : ", " · ")
+	if action.has("refused"):
+		text += "\n" + texts.text(str(action.refused))
+	return text
+
+
+## Where the label of each sector goes, outside the ring of `radius` around `centre`: its lines,
+## alignment, first baseline and box, measured with `font` so the backdrop can cover it.
+static func radial_labels(centre: Vector2, radius: float, count: int, font: Font, font_size: int,
+		texts_by_sector: Array) -> Array[Dictionary]:
+	var labels: Array[Dictionary] = []
+	var step := TAU / count
+	for index in count:
+		var middle := -PI / 2.0 + index * step
+		var lines := str(texts_by_sector[index]).split("\n")
+		var width := 0.0
+		for line in lines:
+			width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		var anchor := centre + Vector2.from_angle(middle) * radius * 1.18
+		var side := cos(middle)
+		var left := anchor.x if side > 0.3 else (anchor.x - width if side < -0.3 else anchor.x - width * 0.5)
+		var alignment := HORIZONTAL_ALIGNMENT_CENTER if absf(side) <= 0.3 \
+				else (HORIZONTAL_ALIGNMENT_LEFT if side > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		var first := anchor.y - (lines.size() - 1) * font_size * 0.6 + font_size * 0.35
+		var top := first - font.get_ascent(font_size)
+		var bottom := first + (lines.size() - 1) * font_size * 1.2 + font.get_descent(font_size)
+		labels.append({"lines": lines, "alignment": alignment, "first_baseline": first,
+				"box": Rect2(left, top, width, bottom - top)})
+	return labels
+
+
+## The distance from `centre` to the farthest corner of `box`.
+static func radial_reach(centre: Vector2, box: Rect2) -> float:
+	var reach := 0.0
+	for corner in [box.position, box.position + Vector2(box.size.x, 0),
+			box.position + Vector2(0, box.size.y), box.end]:
+		reach = maxf(reach, centre.distance_to(corner))
+	return reach
 
 
 ## The world's interactions within reach, unsorted.
