@@ -30,8 +30,9 @@ const VERSION: u32 = 1;
 
 /// Identifiers of the quests: a space of their own, apart from the identifiers the data
 /// give and from the legacy uniforms (`1 << 63`). Each request takes eight: the request,
-/// its requester, its recipient, its parcel and its reward.
-const SPACE: u64 = 1 << 62;
+/// its requester, its recipient, its parcel and its reward. Kept under 2^53: clients read
+/// JSON numbers as doubles, and a parcel id rounded there names no item.
+pub(crate) const SPACE: u64 = 1 << 50;
 const SLOT: u64 = 8;
 
 /// The step names a template must give a text key for (QC-R1).
@@ -595,6 +596,21 @@ pub(crate) fn declared<const N: usize>(name: &str, fields: [(&str, u64); N]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quest_identifiers_survive_a_double_on_the_client() {
+        // The client reads JSON numbers as doubles: an id above 2^53 comes back rounded,
+        // and the parcel it names is unknown to the kernel ("personal_item.unknown_item").
+        let last = EntityId(SPACE | (1_000_000 * SLOT));
+        for id in [
+            last.0,
+            QuestRequest::parcel(last),
+            QuestRequest::reward(last),
+        ] {
+            assert!(id < 1 << 53, "{id} does not round-trip through a double");
+            assert_eq!(id as f64 as u64, id);
+        }
+    }
 
     #[test]
     fn a_station_targets_between_one_offer_and_the_template_maximum() {

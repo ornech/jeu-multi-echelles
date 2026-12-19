@@ -428,6 +428,20 @@ pub struct PersonalItemEntry {
     /// Functions of the item that the client carries out, by their catalogue name.
     #[serde(default)]
     pub functions: Vec<String>,
+    /// Every function of the item in the catalogue, with its parameters, to describe it.
+    #[serde(default)]
+    pub uses: Vec<ItemUse>,
+    /// Whether the character owns the item: a parcel is carried for its requester.
+    #[serde(default)]
+    pub owned: bool,
+}
+
+/// One catalogue function of an item, by its catalogue name, with its parameters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemUse {
+    pub name: String,
+    #[serde(default)]
+    pub params: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

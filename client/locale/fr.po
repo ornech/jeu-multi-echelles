@@ -3001,6 +3001,27 @@ msgstr "Montre mécanique ancienne, remontée à la main."
 msgid "item.function.read_time"
 msgstr "Montre : {time}"
 
+msgid "item.use.tirer"
+msgstr "Tir — dégâts {degat}"
+
+msgid "item.use.porter"
+msgstr "Se porte"
+
+msgid "item.use.lire_heure"
+msgstr "Donne l'heure"
+
+msgid "item.use.ouvrir"
+msgstr "Ouvre les portes du service {service}"
+
+msgid "item.use.eclairer"
+msgstr "Éclaire"
+
+msgid "item.use.reparer"
+msgstr "Outil de réparation"
+
+msgid "service.securite"
+msgstr "sécurité"
+
 msgid "item.woven_scarf.description"
 msgstr "Écharpe tissée à la main, motifs d'une station de la ceinture."
 

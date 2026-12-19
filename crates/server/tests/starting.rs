@@ -2084,7 +2084,7 @@ fn door_worker_flees_resumes_after_the_delay_and_can_die() {
 }
 
 #[test]
-fn the_personal_items_view_carries_the_catalogue_designation_and_sprite() {
+fn the_personal_items_view_carries_the_catalogue_description_of_each_item() {
     let loaded = starting::load(&root()).unwrap();
     let catalogue: Vec<serde_json::Value> = serde_json::from_str(
         &std::fs::read_to_string(root().join("data/catalogue/objet.json")).unwrap(),
@@ -2143,6 +2143,20 @@ fn the_personal_items_view_carries_the_catalogue_designation_and_sprite() {
             .filter(|name| world::CLIENT_FUNCTIONS.contains(&name.as_str()))
             .collect();
         assert_eq!(item.functions, client_functions);
+        let uses: Vec<(String, serde_json::Value)> = row["fonctions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f.as_object().unwrap().iter().next())
+            .map(|(name, params)| (name.clone(), params.clone()))
+            .collect();
+        let sent: Vec<(String, serde_json::Value)> = item
+            .uses
+            .iter()
+            .map(|u| (u.name.clone(), serde_json::to_value(&u.params).unwrap()))
+            .collect();
+        assert_eq!(sent, uses, "every catalogue function, with its parameters");
+        assert!(item.owned, "the starting character owns what it carries");
     }
 }
 

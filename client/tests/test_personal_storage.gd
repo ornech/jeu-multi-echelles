@@ -30,7 +30,8 @@ func _run() -> void:
 			transfers.append([item_id, target]))
 		panel.equip_requested.connect(func(item_id: String) -> void: equipment.append(item_id))
 		panel.configure([
-			{"id": "pistol", "designation": "Pistolet", "sprite": "pistolet"},
+			{"id": "pistol", "designation": "Pistolet", "sprite": "pistolet",
+				"description": "Arme de poing.", "owned": true, "use_lines": ["Tir — dégâts 2"]},
 			{"id": "uniform", "designation": "Uniforme civil", "sprite": "veste",
 				"equipable": true},
 		], [])
@@ -62,6 +63,12 @@ func _run() -> void:
 		if icons.is_empty() or (icons[0] as TextureRect).texture == null:
 			failed += 1
 			push_error("The item slot did not load its sprite from the inventory sheet")
+		source_slot.mouse_entered.emit()
+		var detail := "%s\n%s" % [panel.get("_detail_name").text, panel.get("_detail_text").text]
+		for expected in ["Pistolet", "Arme de poing.", "Sur soi", "Vous appartient", "Tir — dégâts 2"]:
+			if not detail.contains(expected):
+				failed += 1
+				push_error("The item detail does not show %s: %s" % [expected, detail])
 		var locker_bounds := locker_area.get_global_rect()
 		var blank_locker_point := Vector2(locker_bounds.end.x - 24, locker_bounds.get_center().y)
 		for slot in locker_area.get("_slots").get_children():

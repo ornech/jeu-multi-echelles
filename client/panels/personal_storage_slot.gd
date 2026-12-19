@@ -3,6 +3,8 @@ extends Control
 
 signal item_dropped(item_id: String, target: String)
 signal equip_requested(item_id: String)
+## The pointer rests on or clicks this item: the panel describes it.
+signal item_focused(item: Dictionary)
 
 var zone := "carried"
 var slot_number := 0
@@ -16,6 +18,7 @@ var _icon: TextureRect
 func _ready() -> void:
 	custom_minimum_size = Vector2(106, 94)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_entered.connect(_focus_item)
 	var texture := _sprite_texture()
 	if texture != null:
 		_icon = TextureRect.new()
@@ -66,6 +69,16 @@ func _sprite_texture() -> Texture2D:
 	if sprite.is_empty():
 		return null
 	return load("res://assets/personal_items/%s.png" % sprite) as Texture2D
+
+
+func _focus_item() -> void:
+	if not item.is_empty():
+		item_focused.emit(item)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_focus_item()
 
 
 func set_pending(pending: bool) -> void:

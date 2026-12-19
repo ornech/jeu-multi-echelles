@@ -17,6 +17,8 @@ pub struct ItemLook {
     pub sprite: String,
     /// Names of the object's functions that the client carries out.
     pub functions: Vec<String>,
+    /// Every function of the catalogue row, with its parameters, for the item's description.
+    pub uses: Vec<(String, BTreeMap<String, Value>)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -41,6 +43,7 @@ impl ItemLooks {
                             designation: text("designation"),
                             sprite: text("sprite"),
                             functions: client_functions(row),
+                            uses: uses(row),
                         },
                     ))
                 })
@@ -62,5 +65,21 @@ fn client_functions(row: &Value) -> Vec<String> {
         .flatten()
         .filter_map(|entry| entry.as_object()?.keys().next().cloned())
         .filter(|name| CLIENT_FUNCTIONS.contains(&name.as_str()))
+        .collect()
+}
+
+fn uses(row: &Value) -> Vec<(String, BTreeMap<String, Value>)> {
+    row["fonctions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.as_object()?.iter().next())
+        .map(|(name, params)| {
+            let params = params
+                .as_object()
+                .map(|map| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                .unwrap_or_default();
+            (name.clone(), params)
+        })
         .collect()
 }

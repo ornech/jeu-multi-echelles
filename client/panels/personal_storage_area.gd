@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal item_dropped(item_id: String, target: String)
 signal equip_requested(item_id: String)
+signal item_focused(item: Dictionary)
 
 const Slot := preload("res://panels/personal_storage_slot.gd")
 const CHARACTER_IMAGE := preload("res://assets/personal_storage_character.png")
@@ -137,4 +138,5 @@ func _render() -> void:
 			item_dropped.emit(item_id, target))
 		slot.equip_requested.connect(func(item_id: String) -> void:
 			equip_requested.emit(item_id))
+		slot.item_focused.connect(func(item: Dictionary) -> void: item_focused.emit(item))
 		_slots.add_child(slot)

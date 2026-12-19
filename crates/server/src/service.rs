@@ -761,15 +761,27 @@ pub(crate) fn handle(
                                 };
                                 Some((item, location))
                             })
-                            .map(|(item, location)| protocol::message::PersonalItemEntry {
-                                id: item.id.0,
-                                item_type: item.item_type.0,
-                                location,
-                                quantity: item.quantity,
-                                equipable: port.personal_item_equipable(item.item_type),
-                                designation: world.items.of(item.item_type.0).designation,
-                                sprite: world.items.of(item.item_type.0).sprite,
-                                functions: world.items.of(item.item_type.0).functions,
+                            .map(|(item, location)| {
+                                let look = world.items.of(item.item_type.0);
+                                protocol::message::PersonalItemEntry {
+                                    id: item.id.0,
+                                    item_type: item.item_type.0,
+                                    location,
+                                    quantity: item.quantity,
+                                    equipable: port.personal_item_equipable(item.item_type),
+                                    designation: look.designation,
+                                    sprite: look.sprite,
+                                    functions: look.functions,
+                                    uses: look
+                                        .uses
+                                        .into_iter()
+                                        .map(|(name, params)| protocol::message::ItemUse {
+                                            name,
+                                            params,
+                                        })
+                                        .collect(),
+                                    owned: item.owner == character,
+                                }
                             })
                             .collect(),
                     },

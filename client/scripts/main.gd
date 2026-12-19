@@ -551,6 +551,7 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 		var key := str(instance.get("designation", ""))
 		var entry := _personal_item_entry(instance, texts.text(key), answer.get("equipped"))
 		entry["description"] = texts.text(key + ".description") if not key.is_empty() else ""
+		entry["use_lines"] = _personal_item_use_lines(instance.get("uses", []))
 		var location: Dictionary = instance.get("location", {})
 		if location.get("kind", "") == "locker":
 			_personal_stored_items.append(entry)
@@ -570,6 +571,23 @@ static func _personal_item_entry(instance: Dictionary, name: String,
 	entry["equipable"] = bool(instance.get("equipable", false))
 	entry["equipped"] = _personal_item_is_equipped(int(instance.get("id", 0)), equipped_id)
 	return entry
+
+
+## Each catalogue function becomes one translated line; a service parameter is a translated name.
+func _personal_item_use_lines(uses: Variant) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if not uses is Array:
+		return lines
+	for use: Variant in uses:
+		if not use is Dictionary:
+			continue
+		var params: Dictionary = {}
+		for name: String in use.get("params", {}):
+			var value: Variant = use.params[name]
+			params[name] = texts.text("service." + str(value)) if name == "service" \
+					else str(int(value)) if value is float and value == floorf(value) else str(value)
+		lines.append(texts.text("item.use." + str(use.get("name", "")), params))
+	return lines
 
 
 static func _personal_item_is_equipped(item_id: int, equipped_id: Variant) -> bool:
