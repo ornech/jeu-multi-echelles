@@ -57,6 +57,7 @@ func _update_title() -> void:
 		return
 	_title.text = str(item.get("designation", item.get("type", "Objet"))) \
 		if not item.is_empty() else "Emplacement %d" % slot_number
+	tooltip_text = str(item.get("description", ""))
 	queue_redraw()
 
 

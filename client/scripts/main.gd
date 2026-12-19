@@ -538,8 +538,9 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 	for instance: Variant in answer.get("items", []):
 		if not instance is Dictionary:
 			continue
-		var name := texts.text(str(instance.get("designation", "")))
-		var entry := _personal_item_entry(instance, name, answer.get("equipped"))
+		var key := str(instance.get("designation", ""))
+		var entry := _personal_item_entry(instance, texts.text(key), answer.get("equipped"))
+		entry["description"] = texts.text(key + ".description") if not key.is_empty() else ""
 		var location: Dictionary = instance.get("location", {})
 		if location.get("kind", "") == "locker":
 			_personal_stored_items.append(entry)

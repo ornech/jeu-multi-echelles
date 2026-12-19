@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5188,6 +5188,8 @@ func test_every_world_item_type_is_named() -> bool:
 		var key := str(entry.get("designation", ""))
 		expect(not String(translation.get_message(key)).is_empty(),
 				"item type %s has no name for %s" % [entry.get("id"), key])
+		expect(not String(translation.get_message(key + ".description")).is_empty(),
+				"item type %s cannot be examined: no %s.description" % [entry.get("id"), key])
 	return true
 
 
@@ -5198,6 +5200,16 @@ func test_personal_item_entry_takes_name_and_sprite_from_the_view() -> bool:
 	var entry := Main._personal_item_entry(instance, "Carte d'accès", null)
 	expect(entry.get("designation") == "Carte d'accès" and entry.get("sprite") == "badge",
 			"the entry is %s" % [entry])
+	return true
+
+
+## Examining an item in the locker shows its description.
+func test_personal_item_slot_shows_its_description() -> bool:
+	var slot := preload("res://panels/personal_storage_slot.gd").new()
+	slot.item = {"id": "3", "designation": "Carte d'accès", "description": "Une carte."}
+	root.add_child(slot)
+	expect(slot.tooltip_text == "Une carte.", "the slot tooltip is %s" % slot.tooltip_text)
+	slot.free()
 	return true
 
 

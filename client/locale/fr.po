@@ -2988,3 +2988,24 @@ msgstr "Carnet relié"
 
 msgid "item.access_card"
 msgstr "Carte d'accès"
+
+msgid "item.pistol.description"
+msgstr "Arme de poing compacte, chargeur engagé."
+
+msgid "item.civilian_uniform.description"
+msgstr "Tenue de travail civile, sans insigne."
+
+msgid "item.personal_parcel.description"
+msgstr "Colis scellé, adresse manuscrite sur l'étiquette."
+
+msgid "item.antique_watch.description"
+msgstr "Montre mécanique ancienne, remontée à la main."
+
+msgid "item.woven_scarf.description"
+msgstr "Écharpe tissée à la main, motifs d'une station de la ceinture."
+
+msgid "item.bound_notebook.description"
+msgstr "Carnet relié de cuir, pages couvertes d'une écriture serrée."
+
+msgid "item.access_card.description"
+msgstr "Carte d'accès magnétique au service de sécurité."
