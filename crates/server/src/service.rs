@@ -754,6 +754,7 @@ pub(crate) fn handle(
                                 equipable: port.personal_item_equipable(item.item_type),
                                 designation: world.items.of(item.item_type.0).designation,
                                 sprite: world.items.of(item.item_type.0).sprite,
+                                functions: world.items.of(item.item_type.0).functions,
                             })
                             .collect(),
                     },

@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/protocol/aboard.schema.json",
   "title": "aboard v1",
-  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1; cargo interaction: specs/noyau/interaction-cargo-a-bord.md, section 6). Ashore, nothing but the state. No character or vessel identifier, no text.",
+  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1; cargo interaction: specs/noyau/interaction-cargo-a-bord.md, section 6). Ashore, nothing but the state and the world time. No character or vessel identifier, no text.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "type",
     "tick",
+    "world_time_ms",
     "state"
   ],
   "properties": {
@@ -17,6 +18,11 @@
     "tick": {
       "type": "integer",
       "minimum": 0
+    },
+    "world_time_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "World time of the tick, in milliseconds since tick 0: what a watch reads."
     },
     "state": {
       "enum": [
@@ -731,6 +737,14 @@
                 "type": "string"
               }
             }
+          }
+        },
+        "functions": {
+          "type": "array",
+          "description": "Client functions of the carried items, such as reading the time on a watch.",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "services": {

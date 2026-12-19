@@ -829,6 +829,9 @@ const QUEST_STEPS: [&str; 6] = [
 /// A function the kernel does not know is refused: its name says where it runs.
 const KERNEL_FUNCTIONS: [&str; 3] = ["tirer", "ouvrir", "porter"];
 
+/// The functions of an object that the client carries out; the kernel only lets them through.
+pub const CLIENT_FUNCTIONS: [&str; 1] = ["lire_heure"];
+
 /// The functions of a catalogue object: each entry names one function and holds its parameters.
 fn functions<'a>(r: &Row<'a>) -> Result<Vec<(&'a str, &'a Value)>, LoadError> {
     let Some(list) = r.row["fonctions"].as_array() else {
@@ -839,7 +842,10 @@ fn functions<'a>(r: &Row<'a>) -> Result<Vec<(&'a str, &'a Value)>, LoadError> {
             entry
                 .as_object()
                 .and_then(|map| map.iter().next())
-                .filter(|(name, _)| KERNEL_FUNCTIONS.contains(&name.as_str()))
+                .filter(|(name, _)| {
+                    KERNEL_FUNCTIONS.contains(&name.as_str())
+                        || CLIENT_FUNCTIONS.contains(&name.as_str())
+                })
                 .map(|(name, params)| (name.as_str(), params))
                 .ok_or_else(|| r.bad("fonctions"))
         })

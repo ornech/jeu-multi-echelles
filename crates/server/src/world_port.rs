@@ -192,6 +192,10 @@ pub trait WorldPort: Send {
     fn hand_items(&self, _character: EntityId) -> Vec<(u64, Vec<String>)> {
         Vec::new()
     }
+    /// Catalogue type of every item `character` carries.
+    fn carried_item_types(&self, _character: EntityId) -> Vec<u64> {
+        Vec::new()
+    }
     fn worn_uniform_display(&self, _character: EntityId) -> Option<(String, String)> {
         None
     }
@@ -585,6 +589,14 @@ impl WorldPort for Kernel {
         self.personal_items()
             .openable_services(character)
             .into_iter()
+            .collect()
+    }
+
+    fn carried_item_types(&self, character: EntityId) -> Vec<u64> {
+        self.personal_items()
+            .instances()
+            .filter(|instance| instance.location == kernel::ItemLocation::Carried(character))
+            .map(|instance| instance.item_type.0)
             .collect()
     }
 

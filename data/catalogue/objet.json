@@ -30,7 +30,7 @@
     "id": "4",
     "designation": "item.antique_watch",
     "portable": true,
-    "fonctions": [],
+    "fonctions": [{"lire_heure": {}}],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },

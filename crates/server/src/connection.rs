@@ -1134,6 +1134,7 @@ impl Connection {
             .collect();
         let ashore = ServerMessage::Aboard {
             tick,
+            world_time_ms: tick.saturating_mul(world.time.region_tick_ms),
             state: AboardState::Ashore,
             access: None,
             vessel_class: None,
@@ -1183,6 +1184,14 @@ impl Connection {
             .into_iter()
             .map(|(item, actions)| protocol::message::HandItem { item, actions })
             .collect();
+        let mut functions: Vec<String> = port
+            .carried_item_types(character)
+            .into_iter()
+            .flat_map(|item_type| world.items.of(item_type).functions)
+            .collect();
+        functions.sort();
+        functions.dedup();
+        me.functions = functions;
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
@@ -1344,6 +1353,7 @@ impl Connection {
         };
         Some(ServerMessage::Aboard {
             tick,
+            world_time_ms: tick.saturating_mul(world.time.region_tick_ms),
             state: AboardState::Aboard,
             access: Some(match port.vessel_state(character) {
                 Some(kernel::VesselState::Moored { .. }) => AboardAccess::Docked,
@@ -1755,6 +1765,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             uniforms: Vec::new(),
             services: Vec::new(),
             items: Vec::new(),
+            functions: Vec::new(),
         }),
         kernel::RoomOf::NotAboard => None,
     }

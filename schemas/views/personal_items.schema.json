@@ -16,7 +16,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "item_type", "location", "quantity", "equipable", "designation", "sprite"],
+        "required": ["id", "item_type", "location", "quantity", "equipable", "designation", "sprite", "functions"],
         "properties": {
           "id": {"type": "integer", "minimum": 1},
           "item_type": {"type": "integer", "minimum": 1},
@@ -29,7 +29,8 @@
           "quantity": {"type": "integer", "minimum": 1},
           "equipable": {"type": "boolean"},
           "designation": {"type": "string"},
-          "sprite": {"type": "string"}
+          "sprite": {"type": "string"},
+          "functions": {"type": "array", "items": {"type": "string"}}
         }
       }
     }

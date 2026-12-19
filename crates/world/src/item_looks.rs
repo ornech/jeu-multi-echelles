@@ -1,9 +1,13 @@
-//! What the client shows of each catalogue object: its designation key and its sprite. The kernel
+//! What the client shows of each catalogue object: its designation key, its sprite and the
+//! functions it carries out itself. The kernel
 //! keeps no display data; the server reads them here and sends them with each item.
 
 use std::collections::BTreeMap;
 
+use serde_json::Value;
+
 use crate::Sources;
+use crate::facts::CLIENT_FUNCTIONS;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemLook {
@@ -11,6 +15,8 @@ pub struct ItemLook {
     pub designation: String,
     /// Sprite name, empty when the object has none yet.
     pub sprite: String,
+    /// Names of the object's functions that the client carries out.
+    pub functions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -34,6 +40,7 @@ impl ItemLooks {
                         ItemLook {
                             designation: text("designation"),
                             sprite: text("sprite"),
+                            functions: client_functions(row),
                         },
                     ))
                 })
@@ -45,4 +52,15 @@ impl ItemLooks {
     pub fn of(&self, item_type: u64) -> ItemLook {
         self.0.get(&item_type).cloned().unwrap_or_default()
     }
+}
+
+/// The client functions among the object's functions, in catalogue order.
+fn client_functions(row: &Value) -> Vec<String> {
+    row["fonctions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.as_object()?.keys().next().cloned())
+        .filter(|name| CLIENT_FUNCTIONS.contains(&name.as_str()))
+        .collect()
 }

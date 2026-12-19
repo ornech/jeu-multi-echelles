@@ -425,6 +425,9 @@ pub struct PersonalItemEntry {
     /// Sprite of the item, empty when it has none.
     #[serde(default)]
     pub sprite: String,
+    /// Functions of the item that the client carries out, by their catalogue name.
+    #[serde(default)]
+    pub functions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -574,6 +577,8 @@ pub enum ServerMessage {
     #[serde(rename = "aboard")]
     Aboard {
         tick: u64,
+        /// World time of the tick, in milliseconds since tick 0: what a watch reads.
+        world_time_ms: u64,
         state: AboardState,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         access: Option<AboardAccess>,
@@ -940,6 +945,9 @@ pub struct Whereabouts {
     /// an action is offered only for the item in hand (`specs/noyau/capacites-des-objets.md`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<HandItem>,
+    /// Client functions of the carried items, such as reading the time on a watch.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub functions: Vec<String>,
 }
 
 /// A carried item and the primitives it allows once in hand.

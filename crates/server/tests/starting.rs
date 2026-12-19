@@ -2085,5 +2085,57 @@ fn the_personal_items_view_carries_the_catalogue_designation_and_sprite() {
             .expect("the item type is in the catalogue");
         assert_eq!(item.designation, row["designation"].as_str().unwrap());
         assert_eq!(item.sprite, row["sprite"].as_str().unwrap_or_default());
+        let client_functions: Vec<String> = row["fonctions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f.as_object().unwrap().keys().next().cloned())
+            .filter(|name| world::CLIENT_FUNCTIONS.contains(&name.as_str()))
+            .collect();
+        assert_eq!(item.functions, client_functions);
     }
+}
+
+/// The aboard message names the client functions of the carried items, such as reading the
+/// time on a watch, from the catalogue entries of their types.
+#[test]
+fn the_aboard_message_names_the_client_functions_of_the_carried_items() {
+    let loaded = starting::load(&root()).unwrap();
+    let (character, item_type) = loaded
+        .kernel
+        .personal_items()
+        .instances()
+        .find_map(|item| match item.location {
+            kernel::ItemLocation::Carried(owner) => Some((owner, item.item_type.0)),
+            _ => None,
+        })
+        .expect("the starting character carries an item");
+    let mut sources = world::starting::load(&root()).unwrap().sources;
+    let row = sources
+        .catalogue
+        .get_mut("objet")
+        .unwrap()
+        .rows
+        .iter_mut()
+        .find(|row| row["id"] == item_type.to_string())
+        .expect("the carried type is in the catalogue");
+    row["fonctions"] = serde_json::json!([{"lire_heure": {}}, {"porter": {}}]);
+    let clock = Arc::new(ManualClock::default());
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        0,
+        Some(loaded.layouts),
+        world::item_looks::ItemLooks::load(&sources),
+    );
+    let client = open(&server, 1);
+    let Some(ServerMessage::Aboard { me: Some(me), .. }) = client.conn.aboard(0) else {
+        panic!("aboard with whereabouts");
+    };
+    assert_eq!(me.id, Some(character.0));
+    assert_eq!(me.functions, ["lire_heure"]);
 }

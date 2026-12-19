@@ -7,6 +7,7 @@ const TraceLog := preload("res://scripts/trace_log.gd")
 const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
+const WatchFace := preload("res://panels/watch_face.gd")
 const DeliveryContractsPanel := preload("res://panels/delivery_contracts_panel.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 const PortInformationScene := preload("res://scripts/port_information.tscn")
@@ -28,6 +29,7 @@ var delivery_view: PanelHost
 var counter_desk: CounterDesk
 var port_information: Control
 var personal_storage_panel: Control
+var watch_face: Label
 var _personal_carried_items: Array[Dictionary] = []
 var _personal_stored_items: Array[Dictionary] = []
 var _personal_storage_thread: Thread
@@ -287,6 +289,13 @@ func _enter_aboard() -> void:
 	aboard.interaction_used.connect(_use_interaction)
 	aboard.personal_storage_requested.connect(_open_personal_storage)
 	aboard.hide()
+	watch_face = WatchFace.new()
+	watch_face.texts = texts
+	aboard.add_child(watch_face)
+	watch_face.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	watch_face.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	watch_face.position.y += 8
+	watch_face.position.x -= 12
 	_sync_game_controls()
 	pilot = PilotView.new(texts)
 	add_child(pilot)
@@ -1173,6 +1182,7 @@ func _aboard_message(message: Dictionary) -> void:
 			_trace_connection("follow resumed on aboard tick=%s" % message.get("tick", "?"))
 		_follow_retry.stop()
 		aboard.receive(message)
+		watch_face.receive(message)
 		if port_information != null:
 			if message.get("state", "") == "aboard":
 				port_information.update_vessels(message.get("docked_vessels", []))

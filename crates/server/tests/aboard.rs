@@ -194,6 +194,17 @@ fn a_reconnected_client_sees_the_clerk_dead_while_the_counter_remains() {
 }
 
 #[test]
+fn the_aboard_message_carries_the_world_time_of_its_tick() {
+    let (character, _) = crews().players[0];
+    let rig = rig_for(character);
+    let client = open(&rig.server, 1);
+    let ServerMessage::Aboard { world_time_ms, .. } = client.conn.aboard(7).unwrap() else {
+        panic!("aboard message expected")
+    };
+    assert_eq!(world_time_ms, 7 * world().time.region_tick_ms);
+}
+
+#[test]
 fn a_reconnected_client_sees_crew_death_and_taken_uniform() {
     let (character, _) = crews().players[0];
     let rig = rig_for(character);
@@ -333,7 +344,8 @@ fn a_reconnected_client_sees_crew_death_and_taken_uniform() {
     assert_eq!((expired.hp, expired.corpse_visible), (Some(0), Some(false)));
 }
 
-/// BV-T02: a character off any vessel gets the state `ashore` and nothing else.
+/// BV-T02: a character off any vessel gets the state `ashore`, the world time its watch would
+/// read, and nothing else.
 #[test]
 fn bv_t02_a_character_ashore_gets_nothing_else() {
     let rig = rig_for(EntityId(u64::MAX));
@@ -341,7 +353,8 @@ fn bv_t02_a_character_ashore_gets_nothing_else() {
     let value = serde_json::to_value(client.conn.aboard(3).expect("a message")).expect("json");
     assert_eq!(
         value,
-        serde_json::json!({"type": "aboard", "tick": 3, "state": "ashore"})
+        serde_json::json!({"type": "aboard", "tick": 3,
+            "world_time_ms": 3 * world().time.region_tick_ms, "state": "ashore"})
     );
 }
 

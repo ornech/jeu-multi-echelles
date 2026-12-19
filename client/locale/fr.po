@@ -3001,6 +3001,9 @@ msgstr "Colis scellé, adresse manuscrite sur l'étiquette."
 msgid "item.antique_watch.description"
 msgstr "Montre mécanique ancienne, remontée à la main."
 
+msgid "item.function.read_time"
+msgstr "Montre : {time}"
+
 msgid "item.woven_scarf.description"
 msgstr "Écharpe tissée à la main, motifs d'une station de la ceinture."
 

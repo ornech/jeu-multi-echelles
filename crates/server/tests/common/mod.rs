@@ -380,6 +380,10 @@ impl WorldPort for Probe {
         WorldPort::hand_items(&*self.kernel.lock().unwrap(), character)
     }
 
+    fn carried_item_types(&self, character: EntityId) -> Vec<u64> {
+        WorldPort::carried_item_types(&*self.kernel.lock().unwrap(), character)
+    }
+
     fn openable_services(&self, character: EntityId) -> Vec<String> {
         let kernel = self.kernel.lock().unwrap();
         kernel

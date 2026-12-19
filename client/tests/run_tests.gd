@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_watch_face_reads_the_world_time", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5210,6 +5210,21 @@ func test_personal_item_slot_shows_its_description() -> bool:
 	root.add_child(slot)
 	expect(slot.tooltip_text == "Une carte.", "the slot tooltip is %s" % slot.tooltip_text)
 	slot.free()
+	return true
+
+
+## The watch face shows the world time while a carried item reads it, and nothing otherwise.
+func test_watch_face_reads_the_world_time() -> bool:
+	var face := preload("res://panels/watch_face.gd").new()
+	face.texts = preload("res://scripts/texts.gd").new()
+	root.add_child(face)
+	var time_ms := ((25 * 60 + 7) * 60 + 30) * 1000
+	face.receive({"world_time_ms": time_ms, "me": {"functions": ["lire_heure"]}})
+	expect(face.visible, "the watch face is hidden while a watch is carried")
+	expect(face.text.contains("01:07"), "the watch face reads %s" % face.text)
+	face.receive({"world_time_ms": time_ms, "me": {}})
+	expect(not face.visible, "the watch face stays shown without a watch")
+	face.free()
 	return true
 
 

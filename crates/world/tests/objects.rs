@@ -4,6 +4,7 @@ use std::path::Path;
 
 use kernel::{FactPayload, ItemCapability, ItemTypeId};
 use serde_json::{Value, json};
+use world::item_looks::ItemLooks;
 use world::{Cause, Layout, Sources, build_facts, read_sources};
 
 fn sources() -> Sources {
@@ -71,7 +72,24 @@ fn each_function_of_an_object_gives_its_capability() {
 }
 
 #[test]
-fn a_function_the_kernel_does_not_know_is_refused() {
+fn a_client_function_is_loaded_and_handed_to_the_client_only() {
+    let mut s = sources();
+    objects(&mut s).push(json!({
+        "id": "901", "designation": "item.test", "portable": true,
+        "fonctions": [{"lire_heure": {}}, {"porter": {}}],
+        "statut": "CHOIX FICTIF", "source": "aucune"
+    }));
+    let facts = build_facts(&s).expect("loaded");
+    assert!(!facts.iter().any(|f| matches!(f,
+        FactPayload::PersonalItemCapabilityDefined { item_type, .. } if *item_type == ItemTypeId(901))));
+    assert_eq!(
+        ItemLooks::load(&s).of(901).functions,
+        vec!["lire_heure".to_string()]
+    );
+}
+
+#[test]
+fn a_function_nobody_knows_is_refused() {
     let mut s = sources();
     object(&mut s, "4")["fonctions"] = json!([{"voler": {}}]);
     assert_eq!(refused_column(&s), "fonctions");
