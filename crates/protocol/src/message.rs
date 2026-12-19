@@ -948,6 +948,22 @@ pub struct Whereabouts {
     /// Client functions of the carried items, such as reading the time on a watch.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub functions: Vec<String>,
+    /// Every item the character carries, with its catalogue entry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carried: Vec<ItemSeen>,
+    /// The items lying on the floor of the character's room.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub floor: Vec<ItemSeen>,
+}
+
+/// An item the character sees, on itself or on the floor: its identifier and the designation
+/// and image of its catalogue entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ItemSeen {
+    pub item: u64,
+    pub designation: String,
+    pub sprite: String,
 }
 
 /// A carried item and the primitives it allows once in hand.

@@ -186,6 +186,26 @@ pub trait WorldPort: Send {
     fn uniform_inventory(&self, _character: EntityId) -> Vec<(u64, String, String)> {
         Vec::new()
     }
+    /// Items carried by the character, as (item, item type).
+    fn carried_items(&self, _character: EntityId) -> Vec<(u64, u64)> {
+        Vec::new()
+    }
+    /// Items on the floor of the character's room, as (item, item type).
+    fn floor_items(&self, _character: EntityId) -> Vec<(u64, u64)> {
+        Vec::new()
+    }
+    /// The initial uniform of a crew member of the character's vessel, by crew number.
+    fn crew_uniform_item(&self, _character: EntityId, _member: u64) -> Option<kernel::ItemId> {
+        None
+    }
+    /// The initial uniform of a station character, by station handle.
+    fn station_uniform_item(&self, _character: EntityId, _handle: u64) -> Option<kernel::ItemId> {
+        None
+    }
+    /// The uniform a handle of `uniform_inventory` names; `Some(None)` for civilian clothing.
+    fn uniform_choice(&self, _character: EntityId, _handle: u64) -> Option<Option<kernel::ItemId>> {
+        None
+    }
     fn openable_services(&self, _character: EntityId) -> Vec<String> {
         Vec::new()
     }
@@ -593,11 +613,37 @@ impl WorldPort for Kernel {
     }
 
     fn carried_item_types(&self, character: EntityId) -> Vec<u64> {
+        self.carried_items(character)
+            .into_iter()
+            .map(|(_, item_type)| item_type)
+            .collect()
+    }
+
+    fn carried_items(&self, character: EntityId) -> Vec<(u64, u64)> {
         self.personal_items()
             .instances()
             .filter(|instance| instance.location == kernel::ItemLocation::Carried(character))
-            .map(|instance| instance.item_type.0)
+            .map(|instance| (instance.id.0, instance.item_type.0))
             .collect()
+    }
+
+    fn floor_items(&self, character: EntityId) -> Vec<(u64, u64)> {
+        Kernel::floor_items(self, character)
+            .into_iter()
+            .map(|instance| (instance.id.0, instance.item_type.0))
+            .collect()
+    }
+
+    fn crew_uniform_item(&self, character: EntityId, member: u64) -> Option<kernel::ItemId> {
+        Kernel::crew_uniform_item(self, character, member)
+    }
+
+    fn station_uniform_item(&self, character: EntityId, handle: u64) -> Option<kernel::ItemId> {
+        Kernel::station_uniform_item(self, character, handle)
+    }
+
+    fn uniform_choice(&self, character: EntityId, handle: u64) -> Option<Option<kernel::ItemId>> {
+        Kernel::uniform_choice(self, character, handle)
     }
 
     fn uniform_inventory(&self, character: EntityId) -> Vec<(u64, String, String)> {

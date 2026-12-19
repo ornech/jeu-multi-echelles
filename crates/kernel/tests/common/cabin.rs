@@ -11,9 +11,11 @@ pub const CAPTAIN: EntityId = EntityId(3);
 pub const NPC: EntityId = EntityId(4);
 pub const VESSEL: EntityId = EntityId(5);
 pub const ORGANIZATION: EntityId = EntityId(6);
+/// A character ashore, owner of errand items.
+pub const ASHORE: EntityId = EntityId(7);
 pub const ITEM_TYPE: ItemTypeId = ItemTypeId(1);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ItemSeed {
     pub id: u64,
     pub owner: EntityId,
@@ -162,6 +164,7 @@ pub fn kernel_with_items_and_type_and_snapshot(
         place(VESSEL_PLACE),
         character(CAPTAIN, VESSEL_PLACE),
         character(NPC, VESSEL_PLACE),
+        character(ASHORE, BASE),
         FactPayload::OrganizationDeclared {
             organization: ORGANIZATION,
             name: "Test crew".into(),
@@ -219,7 +222,7 @@ pub fn kernel_with_items_and_type_and_snapshot(
                 item: ItemId(item.id),
                 item_type: ITEM_TYPE,
                 owner: item.owner,
-                location: item.location,
+                location: item.location.clone(),
                 quantity: item.quantity,
             }),
     );

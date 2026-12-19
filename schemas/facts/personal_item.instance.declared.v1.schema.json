@@ -31,7 +31,8 @@
             "kind": {"const": "locker"},
             "holder": {"type": "integer", "minimum": 1}
           }
-        }
+        },
+        {"type": "object", "additionalProperties": false, "required": ["kind", "holder"], "properties": {"kind": {"const": "floor"}, "holder": {"type": "object", "additionalProperties": false, "required": ["vessel", "room"], "properties": {"vessel": {"type": "integer", "minimum": 1}, "room": {"type": "string", "minLength": 1}}}}}
       ]
     },
     "quantity": {"type": "integer", "minimum": 1}

@@ -3024,3 +3024,27 @@ msgstr "Lampe torche à faisceau large, rechargeable."
 
 msgid "item.toolkit.description"
 msgstr "Trousse de clés, tournevis et testeur pour les réparations courantes."
+
+msgid "personal_item.not_aboard"
+msgstr "Il faut être à bord."
+
+msgid "personal_item.unknown_item"
+msgstr "Cet objet n'existe pas."
+
+msgid "personal_item.item_equipped"
+msgstr "Retirez d'abord cet objet."
+
+msgid "personal_item.receiver_unavailable"
+msgstr "Cette personne n'est pas là pour le recevoir."
+
+msgid "personal_item.not_reachable"
+msgstr "Cet objet est hors de portée."
+
+msgid "personal_item.invalid_destination"
+msgstr "Impossible de mettre cet objet là."
+
+msgid "personal_item.not_carried"
+msgstr "Vous ne portez pas cet objet."
+
+msgid "personal_item.not_equipable"
+msgstr "Cet objet ne se porte pas."

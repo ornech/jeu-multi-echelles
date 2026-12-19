@@ -2,12 +2,72 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/intents/personal_item.transfer.v1.schema.json",
   "title": "personal_item.transfer v1 (payload of the intent)",
-  "description": "Requests moving one owned item between carried inventory and the captain's private locker.",
+  "description": "Takes, puts down, stows or gives one item. Exactly one of item (an instance), corpse (crew handle of a dead crew member, for its uniform) or station_corpse (station handle) names the item; to (crew handle) names the receiver of a gift.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["item", "target"],
+  "required": [
+    "target"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "item"
+      ]
+    },
+    {
+      "required": [
+        "corpse"
+      ]
+    },
+    {
+      "required": [
+        "station_corpse"
+      ]
+    }
+  ],
   "properties": {
-    "item": {"type": "integer", "minimum": 1},
-    "target": {"enum": ["carried", "locker"]}
+    "item": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "corpse": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "station_corpse": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "enum": [
+        "carried",
+        "locker",
+        "floor",
+        "give"
+      ]
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "if": {
+    "properties": {
+      "target": {
+        "const": "give"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "to"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "to"
+      ]
+    }
   }
 }

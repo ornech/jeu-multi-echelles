@@ -407,6 +407,26 @@ impl WorldPort for Probe {
             .collect()
     }
 
+    fn carried_items(&self, character: EntityId) -> Vec<(u64, u64)> {
+        WorldPort::carried_items(&*self.kernel.lock().unwrap(), character)
+    }
+
+    fn floor_items(&self, character: EntityId) -> Vec<(u64, u64)> {
+        WorldPort::floor_items(&*self.kernel.lock().unwrap(), character)
+    }
+
+    fn crew_uniform_item(&self, character: EntityId, member: u64) -> Option<kernel::ItemId> {
+        WorldPort::crew_uniform_item(&*self.kernel.lock().unwrap(), character, member)
+    }
+
+    fn station_uniform_item(&self, character: EntityId, handle: u64) -> Option<kernel::ItemId> {
+        WorldPort::station_uniform_item(&*self.kernel.lock().unwrap(), character, handle)
+    }
+
+    fn uniform_choice(&self, character: EntityId, handle: u64) -> Option<Option<kernel::ItemId>> {
+        WorldPort::uniform_choice(&*self.kernel.lock().unwrap(), character, handle)
+    }
+
     fn worn_uniform_display(&self, character: EntityId) -> Option<(String, String)> {
         let kernel = self.kernel.lock().unwrap();
         Some(

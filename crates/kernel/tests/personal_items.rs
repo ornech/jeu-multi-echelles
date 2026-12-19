@@ -93,10 +93,11 @@ fn pi_j2_t01_transfer_is_atomic_preserves_the_instance_and_replays() {
         } if *owner == cabin::CAPTAIN && *holder == cabin::CAPTAIN && *destination == cabin::CAPTAIN
     ));
     assert_eq!(kernel.fact_log().len(), facts_before_transfer + 1);
-    let moved = *kernel
+    let moved = kernel
         .personal_items()
         .instance(ItemId(100))
-        .expect("item remains");
+        .expect("item remains")
+        .clone();
     assert_eq!(
         moved.item_type,
         before.instance(ItemId(100)).unwrap().item_type
@@ -123,7 +124,7 @@ fn pi_j2_t01_transfer_is_atomic_preserves_the_instance_and_replays() {
     );
     assert_eq!(
         kernel.submit_intent(2, &rejected).unwrap_err().reason(),
-        "personal_storage.stale_location"
+        "personal_storage.not_owner"
     );
     assert_eq!(kernel.personal_items(), &after);
     assert_eq!(kernel.fact_log().len(), facts_before_transfer + 1);
@@ -183,7 +184,7 @@ fn pi_j2_t02_owner_authorization_and_capacity_refusals_do_not_mutate_items() {
     let unknown = transfer(999, ItemLocation::Locker(cabin::CAPTAIN), "unknown-item");
     assert_eq!(
         kernel.submit_intent(2, &unknown).unwrap_err().reason(),
-        "personal_storage.unknown_item"
+        "personal_item.unknown_item"
     );
     assert_eq!(kernel.personal_items(), &before);
     assert_eq!(kernel.fact_log().head(), head);
@@ -211,7 +212,11 @@ fn pi_j2_t05_an_item_carried_for_someone_else_is_stowed_and_keeps_its_owner() {
         quantity: 1,
     }]);
     cabin::captain_move_to_cabin(&mut kernel, 1).expect("captain entered private cabin");
-    let carried = *kernel.personal_items().instance(ItemId(400)).unwrap();
+    let carried = kernel
+        .personal_items()
+        .instance(ItemId(400))
+        .unwrap()
+        .clone();
     assert_eq!(
         kernel.personal_storage_view(cabin::CAPTAIN).unwrap(),
         vec![carried]
@@ -220,7 +225,11 @@ fn pi_j2_t05_an_item_carried_for_someone_else_is_stowed_and_keeps_its_owner() {
     kernel
         .submit_intent(2, &store)
         .expect("carried item stowed");
-    let stored = *kernel.personal_items().instance(ItemId(400)).unwrap();
+    let stored = kernel
+        .personal_items()
+        .instance(ItemId(400))
+        .unwrap()
+        .clone();
     assert_eq!(stored.owner, cabin::NPC);
     assert_eq!(stored.location, ItemLocation::Locker(cabin::CAPTAIN));
     assert!(matches!(
@@ -313,14 +322,14 @@ fn pi_j2_t04_transfer_conserves_multiple_instance_identities_and_quantities() {
     });
     let mut kernel = cabin::kernel_with_items(&seeds);
     cabin::captain_move_to_cabin(&mut kernel, 1).expect("captain entered private cabin");
-    let before: Vec<_> = kernel.personal_items().instances().copied().collect();
+    let before: Vec<_> = kernel.personal_items().instances().cloned().collect();
     let total_before: u64 = before.iter().map(|item| item.quantity).sum();
     for (id, name) in [(500, "move-500"), (501, "move-501")] {
         kernel
             .submit_intent(2, &transfer(id, ItemLocation::Locker(cabin::CAPTAIN), name))
             .expect("transfer accepted");
     }
-    let after: Vec<_> = kernel.personal_items().instances().copied().collect();
+    let after: Vec<_> = kernel.personal_items().instances().cloned().collect();
     let total_after: u64 = after.iter().map(|item| item.quantity).sum();
     assert_eq!(after.len(), before.len());
     assert_eq!(total_after, total_before);
@@ -421,7 +430,7 @@ fn pi_j3_t01_equipment_is_atomic_and_equipped_items_cannot_be_stored() {
             )
             .unwrap_err()
             .reason(),
-        "personal_storage.item_equipped"
+        "personal_item.item_equipped"
     );
     assert_eq!(kernel.personal_items(), &before_refusal);
     assert_eq!(kernel.fact_log().head(), log_head);
@@ -458,7 +467,7 @@ fn pi_j3_t01_equipment_is_atomic_and_equipped_items_cannot_be_stored() {
 }
 
 #[test]
-fn pi_j3_t03_equipment_is_refused_outside_the_authorized_private_cabin() {
+fn pi_j3_t03_equipment_works_anywhere_aboard() {
     use common::cabin::{self, ItemSeed};
 
     let seeds = [ItemSeed {
@@ -468,25 +477,23 @@ fn pi_j3_t03_equipment_is_refused_outside_the_authorized_private_cabin() {
         quantity: 1,
     }];
     let (mut kernel, _) = cabin::kernel_with_items_and_type_and_snapshot(&seeds, true);
-    let before = kernel.personal_items().clone();
-    let log_head = kernel.fact_log().head();
-    let result = kernel.submit_intent(
-        1,
-        &Intent {
-            intent_id: "equip-outside-cabin".into(),
-            character: cabin::CAPTAIN,
-            session_character: cabin::CAPTAIN,
-            body: IntentBody::PersonalItemEquip {
-                item: Some(ItemId(602)),
+    kernel
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "equip-outside-cabin".into(),
+                character: cabin::CAPTAIN,
+                session_character: cabin::CAPTAIN,
+                body: IntentBody::PersonalItemEquip {
+                    item: Some(ItemId(602)),
+                },
             },
-        },
-    );
+        )
+        .expect("equipped outside the private cabin");
     assert_eq!(
-        result.unwrap_err().reason(),
-        "personal_storage.not_authorized"
+        kernel.personal_items().equipped(cabin::CAPTAIN),
+        Some(Some(ItemId(602)))
     );
-    assert_eq!(kernel.personal_items(), &before);
-    assert_eq!(kernel.fact_log().head(), log_head);
 }
 
 #[test]
@@ -496,7 +503,7 @@ fn pi_j3_t04_equipment_checks_identity_ownership_location_and_capability() {
     let cases = [
         ("personal_item.unknown_item", true, None),
         (
-            "personal_item.not_owner",
+            "personal_item.not_carried",
             true,
             Some(ItemSeed {
                 id: 603,
@@ -805,4 +812,150 @@ fn pi_j1_t07_legacy_uniform_is_not_duplicated_as_a_personal_item_in_j1() {
 
     assert_eq!(kernel.uniform_inventory(OWNER), vec![ORGANIZATION]);
     assert_eq!(kernel.personal_items().instances().count(), 0);
+}
+
+fn captain_to(kernel: &mut Kernel, tick: u64, room: &str) {
+    kernel
+        .submit_intent(
+            tick,
+            &Intent {
+                intent_id: format!("captain-to-{room}-{tick}"),
+                character: common::cabin::CAPTAIN,
+                session_character: common::cabin::CAPTAIN,
+                body: IntentBody::RoomMove { room: room.into() },
+            },
+        )
+        .expect("captain moved");
+}
+
+/// An item put down stays on the floor of that room: it is seen and taken only there, and
+/// putting it down and taking it back keep its owner.
+#[test]
+fn pi_j4_t01_an_item_put_down_lies_in_the_room_and_is_taken_back_there() {
+    use common::cabin::{self, ItemSeed};
+
+    let (mut kernel, zero) = cabin::kernel_with_items_and_snapshot(&[ItemSeed {
+        id: 500,
+        owner: cabin::CAPTAIN,
+        location: ItemLocation::Carried(cabin::CAPTAIN),
+        quantity: 1,
+    }]);
+    let hall = ItemLocation::Floor {
+        vessel: cabin::VESSEL,
+        room: "hall".into(),
+    };
+    let workshop = ItemLocation::Floor {
+        vessel: cabin::VESSEL,
+        room: "workshop".into(),
+    };
+    let head = kernel.fact_log().head();
+    assert_eq!(
+        kernel
+            .submit_intent(1, &transfer(500, workshop, "drop-elsewhere"))
+            .unwrap_err()
+            .reason(),
+        "personal_item.invalid_destination"
+    );
+    assert_eq!(kernel.fact_log().head(), head);
+
+    kernel
+        .submit_intent(1, &transfer(500, hall.clone(), "drop"))
+        .expect("item put down in the hall");
+    let lying = kernel
+        .personal_items()
+        .instance(ItemId(500))
+        .unwrap()
+        .clone();
+    assert_eq!(lying.location, hall);
+    assert_eq!(lying.owner, cabin::CAPTAIN);
+    assert_eq!(kernel.floor_items(cabin::CAPTAIN), vec![lying]);
+
+    captain_to(&mut kernel, 2, "workshop");
+    assert!(kernel.floor_items(cabin::CAPTAIN).is_empty());
+    assert_eq!(
+        kernel
+            .submit_intent(
+                3,
+                &transfer(500, ItemLocation::Carried(cabin::CAPTAIN), "take-far")
+            )
+            .unwrap_err()
+            .reason(),
+        "personal_item.not_reachable"
+    );
+
+    captain_to(&mut kernel, 4, "hall");
+    kernel
+        .submit_intent(
+            5,
+            &transfer(500, ItemLocation::Carried(cabin::CAPTAIN), "take"),
+        )
+        .expect("item taken from the floor");
+    let taken = kernel.personal_items().instance(ItemId(500)).unwrap();
+    assert_eq!(taken.location, ItemLocation::Carried(cabin::CAPTAIN));
+    assert_eq!(taken.owner, cabin::CAPTAIN);
+    assert!(kernel.floor_items(cabin::CAPTAIN).is_empty());
+
+    let log = kernel.fact_log().clone();
+    let head = kernel.fact_log().head();
+    let restored = Kernel::restore(&zero, log, head).expect("replayed world");
+    assert_eq!(restored.personal_items(), kernel.personal_items());
+}
+
+/// Giving hands the item to a character in the same room; ownership follows only when the giver
+/// owned it, so an errand parcel keeps its requester as owner.
+#[test]
+fn pi_j4_t02_giving_moves_the_item_and_ownership_only_from_its_owner() {
+    use common::cabin::{self, ItemSeed};
+
+    let mut kernel = cabin::kernel_with_items(&[
+        ItemSeed {
+            id: 600,
+            owner: cabin::CAPTAIN,
+            location: ItemLocation::Carried(cabin::CAPTAIN),
+            quantity: 1,
+        },
+        ItemSeed {
+            id: 601,
+            owner: cabin::ASHORE,
+            location: ItemLocation::Carried(cabin::CAPTAIN),
+            quantity: 1,
+        },
+    ]);
+    let to_npc = ItemLocation::Carried(cabin::NPC);
+    assert_eq!(
+        kernel
+            .submit_intent(1, &transfer(600, to_npc.clone(), "give-far"))
+            .unwrap_err()
+            .reason(),
+        "personal_item.receiver_unavailable"
+    );
+
+    captain_to(&mut kernel, 2, "helm");
+    kernel
+        .submit_intent(3, &transfer(600, to_npc.clone(), "give-own"))
+        .expect("own item given");
+    kernel
+        .submit_intent(3, &transfer(601, to_npc.clone(), "give-errand"))
+        .expect("errand item handed over");
+    let own = kernel.personal_items().instance(ItemId(600)).unwrap();
+    assert_eq!(
+        (own.location.clone(), own.owner),
+        (to_npc.clone(), cabin::NPC)
+    );
+    let errand = kernel.personal_items().instance(ItemId(601)).unwrap();
+    assert_eq!(
+        (errand.location.clone(), errand.owner),
+        (to_npc, cabin::ASHORE)
+    );
+
+    assert_eq!(
+        kernel
+            .submit_intent(
+                4,
+                &transfer(600, ItemLocation::Carried(cabin::CAPTAIN), "take-back")
+            )
+            .unwrap_err()
+            .reason(),
+        "personal_item.not_reachable"
+    );
 }

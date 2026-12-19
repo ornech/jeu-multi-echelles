@@ -1192,6 +1192,20 @@ impl Connection {
         functions.sort();
         functions.dedup();
         me.functions = functions;
+        let seen = |(item, item_type): (u64, u64)| {
+            let look = world.items.of(item_type);
+            protocol::message::ItemSeen {
+                item,
+                designation: look.designation,
+                sprite: look.sprite,
+            }
+        };
+        me.carried = port
+            .carried_items(character)
+            .into_iter()
+            .map(seen)
+            .collect();
+        me.floor = port.floor_items(character).into_iter().map(seen).collect();
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
@@ -1766,6 +1780,8 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             services: Vec::new(),
             items: Vec::new(),
             functions: Vec::new(),
+            carried: Vec::new(),
+            floor: Vec::new(),
         }),
         kernel::RoomOf::NotAboard => None,
     }

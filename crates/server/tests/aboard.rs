@@ -267,9 +267,9 @@ fn a_reconnected_client_sees_crew_death_and_taken_uniform() {
             request: 4,
             intent_id: "take-dead-uniform".into(),
             intent: IntentBody {
-                kind: "character.uniform.take".into(),
+                kind: "personal_item.transfer".into(),
                 type_version: 1,
-                payload: serde_json::json!({"member": target.handle}),
+                payload: serde_json::json!({"corpse": target.handle, "target": "carried"}),
             },
         }),
     );
@@ -305,7 +305,7 @@ fn a_reconnected_client_sees_crew_death_and_taken_uniform() {
                 request,
                 intent_id: format!("outfit-{request}"),
                 intent: IntentBody {
-                    kind: "character.outfit.wear".into(),
+                    kind: "personal_item.equip".into(),
                     type_version: 1,
                     payload: serde_json::json!({"uniform": number}),
                 },

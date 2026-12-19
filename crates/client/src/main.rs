@@ -248,14 +248,17 @@ enum Command {
         #[arg(long)]
         uniform: u64,
     },
-    /// Moves a personal item between the carried inventory and private locker.
+    /// Takes, puts down, stows or gives a personal item.
     PersonalItemTransfer {
         #[command(flatten)]
         link: Link,
         #[arg(long)]
         item: u64,
-        #[arg(long, value_parser = ["carried", "locker"])]
+        #[arg(long, value_parser = ["carried", "locker", "floor", "give"])]
         target: String,
+        /// Crew number of the receiver, for `give`.
+        #[arg(long)]
+        to: Option<u64>,
     },
     /// Equips a carried personal item, or clears the current equipment when omitted.
     PersonalItemEquip {
@@ -1410,19 +1413,22 @@ async fn main() -> ExitCode {
         Command::OutfitWear { link, uniform } => {
             uniform_agent(&key, &link, None, Some(uniform), None).await
         }
-        Command::PersonalItemTransfer { link, item, target } => {
-            match agent_session(&key, &link).await {
-                Ok(mut session) => match session.transfer_personal_item(item, &target).await {
-                    Ok(message) => line(&message),
-                    Err(ClientError::Connection(detail)) => {
-                        refusal("client.connection_failed", &[("detail", detail)])
-                    }
-                    Err(ClientError::Refused(reason)) => server_refusal(&reason),
-                    Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
-                },
-                Err(code) => code,
-            }
-        }
+        Command::PersonalItemTransfer {
+            link,
+            item,
+            target,
+            to,
+        } => match agent_session(&key, &link).await {
+            Ok(mut session) => match session.transfer_personal_item(item, &target, to).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            },
+            Err(code) => code,
+        },
         Command::PersonalItemEquip { link, item } => match agent_session(&key, &link).await {
             Ok(mut session) => match session.equip_personal_item(item).await {
                 Ok(message) => line(&message),

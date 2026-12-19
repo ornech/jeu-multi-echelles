@@ -178,7 +178,7 @@ pub(crate) fn check(
             if !character(instance.owner) {
                 return Err(ZeroObjectError::PersonalItem(PersonalItemError::OwnerUnknown));
             }
-            if !character(instance.location.holder()) {
+            if instance.location.holder().is_some_and(|holder| !character(holder)) {
                 return Err(ZeroObjectError::PersonalItem(PersonalItemError::HolderUnknown));
             }
             Ok(())

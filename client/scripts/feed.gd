@@ -296,11 +296,15 @@ func _confirm_room(room: String) -> void:
 		move(room)
 
 
-func transfer_personal_item(item_id: int, target: String) -> Dictionary:
-	if not target in ["carried", "locker"]:
+## Takes, puts down, stows or gives an item; `to` is the receiver's crew number for "give".
+func transfer_personal_item(item_id: int, target: String, to := 0) -> Dictionary:
+	if not target in ["carried", "locker", "floor", "give"] or (target == "give") != (to > 0):
 		return _refusal("client.bad_param")
-	return _intent(PackedStringArray(["personal-item-transfer", "--item", str(item_id),
-			"--target", target]))
+	var args := PackedStringArray(["personal-item-transfer", "--item", str(item_id),
+			"--target", target])
+	if to > 0:
+		args.append_array(["--to", str(to)])
+	return _intent(args)
 
 
 func equip_personal_item(item_id: int) -> Dictionary:

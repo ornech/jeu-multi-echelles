@@ -761,10 +761,72 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["item", "actions"],
+            "required": [
+              "item",
+              "actions"
+            ],
             "properties": {
-              "item": {"type": "integer", "minimum": 1},
-              "actions": {"type": "array", "items": {"type": "string", "minLength": 1}}
+              "item": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        "carried": {
+          "description": "Every item the person carries, with its catalogue designation and image.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item",
+              "designation",
+              "sprite"
+            ],
+            "properties": {
+              "item": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "designation": {
+                "type": "string"
+              },
+              "sprite": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "floor": {
+          "description": "Items lying on the floor of the person's room.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item",
+              "designation",
+              "sprite"
+            ],
+            "properties": {
+              "item": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "designation": {
+                "type": "string"
+              },
+              "sprite": {
+                "type": "string"
+              }
             }
           }
         }

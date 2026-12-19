@@ -6,6 +6,27 @@
   "additionalProperties": false,
   "required": [],
   "properties": {
-    "item": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]}
+    "item": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "uniform": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "description": "Equips an item (item), a uniform by its handle (uniform: 0 civilian clothing, n the n-th uniform owned), or unequips when neither is given.",
+  "not": {
+    "required": [
+      "item",
+      "uniform"
+    ]
   }
 }

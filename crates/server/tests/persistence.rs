@@ -216,6 +216,7 @@ fn crew_death_and_uniform_survive_reopening_then_reset() {
     }
     // The uniform is taken on the corpse before it expires.
     let take = kernel.crew_dead_at(victim).expect("victim dead") + 1;
+    let uniform = kernel.crew_uniform_item(character, member).expect("corpse");
     kernel
         .submit_intent(
             take,
@@ -223,7 +224,10 @@ fn crew_death_and_uniform_survive_reopening_then_reset() {
                 intent_id: "take-uniform".into(),
                 character,
                 session_character: character,
-                body: IntentBody::UniformTake { member },
+                body: IntentBody::PersonalItemTransfer {
+                    item: uniform,
+                    destination: kernel::ItemLocation::Carried(character),
+                },
             },
         )
         .expect("take");

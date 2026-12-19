@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use kernel::{Intent, IntentBody, RoomOf};
+use kernel::{Intent, IntentBody, ItemLocation, RoomOf};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -91,8 +91,12 @@ fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
             .expect("hit");
     }
     assert!(kernel.uniform_available(victim));
+    let take = IntentBody::PersonalItemTransfer {
+        item: kernel.crew_uniform_item(character, member).expect("corpse"),
+        destination: ItemLocation::Carried(character),
+    };
     kernel
-        .submit_intent(3, &intent(4, IntentBody::UniformTake { member }))
+        .submit_intent(3, &intent(4, take.clone()))
         .expect("take");
     assert!(!kernel.uniform_available(victim));
     assert!(
@@ -102,12 +106,16 @@ fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
     );
     let before = kernel.fact_log().len();
     let refused = kernel
-        .submit_intent(3, &intent(5, IntentBody::UniformTake { member }))
+        .submit_intent(3, &intent(5, take.clone()))
         .expect_err("taken once");
-    assert_eq!(refused.reason(), "uniform.already_taken");
+    assert_eq!(refused.reason(), "personal_item.invalid_destination");
     assert_eq!(kernel.fact_log().len(), before);
+    let civilian = kernel.uniform_choice(character, 0).expect("civilian");
     kernel
-        .submit_intent(3, &intent(6, IntentBody::OutfitWear { uniform: 0 }))
+        .submit_intent(
+            3,
+            &intent(6, IntentBody::PersonalItemEquip { item: civilian }),
+        )
         .expect("civilian clothes");
     assert_eq!(kernel.worn_uniform(character), None);
     let number = kernel
@@ -116,8 +124,12 @@ fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
         .position(|id| *id == victim_uniform)
         .expect("owned") as u64
         + 1;
+    let stolen = kernel.uniform_choice(character, number).expect("uniform");
     kernel
-        .submit_intent(3, &intent(7, IntentBody::OutfitWear { uniform: number }))
+        .submit_intent(
+            3,
+            &intent(7, IntentBody::PersonalItemEquip { item: stolen }),
+        )
         .expect("stolen uniform");
     assert_eq!(kernel.worn_uniform(character), Some(victim_uniform));
 }

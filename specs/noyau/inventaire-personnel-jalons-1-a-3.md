@@ -119,7 +119,7 @@ La migration historique est stable : l'identifiant synthétique réserve un espa
 ## 4. Dépendances et hors périmètre
 
 - J1 précède J2 et J3. J2 précède J3 pour que l'équipement partage les mêmes règles de possession, de localisation et de disponibilité.
-- Le système actuel `Uniforms` et `OutfitWear` est à raccorder au modèle personnel ou à remplacer progressivement ; aucune double source de vérité n'est acceptable.
+- Fait le 2026-12-19 : les uniformes passent par les mêmes demandes que tout objet (`personal_item.transfer`, `personal_item.equip`) ; les anciennes demandes propres aux uniformes sont retirées.
 - La façade serveur et la projection client doivent transporter l'identité des instances et leur état sans faire confiance au client.
 - Les trois jalons n'implémentent ni acquisition, vente, échange de propriété, perte, vol, destruction, dépôt au sol, conteneurs personnels, consommation, activation, usage ciblé, munition, combat par arme, ni exécution temporisée.
 

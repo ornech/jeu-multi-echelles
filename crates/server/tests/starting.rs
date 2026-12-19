@@ -1202,6 +1202,9 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
     }
     assert_eq!(kernel.crew_dead_at(target), Some(2));
     assert!(kernel.uniform_available(target));
+    let uniform = kernel
+        .station_uniform_item(attacker, 1)
+        .expect("the officer's uniform is reachable");
     kernel
         .submit_intent(
             3,
@@ -1209,7 +1212,10 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
                 intent_id: "police-uniform".into(),
                 character: attacker,
                 session_character: attacker,
-                body: IntentBody::StationUniformTake { handle: 1 },
+                body: IntentBody::PersonalItemTransfer {
+                    item: uniform,
+                    destination: kernel::ItemLocation::Carried(attacker),
+                },
             },
         )
         .unwrap();

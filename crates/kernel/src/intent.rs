@@ -104,13 +104,6 @@ pub enum IntentBody {
         x_mm: i64,
         y_mm: i64,
     },
-    /// Takes the uniform from a dead numbered crew member.
-    UniformTake {
-        member: u64,
-    },
-    StationUniformTake {
-        handle: u64,
-    },
     /// Accepts an open quest request (`specs/noyau/quete-du-colis-personnel.md`, QC-R9).
     QuestAccept {
         request: u64,
@@ -119,16 +112,13 @@ pub enum IntentBody {
     QuestDeliver {
         request: u64,
     },
-    /// Wears an owned uniform by inventory number, or civilian clothing (zero).
-    OutfitWear {
-        uniform: u64,
-    },
-    /// Moves a personally owned item between carried inventory and the captain's locker.
+    /// Moves a personal item: take, put down, give, loot a corpse or use the commander's
+    /// locker. A character's initial uniform is the item `initial_uniform_item(character)`.
     PersonalItemTransfer {
         item: crate::personal_items::ItemId,
         destination: crate::personal_items::ItemLocation,
     },
-    /// Equips a carried personal item by instance identity, or clears the worn outfit.
+    /// Equips a carried item or one's own initial uniform, or wears civilian clothing (`None`).
     PersonalItemEquip {
         item: Option<crate::personal_items::ItemId>,
     },

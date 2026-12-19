@@ -18,24 +18,27 @@ pub struct ItemTypeId(pub u64);
 #[serde(transparent)]
 pub struct ItemId(pub u64);
 
-/// A physical place held by a character. The tagged enum guarantees one
-/// physical location per instance while keeping its owner independent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// A physical place: held by a character, or lying on the floor of a room aboard. The tagged
+/// enum guarantees one physical location per instance while keeping its owner independent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "holder", rename_all = "snake_case")]
 pub enum ItemLocation {
     Carried(EntityId),
     Locker(EntityId),
+    Floor { vessel: EntityId, room: String },
 }
 
 impl ItemLocation {
-    pub fn holder(self) -> EntityId {
+    /// The character holding the item, if a character holds it.
+    pub fn holder(&self) -> Option<EntityId> {
         match self {
-            Self::Carried(holder) | Self::Locker(holder) => holder,
+            Self::Carried(holder) | Self::Locker(holder) => Some(*holder),
+            Self::Floor { .. } => None,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PersonalItemInstance {
     pub id: ItemId,
     pub item_type: ItemTypeId,
@@ -230,10 +233,16 @@ impl PersonalItems {
             .collect()
     }
 
+    /// Whether `carrier` holds the item in hand.
+    pub fn carries(&self, carrier: EntityId, item: ItemId) -> bool {
+        self.instances
+            .get(&item)
+            .is_some_and(|instance| instance.location == ItemLocation::Carried(carrier))
+    }
+
     /// Whether a legacy corpse uniform has been migrated into its taker's inventory.
     pub(crate) fn legacy_uniform_taken(&self, victim: EntityId) -> bool {
-        self.instances
-            .contains_key(&ItemId(LEGACY_UNIFORM_ITEM_NAMESPACE | victim.0))
+        self.instances.contains_key(&initial_uniform_item(victim))
     }
 
     pub(crate) fn follow(&mut self, fact: &Fact) {
@@ -260,15 +269,26 @@ impl PersonalItems {
                     .or_default()
                     .push(capability.clone());
             }
-            FactPayload::PersonalItemTransferred { item, to, .. } => {
+            FactPayload::PersonalItemTransferred {
+                item, owner, to, ..
+            } => {
+                // `owner` is the owner after the transfer: a gift changes it.
                 if let Some(instance) = self.instances.get_mut(item) {
-                    instance.location = *to;
+                    instance.location = to.clone();
+                    instance.owner = *owner;
                 }
             }
             FactPayload::PersonalItemEquipmentChanged {
                 wearer, current, ..
             } => {
-                self.equipped.insert(*wearer, *current);
+                if *current == Some(initial_uniform_item(*wearer))
+                    && !self.instances.contains_key(&initial_uniform_item(*wearer))
+                {
+                    // The initial uniform is the absence of an override.
+                    self.equipped.remove(wearer);
+                } else {
+                    self.equipped.insert(*wearer, *current);
+                }
             }
             FactPayload::Declared(declared) if declared.fact.name == "character.uniform.taken" => {
                 let id = |field: &str| {
@@ -280,7 +300,7 @@ impl PersonalItems {
                 if let (Some(taker), Some(victim), Some(uniform)) =
                     (id("taker"), id("victim"), id("uniform"))
                 {
-                    let item_id = ItemId(LEGACY_UNIFORM_ITEM_NAMESPACE | victim);
+                    let item_id = initial_uniform_item(EntityId(victim));
                     let item_type = ItemTypeId(LEGACY_UNIFORM_TYPE_NAMESPACE | uniform);
                     self.types.insert(
                         item_type,
@@ -330,9 +350,11 @@ impl PersonalItems {
                             .map(|instance| instance.id)
                         {
                             self.equipped.insert(wearer, Some(item));
+                        } else {
+                            // No carried uniform of that organization: the initial uniform,
+                            // represented by the absence of an override.
+                            self.equipped.remove(&wearer);
                         }
-                        // The initial uniform is represented by the absence of an override.
-                        // Existing outfit facts that select it therefore keep the initial state.
                     }
                 }
             }
@@ -447,6 +469,18 @@ impl PersonalItems {
 const LEGACY_UNIFORM_ITEM_NAMESPACE: u64 = 1 << 63;
 const LEGACY_UNIFORM_TYPE_NAMESPACE: u64 = 1 << 63;
 
+/// The identity of a character's initial uniform: virtual while the character wears or holds
+/// it, an instance once taken from its corpse.
+pub fn initial_uniform_item(character: EntityId) -> ItemId {
+    ItemId(LEGACY_UNIFORM_ITEM_NAMESPACE | character.0)
+}
+
+/// The character whose initial uniform `item` is, if it is one.
+pub fn initial_uniform_owner(item: ItemId) -> Option<EntityId> {
+    (item.0 & LEGACY_UNIFORM_ITEM_NAMESPACE != 0)
+        .then_some(EntityId(item.0 & !LEGACY_UNIFORM_ITEM_NAMESPACE))
+}
+
 pub(crate) fn from_zero_state_payload(payload: &FactPayload) -> Option<PersonalItemInstance> {
     match payload {
         FactPayload::PersonalItemInstanceDeclared {
@@ -459,7 +493,7 @@ pub(crate) fn from_zero_state_payload(payload: &FactPayload) -> Option<PersonalI
             id: *item,
             item_type: *item_type,
             owner: *owner,
-            location: *location,
+            location: location.clone(),
             quantity: *quantity,
         }),
         _ => None,
@@ -484,7 +518,7 @@ mod tests {
         };
         let second = PersonalItemInstance {
             id: ItemId(102),
-            ..first
+            ..first.clone()
         };
         assert_eq!(first.item_type, second.item_type);
         assert_ne!(first.id, second.id);
@@ -521,7 +555,7 @@ mod tests {
             location: ItemLocation::Carried(EntityId(1)),
             quantity: 1,
         };
-        items.instances.insert(instance.id, instance);
+        items.instances.insert(instance.id, instance.clone());
         assert_eq!(
             items.check_instance(&instance),
             Err(PersonalItemError::ItemAlreadyExists)

@@ -549,9 +549,9 @@ impl Session {
             request,
             intent_id: new_intent_id(),
             intent: IntentBody {
-                kind: "character.uniform.take".into(),
+                kind: "personal_item.transfer".into(),
                 type_version: 1,
-                payload: json!({"member": member}),
+                payload: json!({"corpse": member, "target": "carried"}),
             },
         }))
         .await
@@ -566,9 +566,9 @@ impl Session {
             request,
             intent_id: new_intent_id(),
             intent: IntentBody {
-                kind: "station.character.uniform.take".into(),
+                kind: "personal_item.transfer".into(),
                 type_version: 1,
-                payload: json!({"handle": handle}),
+                payload: json!({"station_corpse": handle, "target": "carried"}),
             },
         }))
         .await
@@ -580,7 +580,7 @@ impl Session {
             request,
             intent_id: new_intent_id(),
             intent: IntentBody {
-                kind: "character.outfit.wear".into(),
+                kind: "personal_item.equip".into(),
                 type_version: 1,
                 payload: json!({"uniform": uniform}),
             },
@@ -592,6 +592,7 @@ impl Session {
         &mut self,
         item: u64,
         target: &str,
+        to: Option<u64>,
     ) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {
@@ -600,7 +601,10 @@ impl Session {
             intent: IntentBody {
                 kind: "personal_item.transfer".into(),
                 type_version: 1,
-                payload: json!({"item": item, "target": target}),
+                payload: match to {
+                    Some(to) => json!({"item": item, "target": target, "to": to}),
+                    None => json!({"item": item, "target": target}),
+                },
             },
         }))
         .await

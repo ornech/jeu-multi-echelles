@@ -111,24 +111,33 @@ struct ProjectileHitPayload {
     member: u64,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OutfitWearPayload {
-    uniform: u64,
-}
-
+/// Payload of `personal_item.transfer`: the item is named by its identifier, or, for the
+/// uniform of a corpse, by the crew number (`corpse`) or station handle (`station_corpse`) of
+/// the dead; `target` is `carried`, `locker`, `floor` or `give`, with `to`, the crew number of
+/// the receiver.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PersonalItemTransferPayload {
-    item: u64,
+    #[serde(default)]
+    item: Option<u64>,
+    #[serde(default)]
+    corpse: Option<u64>,
+    #[serde(default)]
+    station_corpse: Option<u64>,
     target: String,
+    #[serde(default)]
+    to: Option<u64>,
 }
 
+/// Payload of `personal_item.equip`: an item identifier, or a uniform handle of `me.uniforms`
+/// (0 for civilian clothing); neither means unequip.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PersonalItemEquipPayload {
     #[serde(default)]
     item: Option<u64>,
+    #[serde(default)]
+    uniform: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -739,17 +748,22 @@ pub(crate) fn handle(
                             .map(|item| item.0),
                         items: items
                             .into_iter()
-                            .map(|item| protocol::message::PersonalItemEntry {
-                                id: item.id.0,
-                                item_type: item.item_type.0,
-                                location: match item.location {
+                            .filter_map(|item| {
+                                let location = match item.location {
                                     kernel::ItemLocation::Carried(holder) => {
                                         protocol::message::PersonalItemLocation::Carried(holder.0)
                                     }
                                     kernel::ItemLocation::Locker(holder) => {
                                         protocol::message::PersonalItemLocation::Locker(holder.0)
                                     }
-                                },
+                                    kernel::ItemLocation::Floor { .. } => return None,
+                                };
+                                Some((item, location))
+                            })
+                            .map(|(item, location)| protocol::message::PersonalItemEntry {
+                                id: item.id.0,
+                                item_type: item.item_type.0,
+                                location,
                                 quantity: item.quantity,
                                 equipable: port.personal_item_equipable(item.item_type),
                                 designation: world.items.of(item.item_type.0).designation,
@@ -1090,53 +1104,62 @@ fn submit(
                 _ => return malformed(),
             }
         }
-        "character.uniform.take" => {
-            match serde_json::from_value::<ProjectileHitPayload>(body.intent.payload.clone()) {
-                Ok(ProjectileHitPayload { member }) if member > 0 => {
-                    kernel::IntentBody::UniformTake { member }
-                }
-                _ => return malformed(),
-            }
-        }
-        "station.character.uniform.take" => {
-            match serde_json::from_value::<StationCharacterHitPayload>(body.intent.payload.clone())
-            {
-                Ok(StationCharacterHitPayload { handle }) if handle > 0 => {
-                    kernel::IntentBody::StationUniformTake { handle }
-                }
-                _ => return malformed(),
-            }
-        }
-        "character.outfit.wear" => {
-            match serde_json::from_value::<OutfitWearPayload>(body.intent.payload.clone()) {
-                Ok(OutfitWearPayload { uniform }) => kernel::IntentBody::OutfitWear { uniform },
-                _ => return malformed(),
-            }
-        }
         "personal_item.transfer" => {
-            match serde_json::from_value::<PersonalItemTransferPayload>(body.intent.payload.clone())
-            {
-                Ok(PersonalItemTransferPayload { item, target }) if item > 0 => {
-                    let destination = match target.as_str() {
-                        "carried" => kernel::ItemLocation::Carried(character),
-                        "locker" => kernel::ItemLocation::Locker(character),
-                        _ => return malformed(),
-                    };
-                    kernel::IntentBody::PersonalItemTransfer {
-                        item: kernel::ItemId(item),
-                        destination,
+            let Ok(payload) =
+                serde_json::from_value::<PersonalItemTransferPayload>(body.intent.payload.clone())
+            else {
+                return malformed();
+            };
+            let item = match (payload.item, payload.corpse, payload.station_corpse) {
+                (Some(item), None, None) if item > 0 => Some(kernel::ItemId(item)),
+                (None, Some(member), None) if member > 0 => {
+                    port.crew_uniform_item(character, member)
+                }
+                (None, None, Some(handle)) if handle > 0 => {
+                    port.station_uniform_item(character, handle)
+                }
+                _ => None,
+            };
+            let destination = match (payload.target.as_str(), payload.to) {
+                ("carried", None) => Some(kernel::ItemLocation::Carried(character)),
+                ("locker", None) => Some(kernel::ItemLocation::Locker(character)),
+                ("floor", None) => match port.room_of(character) {
+                    kernel::RoomOf::InRoom { vessel, room } => {
+                        Some(kernel::ItemLocation::Floor { vessel, room })
                     }
+                    kernel::RoomOf::NotAboard => None,
+                },
+                ("give", Some(member)) => {
+                    crew_member(port, character, member).map(kernel::ItemLocation::Carried)
+                }
+                _ => None,
+            };
+            match (item, destination) {
+                (Some(item), Some(destination)) => {
+                    kernel::IntentBody::PersonalItemTransfer { item, destination }
                 }
                 _ => return malformed(),
             }
         }
         "personal_item.equip" => {
             match serde_json::from_value::<PersonalItemEquipPayload>(body.intent.payload.clone()) {
-                Ok(PersonalItemEquipPayload { item }) if item != Some(0) => {
-                    kernel::IntentBody::PersonalItemEquip {
-                        item: item.map(kernel::ItemId),
-                    }
-                }
+                Ok(PersonalItemEquipPayload {
+                    item: Some(item),
+                    uniform: None,
+                }) if item > 0 => kernel::IntentBody::PersonalItemEquip {
+                    item: Some(kernel::ItemId(item)),
+                },
+                Ok(PersonalItemEquipPayload {
+                    item: None,
+                    uniform: Some(handle),
+                }) => match port.uniform_choice(character, handle) {
+                    Some(item) => kernel::IntentBody::PersonalItemEquip { item },
+                    None => return malformed(),
+                },
+                Ok(PersonalItemEquipPayload {
+                    item: None,
+                    uniform: None,
+                }) => kernel::IntentBody::PersonalItemEquip { item: None },
                 _ => return malformed(),
             }
         }
