@@ -169,24 +169,24 @@ impl Commerce {
                 if let (Some(counter), Some(issuer)) = (id("counter"), id("issuer")) {
                     let hits = self.faction_hits.entry((counter, issuer)).or_default();
                     *hits = hits.saturating_add(1).min(CLERK_MAX_HP);
-                    if *hits == CLERK_MAX_HP {
-                        if let Some(tick) = field("tick").and_then(|n| u64::try_from(n).ok()) {
-                            self.faction_dead_at
-                                .entry((counter, issuer))
-                                .or_insert(tick);
-                        }
+                    if *hits == CLERK_MAX_HP
+                        && let Some(tick) = field("tick").and_then(|n| u64::try_from(n).ok())
+                    {
+                        self.faction_dead_at
+                            .entry((counter, issuer))
+                            .or_insert(tick);
                     }
                     return;
                 }
                 if let Some(counter) = id("counter") {
                     let hits = self.clerk_hits.entry(counter).or_default();
                     *hits = hits.saturating_add(1).min(CLERK_MAX_HP);
-                    if *hits == CLERK_MAX_HP && !self.clerk_dead_at.contains_key(&counter) {
-                        if let Some(tick) =
+                    if *hits == CLERK_MAX_HP
+                        && !self.clerk_dead_at.contains_key(&counter)
+                        && let Some(tick) =
                             field("tick").and_then(|value| u64::try_from(value).ok())
-                        {
-                            self.clerk_dead_at.insert(counter, tick);
-                        }
+                    {
+                        self.clerk_dead_at.insert(counter, tick);
                     }
                 }
             }

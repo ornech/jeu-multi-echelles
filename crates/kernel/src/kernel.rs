@@ -1880,7 +1880,12 @@ impl Kernel {
                 present,
             } => {
                 return self.report_station_presence(
-                    tick, intent, *module, *x_mm, *y_mm, *armed, *present,
+                    tick,
+                    intent,
+                    *module,
+                    (*x_mm, *y_mm),
+                    *armed,
+                    *present,
                 );
             }
             IntentBody::StationPasserHit { slot, x_mm, y_mm } => {
@@ -3180,8 +3185,7 @@ impl Kernel {
         tick: u64,
         intent: &Intent,
         module: u32,
-        x_mm: i64,
-        y_mm: i64,
+        (x_mm, y_mm): (i64, i64),
         armed: bool,
         present: bool,
     ) -> Result<&Fact, IntentRejection> {
@@ -3696,14 +3700,13 @@ impl Kernel {
         if self.station_counter(station) != Some(counter) {
             return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
-        if let Some(issuer) = issuer {
-            if !self
+        if let Some(issuer) = issuer
+            && !self
                 .trade_factions_at(station, tick)
                 .iter()
                 .any(|faction| faction.issuer == issuer)
-            {
-                return Err(IntentRejection::Projectile("projectile.unknown_target"));
-            }
+        {
+            return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
         let hp = issuer
             .and_then(|issuer| self.faction_clerk(counter, issuer).map(|state| state.0))
@@ -3753,12 +3756,11 @@ impl Kernel {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
         }
-        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) {
-            if let Some(target) = self.projectile_target(vessel, member) {
-                if self.crew_hp(target) == Some(0) {
-                    return Err(IntentRejection::Projectile("crew.target_dead"));
-                }
-            }
+        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character)
+            && let Some(target) = self.projectile_target(vessel, member)
+            && self.crew_hp(target) == Some(0)
+        {
+            return Err(IntentRejection::Projectile("crew.target_dead"));
         }
         let state = self.log.state();
         let facts = state.presence.order(
@@ -7843,10 +7845,10 @@ impl Kernel {
             ] {
                 let mut fact = fields(pairs);
                 fact.fact.name = name.into();
-                if name == crate::delivery::CONTRACT_DECLARED {
-                    if let Some(issuer) = issuer {
-                        fact.fields.insert("issuer".into(), id(issuer));
-                    }
+                if name == crate::delivery::CONTRACT_DECLARED
+                    && let Some(issuer) = issuer
+                {
+                    fact.fields.insert("issuer".into(), id(issuer));
                 }
                 self.record_component_and_apply(
                     registry,

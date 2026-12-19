@@ -3885,7 +3885,7 @@ func test_pilot_texts() -> bool:
 					path.path_join(file)))
 			names.append_array([row.id, row.designation])
 	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(
-			"res://../data/astronomy/monde-depart/lieu.json")):
+			"res://../data/monde-reference/lieu.json")):
 		for field: String in ["nom", "etablissement"]:
 			if not str(row.get(field, "")).is_empty():
 				names.append(str(row[field]))
