@@ -830,7 +830,7 @@ const QUEST_STEPS: [&str; 6] = [
 const KERNEL_FUNCTIONS: [&str; 3] = ["tirer", "ouvrir", "porter"];
 
 /// The functions of an object that the client carries out; the kernel only lets them through.
-pub const CLIENT_FUNCTIONS: [&str; 1] = ["lire_heure"];
+pub const CLIENT_FUNCTIONS: [&str; 2] = ["eclairer", "lire_heure"];
 
 /// The functions of a catalogue object: each entry names one function and holds its parameters.
 fn functions<'a>(r: &Row<'a>) -> Result<Vec<(&'a str, &'a Value)>, LoadError> {

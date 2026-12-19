@@ -114,6 +114,9 @@ const PISTOL_RESERVE := 48
 const PISTOL_RELOAD_SECONDS := 1.0
 const CORPSE_LIFETIME_SECONDS := 120.0
 const AMBIENT := Color(0.44, 0.49, 0.60)
+## The client function of a carried lamp, and the metres its beam lights around the character.
+const LIGHT := "eclairer"
+const HAND_LAMP_RADIUS := 4.0
 const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
 		Color("7a5a7f"), Color("9c5a4a")]
 
@@ -213,6 +216,10 @@ var _self_id := 0
 var _services: Array = []
 ## Carried items that can be taken in hand, by item id, with the primitives each allows.
 var _hand_items: Dictionary = {}
+## Client functions of the carried items, from the server (`me.functions`).
+var _functions: Array = []
+## The beam of a carried lamp around the character: lit while an item gives `eclairer`.
+var _hand_lamp: PointLight2D
 ## The carried item in hand, zero when the hand is empty: an action needs it to allow it.
 var _hand_item := 0
 var _punch_cooldown := 0.0
@@ -505,6 +512,8 @@ func receive(message: Dictionary) -> void:
 	var me: Dictionary = message.get("me", {})
 	_self_id = int(me.get("id", 0))
 	_services = me.get("services", [])
+	_functions = me.get("functions", [])
+	_sync_hand_lamp()
 	_hand_items = hand_items_of(me)
 	_sync_pistol()
 	_contact_tick = int(message.get("tick", 0))
@@ -2604,6 +2613,11 @@ func _toggle_pistol() -> void:
 
 ## The pistol is put away as soon as the character sits, takes something else in hand or no
 ## longer carries it (left in the locker).
+func _sync_hand_lamp() -> void:
+	if _hand_lamp != null:
+		_hand_lamp.visible = _functions.has(LIGHT)
+
+
 func _sync_pistol() -> void:
 	if pistol_drawn and (not _hands_free_for_pistol() or not _hand_allows("shoot")):
 		pistol_drawn = false
@@ -4108,6 +4122,9 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	var carried := DeckLights.lamp(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
 	carried.range_item_cull_mask = 1
 	avatar.add_child(carried)
+	_hand_lamp = DeckLights.lamp(Vector2.ZERO, HAND_LAMP_RADIUS, Color("fff1d6"), 0.9)
+	avatar.add_child(_hand_lamp)
+	_sync_hand_lamp()
 	_shot_layer = Layer.new()
 	_shot_layer.z_index = 10
 	_shot_layer.painter = _paint_shot

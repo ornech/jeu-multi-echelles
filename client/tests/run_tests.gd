@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_watch_face_reads_the_world_time", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_watch_face_reads_the_world_time", "test_carried_lamp_lights_around_the_character", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5225,6 +5225,23 @@ func test_watch_face_reads_the_world_time() -> bool:
 	face.receive({"world_time_ms": time_ms, "me": {}})
 	expect(not face.visible, "the watch face stays shown without a watch")
 	face.free()
+	return true
+
+
+## A carried lamp lights around the character; without one, its beam is out.
+func test_carried_lamp_lights_around_the_character() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	expect(not view._hand_lamp.visible, "the lamp is lit without a carried lamp")
+	message.me["functions"] = ["eclairer"]
+	view.receive(message)
+	expect(view._hand_lamp.visible and view._hand_lamp.get_parent() == view.avatar,
+			"the carried lamp does not light around the character")
+	message.me.erase("functions")
+	view.receive(message)
+	expect(not view._hand_lamp.visible, "the lamp stays lit once put away")
+	view.queue_free()
 	return true
 
 

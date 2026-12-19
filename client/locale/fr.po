@@ -2989,6 +2989,9 @@ msgstr "Carnet relié"
 msgid "item.access_card"
 msgstr "Carte d'accès"
 
+msgid "item.hand_lamp"
+msgstr "Lampe torche"
+
 msgid "item.pistol.description"
 msgstr "Arme de poing compacte, chargeur engagé."
 
@@ -3012,3 +3015,6 @@ msgstr "Carnet relié de cuir, pages couvertes d'une écriture serrée."
 
 msgid "item.access_card.description"
 msgstr "Carte d'accès magnétique au service de sécurité."
+
+msgid "item.hand_lamp.description"
+msgstr "Lampe torche à faisceau large, rechargeable."

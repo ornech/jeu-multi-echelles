@@ -58,5 +58,13 @@
     "fonctions": [{"ouvrir": {"service": "securite"}}],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "id": "8",
+    "designation": "item.hand_lamp",
+    "portable": true,
+    "fonctions": [{"eclairer": {}}],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]
