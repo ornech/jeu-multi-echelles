@@ -4903,7 +4903,7 @@ func _paint_port_footprints(c: CanvasItem, cfg: Dictionary) -> void:
 			stop_paint, width * 3.0)
 		c.draw_string(ThemeDB.fallback_font,
 			(bar[1] as Vector2) * PX + Vector2(8.0, 8.0),
-			tr("client.aboard.tarmac.stop"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28,
+			texts.text("client.aboard.tarmac.stop"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28,
 			stop_paint)
 		_paint_hatched(c, geometry.exclusion, stop_paint,
 			Color(str(cfg.colors.light)), cfg)
@@ -5021,7 +5021,7 @@ func _paint_tarmac_marks(c: CanvasItem) -> void:
 		c.draw_circle(corner, width * 2.0, paint)
 	var bar: Array = marks.stop_bar
 	c.draw_line((bar[0] as Vector2) * PX, (bar[1] as Vector2) * PX, stop_paint, width * 3.0)
-	var stop_text := tr("client.aboard.tarmac.stop")
+	var stop_text := texts.text("client.aboard.tarmac.stop")
 	c.draw_string(ThemeDB.fallback_font, (bar[1] as Vector2) * PX + Vector2(8.0, 8.0),
 			stop_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28, stop_paint)
 	_paint_hatched(c, marks.handling, paint, Color(str(cfg.colors.handling_background)), cfg)

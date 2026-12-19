@@ -3025,6 +3025,9 @@ func test_aboard_texts() -> bool:
 			if path.ends_with("/port_plan.gd") and name == "station_gangway":
 				continue
 			expect(not source.contains('"%s"' % name), "%s names %s" % [path, name])
+		# The client's texts come from its own .po file: Godot's tr() would show the raw key.
+		expect(not RegEx.create_from_string("[^\\w.]tr\\(").search(source),
+				"%s calls tr() instead of texts.text()" % path)
 	var view := _new_aboard()
 	for key: String in ["client.aboard.waiting", "client.aboard.ashore", "client.aboard.feed_ended",
 			"client.aboard.use_console", "client.aboard.close_screens", "presence.not_in_room",
