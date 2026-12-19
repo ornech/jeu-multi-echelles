@@ -14,6 +14,7 @@ mod flight;
 pub mod graph;
 mod market;
 mod notices;
+pub mod item_looks;
 pub mod place_layouts;
 mod population;
 mod presence;

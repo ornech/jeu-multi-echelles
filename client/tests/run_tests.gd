@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5169,7 +5169,7 @@ func test_quests() -> bool:
 ## room it left; every storage call now confirms the private room first.
 func test_personal_item_id_from_json_is_an_integer() -> bool:
 	var instance: Dictionary = JSON.parse_string('{"id": 7, "item_type": 1, "equipable": true}')
-	var entry := Main._personal_item_entry(instance, {}, 7.0)
+	var entry := Main._personal_item_entry(instance, "", 7.0)
 	expect(entry.get("id") == "7" and str(entry.get("id")).is_valid_int(),
 			"the item id sent by the panel is %s" % [entry.get("id")])
 	expect(bool(entry.get("equipped")), "the equipped item is recognised")
@@ -5180,16 +5180,24 @@ func test_personal_item_id_from_json_is_an_integer() -> bool:
 func test_every_world_item_type_is_named() -> bool:
 	var world: Variant = JSON.parse_string(FileAccess.get_file_as_string(
 			ProjectSettings.globalize_path("res://../data/catalogue/objet.json")))
-	var client: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/objets-personnels.json"))
-	expect(world is Array and client is Dictionary, "the item catalogues cannot be read")
-	if not world is Array or not client is Dictionary:
+	expect(world is Array, "the object catalogue cannot be read")
+	if not world is Array:
 		return true
-	var named := {}
-	for entry: Dictionary in client.get("types", []):
-		if not str(entry.get("designation", "")).is_empty():
-			named[int(entry.get("id", 0))] = true
+	var translation: Translation = load("res://locale/fr.po")
 	for entry: Dictionary in world:
-		expect(named.has(int(entry.get("id", 0))), "item type %s has no name" % [entry.get("id")])
+		var key := str(entry.get("designation", ""))
+		expect(not String(translation.get_message(key)).is_empty(),
+				"item type %s has no name for %s" % [entry.get("id"), key])
+	return true
+
+
+## The server sends the designation key and the sprite; the entry shows the translated name.
+func test_personal_item_entry_takes_name_and_sprite_from_the_view() -> bool:
+	var instance: Dictionary = JSON.parse_string(
+			'{"id": 3, "item_type": 7, "designation": "item.access_card", "sprite": "badge"}')
+	var entry := Main._personal_item_entry(instance, "Carte d'accès", null)
+	expect(entry.get("designation") == "Carte d'accès" and entry.get("sprite") == "badge",
+			"the entry is %s" % [entry])
 	return true
 
 

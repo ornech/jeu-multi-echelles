@@ -265,6 +265,7 @@ fn run(
         notices,
         accounts,
         layouts,
+        items,
     } = server::starting::load(&data)?;
     let state = state_folder(&data, state, access.local, folder.as_ref());
     let (store, kernel, reached) = Store::open(&state, kernel, &zero_snapshot)?;
@@ -295,6 +296,7 @@ fn run(
         Some(store),
         reached,
         Some(layouts),
+        items,
     );
     let cert =
         rcgen::generate_simple_self_signed(["localhost".to_owned()]).map_err(|e| e.to_string())?;

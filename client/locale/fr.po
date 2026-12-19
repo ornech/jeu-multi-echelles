@@ -2967,3 +2967,24 @@ msgstr "Engagement pris : colis pour {recipient}, à {recipient_station}."
 
 msgid "client.datapad.notice.quest_ended"
 msgstr "Engagement terminé : colis pour {recipient}."
+
+msgid "item.pistol"
+msgstr "Pistolet"
+
+msgid "item.civilian_uniform"
+msgstr "Uniforme civil"
+
+msgid "item.personal_parcel"
+msgstr "Colis"
+
+msgid "item.antique_watch"
+msgstr "Montre ancienne"
+
+msgid "item.woven_scarf"
+msgstr "Écharpe tissée"
+
+msgid "item.bound_notebook"
+msgstr "Carnet relié"
+
+msgid "item.access_card"
+msgstr "Carte d'accès"

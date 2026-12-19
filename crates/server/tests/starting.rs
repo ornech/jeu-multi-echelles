@@ -341,6 +341,7 @@ fn accepted_contact_is_projected_to_the_player() {
         None,
         0,
         Some(loaded.layouts),
+        loaded.items,
     );
     let mut client = open(&server, 1);
     clock.advance(step);
@@ -406,6 +407,7 @@ fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_lift_crossi
         None,
         0,
         Some(loaded.layouts),
+        loaded.items,
     );
     let mut observer = server.subscribe_ticks();
     observer.mark_unchanged();
@@ -566,6 +568,7 @@ fn faction_vendors_have_independent_persistent_health() {
         None,
         3,
         Some(loaded.layouts),
+        loaded.items,
     );
     for _ in 0..2 {
         let client = open(&server, 1);
@@ -1034,6 +1037,7 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
         None,
         wake,
         Some(loaded.layouts),
+        loaded.items,
     );
     for _ in 0..2 {
         let mut client = open(&server, 1);
@@ -1219,6 +1223,7 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
         None,
         3,
         Some(loaded.layouts),
+        loaded.items,
     );
     let client = open(&server, 1);
     let ServerMessage::Aboard { station_npcs, .. } = client.conn.aboard(3).unwrap() else {
@@ -1263,6 +1268,7 @@ fn the_station_hit_intent_uses_the_local_rank_from_the_aboard_view() {
         None,
         0,
         Some(loaded.layouts),
+        loaded.items,
     );
     let mut client = open(&server, 1);
     let ServerMessage::Aboard {
@@ -1368,6 +1374,7 @@ fn a_moored_player_receives_the_recorded_port_plan() {
         None,
         0,
         Some(loaded.layouts),
+        loaded.items,
     );
     let client = open(&server, 1);
     let ServerMessage::Aboard {
@@ -1804,6 +1811,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
         None,
         wake + 2,
         Some(loaded.layouts),
+        loaded.items,
     );
     for _ in 0..2 {
         let mut client = open(&server, 1);
@@ -2023,4 +2031,59 @@ fn door_worker_flees_resumes_after_the_delay_and_can_die() {
     assert!(!act(&mut kernel, 10, "arrive", 1, WorkerArrived));
     kernel.advance_port_police(100, 24, 60_000).unwrap();
     assert_eq!(kernel.door_conditions(character, true)[0].broken, 2);
+}
+
+#[test]
+fn the_personal_items_view_carries_the_catalogue_designation_and_sprite() {
+    let loaded = starting::load(&root()).unwrap();
+    let catalogue: Vec<serde_json::Value> = serde_json::from_str(
+        &std::fs::read_to_string(root().join("data/catalogue/objet.json")).unwrap(),
+    )
+    .unwrap();
+    let clock = Arc::new(ManualClock::default());
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(loaded.kernel),
+        loaded.time,
+        None,
+        0,
+        Some(loaded.layouts),
+        loaded.items,
+    );
+    let mut client = open(&server, 1);
+    clock.advance(2_500);
+    send(
+        &mut client,
+        &Signed::IntentSubmit(SubmitBody {
+            request: 1,
+            intent_id: "enter-private-cabin".into(),
+            intent: ProtocolIntentBody {
+                kind: "character.room.move".into(),
+                type_version: 1,
+                payload: serde_json::json!({"room": "cabin_2"}),
+            },
+        }),
+    );
+    let reply = send(
+        &mut client,
+        &Signed::Query(protocol::message::QueryBody::PersonalItems { request: 2 }),
+    );
+    let Some(ServerMessage::View {
+        content: ViewContent::PersonalItems { items, .. },
+        ..
+    }) = reply.send
+    else {
+        panic!("personal items view expected: {:?}", reply.send);
+    };
+    assert!(!items.is_empty(), "the starting character carries items");
+    for item in items {
+        let row = catalogue
+            .iter()
+            .find(|row| row["id"] == item.item_type.to_string())
+            .expect("the item type is in the catalogue");
+        assert_eq!(item.designation, row["designation"].as_str().unwrap());
+        assert_eq!(item.sprite, row["sprite"].as_str().unwrap_or_default());
+    }
 }

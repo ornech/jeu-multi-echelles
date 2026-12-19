@@ -28,6 +28,8 @@ pub(crate) struct World {
     // under the same guard, so two sessions cannot both find an identifier unknown.
     pub(crate) port: Mutex<Box<dyn WorldPort>>,
     pub(crate) layouts: Option<PlaceLayouts>,
+    /// What the client shows of each catalogue object.
+    pub(crate) items: world::item_looks::ItemLooks,
     pub(crate) time: WorldTime,
     /// The bodies of the sky, read once from the definitions (specs/noyau/vue-pilote.md, 3.2).
     pub(crate) sky: Vec<protocol::message::SkyBody>,
@@ -750,6 +752,8 @@ pub(crate) fn handle(
                                 },
                                 quantity: item.quantity,
                                 equipable: port.personal_item_equipable(item.item_type),
+                                designation: world.items.of(item.item_type.0).designation,
+                                sprite: world.items.of(item.item_type.0).sprite,
                             })
                             .collect(),
                     },

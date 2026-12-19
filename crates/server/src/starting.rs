@@ -20,6 +20,8 @@ pub struct StartingWorld {
     /// The accounts of the game file, in its order.
     pub accounts: Vec<String>,
     pub layouts: PlaceLayouts,
+    /// What the client shows of each catalogue object.
+    pub items: world::item_looks::ItemLooks,
 }
 
 /// Loads the starting world under the repository root `data`, as `world::starting::load` does
@@ -45,6 +47,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, String> {
         time,
         notices,
         accounts: loaded.accounts,
+        items: world::item_looks::ItemLooks::load(&loaded.sources),
         layouts: loaded.layouts,
     })
 }

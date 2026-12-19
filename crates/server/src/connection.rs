@@ -431,6 +431,7 @@ impl Server {
             persistence,
             reached,
             None,
+            world::item_looks::ItemLooks::default(),
         )
     }
 
@@ -444,6 +445,7 @@ impl Server {
         persistence: Option<Store>,
         reached: u64,
         layouts: Option<crate::place_layouts::PlaceLayouts>,
+        items: world::item_looks::ItemLooks,
     ) -> Arc<Server> {
         Arc::new(Server {
             enrolments,
@@ -455,6 +457,7 @@ impl Server {
                 docks: world.docks(),
                 port: Mutex::new(world),
                 layouts,
+                items,
                 speech: crate::speech::Memories::default(),
                 time,
                 reached: AtomicU64::new(reached),

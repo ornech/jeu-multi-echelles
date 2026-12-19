@@ -419,6 +419,12 @@ pub struct PersonalItemEntry {
     pub location: PersonalItemLocation,
     pub quantity: u64,
     pub equipable: bool,
+    /// Translation key of the item's name, from the object catalogue.
+    #[serde(default)]
+    pub designation: String,
+    /// Sprite of the item, empty when it has none.
+    #[serde(default)]
+    pub sprite: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

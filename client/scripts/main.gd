@@ -30,7 +30,6 @@ var port_information: Control
 var personal_storage_panel: Control
 var _personal_carried_items: Array[Dictionary] = []
 var _personal_stored_items: Array[Dictionary] = []
-var _personal_item_types: Dictionary[int, Dictionary] = {}
 var _personal_storage_thread: Thread
 var _personal_storage_action := ""
 ## The pilot view, over the aboard view.
@@ -97,7 +96,6 @@ func _trace_connection(text: String) -> void:
 
 
 func _ready() -> void:
-	_load_personal_items()
 	get_window().title = texts.text("window.title")
 	_follow_retry.one_shot = true
 	_follow_retry.timeout.connect(_retry_follow)
@@ -486,21 +484,6 @@ func _open_personal_storage() -> void:
 		return feed.personal_items_in(room))
 
 
-func _load_personal_items() -> void:
-	var file := FileAccess.open("res://data/objets-personnels.json", FileAccess.READ)
-	if file == null:
-		push_error("Unable to read the personal item starting data")
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not parsed is Dictionary or not parsed.get("types", []) is Array:
-		push_error("Malformed personal item starting data")
-		return
-	_personal_item_types.clear()
-	for item_type: Variant in parsed.get("types", []):
-		if item_type is Dictionary and int(item_type.get("id", 0)) > 0:
-			_personal_item_types[int(item_type.id)] = item_type.duplicate(true)
-
-
 func _on_personal_storage_transfer(item_id: String, target: String) -> void:
 	if not item_id.is_valid_int():
 		return
@@ -555,8 +538,8 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 	for instance: Variant in answer.get("items", []):
 		if not instance is Dictionary:
 			continue
-		var definition: Dictionary = _personal_item_types.get(int(instance.get("item_type", 0)), {})
-		var entry := _personal_item_entry(instance, definition, answer.get("equipped"))
+		var name := texts.text(str(instance.get("designation", "")))
+		var entry := _personal_item_entry(instance, name, answer.get("equipped"))
 		var location: Dictionary = instance.get("location", {})
 		if location.get("kind", "") == "locker":
 			_personal_stored_items.append(entry)
@@ -567,13 +550,12 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 
 
 ## JSON numbers arrive as floats: the id is written from its integer, or the panel would send "7.0".
-static func _personal_item_entry(instance: Dictionary, definition: Dictionary,
+static func _personal_item_entry(instance: Dictionary, name: String,
 		equipped_id: Variant) -> Dictionary:
 	var entry: Dictionary = instance.duplicate(true)
 	entry["id"] = str(int(instance.get("id", 0)))
-	entry["type"] = str(definition.get("type", ""))
-	entry["designation"] = str(definition.get("designation", "Objet"))
-	entry["sprite"] = str(definition.get("sprite", ""))
+	entry["designation"] = name
+	entry["sprite"] = str(instance.get("sprite", ""))
 	entry["equipable"] = bool(instance.get("equipable", false))
 	entry["equipped"] = _personal_item_is_equipped(int(instance.get("id", 0)), equipped_id)
 	return entry
