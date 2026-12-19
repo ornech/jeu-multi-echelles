@@ -41,6 +41,8 @@ signal station_passer_hit_requested(slot: int, x_mm: int, y_mm: int)
 signal station_uniform_take_requested(handle: int)
 signal uniform_take_requested(member: int)
 signal outfit_wear_requested(uniform: int)
+## Takes, puts down or gives a personal item; `to` is the receiver's crew number for "give".
+signal personal_item_transfer_requested(item: int, target: String, to: int)
 ## Accept or deliver a perceived parcel request (quete-du-colis-personnel.md): `kind` is
 ## `quest_accept` or `quest_deliver`, `handle` the rank the server gave.
 signal quest_requested(kind: String, handle: int)
@@ -239,6 +241,14 @@ var pistol_reload_left := 0.0
 var wardrobe: Wardrobe = Wardrobe.new()
 var _uniform_handles := {}
 var _uniform_order: Array[int] = []
+## Personal items the character carries and those on the floor of its room, as the server sends.
+var _carried_items: Array = []
+var _floor_items: Array = []
+## The action the player picked with the wheel, by its key; empty for the default one.
+var _selected_action := ""
+## Seconds the unfolded action list stays shown after a wheel move.
+var _choices_left := 0.0
+const CHOICES_SECONDS := 3.0
 var _npc_hp := {}
 var _dead_npcs := {}
 var _corpse_positions := {}
@@ -381,6 +391,7 @@ var _places: Places
 var _status: Label
 var _place: Label
 var _prompt: Label
+var _choices: RichTextLabel
 ## The interior scene of each class, by designation.
 var interiors := {}
 ## The problems of the interiors already reported, each once.
@@ -422,6 +433,18 @@ func _ready() -> void:
 	_place = _label(Vector2(24, 20), 18)
 	_prompt = _label(Vector2(24, 52), 15)
 	_prompt.add_theme_color_override("font_color", Color("5fe0f0"))
+	_choices = RichTextLabel.new()
+	_choices.bbcode_enabled = true
+	_choices.fit_content = true
+	_choices.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_choices.custom_minimum_size = Vector2(720, 0)
+	_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_choices.add_theme_font_size_override("normal_font_size", 15)
+	_choices.add_theme_color_override("default_color", Color("5fe0f0"))
+	_choices.add_theme_color_override("font_outline_color", Color("05080c"))
+	_choices.add_theme_constant_override("outline_size", 5)
+	_choices.visible = false
+	add_child(_choices)
 	_show_state()
 
 
@@ -515,6 +538,10 @@ func receive(message: Dictionary) -> void:
 	_functions = me.get("functions", [])
 	_sync_hand_lamp()
 	_hand_items = hand_items_of(me)
+	if me.has("carried"):
+		_carried_items = me.get("carried", [])
+	if me.has("floor"):
+		_floor_items = me.get("floor", [])
 	_sync_pistol()
 	_contact_tick = int(message.get("tick", 0))
 	_contacts = message.get("contacts", [])
@@ -1517,15 +1544,116 @@ func _cargo_door_near() -> bool:
 	return false
 
 
-## The one contextual interaction exposed to the player. The caller uses the returned action for
-## both the prompt and the key dispatch, so an object cannot advertise one action and trigger
-## another.
+## The interaction E triggers: the one picked with the wheel, otherwise the nearest active one.
+## The caller uses the returned action for both the prompt and the key dispatch, so an object
+## cannot advertise one action and trigger another.
 func interaction_near() -> Dictionary:
+	var actions := actions_near()
+	if not _selected_action.is_empty():
+		for action: Dictionary in actions:
+			if action.key == _selected_action:
+				return action
+		_selected_action = ""
+	for action: Dictionary in actions:
+		if not bool(action.get("passive", false)) and not action.has("refused"):
+			return action
+	return {}
+
+
+## Every action within reach, in the order the wheel goes through them: the world's interactions
+## nearest first, then what the character can do with its own items and clothes. A passive action
+## is never the default one: it runs only once picked with the wheel.
+func actions_near() -> Array:
+	var actions := _world_interactions()
+	actions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if not is_equal_approx(float(a.distance), float(b.distance)):
+			return float(a.distance) < float(b.distance)
+		return int(a.priority) > int(b.priority))
+	if not actions.is_empty() and str(actions[0].action) == "stand":
+		actions = [actions[0]]
+	else:
+		actions.append_array(_personal_actions())
+	for action: Dictionary in actions:
+		action["key"] = "%s:%s:%s:%s:%s:%s" % [action.action, action.get("interaction_id", ""),
+				action.get("index", ""), action.get("slot", ""), action.get("item", ""),
+				action.get("uniform", action.get("target_piece", ""))]
+	return actions
+
+
+## What the character can do with the items it carries, those on the floor, a fallen body's
+## uniform and its own clothes. Hands holding a container can do none of it.
+func _personal_actions() -> Array:
+	var actions: Array = []
+	if plan == null or state != "aboard" or frozen or knocked_out or sitting or outside:
+		return actions
+	var busy := carrying_container >= 0
+	var corpse := _corpse_near()
+	if not corpse.is_empty():
+		actions.append({"action": "take_uniform", "subject": corpse,
+				"faction": str(_corpse_uniforms[corpse]), "priority": 60,
+				"distance": position_m.distance_to(_corpse_positions[corpse])})
+	if shown_room == server_room:
+		for item: Dictionary in _floor_items:
+			actions.append({"action": "take_item", "item": int(item.get("item", 0)),
+					"designation": str(item.get("designation", "")),
+					"distance": 1.0e5, "priority": 30})
+	var receiver := listener()
+	var member := int(_crew_handles.get(receiver, 0))
+	for item: Dictionary in _carried_items:
+		actions.append({"action": "drop_item", "item": int(item.get("item", 0)),
+				"designation": str(item.get("designation", "")), "passive": true,
+				"distance": 1.0e6, "priority": 0})
+		if member > 0:
+			actions.append({"action": "give_item", "item": int(item.get("item", 0)),
+					"designation": str(item.get("designation", "")), "to": member,
+					"name": receiver, "passive": true, "distance": 1.0e6, "priority": 0})
+	if server_hit_reporting:
+		for uniform: int in _uniform_order:
+			if uniform != int(_uniform_handles.get(wardrobe.worn_uniform, 0)):
+				actions.append({"action": "wear", "uniform": uniform, "passive": true,
+						"faction": str(_uniform_handles.find_key(uniform)),
+						"distance": 1.0e6, "priority": 0})
+		if not wardrobe.worn_uniform.is_empty():
+			actions.append({"action": "wear", "uniform": 0, "passive": true,
+					"distance": 1.0e6, "priority": 0})
+	elif not wardrobe.worn_uniform.is_empty():
+		actions.append({"action": "wear", "uniform": 0, "passive": true,
+				"distance": 1.0e6, "priority": 0})
+	elif not wardrobe.last_uniform.is_empty():
+		actions.append({"action": "wear", "uniform": -1, "passive": true,
+				"faction": wardrobe.last_uniform, "distance": 1.0e6, "priority": 0})
+	if busy:
+		for action: Dictionary in actions:
+			action["refused"] = "client.actions.hands_busy"
+	return actions
+
+
+## Picks the next (`step` 1) or previous (-1) action within reach and unfolds the list. Returns
+## false when nothing is within reach, so the wheel zooms instead.
+func cycle_action(step: int) -> bool:
+	var actions := actions_near()
+	if actions.is_empty():
+		return false
+	var chosen := str(interaction_near().get("key", ""))
+	var current := -1
+	for index in actions.size():
+		if actions[index].key == chosen:
+			current = index
+	var next := posmod(current + step, actions.size()) if current >= 0 \
+			else (0 if step > 0 else actions.size() - 1)
+	_selected_action = actions[next].key
+	_choices_left = CHOICES_SECONDS
+	_show_state()
+	return true
+
+
+## The world's interactions within reach, unsorted.
+func _world_interactions() -> Array:
 	if plan == null or state != "aboard" or frozen or knocked_out:
-		return {}
+		return []
 	if sitting:
-		return {"action": "stand", "distance": 0.0, "priority": 100,
-				"interaction_id": "stand", "screen": "", "index": -1, "page": ""}
+		return [{"action": "stand", "distance": 0.0, "priority": 100,
+				"interaction_id": "stand", "screen": "", "index": -1, "page": ""}]
 	var candidates: Array = []
 	# Interior objects remain usable during flight. Station-only interactions are still gated by
 	# station_accessible() through the outside branch; the previous outer gate accidentally
@@ -1640,14 +1768,7 @@ func interaction_near() -> Dictionary:
 			elif exterior_near():
 				candidates.append({"action": "exterior", "distance":
 						position_m.distance_to(_station_hatch_centre()), "priority": 70})
-	var best: Dictionary = {}
-	for candidate: Dictionary in candidates:
-		if best.is_empty() \
-				or float(candidate.distance) < float(best.distance) - 0.0001 \
-				or (is_equal_approx(float(candidate.distance), float(best.distance))
-					and int(candidate.priority) > int(best.priority)):
-			best = candidate
-	return best
+	return candidates
 
 
 ## The room reserved to the player captain, as declared in the vessel class plan.
@@ -1726,6 +1847,10 @@ func _process(delta: float) -> void:
 	if _port_signs != null and not outside:
 		_port_signs.set_player_position(position_m)
 	_punch_cooldown = maxf(0.0, _punch_cooldown - delta)
+	if _choices_left > 0.0:
+		_choices_left = maxf(0.0, _choices_left - delta)
+		if _choices_left <= 0.0:
+			_show_state()
 	_presence_left = maxf(0, _presence_left - delta)
 	_follow_police_target(delta)
 	if _port_passers != null:
@@ -1992,25 +2117,6 @@ func handle_game_input(event: InputEvent) -> void:
 	if dead or cuffed or knocked_out:
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_V and state == "aboard" and plan != null \
-			and not frozen:
-		if server_hit_reporting:
-			var current := int(_uniform_handles.get(wardrobe.worn_uniform, 0))
-			var next := _uniform_order.find(current) + 1
-			var number := 0 if next >= _uniform_order.size() else _uniform_order[next]
-			outfit_wear_requested.emit(number)
-		else:
-			wardrobe.toggle_civilian()
-			_apply_outfit()
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_H and state == "aboard" and plan != null \
-			and not frozen:
-		_loot_uniform_near()
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_T and state == "aboard" and plan != null \
 			and not frozen and pistol_drawn:
 		_reload_pistol()
@@ -2052,6 +2158,9 @@ func handle_game_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and _try_repair_door():
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and _run_personal_action(interaction):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E \
@@ -2156,6 +2265,11 @@ func handle_game_input(event: InputEvent) -> void:
 		var quantity := int(_cargo_by_id(id).get("quantity_kg", 0))
 		_presume_delivery(id)
 		cargo_delivery_requested.emit(id, quantity)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and not event.ctrl_pressed \
+			and order_menu.is_empty() \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and cycle_action(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var factor := 0.0
@@ -2778,6 +2892,37 @@ func _corpse_near() -> String:
 			nearest = name
 			distance = apart
 	return nearest
+
+
+## Runs a personal action picked in the list, or explains why the chosen action is refused;
+## false for the world's interactions, which the caller dispatches.
+func _run_personal_action(action: Dictionary) -> bool:
+	var kind := str(action.get("action", ""))
+	if not kind in ["take_uniform", "take_item", "drop_item", "give_item", "wear"] \
+			and not action.has("refused"):
+		return false
+	_selected_action = ""
+	_choices_left = 0.0
+	if action.has("refused"):
+		notice = texts.text(str(action.refused))
+	else:
+		match kind:
+			"take_uniform":
+				_loot_uniform_near()
+			"take_item":
+				personal_item_transfer_requested.emit(int(action.item), "carried", 0)
+			"drop_item":
+				personal_item_transfer_requested.emit(int(action.item), "floor", 0)
+			"give_item":
+				personal_item_transfer_requested.emit(int(action.item), "give", int(action.to))
+			"wear":
+				if server_hit_reporting:
+					outfit_wear_requested.emit(int(action.uniform))
+				else:
+					wardrobe.toggle_civilian()
+					_apply_outfit()
+	_show_state()
+	return true
 
 
 func _loot_uniform_near() -> void:
@@ -5350,8 +5495,9 @@ func _show_state() -> void:
 		_prompt.visible = false
 		return
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
-	lines.append(texts.text("client.aboard.civilian" if not wardrobe.worn_uniform.is_empty() \
-			else "client.aboard.uniform", {"faction": wardrobe.last_uniform}))
+	var actions := actions_near() if order_menu.is_empty() else []
+	if not actions.is_empty():
+		lines.append(texts.text("client.actions.wheel_hint", {"count": actions.size()}))
 	if order_menu.is_empty() and _hands_free_for_pistol() \
 			and (pistol_drawn or item_allowing(_hand_items, "shoot") != 0):
 		lines.append(texts.text("client.aboard.pistol_hide" if pistol_drawn \
@@ -5374,15 +5520,19 @@ func _show_state() -> void:
 	else:
 		var interaction := interaction_near()
 		if not interaction.is_empty():
-			shown.append(_interaction_line(interaction))
+			var line := _interaction_line(interaction)
+			if interaction.has("refused"):
+				line += " — " + texts.text(str(interaction.refused))
+			shown.append(line)
 		var near_member := listener()
 		if not near_member.is_empty():
 			shown.append(texts.text("client.aboard.order_prompt", {"name": near_member}))
-		var corpse := _corpse_near()
-		if not corpse.is_empty():
-			shown.append(texts.text("client.aboard.loot_uniform", {
-					"faction": str(_corpse_uniforms[corpse])}))
 	_prompt.text = "\n".join(shown)
+	_choices.visible = _choices_left > 0.0 and not actions.is_empty()
+	_prompt.visible = _prompt.visible and not _choices.visible
+	if _choices.visible:
+		_choices.position = _prompt.position
+		_choices.text = _choices_text(actions)
 
 
 ## The line that names what E does with `interaction`, empty when it takes no key.
@@ -5426,7 +5576,32 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.interaction.seat")
 		"stand":
 			return texts.text("client.aboard.stand")
+		"take_uniform":
+			return texts.text("client.actions.take_uniform", {"faction": interaction.faction})
+		"take_item":
+			return texts.text("client.actions.take", {"item": texts.text(interaction.designation)})
+		"drop_item":
+			return texts.text("client.actions.drop", {"item": texts.text(interaction.designation)})
+		"give_item":
+			return texts.text("client.actions.give", {
+					"item": texts.text(interaction.designation), "name": interaction.name})
+		"wear":
+			if int(interaction.uniform) == 0:
+				return texts.text("client.actions.civilian")
+			return texts.text("client.actions.wear", {"faction": interaction.faction})
 	return ""
+
+
+## The unfolded list: the chosen action marked and keyed to E, refused ones greyed with why.
+func _choices_text(actions: Array) -> String:
+	var chosen := str(interaction_near().get("key", ""))
+	var shown := PackedStringArray()
+	for action: Dictionary in actions:
+		var line := _interaction_line(action).trim_prefix("E : ").replace("\nE : ", " · ")
+		if action.has("refused"):
+			line = "[color=#6b7784]%s — %s[/color]" % [line, texts.text(str(action.refused))]
+		shown.append(("▸ E : " if action.key == chosen else "      ") + line)
+	return "\n".join(shown)
 
 
 ## The translated name of a room, from the label template of its genre in the settings.

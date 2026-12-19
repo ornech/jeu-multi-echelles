@@ -830,15 +830,6 @@ msgstr "Rechargement du pistolet…"
 msgid "client.aboard.pistol_empty"
 msgstr "Plus de munitions"
 
-msgid "client.aboard.civilian"
-msgstr "Uniforme porté · V : tenue suivante"
-
-msgid "client.aboard.uniform"
-msgstr "Tenue civile · V : tenue suivante"
-
-msgid "client.aboard.loot_uniform"
-msgstr "H : prendre l'uniforme ({faction})"
-
 msgid "character.dead"
 msgstr "Ce personnage est mort et ne peut plus agir."
 
@@ -3048,3 +3039,27 @@ msgstr "Vous ne portez pas cet objet."
 
 msgid "personal_item.not_equipable"
 msgstr "Cet objet ne se porte pas."
+
+msgid "client.actions.wheel_hint"
+msgstr "Molette : actions à portée ({count}) · Ctrl + molette : zoom"
+
+msgid "client.actions.take_uniform"
+msgstr "E : prendre l'uniforme ({faction})"
+
+msgid "client.actions.take"
+msgstr "E : prendre {item}"
+
+msgid "client.actions.drop"
+msgstr "E : poser {item}"
+
+msgid "client.actions.give"
+msgstr "E : donner {item} à {name}"
+
+msgid "client.actions.wear"
+msgstr "E : mettre l'uniforme ({faction})"
+
+msgid "client.actions.civilian"
+msgstr "E : passer en tenue civile"
+
+msgid "client.actions.hands_busy"
+msgstr "mains prises par le conteneur"

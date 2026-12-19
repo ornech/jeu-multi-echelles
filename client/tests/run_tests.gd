@@ -50,7 +50,7 @@ const TESTS := [
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_uniform_looks", "test_uniform_and_civilian", "test_uniform_taken_after_death",
+	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_uniform_taken_after_death",
 	"test_clerk_server_health",
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -607,17 +607,84 @@ func test_uniform_and_civilian() -> bool:
 	expect(view.wardrobe.seen_affiliation(true) == "tycho" \
 			and view.wardrobe.seen_affiliation(false).is_empty(),
 			"a first-time witness must see the uniform to infer its faction")
-	var key := InputEventKey.new()
-	key.keycode = KEY_V
-	key.pressed = true
-	view._unhandled_input(key)
+	expect(_choose_action(view, func(a: Dictionary) -> bool:
+			return a.get("action", "") == "wear" and int(a.uniform) == 0), "no civilian clothing action")
+	_press_key(view, KEY_E)
 	expect(view.wardrobe.worn_uniform.is_empty() and view.avatar.uniform_faction.is_empty(),
-			"V does not change to civilian clothing")
+			"the action does not change to civilian clothing")
 	expect(view.wardrobe.seen_affiliation(true).is_empty()
 			and view.wardrobe.true_affiliation == "tycho",
 			"civilian clothing revealed or changed the true faction")
+	expect(_choose_action(view, func(a: Dictionary) -> bool:
+			return a.get("action", "") == "wear" and a.faction == "tycho"), "no action to wear the uniform again")
+	_press_key(view, KEY_E)
+	expect(view.wardrobe.worn_uniform == "tycho", "the action does not restore the uniform")
+	view.free()
+	return true
+
+
+func _press_key(view: Node, keycode: Key, ctrl := false) -> void:
+	var key := InputEventKey.new()
+	key.keycode = keycode
+	key.ctrl_pressed = ctrl
+	key.pressed = true
 	view._unhandled_input(key)
-	expect(view.wardrobe.worn_uniform == "tycho", "V does not restore the uniform")
+
+
+## Turns the wheel until the chosen action satisfies the predicate; false if no action does.
+func _choose_action(view: Node, wanted: Callable) -> bool:
+	for turn in view.actions_near().size():
+		if wanted.call(view.interaction_near()):
+			return true
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = true
+		view._unhandled_input(wheel)
+	return wanted.call(view.interaction_near())
+
+
+func test_unified_action_list() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["carried"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
+	message.me["floor"] = [{"item": 9, "designation": "objet.cle_a_molette", "sprite": ""}]
+	view.receive(message)
+	var kinds := view.actions_near().map(func(a: Dictionary) -> String: return a.get("action", ""))
+	expect("take_item" in kinds and "drop_item" in kinds,
+			"carried and floor objects are not in the action list: %s" % [kinds])
+	var default := view.interaction_near()
+	expect(not default.get("passive", false),
+			"a passive action (put down, give, change clothes) became the default")
+	var transfers: Array = []
+	view.personal_item_transfer_requested.connect(func(item: int, target: String, to: int) -> void:
+		transfers.append([item, target, to]))
+	expect(view.interaction_near().get("action", "") == "take_item",
+			"taking the floor object is not the default action")
+	_press_key(view, KEY_E)
+	expect(transfers == [[9, "carried", 0]], "E did not take the floor object: %s" % [transfers])
+	expect(_choose_action(view, func(a: Dictionary) -> bool: return a.get("action", "") == "drop_item"),
+			"the carried object cannot be chosen")
+	expect(view._choices.visible and not view._prompt.visible and "▸ E : " in view._choices.text,
+			"turning the wheel does not unfold the list with the chosen action marked")
+	_press_key(view, KEY_E)
+	expect(transfers.back() == [7, "floor", 0], "E did not put the carried object down")
+	view._process(view.CHOICES_SECONDS + 0.1)
+	expect(not view._choices.visible, "the unfolded list does not fold back")
+	var zoom: float = view.camera.zoom.x
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.ctrl_pressed = true
+	wheel.pressed = true
+	view._unhandled_input(wheel)
+	expect(view.camera.zoom.x != zoom, "Ctrl + wheel no longer zooms")
+	var worn: String = view.wardrobe.worn_uniform
+	_press_key(view, KEY_V)
+	_press_key(view, KEY_H)
+	expect(view.wardrobe.worn_uniform == worn, "the retired V or H key still changes clothes")
+	view.carrying_container = 0
+	expect(view.actions_near().all(func(a: Dictionary) -> bool:
+			return (a.get("action", "") in ["take_item", "drop_item", "give_item", "wear", "take_uniform"]) == a.has("refused")),
+			"personal actions are not refused while the hands hold a container")
 	view.free()
 	return true
 
@@ -669,10 +736,9 @@ func test_uniform_taken_after_death() -> bool:
 	view.receive(message)
 	expect(not target.visible, "a new aboard view resurrected the locally dead NPC")
 	view.position_m = view._corpse_positions["Iris"]
-	var key := InputEventKey.new()
-	key.keycode = KEY_H
-	key.pressed = true
-	view._unhandled_input(key)
+	expect(view.interaction_near().get("action", "") == "take_uniform",
+			"taking the uniform is not the default action at the body")
+	_press_key(view, KEY_E)
 	expect(view.wardrobe.worn_uniform == "serenitatis"
 			and view.wardrobe.true_affiliation == "tycho", "looting changed the true faction")
 	expect(view._corpse_uniforms.is_empty(), "the uniform can be taken twice")
@@ -783,15 +849,19 @@ func test_shared_crew_death_and_uniform() -> bool:
 	view.receive(message)
 	var wears: Array[int] = []
 	view.outfit_wear_requested.connect(func(uniform: int) -> void: wears.append(uniform))
-	var key := InputEventKey.new()
-	key.keycode = KEY_V
-	key.pressed = true
-	view._unhandled_input(key)
-	expect(wears == [1], "civilian clothing did not cycle to the first owned uniform")
+	expect(_choose_action(view, func(a: Dictionary) -> bool:
+			return a.get("action", "") == "wear" and int(a.uniform) == 1), "the first owned uniform is not offered")
+	_press_key(view, KEY_E)
+	expect(wears == [1], "the wear action did not request the first owned uniform")
 	message.me["outfit"] = "tycho"
 	view.receive(message)
-	view._unhandled_input(key)
-	expect(wears == [1, 2], "the stolen uniform cannot be selected")
+	var offered := view.actions_near().filter(func(a: Dictionary) -> bool: return a.get("action", "") == "wear") \
+			.map(func(a: Dictionary) -> int: return int(a.uniform))
+	expect(offered == [2, 0], "a worn uniform is offered or the stolen one and civilian clothing are not")
+	expect(_choose_action(view, func(a: Dictionary) -> bool:
+			return a.get("action", "") == "wear" and int(a.uniform) == 2), "the stolen uniform cannot be selected")
+	_press_key(view, KEY_E)
+	expect(wears == [1, 2], "the stolen uniform cannot be worn")
 	view.free()
 	message.crew[0]["name"] = "Iris"
 	message.crew[0]["hp"] = 3

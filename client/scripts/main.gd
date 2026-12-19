@@ -280,6 +280,7 @@ func _enter_aboard() -> void:
 	aboard.uniform_take_requested.connect(_take_uniform)
 	aboard.station_uniform_take_requested.connect(_take_station_uniform)
 	aboard.outfit_wear_requested.connect(_wear_outfit)
+	aboard.personal_item_transfer_requested.connect(_transfer_item)
 	aboard.quest_requested.connect(_quest)
 	aboard.quests_received.connect(_quests_received)
 	aboard.order_requested.connect(_order)
@@ -998,6 +999,11 @@ func _take_station_uniform(handle: int) -> void:
 	_send_next_hit()
 
 
+func _transfer_item(item: int, target: String, to: int) -> void:
+	_hit_queue.append(["transfer", item, target, to])
+	_send_next_hit()
+
+
 func _wear_outfit(uniform: int) -> void:
 	_hit_queue.append(["wear", uniform, ""])
 	_send_next_hit()
@@ -1042,6 +1048,7 @@ func _send_next_hit() -> void:
 			"take": answer = feed.uniform_take(int(next[1]))
 			"station_take": answer = feed.station_uniform_take(int(next[1]))
 			"wear": answer = feed.outfit_wear(int(next[1]))
+			"transfer": answer = feed.transfer_personal_item(int(next[1]), str(next[2]), int(next[3]))
 			"quest_accept", "quest_deliver": answer = feed.quest(str(next[0]), int(next[1]))
 			_: answer = feed.projectile_hit(int(next[1]))
 		var done_kind := "contact_counter" if next[0] == "contact" and bool(next[7]) \
@@ -1064,7 +1071,7 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 		aboard.object_repair_result(int(kind.trim_prefix("contact_repair:")), answer)
 	if aboard != null and kind == "contact" and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
-	if aboard != null and (kind in ["take", "station_take", "wear", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
+	if aboard != null and (kind in ["take", "station_take", "wear", "transfer", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
 			and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
 	_send_next_hit()
