@@ -1,14 +1,14 @@
 {
-  "controle": "8b3f999a80c5350e",
+  "controle": "9cf1ec697dca0ff8",
   "fonction": "guichet",
   "genere_depuis": "guichet.tscn",
-  "hauteur_mm": 6000,
-  "largeur_mm": 6000,
+  "hauteur_mm": 4000,
+  "largeur_mm": 4000,
   "raccords": [
     {
       "cote": "ouest",
       "x_mm": 0,
-      "y_mm": 3000
+      "y_mm": 2000
     }
   ]
 }

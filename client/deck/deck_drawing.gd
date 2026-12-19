@@ -21,9 +21,8 @@ const OUTLINE := Color("0b0f13")
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
-		"cup", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
+		"cup", "delivery_counter", "service_counter", "banquette", "cushion", "dining_table"]
 
-var _shop_wall_layer: Node2D
 var _furniture_layer: Node2D
 var _damage_layer: Node2D
 var _broken_props := {}
@@ -56,7 +55,6 @@ func build(model: DeckPlan) -> void:
 	_furniture_layer = _layer(_paint_props, 0)
 	_damage_layer = _layer(_paint_damage, 1)
 	_wall_layer = _layer(_paint_walls, 8)
-	_shop_wall_layer = _layer(_paint_shop_walls, 8)
 	_layer(_paint_pod_frames, 8)
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -71,7 +69,6 @@ func build(model: DeckPlan) -> void:
 
 func refresh_furniture() -> void:
 	_furniture_layer.queue_redraw()
-	_shop_wall_layer.queue_redraw()
 	_damage_layer.queue_redraw()
 
 
@@ -393,7 +390,6 @@ func _paint_floors(c: CanvasItem) -> void:
 
 # ---------------------------------------------------------------- walls
 
-## Shop partitions use the port wall material on their exact collision rectangles.
 func _paint_shop_walls(c: CanvasItem) -> void:
 	for prop: Dictionary in plan.props:
 		if prop.kind != "shop_wall":
@@ -647,11 +643,6 @@ func _paint_props(c: CanvasItem) -> void:
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		match prop.kind:
-			"shopfront":
-				var room: Dictionary = plan.piece_named(str(prop.piece))
-				c.draw_texture_rect(materials.texture(str(room.get("look", {}).get("floor", "floor"))), r, true)
-			"shop_wall":
-				pass
 			"console":
 				_console(c, r)
 			"cockpit_console":

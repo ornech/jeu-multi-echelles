@@ -2,6 +2,7 @@
 
 - Statut : consolidation des demandes de JF du 17 décembre 2026 dans la conversation sur la taille des stations et bases.
 - Source : DÉCISION DE CONCEPTION ; dimensions de présentation provisoires dans les scènes et les données de recette.
+- Remplacée, pour le hall, les kiosques, l'anneau et l'ascenseur, par `docs/decisions/2026-12-18-station-par-croissance.md` : le port n'a plus de hall ni de kiosques ; les comptoirs de faction sont dans les locaux « comptoir ». Le texte ci-dessous reste comme historique.
 - Complète `specs/noyau/plans-des-lieux.md`, `specs/noyau/commandes-passants-et-boutiques-du-hall.md` et `specs/noyau/accueil-commercial-police-et-ambiance.md`. Les dispositions ci-dessous remplacent leur description antérieure de l'accueil et des entrées de boutiques.
 
 ## Répartition
@@ -33,9 +34,8 @@ Les passants choisissent des services accessibles, avec les poids de présentati
 - `crates/places/tests/ports.rs` : mêmes services, absence de recouvrement, raccordements et dégagements sur les établissements et racines testés ; recettes historiques et renommage des modules compacts.
 - `crates/kernel/tests/features/accueil_port_enregistre.feature` : priorité de l'accueil déclaré, compatibilité des plans historiques et restauration.
 - `client/tests/port_compact.gd` : concentration des services dans le hall et les zones marchandes sur une projection serveur.
-- `client/tests/kiosk_access.gd` : largeur et position des comptoirs, quatre rotations, chemins publics, espace du personnel inaccessible et apparitions des passants.
 - `client/tests/port_counter_interaction.gd` : touche E sur chaque comptoir nommé, sans offre, jusqu'à huit factions, vendeur et terminal sélectionnables, mort du vendeur, arrivée et restauration.
-- `client/tests/passer_activity.gd` : destinations de services, transitions explicites et absence d'arrêt d'activité dans les couloirs.
+- `client/tests/passer_circuit.gd` : circulation d'un passant entre deux services par un nœud, et reprise après restauration.
 
 La passe de consolidation ne modifie aucune décision acceptée et n'ajoute aucune règle de jeu. La revue des fichiers de l'essai vérifie leurs usages et recherche les doublons ; son résultat est rapporté avec la fusion.
 

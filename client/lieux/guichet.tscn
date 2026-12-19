@@ -12,39 +12,49 @@ module_function = "guichet"
 [node name="room" type="Control" parent="."]
 offset_left = 0.0
 offset_top = 0.0
-offset_right = 576.0
-offset_bottom = 576.0
+offset_right = 384.0
+offset_bottom = 384.0
 script = ExtResource("2")
 genre = "station_room"
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0
-offset_top = 192.0
+offset_top = 96.0
 offset_right = 96.0
-offset_bottom = 384.0
+offset_bottom = 288.0
 script = ExtResource("3")
 exterior = "door_1"
 
 [node name="counter_1" type="Node2D" parent="room"]
-position = Vector2(403.2, 288)
+position = Vector2(240, 192)
 script = ExtResource("4")
-kind = "counter"
-size = Vector2(0.7, 4.4)
+kind = "service_counter"
+size = Vector2(3, 0.7)
+quarter_turns = 1
+service_id = "guichet"
+interaction_id = "delivery_clerk"
+screen = "delivery_contracts"
+action = "screen"
+
+[node name="terminal_commercial" type="Node2D" parent="room"]
+position = Vector2(150, 34)
+script = ExtResource("4")
+kind = "console"
+size = Vector2(0.4, 0.35)
+quarter_turns = 1
+service_id = "guichet"
+interaction_id = "commercial_terminal"
+screen = "commercial_terminal"
+action = "screen"
 
 [node name="seat_1" type="Node2D" parent="room"]
-position = Vector2(499.2, 288)
+position = Vector2(320, 192)
 script = ExtResource("4")
 kind = "seat"
 size = Vector2(0.6, 0.6)
 
 [node name="banquette_1" type="Node2D" parent="room"]
-position = Vector2(240, 48)
+position = Vector2(120, 350)
 script = ExtResource("4")
 kind = "banquette"
-size = Vector2(2, 0.6)
-
-[node name="banquette_2" type="Node2D" parent="room"]
-position = Vector2(240, 528)
-script = ExtResource("4")
-kind = "banquette"
-size = Vector2(2, 0.6)
+size = Vector2(1.6, 0.6)

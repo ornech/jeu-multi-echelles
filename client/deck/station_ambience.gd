@@ -30,7 +30,7 @@ func configure(plan, layout: Dictionary) -> void:
 		var piece: Dictionary = plan.piece_named("port_%d_room" % int(module.get("id", -1)))
 		if piece.is_empty():
 			continue
-		if str(module.get("role", "")) == "berth" or str(module.get("function", "")) == "moyeu":
+		if str(module.get("role", "")) == "berth":
 			_sources.equipment.append((piece.rect as Rect2).get_center())
 	for prop: Dictionary in plan.props:
 		if str(prop.get("piece", "")).begins_with("port_") and prop.kind == "console":

@@ -2550,21 +2550,8 @@ impl Kernel {
         let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
             return 0;
         };
-        if let Some(hall) = layout["public_hall"]
+        layout["public_hall"]
             .as_u64()
-            .and_then(|id| u32::try_from(id).ok())
-        {
-            return hall;
-        }
-        if layout["on_ground"].as_bool() == Some(true) {
-            return 0;
-        }
-        layout["modules"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|module| module["function"] == "moyeu")
-            .and_then(|module| module["id"].as_u64())
             .and_then(|id| u32::try_from(id).ok())
             .unwrap_or(0)
     }
@@ -2934,10 +2921,11 @@ impl Kernel {
     fn local_police_post(&self, station: EntityId, from: u32) -> Option<u32> {
         let (_, text) = self.place_layout(station)?;
         let layout: serde_json::Value = serde_json::from_str(text).ok()?;
-        let public = self.port_public_hall(station);
+        let reception_post = layout["police_post"]
+            .as_u64()
+            .and_then(|id| u32::try_from(id).ok());
         let mut pending = alloc::collections::VecDeque::from([from]);
         let mut seen = Vec::new();
-        let mut reception_post = None;
         while let Some(current) = pending.pop_front() {
             if seen.contains(&current) {
                 continue;
@@ -2949,13 +2937,6 @@ impl Kernel {
                 .find(|m| m["id"].as_u64() == Some(u64::from(current)))?;
             if module["function"] == "commissariat" || module["function"] == "poste de police" {
                 return Some(current);
-            }
-            if current == public
-                && layout["hall_services"]
-                    .as_array()
-                    .is_some_and(|s| s.iter().any(|v| v == "police"))
-            {
-                reception_post = Some(current);
             }
             pending.extend(Self::physical_port_neighbors(&layout, current));
         }
@@ -3175,6 +3156,7 @@ impl Kernel {
             .map_err(IntentRejection::Log)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn report_station_presence(
         &mut self,
         tick: u64,
@@ -3696,14 +3678,13 @@ impl Kernel {
         if self.station_counter(station) != Some(counter) {
             return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
-        if let Some(issuer) = issuer {
-            if !self
+        if let Some(issuer) = issuer
+            && !self
                 .trade_factions_at(station, tick)
                 .iter()
                 .any(|faction| faction.issuer == issuer)
-            {
-                return Err(IntentRejection::Projectile("projectile.unknown_target"));
-            }
+        {
+            return Err(IntentRejection::Projectile("projectile.unknown_target"));
         }
         let hp = issuer
             .and_then(|issuer| self.faction_clerk(counter, issuer).map(|state| state.0))
@@ -3753,12 +3734,11 @@ impl Kernel {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
         }
-        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) {
-            if let Some(target) = self.projectile_target(vessel, member) {
-                if self.crew_hp(target) == Some(0) {
-                    return Err(IntentRejection::Projectile("crew.target_dead"));
-                }
-            }
+        if let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character)
+            && let Some(target) = self.projectile_target(vessel, member)
+            && self.crew_hp(target) == Some(0)
+        {
+            return Err(IntentRejection::Projectile("crew.target_dead"));
         }
         let state = self.log.state();
         let facts = state.presence.order(
@@ -7843,10 +7823,10 @@ impl Kernel {
             ] {
                 let mut fact = fields(pairs);
                 fact.fact.name = name.into();
-                if name == crate::delivery::CONTRACT_DECLARED {
-                    if let Some(issuer) = issuer {
-                        fact.fields.insert("issuer".into(), id(issuer));
-                    }
+                if name == crate::delivery::CONTRACT_DECLARED
+                    && let Some(issuer) = issuer
+                {
+                    fact.fields.insert("issuer".into(), id(issuer));
                 }
                 self.record_component_and_apply(
                     registry,

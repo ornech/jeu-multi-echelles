@@ -12,13 +12,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var layout := {"information_terminals": [], "modules": [
-		{"id": 0, "module": "galerie", "rect": [0, 0, 12000, 4000], "joints": [
-			{"peer": 1, "side": 1, "at": [12000, 2000]}]},
-		{"id": 1, "module": "galerie", "rect": [12000, 0, 12000, 4000], "joints": [
-			{"peer": 0, "side": 3, "at": [12000, 2000]},
-			{"peer": 2, "side": 1, "at": [24000, 2000]}]},
-		{"id": 2, "module": "galerie", "rect": [24000, 0, 12000, 4000], "joints": [
-			{"peer": 1, "side": 3, "at": [24000, 2000]}]},
+		{"id": 0, "module": "noeud", "function": "bar", "role": "service", "rect": [0, 0, 4000, 4000], "joints": [
+			{"peer": 1, "side": 1, "at": [4000, 2000]}]},
+		{"id": 1, "module": "noeud", "rect": [4000, 0, 4000, 4000], "joints": [
+			{"peer": 0, "side": 3, "at": [4000, 2000]},
+			{"peer": 2, "side": 1, "at": [8000, 2000]}]},
+		{"id": 2, "module": "noeud", "function": "cantine", "role": "service", "rect": [8000, 0, 4000, 4000], "joints": [
+			{"peer": 1, "side": 3, "at": [8000, 2000]}]},
 	]}
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
 	var plan := DeckPlan.new(PortPlan.build(layout, 0, {}), settings)

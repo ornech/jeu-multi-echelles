@@ -89,12 +89,10 @@ fn cp_t02_another_onboard_system_changes_the_propulsion_only() {
         "id": "test_thruster", "designation": "onboard_system.test_thruster",
         "etat_initial": "operational", "avoir_sorte": "thruster",
     }));
-    for (property, value) in [("fuel_flow", 500)] {
-        rows(&mut s, "declarer_systeme").push(json!({
-            "systeme_embarque": "test_thruster", "propriete": property, "valeur": value,
-            "statut": "CHOIX FICTIF", "source": "aucune",
-        }));
-    }
+    rows(&mut s, "declarer_systeme").push(json!({
+        "systeme_embarque": "test_thruster", "propriete": "fuel_flow", "valeur": 500,
+        "statut": "CHOIX FICTIF", "source": "aucune",
+    }));
     for row in rows(&mut s, "composant") {
         if row["integrer_composant"] == json!(AUBE_PROPULSION)
             && row["installer_systeme"] == json!("thruster")
@@ -203,14 +201,12 @@ fn cp_t07_validated_thrusters_are_loaded_as_definition_facts() {
                 _ => None,
             })
             .unwrap_or_else(|| panic!("missing thruster {id}"));
-        for (name, value) in [("fuel_flow", fuel_flow)] {
-            assert!(
-                properties
-                    .iter()
-                    .any(|property| property.property == name && property.value == value),
-                "{id}: missing {name}={value}"
-            );
-        }
+        assert!(
+            properties
+                .iter()
+                .any(|property| property.property == "fuel_flow" && property.value == fuel_flow),
+            "{id}: missing fuel_flow={fuel_flow}"
+        );
     }
 }
 
@@ -232,9 +228,11 @@ fn cp_t02_validated_thrusters_can_be_installed_in_existing_slots() {
             }
         }
         let kernel = load_sources("r1", &s).expect("the installed thrusters load");
-        for (property, expected) in [("fuel_flow", fuel_flow)] {
-            assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected), "{id}");
-        }
+        assert_eq!(
+            kernel.vessel_property(AUBE, "fuel_flow"),
+            Ok(fuel_flow),
+            "{id}"
+        );
     }
 }
 

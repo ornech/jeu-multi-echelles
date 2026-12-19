@@ -24,8 +24,6 @@ var pieces: Array = []
 ## `{between, axis, line, lo, hi, centre}`: `axis` v, the door stands in the vertical wall
 ## x = line and spans y from lo to hi; h, the other way round.
 var doors: Array = []
-## Non-wall transitions between connected station modules.
-var portals: Array = []
 var walls: Array[Rect2] = []
 ## Exterior doors, set in an opening cut into the hull wall of their room
 ## (specs/noyau/porte-exterieure.md, PE2): `{piece, rect, axis, line, lo, hi}`.
@@ -89,7 +87,6 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 		var found := _door(door)
 		if not found.is_empty():
 			doors.append(found)
-	portals = plan.get("portals", []).duplicate(true)
 	for door: Dictionary in plan.get("exterior_doors", []):
 		var found := _hatch(door)
 		if not found.is_empty():
@@ -187,9 +184,6 @@ func navigation_copy(room_ids: Array = []):
 		return room_ids.is_empty() or bounds.grow(1.0).intersects(wall, true))
 	copy.props = props.filter(func(prop: Dictionary) -> bool:
 		return room_ids.is_empty() or room_ids.has(str(prop.piece))).duplicate(true)
-	copy.portals = portals.filter(func(portal: Dictionary) -> bool:
-		return room_ids.is_empty() or (room_ids.has(str(portal.get("piece", ""))) \
-			and room_ids.has(str(portal.get("target_piece", ""))))).duplicate(true)
 	if room_ids.is_empty() or room_ids.has(str(nose_piece.get("piece", ""))):
 		copy.nose = nose.duplicate()
 		copy.nose_piece = nose_piece.duplicate(true)

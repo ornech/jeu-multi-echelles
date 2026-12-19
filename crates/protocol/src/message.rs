@@ -512,6 +512,8 @@ pub struct OfferTerms {
 /// Server to client messages. A refusal carries its reason only (A15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
+// A message lives only until it is written out: boxing its large variants would buy nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum ServerMessage {
     #[serde(rename = "hello.accepted")]
     HelloAccepted {
@@ -1221,6 +1223,10 @@ pub enum Outcome {
     Rejected,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[cfg(test)]
 mod reason_list_tests {
     use super::reason;
@@ -1240,8 +1246,4 @@ mod reason_list_tests {
         sorted.dedup();
         assert_eq!(sorted.len(), declared);
     }
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }

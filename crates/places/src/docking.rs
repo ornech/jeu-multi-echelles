@@ -26,18 +26,16 @@ pub fn dock_capacities(
     if sizes.is_empty() || !sizes.contains(&centre) {
         return refuse("places.unknown_dock_centre", place);
     }
-    let mean = sizes.iter().map(|size| size[0] as f64).sum::<f64>() / sizes.len() as f64;
-    let variance = sizes
-        .iter()
-        .map(|size| (size[0] as f64 - mean).powi(2))
-        .sum::<f64>()
-        / sizes.len() as f64;
-    let spread = variance.sqrt().max(1.0);
+    // z² = (length - centre)² / variance, with the variance floored at one square metre.
+    let count = sizes.len() as u128;
+    let sum: u128 = sizes.iter().map(|size| u128::from(size[0])).sum();
+    let squares: u128 = sizes.iter().map(|size| u128::from(size[0]).pow(2)).sum();
+    let scaled_variance = (count * squares - sum * sum).max(count * count);
     let weights: Vec<u64> = sizes
         .iter()
         .map(|size| {
-            let z = (size[0] as f64 - centre[0] as f64) / spread;
-            ((-0.5 * z * z).exp() * 1_000_000_000.0).round().max(1.0) as u64
+            let gap = u128::from(size[0].abs_diff(centre[0]));
+            normal_weight(gap * gap * count * count, scaled_variance)
         })
         .collect();
     let total: u64 = weights.iter().sum();
@@ -65,6 +63,33 @@ pub fn dock_capacities(
         capacities.push(required.unwrap_or(selected));
     }
     Ok(capacities)
+}
+
+/// `exp(-z² / 2)` in billionths, at least one, for `z² = numerator / denominator`.
+fn normal_weight(numerator: u128, denominator: u128) -> u64 {
+    const SCALE: u128 = 1_000_000_000_000;
+    const HALVINGS: u32 = 8;
+    let half_square = numerator * SCALE / (2 * denominator);
+    if half_square > 40 * SCALE {
+        return 1;
+    }
+    // exp(-x) = exp(-x / 2^k)^(2^k); the small exponent is a short Taylor series.
+    let small = half_square >> HALVINGS;
+    let mut term = SCALE;
+    let mut value = SCALE;
+    for order in 1..=5u128 {
+        term = term * small / (SCALE * order);
+        if order % 2 == 1 {
+            value -= term;
+        } else {
+            value += term;
+        }
+    }
+    for _ in 0..HALVINGS {
+        value = value * value / SCALE;
+    }
+    let billionths = (value * 1_000_000_000 + SCALE / 2) / SCALE;
+    u64::try_from(billionths).unwrap_or(u64::MAX).max(1)
 }
 
 #[cfg(test)]

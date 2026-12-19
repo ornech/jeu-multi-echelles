@@ -148,6 +148,14 @@ fn rect(node: &Node) -> Result<Rect, Error> {
     Ok(Rect { x, y, w, h })
 }
 
+/// Whether a door can open on this side: across its thin dimension, or either way when square.
+fn touched_across(door: Rect, side: Side) -> bool {
+    match side {
+        Side::North | Side::South => door.h <= door.w,
+        Side::East | Side::West => door.w <= door.h,
+    }
+}
+
 /// Reads the scene of a module. Its pieces must be joined by inner doors, and each exterior door
 /// must lie on exactly one side of the module.
 pub fn read_scene(name: &str, text: &str) -> Result<Module, Error> {
@@ -231,6 +239,8 @@ pub fn read_scene(name: &str, text: &str) -> Result<Module, Error> {
         ]
         .into_iter()
         .filter_map(|(touches, side)| touches.then_some(side))
+        // A door as wide as a narrow piece touches its sides too: it opens across its depth.
+        .filter(|side| touched_across(door, *side))
         .collect();
         let [side] = touched[..] else {
             return refuse("places.door_side", name);

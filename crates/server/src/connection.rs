@@ -435,6 +435,7 @@ impl Server {
     }
 
     /// Starts a saved world with the generator data used on the first visit to a port.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_restored_world_and_layouts(
         enrolments: Enrollments,
         clock: Arc<dyn Clock>,

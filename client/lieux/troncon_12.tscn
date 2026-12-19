@@ -3,79 +3,63 @@
 [ext_resource type="Script" path="res://lieux/module.gd" id="1"]
 [ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
 [ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
-[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
 
 [node name="Module" type="Node2D"]
 script = ExtResource("1")
-module_function = "moyeu"
+module_function = "tronçon"
 
 [node name="room" type="Control" parent="."]
-offset_right = 1536.0
-offset_bottom = 1536.0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1152.0
+offset_bottom = 192.0
 script = ExtResource("2")
-genre = "station_room"
-furnished = true
+genre = "station_corridor"
 
 [node name="door_1" type="Control" parent="."]
-offset_left = 288.0
+offset_left = 0.0
 offset_top = 0.0
-offset_right = 480.0
-offset_bottom = 96.0
+offset_right = 96.0
+offset_bottom = 192.0
 script = ExtResource("3")
 exterior = "door_1"
 
 [node name="door_2" type="Control" parent="."]
 offset_left = 1056.0
 offset_top = 0.0
-offset_right = 1248.0
-offset_bottom = 96.0
+offset_right = 1152.0
+offset_bottom = 192.0
 script = ExtResource("3")
 exterior = "door_2"
 
 [node name="door_3" type="Control" parent="."]
-offset_left = 1440.0
-offset_top = 288.0
-offset_right = 1536.0
-offset_bottom = 480.0
+offset_left = 192.0
+offset_top = 0.0
+offset_right = 384.0
+offset_bottom = 96.0
 script = ExtResource("3")
 exterior = "door_3"
 
 [node name="door_4" type="Control" parent="."]
-offset_left = 1440.0
-offset_top = 1056.0
-offset_right = 1536.0
-offset_bottom = 1248.0
+offset_left = 768.0
+offset_top = 0.0
+offset_right = 960.0
+offset_bottom = 96.0
 script = ExtResource("3")
 exterior = "door_4"
 
 [node name="door_5" type="Control" parent="."]
-offset_left = 288.0
-offset_top = 1440.0
-offset_right = 480.0
-offset_bottom = 1536.0
+offset_left = 192.0
+offset_top = 96.0
+offset_right = 384.0
+offset_bottom = 192.0
 script = ExtResource("3")
 exterior = "door_5"
 
 [node name="door_6" type="Control" parent="."]
-offset_left = 1056.0
-offset_top = 1440.0
-offset_right = 1248.0
-offset_bottom = 1536.0
+offset_left = 768.0
+offset_top = 96.0
+offset_right = 960.0
+offset_bottom = 192.0
 script = ExtResource("3")
 exterior = "door_6"
-
-[node name="door_7" type="Control" parent="."]
-offset_left = 0.0
-offset_top = 288.0
-offset_right = 96.0
-offset_bottom = 480.0
-script = ExtResource("3")
-exterior = "door_7"
-
-[node name="door_8" type="Control" parent="."]
-offset_left = 0.0
-offset_top = 1056.0
-offset_right = 96.0
-offset_bottom = 1248.0
-script = ExtResource("3")
-exterior = "door_8"

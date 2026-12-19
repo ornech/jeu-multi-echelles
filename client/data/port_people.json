@@ -14,7 +14,7 @@
     "services": {
       "bar": "distraction",
       "casino": "distraction",
-      "sport": "distraction",
+      "salle de sport": "distraction",
       "cantine": "distraction",
       "chapelle": "distraction",
       "dortoir": "distraction",
@@ -23,10 +23,10 @@
       "tatoueur": "distraction",
       "clinique": "constraint",
       "commissariat": "constraint",
-      "police": "constraint",
+      "poste de police": "constraint",
       "tribunal": "constraint",
       "capitainerie": "constraint",
-      "public_reception": "work"
+      "accueil de police": "constraint"
     }
   }
 }

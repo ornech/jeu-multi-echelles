@@ -52,6 +52,96 @@ fn public_hall_room(station: EntityId) -> String {
     format!("port_{}_room", world().kernel.port_public_hall(station))
 }
 
+fn public_hall_slots(station: EntityId) -> usize {
+    let kernel = &world().kernel;
+    let hall = kernel.port_public_hall(station);
+    kernel
+        .port_passer_slots(station)
+        .into_iter()
+        .filter(|(_, home)| *home == hall)
+        .count()
+}
+
+/// The first module joined to `module` in the recorded port plan.
+fn joined_module(layout: &serde_json::Value, module: u64) -> u64 {
+    layout["modules"][usize::try_from(module).unwrap()]["joints"][0]["peer"]
+        .as_u64()
+        .unwrap()
+}
+
+/// The modules crossed from `from` to `to`, door to door, `from` excluded.
+fn walk(layout: &serde_json::Value, from: u32, to: u32) -> Vec<u32> {
+    let mut previous = std::collections::HashMap::from([(from, from)]);
+    let mut pending = std::collections::VecDeque::from([from]);
+    while let Some(current) = pending.pop_front() {
+        for joint in layout["modules"][current as usize]["joints"]
+            .as_array()
+            .unwrap()
+        {
+            let peer = u32::try_from(joint["peer"].as_u64().unwrap()).unwrap();
+            if let std::collections::hash_map::Entry::Vacant(entry) = previous.entry(peer) {
+                entry.insert(current);
+                pending.push_back(peer);
+            }
+        }
+    }
+    let mut steps = vec![to];
+    while previous[steps.last().unwrap()] != from {
+        steps.push(previous[steps.last().unwrap()]);
+    }
+    steps.reverse();
+    steps
+}
+
+/// Escorts the cuffed `character` from the central node to `post`, stopping at its door.
+fn escort_to_post(
+    world: &mut StartingWorld,
+    character: EntityId,
+    station: EntityId,
+    post: u32,
+    tick: u64,
+) {
+    let (_, text) = world.kernel.place_layout(station).unwrap();
+    let layout: serde_json::Value = serde_json::from_str(text).unwrap();
+    for (index, module) in walk(&layout, 0, post).into_iter().enumerate() {
+        world
+            .kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("{}:progress-{index}", character.0),
+                    character,
+                    session_character: character,
+                    body: IntentBody::StationPoliceEscort {
+                        module,
+                        x_mm: 1000,
+                        y_mm: 1000,
+                        arrived: false,
+                    },
+                },
+            )
+            .unwrap();
+    }
+}
+
+/// A module that shares no door with `module`.
+fn unjoined_module(layout: &serde_json::Value, module: u64) -> u64 {
+    layout["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["id"].as_u64().unwrap())
+        .find(|&id| {
+            id != module
+                && layout["modules"][usize::try_from(id).unwrap()]["joints"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|joint| joint["peer"].as_u64() != Some(module))
+        })
+        .unwrap()
+}
+
 #[test]
 fn fists_count_to_five_and_a_counter_can_knock_out_the_player_without_police() {
     let loaded = starting::load(&root()).unwrap();
@@ -386,15 +476,15 @@ fn accepted_contact_is_projected_to_the_player() {
 }
 
 #[test]
-fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_lift_crossing() {
+fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_door_crossing() {
     let loaded = starting::load(&root()).unwrap();
     let character = controlled(&loaded.kernel);
     let vessel = loaded.kernel.vessel_view(character).unwrap().vessel;
     let station = loaded.kernel.moored_at(vessel).unwrap();
     let layout: serde_json::Value =
         serde_json::from_str(loaded.kernel.place_layout(station).unwrap().1).unwrap();
-    let lift = layout["lift"][0].as_u64().unwrap();
     let reception = loaded.kernel.port_public_hall(station);
+    let neighbour = joined_module(&layout, u64::from(reception));
     let clock = Arc::new(ManualClock::default());
     let step = loaded.time.region_tick_ms.div_ceil(loaded.time.k);
     let server = Server::with_restored_world_and_layouts(
@@ -411,12 +501,12 @@ fn police_is_alerted_and_followers_wake_before_the_next_tick_after_a_lift_crossi
     observer.mark_unchanged();
     let mut client = open(&server, 1);
     clock.advance(step);
-    for (number, module) in [(1, lift), (2, u64::from(reception))] {
+    for (number, module) in [(1, neighbour), (2, u64::from(reception))] {
         let reply = send(
             &mut client,
             &Signed::IntentSubmit(SubmitBody {
                 request: number,
-                intent_id: format!("lift-presence-{number}"),
+                intent_id: format!("door-presence-{number}"),
                 intent: ProtocolIntentBody {
                     kind: "station.presence.report".into(),
                     type_version: 1,
@@ -1126,11 +1216,7 @@ fn port_officers_are_world_characters_drawn_from_the_local_population() {
     for place in loaded.layouts.places() {
         let layout: serde_json::Value =
             serde_json::from_str(&loaded.layouts.layout(place).unwrap().unwrap()).unwrap();
-        let has_police = layout["hall_services"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|service| service == "police");
+        let has_police = layout["police_post"].is_u64();
         let officers = loaded.kernel.characters_at(place);
         assert_eq!(
             officers.len(),
@@ -1280,7 +1366,7 @@ fn the_station_hit_intent_uses_the_local_rank_from_the_aboard_view() {
             .iter()
             .filter(|passer| passer.room == public_hall_room(station))
             .count(),
-        18
+        public_hall_slots(station)
     );
     assert!(
         passers
@@ -1385,7 +1471,7 @@ fn a_moored_player_receives_the_recorded_port_plan() {
             .iter()
             .filter(|passer| passer.room == public_hall_room(station))
             .count(),
-        18
+        public_hall_slots(station)
     );
     assert_eq!(station_npcs.len(), 2);
     assert_eq!(docked_vessels.len(), expected.len());
@@ -1570,7 +1656,7 @@ fn police_master_player(
     start + punches - 1
 }
 
-/// Test setup uses the ring hall to exercise a real door to its police post.
+/// Test setup starts on the central node, which opens onto the police reception.
 fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
     let mut loaded = starting::load(&root()).unwrap();
     let character = controlled(&loaded.kernel);
@@ -1663,7 +1749,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
         .unwrap()
         .escort_post
         .unwrap();
-    assert_ne!(post, 0, "ring hall has a separate local police room");
+    assert_ne!(post, 0, "the police reception is its own room");
     let price = loaded.kernel.police_bail_amount(station).unwrap();
     assert_eq!(
         price,
@@ -1680,10 +1766,10 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
             .reason(),
         "police.not_at_post"
     );
-    // Ring-to-hub lift is not a physical escort door, even when reception is in the ring.
+    // An escort step must go through a door of the current module.
     let (_, text) = loaded.kernel.place_layout(station).unwrap();
     let layout: serde_json::Value = serde_json::from_str(text).unwrap();
-    let hub = u32::try_from(layout["lift"][1].as_u64().unwrap()).unwrap();
+    let hub = u32::try_from(unjoined_module(&layout, 0)).unwrap();
     let invalid = intent(
         "invalid-escort",
         IntentBody::StationPoliceEscort {
@@ -1711,20 +1797,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
             .reason(),
         "police.not_at_post"
     );
-    let progress = intent(
-        "progress",
-        IntentBody::StationPoliceEscort {
-            module: post,
-            x_mm: 1000,
-            y_mm: 1000,
-            arrived: false,
-        },
-    );
-    loaded.kernel.submit_intent(wake, &progress).unwrap();
-    assert!(matches!(
-        loaded.kernel.intent_status(&progress),
-        kernel::IntentStatus::Same(_)
-    ));
+    escort_to_post(&mut loaded, character, station, post, wake);
     let log = loaded.kernel.fact_log().clone();
     loaded.kernel = Kernel::restore(&loaded.zero_snapshot, log.clone(), log.head()).unwrap();
     assert_eq!(loaded.kernel.port_presence(character).unwrap().module, post);
@@ -1850,6 +1923,7 @@ fn police_bail_without_available_funds_does_not_debit_or_release() {
         .unwrap()
         .escort_post
         .unwrap();
+    escort_to_post(&mut loaded, character, station, post, wake);
     loaded
         .kernel
         .submit_intent(

@@ -3,36 +3,38 @@
   "provisoire": true,
   "remplace_par": "la génération des lieux de la phase 3",
   "gabarit_central_classe": "light_freighter",
-  "centre": "hall public",
-  "galerie": "galerie",
-  "allee": "allée marchande",
+  "centre": "nœud",
+  "noeud": "nœud",
+  "troncon": "tronçon",
   "poste": [
     "sas",
     "manchon d'accès",
     "aire de pose"
   ],
-  "postes_par_aile": 6,
+  "quais_par_tranche": 6,
+  "par_tranche": [
+    "comptoir",
+    "atelier"
+  ],
   "degagement_mm": {
     "largeur": 18000,
     "recul": 7000,
     "avancee": 8000
   },
   "orbite": {
-    "pesanteur_milli_g": 1000,
     "poste": [
       "sas",
       "manchon d'accès"
-    ],
-    "moyeu": "moyeu",
-    "liaison": "ascenseur"
+    ]
   },
   "par_port": [],
-  "accueil_hall": [
+  "controle": [
     "capitainerie"
   ],
+  "accueil_police": "accueil de police",
   "passants_hall": 18,
   "passants_par_quai": 3,
-  "quais_par_borne_information": 5,
+  "borne_accueil": true,
   "corps_passant_duree_reelle_ms": 300000,
   "ko_duree_reelle_ms": 10000,
   "ko_coups_de_poing": 5,
@@ -84,10 +86,6 @@
     "au_moins": 3,
     "un_de_plus_par": 4000
   },
-  "par_aile": [
-    "comptoir",
-    "atelier"
-  ],
   "par_habitants": [
     {
       "fonction": "bar",
@@ -98,9 +96,8 @@
     "equipe_miniere": {
       "passants_hall": 0,
       "passants_par_quai": 0,
-      "quais_par_borne_information": 0,
       "par_port": [],
-      "accueil_hall": [],
+      "controle": [],
       "socle": [
         "cantine",
         "dortoir",
@@ -117,8 +114,9 @@
         "au_moins": 1,
         "un_de_plus_par": 4000
       },
-      "par_aile": [],
-      "par_habitants": []
+      "par_habitants": [],
+      "borne_accueil": false,
+      "par_tranche": []
     }
   },
   "essais_au_plus": 32,
@@ -126,73 +124,51 @@
   "maintenance_reparation_max_reelle_ms": 10000,
   "maintenance_reprise_reelle_ms": 15000,
   "maintenance_points_de_vie": 3,
-  "implantation_compacte": {
-    "statut": "DÉCISION DE CONCEPTION",
-    "provisoire": true,
-    "remplace_par": "un agencement consolidé après visite des ports",
-    "halls": [
-      {
-        "au_plus": 8,
-        "module": "hall_public_petit",
-        "place_module": "place_marchande_petite",
-        "places": 1
-      },
-      {
-        "au_plus": 18,
-        "module": "hall_public",
-        "place_module": "place_marchande_moyenne",
-        "places": 2
-      },
-      {
-        "au_plus": 100000,
-        "module": "hall_public_grand",
-        "place_module": "place_marchande",
-        "places": 2
-      }
-    ],
-    "locaux": {
-      "armurerie": "compact_armurerie",
-      "atelier": "compact_atelier",
-      "fournitures de bord": "compact_avitaillement",
-      "bains": "compact_bains",
-      "banque": "compact_banque",
-      "bar": "compact_bar",
-      "barbier": "compact_barbier",
-      "cantine": "compact_cantine",
-      "casino": "compact_casino",
-      "chapelle": "compact_chapelle",
-      "clinique": "compact_clinique",
-      "combinaisons": "compact_combinaisons",
-      "comptoir": "compact_comptoir",
-      "dortoir": "compact_dortoir",
-      "électronique": "compact_electronique",
-      "étal hydroponique": "compact_hydroponie",
-      "marché": "compact_marche",
-      "bureau des nouvelles": "compact_nouvelles",
-      "poste de police": "compact_police",
-      "prêteur sur gages": "compact_preteur",
-      "atelier de robots": "compact_robots",
-      "salle de sport": "compact_sport",
-      "tatoueur": "compact_tatoueur",
-      "tribunal": "compact_tribunal",
-      "moyeu": "moyeu_compact",
-      "ascenseur": "ascenseur_compact"
+  "plafonds_mm": [
+    {
+      "quais_au_plus": 8,
+      "accueil": 60000,
+      "lieu": 110000,
+      "comptoir": 90000
     },
-    "place": "place marchande",
-    "services_interieurs": [
-      "comptoir",
-      "banque",
-      "bureau des nouvelles"
-    ],
-    "boutiques_interieures": [
-      "fournitures de bord",
-      "armurerie",
-      "combinaisons",
-      "électronique",
-      "prêteur sur gages",
-      "barbier",
-      "tatoueur",
-      "étal hydroponique"
-    ]
+    {
+      "quais_au_plus": 18,
+      "accueil": 160000,
+      "lieu": 210000,
+      "comptoir": 100000
+    },
+    {
+      "quais_au_plus": 100000,
+      "accueil": 225000,
+      "lieu": 310000,
+      "comptoir": 190000
+    }
+  ],
+  "circulation_au_plus_m2": 25,
+  "locaux": {
+    "armurerie": "compact_armurerie",
+    "atelier": "compact_atelier",
+    "fournitures de bord": "compact_avitaillement",
+    "bains": "compact_bains",
+    "banque": "compact_banque",
+    "bar": "compact_bar",
+    "barbier": "compact_barbier",
+    "cantine": "compact_cantine",
+    "casino": "compact_casino",
+    "chapelle": "compact_chapelle",
+    "clinique": "compact_clinique",
+    "combinaisons": "compact_combinaisons",
+    "comptoir": "compact_comptoir",
+    "dortoir": "compact_dortoir",
+    "électronique": "compact_electronique",
+    "étal hydroponique": "compact_hydroponie",
+    "marché": "compact_marche",
+    "bureau des nouvelles": "compact_nouvelles",
+    "poste de police": "compact_police",
+    "prêteur sur gages": "compact_preteur",
+    "atelier de robots": "compact_robots",
+    "salle de sport": "compact_sport",
+    "tatoueur": "compact_tatoueur",
+    "tribunal": "compact_tribunal"
   }
 }

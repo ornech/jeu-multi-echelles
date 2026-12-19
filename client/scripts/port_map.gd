@@ -47,9 +47,6 @@ func configure(source: Dictionary, room: String, point := Vector2.INF) -> void:
 	for id: int in _modules:
 		for joint: Dictionary in _modules[id].get("joints", []):
 			_connect_rooms(id, int(joint.get("peer", -1)))
-	var lift: Array = layout.get("lift", [])
-	if lift.size() == 2:
-		_connect_rooms(int(lift[0]), int(lift[1]))
 	fit_all()
 
 
@@ -172,8 +169,6 @@ func module_label(id: int) -> String:
 	var dock := _dock_number(module)
 	if dock > 0:
 		return _text("client.port_info.dock_name", {"dock": dock})
-	if id == PortPlan.public_hall(layout):
-		return _text("client.port_info.sign_hall")
 	return str(module.get("function", module.get("module", ""))).capitalize()
 
 
@@ -252,18 +247,13 @@ func _draw() -> void:
 		for peer: int in _neighbors.get(id, []):
 			if peer <= id:
 				continue
-			if _is_transfer(id, peer):
-				for endpoint: int in [id, peer]:
-					draw_arc(module_centre(endpoint), 8, 0, TAU, 24, GOLD, 2, true)
-			else:
-				draw_line(module_centre(id), module_centre(peer), Color("284b5e"), 2, true)
+			draw_line(module_centre(id), module_centre(peer), Color("284b5e"), 2, true)
 	for id: int in _modules:
 		_draw_module(id)
 	for index in maxi(0, route.size() - 1):
 		var a := module_centre(route[index])
 		var b := module_centre(route[index + 1])
-		if not _is_transfer(route[index], route[index + 1]):
-			draw_line(a, b, Color(GOLD, 0.75), 2, true)
+		draw_line(a, b, Color(GOLD, 0.75), 2, true)
 	var player := player_point()
 	if player.is_finite():
 		var at := world_to_view(player)
@@ -354,16 +344,6 @@ func _draw_caption(at: Vector2, label: String, color: Color) -> void:
 	draw_rect(box, BACK)
 	draw_rect(box, Color(color, 0.5), false)
 	draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
-
-
-func _is_lift(a: int, b: int) -> bool:
-	var pair: Array = layout.get("lift", [])
-	return pair.size() == 2 and ((a == int(pair[0]) and b == int(pair[1])) \
-		or (b == int(pair[0]) and a == int(pair[1])))
-
-
-func _is_transfer(a: int, b: int) -> bool:
-	return _is_lift(a, b) or not _rect(_modules[a]).grow(0.01).intersects(_rect(_modules[b]))
 
 
 func _dock_number(module: Dictionary) -> int:

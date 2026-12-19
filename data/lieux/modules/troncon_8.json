@@ -1,8 +1,8 @@
 {
-  "controle": "f4a5f5b5871642db",
-  "fonction": "ascenseur",
-  "genere_depuis": "ascenseur.tscn",
-  "hauteur_mm": 8000,
+  "controle": "275fcbc6e78eb031",
+  "fonction": "tronçon",
+  "genere_depuis": "troncon_8.tscn",
+  "hauteur_mm": 2000,
   "largeur_mm": 8000,
   "raccords": [
     {
@@ -13,17 +13,17 @@
     {
       "cote": "est",
       "x_mm": 8000,
-      "y_mm": 4000
+      "y_mm": 1000
     },
     {
       "cote": "sud",
       "x_mm": 4000,
-      "y_mm": 8000
+      "y_mm": 2000
     },
     {
       "cote": "ouest",
       "x_mm": 0,
-      "y_mm": 4000
+      "y_mm": 1000
     }
   ]
 }

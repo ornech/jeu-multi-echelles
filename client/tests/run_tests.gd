@@ -5091,20 +5091,20 @@ func test_datapad_view() -> bool:
 
 ## The accepted contract of a delivery of three containers, one delivered: shown with the number
 ## planned, listed as active, then in the history once closed; Credits shows the payment, no total.
-## A public gallery leading to a bar, a canteen, an airlock and the berth, one after the other.
+## A node leading to a bar, a canteen, an airlock and the berth, one after the other.
 func _quest_port_layout() -> Dictionary:
-	var functions := ["hall public", "bar", "cantine", "sas"]
+	var functions := ["nœud", "bar", "cantine", "sas"]
 	var modules: Array = []
 	for id in functions.size():
 		var joints: Array = []
 		if id > 0:
-			joints.append({"peer": id - 1, "side": 3, "at": [id * 12000, 2000]})
+			joints.append({"peer": id - 1, "side": 3, "at": [id * 4000, 2000]})
 		if id < functions.size() - 1:
-			joints.append({"peer": id + 1, "side": 1, "at": [(id + 1) * 12000, 2000]})
-		modules.append({"id": id, "module": "galerie", "function": functions[id],
-			"role": "service" if id > 0 else "", "rect": [id * 12000, 0, 12000, 4000],
+			joints.append({"peer": id + 1, "side": 1, "at": [(id + 1) * 4000, 2000]})
+		modules.append({"id": id, "module": "noeud", "function": functions[id],
+			"role": "service" if id > 0 else "", "rect": [id * 4000, 0, 4000, 4000],
 			"joints": joints})
-	var end := functions.size() * 12000
+	var end := functions.size() * 4000
 	modules.back().joints.append({"peer": functions.size(), "side": 1, "at": [end, 2000]})
 	modules.append({"id": functions.size(), "module": "manchon", "function": "manchon",
 		"terminal": true, "rect": [end, 0, 8000, 4000],
