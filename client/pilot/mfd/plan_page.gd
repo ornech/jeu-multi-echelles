@@ -244,7 +244,7 @@ static func phase(screen: Control) -> String:
 			flight.get("arrival_ms", now))):
 		return "fuel_exhausted"
 	if now >= float(flight.get("arrival_ms", now)):
-		return "docked"
+		return "holding" if screen.vessel().get("holding", false) else "docked"
 	if now < float(flight.get("switch_at_ms", now)):
 		return "accelerating"
 	return "braking"

@@ -1995,6 +1995,9 @@ msgstr "FREINAGE"
 msgid "client.mfd.plan.phase.docked"
 msgstr "AMARRÉ"
 
+msgid "client.mfd.plan.phase.holding"
+msgstr "EN ATTENTE"
+
 msgid "client.mfd.plan.phase.fuel_exhausted"
 msgstr "PANNE SÈCHE"
 
