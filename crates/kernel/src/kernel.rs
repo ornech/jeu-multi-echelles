@@ -6391,7 +6391,9 @@ impl Kernel {
                 })
             })
             .collect();
-        let berth = match state.flight.state(vessel, &around) {
+        let at = state.flight.state(vessel, &around);
+        let holding = matches!(at, Ok(VesselState::Holding { .. }));
+        let berth = match at {
             Ok(VesselState::Moored { station } | VesselState::Holding { station }) => {
                 self.entities().place_name(station).map(String::from)
             }
@@ -6406,6 +6408,7 @@ impl Kernel {
             containers,
             modules,
             berth,
+            holding,
             max_acceleration: state.flight.acceleration_cap(vessel, cargo).ok(),
             jump_reserve: state.flight.jump_reserve(vessel, time_ms),
             jump_reserve_capacity: Flight::jump_reserve_capacity(),

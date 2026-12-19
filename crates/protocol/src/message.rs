@@ -724,6 +724,9 @@ pub struct PilotVessel {
     /// Station where the vessel is moored or holding (specs/noyau/ordre-de-depart.md, 3.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub berth: Option<String>,
+    /// Whether the vessel is holding near `berth` instead of being moored there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holding: bool,
     /// The highest acceleration a departure order may ask.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_acceleration_mm_s2: Option<i64>,

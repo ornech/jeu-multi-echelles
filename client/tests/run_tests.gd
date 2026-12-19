@@ -3669,6 +3669,16 @@ func test_mfd_nav_berth() -> bool:
 	]:
 		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
 	expect(not screen.drawn.has(view.texts.text("client.pilot.no_flight")), "berth is no flight")
+	# Holding near the station, the vessel is not said moored there.
+	message.vessel.holding = true
+	view.take_pilot(message, Time.get_ticks_msec())
+	await _redrawn(view)
+	for expected: String in [screen.t("nav.holding_title", {"station": "Station d'essai"}),
+			screen.t("nav.holding")]:
+		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
+	for unexpected: String in [screen.t("nav.berth_title", {"station": "Station d'essai"}),
+			screen.t("nav.berth")]:
+		expect(not screen.drawn.has(unexpected), "%s drawn while holding" % unexpected)
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -4215,6 +4225,17 @@ func test_plan_page() -> bool:
 	var names := found.map(func(dock: Dictionary) -> String: return dock.name)
 	expect(names.size() == _docks().size() - 1 and not "Quai Berceau" in names,
 			"listed: %s" % [names])
+	# PLAN says where the vessel is, moored or holding.
+	expect(screen.drawn.has(screen.t("nav.berth_title", {"station": "Quai Berceau"})),
+			"the berth is not shown: %s" % [screen.drawn])
+	message.vessel.holding = true
+	view.take_pilot(message, Time.get_ticks_msec())
+	await _redrawn(view)
+	expect(screen.drawn.has(screen.t("nav.holding_title", {"station": "Quai Berceau"})),
+			"holding is not shown: %s" % [screen.drawn])
+	message.vessel.holding = false
+	view.take_pilot(message, Time.get_ticks_msec())
+	await _redrawn(view)
 	for at in range(1, found.size()):
 		expect(found[at - 1].distance_m <= found[at].distance_m, "not nearest first: %s" % [names])
 	# PT-T07: the profiles are shares of the ceiling, rounded down; the standard one opens.

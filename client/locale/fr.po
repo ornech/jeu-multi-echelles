@@ -1266,6 +1266,12 @@ msgstr "À QUAI : {station}"
 msgid "client.mfd.nav.berth"
 msgstr "--À QUAI--"
 
+msgid "client.mfd.nav.holding_title"
+msgstr "EN ATTENTE : {station}"
+
+msgid "client.mfd.nav.holding"
+msgstr "--EN ATTENTE--"
+
 msgid "client.mfd.nav.station"
 msgstr "Station"
 

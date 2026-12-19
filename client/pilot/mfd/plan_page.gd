@@ -43,6 +43,16 @@ static func distance(screen: Control, dock: Dictionary) -> float:
 	return _here(screen).distance_to(screen.sky.absolute(str(dock.body), screen.time_ms()))
 
 
+## Where the vessel is: moored at its berth or holding near it; empty without a berth.
+static func position(screen: Control) -> String:
+	var vessel: Dictionary = screen.vessel()
+	var berth := str(vessel.get("berth", "")) if vessel.get("berth") != null else ""
+	if berth.is_empty():
+		return ""
+	var key := "nav.holding_title" if vessel.get("holding", false) else "nav.berth_title"
+	return screen.t(key, {"station": berth})
+
+
 ## Every station but the berth, nearest first, then by name: {name, body, distance_m}.
 static func _all(screen: Control) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
@@ -256,6 +266,7 @@ static func _duration(screen: Control, length_s: float) -> String:
 
 static func paint(screen: Control) -> void:
 	var y := 46.0
+	screen.text(8, 34, position(screen), screen.GREY, 12)
 	var cursor := "_" if screen.typing else ""
 	screen.text(8, y, screen.t("plan.search", {"text": screen.search + cursor}),
 			screen.YELLOW if screen.typing else screen.GREEN)

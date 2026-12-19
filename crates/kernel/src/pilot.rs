@@ -48,6 +48,8 @@ pub struct PilotVessel {
     pub modules: Vec<(String, u32)>,
     /// Name of the station where the vessel is moored or holding (ordre-de-depart.md, 3.3).
     pub berth: Option<String>,
+    /// Whether the vessel waits near `berth` instead of being moored there.
+    pub holding: bool,
     /// The highest acceleration a departure order may ask, mm/s².
     pub max_acceleration: Option<i64>,
     /// Jump reserve at the time of the view and its capacity, in metres

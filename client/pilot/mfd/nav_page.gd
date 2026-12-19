@@ -29,7 +29,7 @@ static func paint(screen: Control) -> void:
 			screen.text(8, 38, screen.texts.text("client.pilot.no_flight"), screen.YELLOW)
 			_vessel(screen, Flight.vessel(screen.sky, shown))
 		else:
-			screen.text(8, 38, screen.t("nav.berth_title", {"station": berth}), screen.YELLOW)
+			screen.text(8, 38, PlanPage.position(screen), screen.YELLOW)
 			_berth(screen, str(berth))
 		return
 	screen.text(8, 38, screen.t("nav.route", {"from": flight.from, "to": flight.to}),
@@ -81,7 +81,8 @@ static func _berth(screen: Control, station: String) -> void:
 			body = screen.texts.text(str(dock.get("body", "")))
 	var offered := PlanPage.clearance_distances(screen)
 	var vessel: Dictionary = screen.vessel()
-	_rows(screen, 400, 76, 192, screen.t("nav.berth"), screen.GREEN, [
+	var title: String = screen.t("nav.holding" if vessel.get("holding", false) else "nav.berth")
+	_rows(screen, 400, 76, 192, title, screen.GREEN, [
 		[screen.t("nav.station"), station],
 		[screen.t("nav.body"), body if not body.is_empty() else screen.t("none")],
 		[screen.t("nav.control"), screen.t("nav.control_name", {"station": station})],

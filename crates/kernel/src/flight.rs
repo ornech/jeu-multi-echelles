@@ -1489,14 +1489,16 @@ impl Flight {
                 return Some((vessel, None));
             }
             JUMP_EMERGED => {
+                // Provisional: the vessel docks or holds at emergence, as at
+                // the end of a flight, until the CONTACT sequence replaces it.
                 let station = read("station").and_then(entity)?;
-                self.due.retain(|&(_, due)| due != vessel);
                 self.since.insert(vessel, time_of(tick).ok()?);
-                let holding = Course::Holding {
+                let approaching = Course::Approaching {
                     station,
-                    cause: None,
+                    cause: fact.id().to_string(),
+                    tick,
                 };
-                self.courses.insert(vessel, holding);
+                self.courses.insert(vessel, approaching);
             }
             RENDEZVOUS_PROGRAMMED => {
                 let trip = self

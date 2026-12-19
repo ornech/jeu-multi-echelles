@@ -70,7 +70,7 @@ fn world_starting_in(starting: usize) -> Kernel {
     }
     for fact in registration(VESSEL, B1, &[DRIVE, HOLD]) {
         vessel.push(match fact {
-            FactPayload::VesselRegistrationCompleted { .. } => with_dock(fact),
+            FactPayload::VesselRegistrationCompleted { .. } => with_dock(fact, 1),
             other => other,
         });
     }
@@ -107,7 +107,7 @@ fn world_starting_in(starting: usize) -> Kernel {
     kernel
 }
 
-fn with_dock(fact: FactPayload) -> FactPayload {
+fn with_dock(fact: FactPayload, dock: u32) -> FactPayload {
     match fact {
         FactPayload::VesselRegistrationCompleted {
             vessel,
@@ -136,7 +136,7 @@ fn with_dock(fact: FactPayload) -> FactPayload {
             systems,
             modules,
             reason,
-            dock: Some(1),
+            dock: Some(dock),
         },
         other => other,
     }
@@ -312,6 +312,7 @@ fn od_t04_docks_berth_and_maximum() {
     };
     let vessel = image.vessel.expect("the vessel");
     assert_eq!(vessel.berth, dock_name(&kernel, B1));
+    assert!(!vessel.holding);
     assert!(
         vessel
             .max_acceleration
@@ -394,9 +395,10 @@ fn reserve(kernel: &Kernel, time_ms: i64) -> (i64, i64) {
 
 /// SE-1 (`specs/noyau/saut-et-emergence.md`): the clearance leaves the berth and ends adrift;
 /// a jump order then writes the start fact, the vessel is jumping and out of sight, then
-/// emerges holding near the destination.
+/// emerges near the destination and, a dock being free, docks there at once (provisional,
+/// until the CONTACT sequence).
 #[test]
-fn se_t01_a_jump_leaves_then_emerges_holding() {
+fn se_t01_a_jump_leaves_then_emerges_and_docks() {
     let mut kernel = world();
     let to = elsewhere(&kernel);
     let fact = kernel
@@ -421,10 +423,41 @@ fn se_t01_a_jump_leaves_then_emerges_holding() {
     ));
     kernel.advance_to(5_000_000).expect("advanced");
     assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
-    assert!(!matches!(
-        kernel.vessel_state(EntityId(VESSEL)),
-        Ok(VesselState::Jumping { .. })
-    ));
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
+    assert_eq!(kernel.moored_at(EntityId(VESSEL)), Some(id(P1)));
+}
+
+/// SE-1, no dock free: the vessel emerges and holds near the destination; the pilot view
+/// names that station as the berth, marked holding.
+#[test]
+fn se_t01b_a_jump_to_a_full_station_emerges_holding() {
+    let mut kernel = world();
+    for (other, dock) in [(21, 1), (22, 2)] {
+        let mut facts = class_facts(other, &[DRIVE, HOLD], None);
+        facts.extend(
+            registration(other, P1, &[DRIVE, HOLD])
+                .into_iter()
+                .map(|fact| with_dock(fact, dock)),
+        );
+        accept(&mut kernel, facts);
+    }
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &clearance(&to, "clear-1"))
+        .expect("an accepted clearance");
+    kernel.advance_to(1_000).expect("advanced");
+    kernel
+        .submit_intent(1_000, &jump(&to, "jump-1"))
+        .expect("an accepted jump");
+    kernel.advance_to(5_000_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
+    assert_eq!(written(&kernel, "vessel.holding.started"), 1);
+    let PilotView::On(image) = kernel.pilot_view(CREW, ms(5_000_000)) else {
+        panic!("the pilot view is on");
+    };
+    let vessel = image.vessel.expect("the vessel");
+    assert_eq!(vessel.berth, Some(to));
+    assert!(vessel.holding);
 }
 
 /// SE-2: the refusals write nothing: a jump from the berth is too close, a jump during the
@@ -741,6 +774,7 @@ fn lt_a2_jump_emergence_and_arrival_are_logged_in_order() {
             entry("trajet.depart", "vessel.clearance.programmed"),
             entry("trajet.saut", "vessel.jump.started"),
             entry("trajet.emergence", "vessel.jump.emerged"),
+            entry("trajet.arrivee", "vessel.docking.completed"),
         ]
     );
 

@@ -313,6 +313,10 @@
           "minLength": 1,
           "description": "Station where the vessel is moored or holding; absent in flight or adrift (specs/noyau/ordre-de-depart.md, 3.3)."
         },
+        "holding": {
+          "type": "boolean",
+          "description": "True when the vessel is holding near the berth station rather than moored; absent means moored."
+        },
         "max_acceleration_mm_s2": {
           "type": "integer",
           "minimum": 1,
