@@ -1,14 +1,14 @@
 {
-  "controle": "3efe4efa15eff805",
+  "controle": "1065a497a56ecd6f",
   "fonction": "capitainerie",
   "genere_depuis": "capitainerie.tscn",
-  "hauteur_mm": 4000,
+  "hauteur_mm": 6000,
   "largeur_mm": 8000,
   "raccords": [
     {
       "cote": "ouest",
       "x_mm": 0,
-      "y_mm": 2000
+      "y_mm": 3000
     }
   ]
 }

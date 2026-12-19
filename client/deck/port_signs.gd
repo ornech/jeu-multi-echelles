@@ -81,6 +81,8 @@ func _draw() -> void:
 	if _plan == null:
 		return
 	_draw_dock_floor_marks()
+	for portal: Dictionary in _plan.portals:
+		_draw_portal_arrow(portal)
 
 
 func _draw_plaques(canvas: CanvasItem) -> void:
@@ -88,6 +90,16 @@ func _draw_plaques(canvas: CanvasItem) -> void:
 		return
 	_draw_service_room_plaques(canvas)
 	_draw_service_plaques(canvas)
+
+
+func _draw_portal_arrow(portal: Dictionary) -> void:
+	var from := str(portal.get("piece", ""))
+	var to := str(portal.get("target_piece", ""))
+	if not from.begins_with("port_") or not to.begins_with("port_"):
+		return
+	var at: Vector2 = portal.get("at", Vector2.ZERO)
+	if _is_lift_portal(portal):
+		_draw_elevator_pad(at)
 
 
 func _draw_dock_floor_marks() -> void:
@@ -181,17 +193,33 @@ func _module_entry_connections(guide_id: int, entry_id: int) -> Array[Dictionary
 			var connection := _entry_connection(second_name, first_name, door.centre)
 			if not connection.is_empty():
 				result.append(connection)
+	for portal: Dictionary in _plan.portals:
+		var from_piece := str(portal.get("piece", ""))
+		var to_piece := str(portal.get("target_piece", ""))
+		if _module_id(from_piece) == guide_id and _module_id(to_piece) == entry_id:
+			var connection := _entry_connection(from_piece, to_piece,
+					Vector2(portal.get("at", Vector2.ZERO)),
+					Vector2(portal.get("target", Vector2.ZERO)))
+			if not connection.is_empty():
+				result.append(connection)
+		elif _module_id(to_piece) == guide_id and _module_id(from_piece) == entry_id:
+			var connection := _entry_connection(to_piece, from_piece,
+					Vector2(portal.get("target", Vector2.ZERO)),
+					Vector2(portal.get("at", Vector2.ZERO)))
+			if not connection.is_empty():
+				result.append(connection)
 	return result
 
 
-func _entry_connection(guide_name: String, entry_name: String,
-		access: Vector2) -> Dictionary:
+func _entry_connection(guide_name: String, entry_name: String, access: Vector2,
+		target: Vector2 = Vector2.ZERO) -> Dictionary:
 	var guide: Dictionary = _plan.piece_named(guide_name)
 	var entry: Dictionary = _plan.piece_named(entry_name)
 	if guide.is_empty() or entry.is_empty():
 		return {}
+	var destination: Vector2 = target if target != Vector2.ZERO else entry.rect.get_center()
 	return {"guide": guide_name, "entry": entry_name, "access": access,
-		"target": entry.rect.get_center()}
+		"target": destination}
 
 
 func _draw_mark_from_connection(guide_name: String, entry_name: String, access: Vector2,
@@ -309,8 +337,8 @@ func _draw_dock_floor_mark(room: Rect2, centre: Vector2, direction: Vector2,
 func _draw_service_plaques(canvas: CanvasItem) -> void:
 	var seen := {}
 	for prop: Dictionary in _plan.props:
-		# Counters carry a physical plaque instead of a floating overlay.
-		if str(prop.get("kind", "")) == "service_counter":
+		# Kiosks carry a physical plaque on their counter instead of a floating overlay.
+		if str(prop.get("kind", "")) in ["shopfront", "service_counter"]:
 			continue
 		var label := str(prop.get("service_label", "")).strip_edges()
 		if label.is_empty():
@@ -324,7 +352,45 @@ func _draw_service_plaques(canvas: CanvasItem) -> void:
 		seen[key] = true
 		var rect: Rect2 = prop.rect
 		var at := rect.get_center() + Vector2(0, -rect.size.y * 0.5 - 0.28)
-		_draw_panel(canvas, at, label, _service_colour(label), Vector2.UP)
+		var direction := Vector2.UP
+		if str(prop.get("kind", "")) == "shopfront":
+			var turns := int(prop.get("turns", 0)) % 4
+			var front := Vector2.DOWN.rotated(float(turns) * PI * 0.5)
+			var side := front.orthogonal()
+			var original_height := rect.size.y if turns % 2 == 0 else rect.size.x
+			var sign_width := minf(2.8, 0.65 + float(label.length()) * 0.12)
+			var beside_door := 1.15 + sign_width * 0.5
+			at = rect.get_center() + front * (original_height * 0.5 + 0.28) \
+					+ side * beside_door
+			direction = -side
+		_draw_panel(canvas, at, label, _service_colour(label), direction)
+
+
+func _draw_elevator_pad(centre: Vector2) -> void:
+	var rect := Rect2(centre * PX - Vector2.ONE * 0.72 * PX, Vector2.ONE * 1.44 * PX)
+	draw_rect(rect.grow(5.0), Color("071116", 0.75))
+	draw_rect(rect, Color("182a32", 0.95))
+	draw_rect(rect, public_colour, false, 4.0, true)
+	var inner := rect.grow(-12.0)
+	draw_rect(inner, Color("263c43"), false, 2.0, true)
+	for corner: Vector2 in [rect.position + Vector2(10, 10),
+			Vector2(rect.end.x - 10, rect.position.y + 10),
+			rect.end - Vector2(10, 10), Vector2(rect.position.x + 10, rect.end.y - 10)]:
+		draw_circle(corner, 5.0, public_colour)
+	var mid := rect.get_center()
+	draw_rect(Rect2(mid + Vector2(-4, -15), Vector2(8, 30)), Color("e4f3f1"))
+	_draw_arrow_head(self, mid + Vector2(0, -8), Vector2.UP, dock_colour, 10.0)
+	_draw_arrow_head(self, mid + Vector2(0, 8), Vector2.DOWN, public_colour, 10.0)
+
+
+func _is_lift_portal(portal: Dictionary) -> bool:
+	var lift: Array = _layout.get("lift", [])
+	if lift.size() != 2:
+		return false
+	var from := _module_id(str(portal.get("piece", "")))
+	var to := _module_id(str(portal.get("target_piece", "")))
+	return (from == int(lift[0]) and to == int(lift[1])) \
+			or (from == int(lift[1]) and to == int(lift[0]))
 
 
 func _draw_arrow_head(canvas: CanvasItem, at: Vector2, direction: Vector2,
@@ -386,7 +452,7 @@ func _module_id(piece_name: String) -> int:
 
 func _is_gallery(module: Dictionary) -> bool:
 	var function_name := str(module.get("function", module.get("module", ""))).to_lower()
-	return function_name in ["tronçon", "nœud", "galerie", "coursive", "couloir"]
+	return function_name in ["galerie", "coursive", "couloir"]
 
 
 func _dock_number(module: Dictionary) -> int:

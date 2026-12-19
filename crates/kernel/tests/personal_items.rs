@@ -217,26 +217,15 @@ fn pi_j2_t05_an_item_carried_for_someone_else_is_stowed_and_keeps_its_owner() {
         vec![carried]
     );
     let store = transfer(400, ItemLocation::Locker(cabin::CAPTAIN), "stow-parcel");
-    kernel
-        .submit_intent(2, &store)
-        .expect("carried item stowed");
+    kernel.submit_intent(2, &store).expect("carried item stowed");
     let stored = *kernel.personal_items().instance(ItemId(400)).unwrap();
     assert_eq!(stored.owner, cabin::NPC);
     assert_eq!(stored.location, ItemLocation::Locker(cabin::CAPTAIN));
-    assert!(matches!(
-        kernel.intent_status(&store),
-        IntentStatus::Same(_)
-    ));
+    assert!(matches!(kernel.intent_status(&store), IntentStatus::Same(_)));
     let take = transfer(400, ItemLocation::Carried(cabin::CAPTAIN), "take-parcel");
-    kernel
-        .submit_intent(3, &take)
-        .expect("stowed item taken back");
+    kernel.submit_intent(3, &take).expect("stowed item taken back");
     assert_eq!(
-        kernel
-            .personal_items()
-            .instance(ItemId(400))
-            .unwrap()
-            .location,
+        kernel.personal_items().instance(ItemId(400)).unwrap().location,
         ItemLocation::Carried(cabin::CAPTAIN)
     );
     let log = kernel.fact_log().clone();

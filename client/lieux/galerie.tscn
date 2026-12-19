@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://lieux/module.gd" id="1"]
+[ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
+[ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
+
+[node name="Module" type="Node2D"]
+script = ExtResource("1")
+module_function = "galerie"
+
+[node name="room" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1152.0
+offset_bottom = 384.0
+script = ExtResource("2")
+genre = "station_corridor"
+
+[node name="door_1" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 96.0
+offset_right = 96.0
+offset_bottom = 288.0
+script = ExtResource("3")
+exterior = "door_1"
+
+[node name="door_2" type="Control" parent="."]
+offset_left = 1056.0
+offset_top = 96.0
+offset_right = 1152.0
+offset_bottom = 288.0
+script = ExtResource("3")
+exterior = "door_2"
+
+[node name="door_3" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 0.0
+offset_right = 672.0
+offset_bottom = 96.0
+script = ExtResource("3")
+exterior = "door_3"
+
+[node name="door_4" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 288.0
+offset_right = 672.0
+offset_bottom = 384.0
+script = ExtResource("3")
+exterior = "door_4"
+
+[node name="borne_information" type="Node2D" parent="room"]
+position = Vector2(192, 192)
+script = ExtResource("4")
+kind = "console"
+size = Vector2(0.9, 0.6)
+solid = false
+interaction_id = "port_information"
+screen = "port_information"
+repairable = true
+action = "screen"

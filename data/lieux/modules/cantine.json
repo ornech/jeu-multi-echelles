@@ -1,0 +1,14 @@
+{
+  "controle": "a3627ed7d15a36c4",
+  "fonction": "cantine",
+  "genere_depuis": "cantine.tscn",
+  "hauteur_mm": 8000,
+  "largeur_mm": 9000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}

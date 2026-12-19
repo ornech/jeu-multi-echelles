@@ -1,16 +1,40 @@
 {
   "statut": "DÉCISION DE CONCEPTION",
-  "_comment": "Comptoirs des factions : alignés contre le mur opposé à la porte de la pièce commerciale, un par faction, terminal de contrats devant leur extrémité, côté public. Mesures en mètres.",
-  "desk": {
-    "wall_margin": 0.2,
-    "depth": 0.6,
-    "staff_aisle": 0.9,
-    "gap": 0.1,
-    "terminal": [
-      0.4,
-      0.35
+  "area": [
+    2.0,
+    2.0,
+    28.0,
+    24.0
+  ],
+  "columns": 4,
+  "maximum_counters": 8,
+  "booth_width": 5.0,
+  "booth_height": 4.2,
+  "compact": {
+    "booth_width": 3.0,
+    "booth_height": 3.0,
+    "area": [
+      2.0,
+      8.0,
+      16.0,
+      6.0
+    ],
+    "columns": 4,
+    "maximum_counters": 8,
+    "aisle": 1.5,
+    "information_at": [
+      1.3,
+      1.3
     ]
   },
+  "kiosk": {
+    "wall_thickness": 0.22,
+    "terminal_edge_margin": 0.2,
+    "terminal_front_projection": 0.08,
+    "staff_gate_services": ["police", "police_poste"],
+    "staff_gate_width": 0.9
+  },
+  "aisle": 1.5,
   "commercial_services": [
     "comptoir"
   ]

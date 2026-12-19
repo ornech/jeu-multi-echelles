@@ -1,0 +1,14 @@
+{
+  "controle": "7d7b6de7d738d01d",
+  "fonction": "tribunal",
+  "genere_depuis": "tribunal.tscn",
+  "hauteur_mm": 8000,
+  "largeur_mm": 9000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}

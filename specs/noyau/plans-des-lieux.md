@@ -50,14 +50,13 @@ La recette, elle aussi en données, dit ce qu'un port contient. Toutes les valeu
 | --- | --- | --- |
 | au sol : aire de pose, manchon d'accès, sas | un par quai | JF, 2026-12-14 |
 | en orbite : manchon d'accès, sas | un par quai | JF, 2026-12-14 |
-| nœud central, entouré des locaux de contrôle : capitainerie (sauf recette propre sans capitainerie), guichet, accueil de police s'il existe une police | un par port, seul passage ordinaire entre les deux quartiers | JF, 2026-12-14 ; nœud et locaux : JF, 2026-12-19 |
-| liaison de secours, fermée, entre les deux quartiers | une par port | JF, 2026-12-19 |
+| salle d'accueil (capitainerie, sauf recette propre sans capitainerie) | une par port, seule porte entre les deux quartiers | JF, 2026-12-14 ; place : JF et Claude, 2026-12-18 |
 | comptoir, atelier | dans le quartier des quais ; un de chaque par tranche entamée de 6 quais | JF, 2026-12-14 ; placement : Claude, 2026-12-18 |
 | nœud, tronçon de couloir | autant que la croissance en demande ; 25 m² au plus chacun | JF, 2026-12-18 |
 | plafonds de distance (section 3.3) | selon le nombre de quais | Claude, 2026-12-18, sur délégation de JF |
 | bar | un par tranche entamée de 10 000 habitants | JF, 2026-12-14 |
 | police | selon le genre, si le lieu dépend d'un État : commissariat (avec cellules) et tribunal dans une capitale, poste de police dans une base secondaire, une station ou un relais | JF, 2026-12-14 |
-| guichet, local donnant sur le nœud central ou, s'il n'y a plus de place, sur le premier tronçon de la rue | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
+| guichet dans la salle d'accueil | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
 | socle : marché, cantine, clinique, dortoir, fournitures de bord | un par base | JF, 2026-12-14 |
 | tirage : banque, casino, armurerie, vêtements et combinaisons, électronique, atelier de robots, prêteur sur gages, barbier, tatoueur, bains, chapelle, salle de sport, bureau des nouvelles, étal hydroponique | sans doublon ; 3, plus un par tranche entamée de 4 000 habitants, dans la limite des 14 | JF, 2026-12-14 |
 
@@ -65,28 +64,26 @@ Les lieux sans État (stations de la ceinture) n'ont pas de police dessinée ; c
 
 Exemples : une base secondaire de 2 400 habitants a 4 boutiques tirées ; une capitale de 31 950 habitants en a 11 ; un relais de 250 habitants en a 4.
 
-Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, le nœud central, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord, atelier de robots et bains ; ni capitainerie ni bar. Choix de Claude, provisoire.
+Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, la salle d'accueil, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord, atelier de robots et bains ; ni capitainerie ni bar. Choix de Claude, provisoire.
 
 ### 3.3 Disposition : la station par croissance
 
-Pourquoi et justifications : `docs/decisions/2026-12-18-station-par-croissance.md` (acceptée) et `docs/decisions/2026-12-19-noeud-central-et-postes.md` (proposée). Une station en orbite suit le même plan qu'une base au sol (`docs/decisions/2026-12-18-exception-pesanteur-des-stations.md`, acceptée).
+Révision du 2026-12-18 ; le pourquoi, les mesures de l'ancien plan et la justification de chaque choix sont dans `docs/decisions/2026-12-18-station-par-croissance.md` (proposée). Une station en orbite suit le même plan qu'une base au sol (`docs/decisions/2026-12-18-exception-pesanteur-des-stations.md`, acceptée).
 
-- **Le nœud central.** Premier module posé : une jonction de 4 × 4 m. Ses deux côtés libres reçoivent de petits locaux (4 m de façade), dans cet ordre : capitainerie (sauf recette propre qui l'exclut), accueil de police s'il existe une police, guichet ; un troisième local s'ouvre sur le premier tronçon de la rue. C'est le seul passage ordinaire entre les deux quartiers.
-- **La liaison de secours.** Un couloir fermé relie aussi les quartiers, hors du nœud ; clos en temps normal, il ne raccourcit aucun trajet.
-- **Le quartier des quais.** Il part d'un côté du nœud central. Il ne contient que nœuds, tronçons, postes (manchon et sas, aire de pose au sol), comptoir et atelier.
-- **Le quartier de vie.** Il part des autres côtés du nœud central et contient tous les autres lieux.
-- **La croissance.** Après le nœud central, les ajouts suivent l'ordre de la recette : postes, comptoir et atelier côté quais ; socle, police, bars, puis boutiques tirées côté vie. Le local de police est posé en bordure. Chaque ajout est un lieu, ou un nœud avec son tronçon, raccordé à une ouverture libre. Il prend l'emplacement libre le plus proche du nœud central à pied ; le hasard ne départage que les emplacements à égalité et le choix des modules. Un ajout qui viole un validateur est essayé à l'emplacement suivant.
-- **Aucune pièce vide.** Un nœud ou un tronçon a 25 m² au plus, soit au plus 12 m de long pour 2 m de large. Une ouverture de nœud restée libre à la fin est fermée par une cloison.
-- **Les postes.** Le dégagement d'un poste mesure la largeur du vaisseau plus 3 m, sa longueur plus 2 m vers l'extérieur. Les postes se rangent en jetées, sur plusieurs faces. Seuls les vaisseaux d'une classe amarrable (60 m au plus) accostent ; les autres restent en orbite.
-- **Les mines** : le nœud central, un poste raccordé par un tronçon, et le quartier de vie.
+- **La salle d'accueil.** C'est le premier module posé et le centre du port. Elle porte en meubles l'accueil de la capitainerie (sauf recette propre qui l'exclut), le guichet et, si un service de police existe, son point d'accueil. C'est la seule porte entre les deux quartiers.
+- **Le quartier des quais.** Il part d'un côté de l'accueil. Il ne contient que des nœuds, des tronçons, les postes (manchon et sas, plus l'aire de pose au sol), le comptoir et l'atelier. Aucun autre lieu n'y donne.
+- **Le quartier de vie.** Il part des autres côtés de l'accueil et contient tous les autres lieux.
+- **La croissance.** Après l'accueil, les ajouts suivent l'ordre de la recette : postes, comptoir et atelier côté quais ; socle, police, bars, puis boutiques tirées côté vie. Le local de police est posé en bordure. Chaque ajout est un lieu, ou un nœud avec son tronçon, raccordé à une ouverture libre. Il prend l'emplacement libre le plus proche de l'accueil à pied ; le hasard ne départage que les emplacements à égalité et le choix des modules. Un ajout qui viole un validateur est essayé à l'emplacement suivant.
+- **Aucune pièce vide.** Un nœud ou un tronçon a 25 m² au plus, soit au plus 12 m de long pour 2 m de large. Il n'y a ni hall, ni place, ni galerie. Une ouverture de nœud restée libre à la fin est fermée par une cloison.
+- **Les mines** : l'accueil, un poste raccordé par un tronçon, et le quartier de vie.
 
-**Plafonds de distance.** Les distances se mesurent à pied, par le plus court chemin, entre les portes. Un plan qui dépasse un plafond est refusé, et le tirage suivant est essayé. DÉCISIONS DE CONCEPTION provisoires, dans la recette, mesurées avec une marge (JF, 2026-12-19) :
+**Plafonds de distance.** Les distances se mesurent à pied, par le plus court chemin, entre les portes. Un plan qui dépasse un plafond est refusé, et le tirage suivant est essayé. Ces valeurs sont des DÉCISIONS DE CONCEPTION provisoires, inscrites dans la recette :
 
 | Quais | sas → accueil, au plus | sas → n'importe quel lieu, au plus | sas → comptoir et atelier, au plus |
 | --- | --- | --- | --- |
-| jusqu'à 8 | 60 m | 110 m | 90 m |
-| 9 à 18 | 160 m | 210 m | 100 m |
-| plus de 18 | 225 m | 310 m | 190 m |
+| jusqu'à 8 | 30 m | 45 m | 30 m |
+| 9 à 18 | 80 m | 110 m | 30 m |
+| plus de 18 | 120 m | 150 m | 30 m |
 
 #### Dégagement des postes d'accostage (demande de JF, 2026-12-14 ; texte non relu)
 
@@ -100,11 +97,11 @@ Une commande unique, avec la racine de hasard et le chemin de sortie. La page mo
 
 ### 3.5 Termes à ajouter au glossaire avant le code
 
-Recette du port, aire de pose, manchon d'accès, guichet, socle, tirage de boutiques, quartier des quais, quartier de vie, croissance, nœud central, locaux de contrôle, liaison de secours, tronçon, plafond de distance, amarrable.
+Recette du port, aire de pose, manchon d'accès, guichet, socle, tirage de boutiques, salle d'accueil, quartier des quais, quartier de vie, croissance, nœud, tronçon, plafond de distance. Les termes squelette, aile, moyeu, anneau, ascenseur, hall, place marchande, galerie et allée marchande ne servent plus aux plans des lieux.
 
 ### 3.6 Plan en données
 
-`places layout <racine> <fichier.json>` écrit les mêmes ports en données. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le nœud central, centre du port. Rien ne lit ce fichier dans le client.
+`places layout <racine> <fichier.json>` écrit les mêmes ports en données. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est la salle d'accueil, centre du port. Rien ne lit ce fichier dans le client.
 
 Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.json` avec la racine de hasard : un matériau (couleurs des murs et du sol), une couleur d'accent et une usure ; deux ports n'ont jamais à la fois le même matériau et le même accent ; les mines tirent librement. DÉCISION DE CONCEPTION, provisoire.
 
@@ -116,7 +113,7 @@ Chaque port y reçoit une identité d'affichage, tirée de `data/lieux/styles.js
 - `LX-I4` : deux modules d'un plan ne se recouvrent jamais.
 - `LX-I5` : aucun nom de module ni de fonction n'est écrit dans le code.
 - `LX-I6` : l'outil ne modifie aucun fichier suivi du dépôt.
-- `LX-I7` : le quartier des quais ne contient que nœuds, tronçons, postes, comptoir et atelier ; le nœud central est le seul passage ordinaire entre les quartiers, en plus de la liaison de secours fermée ; aucun nœud ni tronçon ne dépasse 25 m².
+- `LX-I7` : le quartier des quais ne contient que nœuds, tronçons, postes, comptoir et atelier ; l'accueil est le seul passage entre les quartiers ; aucun nœud ni tronçon ne dépasse 25 m².
 - `LX-I8` : chaque plan respecte les plafonds de distance de sa recette (section 3.3) ; aucune ouverture ne reste béante.
 
 L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici : l'outil ne matérialise rien. Tant que les plans ne sont pas dans le jeu, changer la recette change les dessins, et c'est le but.
@@ -128,12 +125,12 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | `LX-T01` | `LX-I1` | Deux exécutions sur les mêmes données et la même racine donnent la même page, octet pour octet. | automatique |
 | `LX-T02` | `LX-I2` | Sur des établissements de test, en retirer un laisse les plans des autres identiques. | exemple |
 | `LX-T03` | `LX-I3`, `LX-I4` | Sur les 50 établissements et 100 racines, chaque port passe les validateurs. | propriété |
-| `LX-T04` | recette | Une base de test à 12 quais et 25 000 habitants a 12 aires, deux comptoirs, deux ateliers, un nœud central bordé de la capitainerie, trois bars. | exemple |
+| `LX-T04` | recette | Une base de test à 12 quais et 25 000 habitants a 12 aires, deux comptoirs, deux ateliers, une salle d'accueil avec la capitainerie, trois bars. | exemple |
 | `LX-T05` | validateurs | Une recette impossible à satisfaire échoue avec l'identifiant de la base, après un nombre borné de tirages, sans page partielle. | exemple |
 | `LX-T06` | `LX-I5` | Renommer un module de test (scène et fiche) ne demande aucune retouche du code. | exemple |
 | `LX-T07` | section 3.1 | Une fiche dont la somme de contrôle ne correspond plus à sa scène fait échouer les tests. | automatique |
 | `LX-T08` | `LX-I7` | Sur les 50 établissements et 100 racines, les quartiers sont séparés par l'accueil seul et aucune circulation ne dépasse 25 m². | propriété |
-| `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucun accueil de police ; sans organisation au contrôle, aucun guichet. Les accueils sont des locaux donnant sur le nœud central et les locaux de police restent périphériques. | exemple |
+| `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucun accueil de police ; sans organisation au contrôle, aucun guichet. Les accueils sont dans la salle d'accueil et les locaux de police restent périphériques. | exemple |
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
 | `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |
 | `LX-T11` | `LX-I8` | Sur toutes les bases et 100 racines, chaque plan tient sous ses plafonds de distance ; une station en orbite n'a ni moyeu ni ascenseur. | propriété |

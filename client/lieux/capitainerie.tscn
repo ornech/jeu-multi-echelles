@@ -13,31 +13,29 @@ module_function = "capitainerie"
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 768.0
-offset_bottom = 384.0
+offset_bottom = 576.0
 script = ExtResource("2")
 genre = "station_room"
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0
-offset_top = 96.0
+offset_top = 192.0
 offset_right = 96.0
-offset_bottom = 288.0
+offset_bottom = 384.0
 script = ExtResource("3")
 exterior = "door_1"
 
 [node name="counter_1" type="Node2D" parent="room"]
-position = Vector2(528, 192)
+position = Vector2(528, 288)
 script = ExtResource("4")
-kind = "service_counter"
-size = Vector2(3.2, 0.8)
-quarter_turns = 1
-service_id = "capitainerie"
+kind = "counter"
+size = Vector2(0.8, 3.6)
 
 [node name="console_1" type="Node2D" parent="room"]
-position = Vector2(720, 192)
+position = Vector2(720, 288)
 script = ExtResource("4")
 kind = "console"
-size = Vector2(0.6, 3.2)
+size = Vector2(0.6, 4)
 
 [node name="banquette_1" type="Node2D" parent="room"]
 position = Vector2(288, 48)
@@ -46,7 +44,7 @@ kind = "banquette"
 size = Vector2(3, 0.6)
 
 [node name="console_2" type="Node2D" parent="room"]
-position = Vector2(288, 340.8)
+position = Vector2(288, 532.8)
 script = ExtResource("4")
 kind = "console"
 size = Vector2(3, 0.5)

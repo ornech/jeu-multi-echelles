@@ -1,0 +1,134 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://lieux/module.gd" id="1"]
+[ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
+[ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
+
+[node name="Module" type="Node2D"]
+script = ExtResource("1")
+module_function = "bar"
+
+[node name="room" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 960.0
+offset_bottom = 768.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="door_1" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 288.0
+offset_right = 96.0
+offset_bottom = 480.0
+script = ExtResource("3")
+exterior = "door_1"
+
+[node name="counter_1" type="Node2D" parent="room"]
+position = Vector2(720, 384)
+script = ExtResource("4")
+kind = "counter"
+size = Vector2(0.8, 5)
+
+[node name="shelf_1" type="Node2D" parent="room"]
+position = Vector2(907.2, 384)
+script = ExtResource("4")
+kind = "shelf"
+size = Vector2(0.6, 5)
+
+[node name="seat_1" type="Node2D" parent="room"]
+position = Vector2(633.6, 211.2)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_2" type="Node2D" parent="room"]
+position = Vector2(633.6, 326.4)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_3" type="Node2D" parent="room"]
+position = Vector2(633.6, 441.6)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_4" type="Node2D" parent="room"]
+position = Vector2(633.6, 556.8)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="table_1" type="Node2D" parent="room"]
+position = Vector2(249.6, 153.6)
+script = ExtResource("4")
+kind = "table"
+size = Vector2(1, 1)
+
+[node name="table_2" type="Node2D" parent="room"]
+position = Vector2(249.6, 614.4)
+script = ExtResource("4")
+kind = "table"
+size = Vector2(1, 1)
+
+[node name="table_3" type="Node2D" parent="room"]
+position = Vector2(480, 153.6)
+script = ExtResource("4")
+kind = "table"
+size = Vector2(1, 1)
+
+[node name="table_4" type="Node2D" parent="room"]
+position = Vector2(480, 614.4)
+script = ExtResource("4")
+kind = "table"
+size = Vector2(1, 1)
+
+[node name="seat_5" type="Node2D" parent="room"]
+position = Vector2(168, 153.6)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_6" type="Node2D" parent="room"]
+position = Vector2(331.2, 153.6)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_7" type="Node2D" parent="room"]
+position = Vector2(168, 614.4)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_8" type="Node2D" parent="room"]
+position = Vector2(331.2, 614.4)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_9" type="Node2D" parent="room"]
+position = Vector2(398.4, 153.6)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_10" type="Node2D" parent="room"]
+position = Vector2(561.6, 153.6)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_11" type="Node2D" parent="room"]
+position = Vector2(398.4, 614.4)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)
+
+[node name="seat_12" type="Node2D" parent="room"]
+position = Vector2(561.6, 614.4)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.5, 0.5)

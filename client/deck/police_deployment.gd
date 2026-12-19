@@ -1,6 +1,6 @@
 extends RefCounted
 ## Existing officers remain visible at their local post and return there after a response.
-## The room graph contains doors only: the port is a single level.
+## The room graph contains doors only: no route crosses a lift or another level.
 
 var _plan
 var _crowd

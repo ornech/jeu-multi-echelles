@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://lieux/module.gd" id="1"]
+[ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
+[ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]
+
+[node name="Module" type="Node2D"]
+script = ExtResource("1")
+module_function = "clinique"
+
+[node name="room" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 768.0
+offset_bottom = 768.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="door_1" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 288.0
+offset_right = 96.0
+offset_bottom = 480.0
+script = ExtResource("3")
+exterior = "door_1"
+
+[node name="berth_1" type="Node2D" parent="room"]
+position = Vector2(192, 124.8)
+script = ExtResource("4")
+kind = "berth"
+size = Vector2(0.9, 2)
+
+[node name="berth_2" type="Node2D" parent="room"]
+position = Vector2(384, 124.8)
+script = ExtResource("4")
+kind = "berth"
+size = Vector2(0.9, 2)
+
+[node name="berth_3" type="Node2D" parent="room"]
+position = Vector2(576, 124.8)
+script = ExtResource("4")
+kind = "berth"
+size = Vector2(0.9, 2)
+
+[node name="desk_1" type="Node2D" parent="room"]
+position = Vector2(595.2, 556.8)
+script = ExtResource("4")
+kind = "desk"
+size = Vector2(1.6, 0.8)
+
+[node name="seat_1" type="Node2D" parent="room"]
+position = Vector2(595.2, 652.8)
+script = ExtResource("4")
+kind = "seat"
+size = Vector2(0.6, 0.6)
+
+[node name="lockers_1" type="Node2D" parent="room"]
+position = Vector2(336, 720)
+script = ExtResource("4")
+kind = "lockers"
+size = Vector2(3, 0.6)
+
+[node name="console_1" type="Node2D" parent="room"]
+position = Vector2(720, 326.4)
+script = ExtResource("4")
+kind = "console"
+size = Vector2(0.6, 1.4)

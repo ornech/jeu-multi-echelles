@@ -1,10 +1,9 @@
 //! The page of the port plans (section 3.4): the data of the drawing, poured into a template.
 
-use crate::assemble::Quarter;
 use crate::{Error, Module, Port, Recipe, Style, Styles, assemble, refuse};
 use serde_json::{Value, json};
 use starting_world::settlements::Settlement;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::path::Path;
 
@@ -46,14 +45,20 @@ pub fn page(
                 json!({"function": m.function, "rect": [r.x, r.y, r.w, r.h], "doors": doors})
             })
             .collect();
-        drawn.push(json!({
+        let mut entry = json!({
             "id": base.id,
             "name": base.name,
             "docks": base.docks,
             "authority": base.authority,
             "population": base.population,
+            "skeleton": port.skeleton.key(),
             "modules": placed,
-        }));
+        });
+        if let Some(ring) = &port.ring {
+            entry["ring"] = json!([ring.from, ring.to]);
+            entry["hub"] = json!(ring.hub);
+        }
+        drawn.push(entry);
     }
     let roles: BTreeMap<&str, &str> = modules
         .iter()
@@ -189,42 +194,59 @@ fn layout_entry(
                 "doors": joints.iter().map(|joint| joint["at"].clone()).collect::<Vec<_>>(),
                 "joints": joints,
                 "places": module.places,
-                "quarter": format!("{:?}", module.quarter).to_lowercase(),
             })
         })
         .collect();
+    let mut hall_services = recipe.of(&base.kind).hall_services.clone();
     let active_recipe = recipe.of(&base.kind);
-    let information_terminals: Vec<usize> = if active_recipe.reception_terminal {
-        vec![0]
-    } else {
-        Vec::new()
-    };
-    let corridors = |quarter: Quarter| -> Vec<usize> {
-        port.modules
+    let mut information_terminals = Vec::new();
+    if active_recipe.information_docks_per_terminal > 0 {
+        let mut docks: Vec<_> = port
+            .modules
             .iter()
             .enumerate()
-            .skip(1)
-            .filter(|(_, module)| module.quarter == quarter)
-            .filter(|(_, module)| active_recipe.is_circulation(&module.function))
-            .map(|(index, _)| index)
-            .collect()
-    };
-    // The passers of the node stroll the node and the streets of the living quarter; those
-    // brought by the ships walk the corridors of the docks quarter.
-    let mut streets = vec![0];
-    streets.extend(corridors(Quarter::Living));
-    let docks = corridors(Quarter::Docks);
+            .filter_map(|(id, module)| module.dock_number.map(|number| (number, id)))
+            .collect();
+        docks.sort_by_key(|(number, _)| *number);
+        let group_size =
+            usize::try_from(active_recipe.information_docks_per_terminal).unwrap_or(usize::MAX);
+        for group in docks.chunks(group_size.max(1)) {
+            if let Some(gallery) =
+                nearest_gallery(port, group[group.len() / 2].1, &active_recipe.gallery)
+                && !information_terminals.contains(&gallery)
+            {
+                information_terminals.push(gallery);
+            }
+        }
+    }
+    let gallery_ids: Vec<_> = port
+        .modules
+        .iter()
+        .enumerate()
+        .filter(|(_, module)| module.function == active_recipe.gallery)
+        .map(|(index, _)| index)
+        .collect();
     let mut passer_slots = Vec::new();
     for slot in 0..active_recipe.hall_passers {
-        passer_slots.push(json!({"slot": slot, "module": streets[slot as usize % streets.len()]}));
+        passer_slots.push(json!({"slot": slot, "module": 0}));
     }
     let extras = base.docks.unwrap_or(0).max(0) as u64 * active_recipe.passers_per_dock;
     for offset in 0..extras {
-        let module = docks
-            .get(offset as usize % docks.len().max(1))
+        let module = gallery_ids
+            .get(offset as usize % gallery_ids.len().max(1))
             .copied()
             .unwrap_or(0);
         passer_slots.push(json!({"slot": active_recipe.hall_passers + offset, "module": module}));
+    }
+    if base.authority.is_some() {
+        hall_services.push(recipe.of(&base.kind).counter.clone());
+    }
+    if port
+        .modules
+        .iter()
+        .any(|module| module.function == "poste de police" || module.function == "commissariat")
+    {
+        hall_services.push("police".to_string());
     }
     let mut entry = json!({
         "id": base.id,
@@ -234,6 +256,7 @@ fn layout_entry(
         "docks": base.docks,
         "population": base.population,
         "authority": base.authority,
+        "hall_services": hall_services,
         "information_terminals": information_terminals,
         "hall_passers": recipe.of(&base.kind).hall_passers,
         "passer_slots": passer_slots,
@@ -257,14 +280,38 @@ fn layout_entry(
         },
         "modules": placed,
     });
-    entry["public_hall"] = json!(0);
-    // Where an arrested character is first taken: the police reception by the node.
-    entry["police_post"] = json!(
-        port.modules
-            .iter()
-            .position(|module| module.function == active_recipe.police_reception)
-    );
+    if active_recipe.compact.is_some() {
+        entry["public_hall"] = json!(0);
+        entry["hall_places"] = json!(port.hall_places);
+    }
+    if let Some(ring) = &port.ring {
+        entry["ring"] = json!([ring.from, ring.to]);
+        entry["lift"] = json!([ring.lift, ring.hub]);
+        entry["gravity_milli_g"] = json!(recipe.orbit_gravity_milli_g);
+    }
     entry
+}
+
+fn nearest_gallery(port: &Port, start: usize, gallery: &str) -> Option<usize> {
+    let mut pending = VecDeque::from([start]);
+    let mut visited = vec![false; port.modules.len()];
+    while let Some(id) = pending.pop_front() {
+        if visited[id] {
+            continue;
+        }
+        visited[id] = true;
+        if port.modules[id].function == gallery {
+            return Some(id);
+        }
+        for (_, peer) in &port.modules[id].joints {
+            if let Some(peer) = peer
+                && !visited[*peer]
+            {
+                pending.push_back(*peer);
+            }
+        }
+    }
+    None
 }
 
 /// Writes a layout, never over a file the tool did not write.

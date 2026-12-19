@@ -1,0 +1,14 @@
+{
+  "controle": "850bec62b4497437",
+  "fonction": "atelier de robots",
+  "genere_depuis": "robots.tscn",
+  "hauteur_mm": 8000,
+  "largeur_mm": 8000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}

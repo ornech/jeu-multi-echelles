@@ -1,7 +1,7 @@
 {
-  "controle": "e9d21b39369d7b4a",
-  "fonction": "nœud",
-  "genere_depuis": "noeud.tscn",
+  "controle": "838d80046e8b5bc9",
+  "fonction": "ascenseur",
+  "genere_depuis": "ascenseur_compact.tscn",
   "hauteur_mm": 4000,
   "largeur_mm": 4000,
   "raccords": [

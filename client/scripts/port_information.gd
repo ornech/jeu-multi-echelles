@@ -204,6 +204,11 @@ func _describe_module(id: int) -> void:
 	_detail_title.text = _map.module_label(id)
 	_detail_meta.text = texts.text("client.port_info.sector", {"number": id})
 	var services: Array[String] = []
+	if id == PortPlan.public_hall(layout):
+		for service: String in layout.get("hall_services", []):
+			services.append(service.capitalize())
+		for service: String in layout.get("hall_places", []):
+			services.append(service.capitalize())
 	for module: Dictionary in layout.get("modules", []):
 		if int(module.get("id", -1)) == id:
 			for service: String in module.get("places", []):
@@ -301,6 +306,12 @@ func _build_services() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
 	var listed := 0
+	for service: String in layout.get("hall_services", []):
+		_add_service(rows, service, PortPlan.public_hall(layout))
+		listed += 1
+	for service: String in layout.get("hall_places", []):
+		_add_service(rows, service, PortPlan.public_hall(layout))
+		listed += 1
 	for module: Dictionary in layout.get("modules", []):
 		for service: String in module.get("places", []):
 			_add_service(rows, service, int(module.get("id", 0)))
@@ -326,6 +337,8 @@ func _add_service(rows: VBoxContainer, service: String, module: int) -> void:
 
 
 func _module_label(module_id: int) -> String:
+	if module_id == PortPlan.public_hall(layout):
+		return texts.text("client.port_info.sign_hall")
 	for module: Dictionary in layout.get("modules", []):
 		if int(module.get("id", -1)) == module_id:
 			return texts.text("client.port_info.module_location", {

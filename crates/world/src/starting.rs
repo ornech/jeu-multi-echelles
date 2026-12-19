@@ -88,7 +88,10 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
             .ok_or_else(|| StartingError::Layout("places.initial_layout_missing".into()))?;
         let layout: Value = serde_json::from_str(&json)
             .map_err(|_| StartingError::Layout("places.invalid_layout".into()))?;
-        if layout["police_post"].is_u64() {
+        if layout["hall_services"]
+            .as_array()
+            .is_some_and(|services| services.iter().any(|service| service == "police"))
+        {
             add_police_officers(&mut sources, place.0)?;
         }
         placed.push((place, places::GENERATOR_VERSION.to_owned(), json));

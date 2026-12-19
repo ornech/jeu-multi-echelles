@@ -6,28 +6,44 @@
 
 [node name="Module" type="Node2D"]
 script = ExtResource("1")
-module_function = "tronçon"
+module_function = "allée marchande"
 
 [node name="room" type="Control" parent="."]
 offset_left = 0.0
 offset_top = 0.0
-offset_right = 384.0
-offset_bottom = 192.0
+offset_right = 1152.0
+offset_bottom = 384.0
 script = ExtResource("2")
 genre = "station_corridor"
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0
-offset_top = 0.0
+offset_top = 96.0
 offset_right = 96.0
-offset_bottom = 192.0
+offset_bottom = 288.0
 script = ExtResource("3")
 exterior = "door_1"
 
 [node name="door_2" type="Control" parent="."]
-offset_left = 288.0
-offset_top = 0.0
-offset_right = 384.0
-offset_bottom = 192.0
+offset_left = 1056.0
+offset_top = 96.0
+offset_right = 1152.0
+offset_bottom = 288.0
 script = ExtResource("3")
 exterior = "door_2"
+
+[node name="door_3" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 0.0
+offset_right = 672.0
+offset_bottom = 96.0
+script = ExtResource("3")
+exterior = "door_3"
+
+[node name="door_4" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 288.0
+offset_right = 672.0
+offset_bottom = 384.0
+script = ExtResource("3")
+exterior = "door_4"

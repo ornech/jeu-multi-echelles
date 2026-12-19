@@ -2,8 +2,8 @@
 //! here: they are read from the recipe and the sheets of the repository.
 
 use places::{
-    Module, Port, Quarter, Recipe, Styles, assemble, layout, layout_for, layout_for_capacities,
-    page, stale_sheets, write_page, write_sheets,
+    Module, Port, Recipe, Styles, assemble, layout, layout_for, layout_for_capacities, page,
+    stale_sheets, write_page, write_sheets,
 };
 use serde_json::{Value, json};
 use starting_world::Sources;
@@ -49,7 +49,7 @@ fn styles() -> Styles {
 fn small_and_large_berths_keep_their_numbers_in_separate_physical_groups() {
     let modules = modules();
     let recipe = recipe(&recipe_file(), &modules);
-    let capacities = [[60, 18], [18, 9], [40, 12], [18, 9], [60, 18], [40, 12]];
+    let capacities = [[120, 36], [18, 9], [60, 18], [18, 9], [120, 36], [60, 18]];
     let layout = layout_for_capacities(
         &[base("zoning", 6, 2400)],
         "zoning",
@@ -74,7 +74,7 @@ fn small_and_large_berths_keep_their_numbers_in_separate_physical_groups() {
     assert!(
         physical
             .windows(2)
-            .all(|pair| capacities[pair[0]] >= capacities[pair[1]])
+            .all(|pair| capacities[pair[0]] <= capacities[pair[1]])
     );
     let mut numbered = physical;
     numbered.sort_unstable();
@@ -124,13 +124,14 @@ fn pad(file: &Value, base: &Settlement) -> Value {
     entries(berth).last().unwrap().clone()
 }
 
-/// The modules reached from the node, through the doors.
+/// The modules reached from the centre, through the doors and the lift.
 fn all_reached(port: &Port) -> bool {
     let mut reached = vec![false; port.modules.len()];
     let mut next = vec![0];
     while let Some(at) = next.pop() {
         if !std::mem::replace(&mut reached[at], true) {
             next.extend(port.modules[at].joints.iter().filter_map(|(_, peer)| *peer));
+            next.extend(port.ring.iter().filter(|r| r.lift == at).map(|r| r.hub));
         }
     }
     reached.into_iter().all(|r| r)
@@ -152,59 +153,11 @@ fn count(port: &Port, function: &Value) -> usize {
             .flat_map(|m| &m.places)
             .filter(|name| name.as_str() == function)
             .count()
-}
-
-/// Whether the function is a corridor of the plan: the node or a segment.
-fn is_corridor(file: &Value, function: &str) -> bool {
-    [&file["centre"], &file["noeud"], &file["troncon"]].contains(&&json!(function))
-}
-
-/// Whether the function ends or starts a berth, on the ground or in orbit.
-fn is_berth(file: &Value, function: &str) -> bool {
-    entries(&file["poste"])
-        .iter()
-        .chain(entries(&file["orbite"]["poste"]))
-        .any(|f| f == function)
-}
-
-/// Walking distances from one connector to every module: straight across a module, nothing
-/// through a door, never through the emergency link.
-fn walks(port: &Port, from: (usize, usize)) -> Vec<i64> {
-    let modules = &port.modules;
-    let mut best: Vec<Vec<i64>> = modules
-        .iter()
-        .map(|m| vec![i64::MAX; m.joints.len()])
-        .collect();
-    let mut next = std::collections::BinaryHeap::new();
-    best[from.0][from.1] = 0;
-    next.push(std::cmp::Reverse((0, from.0, from.1)));
-    while let Some(std::cmp::Reverse((distance, module, joint))) = next.pop() {
-        if distance > best[module][joint] {
-            continue;
-        }
-        let (at, peer) = &modules[module].joints[joint];
-        let mut steps: Vec<(usize, usize, i64)> = Vec::new();
-        for (other, (to, _)) in modules[module].joints.iter().enumerate() {
-            let (dx, dy) = (to.x - at.x, to.y - at.y);
-            steps.push((module, other, distance + (dx * dx + dy * dy).isqrt()));
-        }
-        if let Some(peer) = *peer {
-            for (other, (to, back)) in modules[peer].joints.iter().enumerate() {
-                if *back == Some(module) && (to.x, to.y) == (at.x, at.y) {
-                    steps.push((peer, other, distance));
-                }
-            }
-        }
-        for (module, joint, distance) in steps {
-            if modules[module].quarter != Quarter::Emergency && distance < best[module][joint] {
-                best[module][joint] = distance;
-                next.push(std::cmp::Reverse((distance, module, joint)));
-            }
-        }
-    }
-    best.into_iter()
-        .map(|b| b.into_iter().min().unwrap_or(i64::MAX))
-        .collect()
+        + port
+            .hall_places
+            .iter()
+            .filter(|name| name.as_str() == function)
+            .count()
 }
 
 /// A fresh directory for one test.
@@ -253,7 +206,7 @@ fn another_establishment_does_not_change_a_plan() {
         base("first", 6, 5_000),
         base("second", 12, 25_000),
         base("third", 6, 900),
-        station("fourth", 18, 30_000),
+        station("fourth", 40, 30_000),
     ];
     let plans = |bases: &[Settlement]| -> Vec<Port> {
         bases
@@ -274,9 +227,14 @@ fn another_establishment_does_not_change_a_plan() {
 fn every_establishment_has_one_berth_per_dock_and_no_overlap() {
     let (bases, modules, file) = (bases(), modules(), recipe_file());
     let recipe = recipe(&file, &modules);
-    let largest = file["circulation_au_plus_m2"].as_i64().unwrap() * 1_000_000;
+    let ways = [
+        &file["centre"],
+        &file["allee"],
+        &file["implantation_compacte"]["place"],
+    ];
+    let gallery = &file["galerie"];
     assert!(!bases.is_empty());
-    for root in 0..20 {
+    for root in 0..100 {
         for base in &bases {
             let port = assemble(base, &recipe, &modules, root)
                 .unwrap_or_else(|e| panic!("root {root}: {e:?}"));
@@ -287,20 +245,22 @@ fn every_establishment_has_one_berth_per_dock_and_no_overlap() {
                 }
             }
             assert!(all_reached(&port), "root {root}, {}", base.id);
-            // LX-T08: the two quarters meet at the node alone, or by the emergency link.
-            let at = format!("root {root}, {}", base.id);
-            for (index, module) in port.modules.iter().enumerate().skip(1) {
-                for peer in module.joints.iter().filter_map(|(_, peer)| *peer) {
-                    let other = port.modules[peer].quarter;
-                    let link = [module.quarter, other].contains(&Quarter::Emergency);
-                    assert!(
-                        peer == 0 || link || other == module.quarter,
-                        "{at}: {index}"
-                    );
+            // LX-T08: every place opens on the centre or on a concourse.
+            for module in &port.modules {
+                let function = json!(module.function);
+                if ways.contains(&&function)
+                    || function == *gallery
+                    || function == file["orbite"]["moyeu"]
+                    || entries(&file["poste"]).contains(&function)
+                {
+                    continue;
                 }
-                if is_corridor(&file, &module.function) {
-                    assert!(module.rect.w * module.rect.h <= largest, "{at}");
-                }
+                let way = module
+                    .joints
+                    .iter()
+                    .filter_map(|(_, peer)| *peer)
+                    .any(|peer| ways.contains(&&json!(port.modules[peer].function)));
+                assert!(way, "root {root}, {}: {}", base.id, module.function);
             }
         }
     }
@@ -370,105 +330,57 @@ fn nothing_stands_in_the_clearance_of_a_dock() {
     }
 }
 
-/// LX-T11: from every airlock, the node, each place and the nearest counter of its block lie
-/// within the caps of the recipe; the walk never takes the emergency link.
+/// LX-T11: the ring closes on itself, holds no dock, and touches the hub by the lift alone.
 #[test]
-fn every_plan_keeps_its_walks_under_the_caps() {
+fn a_ring_closes_and_meets_its_hub_by_the_lift_alone() {
     let (bases, modules, file) = (bases(), modules(), recipe_file());
     let recipe = recipe(&file, &modules);
-    let airlock = [&file["poste"][0], &file["orbite"]["poste"][0]];
-    for root in 0..20 {
-        for base in &bases {
-            let port = assemble(base, &recipe, &modules, root).unwrap();
-            let docks = base.docks.unwrap();
-            let caps = entries(&file["plafonds_mm"])
-                .iter()
-                .find(|cap| docks <= cap["quais_au_plus"].as_i64().unwrap())
-                .unwrap();
-            let cap = |name: &str| caps[name].as_i64().unwrap();
+    let orbit = &file["orbite"];
+    let of_hub = [&orbit["moyeu"], &file["galerie"]];
+    let stations: Vec<_> = bases.iter().filter(|base| !base.on_ground).collect();
+    assert!(!stations.is_empty());
+    for root in 0..100 {
+        for base in &stations {
+            let port = assemble(base, &recipe, &modules, root)
+                .unwrap_or_else(|e| panic!("root {root}: {e:?}"));
+            let ring = port.ring.as_ref().unwrap();
             let at = format!("root {root}, {}", base.id);
-            let mut seen = 0;
+            assert_eq!(count(&port, &orbit["liaison"]), 1, "{at}");
+            assert_eq!(count(&port, &orbit["moyeu"]), 1, "{at}");
+            assert!(ring.lift < ring.hub, "{at}");
+            assert_eq!(json!(port.modules[ring.lift].function), orbit["liaison"]);
+            assert_eq!(json!(port.modules[ring.hub].function), orbit["moyeu"]);
+            // The door of each end, with the module on the other end.
+            let mut ends = Vec::new();
             for (index, module) in port.modules.iter().enumerate() {
-                if !airlock.contains(&&json!(module.function)) {
-                    continue;
+                let in_ring = index < ring.hub;
+                let function = json!(module.function);
+                let berth = entries(&orbit["poste"]).contains(&function);
+                if in_ring {
+                    assert!(!berth, "{at}: {}", module.function);
+                    assert!(module.rect.x >= ring.from, "{at}");
+                    assert!(module.rect.x + module.rect.w <= ring.to, "{at}");
+                } else {
+                    assert!(berth || of_hub.contains(&&function), "{at}: {function}");
                 }
-                let Some(joint) = module.joints.iter().position(|(_, peer)| {
-                    peer.is_some_and(|p| is_corridor(&file, &port.modules[p].function))
-                }) else {
-                    continue;
-                };
-                seen += 1;
-                let walk = walks(&port, (index, joint));
-                assert!(walk[0] <= cap("accueil"), "{at}: {}", walk[0]);
-                for (place, other) in port.modules.iter().enumerate() {
-                    let ours = is_corridor(&file, &other.function)
-                        || is_berth(&file, &other.function)
-                        || other.quarter == Quarter::Emergency;
-                    assert!(
-                        ours || walk[place] <= cap("lieu"),
-                        "{at}: {}",
-                        other.function
-                    );
-                }
-                for function in entries(&file["par_tranche"]) {
-                    let nearest = port
-                        .modules
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, m)| json!(m.function) == *function)
-                        .map(|(place, _)| walk[place])
-                        .min()
-                        .unwrap();
-                    assert!(nearest <= cap("comptoir"), "{at}: {function}");
+                for (door, peer) in &module.joints {
+                    let Some(peer) = *peer else { continue };
+                    assert_eq!(peer < ring.hub, in_ring, "{at}");
+                    if in_ring && (door.x == ring.from || door.x == ring.to) {
+                        ends.push((door.x, door.y, index, peer));
+                    }
                 }
             }
-            assert_eq!(seen, docks, "{at}");
+            ends.sort();
+            let [west, east] = ends[..] else {
+                panic!("{at}: {ends:?}");
+            };
+            assert_eq!((west.0, east.0), (ring.from, ring.to), "{at}");
+            assert_eq!((west.1, west.2, west.3), (east.1, east.3, east.2), "{at}");
         }
     }
-}
-
-/// The emergency link joins the two quarters without passing through the node, and takes no
-/// part in the walks.
-#[test]
-fn an_emergency_link_joins_the_quarters_apart_from_the_node() {
-    let (bases, modules, file) = (bases(), modules(), recipe_file());
-    let recipe = recipe(&file, &modules);
-    for root in 0..20 {
-        for base in &bases {
-            let port = assemble(base, &recipe, &modules, root).unwrap();
-            let at = format!("root {root}, {}", base.id);
-            let has = |q| port.modules.iter().any(|m| m.quarter == q);
-            if !(has(Quarter::Living) && has(Quarter::Docks)) {
-                continue;
-            }
-            let link: Vec<usize> = (0..port.modules.len())
-                .filter(|&i| port.modules[i].quarter == Quarter::Emergency)
-                .collect();
-            assert!(!link.is_empty(), "{at}");
-            for &piece in &link {
-                let peers = port.modules[piece].joints.iter().filter_map(|j| j.1);
-                assert!(peers.clone().all(|p| p != 0), "{at}");
-            }
-            // Without the node, the link still leads from one quarter to the other.
-            let mut reached = vec![false; port.modules.len()];
-            let start = (1..port.modules.len())
-                .find(|&i| port.modules[i].quarter == Quarter::Living)
-                .unwrap();
-            let mut next = vec![start];
-            while let Some(at) = next.pop() {
-                if at != 0 && !std::mem::replace(&mut reached[at], true) {
-                    next.extend(port.modules[at].joints.iter().filter_map(|j| j.1));
-                }
-            }
-            let docks = port.modules.iter().enumerate();
-            assert!(
-                docks
-                    .filter(|(_, m)| m.quarter == Quarter::Docks)
-                    .any(|(i, _)| reached[i]),
-                "{at}"
-            );
-        }
-    }
+    let ground = assemble(&base("ground", 6, 100), &recipe, &modules, 1).unwrap();
+    assert!(ground.ring.is_none());
 }
 
 /// LX-T04: what the recipe gives a base of 12 docks and 25 000 inhabitants.
@@ -480,13 +392,12 @@ fn a_large_base_gets_what_the_recipe_says() {
     for function in file["poste"].as_array().unwrap() {
         assert_eq!(count(&port, function), 12);
     }
-    assert_eq!(port.modules[0].function, file["centre"]);
-    for function in entries(&file["controle"]).iter().chain([&file["guichet"]]) {
+    assert_eq!(count(&port, &file["centre"]), 1);
+    for function in file["par_port"].as_array().unwrap() {
         assert_eq!(count(&port, function), 1);
     }
-    let blocks = 12 / file["quais_par_tranche"].as_u64().unwrap() as usize;
-    for function in entries(&file["par_tranche"]) {
-        assert_eq!(count(&port, function), blocks);
+    for function in file["par_aile"].as_array().unwrap() {
+        assert_eq!(count(&port, function), 2);
     }
     assert_eq!(count(&port, &file["par_habitants"][0]["fonction"]), 3);
 }
@@ -495,10 +406,8 @@ fn a_large_base_gets_what_the_recipe_says() {
 #[test]
 fn an_impossible_recipe_is_refused_with_the_base() {
     let (modules, mut file) = (modules(), recipe_file());
-    // No airlock can lie a metre from the node.
-    for cap in file["plafonds_mm"].as_array_mut().unwrap() {
-        cap["accueil"] = json!(1000);
-    }
+    // A gallery with a single door cannot carry anything further.
+    file["galerie"] = file["socle"][0].clone();
     let recipe = recipe(&file, &modules);
     let refused = page(&[base("cramped", 6, 100)], &recipe, &modules, 1).unwrap_err();
     assert_eq!(
@@ -507,8 +416,7 @@ fn an_impossible_recipe_is_refused_with_the_base() {
     );
 }
 
-/// LX-T09: the control rooms stand by the node; the counter follows an authority, the police
-/// reception and the offices of the kind follow a state.
+/// LX-T09: police offices stay peripheral; public counters move inside the hall.
 #[test]
 fn police_and_counter_follow_the_control_of_the_base() {
     let (modules, file) = (modules(), recipe_file());
@@ -518,23 +426,40 @@ fn police_and_counter_follow_the_control_of_the_base() {
         let mut held = base("held", 6, 2_000);
         held.on_ground = on_ground;
         held.kind = kind.clone();
+        let port = assemble(&held, &recipe, &modules, 2).unwrap();
+        for function in entries(police) {
+            assert_eq!(count(&port, function), 1, "{kind}");
+        }
+        assert_eq!(count(&port, &file["guichet"]), 0);
+        assert_eq!(count(&port, &file["accueil_hall"][0]), 0);
+        let held_layout =
+            layout_for(&[held.clone()], "held", &recipe, &styles(), &modules, 2).unwrap();
+        assert_eq!(
+            held_layout["hall_services"],
+            json!(["capitainerie", "guichet", "police"])
+        );
+        assert_eq!(held_layout["hall_passers"], file["passants_hall"]);
+
         let mut council = held.clone();
         council.under_state = false;
+        let port = assemble(&council, &recipe, &modules, 2).unwrap();
+        for function in entries(police) {
+            assert_eq!(count(&port, function), 0, "{kind}");
+        }
+        assert_eq!(count(&port, &file["guichet"]), 0);
+        let council_layout =
+            layout_for(&[council.clone()], "held", &recipe, &styles(), &modules, 2).unwrap();
+        assert_eq!(
+            council_layout["hall_services"],
+            json!(["capitainerie", "guichet"])
+        );
+
         let mut free = council.clone();
         free.authority = None;
-        for (one, counter, state) in [(&held, 1, 1), (&council, 1, 0), (&free, 0, 0)] {
-            let port = assemble(one, &recipe, &modules, 2).unwrap();
-            for function in entries(police) {
-                assert_eq!(count(&port, function), state, "{kind}");
-            }
-            assert_eq!(count(&port, &file["accueil_police"]), state, "{kind}");
-            assert_eq!(count(&port, &file["guichet"]), counter, "{kind}");
-            for function in entries(&file["controle"]) {
-                assert_eq!(count(&port, function), 1, "{kind}");
-            }
-        }
-        let held_layout = layout_for(&[held], "held", &recipe, &styles(), &modules, 2).unwrap();
-        assert_eq!(held_layout["hall_passers"], file["passants_hall"]);
+        let port = assemble(&free, &recipe, &modules, 2).unwrap();
+        assert_eq!(count(&port, &file["guichet"]), 0);
+        let free_layout = layout_for(&[free], "held", &recipe, &styles(), &modules, 2).unwrap();
+        assert_eq!(free_layout["hall_services"], json!(["capitainerie"]));
     }
 }
 
@@ -579,7 +504,10 @@ fn every_ground_base_has_an_authority_and_police() {
 /// A function of the recipe without module is named at load.
 #[test]
 fn a_missing_module_is_named() {
-    let (mut modules, file) = (modules(), recipe_file());
+    let (mut modules, mut file) = (modules(), recipe_file());
+    file.as_object_mut()
+        .unwrap()
+        .remove("implantation_compacte");
     let wanted = file["centre"].as_str().unwrap();
     modules.retain(|m| m.function != wanted);
     let refused = Recipe::parse(&file.to_string(), &modules).unwrap_err();
@@ -594,6 +522,9 @@ fn a_missing_module_is_named() {
 fn a_renamed_module_needs_no_change_of_code() {
     let (scenes, sheets) = copies("rename");
     let mut file = recipe_file();
+    file.as_object_mut()
+        .unwrap()
+        .remove("implantation_compacte");
     let old = file["centre"].as_str().unwrap().to_string();
     let module = modules().into_iter().find(|m| m.function == old).unwrap();
     let text = fs::read_to_string(scenes.join(format!("{}.tscn", module.name))).unwrap();
@@ -606,17 +537,18 @@ fn a_renamed_module_needs_no_change_of_code() {
     fs::write(scenes.join("renamed.tscn"), text).unwrap();
     write_sheets(&scenes, &sheets).unwrap();
     file["centre"] = json!("renamed");
-    file["noeud"] = json!("renamed");
     let modules = places::read_sheets(&sheets).unwrap();
     let recipe = recipe(&file, &modules);
     let port = assemble(&base("any", 6, 100), &recipe, &modules, 1).unwrap();
-    assert_eq!(port.modules[0].function, "renamed");
+    assert_eq!(count(&port, &file["centre"]), 1);
 }
 
 #[test]
 fn a_missing_compact_module_is_named() {
     let (mut modules, file) = (modules(), recipe_file());
-    let wanted = file["locaux"]["marché"].as_str().unwrap();
+    let wanted = file["implantation_compacte"]["halls"][0]["module"]
+        .as_str()
+        .unwrap();
     modules.retain(|module| module.name != wanted);
     let refused = Recipe::parse(&file.to_string(), &modules).unwrap_err();
     assert_eq!(
@@ -629,13 +561,21 @@ fn a_missing_compact_module_is_named() {
 fn a_renamed_compact_module_needs_no_change_of_code() {
     let mut modules = modules();
     let mut file = recipe_file();
-    let old = file["locaux"]["marché"].as_str().unwrap().to_string();
-    let module = modules.iter_mut().find(|m| m.name == old).unwrap();
-    module.name = "renamed_market".to_string();
-    file["locaux"]["marché"] = json!("renamed_market");
+    let halls = file["implantation_compacte"]["halls"]
+        .as_array_mut()
+        .unwrap();
+    for (index, hall) in halls.iter_mut().enumerate() {
+        let old = hall["module"].as_str().unwrap();
+        let module = modules
+            .iter_mut()
+            .find(|module| module.name == old)
+            .unwrap();
+        module.name = format!("renamed_hall_{index}");
+        hall["module"] = json!(module.name);
+    }
     let recipe = recipe(&file, &modules);
     let port = assemble(&base("any", 6, 100), &recipe, &modules, 1).unwrap();
-    assert!(port.modules.iter().any(|m| m.module == "renamed_market"));
+    assert!(port.modules[0].module.starts_with("renamed_hall_"));
 }
 
 /// LX-T07: the committed sheets are those of the scenes; a changed scene is seen.
@@ -728,14 +668,16 @@ fn layout_names_the_scene_and_turns_of_each_module() {
             base.id
         );
         let kiosks = port["information_terminals"].as_array().unwrap();
-        let kiosk = own["borne_accueil"]
-            .as_bool()
-            .or_else(|| file["borne_accueil"].as_bool())
-            .unwrap();
-        assert_eq!(kiosks.len(), usize::from(kiosk), "{}", base.id);
+        let expected_kiosks = if base.kind == "equipe_miniere" {
+            0
+        } else {
+            base.docks.unwrap_or(0).div_euclid(5) as usize
+                + usize::from(base.docks.unwrap_or(0) % 5 != 0)
+        };
+        assert_eq!(kiosks.len(), expected_kiosks, "{}", base.id);
         for id in kiosks {
             let module = &port["modules"][id.as_u64().unwrap() as usize];
-            assert_eq!(module["function"], file["centre"]);
+            assert_eq!(module["function"], "galerie");
         }
         let terminal = if base.on_ground {
             &file["poste"][file["poste"].as_array().unwrap().len() - 1]
@@ -760,6 +702,9 @@ fn layout_names_the_scene_and_turns_of_each_module() {
             "{}",
             base.id
         );
+        if !base.on_ground {
+            assert_eq!(port["gravity_milli_g"], 1000, "{}", base.id);
+        }
     }
     for placed in ports.iter().flat_map(|p| p["modules"].as_array().unwrap()) {
         let module = modules
@@ -796,6 +741,7 @@ fn one_port_keeps_its_identity_and_connected_modules() {
             let peer = joint["peer"].as_u64().unwrap() as usize;
             assert_ne!(peer, index);
             assert!(peer < placed.len());
+            // The ring seam joins its two ends at different drawing coordinates.
             assert!(
                 placed[peer]["joints"]
                     .as_array()
@@ -882,7 +828,7 @@ fn every_mine_has_one_dock_and_the_rooms_of_its_own_recipe() {
             assert!(count(&port, function) >= 1, "{}: {function}", mine.name);
         }
         // Nothing of the town of a port: no captaincy.
-        for function in entries(&file["controle"]) {
+        for function in file["par_port"].as_array().unwrap() {
             assert_eq!(count(&port, function), 0, "{}: {function}", mine.name);
         }
     }

@@ -1,0 +1,14 @@
+{
+  "controle": "d56d9a60c87b3aee",
+  "fonction": "bains",
+  "genere_depuis": "bains.tscn",
+  "hauteur_mm": 8000,
+  "largeur_mm": 8000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    }
+  ]
+}

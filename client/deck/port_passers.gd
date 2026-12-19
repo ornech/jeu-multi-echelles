@@ -52,6 +52,15 @@ func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDEN
 			_room_neighbors[first].append(second)
 		if not _room_neighbors[second].has(first):
 			_room_neighbors[second].append(first)
+	for portal: Dictionary in plan.portals:
+		var first := str(portal.get("piece", ""))
+		var second := str(portal.get("target_piece", ""))
+		if first.is_empty() or second.is_empty():
+			continue
+		if not _room_neighbors.has(first):
+			_room_neighbors[first] = []
+		if not _room_neighbors[first].has(second):
+			_room_neighbors[first].append(second)
 	for neighbors: Array in _room_neighbors.values():
 		neighbors.sort()
 	_search = PathSearch.new(plan, float(grid.cell))
@@ -95,7 +104,8 @@ func snapshot() -> Dictionary:
 			"leg": person.leg, "pause": person.pause, "room": person.room,
 			"previous_room": person.previous_room,
 			"attraction_room": person.get("attraction_room", ""),
-			"journey": person.get("journey", 1)}
+			"journey": person.get("journey", 1),
+			"portal_target": person.get("portal_target", {})}
 	return {"people": people, "last_shot_tick": _last_shot_tick}
 
 
@@ -135,6 +145,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				"fleeing": false, "alive": true, "slot": slot, "leg": slot * 3,
 				"pause": _route_pause(slot, 0), "walking_speed": _passer_speed(slot),
 				"attraction_room": _next_interest_room(home, slot, 0, room), "journey": 1,
+				"portal_target": {},
 				"previous_room": "", "request": 0, "pending": false,
 				"fighting": false, "counter_left": 0.0, "counter_tick": -1,
 				"shot_response": ShotResponse.new()}
@@ -147,6 +158,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				person.previous_room = str(_restored[slot].get("previous_room", ""))
 				person.attraction_room = str(_restored[slot].get("attraction_room", person.attraction_room))
 				person.journey = int(_restored[slot].get("journey", 1))
+				person.portal_target = _restored[slot].get("portal_target", {})
 			_people[slot] = person
 		var alive := bool(entry.get("alive", true))
 		var actor: Avatar = person.avatar
@@ -272,6 +284,7 @@ func on_shot(origin: Vector2, room: String) -> void:
 		person.request = -1
 		person.path = PackedVector2Array()
 		person.fleeing = true
+		person.portal_target = {}
 		person.shot_response.start()
 		var current: Vector2 = (person.avatar as Avatar).position / PX
 		var goal := _exit_away(current, origin, str(person.room))
@@ -304,6 +317,7 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		person.pending = false
 		person.path = result.path
 		if person.path.is_empty():
+			person.portal_target = {}
 			person.attraction_room = ""
 		if person.path.is_empty() and not bool(person.fleeing):
 			person.pause = _route_pause(int(result.slot), int(person.leg))
@@ -374,6 +388,11 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 				path.remove_at(0)
 				person.path = path
 				if path.is_empty():
+					var portal: Dictionary = person.get("portal_target", {})
+					if not portal.is_empty() and not bool(person.fleeing):
+						actor.position = (portal.target as Vector2) * PX
+						person.room = str(portal.target_piece)
+						person.portal_target = {}
 					if person.shot_response.phase == "fleeing":
 						person.shot_response.reached_safety()
 					elif str(person.room) == str(person.get("attraction_room", "")):
@@ -402,14 +421,25 @@ func _walking_goals(person: Dictionary) -> Array:
 		attraction_room = _next_interest_room(start, int(person.slot), int(person.get("journey", 1)), str(person.room))
 		person.journey = int(person.get("journey", 1)) + 1
 		person.attraction_room = attraction_room
+	person.portal_target = {}
 	if not attraction_room.is_empty():
 		var route_edge: Dictionary = _next_edge_toward(str(person.room), attraction_room)
 		var target_room := str(route_edge.get("room", ""))
 		if target_room.is_empty():
 			return goals
-		var destination := _home(int(person.slot) + int(person.leg) * 7, target_room, start)
+		var destination: Vector2
+		if bool(route_edge.get("portal", false)):
+			destination = _portal_floor(str(person.room), route_edge.get("at", Vector2.INF))
+			var landing := _portal_floor(target_room, route_edge.get("target", Vector2.INF))
+			if not destination.is_finite() or not landing.is_finite():
+				person.attraction_room = ""
+				return goals
+			person.portal_target = {"target": landing, "target_piece": target_room}
+		else:
+			destination = _home(int(person.slot) + int(person.leg) * 7, target_room, start)
 		if destination.is_finite():
-			destination = _vary_destination(destination, target_room, int(person.slot), int(person.leg))
+			if not bool(route_edge.get("portal", false)):
+				destination = _vary_destination(destination, target_room, int(person.slot), int(person.leg))
 			goals.append(destination)
 		return goals
 	# Fixtures without interest modules keep the existing local circuit.
@@ -446,13 +476,15 @@ func _walking_goals(person: Dictionary) -> Array:
 
 
 func _interest_rooms() -> Array[String]:
+	var public_hall: int = preload("res://deck/port_plan.gd").public_hall(_layout)
 	var modules := {}
 	for module: Dictionary in _layout.get("modules", []):
 		var id := int(module.get("id", -1))
-		var is_interest: bool = str(module.get("role", "")) in ["service", "authority"] \
+		var is_interest: bool = id == public_hall \
+			or str(module.get("role", "")) in ["service", "authority"] \
 			or not module.get("places", []).is_empty()
-		is_interest = is_interest and str(module.get("module", "")) not in ["sas", "manchon"] \
-			and str(module.get("function", "")) not in ["sas", "manchon"]
+		is_interest = is_interest and str(module.get("module", "")) not in ["sas", "manchon", "ascenseur"] \
+			and str(module.get("function", "")) not in ["sas", "manchon", "ascenseur"]
 		if is_interest:
 			modules[id] = true
 	var result: Array[String] = []
@@ -464,7 +496,7 @@ func _interest_rooms() -> Array[String]:
 
 
 ## Rooms where a quest requester may wait: public rooms reachable from the reception hall,
-## never an airlock or a sleeve; the preferred services (bar, canteen) come first.
+## never an airlock, a sleeve or a lift; the preferred services (bar, canteen) come first.
 func requester_rooms() -> Array[String]:
 	var reception := "port_%d_room" % preload("res://deck/port_plan.gd").public_hall(_layout)
 	var preferred: Array = _route_style.get("quest_requester_services", [])
@@ -482,11 +514,18 @@ func requester_rooms() -> Array[String]:
 	return first + others
 
 
-## The walk from `from` out of the port: into the node between the quarters. Empty when out
-## of reach.
+## The walk from `from` out of the port: to a lift landing of the public hall when it has one,
+## else into the hall. Empty when out of reach.
 func exit_route(from: Vector2) -> PackedVector2Array:
 	var hall := "port_%d_room" % preload("res://deck/port_plan.gd").public_hall(_layout)
-	var target := free_floor_in(hall, func(_point: Vector2) -> bool: return true)
+	var target := Vector2.INF
+	for portal: Dictionary in _plan.portals:
+		if str(portal.get("piece", "")) == hall:
+			target = _portal_floor(hall, portal.get("at", Vector2.INF))
+			if target.is_finite():
+				break
+	if not target.is_finite():
+		target = free_floor_in(hall, func(_point: Vector2) -> bool: return true)
 	if not target.is_finite():
 		return PackedVector2Array()
 	return _grid.path(from, target)
@@ -522,6 +561,18 @@ func _module_service(room: String) -> String:
 	return ""
 
 
+## A lift landing can coincide with furniture; use the nearest free floor in the same room.
+func _portal_floor(room: String, preferred: Vector2) -> Vector2:
+	if not preferred.is_finite():
+		return Vector2.INF
+	for ring in 21:
+		for direction in 16:
+			var candidate := preferred + Vector2.from_angle(TAU * direction / 16.0) * (ring * 0.1)
+			if str(_plan.piece_at(candidate).get("piece", "")) == room and _public_floor(candidate):
+				return candidate
+	return Vector2.INF
+
+
 ## Reproducible weighted choice among reachable public services, independent of route length.
 func _next_interest_room(point: Vector2, slot: int, leg: int, previous := "") -> String:
 	var origin: String = str(_plan.piece_at(point).get("piece", ""))
@@ -550,16 +601,17 @@ func _destination_weight(room: String) -> int:
 	var services: Dictionary = attraction.get("services", {})
 	var weights: Dictionary = attraction.get("weights", {})
 	var module_id := int(room.split("_")[1])
+	var reception: int = preload("res://deck/port_plan.gd").public_hall(_layout)
 	for module: Dictionary in _layout.get("modules", []):
 		if int(module.get("id", -1)) != module_id:
 			continue
-		var service := str(module.get("function", module.get("module", "")))
+		var service := "public_reception" if module_id == reception else str(module.get("module", ""))
 		var category := str(services.get(service, attraction.get("default", "work")))
 		return maxi(0, int(weights.get(category, 1)))
 	return 1
 
 
-## Room routes follow the doors.
+## Room routes include doors and explicit portal transitions.
 func _next_room_toward(start: String, target: String) -> String:
 	return str(_next_edge_toward(start, target).get("room", ""))
 
@@ -575,7 +627,15 @@ func _next_edge_toward(start: String, target: String) -> Dictionary:
 			for neighbor: String in _room_neighbors.get(room, []):
 				if steps.has(neighbor):
 					continue
-				steps[neighbor] = {"room": neighbor} if room == start else steps[room]
+				var edge := {"room": neighbor}
+				for portal: Dictionary in _plan.portals:
+					if str(portal.get("piece", "")) == room \
+							and str(portal.get("target_piece", "")) == neighbor:
+						edge = {"room": neighbor, "portal": true,
+							"at": portal.get("at", Vector2.ZERO),
+							"target": portal.get("target", Vector2.ZERO)}
+						break
+				steps[neighbor] = edge if room == start else steps[room]
 				queue.append(neighbor)
 		_room_steps[start] = steps
 	return _room_steps[start].get(target, {})
@@ -650,7 +710,12 @@ func _module_size(room: String) -> Vector2:
 
 
 func _public_floor(point: Vector2) -> bool:
-	return _grid.is_free(point)
+	if not _grid.is_free(point):
+		return false
+	for prop: Dictionary in _plan.props:
+		if str(prop.kind) == "shopfront" and (prop.rect as Rect2).has_point(point):
+			return false
+	return true
 
 
 func _home(slot: int, room: String, away := Vector2.INF) -> Vector2:

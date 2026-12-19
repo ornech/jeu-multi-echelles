@@ -305,25 +305,17 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | fiche de module (générée depuis sa scène) | `ModuleSheet` |
 | raccord (point d'un module où un autre se branche) | `Connector` |
 | recette du port | `PortRecipe` |
-| squelette (forme d'ensemble d'un plan de port ; obsolète depuis 2026-12-18) | `Skeleton` |
-| aile (les postes de quai d'une même galerie ; obsolète depuis 2026-12-18) | `Wing` |
+| squelette (forme d'ensemble d'un plan de port) | `Skeleton` |
+| aile (les postes de quai d'une même galerie) | `Wing` |
 | aire de pose | `LandingPad` |
 | manchon d'accès | `AccessSleeve` |
-| allée marchande (galerie de commerces partant du hall ; obsolète depuis 2026-12-18) | `Concourse` |
+| allée marchande (galerie de commerces partant du hall) | `Concourse` |
 | guichet (accès aux services de l'organisation qui contrôle le lieu) | `ControlCounter` |
 | socle (commerces et services présents dans toute base) | `CoreServices` |
 | tirage de boutiques (commerces propres à une base) | `DrawnServices` |
-| moyeu (partie immobile et sans pesanteur d'une station, qui tient les quais ; obsolète depuis 2026-12-18) | `Hub` |
-| anneau (partie tournante d'une station, dessinée déroulée ; obsolète depuis 2026-12-18) | `Ring` |
-| ascenseur (passage entre l'anneau et le moyeu ; obsolète depuis 2026-12-18) | `Lift` |
-| croissance (assemblage d'un port par ajouts successifs autour de son nœud central) | `grow` |
-| quartier (des quais, de vie : partie d'un port séparée de l'autre) | `Quarter` |
-| nœud central (jonction de 4 × 4 m, seul passage ordinaire entre les deux quartiers) | `hall` (module `noeud`) |
-| tronçon (couloir de 12 m de long au plus) | module `troncon_*` |
-| locaux de contrôle (capitainerie, guichet, accueil de police : petites pièces autour du nœud central) | `capitainerie`, `guichet`, `accueil_police` |
-| liaison de secours (couloir fermé entre les quartiers, hors du nœud central) | `emergency` |
-| plafond de distance (marche maximale admise du sas à un lieu) | `caps` |
-| amarrable (classe de vaisseau qui accoste à un poste ; les autres restent en orbite) | `amarrable` |
+| moyeu (partie immobile et sans pesanteur d'une station, qui tient les quais) | `Hub` |
+| anneau (partie tournante d'une station, dessinée déroulée) | `Ring` |
+| ascenseur (passage entre l'anneau et le moyeu) | `Lift` |
 | repère | `Landmark` |
 | signature d'établissement | `SettlementStyle` |
 | trace | `Trace` |

@@ -1,0 +1,49 @@
+{
+  "controle": "15bfa7cdf9080153",
+  "fonction": "moyeu",
+  "genere_depuis": "moyeu_compact.tscn",
+  "hauteur_mm": 16000,
+  "largeur_mm": 16000,
+  "raccords": [
+    {
+      "cote": "nord",
+      "x_mm": 4000,
+      "y_mm": 0
+    },
+    {
+      "cote": "nord",
+      "x_mm": 12000,
+      "y_mm": 0
+    },
+    {
+      "cote": "est",
+      "x_mm": 16000,
+      "y_mm": 4000
+    },
+    {
+      "cote": "est",
+      "x_mm": 16000,
+      "y_mm": 12000
+    },
+    {
+      "cote": "sud",
+      "x_mm": 4000,
+      "y_mm": 16000
+    },
+    {
+      "cote": "sud",
+      "x_mm": 12000,
+      "y_mm": 16000
+    },
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 4000
+    },
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 12000
+    }
+  ]
+}

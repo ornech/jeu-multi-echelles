@@ -303,6 +303,7 @@ var _vessel_grid: WalkGrid
 var _station_drawing: DeckDrawing
 var _station_map_transform := Transform2D.IDENTITY
 var _station_plan: DeckPlan
+var _portals: Array = []
 var _escort: PoliceEscort
 var _bail_pending := false
 var _police_deployment: PoliceDeployment
@@ -1536,6 +1537,14 @@ func interaction_near() -> Dictionary:
 				candidates.append({"action": "return", "distance":
 						position_m.distance_to(_station_hatch_centre()), "priority": 70})
 		else:
+			for portal: Dictionary in _portals:
+				if str(portal.get("piece", "")) != shown_room:
+					continue
+				var portal_distance := position_m.distance_to(Vector2(portal.at))
+				if portal_distance < CONSOLE_REACH:
+					candidates.append({"action": "port_lift", "distance": portal_distance,
+						"priority": 70, "target": portal.target,
+						"target_piece": portal.target_piece, "point": portal.at})
 			# Every piece of furniture the plan declares interactive is offered under its own
 			# identifier and screen; the client never names a piece of the world.
 			var console_declared := false
@@ -2048,6 +2057,14 @@ func handle_game_input(event: InputEvent) -> void:
 				door.advance(0.0, not door.wanted_open)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E \
+			and str(interaction.get("action", "")) == "port_lift":
+		position_m = Vector2(interaction.target)
+		shown_room = str(interaction.target_piece)
+		avatar.position = position_m * PX
+		camera.position = avatar.position
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "screen":
 		interaction_used.emit(str(interaction.get("interaction_id", "")),
 				str(interaction.get("screen", "")), int(interaction.get("index", -1)),
@@ -2288,7 +2305,7 @@ func _object_at(at: Vector2) -> Dictionary:
 		return {}
 	for prop: Dictionary in source.props:
 		if str(prop.get("piece", "")) != shown_room or str(prop.get("kind", "")) \
-				== "marking":
+				in ["shopfront", "shop_wall", "marking"]:
 			continue
 		var rect: Rect2 = prop.rect
 		if at.clamp(rect.position, rect.end).distance_to(at) <= DeckPlan.RADIUS + 0.02:
@@ -2865,13 +2882,31 @@ func _place_in(room: String) -> void:
 	if plan == null or plan.piece_named(room).is_empty():
 		return
 	_trace_connection("place_in room=%s from=%s position=%s" % [room, shown_room, position_m])
-	position_m = plan.centre_of(room)
+	position_m = _public_port_position(room, plan.centre_of(room))
 	shown_room = room
 	_trace_connection("place_in done room=%s position=%s" % [shown_room, position_m])
 	if avatar != null:
 		avatar.position = position_m * PX
 	if camera != null:
 		camera.position = position_m * PX
+
+
+## A room centre or a saved point may now be inside a staffed kiosk. Public arrivals and
+## restored player positions stay in the same room, on free floor outside those enclosures.
+func _public_port_position(room: String, preferred: Vector2) -> Vector2:
+	var kiosks: Array = plan.props.filter(func(prop: Dictionary) -> bool:
+		return str(prop.piece) == room and str(prop.kind) == "shopfront")
+	if kiosks.is_empty():
+		return preferred
+	if plan.is_free(preferred, _openness()) \
+			and not kiosks.any(func(prop: Dictionary) -> bool: return prop.rect.has_point(preferred)):
+		return preferred
+	var span: Vector2 = plan.piece_named(room).rect.size
+	for step in range(1, ceili(span.length() / DeckPlan.RADIUS)):
+		for point: Vector2 in _places.floor_near(room, preferred, step * DeckPlan.RADIUS):
+			if not kiosks.any(func(prop: Dictionary) -> bool: return prop.rect.has_point(point)):
+				return point
+	return preferred
 
 
 func _vessel_room() -> String:
@@ -3403,8 +3438,12 @@ func _station_officer_home(room: String, taken: Array) -> Vector2:
 				for point: Vector2 in _places.floor_near(room, source, distance):
 					if _room_for_place(point, taken) and _composite_grid.is_clear(source, point):
 						return point
+	var public_room := "port_%d_room" % PortPlan.public_hall(_port_layout)
+	var service := "police" if room == public_room else "police_poste"
 	for prop: Dictionary in _station_plan.props:
-		if str(prop.get("piece", "")) != room or str(prop.get("service_id", "")) != "police_poste":
+		if str(prop.get("piece", "")) != room or str(prop.get("service_id", "")) != service:
+			continue
+		if str(prop.get("kind", "")) in ["shopfront", "shop_wall"]:
 			continue
 		var direction := Vector2.DOWN.rotated(float(prop.get("turns", 0)) * PI * 0.5)
 		var preferred: Vector2 = prop.rect.get_center() + direction * 1.15
@@ -3477,21 +3516,37 @@ func _add_station_clerk() -> void:
 		return
 
 
-## Adds a visible, non-interactive attendant behind each service counter that no clerk
-## or police officer already staffs.
+## Adds a visible, non-interactive attendant to each fixed shop without an existing clerk.
 func _add_shop_attendants() -> void:
 	if _station_plan == null:
 		return
-	var seen := {}
-	for counter: Dictionary in _station_plan.props:
-		if str(counter.get("kind", "")) != "service_counter":
+	var counters := {}
+	for prop: Dictionary in _station_plan.props:
+		if str(prop.get("kind", "")) != "service_counter":
 			continue
-		var service := str(counter.get("service_id", ""))
-		var name := "%s:%s" % [str(counter.get("piece", "")), service]
-		if service.is_empty() or service == "police_poste" or seen.has(name) \
-				or not str(counter.get("interaction_id", "")).is_empty():
+		var service := str(prop.get("service_id", ""))
+		if service.is_empty():
+			continue
+		var key := "%s:%s" % [str(prop.get("piece", "")), service]
+		if not counters.has(key):
+			counters[key] = prop
+	var seen := {}
+	for shop: Dictionary in _station_plan.props:
+		if str(shop.get("kind", "")) != "shopfront":
+			continue
+		var service := str(shop.get("service_id", ""))
+		var name := "%s:%s" % [str(shop.get("piece", "")), service]
+		if service.is_empty() or not counters.has(name):
+			continue
+		var counter: Dictionary = counters[name]
+		var interaction := str(counter.get("interaction_id", ""))
+		if not interaction.is_empty() and interaction != "delivery_clerk":
 			continue
 		var front := Vector2.DOWN.rotated(float(counter.get("turns", 0)) * PI * 0.5)
+		var position_px: Vector2 = (counter.rect.get_center() - front * 0.75) * PX
+		if interaction == "delivery_clerk" and station_clerk != null \
+				and station_clerk.position.distance_squared_to(position_px) < 0.01:
+			continue
 		seen[name] = true
 		var actor: Avatar = _shop_attendants.get(name)
 		if actor == null:
@@ -3500,7 +3555,7 @@ func _add_shop_attendants() -> void:
 			actor.greyscale = true
 			actor.pose = "tablet"
 			_shop_attendants[name] = actor
-		actor.position = (counter.rect.get_center() - front * 0.75) * PX
+		actor.position = position_px
 		actor.facing = front
 		actor.visible = docked
 	for name: String in _shop_attendants.keys():
@@ -3545,6 +3600,7 @@ func _refresh_trade_furniture() -> void:
 	_add_trade_clerks()
 	_add_shop_attendants()
 	if shown_room in changed_rooms and not outside:
+		position_m = _public_port_position(shown_room, position_m)
 		avatar.position = position_m * PX
 	# A new counter may occupy the character's former standing point; stay in this room.
 	if shown_room in changed_rooms and not outside and not plan.is_free(position_m, _openness()):
@@ -3701,6 +3757,7 @@ func _restore_player_display(saved: Dictionary) -> void:
 	position_m = saved.position
 	if bool(piece.get("local_only", false)) and (saved.port_position as Vector2).is_finite():
 		position_m = _station_map_transform * (saved.port_position as Vector2)
+	position_m = _public_port_position(room, position_m)
 	facing_m = saved.facing
 	pistol_drawn = bool(saved.pistol) and _hand_allows("shoot")
 	sitting = bool(saved.sitting)
@@ -3923,6 +3980,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	if interiors.has(vessel_class):
 		layout = interiors[vessel_class].layout()
 	plan = DeckPlan.new(received, _settings, layout)
+	_portals = received.get("portals", [])
 	var station_source := _station_source_for(dock_name,
 		_vessel_source.get("plan", received))
 	_station_map_transform = station_source.get("map_transform", Transform2D.IDENTITY)
@@ -4118,6 +4176,7 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 			_vessel_pieces[piece_name] = true
 	combined.get("pieces", []).append_array(station.get("pieces", []))
 	combined.get("doors", []).append_array(station.get("doors", []))
+	combined["portals"] = station.get("portals", [])
 	return combined
 
 
@@ -5335,6 +5394,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.aboard.leave_ship")
 		"return":
 			return texts.text("client.cargo.return_to_ship")
+		"port_lift":
+			return texts.text("client.port.use_lift")
 		"private_door":
 			return texts.text("client.aboard.private_door.close" if interaction.open \
 					else "client.aboard.private_door.open")
@@ -5355,6 +5416,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 func room_name(room: String) -> String:
 	if plan == null:
 		return ""
+	if not _port_layout.is_empty() and room == "port_%d_room" % PortPlan.public_hall(_port_layout):
+		return texts.text("client.port_info.sign_hall")
 	var parts := room.split("_")
 	if parts.size() == 3 and parts[0] == "port" and parts[2] == "room":
 		for module: Dictionary in _port_layout.get("modules", []):

@@ -712,7 +712,7 @@ fn the_presets_of_a_class_follow_their_shares() {
             *drawn.entry(preset).or_default() += 1;
         }
     }
-    for class in expected.classes.keys() {
+    for (class, _) in expected.classes.iter() {
         let own: Vec<&String> = expected
             .preset
             .iter()
