@@ -13,6 +13,9 @@ var spheres: Dictionary = {}
 ## The surfaces of the map (tools/system_map/textures.json), or empty without the file.
 var surfaces: Dictionary = {}
 var _world := Node3D.new()
+## The aim the camera shows, turning towards that of the sky, and the real time it was shown at.
+var _shown_aim := Vector2.ZERO
+var _shown_ms := 0
 
 
 func _init(display: Dictionary) -> void:
@@ -66,9 +69,21 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 		if not seen.has(key):
 			spheres[key].queue_free()
 			spheres.erase(key)
-	var aim: Vector2 = scene.camera.aim
-	camera.look_at_from_position(Vector3.ZERO, in_scene(aim), Vector3.UP)
+	_shown_aim = turned(_shown_aim, scene.camera.aim, float(now_ms - _shown_ms),
+			float(settings.get("camera_turn_ms", 0)))
+	_shown_ms = now_ms
+	scene.camera.aim = _shown_aim
+	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), Vector3.UP)
 	return scene
+
+
+## The aim `shown` turned towards `wanted` after `elapsed_ms` real milliseconds: most of the way
+## after `lasting_ms`, never past it; at once the first time or with no lasting.
+static func turned(shown: Vector2, wanted: Vector2, elapsed_ms: float, lasting_ms: float) -> Vector2:
+	if shown.is_zero_approx() or lasting_ms <= 0.0:
+		return wanted
+	var share := 1.0 - exp(-maxf(elapsed_ms, 0.0) / lasting_ms)
+	return shown.rotated(shown.angle_to(wanted) * share)
 
 
 func _sphere(key: String) -> MeshInstance3D:

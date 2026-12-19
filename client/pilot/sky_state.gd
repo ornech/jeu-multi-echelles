@@ -5,6 +5,7 @@ extends RefCounted
 
 const DAY_MS := 86400000.0
 const FULL_TURN_NDEG := 360000000000.0
+const Flight := preload("res://pilot/mfd/flight.gd")
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
@@ -89,12 +90,43 @@ func absolute(key: String, time_ms: float) -> Vector2:
 	return at
 
 
-## The vessel at `now_ms`: the last position, moved by its velocity over the world time since.
+## The vessel at `now_ms`: along its flight while it lasts; otherwise from its last position,
+## turned around the central body at the angular speed of its last velocity, so a vessel moored or
+## holding in orbit stays on the orbit of its station instead of drifting off it in a straight line.
 func vessel(now_ms: int) -> Vector2:
+	return motion(world_ms(now_ms)).position
+
+
+## The vessel at `time_ms`: {"position", "velocity", "nose"}, the nose being the direction its
+## camera looks along (specs/noyau/vue-pilote.md, 3.5): the thrust before the switch, against it
+## after, that is along the approach; along the velocity without thrust; zero at rest.
+func motion(time_ms: float) -> Dictionary:
+	var flight: Dictionary = pilot.get("flight", {})
+	if _flying(flight, time_ms):
+		var along := Flight.state(flight, time_ms)
+		var nose: Vector2 = along.velocity
+		if time_ms < float(flight.arrival_ms):
+			var thrusts: Array = flight.thrust_nm_s2
+			var early := time_ms < float(flight.switch_at_ms)
+			var push := Vector2(float(thrusts[0][0]), float(thrusts[0][1])) if early \
+					else -Vector2(float(thrusts[1][0]), float(thrusts[1][1]))
+			if not push.is_zero_approx():
+				nose = push
+		return {"position": along.position, "velocity": along.velocity, "nose": nose.normalized()}
 	var at := Vector2(float(pilot.get("x_m", 0)), float(pilot.get("y_m", 0)))
-	var velocity: Array = pilot.get("velocity_mm_s", [0, 0])
-	var since_s := (world_ms(now_ms) - float(pilot.get("time_ms", 0))) / 1000.0
-	return at + Vector2(float(velocity[0]), float(velocity[1])) / 1000.0 * since_s
+	var speed: Array = pilot.get("velocity_mm_s", [0, 0])
+	var velocity := Vector2(float(speed[0]), float(speed[1])) / 1000.0
+	var turn := 0.0 if at.length() < 1.0 else at.cross(velocity) / at.length_squared()
+	var angle := turn * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
+	velocity = velocity.rotated(angle)
+	return {"position": at.rotated(angle), "velocity": velocity, "nose": velocity.normalized()}
+
+
+## Whether the flight places the vessel at `time_ms`: from its departure to its end, and past it
+## for a flight that runs dry, where it drifts.
+static func _flying(flight: Dictionary, time_ms: float) -> bool:
+	return not flight.is_empty() and time_ms >= float(flight.departure_ms) \
+			and (time_ms < float(flight.end_ms) or bool(flight.get("runs_dry", false)))
 
 
 ## The bodies around the central body of the vessel, that body first.
@@ -109,27 +141,27 @@ func around() -> Array[String]:
 	return found
 
 
-## Where the camera looks, in the common plane: towards the arrival in flight, towards the
-## central body otherwise; along the x axis when the vessel stands at the point aimed at.
-func aim(from: Vector2) -> Vector2:
-	var target := Vector2.ZERO
-	var flight: Dictionary = pilot.get("flight", {})
-	if not flight.is_empty():
-		target = Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
-	var towards := target - from
-	return towards.normalized() if towards.length() > 1.0 else Vector2.RIGHT
+## Where the camera looks, in the common plane: along the nose of the vessel; towards the central
+## body at rest; along the x axis when the vessel stands at its centre.
+func aim(from: Vector2, time_ms: float) -> Vector2:
+	var nose: Vector2 = motion(time_ms).nose
+	if not nose.is_zero_approx():
+		return nose
+	return -from.normalized() if from.length() > 1.0 else Vector2.RIGHT
 
 
 ## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Within `lowest`
-## radii of a body, it is moved back to that distance, on the side opposite to its aim.
+## radii of a body, it is pushed out along the radius to that distance, so it never jumps.
 func camera(at: Vector2, time_ms: float, lowest: float) -> Dictionary:
-	var looking := aim(at)
+	var looking := aim(at, time_ms)
 	var position := at
 	for key in around():
 		var centre := orbit_point(bodies[key], time_ms)
 		var reach := float(bodies[key].radius_m) * lowest
-		if position.distance_to(centre) < reach:
-			position = centre - looking * reach
+		var out := position - centre
+		if out.length() < reach:
+			var side := out.normalized() if out.length() > 1.0 else -looking
+			position = centre + side * reach
 	return {"position": position, "aim": looking}
 
 
