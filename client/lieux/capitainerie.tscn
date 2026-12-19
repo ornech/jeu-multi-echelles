@@ -12,10 +12,27 @@ module_function = "capitainerie"
 [node name="room" type="Control" parent="."]
 offset_left = 0.0
 offset_top = 0.0
+offset_right = 576.0
+offset_bottom = 576.0
+script = ExtResource("2")
+genre = "station_room"
+
+[node name="office" type="Control" parent="."]
+offset_left = 576.0
+offset_top = 0.0
 offset_right = 768.0
 offset_bottom = 576.0
 script = ExtResource("2")
 genre = "station_room"
+
+[node name="inner_office" type="Control" parent="."]
+offset_left = 576.0
+offset_top = 0.0
+offset_right = 672.0
+offset_bottom = 96.0
+script = ExtResource("3")
+between = PackedStringArray("room", "office")
+service = "securite"
 
 [node name="door_1" type="Control" parent="."]
 offset_left = 0.0
@@ -31,8 +48,8 @@ script = ExtResource("4")
 kind = "counter"
 size = Vector2(0.8, 3.6)
 
-[node name="console_1" type="Node2D" parent="room"]
-position = Vector2(720, 288)
+[node name="console_1" type="Node2D" parent="office"]
+position = Vector2(144, 288)
 script = ExtResource("4")
 kind = "console"
 size = Vector2(0.6, 4)

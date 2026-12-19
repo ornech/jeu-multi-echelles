@@ -20,6 +20,12 @@ func _initialize() -> void:
 			reserved += 1
 	check(reserved == 3, "the cell doors of the police station are reserved to security")
 	module.free()
+	var office: Node = load("res://lieux/capitainerie.tscn").instantiate()
+	var office_doors: Array = office.geometry().get("doors", []).filter(
+		func(door: Dictionary) -> bool: return str(door.get("service", "")) == "securite")
+	check(office_doors.size() == 1 and Array(office_doors[0].between) == ["room", "office"],
+		"the control office behind the harbour master's counter is reserved to security")
+	office.free()
 	var plan := DeckPlan.new({"pieces": [{"piece": "a", "kind": "station_room", "rect": [0, 0, 4, 4]},
 			{"piece": "b", "kind": "station_room", "rect": [4, 0, 4, 4]}],
 		"doors": [{"between": ["a", "b"], "rect": [4, 1, 1, 2], "service": "test.service"}]}, {})
