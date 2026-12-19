@@ -42,7 +42,7 @@
     "id"
   ],
   "x-references": {
-    "appartenir_au_type": "type_objet_personnel",
+    "appartenir_au_type": "objet",
     "etre_possede_par_personnage": "personnage"
   },
   "x-unique": [],

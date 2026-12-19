@@ -20,7 +20,6 @@ fn sources() -> Sources {
     let mut sources = read_sources(&Layout::under(&root)).expect("the files are readable");
     // Quest requesters leave their cohort (QC-R4): they stay out of these counts.
     sources.catalogue.remove("gabarit_de_quete");
-    sources.catalogue.remove("recompenser");
     sources
 }
 

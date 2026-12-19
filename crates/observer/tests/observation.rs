@@ -981,7 +981,7 @@ fn a_world_without_a_line_and_a_line_at_zero_are_drawn_as_such() {
     // A cohort requires a line for every good it consumes: nobody lives here.
     std::fs::write(root.join("data/monde-reference/cohorte.json"), "[]").expect("no cohort");
     // Without a quest template, nothing else happens in this world (QC-R3).
-    for table in ["gabarit_de_quete", "recompenser"] {
+    for table in ["gabarit_de_quete"] {
         let path = root.join(format!("data/catalogue/{table}.json"));
         std::fs::write(path, "[]").expect("no quest");
     }

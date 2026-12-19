@@ -48,8 +48,8 @@ CATALOGUE_TABLES = {
     "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
-    "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "TYPE_OBJET_PERSONNEL",
-    "GABARIT_DE_QUÊTE", "RÉCOMPENSER", "CAPACITÉ_D_OBJET", "DOTATION_DE_DÉPART",
+    "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "OBJET",
+    "GABARIT_DE_QUÊTE", "DOTATION_DE_DÉPART",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -60,10 +60,8 @@ INTEGER_ATTRIBUTES = {
     *(("CONTENEUR", attr) for attr in ("capacité", "durée de préparation")),
     *(("MANUTENTION", attr) for attr in ("durée de mouvement de rampe", "durée de tâche", "durée de trajet équipier", "probabilité de dommage", "fraction de dommage")),
     ("CAUTION_DE_TYPE", "taux de caution"),
-    ("TYPE_OBJET_PERSONNEL", "code"),
     *(("GABARIT_DE_QUÊTE", attr) for attr in ("période de déclenchement", "offres maximales", "durée de validité", "délai de livraison")),
     ("OBJET_PERSONNEL", "quantité"),
-    ("CAPACITÉ_D_OBJET", "dégât"),
     ("DOTATION_DE_DÉPART", "quantité"),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
@@ -180,7 +178,14 @@ TEXT_ID_TABLES = {"CATÉGORIE_DE_POPULATION"}
 BOOLEAN_ATTRIBUTES = {
     ("CLASSE_DE_VAISSEAU", "amarrable"),
     ("PIÈCE_DE_PONT", "cabine privée"),
-    ("TYPE_OBJET_PERSONNEL", "équipable"),
+    ("OBJET", "portable"),
+}
+# Attributes holding a list (jsonb column), with the schema of one element. An object function is
+# one entry naming the function, with its parameters: {"tirer": {"degat": 2}}.
+LIST_ATTRIBUTES = {
+    ("OBJET", "fonctions"): {"type": "object", "minProperties": 1, "maxProperties": 1,
+                             "additionalProperties": {"type": "object"}},
+    ("GABARIT_DE_QUÊTE", "récompenses"): {"type": "string", "minLength": 1},
 }
 # Associations écrites dans les données sous le nom de l'organisation visée, sans clé étrangère : le noyau refuse un nom
 # non déclaré (specs/noyau/cohortes.md, sections 3.1 et 3.4). (table, association) -> colonne.
@@ -310,12 +315,13 @@ CONSTRAINTS = {
     "moteur_de_propulsion": required("designation"),
     "offrir": [*required("emplacements"), bound("greater_than", "emplacements", 0)],
     "gabarit_de_quete": [
-        *required("cle_de_texte", "periode_de_declenchement", "offres_maximales", "duree_de_validite", "delai_de_livraison", "transporter_colis"),
+        *required("cle_de_texte", "periode_de_declenchement", "offres_maximales", "duree_de_validite", "delai_de_livraison", "transporter_colis", "recompenses"),
         bound("greater_than", "periode_de_declenchement", 0),
         bound("greater_than", "offres_maximales", 0),
         bound("greater_than", "duree_de_validite", 0),
         bound("greater_than", "delai_de_livraison", 0),
     ],
+    "objet": required("designation", "portable", "fonctions"),
     "objet_personnel": [
         *required("quantite", "emplacement", "etre_possede_par_personnage"),
         bound("greater_than", "quantite", 0),
@@ -562,6 +568,8 @@ def build_schema(table, rows):
             key = ascii_name(r["attribute"])
             if (table, r["attribute"]) in BOOLEAN_ATTRIBUTES:
                 add(key, {"type": "boolean"}, False)
+            elif (table, r["attribute"]) in LIST_ATTRIBUTES:
+                add(key, {"type": "array", "items": LIST_ATTRIBUTES[table, r["attribute"]]}, False)
             else:
                 add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
             if r["unicities"] and nature == "normal_attribute":

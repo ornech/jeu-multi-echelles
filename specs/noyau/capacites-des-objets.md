@@ -17,13 +17,14 @@ Exemples :
 
 ## 2. Données
 
-- `type_objet_personnel` (existant) : désignation, équipable, statut, source.
-- `capacite_d_objet` (nouvelle) : une ligne par capacité. Champs : type d'objet, primitive, paramètres, statut, source.
-  - primitive `ouvrir` : paramètre `services`, liste des services dont la carte ouvre les portes ;
-  - primitive `tirer` : paramètre `degat`, points de vie retirés par touche.
+- `objet` : catalogue unique des objets. Champs : désignation (clé de traduction), sprite, portable (se porte à la main, sinon passe par un conteneur), fonctions, statut, source. `fonctions` est une liste ; chaque entrée nomme une fonction et porte ses paramètres. Le nom dit où la fonction s'exécute ; un nom inconnu est refusé au chargement.
+  - `ouvrir` (noyau) : paramètre `service`, service dont la carte ouvre les portes ;
+  - `tirer` (noyau) : paramètre `degat`, points de vie retirés par touche ;
+  - `porter` (noyau) : l'objet s'équipe.
+- Les récompenses d'une quête sont une liste écrite dans son gabarit (`recompenses`). Un colis, une récompense ou une dotation de départ doit être portable.
 - `dotation_de_depart` (nouvelle) : type d'objet et quantité remis à chaque personnage joueur au départ, porté. Elle remplace la liste écrite dans le code de `starting.rs`.
 
-Premier jet : deux objets, la carte d'accès (`ouvrir`, `services` : `["securite"]`) et le pistolet (`tirer`, `degat` : 2). Dotation initiale : pistolet et uniforme, portés ; la carte n'est remise à personne.
+Premier jet : deux objets, la carte d'accès (`ouvrir`, `service` : `securite`) et le pistolet (`tirer`, `degat` : 2). Dotation initiale : pistolet et uniforme, portés ; la carte n'est remise à personne.
 
 ## 3. Règles
 

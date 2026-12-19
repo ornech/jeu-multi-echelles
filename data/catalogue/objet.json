@@ -1,57 +1,61 @@
 [
   {
     "id": "1",
-    "code": 1,
-    "equipable": false,
     "designation": "item.pistol",
+    "sprite": "pistolet",
+    "portable": true,
+    "fonctions": [{"tirer": {"degat": 2}}],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },
   {
     "id": "2",
-    "code": 2,
-    "equipable": true,
     "designation": "item.civilian_uniform",
+    "sprite": "veste",
+    "portable": true,
+    "fonctions": [{"porter": {}}],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },
   {
     "id": "3",
-    "code": 3,
-    "equipable": false,
     "designation": "item.personal_parcel",
+    "sprite": "mallette",
+    "portable": true,
+    "fonctions": [],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },
   {
     "id": "4",
-    "code": 4,
-    "equipable": false,
     "designation": "item.antique_watch",
+    "portable": true,
+    "fonctions": [],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },
   {
     "id": "5",
-    "code": 5,
-    "equipable": false,
     "designation": "item.woven_scarf",
+    "portable": true,
+    "fonctions": [],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },
   {
     "id": "6",
-    "code": 6,
-    "equipable": false,
     "designation": "item.bound_notebook",
+    "portable": true,
+    "fonctions": [],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   },
   {
     "id": "7",
-    "code": 7,
-    "equipable": false,
     "designation": "item.access_card",
+    "sprite": "badge",
+    "portable": true,
+    "fonctions": [{"ouvrir": {"service": "securite"}}],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   }

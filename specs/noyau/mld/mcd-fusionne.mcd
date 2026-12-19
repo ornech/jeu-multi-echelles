@@ -9,7 +9,6 @@ ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
 BIEN: id bien, code, désignation, unité, tarif fret, statut, source, provisoire, remplacé par
 CAISSON: id caisson
-CAPACITÉ_D_OBJET: id capacité d'objet, primitive, dégât, service, statut, source
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_DE_SYSTÈME: id catégorie de système, désignation
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
@@ -33,7 +32,7 @@ CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
 CRAN_DE_PROPULSION: clé de cran, ordre, consigne normalisée
 DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source
 ENTRÉE: id entrée, catégorie, contenu, tick
-GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, statut, source, provisoire, remplacé par
+GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, récompenses, statut, source, provisoire, remplacé par
 GENRE_RÉSERVÉ: id genre réservé, statut, source
 GROUPE_DE_PROPULSION: id groupe de propulsion, désignation
 GROUPE_PROPULSION_INSTALLÉ: id groupe installé
@@ -58,6 +57,7 @@ MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
 MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
 NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, réponse, statut, source
+OBJET: id objet, désignation, sprite, portable, fonctions, statut, source
 OBJET_PERSONNEL: id objet personnel, quantité, emplacement
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
@@ -83,7 +83,6 @@ SYSTÈME: id système
 SYSTÈME_EMBARQUÉ: id système embarqué, désignation, état initial, écran, désignation d écran
 TYPE_AFFIRMABLE: id type de fait, désignation
 TYPE_D_INTERFACE: id type d interface, désignation
-TYPE_OBJET_PERSONNEL: id type objet personnel, désignation, code, équipable, statut, source
 UNITÉ: id unité, désignation, décimales, statut, source
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
@@ -94,7 +93,7 @@ VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
 AMARRER, 01 VAISSEAU, 0N LIEU: numéro de dock
 ANNOTER, 11 ANNOTATION, 0N ENTRÉE
 APPARTENIR, 11 SORTE, 0N CATÉGORIE_DE_SYSTÈME
-APPARTENIR_AU_TYPE, 11 OBJET_PERSONNEL, 0N TYPE_OBJET_PERSONNEL
+APPARTENIR_AU_TYPE, 11 OBJET_PERSONNEL, 0N OBJET
 APPARTENIR_ÉQUIPAGE, 01 PERSONNAGE, 1N ÉQUIPAGE
 APPLIQUER_PRÉRÉGLAGE, 01 VAISSEAU, 0N PRÉRÉGLAGE
 APPROVISIONNER, 11 SOURCE_DE_PIÈCES, 0N VALEUR_SOURCÉE
@@ -113,7 +112,6 @@ COMPTOIR_OFFRE, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
 CONCERNER, 11 ALARME, 0N COMPOSANT
 CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N CATÉGORIE_DE_SYSTÈME
 CONFIGURER, 11 PRÉRÉGLAGE, 0N CLASSE_DE_VAISSEAU
-CONFÉRER, 11 CAPACITÉ_D_OBJET, 0N TYPE_OBJET_PERSONNEL
 CONSIGNER_SELON, 11 RÈGLE_DE_CONSIGNATION, 0N VERSION_DE_MODÈLE_DE_ROBOT
 CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation, statut, source
 CONSOMMER_PIÈCES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
@@ -124,7 +122,7 @@ CONTENIR_RÉSERVE, 11 ASTÉROÏDE, 0N VALEUR_SOURCÉE
 CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DESSERVIR, 0N VAISSEAU, 0N [premier lieu] LIEU, 0N [second lieu] LIEU: accélération, durée par caisson, statut, source
 DONNER_SUR, 11 PORTE_EXTÉRIEURE, 0N PIÈCE_DE_PONT
-DOTER, 11 DOTATION_DE_DÉPART, 0N TYPE_OBJET_PERSONNEL
+DOTER, 11 DOTATION_DE_DÉPART, 0N OBJET
 DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DURER_RÉPARATION, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DÉCLARER_CLASSE, 0N CLASSE_DE_VAISSEAU, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
@@ -183,7 +181,6 @@ RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION
 RELIER, 0N INTERFACE, 0N INTERFACE
 REMPLIR_AU_DÉPART, 0N VAISSEAU, 0N UNITÉ: quantité, statut, source
 RENDRE, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
-RÉCOMPENSER, 0N GABARIT_DE_QUÊTE, 0N TYPE_OBJET_PERSONNEL
 RÉDIGER_ANNOTATION, 11 ANNOTATION, 0N PERSONNAGE
 RÉGIR_ORGANISATION, 01 STATUTS, 11 ORGANISATION
 SERVIR_JOURNAL, 11 ROBOT, 01 JOURNAL: date de synchronisation
@@ -195,7 +192,7 @@ SIÉGER, 01 ORGANISATION, 0N LIEU
 STOCKER_JOURS, 11 MODÈLE_DE_MINE, 0N VALEUR_SOURCÉE
 SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
-TRANSPORTER_COLIS, 11 GABARIT_DE_QUÊTE, 0N TYPE_OBJET_PERSONNEL
+TRANSPORTER_COLIS, 11 GABARIT_DE_QUÊTE, 0N OBJET
 UTILISER_GROUPE_DE_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N GROUPE_DE_PROPULSION
 UTILISER_SYSTÈME_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N SYSTÈME
 VERSIONNER, 11 VERSION_DE_MODÈLE_DE_ROBOT, 0N MODÈLE_DE_ROBOT

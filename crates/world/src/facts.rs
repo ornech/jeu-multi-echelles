@@ -163,13 +163,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "reason": reason}),
         )?);
     }
-    for r in each(c, "type_objet_personnel") {
-        out.push(typed(
-            "personal_item.type.defined",
-            json!({"item_type": r.id("code")?, "equipable": r.row["equipable"]}),
-        )?);
-    }
-    out.extend(item_capabilities(c)?);
+    out.extend(items(c)?);
     let templates = quest_templates(c)?;
     if !templates.is_empty()
         && let Some((given_names, family_names)) = &src.inhabitant_names
@@ -831,35 +825,84 @@ const QUEST_STEPS: [&str; 6] = [
     "failed",
 ];
 
-/// The item type code of a personal item type row, designated by its identifier.
-fn item_type_code(c: &BTreeMap<String, Table>, r: &Row, col: &str) -> Result<u64, LoadError> {
-    let id = r.text(col)?;
-    each(c, "type_objet_personnel")
-        .find(|t| same(t.row, "id", &id))
-        .ok_or_else(|| r.bad(col))?
-        .id("code")
-}
+/// The functions of an object that the kernel carries out, by the name the catalogue gives them.
+/// A function the kernel does not know is refused: its name says where it runs.
+const KERNEL_FUNCTIONS: [&str; 3] = ["tirer", "ouvrir", "porter"];
 
-/// One definition per item capability of the catalogue; the catalogue names the primitives
-/// in French (`specs/noyau/capacites-des-objets.md`).
-fn item_capabilities(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
-    each(c, "capacite_d_objet")
-        .map(|r| {
-            let capability = match r.text("primitive")?.as_str() {
-                "tirer" => ItemCapability::Shoot {
-                    damage: u32::try_from(r.number("degat")?).map_err(|_| r.bad("degat"))?,
-                },
-                "ouvrir" => ItemCapability::Open {
-                    services: vec![r.text("service")?],
-                },
-                _ => return Err(r.bad("primitive")),
-            };
-            Ok(FactPayload::PersonalItemCapabilityDefined {
-                item_type: ItemTypeId(item_type_code(c, &r, "conferer")?),
-                capability,
-            })
+/// The functions of a catalogue object: each entry names one function and holds its parameters.
+fn functions<'a>(r: &Row<'a>) -> Result<Vec<(&'a str, &'a Value)>, LoadError> {
+    let Some(list) = r.row["fonctions"].as_array() else {
+        return Err(r.bad("fonctions"));
+    };
+    list.iter()
+        .map(|entry| {
+            entry
+                .as_object()
+                .and_then(|map| map.iter().next())
+                .filter(|(name, _)| KERNEL_FUNCTIONS.contains(&name.as_str()))
+                .map(|(name, params)| (name.as_str(), params))
+                .ok_or_else(|| r.bad("fonctions"))
         })
         .collect()
+}
+
+/// The item type code of the catalogue object named in column `col` of `r`; an object that
+/// cannot be carried by hand is refused when `carried`.
+fn item_type_code(
+    c: &BTreeMap<String, Table>,
+    r: &Row,
+    id: &str,
+    col: &str,
+) -> Result<u64, LoadError> {
+    let object = each(c, "objet")
+        .find(|o| same(o.row, "id", id))
+        .ok_or_else(|| r.bad(col))?;
+    if object.row["portable"] != Value::Bool(true) {
+        return Err(r.bad(col));
+    }
+    id.parse().map_err(|_| r.bad(col))
+}
+
+/// The definition of each catalogue object and one capability per function it confers
+/// (`specs/noyau/capacites-des-objets.md`); the object identifier is its item type code.
+fn items(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
+    let mut out = Vec::new();
+    for r in each(c, "objet") {
+        let item_type: u64 = r.text("id")?.parse().map_err(|_| r.bad("id"))?;
+        let functions = functions(&r)?;
+        out.push(typed(
+            "personal_item.type.defined",
+            json!({"item_type": item_type,
+                   "equipable": functions.iter().any(|(name, _)| *name == "porter")}),
+        )?);
+        for (name, params) in functions {
+            let capability = match name {
+                "tirer" => ItemCapability::Shoot {
+                    damage: params["degat"]
+                        .as_u64()
+                        .and_then(|d| u32::try_from(d).ok())
+                        .ok_or_else(|| r.bad("fonctions"))?,
+                },
+                "ouvrir" => ItemCapability::Open {
+                    services: vec![
+                        params["service"]
+                            .as_str()
+                            .ok_or_else(|| r.bad("fonctions"))?
+                            .to_string(),
+                    ],
+                },
+                _ => continue,
+            };
+            out.push(FactPayload::PersonalItemCapabilityDefined {
+                item_type: ItemTypeId(item_type),
+                capability,
+            });
+        }
+    }
+    for r in each(c, "dotation_de_depart") {
+        item_type_code(c, &r, &r.text("doter")?, "doter")?;
+    }
+    Ok(out)
 }
 
 /// One definition per quest template of the catalogue (QC-R1).
@@ -869,16 +912,27 @@ fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, Load
         let id = r.text("id")?;
         let template: u64 = id.parse().map_err(|_| r.bad("id"))?;
         let key = r.text("cle_de_texte")?;
-        let rewards = each(c, "recompenser")
-            .filter(|l| same(l.row, "gabarit_de_quete", &id))
-            .map(|l| item_type_code(c, &l, "type_objet_personnel").map(ItemTypeId))
+        let rewards = r.row["recompenses"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .map(|reward| {
+                let reward = reward.as_str().ok_or_else(|| r.bad("recompenses"))?;
+                item_type_code(c, &r, reward, "recompenses").map(ItemTypeId)
+            })
             .collect::<Result<Vec<_>, _>>()?;
         if rewards.is_empty() {
             return Err(r.bad("id"));
         }
         out.push(FactPayload::QuestTemplateDefined {
             template,
-            parcel_type: ItemTypeId(item_type_code(c, &r, "transporter_colis")?),
+            parcel_type: ItemTypeId(item_type_code(
+                c,
+                &r,
+                &r.text("transporter_colis")?,
+                "transporter_colis",
+            )?),
             rewards,
             period_ticks: r.number("periode_de_declenchement")?,
             max_offers: u32::try_from(r.number("offres_maximales")?)

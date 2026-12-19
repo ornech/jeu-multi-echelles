@@ -5179,7 +5179,7 @@ func test_personal_item_id_from_json_is_an_integer() -> bool:
 ## A quest parcel or reward shows in the locker under its own name, like any world item type.
 func test_every_world_item_type_is_named() -> bool:
 	var world: Variant = JSON.parse_string(FileAccess.get_file_as_string(
-			ProjectSettings.globalize_path("res://../data/catalogue/type_objet_personnel.json")))
+			ProjectSettings.globalize_path("res://../data/catalogue/objet.json")))
 	var client: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/objets-personnels.json"))
 	expect(world is Array and client is Dictionary, "the item catalogues cannot be read")
 	if not world is Array or not client is Dictionary:
@@ -5189,7 +5189,7 @@ func test_every_world_item_type_is_named() -> bool:
 		if not str(entry.get("designation", "")).is_empty():
 			named[int(entry.get("id", 0))] = true
 	for entry: Dictionary in world:
-		expect(named.has(int(entry.get("code", 0))), "item type %s has no name" % [entry.get("code")])
+		expect(named.has(int(entry.get("id", 0))), "item type %s has no name" % [entry.get("id")])
 	return true
 
 

@@ -28,6 +28,13 @@
       "type": "integer",
       "minimum": 0
     },
+    "recompenses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "statut": {
       "type": "string",
       "minLength": 1
@@ -59,7 +66,7 @@
     "id"
   ],
   "x-references": {
-    "transporter_colis": "type_objet_personnel"
+    "transporter_colis": "objet"
   },
   "x-unique": [],
   "x-constraints": [
@@ -86,6 +93,10 @@
     {
       "kind": "required",
       "column": "transporter_colis"
+    },
+    {
+      "kind": "required",
+      "column": "recompenses"
     },
     {
       "kind": "greater_than",

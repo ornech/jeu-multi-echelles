@@ -43,13 +43,6 @@ BIEN	provisoire			normal_attribute	False
 BIEN	remplacé par			normal_attribute	False					
 CAISSON	id caisson	!		primary_key	True					
 CAISSON	id module installé	!		foreign_key	False	MODULE_INSTALLÉ	MODULE_INSTALLÉ	RANGER		
-CAPACITÉ_D_OBJET	id capacité d'objet	!		primary_key	True					
-CAPACITÉ_D_OBJET	primitive			normal_attribute	False					
-CAPACITÉ_D_OBJET	dégât			normal_attribute	False					
-CAPACITÉ_D_OBJET	service			normal_attribute	False					
-CAPACITÉ_D_OBJET	statut			normal_attribute	False					
-CAPACITÉ_D_OBJET	source			normal_attribute	False					
-CAPACITÉ_D_OBJET	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	CONFÉRER		
 CATÉGORIE_DE_POPULATION	id catégorie de population	!		primary_key	True					
 CATÉGORIE_DE_POPULATION	code			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	désignation			normal_attribute	False					
@@ -263,7 +256,7 @@ DOTATION_DE_DÉPART	id dotation de départ	!		primary_key	True
 DOTATION_DE_DÉPART	quantité			normal_attribute	False					
 DOTATION_DE_DÉPART	statut			normal_attribute	False					
 DOTATION_DE_DÉPART	source			normal_attribute	False					
-DOTATION_DE_DÉPART	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	DOTER		
+DOTATION_DE_DÉPART	id objet	!		foreign_key	False	OBJET	OBJET	DOTER		
 EMPORTER_MODULE	id préréglage	!		primary_foreign_key	True	PRÉRÉGLAGE	PRÉRÉGLAGE	EMPORTER_MODULE		
 EMPORTER_MODULE	id module	!		primary_foreign_key	True	MODULE	MODULE	EMPORTER_MODULE		
 EMPORTER_SYSTÈME	id préréglage	!		primary_foreign_key	True	PRÉRÉGLAGE	PRÉRÉGLAGE	EMPORTER_SYSTÈME		
@@ -299,11 +292,12 @@ GABARIT_DE_QUÊTE	période de déclenchement			normal_attribute	False
 GABARIT_DE_QUÊTE	offres maximales			normal_attribute	False					
 GABARIT_DE_QUÊTE	durée de validité			normal_attribute	False					
 GABARIT_DE_QUÊTE	délai de livraison			normal_attribute	False					
+GABARIT_DE_QUÊTE	récompenses			normal_attribute	False					
 GABARIT_DE_QUÊTE	statut			normal_attribute	False					
 GABARIT_DE_QUÊTE	source			normal_attribute	False					
 GABARIT_DE_QUÊTE	provisoire			normal_attribute	False					
 GABARIT_DE_QUÊTE	remplacé par			normal_attribute	False					
-GABARIT_DE_QUÊTE	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	TRANSPORTER_COLIS		
+GABARIT_DE_QUÊTE	id objet	!		foreign_key	False	OBJET	OBJET	TRANSPORTER_COLIS		
 GENRE_RÉSERVÉ	id genre réservé	!		primary_key	True					
 GENRE_RÉSERVÉ	statut			normal_attribute	False					
 GENRE_RÉSERVÉ	source			normal_attribute	False					
@@ -436,10 +430,17 @@ NATURE_DE_DÉTRESSE	code de transpondeur			normal_attribute	False
 NATURE_DE_DÉTRESSE	réponse			normal_attribute	False					
 NATURE_DE_DÉTRESSE	statut			normal_attribute	False					
 NATURE_DE_DÉTRESSE	source			normal_attribute	False					
+OBJET	id objet	!		primary_key	True					
+OBJET	désignation			normal_attribute	False					
+OBJET	sprite			normal_attribute	False					
+OBJET	portable			normal_attribute	False					
+OBJET	fonctions			normal_attribute	False					
+OBJET	statut			normal_attribute	False					
+OBJET	source			normal_attribute	False					
 OBJET_PERSONNEL	id objet personnel	!		primary_key	True					
 OBJET_PERSONNEL	quantité			normal_attribute	False					
 OBJET_PERSONNEL	emplacement			normal_attribute	False					
-OBJET_PERSONNEL	id type objet personnel	!		foreign_key	False	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	APPARTENIR_AU_TYPE		
+OBJET_PERSONNEL	id objet	!		foreign_key	False	OBJET	OBJET	APPARTENIR_AU_TYPE		
 OBJET_PERSONNEL	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÊTRE_POSSÉDÉ_PAR_PERSONNAGE		
 OFFRIR	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	OFFRIR		
 OFFRIR	id sorte	!		primary_foreign_key	True	SORTE	SORTE	OFFRIR		
@@ -548,8 +549,6 @@ PROPRIÉTÉ	désignation			normal_attribute	False
 PROPRIÉTÉ	unité			normal_attribute	False					
 PROPRIÉTÉ	agrégation			normal_attribute	False					
 PROPRIÉTÉ	exigée			normal_attribute	False					
-RÉCOMPENSER	id gabarit de quête	!		primary_foreign_key	True	GABARIT_DE_QUÊTE	GABARIT_DE_QUÊTE	RÉCOMPENSER		
-RÉCOMPENSER	id type objet personnel	!		primary_foreign_key	True	TYPE_OBJET_PERSONNEL	TYPE_OBJET_PERSONNEL	RÉCOMPENSER		
 RÈGLE_ACTIVE	id règle active	!		primary_key	True					
 RÈGLE_ACTIVE	version			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	id règle de consignation	!		primary_key	True					
@@ -613,12 +612,6 @@ TYPE_AFFIRMABLE	id type de fait	!		primary_key	True
 TYPE_AFFIRMABLE	désignation			normal_attribute	False					
 TYPE_D_INTERFACE	id type d interface	!		primary_key	True					
 TYPE_D_INTERFACE	désignation			normal_attribute	False					
-TYPE_OBJET_PERSONNEL	id type objet personnel	!		primary_key	True					
-TYPE_OBJET_PERSONNEL	désignation			normal_attribute	False					
-TYPE_OBJET_PERSONNEL	code			normal_attribute	False					
-TYPE_OBJET_PERSONNEL	équipable			normal_attribute	False					
-TYPE_OBJET_PERSONNEL	statut			normal_attribute	False					
-TYPE_OBJET_PERSONNEL	source			normal_attribute	False					
 UNITÉ	id unité	!		primary_key	True					
 UNITÉ	désignation			normal_attribute	False					
 UNITÉ	décimales			normal_attribute	False					

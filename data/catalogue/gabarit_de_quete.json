@@ -7,6 +7,7 @@
     "offres_maximales": 3,
     "duree_de_validite": 7200,
     "delai_de_livraison": 28800,
+    "recompenses": ["4", "5", "6"],
     "statut": "CHOIX FICTIF",
     "source": "aucune",
     "provisoire": "drawn_quest_count",

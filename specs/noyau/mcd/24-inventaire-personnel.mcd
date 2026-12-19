@@ -1,6 +1,6 @@
-% Définitions des objets personnels du joueur ; leur état initial est importé comme état zéro.
-TYPE_OBJET_PERSONNEL: id type objet personnel, désignation, code, équipable, statut, source
+% Catalogue des objets et objets personnels du joueur ; leur état initial est importé comme état zéro.
+OBJET: id objet, désignation, sprite, portable, fonctions, statut, source
 OBJET_PERSONNEL: id objet personnel, quantité, emplacement
-APPARTENIR_AU_TYPE, 11 OBJET_PERSONNEL, 0N TYPE_OBJET_PERSONNEL
+APPARTENIR_AU_TYPE, 11 OBJET_PERSONNEL, 0N OBJET
 PERSONNAGE: id personnage
 ÊTRE_POSSÉDÉ_PAR_PERSONNAGE, 01 OBJET_PERSONNEL, 0N PERSONNAGE

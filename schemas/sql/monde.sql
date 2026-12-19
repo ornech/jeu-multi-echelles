@@ -145,19 +145,6 @@ create table monde."caisson" (
   unique ("rang")
 );
 
-create table monde."capacite_d_objet" (
-  "rang" bigint not null check ("rang" >= 0),
-  "id" text not null check (length("id") > 0),
-  "primitive" text check (length("primitive") > 0),
-  "degat" bigint check ("degat" >= 0),
-  "service" text check (length("service") > 0),
-  "statut" text check (length("statut") > 0),
-  "source" text check (length("source") > 0),
-  "conferer" text not null check (length("conferer") > 0),
-  primary key ("id"),
-  unique ("rang")
-);
-
 create table monde."categorie_d_entree" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -656,6 +643,7 @@ create table monde."gabarit_de_quete" (
   "offres_maximales" bigint not null check ("offres_maximales" >= 0),
   "duree_de_validite" bigint not null check ("duree_de_validite" >= 0),
   "delai_de_livraison" bigint not null check ("delai_de_livraison" >= 0),
+  "recompenses" jsonb not null,
   "statut" text check (length("statut") > 0),
   "source" text check (length("source") > 0),
   "provisoire" text check (length("provisoire") > 0),
@@ -988,6 +976,19 @@ create table monde."nature_de_detresse" (
   check ("code_de_transpondeur" > 0)
 );
 
+create table monde."objet" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "sprite" text check (length("sprite") > 0),
+  "portable" boolean not null,
+  "fonctions" jsonb not null,
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
 create table monde."objet_personnel" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -1210,14 +1211,6 @@ create table monde."propriete" (
   check ("exigee" in (0, 1))
 );
 
-create table monde."recompenser" (
-  "rang" bigint not null check ("rang" >= 0),
-  "gabarit_de_quete" text not null check (length("gabarit_de_quete") > 0),
-  "type_objet_personnel" text not null check (length("type_objet_personnel") > 0),
-  primary key ("gabarit_de_quete", "type_objet_personnel"),
-  unique ("rang")
-);
-
 create table monde."regle_active" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1392,18 +1385,6 @@ create table monde."type_d_interface" (
   unique ("rang")
 );
 
-create table monde."type_objet_personnel" (
-  "rang" bigint not null check ("rang" >= 0),
-  "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  "code" bigint check ("code" >= 0),
-  "equipable" boolean,
-  "statut" text check (length("statut") > 0),
-  "source" text check (length("source") > 0),
-  primary key ("id"),
-  unique ("rang")
-);
-
 create table monde."unite" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1504,9 +1485,6 @@ alter table monde."caisse_de_personnage" add foreign key ("unite")
 alter table monde."caisson" add foreign key ("ranger")
   references monde."module_installe" ("id") deferrable initially deferred;
 
-alter table monde."capacite_d_objet" add foreign key ("conferer")
-  references monde."type_objet_personnel" ("id") deferrable initially deferred;
-
 alter table monde."categorie_de_population" add foreign key ("motif_de_depart")
   references monde."motif_comptable" ("id") deferrable initially deferred;
 
@@ -1580,7 +1558,7 @@ alter table monde."declarer_systeme" add foreign key ("propriete")
   references monde."propriete" ("id") deferrable initially deferred;
 
 alter table monde."dotation_de_depart" add foreign key ("doter")
-  references monde."type_objet_personnel" ("id") deferrable initially deferred;
+  references monde."objet" ("id") deferrable initially deferred;
 
 alter table monde."emporter_module" add foreign key ("prereglage")
   references monde."prereglage" ("id") deferrable initially deferred;
@@ -1622,7 +1600,7 @@ alter table monde."etre_envers" add foreign key ("envers")
   references monde."organisation" ("id") deferrable initially deferred;
 
 alter table monde."gabarit_de_quete" add foreign key ("transporter_colis")
-  references monde."type_objet_personnel" ("id") deferrable initially deferred;
+  references monde."objet" ("id") deferrable initially deferred;
 
 alter table monde."groupe_propulsion_installe" add foreign key ("utiliser_groupe_de_propulsion")
   references monde."groupe_de_propulsion" ("id") deferrable initially deferred;
@@ -1712,7 +1690,7 @@ alter table monde."module_installe" add foreign key ("equiper_vaisseau")
   references monde."vaisseau" ("id") deferrable initially deferred;
 
 alter table monde."objet_personnel" add foreign key ("appartenir_au_type")
-  references monde."type_objet_personnel" ("id") deferrable initially deferred;
+  references monde."objet" ("id") deferrable initially deferred;
 
 alter table monde."objet_personnel" add foreign key ("etre_possede_par_personnage")
   references monde."personnage" ("id") deferrable initially deferred;
@@ -1791,12 +1769,6 @@ alter table monde."prereglage" add foreign key ("configurer")
 
 alter table monde."processus_industriel" add foreign key ("lieu")
   references monde."lieu" ("id") deferrable initially deferred;
-
-alter table monde."recompenser" add foreign key ("gabarit_de_quete")
-  references monde."gabarit_de_quete" ("id") deferrable initially deferred;
-
-alter table monde."recompenser" add foreign key ("type_objet_personnel")
-  references monde."type_objet_personnel" ("id") deferrable initially deferred;
 
 alter table monde."regle_d_engagement" add foreign key ("porter_regle_d_engagement")
   references monde."organisation" ("id") deferrable initially deferred;
