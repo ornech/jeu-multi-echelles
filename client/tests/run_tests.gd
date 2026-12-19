@@ -55,7 +55,7 @@ const TESTS := [
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
-		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis",
+		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_item_icons_loaded_once",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
@@ -3571,6 +3571,19 @@ func test_pilot_axis() -> bool:
 			"the switch turns the camera at once")
 	expect(Windshield.turned(Vector2.RIGHT, Vector2.UP, 15000, 1500).dot(Vector2.UP) > 0.999,
 			"the camera never reaches the new aim")
+	return true
+
+
+# Regression: the items on the floor loaded their icon at every frame, flooding the verbose output.
+func test_item_icons_loaded_once() -> bool:
+	var view := AboardView.new()
+	var icon := view.item_icon("bottes")
+	expect(icon != null, "no icon for bottes")
+	expect(view.item_icon("bottes") == icon, "the icon is loaded again")
+	expect(view.item_icon("") == null and view.item_icon("sans_image") == null, "an icon without image")
+	view.item_icon("sans_image")
+	expect(view._item_icons.size() == 3, "the icons are not kept: %s" % str(view._item_icons.keys()))
+	view.free()
 	return true
 
 

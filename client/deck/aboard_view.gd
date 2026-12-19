@@ -258,6 +258,8 @@ const ITEM_MOVE_SECONDS := 15.0
 ## Where each item on the floor is drawn, in metres: the world knows only the room, so the point
 ## where the player put it down, or a spot near the room's centre. Display only.
 var _floor_points := {}
+## The icons of personal items by sprite, loaded once: null for a sprite without an image.
+var _item_icons := {}
 ## The port module whose floor the server lists, or -1 when it is the floor of the server room.
 var _floor_module := -1
 const FLOOR_ITEM_SIZE_M := 0.45
@@ -5788,14 +5790,22 @@ func floor_point(item: int) -> Vector2:
 			+ Vector2(float(index % 3 - 1), float(index / 3)) * FLOOR_ITEM_SIZE_M * 1.5
 
 
+## The icon of a personal item's sprite, loaded the first time only; null without an image.
+func item_icon(sprite: String) -> Texture2D:
+	if not _item_icons.has(sprite):
+		var path := "res://assets/personal_items/%s.png" % sprite
+		_item_icons[sprite] = load(path) as Texture2D \
+				if not sprite.is_empty() and ResourceLoader.exists(path) else null
+	return _item_icons[sprite]
+
+
 func _draw_floor_item(c: CanvasItem, item: Dictionary) -> void:
 	var centre := floor_point(int(item.get("item", 0))) * PX
 	var side := FLOOR_ITEM_SIZE_M * PX
 	var box := Rect2(centre - Vector2(side, side) * 0.5, Vector2(side, side))
-	var sprite := str(item.get("sprite", ""))
-	var path := "res://assets/personal_items/%s.png" % sprite
-	if not sprite.is_empty() and ResourceLoader.exists(path):
-		c.draw_texture_rect(load(path) as Texture2D, box, false)
+	var icon := item_icon(str(item.get("sprite", "")))
+	if icon != null:
+		c.draw_texture_rect(icon, box, false)
 	else:
 		c.draw_rect(box, Color("30434c"))
 		c.draw_rect(box, Color("73b7ad"), false, 2.0)
