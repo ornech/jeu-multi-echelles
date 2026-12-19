@@ -2195,14 +2195,22 @@ impl Kernel {
             vessel,
             room: room.clone(),
         };
+        let floor = self.floor_of(me);
         let mut owner = instance.owner;
         match (&instance.location, destination) {
-            // Put down, or take from the floor.
-            (ItemLocation::Carried(holder), ItemLocation::Floor { vessel: v, room: r })
-                if *holder == me && *v == vessel && *r == room => {}
-            (ItemLocation::Floor { vessel: v, room: r }, ItemLocation::Carried(taker))
-                if *taker == me && *v == vessel && *r == room => {}
-            (ItemLocation::Floor { .. }, ItemLocation::Carried(taker)) if *taker == me => {
+            // Put down, or take from the floor the character stands on.
+            (
+                ItemLocation::Carried(holder),
+                ItemLocation::Floor { .. } | ItemLocation::StationFloor { .. },
+            ) if *holder == me && floor.as_ref() == Some(destination) => {}
+            (
+                ItemLocation::Floor { .. } | ItemLocation::StationFloor { .. },
+                ItemLocation::Carried(taker),
+            ) if *taker == me && floor.as_ref() == Some(&instance.location) => {}
+            (
+                ItemLocation::Floor { .. } | ItemLocation::StationFloor { .. },
+                ItemLocation::Carried(taker),
+            ) if *taker == me => {
                 return Err(refuse("personal_item.not_reachable"));
             }
             // Give to a living character in the same room: a gift of one's own item changes
@@ -5796,15 +5804,32 @@ impl Kernel {
         }
     }
 
-    /// The items lying on the floor of the character's room.
+    /// The floor the character stands on: the port module it reported while its vessel is
+    /// moored, otherwise its room aboard.
+    pub fn floor_of(&self, character: EntityId) -> Option<crate::personal_items::ItemLocation> {
+        use crate::personal_items::ItemLocation;
+        let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
+            return None;
+        };
+        match (self.docked_station_of(character), self.port_presence(character)) {
+            (Some(station), Some(presence)) if presence.present && presence.station == station => {
+                Some(ItemLocation::StationFloor {
+                    station,
+                    module: presence.module,
+                })
+            }
+            _ => Some(ItemLocation::Floor { vessel, room }),
+        }
+    }
+
+    /// The items lying on the floor the character stands on.
     pub fn floor_items(
         &self,
         character: EntityId,
     ) -> Vec<crate::personal_items::PersonalItemInstance> {
-        let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
+        let Some(here) = self.floor_of(character) else {
             return Vec::new();
         };
-        let here = crate::personal_items::ItemLocation::Floor { vessel, room };
         self.personal_items()
             .instances()
             .filter(|item| item.location == here)

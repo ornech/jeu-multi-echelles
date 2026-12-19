@@ -951,9 +951,12 @@ pub struct Whereabouts {
     /// Every item the character carries, with its catalogue entry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried: Vec<ItemSeen>,
-    /// The items lying on the floor of the character's room.
+    /// The items lying on the floor the character stands on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub floor: Vec<ItemSeen>,
+    /// The port module whose floor `floor` lists; absent for a room aboard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor_module: Option<u32>,
 }
 
 /// An item the character sees, on itself or on the floor: its identifier and the designation

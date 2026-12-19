@@ -18,7 +18,8 @@ pub struct ItemTypeId(pub u64);
 #[serde(transparent)]
 pub struct ItemId(pub u64);
 
-/// A physical place: held by a character, or lying on the floor of a room aboard. The tagged
+/// A physical place: held by a character, or lying on the floor of a room aboard or of a
+/// station's port module. The tagged
 /// enum guarantees one physical location per instance while keeping its owner independent.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "holder", rename_all = "snake_case")]
@@ -26,6 +27,7 @@ pub enum ItemLocation {
     Carried(EntityId),
     Locker(EntityId),
     Floor { vessel: EntityId, room: String },
+    StationFloor { station: EntityId, module: u32 },
 }
 
 impl ItemLocation {
@@ -33,7 +35,7 @@ impl ItemLocation {
     pub fn holder(&self) -> Option<EntityId> {
         match self {
             Self::Carried(holder) | Self::Locker(holder) => Some(*holder),
-            Self::Floor { .. } => None,
+            Self::Floor { .. } | Self::StationFloor { .. } => None,
         }
     }
 }

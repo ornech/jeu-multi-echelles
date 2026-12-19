@@ -194,6 +194,10 @@ pub trait WorldPort: Send {
     fn floor_items(&self, _character: EntityId) -> Vec<(u64, u64)> {
         Vec::new()
     }
+    /// The floor the character stands on: its room aboard or the port module it reported.
+    fn floor_of(&self, _character: EntityId) -> Option<kernel::ItemLocation> {
+        None
+    }
     /// The initial uniform of a crew member of the character's vessel, by crew number.
     fn crew_uniform_item(&self, _character: EntityId, _member: u64) -> Option<kernel::ItemId> {
         None
@@ -625,6 +629,10 @@ impl WorldPort for Kernel {
             .filter(|instance| instance.location == kernel::ItemLocation::Carried(character))
             .map(|instance| (instance.id.0, instance.item_type.0))
             .collect()
+    }
+
+    fn floor_of(&self, character: EntityId) -> Option<kernel::ItemLocation> {
+        Kernel::floor_of(self, character)
     }
 
     fn floor_items(&self, character: EntityId) -> Vec<(u64, u64)> {

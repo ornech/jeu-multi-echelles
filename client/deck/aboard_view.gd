@@ -244,6 +244,12 @@ var _uniform_order: Array[int] = []
 ## Personal items the character carries and those on the floor of its room, as the server sends.
 var _carried_items: Array = []
 var _floor_items: Array = []
+## Where each item on the floor is drawn, in metres: the world knows only the room, so the point
+## where the player put it down, or a spot near the room's centre. Display only.
+var _floor_points := {}
+## The port module whose floor the server lists, or -1 when it is the floor of the server room.
+var _floor_module := -1
+const FLOOR_ITEM_SIZE_M := 0.45
 ## The action the player picked with the wheel, by its key; empty for the default one.
 var _selected_action := ""
 ## Seconds the unfolded action list stays shown after a wheel move.
@@ -542,6 +548,13 @@ func receive(message: Dictionary) -> void:
 		_carried_items = me.get("carried", [])
 	if me.has("floor"):
 		_floor_items = me.get("floor", [])
+		_floor_module = int(me.get("floor_module", -1))
+		# An item just put down may still be listed as carried until the server applies it.
+		var known := (_floor_items + _carried_items).map(
+				func(item: Dictionary) -> int: return int(item.get("item", 0)))
+		for item: int in _floor_points.keys():
+			if not known.has(item):
+				_floor_points.erase(item)
 	_sync_pistol()
 	_contact_tick = int(message.get("tick", 0))
 	_contacts = message.get("contacts", [])
@@ -1592,17 +1605,22 @@ func _personal_actions() -> Array:
 		actions.append({"action": "take_uniform", "subject": corpse,
 				"faction": str(_corpse_uniforms[corpse]), "priority": 60,
 				"distance": position_m.distance_to(_corpse_positions[corpse])})
-	if shown_room == server_room:
+	var on_floor := _floor_visible()
+	if on_floor:
 		for item: Dictionary in _floor_items:
+			var point := floor_point(int(item.get("item", 0)))
 			actions.append({"action": "take_item", "item": int(item.get("item", 0)),
-					"designation": str(item.get("designation", "")),
-					"distance": 1.0e5, "priority": 30})
+					"designation": str(item.get("designation", "")), "point": point,
+					"distance": position_m.distance_to(point), "priority": 30})
 	var receiver := listener()
 	var member := int(_crew_handles.get(receiver, 0))
 	for item: Dictionary in _carried_items:
-		actions.append({"action": "drop_item", "item": int(item.get("item", 0)),
+		var drop := {"action": "drop_item", "item": int(item.get("item", 0)),
 				"designation": str(item.get("designation", "")), "passive": true,
-				"distance": 1.0e6, "priority": 0})
+				"distance": 1.0e6, "priority": 0}
+		if not _can_put_down():
+			drop["refused"] = "client.actions.no_floor"
+		actions.append(drop)
 		if member > 0:
 			actions.append({"action": "give_item", "item": int(item.get("item", 0)),
 					"designation": str(item.get("designation", "")), "to": member,
@@ -2912,6 +2930,7 @@ func _run_personal_action(action: Dictionary) -> bool:
 			"take_item":
 				personal_item_transfer_requested.emit(int(action.item), "carried", 0)
 			"drop_item":
+				_floor_points[int(action.item)] = position_m
 				personal_item_transfer_requested.emit(int(action.item), "floor", 0)
 			"give_item":
 				personal_item_transfer_requested.emit(int(action.item), "give", int(action.to))
@@ -5417,12 +5436,69 @@ func drop_zone_points() -> Array[Vector2]:
 
 ## The same expanding ring marks interactive objects and corpses with a uniform to take.
 func _paint_interaction(c: CanvasItem) -> void:
-	if plan == null or state != "aboard" or frozen or outside or cuffed:
+	if plan == null or state != "aboard":
+		return
+	if _floor_visible():
+		for item: Dictionary in _floor_items:
+			_draw_floor_item(c, item)
+	if frozen or outside or cuffed:
 		return
 	var interaction := interaction_near()
 	if interaction.is_empty() or not interaction.has("point"):
 		return
 	_draw_interaction_ring(c, interaction.point * PX)
+
+
+## The listed floor is the one shown: the server room's, or the port module the character is
+## reported in.
+func _floor_visible() -> bool:
+	if _floor_module < 0:
+		return shown_room == server_room
+	return _port_module_of(shown_room) == _floor_module
+
+
+## Where the world will lay an item put down now: the server room, or a port module once the
+## character's presence there is reported.
+func _can_put_down() -> bool:
+	if shown_room == server_room:
+		return true
+	var module := _port_module_of(shown_room)
+	return module >= 0 and bool(_last_port_presence.get("present", false)) \
+			and int(_last_port_presence.get("module", -1)) == module
+
+
+## The module id of a port room `port_<module>_<piece>`, or -1 for any other room.
+func _port_module_of(room: String) -> int:
+	var parts := room.split("_")
+	if parts.size() != 3 or parts[0] != "port" or not parts[1].is_valid_int():
+		return -1
+	return int(parts[1])
+
+
+## Where the item `item` lies on the floor of the character's room, in metres.
+func floor_point(item: int) -> Vector2:
+	if _floor_points.has(item):
+		return _floor_points[item]
+	var index := 0
+	for listed: Dictionary in _floor_items:
+		if int(listed.get("item", 0)) == item:
+			break
+		index += 1
+	return plan.centre_of(shown_room if _floor_visible() else server_room) \
+			+ Vector2(float(index % 3 - 1), float(index / 3)) * FLOOR_ITEM_SIZE_M * 1.5
+
+
+func _draw_floor_item(c: CanvasItem, item: Dictionary) -> void:
+	var centre := floor_point(int(item.get("item", 0))) * PX
+	var side := FLOOR_ITEM_SIZE_M * PX
+	var box := Rect2(centre - Vector2(side, side) * 0.5, Vector2(side, side))
+	var sprite := str(item.get("sprite", ""))
+	var path := "res://assets/personal_items/%s.png" % sprite
+	if not sprite.is_empty() and ResourceLoader.exists(path):
+		c.draw_texture_rect(load(path) as Texture2D, box, false)
+	else:
+		c.draw_rect(box, Color("30434c"))
+		c.draw_rect(box, Color("73b7ad"), false, 2.0)
 
 
 func _draw_interaction_ring(c: CanvasItem, centre: Vector2) -> void:

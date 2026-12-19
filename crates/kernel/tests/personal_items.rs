@@ -901,6 +901,85 @@ fn pi_j4_t01_an_item_put_down_lies_in_the_room_and_is_taken_back_there() {
     assert_eq!(restored.personal_items(), kernel.personal_items());
 }
 
+/// At a port, an item put down lies on the floor of the port module the character stands in: it is
+/// seen and taken back there only, not from the vessel.
+#[test]
+fn pi_j4_t03_an_item_put_down_at_the_port_lies_in_the_port_module() {
+    use common::cabin::{self, ItemSeed};
+
+    let (mut kernel, zero) = cabin::kernel_with_items_and_port(&[ItemSeed {
+        id: 501,
+        owner: cabin::CAPTAIN,
+        location: ItemLocation::Carried(cabin::CAPTAIN),
+        quantity: 1,
+    }]);
+    let presence = |kernel: &mut Kernel, tick: u64, present: bool| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("presence-{tick}"),
+                    character: cabin::CAPTAIN,
+                    session_character: cabin::CAPTAIN,
+                    body: IntentBody::StationPresence {
+                        module: 1,
+                        x_mm: 500,
+                        y_mm: 500,
+                        armed: false,
+                        present,
+                    },
+                },
+            )
+            .expect("presence reported");
+    };
+    let port_floor = ItemLocation::StationFloor {
+        station: cabin::BASE,
+        module: 1,
+    };
+    presence(&mut kernel, 1, true);
+    assert_eq!(kernel.floor_of(cabin::CAPTAIN), Some(port_floor.clone()));
+    kernel
+        .submit_intent(2, &transfer(501, port_floor.clone(), "drop-at-port"))
+        .expect("item put down in the port module");
+    let lying = kernel
+        .personal_items()
+        .instance(ItemId(501))
+        .unwrap()
+        .clone();
+    assert_eq!(lying.location, port_floor);
+    assert_eq!(kernel.floor_items(cabin::CAPTAIN), vec![lying]);
+
+    presence(&mut kernel, 3, false);
+    assert!(kernel.floor_items(cabin::CAPTAIN).is_empty());
+    assert_eq!(
+        kernel
+            .submit_intent(
+                4,
+                &transfer(501, ItemLocation::Carried(cabin::CAPTAIN), "take-from-vessel")
+            )
+            .unwrap_err()
+            .reason(),
+        "personal_item.not_reachable"
+    );
+
+    presence(&mut kernel, 5, true);
+    kernel
+        .submit_intent(
+            6,
+            &transfer(501, ItemLocation::Carried(cabin::CAPTAIN), "take-at-port"),
+        )
+        .expect("item taken back in the port module");
+    assert_eq!(
+        kernel.personal_items().instance(ItemId(501)).unwrap().location,
+        ItemLocation::Carried(cabin::CAPTAIN)
+    );
+
+    let log = kernel.fact_log().clone();
+    let head = kernel.fact_log().head();
+    let restored = Kernel::restore(&zero, log, head).expect("replayed world");
+    assert_eq!(restored.personal_items(), kernel.personal_items());
+}
+
 /// Giving hands the item to a character in the same room; ownership follows only when the giver
 /// owned it, so an errand parcel keeps its requester as owner.
 #[test]

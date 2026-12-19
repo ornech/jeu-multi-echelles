@@ -756,7 +756,8 @@ pub(crate) fn handle(
                                     kernel::ItemLocation::Locker(holder) => {
                                         protocol::message::PersonalItemLocation::Locker(holder.0)
                                     }
-                                    kernel::ItemLocation::Floor { .. } => return None,
+                                    kernel::ItemLocation::Floor { .. }
+                                    | kernel::ItemLocation::StationFloor { .. } => return None,
                                 };
                                 Some((item, location))
                             })
@@ -1123,12 +1124,7 @@ fn submit(
             let destination = match (payload.target.as_str(), payload.to) {
                 ("carried", None) => Some(kernel::ItemLocation::Carried(character)),
                 ("locker", None) => Some(kernel::ItemLocation::Locker(character)),
-                ("floor", None) => match port.room_of(character) {
-                    kernel::RoomOf::InRoom { vessel, room } => {
-                        Some(kernel::ItemLocation::Floor { vessel, room })
-                    }
-                    kernel::RoomOf::NotAboard => None,
-                },
+                ("floor", None) => port.floor_of(character),
                 ("give", Some(member)) => {
                     crew_member(port, character, member).map(kernel::ItemLocation::Carried)
                 }

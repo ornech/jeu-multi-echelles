@@ -1206,6 +1206,10 @@ impl Connection {
             .map(seen)
             .collect();
         me.floor = port.floor_items(character).into_iter().map(seen).collect();
+        me.floor_module = match port.floor_of(character) {
+            Some(kernel::ItemLocation::StationFloor { module, .. }) => Some(module),
+            _ => None,
+        };
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
@@ -1782,6 +1786,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             functions: Vec::new(),
             carried: Vec::new(),
             floor: Vec::new(),
+            floor_module: None,
         }),
         kernel::RoomOf::NotAboard => None,
     }

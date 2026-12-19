@@ -72,6 +72,25 @@ pub fn kernel_with_items_and_type_and_snapshot(
     items: &[ItemSeed],
     equipable: bool,
 ) -> (Kernel, kernel::KernelSnapshot) {
+    kernel_with_items_at_port(items, equipable, Vec::new())
+}
+
+/// The cabin world whose mooring station `BASE` has a one-module port plan, for what happens on
+/// its floor.
+pub fn kernel_with_items_and_port(items: &[ItemSeed]) -> (Kernel, kernel::KernelSnapshot) {
+    let layout = r#"{"public_hall":1,"modules":[{"id":1,"rect":[0,0,10000,10000]}]}"#;
+    kernel_with_items_at_port(
+        items,
+        false,
+        vec![(BASE, "test-layout".into(), layout.into())],
+    )
+}
+
+fn kernel_with_items_at_port(
+    items: &[ItemSeed],
+    equipable: bool,
+    layouts: Vec<(EntityId, String, String)>,
+) -> (Kernel, kernel::KernelSnapshot) {
     let mut facts = definitions();
     let (_, categories) = vessel_class();
     let (slots, module_places, dockable) = definitions()
@@ -227,7 +246,7 @@ pub fn kernel_with_items_and_type_and_snapshot(
             }),
     );
     let snapshot = kernel
-        .import_zero_state(objects)
+        .import_zero_state_with_layouts(objects, None, layouts)
         .expect("test zero state imported");
     (kernel, snapshot)
 }

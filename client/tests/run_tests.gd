@@ -50,7 +50,7 @@ const TESTS := [
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_uniform_taken_after_death",
+	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_floor_items_drawn","test_uniform_taken_after_death",
 	"test_clerk_server_health",
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -685,6 +685,58 @@ func test_unified_action_list() -> bool:
 	expect(view.actions_near().all(func(a: Dictionary) -> bool:
 			return (a.get("action", "") in ["take_item", "drop_item", "give_item", "wear", "take_uniform"]) == a.has("refused")),
 			"personal actions are not refused while the hands hold a container")
+	view.free()
+	return true
+
+
+## Regression: an object put down was neither drawn nor taken back, and at a port module the
+## server kept it on the vessel's floor, out of sight.
+func test_floor_items_drawn() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["carried"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
+	view.receive(message)
+	var room: Rect2 = view.plan.piece_named(view.server_room).rect
+	expect(room.has_point(view.floor_point(9)), "an unplaced floor object lies outside the room")
+	expect(_choose_action(view, func(a: Dictionary) -> bool: return a.get("action", "") == "drop_item"),
+			"the carried object cannot be put down")
+	var spot: Vector2 = view.position_m
+	_press_key(view, KEY_E)
+	message.me["carried"] = []
+	message.me["floor"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
+	view.receive(message)
+	expect(view.floor_point(7) == spot, "the object is not where it was put down")
+	var take: Array = view.actions_near().filter(func(a: Dictionary) -> bool:
+			return a.get("action", "") == "take_item")
+	expect(take.size() == 1 and take[0].get("point", Vector2.INF) == spot,
+			"the object put down cannot be taken back: %s" % [take])
+	view.shown_room = "elsewhere"
+	message.me["carried"] = [{"item": 8, "designation": "objet.cle_a_molette", "sprite": ""}]
+	view.receive(message)
+	view.shown_room = "elsewhere"
+	var drops: Array = view.actions_near().filter(func(a: Dictionary) -> bool:
+			return a.get("action", "") == "drop_item")
+	expect(drops.size() == 1 and drops[0].get("refused", "") == "client.actions.no_floor",
+			"putting down outside the vessel's own room is not refused: %s" % [drops])
+	view.shown_room = "port_1_room"
+	view._last_port_presence = {"module": 1, "x_mm": 500, "y_mm": 500, "armed": false,
+			"present": true}
+	drops = view.actions_near().filter(func(a: Dictionary) -> bool:
+			return a.get("action", "") == "drop_item")
+	expect(drops.size() == 1 and not drops[0].has("refused"),
+			"putting down in a port module is refused: %s" % [drops])
+	message.me["carried"] = []
+	message.me["floor"] = [{"item": 8, "designation": "objet.cle_a_molette", "sprite": ""}]
+	message.me["floor_module"] = 1
+	view.receive(message)
+	view.shown_room = "port_1_room"
+	take = view.actions_near().filter(func(a: Dictionary) -> bool:
+			return a.get("action", "") == "take_item")
+	expect(take.size() == 1, "an object put down in a port module cannot be taken back")
+	view.shown_room = view.server_room
+	take = view.actions_near().filter(func(a: Dictionary) -> bool:
+			return a.get("action", "") == "take_item")
+	expect(take.is_empty(), "an object lying at the port is offered from the vessel")
 	view.free()
 	return true
 
