@@ -241,9 +241,19 @@ var pistol_reload_left := 0.0
 var wardrobe: Wardrobe = Wardrobe.new()
 var _uniform_handles := {}
 var _uniform_order: Array[int] = []
-## Personal items the character carries and those on the floor of its room, as the server sends.
+## Personal items the character carries and those on the floor of its room, as the player sees
+## them: the server's lists with the player's own moves not yet reflected there.
 var _carried_items: Array = []
 var _floor_items: Array = []
+var _hand_items_server: Dictionary = {}
+var _carried_server: Array = []
+var _floor_server: Array = []
+## The player's moves the server has not reflected yet: item -> {to, entry, until_ms}, `to` being
+## "carried", "floor" or "gone" (given, or put in a locker).
+var _item_moves := {}
+## The actions of each item ever seen carried, so an item taken back is usable at once.
+var _item_actions := {}
+const ITEM_MOVE_SECONDS := 15.0
 ## Where each item on the floor is drawn, in metres: the world knows only the room, so the point
 ## where the player put it down, or a spot near the room's centre. Display only.
 var _floor_points := {}
@@ -556,13 +566,16 @@ func receive(message: Dictionary) -> void:
 	_services = me.get("services", [])
 	_functions = me.get("functions", [])
 	_sync_hand_lamp()
-	_hand_items = hand_items_of(me)
+	_hand_items_server = hand_items_of(me)
+	for item: int in _hand_items_server:
+		_item_actions[item] = _hand_items_server[item]
 	if me.has("carried"):
-		_carried_items = me.get("carried", [])
+		_carried_server = me.get("carried", [])
 	if me.has("floor"):
-		_floor_items = me.get("floor", [])
+		_floor_server = me.get("floor", [])
 		_floor_module = int(me.get("floor_module", -1))
-		# An item just put down may still be listed as carried until the server applies it.
+	_reconcile_items()
+	if me.has("floor"):
 		var known := (_floor_items + _carried_items).map(
 				func(item: Dictionary) -> int: return int(item.get("item", 0)))
 		for item: int in _floor_points.keys():
@@ -2884,6 +2897,73 @@ static func item_allowing(items: Dictionary, action: String) -> int:
 	return 0
 
 
+## Moves `item` at once where the player put it: into the hands ("carried"), onto the floor, or out
+## of the character's reach ("gone"). The server's lists keep it there until they agree, or until
+## the world refuses the move. `entry` describes an item the view does not list yet.
+func expect_item_move(item: int, to: String, entry: Dictionary = {}) -> void:
+	for listed: Dictionary in _carried_items + _floor_items:
+		if int(listed.get("item", 0)) == item:
+			entry = listed
+	if entry.is_empty():
+		return
+	# Taken back before the server even showed it put down: its list must first show the item
+	# elsewhere, or the old list would pass for the answer.
+	var server_place := _server_place(item)
+	_item_moves[item] = {"to": to, "entry": entry, "away_first": server_place == to,
+			"until_ms": Time.get_ticks_msec() + int(ITEM_MOVE_SECONDS * 1000.0)}
+	_reconcile_items()
+	_sync_pistol()
+	_show_state()
+
+
+## The world refused moving `item`: the server's lists are the truth again for it.
+func item_move_refused(item: int) -> void:
+	_item_moves.erase(item)
+	_floor_points.erase(item)
+	_reconcile_items()
+	_sync_pistol()
+	_show_state()
+
+
+## Where the server's lists put `item`: "carried", "floor" or "gone".
+func _server_place(item: int) -> String:
+	var listed := func(entry: Dictionary) -> bool: return int(entry.get("item", 0)) == item
+	if _carried_server.any(listed):
+		return "carried"
+	if _floor_server.any(listed):
+		return "floor"
+	return "gone"
+
+
+## The server's lists with the player's moves applied over them; a move leaves once the server
+## shows it, or once it is too old to be still on its way.
+func _reconcile_items() -> void:
+	_carried_items = _carried_server.duplicate()
+	_floor_items = _floor_server.duplicate()
+	_hand_items = _hand_items_server.duplicate()
+	var now := Time.get_ticks_msec()
+	for item: int in _item_moves.keys():
+		var move: Dictionary = _item_moves[item]
+		var server_place := _server_place(item)
+		if server_place != move.to:
+			move.away_first = false
+		elif not move.away_first:
+			_item_moves.erase(item)
+			continue
+		if now > int(move.until_ms):
+			_item_moves.erase(item)
+			continue
+		var held := func(listed: Dictionary) -> bool: return int(listed.get("item", 0)) != item
+		_carried_items = _carried_items.filter(held)
+		_floor_items = _floor_items.filter(held)
+		_hand_items.erase(item)
+		if move.to == "carried":
+			_carried_items.append(move.entry)
+			_hand_items[item] = _item_actions.get(item, [])
+		elif move.to == "floor":
+			_floor_items.append(move.entry)
+
+
 func _hand_allows(action: String) -> bool:
 	return (_hand_items.get(_hand_item, []) as Array).has(action)
 
@@ -3088,11 +3168,14 @@ func _run_personal_action(action: Dictionary) -> bool:
 			"take_uniform":
 				_loot_uniform_near()
 			"take_item":
+				expect_item_move(int(action.item), "carried")
 				personal_item_transfer_requested.emit(int(action.item), "carried", 0)
 			"drop_item":
 				_floor_points[int(action.item)] = position_m
+				expect_item_move(int(action.item), "floor")
 				personal_item_transfer_requested.emit(int(action.item), "floor", 0)
 			"give_item":
+				expect_item_move(int(action.item), "gone")
 				personal_item_transfer_requested.emit(int(action.item), "give", int(action.to))
 			"wear":
 				if server_hit_reporting:

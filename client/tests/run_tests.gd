@@ -50,7 +50,7 @@ const TESTS := [
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_radial_action_menu", "test_floor_items_drawn","test_uniform_taken_after_death",
+	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_radial_action_menu", "test_floor_items_drawn", "test_item_moves_shown_at_once", "test_uniform_taken_after_death",
 	"test_clerk_server_health",
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -788,6 +788,46 @@ func test_floor_items_drawn() -> bool:
 	take = view.actions_near().filter(func(a: Dictionary) -> bool:
 			return a.get("action", "") == "take_item")
 	expect(take.is_empty(), "an object lying at the port is offered from the vessel")
+	view.free()
+	return true
+
+
+## Regression: a pistol put down was hard to take back, because the view waited for the server
+## to list it carried again. The move shows at once; a late server list does not undo it, a
+## refusal does.
+func test_item_moves_shown_at_once() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	var pistol := {"item": 7, "designation": "objet.pistolet", "sprite": ""}
+	message.me["carried"] = [pistol]
+	message.me["floor"] = []
+	message.me["items"] = [{"item": 7, "actions": ["shoot"]}]
+	view.receive(message)
+	expect(_choose_action(view, func(a: Dictionary) -> bool: return a.get("action", "") == "drop_item"),
+			"the pistol cannot be put down")
+	_press_key(view, KEY_E)
+	var kinds := func() -> Array:
+		return view.actions_near().map(func(a: Dictionary) -> String: return a.get("action", ""))
+	expect("take_item" in kinds.call() and not "drop_item" in kinds.call(),
+			"the pistol put down is not on the floor before the server answers: %s" % [kinds.call()])
+	view._toggle_pistol()
+	expect(not view.pistol_drawn, "the pistol put down can still be drawn")
+	view.receive(message)
+	expect("take_item" in kinds.call(), "a server list still showing the pistol carried undid the move")
+	expect(_choose_action(view, func(a: Dictionary) -> bool: return a.get("action", "") == "take_item"),
+			"the pistol put down cannot be taken back")
+	_press_key(view, KEY_E)
+	expect("drop_item" in kinds.call() and not "take_item" in kinds.call(),
+			"the pistol taken back is not carried before the server answers: %s" % [kinds.call()])
+	message.me["carried"] = []
+	message.me["floor"] = [pistol]
+	message.me["items"] = []
+	view.receive(message)
+	view._toggle_pistol()
+	expect(view.pistol_drawn, "the pistol taken back cannot be drawn at once")
+	view.item_move_refused(7)
+	expect("take_item" in kinds.call() and not view.pistol_drawn,
+			"a refused take is not undone: %s" % [kinds.call()])
 	view.free()
 	return true
 

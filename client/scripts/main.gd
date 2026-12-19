@@ -34,6 +34,7 @@ var _personal_carried_items: Array[Dictionary] = []
 var _personal_stored_items: Array[Dictionary] = []
 var _personal_storage_thread: Thread
 var _personal_storage_action := ""
+var _personal_storage_queue: Array = []
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## A single MFD page on a specialized post, over the aboard view.
@@ -497,10 +498,22 @@ func _open_personal_storage() -> void:
 func _on_personal_storage_transfer(item_id: String, target: String) -> void:
 	if not item_id.is_valid_int():
 		return
-	personal_storage_panel.set_transfer_pending(true)
+	var source := _personal_stored_items if target == "carried" else _personal_carried_items
+	var index := source.find_custom(func(entry: Dictionary) -> bool: return entry.get("id") == item_id)
+	if index < 0:
+		return
 	var room := aboard.captain_private_room()
-	var equipped := _personal_carried_items.any(func(entry: Dictionary) -> bool:
-		return entry.get("id") == item_id and bool(entry.get("equipped", false)))
+	var moved: Dictionary = source[index]
+	var equipped := bool(moved.get("equipped", false))
+	# The item moves at once; the world's answer only corrects it if it refuses.
+	source.remove_at(index)
+	(_personal_carried_items if target == "carried" else _personal_stored_items).append(moved)
+	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
+	if target == "carried":
+		aboard.expect_item_move(int(item_id), "carried", {"item": int(item_id),
+				"designation": str(moved.get("designation_key", "")), "sprite": str(moved.get("sprite", ""))})
+	else:
+		aboard.expect_item_move(int(item_id), "gone")
 	_personal_storage_run("transfer", func() -> Dictionary:
 		return feed.transfer_personal_item_in(room, int(item_id), target, equipped))
 
@@ -508,15 +521,19 @@ func _on_personal_storage_transfer(item_id: String, target: String) -> void:
 func _on_personal_storage_equip(item_id: String) -> void:
 	if not item_id.is_empty() and not item_id.is_valid_int():
 		return
-	personal_storage_panel.set_transfer_pending(true)
+	for entry: Dictionary in _personal_carried_items + _personal_stored_items:
+		entry["equipped"] = not item_id.is_empty() and entry.get("id") == item_id
+	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
 	var room := aboard.captain_private_room()
 	_personal_storage_run("equip", func() -> Dictionary:
 		return feed.unequip_personal_item() if item_id.is_empty() \
 			else feed.equip_personal_item_in(room, int(item_id)))
 
 
+## Runs the storage requests one after the other: a request made while another is on its way waits.
 func _personal_storage_run(action: String, work: Callable) -> void:
 	if _personal_storage_thread != null:
+		_personal_storage_queue.append([action, work])
 		return
 	_personal_storage_action = action
 	_personal_storage_thread = Thread.new()
@@ -529,19 +546,26 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 		_personal_storage_thread.wait_to_finish()
 		_personal_storage_thread = null
 	_personal_storage_action = ""
-	if personal_storage_panel == null or not personal_storage_panel.visible:
-		return
 	if action in ["transfer", "equip"]:
-		if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
-			_personal_storage_run("query", func() -> Dictionary:
-				return feed.request("personal_items"))
-		else:
-			personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "log.write_refused"))))
-			personal_storage_panel.set_transfer_pending(false)
+		if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
+			if personal_storage_panel != null:
+				personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "log.write_refused"))))
+		# Once every move is answered, the server's lists become the truth again.
+		if _personal_storage_queue.is_empty():
+			_personal_storage_queue.append(["query", func() -> Dictionary:
+				return feed.request("personal_items")])
+	elif _personal_storage_queue.is_empty():
+		_personal_storage_received(answer)
+	if not _personal_storage_queue.is_empty():
+		var next: Array = _personal_storage_queue.pop_front()
+		_personal_storage_run(str(next[0]), next[1])
+
+
+func _personal_storage_received(answer: Dictionary) -> void:
+	if personal_storage_panel == null:
 		return
 	if answer.get("type") != "view" or answer.get("view") != "personal_items":
 		personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "client.feed_failed"))))
-		personal_storage_panel.set_transfer_pending(false)
 		return
 	_personal_carried_items.clear()
 	_personal_stored_items.clear()
@@ -550,6 +574,7 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 			continue
 		var key := str(instance.get("designation", ""))
 		var entry := _personal_item_entry(instance, texts.text(key), answer.get("equipped"))
+		entry["designation_key"] = key
 		entry["description"] = texts.text(key + ".description") if not key.is_empty() else ""
 		entry["use_lines"] = _personal_item_use_lines(instance.get("uses", []))
 		var location: Dictionary = instance.get("location", {})
@@ -558,7 +583,6 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 		else:
 			_personal_carried_items.append(entry)
 	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
-	personal_storage_panel.set_transfer_pending(false)
 
 
 ## JSON numbers arrive as floats: the id is written from its integer, or the panel would send "7.0".
@@ -1087,9 +1111,12 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 		aboard.police_contact_result(answer)
 	if aboard != null and kind.begins_with("contact_repair:"):
 		aboard.object_repair_result(int(kind.trim_prefix("contact_repair:")), answer)
+	if aboard != null and kind.begins_with("transfer:") and answer.get("outcome") != "accepted":
+		aboard.item_move_refused(int(kind.trim_prefix("transfer:")))
+		aboard.show_action_refusal(answer)
 	if aboard != null and kind == "contact" and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
-	if aboard != null and (kind in ["take", "station_take", "wear", "transfer", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
+	if aboard != null and (kind in ["take", "station_take", "wear", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
 			and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
 	_send_next_hit()
