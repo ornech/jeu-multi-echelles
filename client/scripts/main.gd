@@ -290,6 +290,7 @@ func _enter_aboard() -> void:
 	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
 	aboard.personal_storage_requested.connect(_open_personal_storage)
+	aboard.inventory_requested.connect(_open_inventory)
 	aboard.hide()
 	watch_face = WatchFace.new()
 	watch_face.texts = texts
@@ -477,9 +478,33 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 			pass
 
 
-func _open_personal_storage() -> void:
+## I opens the character's inventory anywhere aboard: the storage panel without its locker zone.
+## The server shows personal items only at the locker, so the list is what the deck view carries,
+## with the details the last locker visit gave.
+func _open_inventory() -> void:
 	if aboard == null or aboard.outside:
 		return
+	var known := {}
+	for entry: Dictionary in _personal_carried_items:
+		known[str(entry.get("id", ""))] = entry
+	var carried: Array[Dictionary] = []
+	for item: Dictionary in aboard.carried_items():
+		var id := str(int(item.get("item", 0)))
+		if known.has(id):
+			carried.append(known[id])
+			continue
+		var key := str(item.get("designation", ""))
+		carried.append({"id": id, "designation": texts.text(key), "designation_key": key,
+				"sprite": str(item.get("sprite", "")),
+				"description": texts.text(key + ".description") if not key.is_empty() else ""})
+	_ensure_personal_storage_panel()
+	personal_storage_panel.set_locker_shown(false)
+	personal_storage_panel.configure(carried, [] as Array[Dictionary])
+	personal_storage_panel.show()
+	_sync_game_controls()
+
+
+func _ensure_personal_storage_panel() -> void:
 	if personal_storage_panel == null:
 		personal_storage_panel = PersonalStoragePanel.new()
 		personal_storage_panel.transfer_requested.connect(_on_personal_storage_transfer)
@@ -487,6 +512,13 @@ func _open_personal_storage() -> void:
 		personal_storage_panel.closed.connect(_close_personal_storage)
 		add_child(personal_storage_panel)
 		personal_storage_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _open_personal_storage() -> void:
+	if aboard == null or aboard.outside:
+		return
+	_ensure_personal_storage_panel()
+	personal_storage_panel.set_locker_shown(true)
 	personal_storage_panel.configure(_personal_carried_items, _personal_stored_items)
 	personal_storage_panel.show()
 	_sync_game_controls()

@@ -12,6 +12,7 @@ signal move_requested(room: String)
 signal interaction_used(interaction_id: String, screen: String, index: int, page: String,
 		subject: String)
 signal personal_storage_requested
+signal inventory_requested
 signal cargo_delivery_requested(container: int, quantity: int)
 ## Handling tasks of the vessel as the server reports them (task, actor, container, direction, slot).
 var handling: Array = []
@@ -2348,6 +2349,10 @@ func handle_game_input(event: InputEvent) -> void:
 			and _order_key(_event_key(event)):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_I:
+		inventory_requested.emit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and _try_repair_door():
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
@@ -2895,6 +2900,11 @@ static func item_allowing(items: Dictionary, action: String) -> int:
 		if (items[item] as Array).has(action):
 			return item
 	return 0
+
+
+## The items the player sees carried, pending moves included: the inventory opened by I lists them.
+func carried_items() -> Array:
+	return _carried_items.duplicate(true)
 
 
 ## Moves `item` at once where the player put it: into the hands ("carried"), onto the floor, or out

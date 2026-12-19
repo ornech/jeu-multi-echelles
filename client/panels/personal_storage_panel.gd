@@ -14,6 +14,9 @@ var stored_items: Array[Dictionary] = []
 var _carried_area: PanelContainer
 var _locker_area: PanelContainer
 var _notice: Label
+var _title: Label
+var _instructions: Label
+var _locker_shown := true
 var _detail_id := ""
 var _detail_icon: TextureRect
 var _detail_name: Label
@@ -24,8 +27,27 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	_render()
+	_apply_locker_shown()
 	if is_instance_valid(_locker_area):
 		_locker_area.grab_focus()
+
+
+## The inventory opened by I shows only what the character carries; the locker shows both zones.
+func set_locker_shown(shown: bool) -> void:
+	_locker_shown = shown
+	if is_node_ready():
+		_apply_locker_shown()
+
+
+func is_locker_shown() -> bool:
+	return _locker_shown
+
+
+func _apply_locker_shown() -> void:
+	_locker_area.visible = _locker_shown
+	_title.text = "Effets personnels" if _locker_shown else "Inventaire"
+	_instructions.text = "Glissez les objets entre les zones. Équipez un vêtement porté avec son bouton. Le placard contient au plus 8 objets." \
+			if _locker_shown else "On s'équipe devant son placard, dans la cabine. [I] ferme l'inventaire."
 
 
 ## Replaces both lists with the authoritative item instances supplied by the caller.
@@ -71,11 +93,10 @@ func _build() -> void:
 	frame.add_child(column)
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
-	var title := Label.new()
-	title.text = "Effets personnels"
-	title.add_theme_font_size_override("font_size", 26)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 26)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(_title)
 	var close_button := Button.new()
 	close_button.text = "Fermer  [Échap]"
 	close_button.focus_mode = Control.FOCUS_ALL
@@ -90,10 +111,9 @@ func _build() -> void:
 	_locker_area = _new_area("Placard", "locker")
 	areas.add_child(_carried_area)
 	areas.add_child(_locker_area)
-	var instructions := Label.new()
-	instructions.text = "Glissez les objets entre les zones. Équipez un vêtement porté avec son bouton. Le placard contient au plus 8 objets."
-	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(instructions)
+	_instructions = Label.new()
+	_instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_instructions)
 	_notice = Label.new()
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.modulate = Color(1.0, 0.72, 0.42)
@@ -108,7 +128,7 @@ func _new_area(title: String, zone: String) -> PanelContainer:
 	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	area.item_dropped.connect(_on_item_dropped)
-	area.equip_requested.connect(func(item_id: String) -> void: equip_requested.emit(item_id))
+	area.equip_requested.connect(_on_equip_requested)
 	area.item_focused.connect(_show_detail)
 	return area
 
@@ -202,12 +222,21 @@ func _render() -> void:
 	_refresh_detail()
 
 
+## The kernel equips only at the locker: away from it, the inventory says where to go.
+func _on_equip_requested(item_id: String) -> void:
+	if not _locker_shown:
+		show_notice("On s'équipe devant son placard, dans la cabine.")
+		return
+	equip_requested.emit(item_id)
+
+
 func _on_item_dropped(item_id: String, target: String) -> void:
 	_notice.text = ""
 	transfer_requested.emit(item_id, target)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and (event.keycode == KEY_ESCAPE or (event.keycode == KEY_I and not _locker_shown)):
 		closed.emit()
 		get_viewport().set_input_as_handled()

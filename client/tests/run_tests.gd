@@ -41,7 +41,7 @@ const JumpLever := preload("res://pilot/jump_lever.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_watch_face_reads_the_world_time", "test_carried_lamp_lights_around_the_character", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_inventory_key", "test_watch_face_reads_the_world_time", "test_carried_lamp_lights_around_the_character", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -5433,6 +5433,46 @@ func test_personal_item_slot_shows_its_description() -> bool:
 	root.add_child(slot)
 	expect(slot.tooltip_text == "Une carte.", "the slot tooltip is %s" % slot.tooltip_text)
 	slot.free()
+	return true
+
+
+## I asks for the inventory; the panel then lists the carried items without the locker, refuses
+## to equip away from it, and closes on I.
+func test_inventory_key() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["carried"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
+	view.receive(message)
+	var asked := [0]
+	view.inventory_requested.connect(func() -> void: asked[0] += 1)
+	_press_key(view, KEY_I)
+	expect(asked[0] == 1, "I asked for the inventory %d times" % asked[0])
+	expect(view.carried_items().map(func(item: Dictionary) -> int: return int(item.item)) == [7],
+			"the inventory lists %s" % [view.carried_items()])
+	view.queue_free()
+	var panel := preload("res://panels/personal_storage_panel.gd").new()
+	panel.set_locker_shown(false)
+	root.add_child(panel)
+	var carried: Array[Dictionary] = [{"id": "7", "designation": "Carte", "equipable": true}]
+	panel.configure(carried, [] as Array[Dictionary])
+	expect(not panel._locker_area.visible, "the inventory shows the locker")
+	var equips := [0]
+	panel.equip_requested.connect(func(_id: String) -> void: equips[0] += 1)
+	panel._on_equip_requested("7")
+	expect(equips[0] == 0 and not panel._notice.text.is_empty(),
+			"the inventory equips away from the locker")
+	var closes := [0]
+	panel.closed.connect(func() -> void: closes[0] += 1)
+	var key := InputEventKey.new()
+	key.keycode = KEY_I
+	key.pressed = true
+	panel._unhandled_key_input(key)
+	expect(closes[0] == 1, "I does not close the inventory")
+	panel.set_locker_shown(true)
+	expect(panel._locker_area.visible, "the locker zone stays hidden at the locker")
+	panel._unhandled_key_input(key)
+	expect(closes[0] == 1, "I closes the locker panel")
+	panel.free()
 	return true
 
 
