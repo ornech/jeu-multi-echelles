@@ -10,7 +10,7 @@
 # docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, §5), CHOIX FICTIF ; `etat` : État de
 # rattachement, absent pour la ceinture hors Protectorat. Les noms des stations sont descriptifs,
 # en attendant leurs noms (« noms à définir »).
-# `total` : habitants hors Terre, dont `a_bord` à bord des vaisseaux, comptés à part, même à quai ;
+# `total` : habitants hors Terre (le personnel de la base de Kourou compris), dont `a_bord` à bord des vaisseaux, comptés à part, même à quai ;
 # sa `zone` est celle des organisations qui siègent à bord.
 total = 300000
 a_bord = { zone = "vaisseaux", habitants = 25000 }
@@ -68,7 +68,7 @@ zone = "orbite"
 astre = "earth"
 position = { forme = "synchrone", longitude = -53.0 }
 etat = "kourou"
-habitants = 24000
+habitants = 23000
 docks = 20
 
 [[etablissement]]
@@ -92,6 +92,20 @@ position = { forme = "synchrone", longitude = -52.0 }
 etat = "kourou"
 habitants = 500
 docks = 6
+
+# Seule base au sol de la Terre : le port spatial au pied de la capitale orbitale. Position
+# RÉELLE du centre spatial guyanais (5,236° N, 52,769° O) ; habitants pris sur la capitale
+# orbitale, docks : CHOIX FICTIF.
+[[etablissement]]
+id = "kourou-sol"
+nom = "Base de Kourou"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 5.236, longitude = -52.769 }
+etat = "kourou"
+habitants = 1000
+docks = 4
 
 [[etablissement]]
 id = "lagrange"

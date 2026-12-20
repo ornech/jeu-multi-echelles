@@ -20,7 +20,7 @@ fn starting_world_imports_the_quantified_economic_cartography() {
         .count();
     let market_lines = loaded.sources.world["ligne_de_marche"].rows.len();
 
-    assert_eq!(places, 50);
+    assert_eq!(places, 51);
     assert_eq!(loaded.sources.catalogue["bien"].rows.len(), 22);
     assert!(market_lines > 7, "the cartography must add market lines");
     assert!(
