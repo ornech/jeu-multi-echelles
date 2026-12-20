@@ -12,6 +12,8 @@ var viewport := SubViewport.new()
 var camera := Camera3D.new()
 ## Body label key to its sphere.
 var spheres: Dictionary = {}
+## Body label key to the material of its atmosphere, for the bodies `pilote.json` gives one.
+var atmospheres: Dictionary = {}
 ## The surfaces of the map (tools/system_map/textures.json), or empty without the file.
 var surfaces: Dictionary = {}
 var _world := Node3D.new()
@@ -72,8 +74,15 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 		if not seen.has(key):
 			spheres[key].queue_free()
 			spheres.erase(key)
+			atmospheres.erase(key)
 	if not (scene.light as Vector2).is_zero_approx():
 		_light.look_at_from_position(Vector3.ZERO, in_scene(scene.light), Vector3.UP)
+	for key: String in atmospheres.keys():
+		var air: ShaderMaterial = atmospheres[key]
+		var sphere: MeshInstance3D = spheres[key]
+		var shell := sphere.scale.x * (1.0 + float(settings.atmospheres[key].thickness_radii))
+		air.set_shader_parameter("sunward", _light.global_basis.z)
+		air.set_shader_parameter("inside", 1.0 if sphere.position.length() < shell else 0.0)
 	_shown_aim = turned(_shown_aim, scene.camera.aim, float(now_ms - _shown_ms),
 			float(settings.get("camera_turn_deg_s", 0)))
 	_shown_ms = now_ms
@@ -120,7 +129,30 @@ func _sphere(key: String) -> MeshInstance3D:
 	mesh.material = material
 	sphere.mesh = mesh
 	_world.add_child(sphere)
+	var air: Dictionary = settings.get("atmospheres", {}).get(key, {})
+	if not air.is_empty():
+		sphere.add_child(_atmosphere(key, air))
 	return sphere
+
+
+## The atmosphere of a body, as `pilote.json` sets it: a shell `thickness_radii` above its surface,
+## glowing in its colour on the lit side, at its rim from outside, over the sky from within.
+func _atmosphere(key: String, air: Dictionary) -> MeshInstance3D:
+	var shell := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0 + float(air.thickness_radii)
+	mesh.height = mesh.radius * 2.0
+	mesh.radial_segments = 128
+	mesh.rings = 64
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://pilot/atmosphere.gdshader")
+	material.set_shader_parameter("colour", Color(str(air.colour)))
+	material.set_shader_parameter("strength", float(air.strength))
+	mesh.material = material
+	shell.mesh = mesh
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	atmospheres[key] = material
+	return shell
 
 
 ## The surface of a body (specs/noyau/vue-pilote.md, 3.5, after specs/noyau/carte-textures.md):

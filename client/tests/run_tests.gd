@@ -3542,6 +3542,15 @@ func test_pilot_windshield() -> bool:
 		var shown := asin(sphere.scale.x / sphere.position.length())
 		expect(absf(shown / real - 1.0) < 0.01, "%s: %f, real %f" % [key, shown, real])
 		expect(sphere.position.length() < float(settings.bounded_m), "%s is not bounded" % key)
+		# An atmosphere for the bodies the settings give one, none for the others.
+		var air: Dictionary = settings.atmospheres.get(key, {})
+		expect(windshield.atmospheres.has(key) == not air.is_empty(), "%s: wrong atmosphere" % key)
+		if not air.is_empty():
+			var shell: SphereMesh = (sphere.get_child(0) as MeshInstance3D).mesh
+			expect(is_equal_approx(shell.radius, 1.0 + float(air.thickness_radii)),
+					"%s: atmosphere %f radii" % [key, shell.radius])
+	expect(windshield.atmospheres.has(_frame()) or not settings.atmospheres.has(_frame()),
+			"no atmosphere on %s" % _frame())
 	windshield.free()
 	return true
 
