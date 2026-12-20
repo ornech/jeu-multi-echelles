@@ -572,18 +572,16 @@ func receive(message: Dictionary) -> void:
 	_hand_items_server = hand_items_of(me)
 	for item: int in _hand_items_server:
 		_item_actions[item] = _hand_items_server[item]
-	if me.has("carried"):
-		_carried_server = me.get("carried", [])
-	if me.has("floor"):
-		_floor_server = me.get("floor", [])
-		_floor_module = int(me.get("floor_module", -1))
+	# The server leaves an empty list out: an absent list is an empty one, not an unchanged one.
+	_carried_server = me.get("carried", [])
+	_floor_server = me.get("floor", [])
+	_floor_module = int(me.get("floor_module", -1))
 	_reconcile_items()
-	if me.has("floor"):
-		var known := (_floor_items + _carried_items).map(
-				func(item: Dictionary) -> int: return int(item.get("item", 0)))
-		for item: int in _floor_points.keys():
-			if not known.has(item):
-				_floor_points.erase(item)
+	var known := (_floor_items + _carried_items).map(
+			func(item: Dictionary) -> int: return int(item.get("item", 0)))
+	for item: int in _floor_points.keys():
+		if not known.has(item):
+			_floor_points.erase(item)
 	_sync_pistol()
 	_contact_tick = int(message.get("tick", 0))
 	_contacts = message.get("contacts", [])
