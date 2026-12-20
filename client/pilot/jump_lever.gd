@@ -64,6 +64,12 @@ func aim(to: String, distance: float, overdrive: int = 100) -> void:
 	_show()
 
 
+## No target any more: RESET NAV.
+func clear() -> void:
+	_disarm()
+	aim("", 0.0)
+
+
 ## The lamp from the vessel of the last pilot message: at a berth or flying its clearance, too
 ## close; a reserve below the distance, charging, or never enough; otherwise ready.
 func follow(vessel: Dictionary, flying: bool) -> void:

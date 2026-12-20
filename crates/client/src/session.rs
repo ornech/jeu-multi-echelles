@@ -719,6 +719,22 @@ impl Session {
         .await
     }
 
+    /// Resets the nav computer of the vessel of the character: in flight, it cuts the thrust
+    /// and drifts (`vessel.nav.reset` v1).
+    pub async fn nav_reset(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.nav.reset".into(),
+                type_version: 1,
+                payload: json!({}),
+            },
+        }))
+        .await
+    }
+
     /// Orders the vessel of the character to clear its station towards `to`, before a jump
     /// (`vessel.clearance.order` v1, specs/noyau/saut-et-emergence.md, rule 1 bis).
     pub async fn clearance(

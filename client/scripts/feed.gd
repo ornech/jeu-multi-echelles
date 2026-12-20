@@ -189,6 +189,12 @@ func depart(to: String, acceleration_mm_s2: int) -> Dictionary:
 			str(acceleration_mm_s2)]))
 
 
+## Resets the nav computer (`client nav-reset`): cuts the thrust of a flight, the vessel drifts.
+## The result of the intent, or a refusal. Blocks: call it off the main thread.
+func nav_reset() -> Dictionary:
+	return _intent(PackedStringArray(["nav-reset"]))
+
+
 ## Orders the clearance towards the station of a later jump (specs/noyau/saut-et-emergence.md,
 ## rule 1 bis): the result of the intent, or a refusal. Blocks: call it off the main thread.
 func clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> Dictionary:

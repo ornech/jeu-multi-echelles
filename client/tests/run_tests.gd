@@ -58,7 +58,7 @@ const TESTS := [
 		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_item_icons_loaded_once",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
-	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
+	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_nav_reset", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
 	"test_pilot_surfaces",
 	"test_systems_are_frames", "test_flight_room_sync",
 ]
@@ -4479,6 +4479,43 @@ func _pressed(view: PilotView, keycode: Key) -> bool:
 # OD-T06 (ordre-de-depart.md, 3.4): the search ignores case and accents and leaves the berth out;
 # DEST goes through the list; ACC offers no step over the maximum; DÉPART asks for the order with
 # the station and step set, and the page shows the answer. Off reach, DÉPART is blank.
+## RESET NAV on PLAN asks the reset and clears the programming, the jump target included.
+func test_plan_nav_reset() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.max_acceleration_mm_s2 = 2500
+	var sky := _sky_message()
+	sky.docks = _docks()
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.take_sky(sky)
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	view.show_page("plan", 0)
+	var unit: Control = view.units[0]
+	var screen: MfdScreen = unit.screen
+	await _redrawn(view)
+	unit.press(_whole_key(unit, "key.next"))
+	unit.press(_whole_key(unit, "key.faster"))
+	view.jump_lever.aim("Quai Élan", 1.0e9)
+	view.depart_result({"type": "intent.result", "outcome": "accepted"})
+	expect(not screen.chosen_name.is_empty() and screen.step >= 0, "nothing programmed")
+	var asked := [0]
+	view.nav_reset_asked.connect(func() -> void: asked[0] += 1)
+	expect(_key(unit, "key.nav_reset") >= 0, "RESET NAV is not offered on PLAN")
+	unit.press(_key(unit, "key.nav_reset"))
+	expect(asked[0] == 1, "RESET NAV asked %d times" % asked[0])
+	expect(screen.chosen_name.is_empty() and screen.step == -1 and screen.answer.is_empty(),
+			"the programming stays: %s, %d, %s" % [screen.chosen_name, screen.step, screen.answer])
+	expect(view.jump_lever.target.is_empty(), "the lever keeps %s" % view.jump_lever.target)
+	view.depart_result({"type": "intent.result", "outcome": "rejected",
+		"reason": "departure.not_in_flight"})
+	await _redrawn(view)
+	expect(view.texts.text("departure.not_in_flight") in screen.drawn, "the refusal is not shown")
+	view.queue_free()
+	return true
+
+
 func test_plan_page() -> bool:
 	var message := _pilot_message(0, 0)
 	message.vessel.berth = "Quai Berceau"

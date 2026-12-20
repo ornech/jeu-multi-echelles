@@ -1225,6 +1225,7 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "vessel.nav.reset" => kernel::IntentBody::NavReset,
         "vessel.clearance.order" => {
             match serde_json::from_value::<ClearancePayload>(body.intent.payload.clone()) {
                 Ok(ClearancePayload {

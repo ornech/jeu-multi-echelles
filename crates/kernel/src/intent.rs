@@ -159,6 +159,9 @@ pub enum IntentBody {
         /// Distance from the station where the clearance stops, in metres.
         distance_m: i64,
     },
+    /// `vessel.nav.reset` v1: the pilot resets the nav computer; a vessel in flight cuts its
+    /// thrust and drifts, ready for a new departure order.
+    NavReset,
     /// `cargo.container.load` v1.
     CargoLoad {
         container: EntityId,
@@ -316,6 +319,8 @@ pub enum DepartureRefusal {
     UnknownDestination,
     SamePlace,
     InFlight,
+    /// A nav reset with no flight to stop.
+    NotInFlight,
     BadAcceleration,
     /// The destination stands around another central body: the flight cannot be computed.
     OutOfReach,
@@ -335,6 +340,7 @@ impl DepartureRefusal {
             DepartureRefusal::UnknownDestination => "departure.unknown_destination",
             DepartureRefusal::SamePlace => "departure.same_place",
             DepartureRefusal::InFlight => "departure.in_flight",
+            DepartureRefusal::NotInFlight => "departure.not_in_flight",
             DepartureRefusal::BadAcceleration => "departure.bad_acceleration",
             DepartureRefusal::OutOfReach => "departure.out_of_reach",
             DepartureRefusal::TooClose => "departure.too_close",

@@ -13,6 +13,8 @@ signal jump_asked(to: String, overdrive_pct: int)
 ## DÉGAGER on PLAN: the vessel leaves its berth for a point far enough to jump.
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal propulsion_set_asked(target: String, value: String)
+## RESET NAV on PLAN: the engines stop and the nav computer is cleared.
+signal nav_reset_asked
 
 const SETTINGS := "res://data/pilote.json"
 const WorldStore := preload("res://scripts/world_store.gd")
@@ -83,6 +85,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.depart_asked.connect(depart_asked.emit)
 		unit.screen.clearance_asked.connect(clearance_asked.emit)
 		unit.screen.jump_target_chosen.connect(_aim)
+		unit.screen.nav_reset_asked.connect(_reset_nav)
 		add_child(unit)
 		units.append(unit)
 		show_page(first, units.size() - 1)
@@ -261,6 +264,15 @@ func _follow_lever(now_ms: int) -> void:
 ## The station of the jump chosen on PLAN, given to the lever.
 func _aim(to: String, distance_m: float, overdrive_pct: int) -> void:
 	jump_lever.aim(to, distance_m, overdrive_pct)
+
+
+## RESET NAV: the lever loses its target and every PLAN page its programming.
+func _reset_nav() -> void:
+	jump_lever.clear()
+	for unit in units:
+		unit.screen.clear_plan()
+		unit.refresh()
+	nav_reset_asked.emit()
 
 
 func _fire(to: String, overdrive_pct: int) -> void:

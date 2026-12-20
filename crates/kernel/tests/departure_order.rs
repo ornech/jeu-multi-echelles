@@ -895,3 +895,51 @@ fn lt_a4_the_trip_entries_are_reproducible() {
     assert!(!first.is_empty());
     assert_eq!(first, run());
 }
+
+fn nav_reset(id: &str) -> Intent {
+    Intent {
+        intent_id: id.to_string(),
+        character: CREW,
+        session_character: CREW,
+        body: IntentBody::NavReset,
+    }
+}
+
+/// RESET NAV: with no flight it is refused and writes nothing; in flight it cuts the thrust,
+/// authored by the character, and the vessel drifts; a new order then resumes the flight from
+/// the drift (specs/noyau/reprise-et-remorquage.md, 3.3).
+#[test]
+fn od_t05_the_nav_reset_cuts_the_flight_and_a_new_order_resumes() {
+    let mut kernel = world();
+    let len = kernel.fact_log().len();
+    assert_eq!(
+        kernel.submit_intent(1, &nav_reset("reset-0")).map(drop),
+        Err(IntentRejection::Departure(DepartureRefusal::NotInFlight))
+    );
+    assert_eq!(kernel.fact_log().len(), len);
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "order-1"))
+        .expect("an accepted order");
+    let fact = kernel
+        .submit_intent(2, &nav_reset("reset-1"))
+        .expect("an accepted reset")
+        .clone();
+    assert_eq!(fact.payload().fact_type(), "vessel.engine.cut");
+    assert_eq!(fact.executor(), Some(CREW));
+    assert_eq!(fact.produced_by(), Some("reset-1"));
+    assert_eq!(
+        kernel.vessel_state(EntityId(VESSEL)),
+        Ok(VesselState::Adrift)
+    );
+    let berth = dock_name(&kernel, B1).expect("the former berth");
+    let fact = kernel
+        .submit_intent(3, &order(&berth, LIMIT / 2, "order-2"))
+        .expect("an order from the drift")
+        .clone();
+    assert_eq!(fact.payload().fact_type(), "vessel.resumption.programmed");
+    assert!(matches!(
+        kernel.vessel_state(EntityId(VESSEL)),
+        Ok(VesselState::InFlight { .. })
+    ));
+}

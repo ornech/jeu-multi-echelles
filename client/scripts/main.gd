@@ -311,6 +311,7 @@ func _enter_aboard() -> void:
 	pilot.depart_asked.connect(_depart)
 	pilot.jump_asked.connect(_jump)
 	pilot.clearance_asked.connect(_clearance)
+	pilot.nav_reset_asked.connect(_nav_reset)
 	pilot.propulsion_set_asked.connect(_propulsion_set)
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
@@ -1202,6 +1203,15 @@ func _clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> void:
 	_depart_thread = Thread.new()
 	_depart_thread.start(func() -> void:
 		_depart_done.call_deferred(feed.clearance(to, acceleration_mm_s2, distance_m)))
+
+
+## Sends RESET NAV, off the main thread; the answer goes to the PLAN pages.
+func _nav_reset() -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.nav_reset()))
 
 
 ## Sends the jump order, off the main thread; the answer goes to the PLAN pages as a departure's.

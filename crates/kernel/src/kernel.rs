@@ -1503,7 +1503,8 @@ impl Kernel {
                     let field = |name: &str| declared.fields.get(name).copied();
                     (declared.fact.name == crate::cargo::RAMP_MOVED
                         || declared.fact.name == crate::cargo::DEPARTURE_REQUESTED)
-                        || declared.fact.name == flight::DESTINATION_PROGRAMMED
+                        || (declared.fact.name == flight::DESTINATION_PROGRAMMED
+                            || declared.fact.name == flight::RESUMPTION_PROGRAMMED)
                             && field("acceleration") == Some(*acceleration_mm_s2)
                             && field("destination")
                                 .and_then(|id| u64::try_from(id).ok())
@@ -1512,6 +1513,10 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::NavReset => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared) if declared.fact.name == flight::ENGINE_CUT
+            ),
             IntentBody::ClearanceOrder {
                 destination,
                 acceleration_mm_s2,
@@ -1888,6 +1893,7 @@ impl Kernel {
                 destination,
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
+            IntentBody::NavReset => return self.reset_nav(tick, intent),
             IntentBody::JumpOrder {
                 destination,
                 overdrive_pct,
@@ -3756,9 +3762,15 @@ impl Kernel {
         }
         let entity =
             |id: EntityId| i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused));
+        // From a drift the flight is a resumption (specs/noyau/reprise-et-remorquage.md, 3.3).
+        let adrift = matches!(state.flight.state(vessel, &around), Ok(VesselState::Adrift));
         let programming = DeclaredFact {
             fact: crate::rule::TypeRef {
-                name: String::from(flight::DESTINATION_PROGRAMMED),
+                name: String::from(if adrift {
+                    flight::RESUMPTION_PROGRAMMED
+                } else {
+                    flight::DESTINATION_PROGRAMMED
+                }),
                 version: 1,
             },
             fields: [
@@ -3811,6 +3823,43 @@ impl Kernel {
             .map_err(IntentRejection::Log)?;
         self.store_departed_containers(tick, vessel)
             .map_err(IntentRejection::Log)?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(refused(DepartureRefusal::Refused))?;
+        Ok(self.log.indexed(key))
+    }
+
+    /// A nav reset from the pilot console: a vessel in flight cuts its thrust and drifts where it
+    /// is, so a new departure order can program another destination.
+    fn reset_nav(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        let refused = |refusal| IntentRejection::Departure(refusal);
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        let vessel_id = i64::try_from(vessel.0).map_err(|_| refused(DepartureRefusal::Refused))?;
+        let cut = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: String::from(flight::ENGINE_CUT),
+                version: 1,
+            },
+            fields: [(String::from("vessel_id"), vessel_id)]
+                .into_iter()
+                .collect(),
+        };
+        let by = (intent.character, intent.intent_id.clone());
+        self.record_source_by(tick, Emitter::IntentValidator, cut, Some(by))
+            .map_err(|error| match error {
+                SubmitError::Log(error) => IntentRejection::Log(error),
+                SubmitError::Flight(FlightError::NotFlying) => {
+                    refused(DepartureRefusal::NotInFlight)
+                }
+                _ => refused(DepartureRefusal::Refused),
+            })?;
         let key = self
             .log
             .state()

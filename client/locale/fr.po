@@ -1836,6 +1836,9 @@ msgstr "PROFIL\n▼"
 msgid "client.mfd.key.depart"
 msgstr "DÉPART"
 
+msgid "client.mfd.key.nav_reset"
+msgstr "RESET\nNAV"
+
 msgid "client.mfd.key.clear"
 msgstr "DÉGAGER"
 
@@ -2078,6 +2081,9 @@ msgstr "Ordre refusé : le vaisseau est déjà à cette station."
 
 msgid "departure.in_flight"
 msgstr "Ordre refusé : le vaisseau est déjà en vol."
+
+msgid "departure.not_in_flight"
+msgstr "Aucun vol en cours : moteurs déjà arrêtés."
 
 msgid "departure.bad_acceleration"
 msgstr "Ordre refusé : accélération hors des limites du vaisseau."

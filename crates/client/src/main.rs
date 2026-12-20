@@ -293,6 +293,12 @@ enum Command {
         #[arg(long)]
         acceleration: i64,
     },
+    /// Resets the nav computer of the vessel of the character: in flight it cuts the thrust and
+    /// drifts, ready for a new departure order. Writes the result as one JSON line.
+    NavReset {
+        #[command(flatten)]
+        link: Link,
+    },
     /// Orders the vessel of the character to clear its station towards the station of a later
     /// jump, and writes the result as one JSON line (specs/noyau/saut-et-emergence.md, rule 1 bis).
     Clearance {
@@ -952,6 +958,22 @@ async fn clearance_agent(
     }
 }
 
+/// The nav reset agent: the result of the reset as one line.
+async fn nav_reset_agent(key: &KeyChoice, link: &Link) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.nav_reset().await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// The jump agent (`specs/noyau/saut-et-emergence.md`): the result of the order as one line.
 async fn jump_agent(key: &KeyChoice, link: &Link, to: &str, overdrive: i64) -> ExitCode {
     let mut session = match agent_session(key, link).await {
@@ -1451,6 +1473,7 @@ async fn main() -> ExitCode {
             to,
             acceleration,
         } => depart_agent(&key, &link, &to, acceleration).await,
+        Command::NavReset { link } => nav_reset_agent(&key, &link).await,
         Command::Clearance {
             link,
             to,

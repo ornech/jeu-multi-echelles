@@ -21,6 +21,8 @@ signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 ## DÉGAGER, CIBLE or SURCH pressed on PLAN: the station of the jump the lever fires, at
 ## `distance_m`, and the overdrive set, in percent.
 signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int)
+## RESET NAV pressed on PLAN: the engines stop and the programming is cleared.
+signal nav_reset_asked
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
 const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
@@ -158,6 +160,7 @@ func keys() -> Dictionary:
 			found[3] = [t("key.body"), not body_filter.is_empty(), _next_body]
 			found[6] = [t("key.slower"), null, _step.bind(-1)]
 			found[7] = [t("key.faster"), null, _step.bind(1)]
+			found[10] = [t("key.nav_reset"), null, _reset_nav]
 			if PlanPage.can_depart(self):
 				found[8] = [t("key.depart"), null, _depart]
 			elif PlanPage.can_clear(self):
@@ -260,6 +263,23 @@ func _overdrive() -> void:
 	overdrive_at = (overdrive_at + 1) % PlanPage.overdrives(self).size()
 	if not PlanPage.moored(self):
 		_target()
+
+
+func _reset_nav() -> void:
+	clear_plan()
+	nav_reset_asked.emit()
+
+
+## Clears what PLAN programmed (RESET NAV), whatever the kernel answers.
+func clear_plan() -> void:
+	search = ""
+	typing = false
+	chosen_name = ""
+	body_filter = ""
+	step = -1
+	clearance_at = 0
+	overdrive_at = 0
+	answer = {}
 
 
 func _target() -> void:
