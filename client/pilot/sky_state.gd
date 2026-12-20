@@ -6,6 +6,8 @@ extends RefCounted
 const DAY_MS := 86400000.0
 const FULL_TURN_NDEG := 360000000000.0
 const Flight := preload("res://pilot/mfd/flight.gd")
+## The pieces the route of a hop is measured in.
+const HOP_STEPS := 64
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
@@ -141,10 +143,10 @@ func around() -> Array[String]:
 	return found
 
 
-## Where the camera looks, in the common plane: along the nose of the vessel; towards the central
-## body at rest; along the x axis when the vessel stands at its centre.
-func aim(from: Vector2, time_ms: float) -> Vector2:
-	var nose: Vector2 = motion(time_ms).nose
+## Where the camera looks, in the common plane: along the nose of the vessel shown; towards the
+## central body at rest; along the x axis when the vessel stands at its centre.
+func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
+	var nose: Vector2 = shown(time_ms, route).nose
 	if not nose.is_zero_approx():
 		return nose
 	return -from.normalized() if from.length() > 1.0 else Vector2.RIGHT
@@ -152,8 +154,8 @@ func aim(from: Vector2, time_ms: float) -> Vector2:
 
 ## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Within `lowest`
 ## radii of a body, it is pushed out along the radius to that distance, so it never jumps.
-func camera(at: Vector2, time_ms: float, lowest: float) -> Dictionary:
-	var looking := aim(at, time_ms)
+func camera(at: Vector2, time_ms: float, lowest: float, route := {}) -> Dictionary:
+	var looking := aim(at, time_ms, route)
 	var position := at
 	for key in around():
 		var centre := orbit_point(bodies[key], time_ms)
@@ -167,15 +169,100 @@ func camera(at: Vector2, time_ms: float, lowest: float) -> Dictionary:
 
 ## The scene of the windshield: each body around, in its direction from the camera, at most
 ## `bounded` metres away, its radius reduced in the same proportion. Its apparent size is exact.
-func scene(now_ms: int, bounded: float, lowest: float) -> Dictionary:
+## `down` is the offset of the central body, the camera keeping it below.
+func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionary:
 	var time := world_ms(now_ms)
-	var eye := camera(vessel(now_ms), time, lowest)
+	var eye := camera(shown(time, route).position, time, lowest, route)
 	var placed: Array[Dictionary] = []
+	var down := Vector2.ZERO
 	for key in around():
 		var offset: Vector2 = orbit_point(bodies[key], time) - eye.position
 		var distance := maxf(offset.length(), 1.0)
-		var shown := bounded * distance / (distance + bounded)
-		var ratio := shown / distance
+		var reduced := bounded * distance / (distance + bounded)
+		var ratio := reduced / distance
 		placed.append({"body": key, "offset": offset * ratio,
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance})
-	return {"camera": eye, "bodies": placed}
+		if key == str(pilot.get("frame", "")):
+			down = offset * ratio
+	return {"camera": eye, "bodies": placed, "down": down}
+
+
+## The vessel the windshield shows at `time_ms`: for a hop, a flight between two points close to
+## its central body, the route of `hop_point` at the pace of `steady`, the nose along the route;
+## otherwise `motion`. The straight trajectory of the kernel crosses the body on such a hop: the
+## route shown keeps out of it and never speeds up on the approach. `route` comes from pilote.json.
+func shown(time_ms: float, route: Dictionary) -> Dictionary:
+	var flight: Dictionary = pilot.get("flight", {})
+	if not _flying(flight, time_ms) or time_ms >= float(flight.arrival_ms) \
+			or not hop(flight, route):
+		return motion(time_ms)
+	var lengths: Array[float] = [0.0]
+	var last := hop_point(flight, route, 0.0)
+	for step in range(1, HOP_STEPS + 1):
+		var next := hop_point(flight, route, float(step) / HOP_STEPS)
+		lengths.append(lengths[-1] + last.distance_to(next))
+		last = next
+	var span := maxf(float(flight.arrival_ms) - float(flight.departure_ms), 1.0)
+	var share := clampf((time_ms - float(flight.departure_ms)) / span, 0.0, 1.0)
+	var ramp := float(route.get("speed_ramp_share", 0))
+	var wanted := steady(share, ramp) * lengths[-1]
+	var index := mini(lengths.bsearch(wanted), HOP_STEPS)
+	var s := 0.0
+	if index > 0:
+		var piece := maxf(lengths[index] - lengths[index - 1], 1.0e-9)
+		s = (float(index - 1) + (wanted - lengths[index - 1]) / piece) / HOP_STEPS
+	var tangent := hop_point(flight, route, minf(s + 0.001, 1.0)) \
+			- hop_point(flight, route, maxf(s - 0.001, 0.0))
+	var speed := lengths[-1] * steady_rate(share, ramp) / (span / 1000.0)
+	return {"position": hop_point(flight, route, s), "velocity": tangent.normalized() * speed,
+			"nose": tangent.normalized()}
+
+
+## Whether `flight` is a hop: both ends on the central body of the vessel, out of it and within
+## `near_radii` of its centre.
+func hop(flight: Dictionary, route: Dictionary) -> bool:
+	var frame := str(pilot.get("frame", ""))
+	if route.is_empty() or not bodies.has(frame) or flight.get("from_body") != frame \
+			or flight.get("to_body") != frame:
+		return false
+	var radius := float(bodies[frame].radius_m)
+	for end: Vector2 in [Vector2(float(flight.departure_x_m), float(flight.departure_y_m)),
+			Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))]:
+		if end.length() < radius * 0.99 or end.length() > radius * float(route.near_radii):
+			return false
+	return true
+
+
+## The point of the route of a hop at `s`, from 0 at its departure to 1 at its arrival: around the
+## centre the short way, at least `altitude_radii` above the surface once climbed, the climb and the
+## descent each over `climb_share` of the route.
+func hop_point(flight: Dictionary, route: Dictionary, s: float) -> Vector2:
+	var from := Vector2(float(flight.departure_x_m), float(flight.departure_y_m))
+	var to := Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
+	var lowest := float(bodies[str(pilot.frame)].radius_m) * (1.0 + float(route.altitude_radii))
+	var straight := lerpf(from.length(), to.length(), s)
+	var climb := float(route.climb_share)
+	var lift := smoothstep(0.0, climb, s) * smoothstep(0.0, climb, 1.0 - s)
+	var height := straight + maxf(lowest - straight, 0.0) * lift
+	return Vector2.from_angle(from.angle() + from.angle_to(to) * s) * height
+
+
+## The share of the route covered at `share` of the time: a steady speed, reached over the first
+## `ramp` of the time and left over the last, so it never rises on the approach.
+static func steady(share: float, ramp: float) -> float:
+	if ramp <= 0.0:
+		return share
+	var top := 1.0 / (1.0 - ramp)
+	if share < ramp:
+		return top * share * share / (2.0 * ramp)
+	if share > 1.0 - ramp:
+		return 1.0 - top * (1.0 - share) * (1.0 - share) / (2.0 * ramp)
+	return top * (share - ramp / 2.0)
+
+
+## The rate of `steady`: the share of the route per share of the time.
+static func steady_rate(share: float, ramp: float) -> float:
+	if ramp <= 0.0:
+		return 1.0
+	var top := 1.0 / (1.0 - ramp)
+	return top * minf(minf(share, 1.0 - share) / ramp, 1.0)

@@ -1,6 +1,6 @@
 extends SubViewportContainer
 ## The windshield of the pilot view (specs/noyau/vue-pilote.md, section 3.5): a Godot 3D scene
-## seen from the vessel, in the common plane, the normal of the plane up. One sphere per body
+## seen from the vessel, in the common plane, rolled so the central body stays below. One sphere per body
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
 const SkyState := preload("res://pilot/sky_state.gd")
@@ -55,7 +55,8 @@ static func in_scene(point: Vector2) -> Vector3:
 
 ## Places the camera and the spheres for the sky at `now_ms`; returns the scene placed.
 func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
-	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest))
+	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest),
+			settings.get("route", {}))
 	var seen := {}
 	for placed: Dictionary in scene.bodies:
 		var sphere: MeshInstance3D = spheres.get(placed.body)
@@ -73,8 +74,18 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 			float(settings.get("camera_turn_ms", 0)))
 	_shown_ms = now_ms
 	scene.camera.aim = _shown_aim
-	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), Vector3.UP)
+	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), upright(_shown_aim, scene.down))
 	return scene
+
+
+## The up of the camera looking along `aim`: away from the central body at offset `down`, the vessel
+## rolled so the body stays below and its horizon in sight; the normal of the plane when the camera
+## looks straight to or from the body, or stands without one.
+static func upright(aim: Vector2, down: Vector2) -> Vector3:
+	var ahead := in_scene(aim).normalized()
+	var away := -in_scene(down)
+	var up := away - ahead * away.dot(ahead)
+	return up.normalized() if up.length() > away.length() * 0.05 else Vector3.UP
 
 
 ## The aim `shown` turned towards `wanted` after `elapsed_ms` real milliseconds: most of the way
@@ -91,8 +102,8 @@ func _sphere(key: String) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.0
 	mesh.height = 2.0
-	mesh.radial_segments = 96
-	mesh.rings = 48
+	mesh.radial_segments = 256
+	mesh.rings = 128
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(settings.colours.get(key, settings.neutral))
 	var surface := surface_of(key)

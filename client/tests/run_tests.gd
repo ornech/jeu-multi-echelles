@@ -55,7 +55,7 @@ const TESTS := [
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
-		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_item_icons_loaded_once",
+		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_item_icons_loaded_once",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
@@ -3625,6 +3625,59 @@ func test_pilot_axis() -> bool:
 			"the switch turns the camera at once")
 	expect(Windshield.turned(Vector2.RIGHT, Vector2.UP, 15000, 1500).dot(Vector2.UP) > 0.999,
 			"the camera never reaches the new aim")
+	return true
+
+
+# Regression: a hop between two ground bases of one body showed the straight trajectory of the
+# kernel through the body, speeding up on the approach, the camera high above the base at quay and
+# the horizon tilted. The route shown keeps out of the body at a steady speed, ends on the bases,
+# the camera rests on the surface at quay and the body stays below.
+func test_pilot_hop() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var route: Dictionary = settings.route
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var from := Vector2.from_angle(0.2) * radius
+	var to := Vector2.from_angle(2.6) * radius
+	var flight := _flight()
+	flight.to_body = _frame()
+	flight.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": to.x,
+			"arrival_y_m": to.y}, true)
+	var sky := _sky(_pilot_message(from.x, from.y, flight), 0)
+	var arrival := float(flight.arrival_ms)
+	expect(sky.shown(1.0, route).position.distance_to(from) < radius * 0.001, "not from the base")
+	expect(sky.shown(arrival - 1.0, route).position.distance_to(to) < radius * 0.001,
+			"not to the base")
+	var mid: Vector2 = sky.shown(arrival / 2.0, route).position
+	expect(absf(mid.length() / radius - 1.0 - float(route.altitude_radii)) < 0.001,
+			"not in low orbit at mid-flight: %f radii" % (mid.length() / radius))
+	var steps := 200
+	var last: Vector2 = sky.shown(0.0, route).position
+	var speeds: Array[float] = []
+	for step in range(1, steps + 1):
+		var at: Vector2 = sky.shown(minf(arrival * step / steps, arrival - 1.0), route).position
+		expect(at.length() >= radius * 0.9999, "inside the body at step %d" % step)
+		speeds.append(at.distance_to(last))
+		last = at
+	var cruise := speeds[steps / 2]
+	for step in range(steps / 2, steps):
+		expect(speeds[step] <= cruise * 1.02, "speeding up on the approach at step %d" % step)
+	for step in range(steps / 5, steps * 4 / 5):
+		expect(absf(speeds[step] / cruise - 1.0) < 0.05, "no steady speed at step %d" % step)
+	var moored := _pilot_message(to.x, to.y)
+	var turning := to.orthogonal().normalized() * 240000.0
+	moored.velocity_mm_s = [turning.x, turning.y]
+	var quay := _sky(moored, 0)
+	var eye: Dictionary = quay.camera(quay.shown(600000.0, route).position, 600000.0,
+			float(settings.lowest), route)
+	expect((eye.position as Vector2).length() < radius * 1.001, "the camera above the base")
+	var windshield := Windshield.new(settings)
+	root.add_child(windshield)
+	var placed := windshield.show_sky(quay, 0)
+	var away := -Windshield.in_scene(placed.down).normalized()
+	expect(windshield.camera.global_basis.y.dot(away) > 0.999, "the body not below the camera")
+	windshield.free()
+	expect(Windshield.upright(Vector2.RIGHT, Vector2(1, 0)) == Vector3.UP,
+			"no up when looking at the body")
 	return true
 
 
