@@ -4,6 +4,8 @@ extends SubViewportContainer
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
 const SkyState := preload("res://pilot/sky_state.gd")
+## The angle over which the camera slows down as it reaches a new aim, in degrees.
+const EASE_DEG := 25.0
 
 var settings: Dictionary
 var viewport := SubViewport.new()
@@ -73,7 +75,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	if not (scene.light as Vector2).is_zero_approx():
 		_light.look_at_from_position(Vector3.ZERO, in_scene(scene.light), Vector3.UP)
 	_shown_aim = turned(_shown_aim, scene.camera.aim, float(now_ms - _shown_ms),
-			float(settings.get("camera_turn_ms", 0)))
+			float(settings.get("camera_turn_deg_s", 0)))
 	_shown_ms = now_ms
 	scene.camera.aim = _shown_aim
 	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), upright(_shown_aim, scene.down))
@@ -90,13 +92,16 @@ static func upright(aim: Vector2, down: Vector2) -> Vector3:
 	return up.normalized() if up.length() > away.length() * 0.05 else Vector3.UP
 
 
-## The aim `shown` turned towards `wanted` after `elapsed_ms` real milliseconds: most of the way
-## after `lasting_ms`, never past it; at once the first time or with no lasting.
-static func turned(shown: Vector2, wanted: Vector2, elapsed_ms: float, lasting_ms: float) -> Vector2:
-	if shown.is_zero_approx() or lasting_ms <= 0.0:
+## The aim `shown` turned towards `wanted` after `elapsed_ms` real milliseconds, the way a vessel
+## turns: at most `rate_deg_s` degrees a second, slowing over the last `EASE_DEG` so it settles
+## without a jolt; at once the first time or with no rate.
+static func turned(shown: Vector2, wanted: Vector2, elapsed_ms: float, rate_deg_s: float) -> Vector2:
+	if shown.is_zero_approx() or rate_deg_s <= 0.0:
 		return wanted
-	var share := 1.0 - exp(-maxf(elapsed_ms, 0.0) / lasting_ms)
-	return shown.rotated(shown.angle_to(wanted) * share)
+	var left := shown.angle_to(wanted)
+	var pace := clampf(absf(left) / deg_to_rad(EASE_DEG), 0.1, 1.0)
+	var step := deg_to_rad(rate_deg_s) * pace * maxf(elapsed_ms, 0.0) / 1000.0
+	return wanted.normalized() if step >= absf(left) else shown.rotated(signf(left) * step)
 
 
 func _sphere(key: String) -> MeshInstance3D:

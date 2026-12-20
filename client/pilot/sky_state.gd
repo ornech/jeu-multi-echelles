@@ -17,6 +17,9 @@ var docks: Array = []
 var time_rate := 1.0
 ## The last `pilot` message, or empty.
 var pilot: Dictionary = {}
+## The last flight a `pilot` message carried, kept once it is over: the vessel at rest after it
+## holds the heading it ended on.
+var last_flight: Dictionary = {}
 ## The real time (ms) the last `pilot` message came at.
 var received_ms := 0
 ## The agent has ended: the time shown stays at the last message.
@@ -47,6 +50,8 @@ func take_sky(message: Dictionary) -> void:
 func take_pilot(message: Dictionary, now_ms: int) -> void:
 	pilot = message
 	received_ms = now_ms
+	if message.has("flight"):
+		last_flight = message.flight
 
 
 ## The data source used by MFD pages. The WorldStore overrides this with the systems projection.
@@ -143,26 +148,44 @@ func around() -> Array[String]:
 	return found
 
 
-## Where the camera looks, in the common plane: along the nose of the vessel shown; at rest, along
-## the horizon within `near_radii` of the central body, the way its last flight went, otherwise
-## towards that body; along the x axis when the vessel stands at its centre.
+## Where the camera looks, in the common plane: along the nose of the vessel shown in flight; at
+## rest off a berth after a flight, along the heading that flight ended on, so the end of a
+## clearance does not turn the vessel; otherwise along the nose, then along the horizon within
+## `near_radii` of the central body, the way its last flight went, otherwise towards that body;
+## along the x axis when the vessel stands at its centre.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
-	var nose: Vector2 = shown(time_ms, route).nose
-	if not nose.is_zero_approx():
-		return nose
+	var shown_now: Dictionary = shown(time_ms, route)
+	var flight: Dictionary = pilot.get("flight", {})
+	if _flying(flight, time_ms) and not (shown_now.nose as Vector2).is_zero_approx():
+		return shown_now.nose
+	var berth := str(pilot.get("vessel", {}).get("berth", ""))
+	if berth.is_empty() and last_flight.has("departure_x_m"):
+		var heading := ended_heading(last_flight, route)
+		if not heading.is_zero_approx():
+			return heading
+	if not (shown_now.nose as Vector2).is_zero_approx():
+		return shown_now.nose
 	if from.length() <= 1.0:
 		return Vector2.RIGHT
 	var frame := str(pilot.get("frame", ""))
 	if route.is_empty() or not bodies.has(frame) \
 			or from.length() > float(bodies[frame].radius_m) * float(route.near_radii):
 		return -from.normalized()
-	var flight: Dictionary = pilot.get("flight", {})
 	var turn := 1.0
-	if flight.has("departure_x_m"):
-		var went := Vector2(float(flight.departure_x_m), float(flight.departure_y_m)) \
-				.angle_to(Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m)))
+	if last_flight.has("departure_x_m"):
+		var went := Vector2(float(last_flight.departure_x_m), float(last_flight.departure_y_m)) \
+				.angle_to(Vector2(float(last_flight.arrival_x_m), float(last_flight.arrival_y_m)))
 		turn = -1.0 if went < 0.0 else 1.0
 	return from.normalized().rotated(turn * PI / 2.0)
+
+
+## The heading `flight` ends on: along the route shown at its end for a hop, otherwise from its
+## departure to its arrival.
+func ended_heading(flight: Dictionary, route: Dictionary) -> Vector2:
+	if hop(flight, route):
+		return (hop_point(flight, route, 1.0) - hop_point(flight, route, 0.98)).normalized()
+	return (Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
+			- Vector2(float(flight.departure_x_m), float(flight.departure_y_m))).normalized()
 
 
 ## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Within `lowest`
@@ -234,12 +257,13 @@ func shown(time_ms: float, route: Dictionary) -> Dictionary:
 			"nose": tangent.normalized()}
 
 
-## Whether `flight` is a hop: both ends on the central body of the vessel, out of it and within
-## `near_radii` of its centre.
+## Whether `flight` is a hop: both ends near the central body of the vessel, out of it and within
+## `near_radii` of its centre; a hop to another place of that body, or a clearance from it, whose
+## straight line towards the destination may cross the body.
 func hop(flight: Dictionary, route: Dictionary) -> bool:
 	var frame := str(pilot.get("frame", ""))
 	if route.is_empty() or not bodies.has(frame) or flight.get("from_body") != frame \
-			or flight.get("to_body") != frame:
+			or (flight.get("to_body") != frame and not bool(flight.get("clearance", false))):
 		return false
 	var radius := float(bodies[frame].radius_m)
 	for end: Vector2 in [Vector2(float(flight.departure_x_m), float(flight.departure_y_m)),

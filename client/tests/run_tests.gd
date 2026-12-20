@@ -3631,10 +3631,14 @@ func test_pilot_axis() -> bool:
 	var near: Vector2 = quay.camera(Vector2(body / 2.0, 0), 600000.0, lowest).position
 	var next: Vector2 = quay.camera(Vector2(body / 2.0, 1000), 600000.0, lowest).position
 	expect(near.distance_to(next) < 10000.0, "the camera jumps: %s then %s" % [near, next])
-	expect(Windshield.turned(Vector2.ZERO, Vector2.UP, 0, 1500) == Vector2.UP, "first aim at once")
-	expect(Windshield.turned(Vector2.RIGHT, Vector2.UP, 16, 1500).dot(Vector2.RIGHT) > 0.99,
-			"the switch turns the camera at once")
-	expect(Windshield.turned(Vector2.RIGHT, Vector2.UP, 15000, 1500).dot(Vector2.UP) > 0.999,
+	expect(Windshield.turned(Vector2.ZERO, Vector2.UP, 0, 20) == Vector2.UP, "first aim at once")
+	# Regression: the camera swung to a new aim fast, then stopped short; it turns at a bounded rate.
+	var swung := Windshield.turned(Vector2.RIGHT, Vector2.UP, 1000, 20)
+	expect(absf(absf(rad_to_deg(Vector2.RIGHT.angle_to(swung))) - 20.0) < 0.01,
+			"not 20 degrees in a second: %s" % swung)
+	var settling := Windshield.turned(Vector2.RIGHT, Vector2.from_angle(deg_to_rad(5)), 100, 20)
+	expect(absf(rad_to_deg(Vector2.RIGHT.angle_to(settling))) < 1.0, "no slowing down near the aim")
+	expect(Windshield.turned(Vector2.RIGHT, Vector2.UP, 60000, 20).dot(Vector2.UP) > 0.9999,
 			"the camera never reaches the new aim")
 	return true
 
@@ -3704,6 +3708,25 @@ func test_pilot_hop() -> bool:
 	var heading: Vector2 = landed.aim(to, arrival + 600000.0, route)
 	expect(heading.dot(sky.shown(arrival - 1.0, route).nose) > 0.9,
 			"not the way the hop went: %s" % heading)
+	# Regression: a clearance from a ground base towards another body was drawn straight, through the
+	# body, and its end, at rest, swung the camera to the horizon before the jump.
+	var away_to := Vector2.from_angle(2.6) * radius * 1.5
+	var clearance := _flight()
+	clearance.clearance = true
+	clearance.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": away_to.x,
+			"arrival_y_m": away_to.y}, true)
+	var push := (away_to - from) * 4.0 / pow(arrival / 1000.0, 2.0) * 1.0e9
+	clearance.thrust_nm_s2 = [[push.x, push.y], [-push.x, -push.y]]
+	var leaving := _sky(_pilot_message(from.x, from.y, clearance), 0)
+	for step in range(1, 100):
+		var at: Vector2 = leaving.shown(arrival * step / 100.0, route).position
+		expect(at.length() >= radius * 0.9999, "the clearance inside the body at step %d" % step)
+	var ended := _pilot_message(away_to.x, away_to.y)
+	ended.velocity_mm_s = [0, 0]
+	leaving.take_pilot(ended, 0)
+	var held: Vector2 = leaving.aim(away_to, arrival + 600000.0, route)
+	expect(held.dot(leaving.ended_heading(clearance, route)) > 0.9999,
+			"the camera turns at the end of the clearance: %s" % held)
 	return true
 
 
