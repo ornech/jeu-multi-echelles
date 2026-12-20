@@ -640,6 +640,13 @@ func receive(message: Dictionary) -> void:
 		_place_in(server_room)
 	elif not server_room.is_empty() \
 			and not plan.piece_named(shown_room).get("local_only", false):
+		if not pending.is_empty() and server_room != pending \
+				and server_room != previous_server_room:
+			# Another request (the locker's) put the character elsewhere: the asked move will
+			# never be confirmed, and waiting for it would stop every later move.
+			_trace_connection("view.receive pending_superseded pending=%s server=%s" % [
+				pending, server_room])
+			pending = ""
 		if not pending.is_empty() and server_room == pending:
 			pending = ""
 			if shown_room != server_room:

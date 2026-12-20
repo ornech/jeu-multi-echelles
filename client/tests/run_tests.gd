@@ -46,7 +46,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_contact_punch_and_knockout", "test_broken_console", "test_decor_shot_contact", "test_passer_fights_back", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_plan_phase_holding", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_pending_move_superseded", "test_aboard_walls", "test_contact_punch_and_knockout", "test_broken_console", "test_decor_shot_contact", "test_passer_fights_back", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_plan_phase_holding", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1913,6 +1913,39 @@ func test_aboard_move() -> bool:
 			"reason": "presence.crew_only"})
 	expect(view.shown_room == start, "a refusal puts it in the server's room: %s" % view.shown_room)
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## A move asked while another request puts the character in a third room (the locker's) does not
+## stay pending: the walks that follow are still asked (bug: the server kept the character in the
+## cabin, the pilot view closed at once).
+func test_pending_move_superseded() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.crew = []
+	view.receive(message)
+	var moves := []
+	view.move_requested.connect(func(room: String) -> void: moves.append(room))
+	var start: String = message.me.room
+	var next := _neighbour(message.plan, start)
+	var third := ""
+	for piece: Dictionary in message.plan.pieces:
+		if piece.piece != start and piece.piece != next:
+			third = piece.piece
+			break
+	_cross(view, start, next)
+	expect(view.pending == next, "the move is not pending")
+	var elsewhere := message.duplicate(true)
+	elsewhere.tick = 3
+	elsewhere.me.room = third
+	view.receive(elsewhere)
+	expect(view.pending.is_empty() and view.shown_room == third,
+			"the superseded move stays pending: %s, room %s" % [view.pending, view.shown_room])
+	moves.clear()
+	var after := _neighbour(message.plan, third)
+	_cross(view, third, after)
+	expect(moves == [after], "the next walk is not asked: %s" % [moves])
 	view.free()
 	return true
 
