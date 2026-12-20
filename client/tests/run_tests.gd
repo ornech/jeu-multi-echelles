@@ -3675,6 +3675,9 @@ func test_pilot_hop() -> bool:
 	var placed := windshield.show_sky(quay, 0)
 	var away := -Windshield.in_scene(placed.down).normalized()
 	expect(windshield.camera.global_basis.y.dot(away) > 0.999, "the body not below the camera")
+	# Regression: a fixed light left the ground under the camera in the dark; it comes from the root.
+	var sunward := Windshield.in_scene(quay.absolute(_frame(), quay.world_ms(0))).normalized()
+	expect((-windshield._light.global_basis.z).dot(sunward) > 0.999, "the light not from the root")
 	windshield.free()
 	expect(Windshield.upright(Vector2.RIGHT, Vector2(1, 0)) == Vector3.UP,
 			"no up when looking at the body")

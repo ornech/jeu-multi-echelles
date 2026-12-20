@@ -13,6 +13,7 @@ var spheres: Dictionary = {}
 ## The surfaces of the map (tools/system_map/textures.json), or empty without the file.
 var surfaces: Dictionary = {}
 var _world := Node3D.new()
+var _light := DirectionalLight3D.new()
 ## The aim the camera shows, turning towards that of the sky, and the real time it was shown at.
 var _shown_aim := Vector2.ZERO
 var _shown_ms := 0
@@ -39,9 +40,8 @@ func _init(display: Dictionary) -> void:
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	_world.add_child(world_environment)
-	var light := DirectionalLight3D.new()
-	light.rotation = Vector3(-0.5, 0.8, 0.0)
-	_world.add_child(light)
+	_light.rotation = Vector3(-0.5, 0.8, 0.0)
+	_world.add_child(_light)
 	camera.fov = float(settings.get("field_of_view", 60))
 	camera.near = 0.01
 	camera.far = float(settings.bounded_m) * 4.0
@@ -70,6 +70,8 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 		if not seen.has(key):
 			spheres[key].queue_free()
 			spheres.erase(key)
+	if not (scene.light as Vector2).is_zero_approx():
+		_light.look_at_from_position(Vector3.ZERO, in_scene(scene.light), Vector3.UP)
 	_shown_aim = turned(_shown_aim, scene.camera.aim, float(now_ms - _shown_ms),
 			float(settings.get("camera_turn_ms", 0)))
 	_shown_ms = now_ms

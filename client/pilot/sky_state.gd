@@ -182,7 +182,8 @@ func camera(at: Vector2, time_ms: float, lowest: float, route := {}) -> Dictiona
 
 ## The scene of the windshield: each body around, in its direction from the camera, at most
 ## `bounded` metres away, its radius reduced in the same proportion. Its apparent size is exact.
-## `down` is the offset of the central body, the camera keeping it below.
+## `down` is the offset of the central body, the camera keeping it below; `light` the way the light
+## of the root of the sky travels at that body, zero when it is the root.
 func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionary:
 	var time := world_ms(now_ms)
 	var eye := camera(shown(time, route).position, time, lowest, route)
@@ -197,7 +198,9 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance})
 		if key == str(pilot.get("frame", "")):
 			down = offset * ratio
-	return {"camera": eye, "bodies": placed, "down": down}
+	var frame := str(pilot.get("frame", ""))
+	return {"camera": eye, "bodies": placed, "down": down,
+			"light": absolute(frame, time).normalized() if bodies.has(frame) else Vector2.ZERO}
 
 
 ## The vessel the windshield shows at `time_ms`: for a hop, a flight between two points close to
