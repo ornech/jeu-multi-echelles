@@ -9,7 +9,7 @@ mod market_support;
 use flight_support::*;
 use kernel::{
     DepartureRefusal, EntityId, FactPayload, Intent, IntentBody, IntentRejection, IntentStatus,
-    Kernel, PilotFlight, PilotJump, PilotView, VesselState,
+    Kernel, OrbitalPoint, PilotFlight, PilotJump, PilotView, VesselState,
 };
 
 const VESSEL: u64 = 11;
@@ -395,8 +395,8 @@ fn reserve(kernel: &Kernel, time_ms: i64) -> (i64, i64) {
 
 /// SE-1 (`specs/noyau/saut-et-emergence.md`): the clearance leaves the berth and ends adrift;
 /// a jump order then writes the start fact, the vessel is jumping and out of sight, then
-/// emerges near the destination and, a dock being free, docks there at once (provisional,
-/// until the CONTACT sequence).
+/// emerges near the destination and, a dock being free, docks there after the approach
+/// (provisional, until the CONTACT sequence).
 #[test]
 fn se_t01_a_jump_leaves_then_emerges_and_docks() {
     let mut kernel = world();
@@ -621,6 +621,64 @@ fn se_t06_the_pilot_view_gives_the_jump_window() {
     kernel.advance_to(5_000_000).expect("advanced");
     assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
     assert_eq!(jump_window(&kernel, ms(5_000_000)), None);
+}
+
+fn metres_between(a: OrbitalPoint, b: OrbitalPoint) -> i64 {
+    let (dx, dy) = (i128::from(a.x_m - b.x_m), i128::from(a.y_m - b.y_m));
+    i64::try_from((dx * dx + dy * dy).isqrt()).unwrap()
+}
+
+/// SE-1 (`specs/noyau/saut-et-emergence.md`, rule 6): the vessel emerges at the limit of the
+/// control zone (halfway, from a closer place), glides to the station in a straight line at a constant speed for 30 s, the
+/// pilot view showing that glide as a flight without thrust, and docks at the next tick.
+#[test]
+fn se_t08_the_emergence_glides_to_the_station_then_docks() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = cleared(&mut kernel, &to);
+    kernel
+        .submit_intent(tick, &jump(&to, "jump-g"))
+        .expect("an accepted jump");
+    let (_, emerges) = jump_window(&kernel, ms(tick)).expect("a jump under way");
+    let emerged = u64::try_from(emerges).unwrap().div_ceil(60_000);
+    kernel.advance_to(emerged).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
+    let emerged = kernel
+        .fact_log()
+        .iter()
+        .find(|f| f.payload().fact_type() == "vessel.jump.emerged")
+        .expect("the emergence")
+        .tick();
+    let start = ms(emerged);
+    let vessel = EntityId(VESSEL);
+    let at = |kernel: &Kernel, time| kernel.vessel_position(vessel, time).expect("seen");
+    let glide = [at(&kernel, start), at(&kernel, start + 15_000)];
+    let flight = flight_view(&kernel, start + 15_000).expect("the glide as a flight");
+    assert_eq!(flight.end_ms, start + 30_000);
+    assert_eq!(flight.departure_velocity_um_s, flight.arrival_velocity_um_s);
+    assert_eq!(flight_view(&kernel, start + 30_000), None);
+    // Once the glide ends, the vessel stands at the station until it docks.
+    let station = at(&kernel, start + 30_000);
+    kernel.advance_to(emerged + 1).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
+    assert_eq!(kernel.moored_at(vessel), Some(id(P1)));
+    assert!(metres_between(at(&kernel, ms(emerged + 1)), station) < 1_000_000);
+    // At the limit of the control zone, 200 000 km, or halfway when the places are closer.
+    let apart = kernel
+        .distance_between(id(B1), id(P1), start)
+        .expect("one body");
+    let expected = (apart / 2).min(200_000_000);
+    let reach = metres_between(glide[0], station);
+    assert!(
+        (reach - expected).abs() < 1_000_000,
+        "{reach} for {expected}"
+    );
+    let halfway = OrbitalPoint {
+        x_m: (glide[0].x_m + station.x_m) / 2,
+        y_m: (glide[0].y_m + station.y_m) / 2,
+    };
+    assert!(metres_between(glide[1], halfway) < 1_000);
 }
 
 /// SE-10 (`specs/noyau/saut-et-emergence.md`, rule 4): at overdrive 2 the jump lasts no longer

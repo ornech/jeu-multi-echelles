@@ -25,7 +25,7 @@ Le propulseur longue portée (étape 1) ne dessert pas les bases au-delà de Mar
 4. **Transit.** Durée = distance ÷ (`jump_speed` × surcharge), traitée par l'avance du monde. La **surcharge** est choisie par le joueur dans l'ordre de saut parmi les niveaux de `jump_overdrives` (énergie contre temps) : à surcharge 2, le saut dure deux fois moins et consomme deux fois plus de réserve. Un ordre sans surcharge vaut surcharge 1 ; un niveau absent de la liste est refusé. Pendant le transit le vaisseau est absent des radars, des poursuites et des secours ; sa position n'est pas définie, seules sont enregistrées l'entrée et la sortie. Le monde, l'équipage et le joueur continuent à vivre à bord.
 5. **Émergence.** Le vaisseau réapparaît au **point d'émergence** : sur le segment départ-destination, à la limite de la zone de contrôle de la destination (rayon dans les données de chaque lieu, valeur par défaut par type de lieu), face au lieu, à la vitesse de la règle 2.
 6. **Contact avant approche.** Le propulseur de saut est inutilisable pendant `cooldown` (donnée) après l'émergence. Entrer dans la zone d'approche exige l'autorisation du contrôle : la séquence d'approche existante commence à CONTACT (`approche-et-controle-de-station.md`). Le trajet du point d'émergence à la zone d'approche donne le temps de joindre « <station> Control » ; le délai radio est la distance divisée par c.
-   *Simplification provisoire (2026-12-20, choix de JF) :* tant que la séquence CONTACT n'existe pas, le vaisseau s'amarre dès l'émergence au plus petit dock libre compatible, comme à l'arrivée d'un vol (`attente-et-docks.md`, règle 1) ; sans dock libre, il passe en attente. Remplacée par la séquence d'approche commençant à CONTACT.
+   *Simplification provisoire (2026-12-20, choix de JF) :* tant que la séquence CONTACT n'existe pas, le vaisseau émerge à la limite de la zone de contrôle du côté du lieu quitté (à mi-chemin si ce lieu est plus proche que deux rayons), glisse en ligne droite à vitesse constante jusqu'au lieu en `approach_duration`, puis s'amarre au tick suivant au plus petit dock libre compatible, comme à l'arrivée d'un vol (`attente-et-docks.md`, règle 1) ; sans dock libre, il passe en attente. La vue pilote montre ce glissement comme un vol sans poussée. Remplacée par la séquence d'approche commençant à CONTACT.
 7. **Destination sans contrôle** (base minière, lieu sans équipage) : l'émergence a lieu à la limite de la zone du lieu ; l'approche suit les règles des lieux sans contrôle déjà en place. Aucun saut ne mène à un point libre.
 8. **PNJ et joueurs** : mêmes règles. Sans joueur dans le secteur de destination, l'émergence et l'approche se résolvent par l'avance du monde, sans simulation fine.
 
@@ -49,6 +49,7 @@ Projection pilote : pendant le transit, l'objet vaisseau porte `jump` (début et
 | capacité de réserve | 8 ua | données du module de saut |
 | `charge_duration` | 1 heure de jeu, de vide à pleine | puissance du réacteur |
 | rayon de zone de contrôle | 200 000 km par défaut | portée du contrôle de trafic |
+| `approach_duration` | 30 s de jeu, de la limite de la zone au lieu (CHOIX FICTIF provisoire, JF, 2026-12-20 : vitesse irréaliste, retenue pour le rendu) | séquence d'approche commençant à CONTACT |
 | `jump_speed` | 24 ua par jour de jeu (Terre–Cérès à 2,8 ua : 7 min réelles) | physique du champ |
 | `jump_overdrives` | 1 ; 1,5 ; 2 (DÉCISION DE CONCEPTION provisoire) | rendement du champ selon la puissance injectée |
 | `cooldown` | 1 heure de jeu | refroidissement du champ |
@@ -61,6 +62,7 @@ Projection pilote : pendant le transit, l'objet vaisseau porte `jump` (début et
 - SE-10 : à surcharge 2, l'émergence vient deux fois plus tôt qu'à surcharge 1 ; une surcharge hors de `jump_overdrives` est refusée sans fait écrit.
 - SE-7 : un dégagement amène le vaisseau à `clearance_distance`, à vitesse relative nulle, puis le laisse dériver ; le saut est alors accepté.
 - SE-8 : la distance de dégagement choisie est acceptée à partir de `clearance_distance` ; une distance plus courte est refusée comme trop près, sans fait écrit.
+- SE-1b : après l'émergence, le vaisseau glisse jusqu'au lieu en `approach_duration`, puis s'amarre ou passe en attente.
 - SE-9 : pendant le transit, la vue pilote donne le début et l'émergence du saut ; rien avant le saut ni après l'émergence.
 - SE-4 : le vaisseau est absent du radar pendant le transit.
 - SE-5 : l'approche commence par CONTACT, sans amarrage possible avant l'autorisation.

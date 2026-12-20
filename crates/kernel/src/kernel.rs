@@ -6297,7 +6297,14 @@ impl Kernel {
             .flight
             .progress(vessel, time_ms, &around)
             .ok()
-            .flatten();
+            .flatten()
+            .or_else(|| {
+                state
+                    .flight
+                    .approach(vessel, time_ms, &around)
+                    .ok()
+                    .flatten()
+            });
         let name = |place| {
             self.entities()
                 .place_name(place)

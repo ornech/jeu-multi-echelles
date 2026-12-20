@@ -56,6 +56,12 @@ pub(crate) const CLEARANCE_M: i64 = 100_000;
 /// The point a clearance aims at lies this far beyond `CLEARANCE_M`, so that the rounding of
 /// the flight never leaves the vessel short of it.
 const CLEARANCE_MARGIN_M: i64 = 1_000;
+/// Radius of the control zone of an establishment, in metres: 200 000 km. A jump emerges at
+/// its limit (specs/noyau/saut-et-emergence.md, rule 5). CHOIX FICTIF provisoire.
+const CONTROL_RADIUS_M: i64 = 200_000_000;
+/// Time a vessel takes from its emergence to the establishment, at a constant speed: 30 s.
+/// CHOIX FICTIF provisoire (JF, 2026-12-20): chosen for the view, not for the speed.
+const APPROACH_MS: i64 = 30_000;
 /// Highest speed relative to the place left at which a vessel enters a jump: 10 km/s.
 /// CHOIX FICTIF provisoire.
 const JUMP_ENTRY_SPEED_MM_S: i64 = 10_000_000;
@@ -290,6 +296,89 @@ struct Trip {
     runs_dry: bool,
 }
 
+/// The approach after an emergence: from the limit of the control zone to the establishment,
+/// on a straight line at a constant speed (specs/noyau/saut-et-emergence.md, rule 6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+struct Glide {
+    /// The place the jump left.
+    from: EntityId,
+    start_ms: i64,
+    end_ms: i64,
+    start_x_m: i64,
+    start_y_m: i64,
+    end_x_m: i64,
+    end_y_m: i64,
+}
+
+impl Glide {
+    /// From the limit of the control zone of `station` on the side of `from`, at `tick`, to
+    /// `station` once the approach has lasted; `None` when the two places coincide.
+    fn after_jump(
+        from: EntityId,
+        station: EntityId,
+        tick: u64,
+        around: &Around,
+    ) -> Result<Option<(Glide, u64)>, FlightError> {
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let start_ms = time_of(tick)?;
+        let (dx, dy) = around.space.offset(place(station), place(from), start_ms)?;
+        let length = (i128::from(dx).pow(2) + i128::from(dy).pow(2)).isqrt();
+        if length == 0 {
+            return Ok(None);
+        }
+        // Within the zone, the vessel emerges halfway, still on the segment.
+        let reach = i128::from(CONTROL_RADIUS_M).min(length / 2);
+        let at = around.space.position(place(station), start_ms)?;
+        let side = |centre: i64, delta: i64| {
+            i64::try_from(i128::from(centre) + reach * i128::from(delta) / length)
+                .map_err(|_| FlightError::Overflow)
+        };
+        // The glide lasts the approach; the docking falls at the first tick after its end.
+        let ticks = APPROACH_MS.unsigned_abs().div_ceil(TICK_MS.unsigned_abs());
+        let end_tick = tick.checked_add(ticks).ok_or(FlightError::Overflow)?;
+        let end_ms = start_ms
+            .checked_add(APPROACH_MS)
+            .ok_or(FlightError::Overflow)?;
+        let end = around.space.position(place(station), end_ms)?;
+        let glide = Glide {
+            from,
+            start_ms,
+            end_ms,
+            start_x_m: side(at.x_m, dx)?,
+            start_y_m: side(at.y_m, dy)?,
+            end_x_m: end.x_m,
+            end_y_m: end.y_m,
+        };
+        Ok(Some((glide, end_tick)))
+    }
+
+    /// Its velocity, in mm/s: metres per millisecond times a million.
+    fn velocity_mm_s(&self) -> Result<(i64, i64), FlightError> {
+        let duration = i128::from((self.end_ms - self.start_ms).max(1));
+        let speed = |start: i64, end: i64| {
+            i64::try_from(i128::from(end - start) * 1_000_000 / duration)
+                .map_err(|_| FlightError::Overflow)
+        };
+        Ok((
+            speed(self.start_x_m, self.end_x_m)?,
+            speed(self.start_y_m, self.end_y_m)?,
+        ))
+    }
+
+    fn at(&self, time_ms: i64) -> Result<OrbitalPoint, FlightError> {
+        let duration = i128::from((self.end_ms - self.start_ms).max(1));
+        let elapsed = i128::from(time_ms.clamp(self.start_ms, self.end_ms) - self.start_ms);
+        let place = |start: i64, end: i64| {
+            let metres = i128::from(start) + i128::from(end - start) * elapsed / duration;
+            i64::try_from(metres).map_err(|_| FlightError::Overflow)
+        };
+        Ok(OrbitalPoint {
+            x_m: place(self.start_x_m, self.end_x_m)?,
+            y_m: place(self.start_y_m, self.end_y_m)?,
+        })
+    }
+}
+
 /// A vessel without thrust, on a straight line at the speed it had.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 struct Drift {
@@ -308,11 +397,14 @@ struct Drift {
 enum Course {
     /// Boxed: a trip is much larger than the other courses.
     Flying(Box<Trip>),
-    /// Arrived, until the engine docks it in the same tick. The arrival fact is the cause.
+    /// Arrived, until the engine docks it: in the same tick after a flight, at the end of
+    /// its glide after a jump. The arrival fact is the cause.
     Approaching {
         station: EntityId,
         cause: String,
         tick: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        glide: Option<Glide>,
     },
     /// Near an establishment, without a dock. The cause is the fact that freed a dock for
     /// it, once the engine is to dock it.
@@ -321,10 +413,12 @@ enum Course {
         #[serde(skip_serializing_if = "Option::is_none")]
         cause: Option<String>,
     },
-    /// In a jump: the fact that started it is the cause of the emergence.
+    /// In a jump: the fact that started it is the cause of the emergence. `from` is the place
+    /// the vessel left, the side it emerges on.
     Jumping {
         destination: EntityId,
         cause: String,
+        from: EntityId,
     },
     Adrift(Drift),
     /// With a vessel it has joined, along the drift of that vessel.
@@ -1468,7 +1562,9 @@ impl Flight {
                 let emerges_at = u64::try_from(read("emerges_at")?).ok()?;
                 let overdrive = read("overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT);
                 let time_ms = time_of(tick).ok()?;
+                let mut from = destination;
                 if let Some(Course::Adrift(drift)) = self.courses.get(&vessel) {
+                    from = drift.from;
                     // The jump spends its length times its overdrive from the reserve (rule 3).
                     let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
                     let length = around
@@ -1484,19 +1580,32 @@ impl Flight {
                 let jumping = Course::Jumping {
                     destination,
                     cause: String::from(fact.id()),
+                    from,
                 };
                 self.courses.insert(vessel, jumping);
                 return Some((vessel, None));
             }
             JUMP_EMERGED => {
-                // Provisional: the vessel docks or holds at emergence, as at
-                // the end of a flight, until the CONTACT sequence replaces it.
+                // Provisional: the vessel glides from the limit of the control zone to the
+                // station, then docks or holds, until the CONTACT sequence replaces it.
                 let station = read("station").and_then(entity)?;
                 self.since.insert(vessel, time_of(tick).ok()?);
+                let from = match self.courses.get(&vessel) {
+                    Some(&Course::Jumping { from, .. }) => from,
+                    _ => station,
+                };
+                let glide = Glide::after_jump(from, station, tick, around)
+                    .ok()
+                    .flatten();
+                if let Some((_, end_tick)) = glide {
+                    self.due.retain(|&(_, due)| due != vessel);
+                    self.due.insert((end_tick, vessel));
+                }
                 let approaching = Course::Approaching {
                     station,
                     cause: fact.id().to_string(),
                     tick,
+                    glide: glide.map(|(glide, _)| glide),
                 };
                 self.courses.insert(vessel, approaching);
             }
@@ -1583,6 +1692,7 @@ impl Flight {
                         station,
                         cause: fact.id().to_string(),
                         tick,
+                        glide: None,
                     };
                     self.courses.insert(arriving, approach);
                     self.destinations.remove(&arriving);
@@ -1788,7 +1898,9 @@ impl Flight {
                     }
                 }
             }
-            Some(Course::Jumping { destination, cause }) => {
+            Some(Course::Jumping {
+                destination, cause, ..
+            }) => {
                 let fields = alloc::vec![("vessel_id", id), ("station", integer(*destination))];
                 (JUMP_EMERGED, cause, fields)
             }
@@ -1919,6 +2031,53 @@ impl Flight {
         }))
     }
 
+    /// The approach under way of a vessel after a jump, as a flight without thrust from the
+    /// limit of the control zone to the establishment; `None` outside one.
+    pub(crate) fn approach(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+        around: &Around,
+    ) -> Result<Option<FlightProgress>, FlightError> {
+        let vessel = self.asked(vessel, time_ms, around)?;
+        let Some(Course::Approaching {
+            station,
+            glide: Some(glide),
+            ..
+        }) = self.courses.get(&vessel)
+        else {
+            return Ok(None);
+        };
+        if time_ms >= glide.end_ms {
+            return Ok(None);
+        }
+        let velocity_mm_s = glide.velocity_mm_s()?;
+        let velocity_um_s = (
+            velocity_mm_s.0.saturating_mul(1_000),
+            velocity_mm_s.1.saturating_mul(1_000),
+        );
+        let fuel = self.fuel(vessel, time_ms, around)?;
+        Ok(Some(FlightProgress {
+            origin: glide.from,
+            destination: *station,
+            departure_ms: glide.start_ms,
+            switch_at_ms: glide.start_ms,
+            arrival_ms: glide.end_ms,
+            end_ms: glide.end_ms,
+            runs_dry: false,
+            departure_point: glide.at(glide.start_ms)?,
+            arrival_point: glide.at(glide.end_ms)?,
+            position: glide.at(time_ms)?,
+            velocity_mm_s,
+            departure_velocity_um_s: velocity_um_s,
+            arrival_velocity_um_s: velocity_um_s,
+            thrust_nm_s2: [(0, 0); 2],
+            departure_fuel: fuel,
+            end_fuel: fuel,
+            clearance: false,
+        }))
+    }
+
     /// The engines and tank of a vessel at `time_ms`.
     pub(crate) fn propulsion(
         &self,
@@ -1969,6 +2128,9 @@ impl Flight {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => {
                 return drift.at(time_ms);
             }
+            Some(Course::Approaching {
+                glide: Some(glide), ..
+            }) if time_ms < glide.end_ms => return glide.at(time_ms),
             Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => *station,
             // In a jump, a vessel is nowhere to be seen.
             Some(Course::Jumping { .. }) => return Err(FlightError::NotMoored),
