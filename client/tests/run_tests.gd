@@ -3678,6 +3678,16 @@ func test_pilot_hop() -> bool:
 	windshield.free()
 	expect(Windshield.upright(Vector2.RIGHT, Vector2(1, 0)) == Vector3.UP,
 			"no up when looking at the body")
+	# Regression: at rest on a ground base, the camera looked straight at the ground.
+	var still := _sky(_pilot_message(to.x, to.y), 0)
+	var level: Vector2 = still.aim(to, 600000.0, route)
+	expect(absf(level.dot(to.normalized())) < 0.001, "not along the horizon at rest: %s" % level)
+	var after := _pilot_message(to.x, to.y, flight)
+	after.velocity_mm_s = [0, 0]
+	var landed := _sky(after, 0)
+	var heading: Vector2 = landed.aim(to, arrival + 600000.0, route)
+	expect(heading.dot(sky.shown(arrival - 1.0, route).nose) > 0.9,
+			"not the way the hop went: %s" % heading)
 	return true
 
 

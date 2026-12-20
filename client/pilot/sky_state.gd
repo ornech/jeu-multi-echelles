@@ -143,13 +143,26 @@ func around() -> Array[String]:
 	return found
 
 
-## Where the camera looks, in the common plane: along the nose of the vessel shown; towards the
-## central body at rest; along the x axis when the vessel stands at its centre.
+## Where the camera looks, in the common plane: along the nose of the vessel shown; at rest, along
+## the horizon within `near_radii` of the central body, the way its last flight went, otherwise
+## towards that body; along the x axis when the vessel stands at its centre.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 	var nose: Vector2 = shown(time_ms, route).nose
 	if not nose.is_zero_approx():
 		return nose
-	return -from.normalized() if from.length() > 1.0 else Vector2.RIGHT
+	if from.length() <= 1.0:
+		return Vector2.RIGHT
+	var frame := str(pilot.get("frame", ""))
+	if route.is_empty() or not bodies.has(frame) \
+			or from.length() > float(bodies[frame].radius_m) * float(route.near_radii):
+		return -from.normalized()
+	var flight: Dictionary = pilot.get("flight", {})
+	var turn := 1.0
+	if flight.has("departure_x_m"):
+		var went := Vector2(float(flight.departure_x_m), float(flight.departure_y_m)) \
+				.angle_to(Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m)))
+		turn = -1.0 if went < 0.0 else 1.0
+	return from.normalized().rotated(turn * PI / 2.0)
 
 
 ## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Within `lowest`
