@@ -704,34 +704,45 @@ func test_radial_action_menu() -> bool:
 	expect(view.radial_sector(Vector2(0, -80), 4) == 0 and view.radial_sector(Vector2(80, 0), 4) == 1
 			and view.radial_sector(Vector2(0, 80), 4) == 2 and view.radial_sector(Vector2(5, 5), 4) == -1,
 			"the radial sectors do not start at the top and turn clockwise")
-	var press := InputEventKey.new()
-	press.keycode = KEY_E
-	press.pressed = true
-	view._unhandled_input(press)
-	expect(transfers.is_empty(), "holding E with several actions acted at once")
-	view._hold_started_ms -= int(view.RADIAL_HOLD_SECONDS * 1000.0) + 50
-	view._process(0.0)
-	expect(view._radial_open and view._radial_actions.size() >= 2 and not view._prompt.visible,
-			"holding E does not unfold the radial menu")
-	view._radial_pick = -1
-	var cancel_release: InputEventKey = press.duplicate()
-	cancel_release.pressed = false
-	view._unhandled_input(cancel_release)
+	# Regression: holding E to unfold the menu stopped the touchpad, so no sector could be pointed.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	view._unhandled_input(click)
+	expect(view._radial_open and view._radial_actions.size() >= 2 and not view._prompt.visible
+			and transfers.is_empty(), "a left click does not open the radial menu")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	view._unhandled_input(escape)
+	expect(not view._radial_open and transfers.is_empty(), "Escape does not close the radial menu")
+	view._unhandled_input(click)
+	view._unhandled_input(click)
 	expect(not view._radial_open and transfers.is_empty(),
-			"releasing E over the centre of the radial menu does not cancel it: %s" % [transfers])
-	view._unhandled_input(press)
-	view._hold_started_ms -= int(view.RADIAL_HOLD_SECONDS * 1000.0) + 50
-	view._process(0.0)
+			"a left click at the centre of the radial menu does not just close it: %s" % [transfers])
+	view._unhandled_input(click)
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	view._unhandled_input(right)
+	expect(not view._radial_open and transfers.is_empty(), "a right click does not close the radial menu")
+	view._unhandled_input(click)
 	var drop := -1
 	for index in view._radial_actions.size():
 		if view._radial_actions[index].get("action", "") == "drop_item":
 			drop = index
-	view._radial_pick = drop
-	var release: InputEventKey = press.duplicate()
-	release.pressed = false
-	view._unhandled_input(release)
+	var arrow := InputEventKey.new()
+	arrow.keycode = KEY_RIGHT
+	arrow.pressed = true
+	for step in drop + 1:
+		view._unhandled_input(arrow)
+	expect(view._radial_pick == drop, "the arrows do not point the sectors in turn")
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	view._unhandled_input(enter)
 	expect(not view._radial_open and transfers == [[7, "floor", 0]],
-			"releasing E on a sector does not run its action: %s" % [transfers])
+			"Enter on a sector does not run its action: %s" % [transfers])
 	transfers.clear()
 	message.me["carried"] = [{"item": 7, "designation": "objet.carte_acces", "sprite": ""}]
 	view.receive(message)

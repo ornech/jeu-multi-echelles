@@ -268,17 +268,14 @@ var _selected_action := ""
 ## Seconds the unfolded action list stays shown after a wheel move.
 var _choices_left := 0.0
 const CHOICES_SECONDS := 3.0
-## The action button (E or the mouse wheel button) held while several actions are within reach:
-## when it went down, in milliseconds, or -1. A short press runs the chosen action on release;
-## a longer one unfolds the radial menu, whose sector under the mouse runs on release.
-var _hold_started_ms := -1
+## The radial menu of the actions within reach: a left click opens it, the mouse, the arrows or the
+## wheel point a sector, a left click on it or Enter runs it, a left click at the centre, a right
+## click or Escape closes it. The character stands still while it is open. No key is held, so a
+## touchpad the system turns off while a key is down keeps moving the pointer.
 var _radial_open := false
 var _radial_actions: Array = []
 var _radial_pick := -1
 var _radial_layer: Layer
-## True while the action button replays the E dispatch, so the hold logic lets it through.
-var _dispatching := false
-const RADIAL_HOLD_SECONDS := 0.25
 const RADIAL_RADIUS_PX := 110.0
 const RADIAL_DEADZONE_PX := 28.0
 var _npc_hp := {}
@@ -1699,38 +1696,80 @@ func cycle_action(step: int) -> bool:
 	return true
 
 
-## True for a press or release of the action button: E or the mouse wheel button.
-func _is_action_button(event: InputEvent) -> bool:
-	if event is InputEventKey:
-		return not event.echo and _event_key(event) == KEY_E
-	return event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE
-
-
-## Holds the action button back while several actions are within reach, and runs the chosen one
-## on release. Returns true when the event is consumed here.
-func _hold_action_button(event: InputEvent) -> bool:
-	if _dispatching or not _is_action_button(event):
+## Takes the radial menu's input: the left click that opens it, then every key and button while it
+## is open, and the wheel button, which runs the chosen action. Returns true when the event is
+## consumed here.
+func _radial_input(event: InputEvent) -> bool:
+	if _radial_open:
+		return _input_in_radial(event)
+	if not (event is InputEventMouseButton and event.pressed) \
+			or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
 		return false
-	if not event.pressed:
-		if _hold_started_ms < 0:
-			return false
-		# Released over the centre of an unfolded menu: nothing is run, the menu just closes.
-		var cancelled := _radial_open and (_radial_pick < 0 or _radial_pick >= _radial_actions.size())
-		if _radial_open and not cancelled:
-			_selected_action = str(_radial_actions[_radial_pick].key)
-		_close_radial()
-		if not cancelled:
-			_dispatch_action()
-		return true
-	if state != "aboard" or plan == null or frozen or not order_menu.is_empty():
+	if state != "aboard" or plan == null or frozen or dead or cuffed or knocked_out \
+			or not order_menu.is_empty() or actions_near().is_empty():
 		return false
-	if actions_near().size() < 2:
-		if event is InputEventKey:
-			return false
+	if event.button_index == MOUSE_BUTTON_MIDDLE:
 		_dispatch_action()
 		return true
-	_hold_started_ms = Time.get_ticks_msec()
+	_radial_actions = actions_near()
+	_radial_pick = -1
+	_radial_open = true
+	_redraw_radial()
 	return true
+
+
+func _input_in_radial(event: InputEvent) -> bool:
+	if event is InputEventMouseMotion:
+		_radial_pick = radial_sector(get_local_mouse_position() - _radial_centre(),
+				_radial_actions.size())
+		_redraw_radial()
+		return false
+	if event is InputEventMouseButton:
+		if not event.pressed:
+			return true
+		match event.button_index:
+			MOUSE_BUTTON_LEFT:
+				_run_radial_pick()
+			MOUSE_BUTTON_RIGHT:
+				_close_radial()
+			MOUSE_BUTTON_WHEEL_UP:
+				_step_radial_pick(-1)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_step_radial_pick(1)
+		return true
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return true
+		match _event_key(event):
+			KEY_LEFT, KEY_UP:
+				_step_radial_pick(-1)
+			KEY_RIGHT, KEY_DOWN:
+				_step_radial_pick(1)
+			KEY_ENTER, KEY_KP_ENTER, KEY_E:
+				_run_radial_pick()
+			KEY_ESCAPE:
+				_close_radial()
+		return true
+	return false
+
+
+## Points the next sector clockwise (`step` 1) or the previous one; from the centre, the first or the
+## last.
+func _step_radial_pick(step: int) -> void:
+	var count := _radial_actions.size()
+	_radial_pick = posmod(_radial_pick + step, count) if _radial_pick >= 0 \
+			else (0 if step > 0 else count - 1)
+	_redraw_radial()
+
+
+## Runs the pointed sector's action and closes the menu; at the centre, only closes it.
+func _run_radial_pick() -> void:
+	var picked := _radial_pick >= 0 and _radial_pick < _radial_actions.size()
+	if picked:
+		_selected_action = str(_radial_actions[_radial_pick].key)
+	_close_radial()
+	if picked:
+		_dispatch_action()
 
 
 ## Runs what E runs now, the chosen action first.
@@ -1738,43 +1777,31 @@ func _dispatch_action() -> void:
 	var key := InputEventKey.new()
 	key.pressed = true
 	key.keycode = KEY_E
-	_dispatching = true
 	handle_game_input(key)
-	_dispatching = false
 
 
 func _close_radial() -> void:
-	_hold_started_ms = -1
 	_radial_open = false
 	_radial_actions = []
 	_radial_pick = -1
+	_redraw_radial()
+
+
+func _redraw_radial() -> void:
 	if _radial_layer != null:
 		_radial_layer.queue_redraw()
 	_show_state()
 
 
-## Unfolds the radial menu once the action button is held long enough, then follows the mouse.
+## The character on screen: the world is drawn in the inner viewport, through its camera.
+func _radial_centre() -> Vector2:
+	return _viewport.get_canvas_transform() * (position_m * PX)
+
+
+## Closes the radial menu when the character can no longer act.
 func _tick_radial() -> void:
-	if _hold_started_ms < 0:
-		return
-	if state != "aboard" or frozen or dead or cuffed or knocked_out:
+	if _radial_open and (state != "aboard" or frozen or dead or cuffed or knocked_out):
 		_close_radial()
-		return
-	if not _radial_open:
-		if Time.get_ticks_msec() - _hold_started_ms < RADIAL_HOLD_SECONDS * 1000.0:
-			return
-		_radial_actions = actions_near()
-		if _radial_actions.size() < 2:
-			return
-		_radial_open = true
-		_show_state()
-	if not is_inside_tree():
-		return
-	# The world is drawn in the inner viewport: the character on screen goes through its camera.
-	var centre: Vector2 = _viewport.get_canvas_transform() * (position_m * PX)
-	_radial_pick = radial_sector(get_local_mouse_position() - centre, _radial_actions.size())
-	if _radial_layer != null:
-		_radial_layer.queue_redraw()
 
 
 ## The sector of a radial menu of `count` actions pointed at by `offset` (screen pixels from the
@@ -2142,7 +2169,8 @@ func _process(delta: float) -> void:
 		_star_offset += Vector2(18.0, 7.0) * delta
 		_star_layer.position = _star_offset
 	var heading := Vector2.ZERO
-	if not frozen and not dead and not knocked_out and not cuffed and has_focus_in_tree():
+	if not frozen and not dead and not knocked_out and not cuffed and not _radial_open \
+			and has_focus_in_tree():
 		heading = _input_heading()
 	advance(delta, heading)
 	_sync_port_presence()
@@ -2340,6 +2368,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The interface owner routes gameplay before GUI buttons consume keyboard events.
 func handle_game_input(event: InputEvent) -> void:
+	if _radial_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if state == "aboard" and not frozen and not dead and not cuffed and event is InputEventKey \
 			and event.pressed and not event.echo and _quest_key(event):
 		get_viewport().set_input_as_handled()
@@ -2376,9 +2407,6 @@ func handle_game_input(event: InputEvent) -> void:
 			_fire_at(aim)
 		else:
 			_punch_at(aim)
-		get_viewport().set_input_as_handled()
-		return
-	if _hold_action_button(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
