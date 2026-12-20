@@ -10,6 +10,11 @@ obj/
 # Python bytecode
 __pycache__/
 *.pyc
+# Local Python environments and test cache
+/.venv*/
+/.pytest_cache/
+# Local editor settings
+/.vscode/
 /target
 /logs/
 /.sillage-world/
