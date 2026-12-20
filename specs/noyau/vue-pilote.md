@@ -54,12 +54,13 @@ Après l'authentification, chaque session reçoit un message `sky`, une seule fo
 
 ```json
 {"type": "sky", "time_rate": 24,
- "bodies": [{"body": "body.earth", "radius_m": 6371000},
+ "bodies": [{"body": "body.earth", "radius_m": 6371000,
+             "rotation_initial_ndeg": 98796565077, "rotation_ndeg_per_day": 360985623500},
             {"body": "body.moon", "radius_m": 1737400, "centre": "body.earth",
              "orbit_radius_m": 384400000, "mean_motion_ndeg_per_day": 13176358000, "initial_phase_ndeg": 0}]}
 ```
 
-Il porte chaque astre du catalogue, avec sa clé de désignation, son rayon et, pour un satellite, son orbite telle que le noyau la garde, ainsi que le rapport `k` du temps du monde au temps réel. Ce sont des données connues de tous, non des croyances du personnage.
+Il porte chaque astre du catalogue, avec sa clé de désignation, son rayon et, pour un satellite, son orbite telle que le noyau la garde, sa rotation telle que le noyau la garde (angle du méridien de longitude 0 au temps 0 et vitesse), ainsi que le rapport `k` du temps du monde au temps réel. Ce sont des données connues de tous, non des croyances du personnage.
 
 ### 3.3 Image du pilote, à chaque tick
 
@@ -98,7 +99,7 @@ Schémas : `sky.schema.json` et `pilot.schema.json`, à ajouter dans `schemas/pr
 **Pare-brise.** C'est une scène 3D de Godot, vue par une caméra placée au vaisseau, dans le plan commun ; le haut de l'image est la normale du plan. Elle contient :
 
 - un ciel étoilé, dessin de fond sans valeur du monde ;
-- une sphère pour chaque astre du même astre central que le vaisseau. Sa surface suit `specs/noyau/carte-textures.md` (modification du 2026-12-04, demande de JF : « les planètes n'ont pas de textures ») : la carte réelle quand le catalogue de la carte (`tools/system_map/textures.json`) en nomme une, une surface générique de la famille réglée par `client/data/pilote.json` sinon ; si le fichier nommé manque, une couleur unie, réglée par le même fichier (couleur neutre pour un astre absent). Orientation fixe, pôles vers la normale du plan : simplification provisoire `unknown_orientation`, remplacée par la rotation des astres.
+- une sphère pour chaque astre du même astre central que le vaisseau. Sa surface suit `specs/noyau/carte-textures.md` (modification du 2026-12-04, demande de JF : « les planètes n'ont pas de textures ») : la carte réelle quand le catalogue de la carte (`tools/system_map/textures.json`) en nomme une, une surface générique de la famille réglée par `client/data/pilote.json` sinon ; si le fichier nommé manque, une couleur unie, réglée par le même fichier (couleur neutre pour un astre absent). La sphère tourne avec la rotation de l'astre (modification du 2026-12-20, demande de JF : à quai à Lagrange, la Terre montrait l'Australie) : le méridien de longitude 0 est à l'angle que le noyau calcule pour les points d'attache, le centre de la carte à la longitude `centre_longitude_deg` du catalogue de la carte ; un lieu à la longitude L voit donc sous lui la longitude L. Pôles vers la normale du plan, inclinaison de l'axe ignorée : simplification provisoire `unknown_orientation`, remplacée par l'orientation réelle des corps en 3D.
 
 L'échelle de la scène est réduite : chaque astre est placé dans sa direction, à une distance bornée, et son rayon est réduit dans la même proportion. Sa taille apparente est donc exacte.
 

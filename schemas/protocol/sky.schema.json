@@ -57,6 +57,13 @@
             "type": "integer",
             "minimum": 0,
             "exclusiveMaximum": 360000000000
+          },
+          "rotation_initial_ndeg": {
+            "type": "integer",
+            "description": "Angle of the meridian of longitude 0 at time 0, in the plane of the system."
+          },
+          "rotation_ndeg_per_day": {
+            "type": "integer"
           }
         },
         "dependentRequired": {
@@ -73,6 +80,12 @@
           ],
           "initial_phase_ndeg": [
             "centre"
+          ],
+          "rotation_initial_ndeg": [
+            "rotation_ndeg_per_day"
+          ],
+          "rotation_ndeg_per_day": [
+            "rotation_initial_ndeg"
           ]
         }
       }

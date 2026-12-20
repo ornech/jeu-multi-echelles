@@ -50,7 +50,7 @@ fn vp_t02_an_open_session_gets_the_sky() {
         panic!("a sky message");
     };
     assert_eq!(*time_rate, world().time.k);
-    let defined: Vec<(String, i64, bool)> = world()
+    let defined: Vec<(String, i64, bool, Option<i64>, Option<i64>)> = world()
         .kernel
         .fact_log()
         .iter()
@@ -59,21 +59,34 @@ fn vp_t02_an_open_session_gets_the_sky() {
                 designation,
                 mean_radius_m,
                 central_body,
+                rotation_initial_ndeg,
+                rotation_ndeg_per_day,
                 ..
-            } => Some((designation.clone(), *mean_radius_m, central_body.is_some())),
+            } => Some((
+                designation.clone(),
+                *mean_radius_m,
+                central_body.is_some(),
+                *rotation_initial_ndeg,
+                *rotation_ndeg_per_day,
+            )),
             _ => None,
         })
         .collect();
     assert!(!defined.is_empty());
     assert_eq!(bodies.len(), defined.len());
     let names: HashSet<&str> = bodies.iter().map(|b| b.body.as_str()).collect();
-    for (designation, radius, satellite) in &defined {
+    for (designation, radius, satellite, rotation_initial, rotation_rate) in &defined {
         let body = bodies
             .iter()
             .find(|b| &b.body == designation)
             .expect("each body of the catalogue");
         assert_eq!(body.radius_m, *radius);
         assert_eq!(body.centre.is_some(), *satellite, "{designation}");
+        assert_eq!(
+            body.rotation_initial_ndeg, *rotation_initial,
+            "{designation}"
+        );
+        assert_eq!(body.rotation_ndeg_per_day, *rotation_rate, "{designation}");
         if let Some(centre) = &body.centre {
             assert!(names.contains(centre.as_str()), "{centre}");
             assert!(body.orbit_radius_m.is_some() && body.mean_motion_ndeg_per_day.is_some());

@@ -874,6 +874,12 @@ pub struct SkyBody {
     pub mean_motion_ndeg_per_day: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_phase_ndeg: Option<i64>,
+    /// The turn of the body about its axis, as the kernel keeps it: the angle of its meridian
+    /// of longitude 0 at time 0, and its rate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_initial_ndeg: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_ndeg_per_day: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

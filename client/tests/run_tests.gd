@@ -3418,6 +3418,9 @@ func _sky_message() -> Dictionary:
 	var bodies := []
 	for row: Dictionary in _corps():
 		var body := {"body": row.designation, "radius_m": row.rayon_moyen}
+		if row.has("rotation_par_jour"):
+			body.merge({"rotation_initial_ndeg": row.rotation_initiale,
+				"rotation_ndeg_per_day": row.rotation_par_jour})
 		if row.has("orbiter"):
 			body.merge({"centre": keys[row.orbiter], "orbit_radius_m": row.rayon_d_orbite,
 				"mean_motion_ndeg_per_day": row.mouvement_moyen,
@@ -3551,6 +3554,26 @@ func test_pilot_windshield() -> bool:
 					"%s: atmosphere %f radii" % [key, shell.radius])
 	expect(windshield.atmospheres.has(_frame()) or not settings.atmospheres.has(_frame()),
 			"no atmosphere on %s" % _frame())
+	# The central body turns as the kernel keeps it: the point of its map at a longitude faces the
+	# plane angle of its meridian of longitude 0 plus that longitude.
+	var frame: MeshInstance3D = windshield.spheres[_frame()]
+	var spin := SkyState.spin(sky.bodies[_frame()], time)
+	expect(not is_nan(spin), "%s has no rotation" % _frame())
+	var entry: Dictionary = windshield.surfaces.get("bodies", {}).get(_frame().trim_prefix("body."), {})
+	var centre := float(entry.get("centre_longitude_deg", 0.0))
+	var arrays := (frame.mesh as SphereMesh).get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for longitude: float in [10.0, -53.0, 120.0]:
+		var u := fposmod(0.5 + (longitude - centre) / 360.0, 1.0)
+		var best := -1
+		for i in vertices.size():
+			if absf(vertices[i].y) < 0.05 and (best < 0 or absf(uvs[i].x - u) < absf(uvs[best].x - u)):
+				best = i
+		var facing := (frame.basis.orthonormalized() * vertices[best]).normalized()
+		var wanted := Windshield.in_scene(Vector2.from_angle(spin + deg_to_rad(longitude)))
+		expect(facing.distance_to(wanted) < 0.05,
+				"longitude %.0f faces %s, not %s" % [longitude, facing, wanted])
 	windshield.free()
 	return true
 

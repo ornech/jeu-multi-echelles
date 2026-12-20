@@ -357,6 +357,8 @@ pub fn sky_bodies(log: &kernel::FactLog) -> Vec<SkyBody> {
                 orbit_radius_m,
                 mean_motion_ndeg_per_day,
                 initial_phase_ndeg,
+                rotation_initial_ndeg,
+                rotation_ndeg_per_day,
                 ..
             } => Some(SkyBody {
                 body: (*designation).to_owned(),
@@ -365,6 +367,8 @@ pub fn sky_bodies(log: &kernel::FactLog) -> Vec<SkyBody> {
                 orbit_radius_m: *orbit_radius_m,
                 mean_motion_ndeg_per_day: *mean_motion_ndeg_per_day,
                 initial_phase_ndeg: *initial_phase_ndeg,
+                rotation_initial_ndeg: *rotation_initial_ndeg,
+                rotation_ndeg_per_day: *rotation_ndeg_per_day,
             }),
             _ => None,
         })

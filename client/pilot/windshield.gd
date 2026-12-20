@@ -57,6 +57,18 @@ static func in_scene(point: Vector2) -> Vector3:
 	return Vector3(point.x, 0.0, -point.y)
 
 
+## The turn about the scene's up axis that puts the meridian of longitude 0 of the body at the
+## plane angle `spin`. The centre of the map (u = 0.5) faces the plane angle of 90 degrees on the
+## sphere unturned; it shows the longitude `centre_longitude_deg` of the surfaces (carte-textures.md).
+func facing(key: String, spin: float) -> float:
+	if is_nan(spin):
+		return 0.0
+	var centre := 0.0
+	if not surfaces.is_empty():
+		centre = float(surfaces.bodies.get(key.trim_prefix("body."), {}).get("centre_longitude_deg", 0.0))
+	return spin - PI / 2.0 + deg_to_rad(centre)
+
+
 ## Places the camera and the spheres for the sky at `now_ms`; returns the scene placed.
 func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest),
@@ -69,6 +81,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 			spheres[placed.body] = sphere
 		sphere.position = in_scene(placed.offset)
 		sphere.scale = Vector3.ONE * float(placed.radius)
+		sphere.rotation = Vector3(0.0, facing(placed.body, float(placed.spin)), 0.0)
 		seen[placed.body] = true
 	for key: String in spheres.keys():
 		if not seen.has(key):

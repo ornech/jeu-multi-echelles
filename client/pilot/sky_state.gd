@@ -79,6 +79,16 @@ static func orbit_point(body: Dictionary, time_ms: float) -> Vector2:
 	return Vector2.from_angle(deg_to_rad(angle / 1.0e9)) * float(body.orbit_radius_m)
 
 
+## The angle in the plane, in radians, of the meridian of longitude 0 of `body` at `time_ms`: the
+## rotation the kernel keeps (space.rs). NAN for a body without rotation.
+static func spin(body: Dictionary, time_ms: float) -> float:
+	if not body.has("rotation_ndeg_per_day"):
+		return NAN
+	var turned := float(body.rotation_ndeg_per_day) * time_ms / DAY_MS
+	var angle := fposmod(float(body.rotation_initial_ndeg) + turned, FULL_TURN_NDEG)
+	return deg_to_rad(angle / 1.0e9)
+
+
 ## The position of a body from the root of the sky at `time_ms`, in metres: its orbit added to
 ## those of the bodies it turns around, the orbit of a system included.
 func absolute(key: String, time_ms: float) -> Vector2:
@@ -218,7 +228,8 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 		var reduced := bounded * distance / (distance + bounded)
 		var ratio := reduced / distance
 		placed.append({"body": key, "offset": offset * ratio,
-				"radius": float(bodies[key].radius_m) * ratio, "distance": distance})
+				"radius": float(bodies[key].radius_m) * ratio, "distance": distance,
+				"spin": spin(bodies[key], time)})
 		if key == str(pilot.get("frame", "")):
 			down = offset * ratio
 	var frame := str(pilot.get("frame", ""))
