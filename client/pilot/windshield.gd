@@ -36,7 +36,7 @@ func _init(display: Dictionary) -> void:
 	stars.shader = preload("res://pilot/stars.gdshader")
 	environment.sky.sky_material = stars
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.08, 0.08, 0.1)
+	environment.ambient_light_color = Color(str(settings.get("ambient_light", "#141419")))
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	_world.add_child(world_environment)

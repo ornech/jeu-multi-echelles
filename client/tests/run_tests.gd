@@ -3678,6 +3678,8 @@ func test_pilot_hop() -> bool:
 	# Regression: a fixed light left the ground under the camera in the dark; it comes from the root.
 	var sunward := Windshield.in_scene(quay.absolute(_frame(), quay.world_ms(0))).normalized()
 	expect((-windshield._light.global_basis.z).dot(sunward) > 0.999, "the light not from the root")
+	expect(windshield.viewport.find_world_3d().environment.ambient_light_color.is_equal_approx(
+			Color(str(settings.ambient_light))), "the night side without the ambient light set")
 	windshield.free()
 	expect(Windshield.upright(Vector2.RIGHT, Vector2(1, 0)) == Vector3.UP,
 			"no up when looking at the body")
