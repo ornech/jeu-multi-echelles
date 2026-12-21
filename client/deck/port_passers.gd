@@ -6,6 +6,7 @@ signal counter_requested(slot: int, room: String)
 const Avatar := preload("res://deck/avatar.gd")
 const PathSearch := preload("res://deck/path_search.gd")
 const ShotResponse := preload("res://deck/shot_response.gd")
+const CanteenActivity := preload("res://deck/canteen_activity.gd")
 const PX := 96.0
 const SPEED := 2.8
 const TARGET_RADIUS := 0.25
@@ -30,9 +31,13 @@ var _contact_tick := 0
 var _player_position := Vector2.ZERO
 var _player_room := ""
 var _route_style: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/port_people.json"))
+var _canteen := CanteenActivity.new()
+var _canteen_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/canteen_activity.json"))
 
 
 func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDENTITY) -> void:
+	for slot: int in _people:
+		_cancel_meal(slot, _people[slot])
 	if _search != null:
 		_search.cancel()
 	_plan = plan
@@ -64,9 +69,21 @@ func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDEN
 	for neighbors: Array in _room_neighbors.values():
 		neighbors.sort()
 	_search = PathSearch.new(plan, float(grid.cell))
+	_configure_canteen()
+
+
+func _configure_canteen() -> void:
+	var rooms: Array[String] = []
+	for piece: Dictionary in _plan.pieces:
+		var room := str(piece.piece)
+		if room.begins_with("port_") and _module_service(room) == "cantine":
+			rooms.append(room)
+	_canteen.configure(_plan, rooms, _canteen_settings, _public_floor, _grid.grid_path)
 
 
 func _exit_tree() -> void:
+	for slot: int in _people:
+		_cancel_meal(slot, _people[slot])
 	if _search != null:
 		_search.cancel()
 
@@ -77,9 +94,12 @@ func paths_pending() -> bool:
 
 ## Workers retain immutable navigation copies; replace them after furniture changes.
 func refresh_navigation() -> void:
+	for slot: int in _people:
+		_cancel_meal(slot, _people[slot])
 	if _search != null:
 		_search.cancel()
 	_search = PathSearch.new(_plan, float(_grid.cell))
+	_configure_canteen()
 	for slot: int in _people:
 		var person: Dictionary = _people[slot]
 		if person.alive and not _public_floor((person.avatar as Avatar).position / PX):
@@ -99,7 +119,11 @@ func snapshot() -> Dictionary:
 	var people := {}
 	for slot: int in _people:
 		var person: Dictionary = _people[slot]
-		people[slot] = {"position": (person.avatar as Avatar).position,
+		var position: Vector2 = (person.avatar as Avatar).position
+		if _canteen.has_visit(slot) and (person.avatar as Avatar).seated:
+			position = Vector2(_canteen.state_of(slot).seat.approach) * PX
+		people[slot] = {"position": position,
+			"canteen_room": person.get("canteen_room", ""),
 			"path": person.path, "fleeing": person.fleeing,
 			"leg": person.leg, "pause": person.pause, "room": person.room,
 			"previous_room": person.previous_room,
@@ -159,6 +183,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				person.attraction_room = str(_restored[slot].get("attraction_room", person.attraction_room))
 				person.journey = int(_restored[slot].get("journey", 1))
 				person.portal_target = _restored[slot].get("portal_target", {})
+				person.canteen_room = _restored[slot].get("canteen_room", "")
 			_people[slot] = person
 		var alive := bool(entry.get("alive", true))
 		var actor: Avatar = person.avatar
@@ -166,6 +191,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 		actor.dead = not alive
 		actor.visible = alive or bool(entry.get("corpse_visible", false))
 		if not alive:
+			_cancel_meal(slot, person)
 			person.request = -1
 			person.path = PackedVector2Array()
 			if entry.has("x_mm") and entry.has("y_mm"):
@@ -173,6 +199,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 			actor.rotation = -PI * 0.16
 	for slot: int in _people.keys():
 		if not seen.has(slot):
+			_cancel_meal(slot, _people[slot])
 			(_people[slot].avatar as Avatar).queue_free()
 			_people.erase(slot)
 	if not shot.is_empty() and int(shot.get("tick", -1)) > _last_shot_tick \
@@ -218,6 +245,7 @@ func set_contacts(states: Array, tick: int, player_id: int,
 				and int(state.get("attacker", -1)) == player_id \
 				and (_player_room.is_empty() or str(person.room) == _player_room)
 		if bool(person.fighting) or actor.knocked_out:
+			_cancel_meal(slot, person)
 			person.path = PackedVector2Array()
 			person.pending = false
 			person.request = -1
@@ -244,6 +272,11 @@ func hit_at(point: Vector2) -> int:
 
 func avatar_of(slot: int) -> Avatar:
 	return _people.get(slot, {}).get("avatar")
+
+
+## Local presentation status for a preview or an inspector, never a server projection.
+func canteen_activity_of(slot: int) -> Dictionary:
+	return _canteen.state_of(slot)
 
 
 func anyone_near(point: Vector2, distance: float) -> bool:
@@ -280,6 +313,7 @@ func on_shot(origin: Vector2, room: String) -> void:
 				or not audible.has(person.room):
 			continue
 		person.fighting = false
+		_cancel_meal(slot, person)
 		person.pending = false
 		person.request = -1
 		person.path = PackedVector2Array()
@@ -317,6 +351,7 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		person.pending = false
 		person.path = result.path
 		if person.path.is_empty():
+			_cancel_meal(int(result.slot), person)
 			person.portal_target = {}
 			person.attraction_room = ""
 		if person.path.is_empty() and not bool(person.fleeing):
@@ -327,6 +362,7 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 			continue
 		var actor: Avatar = person.avatar
 		if actor.knocked_out:
+			_cancel_meal(slot, person)
 			actor.advance(delta, Vector2.ZERO)
 			continue
 		if _player_knocked_out:
@@ -361,7 +397,8 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 			else:
 				actor.advance(delta, Vector2.ZERO)
 				continue
-		if person.path.is_empty() and not person.fleeing and not person.pending:
+		var dining := _advance_meal(slot, person, delta)
+		if not dining and person.path.is_empty() and not person.fleeing and not person.pending:
 			person.pause = maxf(0.0, float(person.pause) - delta)
 			if person.pause <= 0.0:
 				var goals := _walking_goals(person)
@@ -382,6 +419,8 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 			actor.advance(delta, heading)
 			var here: Dictionary = _plan.piece_at(next)
 			if not here.is_empty() and str(here.piece) != person.room:
+				_cancel_meal(slot, person)
+				person.canteen_room = ""
 				person.previous_room = person.room
 				person.room = str(here.piece)
 			if next.distance_to(path[0]) < 0.03:
@@ -399,7 +438,66 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 						person.attraction_room = ""
 						person.pause = _route_pause(slot, int(person.leg))
 		else:
+			_cancel_meal(slot, person)
 			person.path = PackedVector2Array()
+
+
+func _cancel_meal(slot: int, person: Dictionary) -> void:
+	if not _canteen.has_visit(slot):
+		return
+	var stand := _canteen.cancel(slot)
+	var actor: Avatar = person.avatar
+	if actor.seated and stand.is_finite():
+		actor.position = stand * PX
+	actor.seated = false
+	actor.carrying = false
+	actor.pose = ""
+	actor.facing = Vector2.ZERO
+	person.path = PackedVector2Array()
+	person.pending = false
+	person.request = -1
+	person.canteen_room = str(person.room)
+
+
+func _meal_place_occupied(point: Vector2, slot: int) -> bool:
+	if not _player_room.is_empty() and point.distance_to(_player_position) < 0.6:
+		return true
+	for other: int in _people:
+		if other != slot and (_people[other].avatar as Avatar).visible \
+				and point.distance_to((_people[other].avatar as Avatar).position / PX) < 0.6:
+			return true
+	return false
+
+
+func _advance_meal(slot: int, person: Dictionary, delta: float) -> bool:
+	if person.fleeing or person.fighting or person.shot_response.active():
+		_cancel_meal(slot, person)
+		return false
+	var actor: Avatar = person.avatar
+	if not _canteen.has_visit(slot) and person.path.is_empty() and not person.pending \
+			and str(person.get("canteen_room", "")) != str(person.room) \
+			and _canteen.supports(str(person.room)):
+		person.canteen_room = str(person.room)
+		_canteen.start(slot, str(person.room), func(point: Vector2) -> bool: return _meal_place_occupied(point, slot))
+	if not _canteen.has_visit(slot):
+		return false
+	var command := _canteen.advance(slot, delta, actor.position / PX, person.path.is_empty() and not person.pending)
+	if command.has("stand") and Vector2(command.stand).is_finite() and actor.seated:
+		actor.position = Vector2(command.stand) * PX
+	actor.seated = bool(command.get("seated", false))
+	actor.carrying = bool(command.get("carrying", false))
+	actor.pose = "meal" if actor.seated else ""
+	actor.facing = Vector2(command.get("facing", Vector2.ZERO))
+	if command.has("position"):
+		actor.position = Vector2(command.position) * PX
+	if bool(command.get("done", false)):
+		person.path = PackedVector2Array()
+		person.pending = false
+		person.request = -1
+		return false
+	if command.has("goal"):
+		_request_path(slot, person, [command.goal])
+	return true
 
 
 func _request_path(slot: int, person: Dictionary, goals: Array, urgent := false) -> void:

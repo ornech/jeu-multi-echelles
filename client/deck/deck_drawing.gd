@@ -21,7 +21,7 @@ const OUTLINE := Color("0b0f13")
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
-		"cup", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
+		"cup", "counter", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
 
 var _shop_wall_layer: Node2D
 var _furniture_layer: Node2D
@@ -692,6 +692,8 @@ func _paint_props(c: CanvasItem) -> void:
 				_crate(c, r, prop.variant)
 			"galley":
 				_galley(c, r)
+			"counter":
+				_counter(c, r)
 			"tank":
 				_tank(c, r)
 			"reactor":
@@ -706,6 +708,12 @@ func _paint_props(c: CanvasItem) -> void:
 				_delivery_counter(c, r)
 				_counter_plaque(c, r, str(prop.get("service_label", "")))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _counter(c: CanvasItem, r: Rect2) -> void:
+	_shadow(c, r)
+	_box(c, r, Color("77828d"), 7.0, OUTLINE, 3)
+	_box(c, r.grow(-6.0), Color("bbc4ca"), 4.0, Color("58636e"), 1)
 
 
 func _counter_plaque(c: CanvasItem, counter: Rect2, label: String) -> void:

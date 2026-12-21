@@ -1,0 +1,17 @@
+{
+  "statut": "DÉCISION DE CONCEPTION — essai de présentation locale",
+  "description": "Activité de repas des passants, sans consommation de stock ni message au serveur.",
+  "service_kind": "counter",
+  "seat_kind": "banquette",
+  "table_kind": "dining_table",
+  "approach_distance_m": 0.45,
+  "seat_edge_margin_m": 0.25,
+  "return_offset_m": 0.6,
+  "arrival_radius_m": 0.12,
+  "service_seconds": 2.0,
+  "meal_seconds": 18.0,
+  "meal_variation_seconds": 8.0,
+  "clear_seconds": 1.5,
+  "wait_timeout_seconds": 15.0,
+  "travel_timeout_seconds": 35.0
+}
