@@ -59,8 +59,17 @@ func configure(plan, rooms: Array[String], settings: Dictionary, walkable: Calla
 				for candidate: Dictionary in tables:
 					if (candidate.rect as Rect2).get_center().distance_to(sitting) < (table.rect as Rect2).get_center().distance_to(sitting):
 						table = candidate
+				var tabletop: Rect2 = table.rect
+				var facing := Vector2(-axis.y, axis.x)
+				if (tabletop.get_center() - sitting).dot(facing) < 0.0:
+					facing = -facing
+				var half_length := (tabletop.size.x if axis == Vector2.RIGHT else tabletop.size.y) * 0.5
+				var half_depth := (tabletop.size.y if axis == Vector2.RIGHT else tabletop.size.x) * 0.5
+				var along_table := clampf((sitting - tabletop.get_center()).dot(axis),
+					-maxf(0.0, half_length - 0.25), maxf(0.0, half_length - 0.25))
+				var tray := tabletop.get_center() + axis * along_table - facing * maxf(0.0, half_depth - 0.2)
 				seats.append({"key": "%s:%d" % [room, seats.size()], "approach": approach,
-					"sitting": sitting, "facing": ((table.rect as Rect2).get_center() - sitting).normalized()})
+					"sitting": sitting, "facing": facing, "tray": tray, "table": tabletop})
 				break # One reservation per physical banquette in this first activity.
 		if not seats.is_empty():
 			_rooms[room] = {"service": service, "returns": returns, "seats": seats}
@@ -82,7 +91,7 @@ func start(slot: int, room: String, occupied: Callable) -> bool:
 			continue
 		_seats[seat.key] = slot
 		_visits[slot] = {"room": room, "seat": seat, "phase": "to_wait", "requested": false,
-			"remaining": float(_settings.travel_timeout_seconds), "carrying": false}
+			"remaining": float(_settings.travel_timeout_seconds), "carrying": false, "food_left": 1.0}
 		if not _servers.has(room):
 			_servers[room] = slot
 			_visits[slot].phase = "to_service"
@@ -109,6 +118,7 @@ func cancel(slot: int) -> Vector2:
 func _phase(visit: Dictionary, phase: String, seconds: float) -> void:
 	visit.phase = phase
 	visit.remaining = seconds
+	visit["duration"] = seconds
 	visit.requested = false
 
 
@@ -118,6 +128,8 @@ func advance(slot: int, delta: float, position: Vector2, idle: bool) -> Dictiona
 	var visit: Dictionary = _visits[slot]
 	var room: Dictionary = _rooms[visit.room]
 	visit.remaining = float(visit.remaining) - delta
+	if visit.phase == "eat":
+		visit.food_left = clampf(float(visit.remaining) / maxf(float(visit.duration), 0.001), 0.0, 1.0)
 	if visit.remaining <= 0.0:
 		match str(visit.phase):
 			"collect":
@@ -126,7 +138,7 @@ func advance(slot: int, delta: float, position: Vector2, idle: bool) -> Dictiona
 				_phase(visit, "to_seat", float(_settings.travel_timeout_seconds))
 			"eat":
 				_phase(visit, "to_return", float(_settings.travel_timeout_seconds))
-				return {"stand": visit.seat.approach, "carrying": true}
+				return {"stand": visit.seat.approach, "carrying": true, "food_left": 0.0}
 			"clear":
 				cancel(slot)
 				return {"done": true}
@@ -150,9 +162,10 @@ func advance(slot: int, delta: float, position: Vector2, idle: bool) -> Dictiona
 				"to_return": _phase(visit, "clear", float(_settings.clear_seconds))
 		elif not bool(visit.requested):
 			visit.requested = true
-			return {"goal": goal, "carrying": visit.carrying}
-	var result := {"carrying": visit.carrying, "seated": visit.phase == "eat"}
+			return {"goal": goal, "carrying": visit.carrying, "food_left": visit.food_left}
+	var result := {"carrying": visit.carrying, "seated": visit.phase == "eat", "food_left": visit.food_left}
 	if visit.phase == "eat":
 		result["position"] = visit.seat.sitting
 		result["facing"] = visit.seat.facing
+		result["tray"] = visit.seat.tray
 	return result

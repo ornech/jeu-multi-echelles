@@ -451,6 +451,7 @@ func _cancel_meal(slot: int, person: Dictionary) -> void:
 		actor.position = stand * PX
 	actor.seated = false
 	actor.carrying = false
+	actor.tray_food = 1.0
 	actor.pose = ""
 	actor.facing = Vector2.ZERO
 	person.path = PackedVector2Array()
@@ -486,10 +487,14 @@ func _advance_meal(slot: int, person: Dictionary, delta: float) -> bool:
 		actor.position = Vector2(command.stand) * PX
 	actor.seated = bool(command.get("seated", false))
 	actor.carrying = bool(command.get("carrying", false))
+	actor.tray_food = float(command.get("food_left", 1.0))
 	actor.pose = "meal" if actor.seated else ""
 	actor.facing = Vector2(command.get("facing", Vector2.ZERO))
 	if command.has("position"):
 		actor.position = Vector2(command.position) * PX
+	if actor.seated:
+		actor.rotation = actor.facing.angle() + PI * 0.5
+		actor.meal_tray_offset = (Vector2(command.tray) * PX - actor.position).rotated(-actor.rotation)
 	if bool(command.get("done", false)):
 		person.path = PackedVector2Array()
 		person.pending = false

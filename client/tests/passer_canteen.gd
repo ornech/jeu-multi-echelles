@@ -4,6 +4,7 @@ const PortPlan := preload("res://deck/port_plan.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Passers := preload("res://deck/port_passers.gd")
+const Avatar := preload("res://deck/avatar.gd")
 const Activity := preload("res://deck/canteen_activity.gd")
 var failures := 0
 
@@ -56,6 +57,10 @@ func _run() -> void:
 	passers.sync([{"slot": 0, "room": "port_1_room", "alive": true}, {"slot": 1, "room": "port_1_room", "alive": true}], {})
 	var saw_tray := false
 	var saw_meal := false
+	var saw_food_decrease := false
+	var saw_empty_return := false
+	var saw_eating_motion := false
+	var previous_hand := {}
 	var completed := false
 	var phases := {}
 	for frame in 2400:
@@ -76,11 +81,26 @@ func _run() -> void:
 				occupied[state.seat.key] = true
 			saw_tray = saw_tray or actor.carrying
 			saw_meal = saw_meal or (actor.seated and actor.pose == "meal")
+			if actor.seated:
+				var anchor: Vector2 = actor.to_global(actor.meal_tray_rect().get_center()) / 96.0
+				check(anchor.distance_to(state.seat.tray) < 0.001, "the rendered tray stays on its table anchor")
+				check(actor.facing == state.seat.facing, "the diner faces straight across the table")
+				saw_food_decrease = saw_food_decrease or (actor.tray_food > 0.0 and actor.tray_food < 1.0)
+				var hand: Vector2 = actor._seated_hand(1.0)
+				if previous_hand.has(slot):
+					saw_eating_motion = saw_eating_motion or hand.distance_to(previous_hand[slot]) > 1.0
+				previous_hand[slot] = hand
+			elif not state.is_empty() and str(state.phase) in ["to_return", "clear"]:
+				check(actor.carrying and actor.tray_food == 0.0, "returning diners carry empty dishes")
+				saw_empty_return = true
 			if not actor.seated:
 				check(grid.is_free(actor.position / 96.0), "standing diners remain on walkable floor")
 		completed = completed or (phases.has("to_return") and not passers._canteen.has_visit(0) and not passers._canteen.has_visit(1))
 	check(saw_tray, "a passer collects and visibly carries a tray")
 	check(saw_meal, "a passer sits and eats")
+	check(saw_food_decrease, "food visibly decreases during the meal")
+	check(saw_eating_motion, "the eating hand moves between dish and mouth")
+	check(saw_empty_return, "the empty return phase was exercised")
 	check(phases.has("to_return") and completed, "a passer returns the tray and resumes circulation")
 	# Interrupt an actual seated visit and check its resources and pose are released.
 	var interrupted := false
@@ -139,3 +159,18 @@ func _check_geometry(module_name: String, turns: int, variant: int) -> void:
 		check(not grid.path(entrance, room.service).is_empty(), "the entrance remains connected to service")
 		for seat: Dictionary in room.seats:
 			check(not grid.path(room.service, seat.approach).is_empty(), "reserved banquette is reachable from service")
+			check(absf(seat.facing.x) + absf(seat.facing.y) == 1.0, "seated diners face a table edge without a diagonal")
+			var avatar := Avatar.new()
+			avatar.seated = true
+			avatar.pose = "meal"
+			avatar.position = seat.sitting * 96.0
+			avatar.rotation = seat.facing.angle() + PI * 0.5
+			avatar.meal_tray_offset = (seat.tray * 96.0 - avatar.position).rotated(-avatar.rotation)
+			var tray := avatar.meal_tray_rect()
+			for corner: Vector2 in [tray.position, tray.end, Vector2(tray.position.x, tray.end.y), Vector2(tray.end.x, tray.position.y)]:
+				check((seat.table as Rect2).has_point(avatar.to_global(corner) / 96.0), "the entire rendered tray fits on the table in every rotation")
+			avatar._time = 0.0
+			var at_dish := avatar._seated_hand(1.0)
+			avatar._time = 1.2
+			check(at_dish.distance_to(avatar._seated_hand(1.0)) > 20.0, "the eating gesture reaches from plate to mouth")
+			avatar.free()

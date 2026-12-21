@@ -16,6 +16,9 @@ var moving := false
 var seated := false
 ## Whether a meal tray is held.
 var carrying := false
+## Local presentation of a dining tray: food disappears while eating, dishes stay for the return.
+var tray_food := 1.0
+var meal_tray_offset := Vector2(0, -32)
 ## Drawn only for a character holding the local shooting prototype's pistol.
 var pistol_drawn := false:
 	set(value):
@@ -129,7 +132,7 @@ func advance(delta: float, heading: Vector2) -> void:
 ## animated poses to twenty images a second: while it is unchanged the drawing is too.
 func _look() -> Array:
 	return [dead, knocked_out, _punch_left > 0.0, cuffed, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
-			badge, emblem,
+			badge, emblem, roundi(tray_food * 100.0), meal_tray_offset,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if not pose.is_empty() else 0]
 
@@ -153,6 +156,8 @@ func _draw() -> void:
 			_limb(Vector2(side * 8.0, 2), foot, 7.0, outline, dark)
 			draw_circle(foot + Vector2(0, -4), 7.0, outline)
 			draw_circle(foot + Vector2(0, -4), 5.0, Color("343c44"))
+	if not fallen and (carrying or (pose == "meal" and not moving)):
+		_draw_meal_tray(outline)
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector2(side * 17.0, 0)
 		var hand := Vector2(-31.0, -28.0) if knocked_out and side < 0.0 \
@@ -186,14 +191,6 @@ func _draw() -> void:
 		draw_rect(Rect2(-5.0, PISTOL_MUZZLE.y + 1.0, 10.0, 27.0), outline)
 		draw_rect(Rect2(-3.0, PISTOL_MUZZLE.y + 4.0, 6.0, 20.0), Color("59646d"))
 		draw_rect(Rect2(-4.0, PISTOL_MUZZLE.y, 8.0, 5.0), Color("9daab2"))
-	if not fallen and (carrying or (pose == "meal" and not moving)):
-		var tray := Rect2(-19, -44, 38, 24)
-		draw_rect(tray, Color("aab4bc"))
-		draw_rect(tray, outline, false, 2.0)
-		draw_circle(Vector2(-7, -32), 8.0, Color("e8ecef"))
-		draw_circle(Vector2(-7, -32), 5.8, Color("c9702f"))
-		draw_circle(Vector2(9, -37), 4.5, Color("d6dde2"))
-		draw_circle(Vector2(9, -27), 4.5, Color("8fb76a"))
 	if not fallen and not moving and pose == "tablet":
 		var pad := Rect2(-10, -40, 20, 13)
 		draw_rect(pad, Color("1c2630"))
@@ -237,6 +234,14 @@ func _draw() -> void:
 	draw_arc(Vector2(0, -3), 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
 	draw_arc(Vector2(0, -3), 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
 	draw_circle(Vector2(0, 16), 2.2, Color("39434b") if fallen else lamp)
+	if seated and pose == "meal" and not fallen:
+		var hand := _seated_hand(1.0)
+		var tip := hand + Vector2(-3, -7)
+		draw_line(hand + Vector2(2, 4), tip, outline, 4.0, true)
+		draw_line(hand + Vector2(2, 4), tip, Color("e3e9ee"), 2.0, true)
+		draw_circle(tip, 3.2, Color("e3e9ee"))
+		if tray_food > 0.0:
+			draw_circle(tip, 2.0, Color("c9702f"))
 	if dead:
 		draw_line(Vector2(-4.0, -7.0), Vector2(4.0, 1.0), Color("a9b5b8"), 1.5)
 	if knocked_out:
@@ -311,7 +316,12 @@ func _seated_hand(side: float) -> Vector2:
 	if pose == "newspaper":
 		return Vector2(side * 16.0, -31.0)
 	if pose == "meal":
-		return Vector2(side * 10.0, -29.0 + sin(_time * 2.5) * 3.0)
+		if side < 0.0:
+			return meal_tray_offset + Vector2(-17, 7)
+		# Reach into the dish, bring the spoon to the mouth, pause, then return.
+		var cycle := fposmod(_time, 2.4) / 2.4
+		var lift := smoothstep(0.15, 0.45, cycle) * (1.0 - smoothstep(0.65, 0.95, cycle))
+		return (meal_tray_offset + Vector2(1, 7)).lerp(Vector2(7, -15), lift)
 	return Vector2(side * 11.0, -27.0)
 
 
@@ -333,3 +343,22 @@ func _pill(at: Vector2, size: Vector2, outline: Color, colour: Color) -> void:
 		style.set_corner_radius_all(radius)
 		_pills[key] = style
 	draw_style_box(style, Rect2(at - size * 0.5, size))
+
+
+## Rectangle in local pixels; seated trays follow the table anchor, carried trays the hands.
+func meal_tray_rect() -> Rect2:
+	var centre := meal_tray_offset if seated and pose == "meal" else Vector2(0, -32)
+	return Rect2(centre - Vector2(19, 12), Vector2(38, 24))
+
+
+func _draw_meal_tray(outline: Color) -> void:
+	var tray := meal_tray_rect()
+	var centre := tray.get_center()
+	draw_rect(tray, Color("aab4bc"))
+	draw_rect(tray, outline, false, 2.0)
+	draw_circle(centre + Vector2(-7, 0), 8.0, Color("e8ecef"))
+	draw_circle(centre + Vector2(9, -5), 4.5, Color("d6dde2"))
+	draw_circle(centre + Vector2(9, 5), 4.5, Color("e8ecef"))
+	if tray_food > 0.0:
+		draw_circle(centre + Vector2(-7, 0), 5.8 * sqrt(tray_food), Color("c9702f"))
+		draw_circle(centre + Vector2(9, 5), 3.8 * sqrt(tray_food), Color("8fb76a"))
