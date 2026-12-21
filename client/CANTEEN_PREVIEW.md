@@ -48,3 +48,27 @@ Ce test vérifie les deux tailles de cantine dans les quatre rotations, les
 accès aux banquettes, les réservations distinctes, le plateau visible, le repas
 assis, le retour du plateau et l’interruption par un tir. La scène d’essai reste
 sur cette branche, à consolider avant une intégration dans main.
+
+## Essai de disposition des tables
+
+Branche `essai/canteen-layout`, dans `/tmp/codex-canteen-layout` :
+
+```sh
+godot --path /tmp/codex-canteen-layout/client res://canteen_preview.tscn
+```
+
+Les boutons **Disposition suivante** et **Petite / grande cantine** permettent de
+comparer trois aménagements dans les deux tailles. Chaque table conserve deux
+banquettes. La cuisine et le comptoir restent ceux de la scène ; les tables sont
+replacées avant la rotation et l'assemblage du module. Recommencer conserve le
+choix affiché ; changer de disposition recommence les visites des passants.
+
+Les positions proposées sont dans `data/canteen_layouts.json` : ce sont des
+choix fictifs pour cet essai. Dans un port, le choix dépend de son identifiant et
+de celui du module ; il ne dépend ni de la visite ni de l'ordre de chargement.
+C'est un prototype côté client : l'enregistrement définitif du mobilier dans la
+fiche persistante du lieu reste à traiter lors de la consolidation.
+
+La vérification ciblée couvre les 24 combinaisons (deux tailles, trois dispositions,
+quatre rotations), les chevauchements, les limites de la pièce, le trajet
+entrée-comptoir et l'accès à chaque banquette, puis un cycle de repas.

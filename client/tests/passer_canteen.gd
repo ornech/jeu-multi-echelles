@@ -20,8 +20,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for module_name: String in ["cantine", "compact_cantine"]:
-		for turns in 4:
-			_check_geometry(module_name, turns)
+		for variant in 3:
+			for turns in 4:
+				_check_geometry(module_name, turns, variant)
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
 	var layout := {"public_hall": 0, "information_terminals": [], "modules": [
 		{"id": 0, "module": "galerie", "function": "galerie", "rect": [0, 1000, 12000, 4000], "joints": [{"peer": 1, "at": [12000, 3000]}]},
@@ -105,15 +106,23 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
-func _check_geometry(module_name: String, turns: int) -> void:
+func _check_geometry(module_name: String, turns: int, variant: int) -> void:
 	var span := Vector2(9, 8) if module_name == "cantine" else Vector2(6, 6)
 	if turns % 2:
 		span = Vector2(span.y, span.x)
 	var layout := {"public_hall": 99, "modules": [{"id": 1, "module": module_name,
-		"function": "cantine", "turns": turns, "rect": [0, 0, span.x * 1000, span.y * 1000]}]}
+		"function": "cantine", "turns": turns, "furniture_variant": variant, "rect": [0, 0, span.x * 1000, span.y * 1000]}]}
 	var display: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
 	var plan := DeckPlan.new(PortPlan.build(layout, 0, {}), display)
 	var grid := WalkGrid.new(plan, 0.1)
+	var repeated := DeckPlan.new(PortPlan.build(layout, 0, {}), display)
+	check(plan.props == repeated.props, "same place keeps the same furniture")
+	var bounds: Rect2 = plan.piece_named("port_1_room").rect
+	for index in plan.props.size():
+		var prop: Dictionary = plan.props[index]
+		check(bounds.encloses(prop.rect), "furniture remains inside the room")
+		for other in range(index + 1, plan.props.size()):
+			check(not (prop.rect as Rect2).intersects(plan.props[other].rect), "furniture does not overlap")
 	var activity := Activity.new()
 	var rooms: Array[String] = ["port_1_room"]
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/canteen_activity.json"))
@@ -121,5 +130,12 @@ func _check_geometry(module_name: String, turns: int) -> void:
 	check(activity.supports("port_1_room"), "%s rotation %d has usable activity points" % [module_name, turns])
 	if activity.supports("port_1_room"):
 		var room: Dictionary = activity._rooms["port_1_room"]
+		var expected := 8 if module_name == "cantine" else 4
+		check(room.seats.size() == expected, "%s layout %d rotation %d: every banquette is accessible (%d/%d)" % [module_name, variant, turns, room.seats.size(), expected])
+		var entrance := Vector2(0.5, span.y * 0.5)
+		if turns == 1: entrance = Vector2(span.x * 0.5, 0.5)
+		elif turns == 2: entrance = Vector2(span.x - 0.5, span.y * 0.5)
+		elif turns == 3: entrance = Vector2(span.x * 0.5, span.y - 0.5)
+		check(not grid.path(entrance, room.service).is_empty(), "the entrance remains connected to service")
 		for seat: Dictionary in room.seats:
 			check(not grid.path(room.service, seat.approach).is_empty(), "reserved banquette is reachable from service")

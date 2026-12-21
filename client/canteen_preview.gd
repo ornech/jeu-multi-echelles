@@ -22,6 +22,14 @@ var _canteen_room := ""
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("18212a"))
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(layout_path))
+	var variant := int(get_tree().get_meta("canteen_layout_variant", 0))
+	var standard := bool(get_tree().get_meta("canteen_standard", false))
+	for module: Dictionary in layout.modules:
+		if module.function == "cantine":
+			module["furniture_variant"] = variant
+			if standard:
+				module.module = "cantine"
+				module.rect = [12000, -1000, 9000, 8000]
 	var display: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
 	_plan = DeckPlan.new(PortPlan.build(layout, 0, {}), display)
 	var grid := WalkGrid.new(_plan, 0.1)
@@ -59,7 +67,8 @@ func _ready() -> void:
 	title.text = "CANTINE · essai entièrement local"
 	title.add_theme_font_size_override("font_size", 22)
 	panel.add_child(title)
-	var controls := HBoxContainer.new()
+	var controls := HFlowContainer.new()
+	controls.custom_minimum_size.x = 1000
 	panel.add_child(controls)
 	var pause := Button.new()
 	pause.text = "Pause / reprise"
@@ -77,6 +86,21 @@ func _ready() -> void:
 	reset.text = "Recommencer"
 	reset.pressed.connect(func() -> void: get_tree().reload_current_scene())
 	controls.add_child(reset)
+	var next_layout := Button.new()
+	next_layout.text = "Disposition suivante"
+	next_layout.pressed.connect(func() -> void:
+		get_tree().set_meta("canteen_layout_variant", (variant + 1) % 3)
+		get_tree().reload_current_scene())
+	controls.add_child(next_layout)
+	var room_size := Button.new()
+	room_size.text = "Petite / grande cantine"
+	room_size.pressed.connect(func() -> void:
+		get_tree().set_meta("canteen_standard", not standard)
+		get_tree().reload_current_scene())
+	controls.add_child(room_size)
+	var layouts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/canteen_layouts.json"))
+	var profile := "standard" if standard else "compact"
+	title.text = "CANTINE · %s · %s" % ["9 × 8 m" if standard else "6 × 6 m", layouts[profile][variant].name]
 	_status = Label.new()
 	panel.add_child(_status)
 	var help := Label.new()

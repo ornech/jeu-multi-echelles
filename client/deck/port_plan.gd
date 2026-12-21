@@ -45,6 +45,9 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 		if rect.size() != 4 or not root.has_method("geometry"):
 			root.free()
 			continue
+		if root.has_method("configure_furniture"):
+			root.configure_furniture("%s:%s" % [layout.get("id", ""), module.get("id", 0)],
+				int(module.get("furniture_variant", -1)))
 		var geometry: Dictionary = root.geometry()
 		var origin := Vector2(float(rect[0]), float(rect[1])) / 1000.0
 		var turns := int(module.get("turns", 0)) % 4
