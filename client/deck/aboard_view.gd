@@ -1978,6 +1978,18 @@ func _world_interactions() -> Array:
 					if distance < CONSOLE_REACH:
 						candidates.append({"action": "canteen_sit", "seat_key": str(seat.key), "interaction_id": str(seat.key),
 							"point": seat.approach, "distance": distance, "priority": 56})
+				var clinic_state: Dictionary = _port_passers.clinic_player_state()
+				if clinic_state.is_empty():
+					for seat: Dictionary in _port_passers.available_clinic_seats(shown_room):
+						var distance := position_m.distance_to(Vector2(seat.approach))
+						if distance < CONSOLE_REACH:
+							candidates.append({"action": "clinic_wait", "seat_key": str(seat.key),
+								"point": Vector2(seat.approach), "distance": distance, "priority": 57})
+				elif str(clinic_state.phase) == "player_follow" and not clinic_state.bed.is_empty():
+					var distance := position_m.distance_to(Vector2(clinic_state.bed.approach))
+					if distance < CONSOLE_REACH:
+						candidates.append({"action": "clinic_lie", "point": Vector2(clinic_state.bed.approach),
+							"distance": distance, "priority": 57})
 			# Every piece of furniture the plan declares interactive is offered under its own
 			# identifier and screen; the client never names a piece of the world.
 			var console_declared := false
@@ -2378,6 +2390,8 @@ func advance(delta: float, heading: Vector2) -> void:
 	var here: String = navigation.piece_at(position_m).get("piece", "")
 	if not here.is_empty() and here != shown_room:
 		var from := shown_room
+		if _port_passers != null and not _port_passers.clinic_player_state().is_empty():
+			_port_passers.cancel_clinic_player()
 		shown_room = here
 		if pending.is_empty() and here != server_room:
 			_ask(here, from)
@@ -2507,6 +2521,22 @@ func handle_game_input(event: InputEvent) -> void:
 			"canteen_order": order_menu = "canteen"
 			"canteen_return": _drop_holding()
 			"canteen_sit": _sit_canteen(str(interaction.seat_key))
+		_show_state()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and _event_key(event) == KEY_E and interaction.get("action", "") in ["clinic_wait", "clinic_lie"]:
+		if interaction.action == "clinic_wait":
+			var seat: Dictionary = _port_passers.reserve_clinic_seat(shown_room, str(interaction.seat_key), avatar)
+			if not seat.is_empty():
+				position_m = Vector2(seat.centre)
+				avatar.position = position_m * PX
+				avatar.seated = true
+				sitting = true
+		else:
+			var bed: Vector2 = _port_passers.clinic_player_lie()
+			if bed.is_finite():
+				position_m = bed
+				avatar.position = position_m * PX
+				sitting = true
 		_show_state()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
@@ -3388,6 +3418,12 @@ func _sit(interaction: Dictionary) -> void:
 
 ## Stands the character up, wherever it was sitting.
 func _stand() -> void:
+	if _port_passers != null and not _port_passers.clinic_player_state().is_empty():
+		var clinic_approach: Vector2 = _port_passers.clinic_player_stand()
+		if clinic_approach.is_finite():
+			position_m = clinic_approach
+			avatar.position = position_m * PX
+			avatar.pose = ""
 	if not _dining_seat.is_empty():
 		position_m = _dining_seat.approach
 		if _port_passers != null:
@@ -6050,11 +6086,17 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.canteen.return")
 		"canteen_sit":
 			return texts.text("client.canteen.sit")
+		"clinic_wait":
+			return texts.text("client.clinic.wait")
+		"clinic_lie":
+			return texts.text("client.clinic.lie")
 		"galley":
 			return texts.text("client.interaction.galley")
 		"sit":
 			return texts.text("client.interaction.seat")
 		"stand":
+			if _port_passers != null and str(_port_passers.clinic_player_state().get("phase", "")) == "player_follow":
+				return texts.text("client.clinic.called")
 			return texts.text("client.aboard.stand")
 		"take_uniform":
 			return texts.text("client.actions.take_uniform", {"faction": interaction.faction})

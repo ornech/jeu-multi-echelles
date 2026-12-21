@@ -78,6 +78,8 @@ static func build(layout: Dictionary, dock: int, vessel: Dictionary) -> Dictiona
 				piece["open_deck"] = true
 			if layout.get("style", {}) is Dictionary and not layout.get("style", {}).is_empty():
 				piece["look"] = {"floor": "port_floor", "wall": "port_wall"}
+			if owned.get("look", {}) is Dictionary:
+				piece["look"] = piece.get("look", {}).merged(owned.get("look", {}), true)
 			for prop: Dictionary in owned_props:
 				if str(prop.get("interaction_id", "")) == "port_information" \
 						and function_name in ["hall", "hall public", "moyeu"] and not is_reception:

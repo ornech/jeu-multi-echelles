@@ -37,6 +37,9 @@ var _canteen_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_str
 var _bar := BarActivity.new()
 var _bar_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bar_activity.json"))
 var _bartenders: Dictionary = {}
+var _resting: Dictionary = {}
+var _clinic := preload("res://deck/clinic_activity.gd").new()
+var _rest_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dormitory.json"))
 
 
 func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDENTITY) -> void:
@@ -72,6 +75,8 @@ func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDEN
 			_room_neighbors[first].append(second)
 	for neighbors: Array in _room_neighbors.values():
 		neighbors.sort()
+	if _clinic.get_parent() == null:
+		add_child(_clinic)
 	_search = PathSearch.new(plan, float(grid.cell))
 	_configure_canteen()
 
@@ -91,6 +96,11 @@ func _configure_canteen() -> void:
 		var room := str(piece.piece)
 		if room.begins_with("port_") and _module_service(room) == "bar":
 			rooms.append(room)
+	var clinics: Array[String] = []
+	for piece: Dictionary in _plan.pieces:
+		if str(piece.piece).begins_with("port_") and _module_service(str(piece.piece)) == "clinique":
+			clinics.append(str(piece.piece))
+	_clinic.configure(_plan, clinics, _grid.grid_path, _public_floor)
 	_bar.configure(_plan, rooms, _bar_settings, _public_floor, _grid.grid_path)
 	for room: String in rooms:
 		for prop: Dictionary in _plan.props:
@@ -158,6 +168,11 @@ func snapshot() -> Dictionary:
 	for slot: int in _people:
 		var person: Dictionary = _people[slot]
 		var position: Vector2 = (person.avatar as Avatar).position
+		if _clinic.visits.has(slot):
+			var visit: Dictionary = _clinic.visits[slot]
+			position = Vector2(visit.bed.approach if not visit.bed.is_empty() else visit.seat.approach) * PX
+		if _resting.has(slot):
+			position = Vector2(_resting[slot].approach) * PX
 		if _canteen.has_visit(slot) and (person.avatar as Avatar).seated:
 			position = Vector2(_canteen.state_of(slot).seat.approach) * PX
 		people[slot] = {"position": position,
@@ -390,6 +405,7 @@ func on_shot(origin: Vector2, room: String) -> void:
 
 func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		openness: Array = []) -> void:
+	_clinic.advance_staff(delta)
 	_player_position = player
 	_player_room = room
 	if _search == null:
@@ -449,7 +465,9 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 				continue
 		var dining := _advance_meal(slot, person, delta)
 		var drinking := false if dining else _advance_bar(slot, person, delta)
-		if not dining and not drinking and person.path.is_empty() and not person.fleeing and not person.pending:
+		var resting := false if dining or drinking else _advance_rest(slot, person, delta)
+		var treated := false if dining or drinking or resting else _advance_clinic(slot, person, delta)
+		if not dining and not drinking and not resting and not treated and person.path.is_empty() and not person.fleeing and not person.pending:
 			person.pause = maxf(0.0, float(person.pause) - delta)
 			if person.pause <= 0.0:
 				var goals := _walking_goals(person)
@@ -475,6 +493,12 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 				person.bar_room = ""
 				person.previous_room = person.room
 				person.room = str(here.piece)
+				if _module_service(str(person.room)) == "clinique" and not person.fleeing:
+					person.path = PackedVector2Array()
+					person.pending = false
+					person.request = -1
+					_enter_clinic(slot, person)
+					continue
 			if next.distance_to(path[0]) < 0.03:
 				path.remove_at(0)
 				person.path = path
@@ -495,6 +519,14 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 
 
 func _cancel_meal(slot: int, person: Dictionary) -> void:
+	_clinic.cancel(slot)
+	if _resting.has(slot):
+		var rest: Dictionary = _resting[slot]
+		var sleeper: Avatar = person.avatar
+		if sleeper.pose == "rest":
+			sleeper.position = Vector2(rest.approach) * PX
+		sleeper.pose = ""
+		_resting.erase(slot)
 	if _bar.has_visit(slot):
 		var bar_state := _bar.state_of(slot)
 		_bar.cancel(slot)
@@ -759,7 +791,10 @@ func free_floor_in(room: String, accept: Callable) -> Vector2:
 
 
 func _module_service(room: String) -> String:
-	var module_id := int(room.split("_")[1])
+	var parts := room.split("_")
+	if parts.size() != 3 or parts[0] != "port" or not parts[1].is_valid_int():
+		return ""
+	var module_id := int(parts[1])
 	for module: Dictionary in _layout.get("modules", []):
 		if int(module.get("id", -1)) == module_id:
 			return str(module.get("function", module.get("module", "")))
@@ -989,3 +1024,91 @@ func reserve_player_seat(room: String, key: String) -> Dictionary:
 
 func release_player_seat(key: String) -> void:
 	_canteen.release_player_seat(key)
+
+
+func _advance_rest(slot: int, person: Dictionary, delta: float) -> bool:
+	if person.fleeing or person.fighting or person.shot_response.active():
+		return false
+	var actor: Avatar = person.avatar
+	var room := str(person.room)
+	if not _resting.has(slot):
+		if not person.path.is_empty() or person.pending or _module_service(room) != "dortoir" or int(person.get("rest_journey", -1)) == int(person.get("journey", 1)):
+			return false
+		for prop: Dictionary in _plan.props:
+			if str(prop.piece) != room or prop.kind != "dorm_bed":
+				continue
+			var bed: Rect2 = prop.rect
+			var centre := bed.get_center()
+			var occupied := false
+			for rest: Dictionary in _resting.values():
+				occupied = occupied or centre == Vector2(rest.centre)
+			if occupied:
+				continue
+			for normal: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var approach := centre + normal * (bed.size.x * 0.5 + float(_rest_settings.approach_m)) if normal.x != 0 else centre + normal * (bed.size.y * 0.5 + float(_rest_settings.approach_m))
+				if not _public_floor(approach) or _grid.grid_path(actor.position / PX, approach).is_empty():
+					continue
+				_resting[slot] = {"centre": centre, "approach": approach, "remaining": float(_rest_settings.rest_seconds) + float(slot % 5) * float(_rest_settings.variation_seconds) / 4.0, "turns": int(prop.get("turns", 0))}
+				person.rest_journey = int(person.get("journey", 1))
+				_request_path(slot, person, [approach])
+				return true
+		return false
+	var rest: Dictionary = _resting[slot]
+	if actor.pose != "rest":
+		if person.pending or not person.path.is_empty():
+			return true
+		actor.position = Vector2(rest.centre) * PX
+		actor.rotation = int(rest.turns) * PI * 0.5
+		actor.pose = "rest"
+		actor.facing = Vector2.ZERO
+	rest.remaining = float(rest.remaining) - delta
+	if rest.remaining <= 0.0:
+		actor.position = Vector2(rest.approach) * PX
+		actor.pose = ""
+		_resting.erase(slot)
+		return false
+	return true
+
+
+func _enter_clinic(slot: int, person: Dictionary) -> void:
+	var room := str(person.room)
+	if _module_service(room) != "clinique" or _clinic.visits.has(slot):
+		return
+	person.clinic_journey = int(person.get("journey", 1))
+	person.attraction_room = ""
+	if _clinic.start(slot, room, person.avatar):
+		return
+	var here: Vector2 = (person.avatar as Avatar).position / PX
+	var exit_point := _exit_away(here, here, room)
+	if exit_point.is_finite():
+		_request_path(slot, person, [exit_point])
+
+
+func _advance_clinic(slot: int, person: Dictionary, delta: float) -> bool:
+	if person.fleeing or person.fighting or person.shot_response.active():
+		_clinic.cancel(slot)
+		return false
+	if not _clinic.visits.has(slot) and person.path.is_empty() and not person.pending and int(person.get("clinic_journey", -1)) != int(person.get("journey", 1)):
+		if _module_service(str(person.room)) == "clinique":
+			_enter_clinic(slot, person)
+	return _clinic.advance(slot, delta)
+
+
+func available_clinic_seats(room: String) -> Array:
+	return _clinic.available_player_seats(room)
+
+func reserve_clinic_seat(room: String, key: String, actor: Avatar) -> Dictionary:
+	return _clinic.reserve_player_seat(room, key, actor)
+
+func clinic_player_state() -> Dictionary:
+	return _clinic.player_state()
+
+func clinic_player_stand() -> Vector2:
+	return _clinic.player_stand()
+
+func clinic_player_lie() -> Vector2:
+	return _clinic.player_lie()
+
+
+func cancel_clinic_player() -> void:
+	_clinic.cancel(-1)

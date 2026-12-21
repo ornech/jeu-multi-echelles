@@ -23,6 +23,8 @@ func texture(name: String) -> CanvasTexture:
 		var entry: Dictionary = _settings[name]
 		var height: Callable
 		match str(entry.get("pattern", "plates")):
+			"plain":
+				height = _height_plain
 			"weave":
 				height = _height_weave
 			"grate":
@@ -32,11 +34,11 @@ func texture(name: String) -> CanvasTexture:
 			_:
 				height = _height_plates.bind(int(entry.get("size", 96)), bool(entry.get("offset", false)))
 		_made[name] = _make(Color(str(entry.base)), height, float(entry.get("grime", 0.05)),
-				int(entry.get("seed", 1)))
+				int(entry.get("seed", 1)), str(entry.get("pattern", "")) == "plain")
 	return _made[name]
 
 
-func _make(base: Color, height: Callable, grime: float, seed_value: int) -> CanvasTexture:
+func _make(base: Color, height: Callable, grime: float, seed_value: int, flat := false) -> CanvasTexture:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
 	noise.frequency = 0.028
@@ -49,7 +51,7 @@ func _make(base: Color, height: Callable, grime: float, seed_value: int) -> Canv
 			# Sampled on a torus-like blend so the tile repeats without a visible seam.
 			var n := _tiling_noise(noise, x, y)
 			var h: float = height.call(x, y)
-			heights[y * TILE + x] = h + n * 0.12
+			heights[y * TILE + x] = h + n * (0.0 if flat else 0.12)
 			var shade := 1.0 + n * grime * 2.2 + minf(h, 0.0) * 0.14
 			colour.set_pixel(x, y, Color(base.r * shade, base.g * shade, base.b * shade))
 	var normal := Image.create(TILE, TILE, true, Image.FORMAT_RGBA8)
@@ -118,3 +120,7 @@ func _height_tread(x: int, y: int) -> float:
 	if x % 192 < 2 or y % 192 < 2:
 		h = -1.0
 	return h
+
+
+func _height_plain(_x: int, _y: int) -> float:
+	return 0.0
