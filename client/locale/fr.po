@@ -3177,3 +3177,30 @@ msgstr "circule"
 
 msgid "canteen.preview.person"
 msgstr "{number} : {phase}"
+
+msgid "client.canteen.title"
+msgstr "Commander un plateau repas"
+
+msgid "client.canteen.confirm"
+msgstr "1 : Payer {price} crédit(s) et prendre un plateau"
+
+msgid "client.canteen.order"
+msgstr "E : Commander un plateau repas"
+
+msgid "client.canteen.return"
+msgstr "E : Rapporter le plateau vide"
+
+msgid "client.canteen.sit"
+msgstr "E : S’asseoir à table"
+
+msgid "canteen.not_present"
+msgstr "Rejoignez le service de la cantine."
+
+msgid "canteen.unavailable"
+msgstr "Le service de repas est indisponible."
+
+msgid "canteen.no_controller"
+msgstr "Aucune faction ne peut recevoir ce paiement."
+
+msgid "canteen.insufficient_funds"
+msgstr "Vous n’avez pas assez de crédits pour ce repas."

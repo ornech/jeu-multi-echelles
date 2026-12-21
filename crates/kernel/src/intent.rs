@@ -77,6 +77,10 @@ pub enum IntentBody {
         arrived: bool,
     },
     StationPoliceBail,
+    /// Purchase a locally served meal; no individual food stock is consumed.
+    CanteenMealOrder {
+        module: u32,
+    },
     Door {
         station: bool,
         first: String,

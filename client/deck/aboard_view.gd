@@ -5,6 +5,8 @@ extends SubViewportContainer
 ## server to move there (`move_requested`); the world knows only the room. No genre, class nor room
 ## is named here: all come from the message and from `client/data/bord.json`.
 
+signal canteen_meal_requested(module: int)
+
 signal move_requested(room: String)
 ## An interactive piece of the plan was used: its interaction identifier, the screen it opens
 ## (empty when it opens none), its rank among the objects of that interaction, and the page of
@@ -414,6 +416,10 @@ var sitting := false
 ## nothing), the room where it was served and the seconds still to eat or drink it while seated.
 ## Display only, like the seat: the world knows nothing of it (specs/noyau/repas-et-cafe-du-joueur.md).
 var holding := ""
+var _paid_meal := false
+var _meal_pending := false
+var _meal_order_room := ""
+var _dining_seat: Dictionary = {}
 var _holding_room := ""
 var _holding_left := 0.0
 var _places: Places
@@ -1186,6 +1192,7 @@ func _serve(digit: int) -> void:
 	holding = str(items[digit - 1])
 	_holding_room = shown_room
 	_holding_left = float(_settings.galley.consume_s)
+	_paid_meal = false
 	if avatar != null:
 		avatar.pose = holding
 
@@ -1194,18 +1201,25 @@ func _serve(digit: int) -> void:
 func _tick_holding(delta: float) -> void:
 	if holding.is_empty():
 		return
-	if shown_room != _holding_room:
+	if shown_room != _holding_room and not _paid_meal:
 		_drop_holding()
 	elif sitting:
-		_holding_left -= delta
-		if _holding_left <= 0.0:
+		_holding_left = maxf(0.0, _holding_left - delta)
+		if _holding_left <= 0.0 and not _paid_meal:
 			_drop_holding()
+	if _paid_meal and avatar != null:
+		avatar.carrying = true
+		avatar.pose = "meal" if sitting else ""
+		avatar.tray_food = clampf(_holding_left / maxf(float(_settings.galley.consume_s), 0.001), 0.0, 1.0)
 
 
 func _drop_holding() -> void:
 	holding = ""
+	_paid_meal = false
 	if avatar != null:
 		avatar.pose = ""
+		avatar.carrying = false
+		avatar.tray_food = 1.0
 
 
 func _open_intercom_menu() -> void:
@@ -1222,6 +1236,14 @@ func _event_key(event: InputEventKey) -> Key:
 
 func _choose(digit: int) -> void:
 	var orders: Dictionary = _settings.orders
+	if order_menu == "canteen":
+		order_menu = ""
+		if digit == 1 and not _meal_pending and holding.is_empty():
+			_meal_pending = true
+			_meal_order_room = shown_room
+			canteen_meal_requested.emit(_port_module_of(shown_room))
+		_show_state()
+		return
 	if order_menu == "galley":
 		_serve(digit)
 		return
@@ -1280,6 +1302,10 @@ func _kinds() -> Array:
 
 
 func _order_lines() -> PackedStringArray:
+	if order_menu == "canteen":
+		return PackedStringArray([texts.text("client.canteen.title"),
+			texts.text("client.canteen.confirm", {"price": int(_port_layout.get("canteen_price_credits", 0))}),
+			texts.text("client.aboard.order_cancel")])
 	if order_menu == "galley":
 		var served := PackedStringArray([texts.text("client.galley.title")])
 		var items: Array = _settings.galley.items
@@ -1946,6 +1972,12 @@ func _world_interactions() -> Array:
 					candidates.append({"action": "port_lift", "distance": portal_distance,
 						"priority": 70, "target": portal.target,
 						"target_piece": portal.target_piece, "point": portal.at})
+			if _port_passers != null:
+				for seat: Dictionary in _port_passers.available_dining_seats(shown_room):
+					var distance := position_m.distance_to(seat.approach)
+					if distance < CONSOLE_REACH:
+						candidates.append({"action": "canteen_sit", "seat_key": str(seat.key), "interaction_id": str(seat.key),
+							"point": seat.approach, "distance": distance, "priority": 56})
 			# Every piece of furniture the plan declares interactive is offered under its own
 			# identifier and screen; the client never names a piece of the world.
 			var console_declared := false
@@ -1969,7 +2001,7 @@ func _world_interactions() -> Array:
 					continue
 				var point: Vector2 = prop.rect.get_center()
 				# Wide service desks are usable along their surface, not only opposite their centre.
-				if str(prop.get("kind", "")) == "service_counter" \
+				if str(prop.get("kind", "")) in ["counter", "service_counter"] \
 						or (str(prop.get("kind", "")) == "console" \
 							and not str(prop.get("service_id", "")).is_empty()):
 					point = position_m.clamp(prop.rect.position, prop.rect.end)
@@ -1978,6 +2010,11 @@ func _world_interactions() -> Array:
 					continue
 				var screen := str(prop.get("screen", ""))
 				var action := str(prop.get("action", ""))
+				if action == "canteen_order":
+					if _paid_meal and _holding_left <= 0.0:
+						action = "canteen_return"
+					elif not holding.is_empty() or _meal_pending or int(_port_layout.get("canteen_price_credits", 0)) <= 0:
+						continue
 				if action.is_empty():
 					action = "screen" if not screen.is_empty() else ""
 				if action.is_empty():
@@ -2464,6 +2501,13 @@ func handle_game_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "intercom":
 		_open_intercom_menu()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and _event_key(event) == KEY_E and interaction.get("action", "") in ["canteen_order", "canteen_return", "canteen_sit"]:
+		match str(interaction.action):
+			"canteen_order": order_menu = "canteen"
+			"canteen_return": _drop_holding()
+			"canteen_sit": _sit_canteen(str(interaction.seat_key))
+		_show_state()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "galley":
@@ -3344,6 +3388,13 @@ func _sit(interaction: Dictionary) -> void:
 
 ## Stands the character up, wherever it was sitting.
 func _stand() -> void:
+	if not _dining_seat.is_empty():
+		position_m = _dining_seat.approach
+		if _port_passers != null:
+			_port_passers.release_player_seat(str(_dining_seat.key))
+		_dining_seat.clear()
+		if avatar != null:
+			avatar.position = position_m * PX
 	sitting = false
 	if avatar != null:
 		avatar.seated = false
@@ -4247,12 +4298,13 @@ func _add_training_target() -> void:
 # ---------------------------------------------------------------- the scene
 
 func _player_display_state() -> Dictionary:
-	return {"room": shown_room, "position": position_m, "facing": facing_m,
-		"port_position": _station_map_transform.affine_inverse() * position_m \
+	var display_position: Vector2 = _dining_seat.get("approach", position_m)
+	return {"room": shown_room, "position": display_position, "facing": facing_m,
+		"port_position": _station_map_transform.affine_inverse() * display_position \
 			if shown_room.begins_with("port_") and shown_room != "port_gangway" else Vector2.INF,
 		"zoom": camera.zoom if camera != null else Vector2.ONE * ZOOM_START,
-		"pistol": pistol_drawn, "sitting": sitting, "holding": holding,
-		"holding_room": _holding_room, "holding_left": _holding_left,
+		"pistol": pistol_drawn, "sitting": sitting and _dining_seat.is_empty(), "holding": holding,
+		"holding_room": _holding_room, "holding_left": _holding_left, "paid_meal": _paid_meal,
 		"outside": outside, "carrying": carrying_container}
 
 
@@ -4272,6 +4324,7 @@ func _restore_player_display(saved: Dictionary) -> void:
 	holding = str(saved.holding)
 	_holding_room = str(saved.holding_room)
 	_holding_left = float(saved.holding_left)
+	_paid_meal = bool(saved.get("paid_meal", false))
 	outside = bool(saved.outside)
 	carrying_container = int(saved.carrying)
 	avatar.position = position_m * PX
@@ -4283,6 +4336,8 @@ func _restore_player_display(saved: Dictionary) -> void:
 
 
 func _clear_world() -> void:
+	_dining_seat.clear()
+	_paid_meal = false
 	_station_ambience = null
 	_port_signs = null
 	_police_projectiles = null
@@ -5989,6 +6044,12 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.interaction.intercom")
 		"personal_storage":
 			return texts.text("client.aboard.use_object")
+		"canteen_order":
+			return texts.text("client.canteen.order")
+		"canteen_return":
+			return texts.text("client.canteen.return")
+		"canteen_sit":
+			return texts.text("client.canteen.sit")
 		"galley":
 			return texts.text("client.interaction.galley")
 		"sit":
@@ -6043,3 +6104,38 @@ func room_name(room: String) -> String:
 	if not field.is_empty() and str(piece.get(field, "")).is_empty():
 		return texts.text(str(look.get("label_empty", "")))
 	return texts.text(template.replace("{" + field + "}", str(piece.get(field, ""))))
+
+
+## Only the network owner can confirm a paid order; the view never edits the balance.
+func canteen_meal_result(answer: Dictionary) -> void:
+	if not _meal_pending:
+		return
+	_meal_pending = false
+	if answer.get("outcome") != "accepted":
+		show_action_refusal(answer)
+		return
+	holding = "meal"
+	_paid_meal = true
+	_holding_room = _meal_order_room
+	_holding_left = float(_settings.galley.consume_s)
+	if avatar != null:
+		avatar.carrying = true
+		avatar.tray_food = 1.0
+	_show_state()
+
+
+func _sit_canteen(key: String) -> void:
+	if _port_passers == null or avatar == null:
+		return
+	var seat: Dictionary = _port_passers.reserve_player_seat(shown_room, key)
+	if seat.is_empty():
+		return
+	_dining_seat = seat
+	position_m = seat.sitting
+	facing_m = seat.facing
+	sitting = true
+	avatar.position = position_m * PX
+	avatar.rotation = facing_m.angle() + PI * 0.5
+	avatar.facing = facing_m
+	avatar.seated = true
+	avatar.meal_tray_offset = (Vector2(seat.tray) * PX - avatar.position).rotated(-avatar.rotation)

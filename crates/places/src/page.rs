@@ -268,6 +268,7 @@ fn layout_entry(
         "police_warning_interval_real_ms": recipe.of(&base.kind).police_warning_interval_real_ms,
         "police_warning_count": recipe.of(&base.kind).police_warning_count,
         "police_bail_credits": recipe.of(&base.kind).police_bail_credits,
+        "canteen_price_credits": recipe.of(&base.kind).canteen_price_credits,
         "maintenance_hp": recipe.of(&base.kind).maintenance_hp,
         "maintenance_resume_real_ms": recipe.of(&base.kind).maintenance_resume_real_ms,
         "repair_max_real_ms": recipe.of(&base.kind).repair_max_real_ms,

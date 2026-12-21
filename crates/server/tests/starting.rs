@@ -2203,3 +2203,213 @@ fn the_aboard_message_names_the_client_functions_of_the_carried_items() {
     assert_eq!(me.id, Some(character.0));
     assert_eq!(me.functions, ["lire_heure"]);
 }
+
+/// Test setup puts the real controlled character in a generated canteen, without a walk fixture.
+fn canteen_customer() -> (Kernel, EntityId, EntityId, u32) {
+    let mut kernel = world().kernel.clone();
+    let character = controlled(&kernel);
+    let vessel = kernel.vessel_view(character).unwrap().vessel;
+    let station = kernel.moored_at(vessel).unwrap();
+    let layout: serde_json::Value =
+        serde_json::from_str(kernel.place_layout(station).unwrap().1).unwrap();
+    let module = layout["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|module| module["function"] == "cantine")
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap() as u32;
+    kernel
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "canteen-arrival".into(),
+                character,
+                session_character: character,
+                body: IntentBody::StationPresence {
+                    module,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                    armed: false,
+                    present: true,
+                },
+            },
+        )
+        .unwrap();
+    kernel.advance_to(1).unwrap();
+    (kernel, character, station, module)
+}
+
+#[test]
+fn canteen_meal_pays_current_faction_once_and_never_takes_individual_food_stock() {
+    let (mut kernel, character, station, module) = canteen_customer();
+    let creditor = kernel.station_organization(station).unwrap();
+    let player_before = kernel.credit_balance(character).unwrap();
+    let faction_before = kernel.credit_balance(creditor).unwrap_or(0);
+    let port_before = kernel.credit_balance(station).unwrap();
+    let stock: Vec<_> = (0..100)
+        .map(|good| kernel.station_stock(station, good))
+        .collect();
+    let price = 10_i64.pow(kernel.credit_unit().unwrap().1 as u32);
+    let id = format!("{}:canteen-payment", character.0);
+    let order = Intent {
+        intent_id: id,
+        character,
+        session_character: character,
+        body: IntentBody::CanteenMealOrder { module },
+    };
+    let snapshot = kernel.snapshot(1).unwrap();
+    let start = kernel.fact_log().facts().len();
+    kernel.submit_intent(2, &order).unwrap();
+    assert_eq!(
+        kernel.credit_balance(character),
+        Some(player_before - price)
+    );
+    assert_eq!(
+        kernel.credit_balance(creditor),
+        Some(faction_before + price)
+    );
+    if creditor != station {
+        assert_eq!(kernel.credit_balance(station), Some(port_before));
+    }
+    assert_eq!(
+        stock,
+        (0..100)
+            .map(|good| kernel.station_stock(station, good))
+            .collect::<Vec<_>>()
+    );
+    let added = &kernel.fact_log().facts()[start..];
+    assert_eq!(
+        added[added.len() - 2].fact_type(),
+        "station.canteen.meal.purchased"
+    );
+    assert_eq!(added[added.len() - 1].fact_type(), "credit.bill.issued");
+    assert!(added.iter().all(|fact| matches!(
+        fact.fact_type(),
+        "station.canteen.meal.purchased" | "credit.bill.issued" | "credit.owner_account.opened"
+    )));
+    assert!(matches!(
+        kernel.intent_status(&order),
+        kernel::IntentStatus::Same(_)
+    ));
+    let mut changed = order.clone();
+    changed.body = IntentBody::CanteenMealOrder { module: module + 1 };
+    assert!(matches!(
+        kernel.intent_status(&changed),
+        kernel::IntentStatus::Different(_)
+    ));
+    let log = kernel.fact_log().clone();
+    let restored = Kernel::restore(&snapshot, log.clone(), log.head()).unwrap();
+    assert_eq!(
+        restored.credit_balance(character),
+        kernel.credit_balance(character)
+    );
+    assert_eq!(
+        restored.credit_balance(creditor),
+        kernel.credit_balance(creditor)
+    );
+    assert!(matches!(
+        restored.intent_status(&order),
+        kernel::IntentStatus::Same(_)
+    ));
+    // Reconnected wire clients resend the same intention; the server must not submit it twice.
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(restored),
+        world().time,
+        None,
+        1,
+        None,
+        world().items.clone(),
+    );
+    for _ in 0..2 {
+        let mut client = open(&server, 1);
+        let reply = send(
+            &mut client,
+            &Signed::IntentSubmit(SubmitBody {
+                request: 1,
+                intent_id: "canteen-payment".into(),
+                intent: ProtocolIntentBody {
+                    kind: "station.canteen.meal.order".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"module": module}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+        let reply = send(
+            &mut client,
+            &Signed::Query(protocol::message::QueryBody::Balance { request: 2 }),
+        );
+        assert!(
+            matches!(reply.send, Some(ServerMessage::View { content: ViewContent::Balance { balance, .. }, .. }) if balance == player_before - price),
+            "{reply:?}"
+        );
+    }
+}
+
+#[test]
+fn canteen_refuses_remote_mismatched_and_unaffordable_orders_without_a_charge() {
+    let (mut kernel, character, station, module) = canteen_customer();
+    let order = |module, session_character| Intent {
+        intent_id: format!("meal-{module}"),
+        character,
+        session_character,
+        body: IntentBody::CanteenMealOrder { module },
+    };
+    let balance = kernel.credit_balance(character);
+    assert_eq!(
+        kernel
+            .submit_intent(1, &order(module, EntityId(character.0 + 1)))
+            .unwrap_err()
+            .reason(),
+        "intent.character_session_mismatch"
+    );
+    assert_eq!(
+        kernel
+            .submit_intent(1, &order(module + 1, character))
+            .unwrap_err()
+            .reason(),
+        "canteen.not_present"
+    );
+    assert_eq!(kernel.credit_balance(character), balance);
+    kernel
+        .inject_source_fact(
+            1,
+            kernel::Emitter::WorldEngine,
+            kernel::TypeRef {
+                name: "credit.bill.issued".into(),
+                version: 1,
+            },
+            [
+                ("debtor".into(), character.0 as i64),
+                ("creditor".into(), station.0 as i64),
+                ("amount".into(), balance.unwrap()),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .unwrap();
+    let before = kernel.fact_log().facts().len();
+    assert_eq!(
+        kernel
+            .submit_intent(1, &order(module, character))
+            .unwrap_err()
+            .reason(),
+        "canteen.insufficient_funds"
+    );
+    assert_eq!(kernel.credit_balance(character), Some(0));
+    assert_eq!(kernel.fact_log().facts().len(), before);
+}

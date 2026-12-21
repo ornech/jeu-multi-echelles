@@ -874,3 +874,16 @@ func _cover_away(current: Vector2, origin: Vector2, room: String) -> Vector2:
 				best = candidate
 				score = candidate.distance_to(origin)
 	return best
+
+
+func available_dining_seats(room: String) -> Array:
+	return _canteen.available_seats(room).filter(func(seat: Dictionary) -> bool:
+		return not _meal_place_occupied(seat.sitting, -1))
+
+
+func reserve_player_seat(room: String, key: String) -> Dictionary:
+	return _canteen.reserve_player_seat(room, key)
+
+
+func release_player_seat(key: String) -> void:
+	_canteen.release_player_seat(key)

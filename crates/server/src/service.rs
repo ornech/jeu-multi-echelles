@@ -1042,6 +1042,17 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "station.canteen.meal.order" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct MealPayload {
+                module: u32,
+            }
+            match serde_json::from_value::<MealPayload>(body.intent.payload.clone()) {
+                Ok(MealPayload { module }) => kernel::IntentBody::CanteenMealOrder { module },
+                _ => return malformed(),
+            }
+        }
         "station.police.bail.pay" => {
             if body
                 .intent

@@ -169,6 +169,13 @@ enum Command {
         #[arg(long, default_value_t = false)]
         arrived: bool,
     },
+    /// Orders a paid meal in the current canteen module.
+    CanteenMeal {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+    },
     PoliceBail {
         #[command(flatten)]
         link: Link,
@@ -1377,6 +1384,20 @@ async fn main() -> ExitCode {
             y_mm,
             arrived,
         } => police_custody_agent(&key, &link, Some((module, x_mm, y_mm, arrived))).await,
+        Command::CanteenMeal { link, module } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.canteen_meal(module).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
         Command::PoliceBail { link } => police_custody_agent(&key, &link, None).await,
         Command::PoliceContact { link, handle } => police_contact_agent(&key, &link, handle).await,
         Command::Contact {

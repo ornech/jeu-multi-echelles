@@ -176,7 +176,7 @@ pub fn flight_convention(reason: String) -> FactPayload {
     }
 }
 
-fn fact_type(name: &str) -> FactTypeDefinition {
+pub(crate) fn fact_type(name: &str) -> FactTypeDefinition {
     versioned_type(name, 1)
 }
 

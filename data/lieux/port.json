@@ -194,5 +194,11 @@
       "tatoueur",
       "étal hydroponique"
     ]
+  },
+  "cantine_prix_credits": 1,
+  "cantine_prix_provisoire": {
+    "provisoire": true,
+    "remplace_par": "la tarification définitive des repas validée par JF",
+    "statut": "DÉCISION DE CONCEPTION"
   }
 }

@@ -127,6 +127,7 @@ func run(tree: SceneTree) -> int:
 	await _tree.process_frame
 	passers.free()
 	await _check_preview()
+	_check_player_meal()
 	return 1 if failures else 0
 
 
@@ -197,3 +198,65 @@ func _check_preview() -> void:
 		await _tree.process_frame
 	await _tree.process_frame
 	preview.free()
+
+
+func _check_player_meal() -> void:
+	var view_script := load("res://deck/aboard_view.gd")
+	var texts_script := load("res://scripts/texts.gd")
+	var view = view_script.new()
+	view.texts = texts_script.new()
+	_tree.root.add_child(view)
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/canteen_preview.json"))
+	layout["canteen_price_credits"] = 1
+	var plan := DeckPlan.new(PortPlan.build(layout, 0, {}), settings)
+	var grid := WalkGrid.new(plan, 0.1)
+	var passers := Passers.new()
+	passers.configure(plan, grid, layout)
+	view.add_child(passers)
+	view._port_passers = passers
+	view._port_layout = layout
+	view._settings = settings
+	view.plan = plan
+	view.shown_room = "port_1_room"
+	view.avatar = Avatar.new()
+	view.add_child(view.avatar)
+	var requests: Array[int] = []
+	view.canteen_meal_requested.connect(func(module: int) -> void: requests.append(module))
+	view.order_menu = "canteen"
+	check(view._order_lines()[1].contains("1"), "the price is shown before paying")
+	view._choose(1)
+	check(requests == [1] and view.holding.is_empty(), "ordering asks the server without granting a free tray")
+	view.order_menu = "canteen"
+	view._choose(1)
+	check(requests.size() == 1, "a pending order cannot be sent twice")
+	view.canteen_meal_result({"type": "intent.result", "outcome": "refused", "reason": "canteen.insufficient_funds"})
+	check(view.holding.is_empty() and not view.avatar.carrying, "a refused payment serves no meal")
+	view.order_menu = "canteen"
+	view._choose(1)
+	view.canteen_meal_result({"type": "intent.result", "outcome": "accepted"})
+	check(view.holding == "meal" and view.avatar.carrying, "an accepted payment hands over a full tray")
+	var seconds: float = view._holding_left
+	view._tick_holding(1.0)
+	check(view._holding_left == seconds, "the player does not eat while walking with the tray")
+	var available: Array = passers.available_dining_seats("port_1_room")
+	var seat: Dictionary = available[0]
+	view.position_m = seat.approach
+	view._sit_canteen(str(seat.key))
+	check(view.sitting and view.avatar.seated, "the player sits on a canteen banquette with the tray")
+	check(passers.available_dining_seats("port_1_room").size() == available.size() - 1, "a player seat is unavailable to NPCs")
+	var tray: Vector2 = view.avatar.to_global(view.avatar.meal_tray_rect().get_center()) / 96.0
+	# The seated tray uses the meal pose after the first presentation update.
+	view._tick_holding(0.1)
+	tray = view.avatar.to_global(view.avatar.meal_tray_rect().get_center()) / 96.0
+	check(tray.distance_to(seat.tray) < 0.001, "the player's tray sits on the same table surface as NPC trays")
+	view._tick_holding(seconds)
+	check(view.holding == "meal" and view.avatar.tray_food == 0.0, "finishing the player's meal leaves empty dishes")
+	view._stand()
+	view._tick_holding(0.0)
+	check(not view.sitting and view.avatar.carrying and view.avatar.tray_food == 0.0, "the player stands carrying an empty tray")
+	check(grid.is_free(view.position_m), "standing returns the player to a walkable approach")
+	check(passers.available_dining_seats("port_1_room").size() == available.size(), "standing releases the player's banquette")
+	view._drop_holding()
+	check(view.holding.is_empty() and not view.avatar.carrying, "returning the empty tray frees the player's hands")
+	view.free()

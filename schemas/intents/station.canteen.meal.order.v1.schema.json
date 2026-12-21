@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.canteen.meal.order.v1.schema.json",
+  "title": "station.canteen.meal.order",
+  "description": "Paid canteen meal; food stocks are accounted for by the station cohort.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "module"
+  ],
+  "properties": {
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

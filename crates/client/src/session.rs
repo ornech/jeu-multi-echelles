@@ -390,6 +390,20 @@ impl Session {
         }))
         .await
     }
+    pub async fn canteen_meal(&mut self, module: u32) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.canteen.meal.order".into(),
+                type_version: 1,
+                payload: json!({"module": module}),
+            },
+        }))
+        .await
+    }
+
     pub async fn police_bail(&mut self) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {

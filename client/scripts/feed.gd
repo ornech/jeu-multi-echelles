@@ -112,6 +112,10 @@ func police_escort(module: int, x: int, y: int, arrived: bool) -> Dictionary:
 	return _intent(args)
 
 
+func canteen_meal(module: int) -> Dictionary:
+	return _intent(PackedStringArray(["canteen-meal", "--module", str(module)]))
+
+
 func police_bail() -> Dictionary:
 	return _intent(PackedStringArray(["police-bail"]))
 

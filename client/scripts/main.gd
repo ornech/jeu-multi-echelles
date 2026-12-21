@@ -283,6 +283,7 @@ func _enter_aboard() -> void:
 	aboard.outfit_wear_requested.connect(_wear_outfit)
 	aboard.personal_item_transfer_requested.connect(_transfer_item)
 	aboard.quest_requested.connect(_quest)
+	aboard.canteen_meal_requested.connect(_order_canteen_meal)
 	aboard.quests_received.connect(_quests_received)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
@@ -1084,6 +1085,11 @@ func _wear_outfit(uniform: int) -> void:
 	_send_next_hit()
 
 
+func _order_canteen_meal(module: int) -> void:
+	_hit_queue.append(["canteen_meal", module])
+	_send_next_hit()
+
+
 func _quest(kind: String, handle: int) -> void:
 	_hit_queue.append([kind, handle, ""])
 	_send_next_hit()
@@ -1112,6 +1118,10 @@ func _send_next_hit() -> void:
 					int(next[3]), bool(next[4]), bool(next[5]))
 			"station_police_escort": answer = feed.police_escort(int(next[1]), int(next[2]), int(next[3]), bool(next[4]))
 			"station_police_bail": answer = feed.police_bail()
+			"canteen_meal":
+				answer = feed.canteen_meal(int(next[1]))
+				if answer.get("outcome") == "accepted":
+					answer["balance_reading"] = feed.request("balance")
 			"station_police_contact": answer = feed.police_contact(int(next[1]))
 			"door": answer = feed.door_event(str(next[1]), bool(next[2]), str(next[3]),
 					str(next[4]), int(next[5]), int(next[6]))
@@ -1136,6 +1146,11 @@ func _send_next_hit() -> void:
 func _hit_done(kind: String, answer: Dictionary) -> void:
 	_hit_thread.wait_to_finish()
 	_hit_thread = null
+	if aboard != null and kind == "canteen_meal":
+		aboard.canteen_meal_result(answer)
+		if answer.get("outcome") == "accepted":
+			datapad.ingest_balance(answer.get("balance_reading", {}))
+			_refresh_datapad()
 	if aboard != null and kind in ["station_police_escort", "station_police_bail"]:
 		aboard.police_custody_result(kind, answer)
 	if aboard != null and kind.begins_with("door_"):

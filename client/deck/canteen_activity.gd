@@ -169,3 +169,24 @@ func advance(slot: int, delta: float, position: Vector2, idle: bool) -> Dictiona
 		result["facing"] = visit.seat.facing
 		result["tray"] = visit.seat.tray
 	return result
+
+
+func available_seats(room: String) -> Array:
+	var result: Array = []
+	for seat: Dictionary in _rooms.get(room, {}).get("seats", []):
+		if not _seats.has(seat.key):
+			result.append(seat.duplicate(true))
+	return result
+
+
+func reserve_player_seat(room: String, key: String) -> Dictionary:
+	for seat: Dictionary in available_seats(room):
+		if seat.key == key:
+			_seats[key] = -1
+			return seat
+	return {}
+
+
+func release_player_seat(key: String) -> void:
+	if _seats.get(key, 0) == -1:
+		_seats.erase(key)

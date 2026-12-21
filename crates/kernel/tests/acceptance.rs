@@ -6,6 +6,7 @@ mod anchored;
 mod bill_steps;
 #[path = "common/cabin_steps.rs"]
 mod cabin_steps;
+mod canteen_steps;
 mod cargo_steps;
 mod common;
 mod credit_steps;

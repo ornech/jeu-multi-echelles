@@ -30,6 +30,9 @@ func geometry() -> Dictionary:
 			elif prop.kind == "banquette":
 				bench = prop
 			else:
+				if prop.kind == "counter":
+					prop["interaction_id"] = "canteen_service"
+					prop["action"] = "canteen_order"
 				fixed.append(prop)
 		if table.is_empty() or bench.is_empty():
 			continue

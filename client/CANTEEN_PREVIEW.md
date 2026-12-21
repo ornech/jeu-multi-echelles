@@ -30,3 +30,16 @@ godot --headless --path client --script res://tests/passer_canteen.gd
 La même suite est incluse dans la vérification habituelle du client.
 La portée, les limites de persistance et la consolidation sont décrites dans
 `specs/noyau/cantines-et-repas-des-passants.md`.
+
+
+## Repas du joueur dans une partie
+
+Dans un port dont le plan déclare le tarif, approcher le comptoir de cantine et
+appuyer sur E, puis confirmer avec 1. Le plateau est remis après paiement accepté
+par le serveur. Approcher ensuite l'extrémité d'une banquette libre et utiliser
+E pour s'asseoir. Marcher ou appuyer sur E relève le personnage ; après le repas,
+E au comptoir rapporte le plateau vide. L'aperçu autonome reste une démonstration
+locale des passants ; le paiement réel demande le client connecté au serveur.
+
+Le prix symbolique, le bénéficiaire et la frontière avec les cohortes sont définis
+dans `specs/noyau/repas-payant-a-la-cantine.md`.

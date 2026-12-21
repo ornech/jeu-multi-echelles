@@ -1412,6 +1412,10 @@ impl Kernel {
                     && changed.fields.get("side") == Some(&i64::from(*side))
                     && changed.fields.get("operation") == Some(&action.code())
                     && changed.fields.get("actor") == i64::try_from(intent.character.0).ok().as_ref()),
+            IntentBody::CanteenMealOrder { module } => matches!(fact.payload(),
+                FactPayload::Declared(paid) if paid.fact.name == "station.canteen.meal.purchased"
+                    && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                    && paid.fields.get("module") == Some(&i64::from(*module))),
             IntentBody::StationPoliceBail => matches!(fact.payload(),
                 FactPayload::Declared(paid) if paid.fact.name == "station.police.bail.paid"
                     && paid.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()),
@@ -1829,6 +1833,9 @@ impl Kernel {
                 return self.report_police_escort(tick, intent, *module, *x_mm, *y_mm, *arrived);
             }
             IntentBody::StationPoliceBail => return self.pay_police_bail(tick, intent),
+            IntentBody::CanteenMealOrder { module } => {
+                return self.order_canteen_meal(tick, intent, *module);
+            }
             IntentBody::Door {
                 station,
                 first,
@@ -3115,6 +3122,124 @@ impl Kernel {
                 }),
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// Atomically records a meal handed over and its payment to the current controlling faction.
+    /// Food consumption is accounted for by the station cohort, never by this operation.
+    fn order_canteen_meal(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+    ) -> Result<&Fact, IntentRejection> {
+        let refuse = IntentRejection::Projectile;
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .docked_station_of(intent.character)
+            .ok_or(refuse("canteen.not_present"))?;
+        self.port_presence(intent.character)
+            .filter(|p| p.present && p.station == station && p.module == module)
+            .ok_or(refuse("canteen.not_present"))?;
+        let (_, text) = self
+            .place_layout(station)
+            .ok_or(refuse("canteen.unavailable"))?;
+        let layout: serde_json::Value =
+            serde_json::from_str(text).map_err(|_| refuse("canteen.unavailable"))?;
+        if !layout["modules"].as_array().is_some_and(|modules| {
+            modules.iter().any(|entry| {
+                entry["id"].as_u64() == Some(u64::from(module))
+                    && entry["function"].as_str() == Some("cantine")
+            })
+        }) {
+            return Err(refuse("canteen.unavailable"));
+        }
+        let decimals = self
+            .credit_unit()
+            .and_then(|(_, decimals)| u32::try_from(decimals).ok())
+            .ok_or(refuse("canteen.unavailable"))?;
+        let amount = layout["canteen_price_credits"]
+            .as_i64()
+            .and_then(|price| {
+                10_i64
+                    .checked_pow(decimals)
+                    .and_then(|scale| price.checked_mul(scale))
+            })
+            .filter(|amount| *amount > 0)
+            .ok_or(refuse("canteen.unavailable"))?;
+        let creditor = self
+            .station_organization(station)
+            .ok_or(refuse("canteen.no_controller"))?;
+        if self
+            .credit_available(intent.character)
+            .is_none_or(|available| available < amount)
+        {
+            return Err(refuse("canteen.insufficient_funds"));
+        }
+        // Factions acquire an empty account lazily, as when entering their trade counter.
+        if self.credit_balance(creditor).is_none() {
+            let FactPayload::Declared(opening) =
+                crate::credit::Credit::owner_opening(creditor.0 as i64, 0)
+            else {
+                unreachable!()
+            };
+            self.record_source_by(tick, Emitter::WorldEngine, opening, None)
+                .map_err(|error| match error {
+                    SubmitError::Log(error) => IntentRejection::Log(error),
+                    _ => refuse("canteen.unavailable"),
+                })?;
+        }
+        let bill = crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::credit::BILL_ISSUED.into(),
+                version: 1,
+            },
+            fields: [
+                ("debtor".into(), intent.character.0 as i64),
+                ("creditor".into(), creditor.0 as i64),
+                ("amount".into(), amount),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.log
+            .state()
+            .credit
+            .check_bill(&bill)
+            .map_err(|_| refuse("canteen.unavailable"))?;
+        let receipt = FactPayload::Declared(crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: "station.canteen.meal.purchased".into(),
+                version: 1,
+            },
+            fields: [
+                ("station".into(), station.0 as i64),
+                ("character".into(), intent.character.0 as i64),
+                ("module".into(), i64::from(module)),
+                ("creditor".into(), creditor.0 as i64),
+                ("amount".into(), amount),
+            ]
+            .into_iter()
+            .collect(),
+        });
+        let first = self.log.len();
+        let recorded = self
+            .log
+            .append_all(
+                tick,
+                Some(intent.character),
+                None,
+                Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+                vec![receipt, FactPayload::Declared(bill)],
+            )
+            .map_err(IntentRejection::Log)?;
+        let registry = self.catalog().ledger_registry();
+        for (position, fact) in (first..).zip(recorded) {
+            self.apply_rules(&registry, position, fact)
+                .map_err(IntentRejection::Log)?;
+        }
+        self.intent_fact(intent)
     }
 
     fn pay_police_bail(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
