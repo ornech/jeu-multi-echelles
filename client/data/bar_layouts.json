@@ -1,0 +1,44 @@
+{
+  "statut": "CHOIX FICTIF — essai local demandé par JF",
+  "table_diameter_m": 0.6,
+  "stool_diameter_m": 0.28,
+  "stool_offset_m": 0.53,
+  "compact": {
+    "tables": [
+      [
+        1.5,
+        1.0
+      ],
+      [
+        3.5,
+        1.0
+      ],
+      [
+        2.5,
+        2.9
+      ]
+    ],
+    "stools_per_table": 3
+  },
+  "standard": {
+    "tables": [
+      [
+        2,
+        2
+      ],
+      [
+        4.5,
+        2
+      ],
+      [
+        2,
+        5.8
+      ],
+      [
+        4.5,
+        5.8
+      ]
+    ],
+    "stools_per_table": 4
+  }
+}

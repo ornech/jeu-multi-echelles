@@ -7,6 +7,7 @@ const Avatar := preload("res://deck/avatar.gd")
 const PathSearch := preload("res://deck/path_search.gd")
 const ShotResponse := preload("res://deck/shot_response.gd")
 const CanteenActivity := preload("res://deck/canteen_activity.gd")
+const BarActivity := preload("res://deck/bar_activity.gd")
 const PX := 96.0
 const SPEED := 2.8
 const TARGET_RADIUS := 0.25
@@ -33,6 +34,9 @@ var _player_room := ""
 var _route_style: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/port_people.json"))
 var _canteen := CanteenActivity.new()
 var _canteen_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/canteen_activity.json"))
+var _bar := BarActivity.new()
+var _bar_settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bar_activity.json"))
+var _bartenders: Dictionary = {}
 
 
 func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDENTITY) -> void:
@@ -73,15 +77,49 @@ func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDEN
 
 
 func _configure_canteen() -> void:
+	for staff: Avatar in _bartenders.values():
+		staff.queue_free()
+	_bartenders.clear()
 	var rooms: Array[String] = []
 	for piece: Dictionary in _plan.pieces:
 		var room := str(piece.piece)
 		if room.begins_with("port_") and _module_service(room) == "cantine":
 			rooms.append(room)
 	_canteen.configure(_plan, rooms, _canteen_settings, _public_floor, _grid.grid_path)
+	rooms.clear()
+	for piece: Dictionary in _plan.pieces:
+		var room := str(piece.piece)
+		if room.begins_with("port_") and _module_service(room) == "bar":
+			rooms.append(room)
+	_bar.configure(_plan, rooms, _bar_settings, _public_floor, _grid.grid_path)
+	for room: String in rooms:
+		for prop: Dictionary in _plan.props:
+			if str(prop.piece) != room or prop.kind != "counter":
+				continue
+			var counter: Rect2 = prop.rect
+			var along := Vector2.DOWN if counter.size.y > counter.size.x else Vector2.RIGHT
+			var normal := Vector2.LEFT if along == Vector2.DOWN else Vector2.UP
+			if (_plan.centre_of(room) - counter.get_center()).dot(normal) < 0.0:
+				normal = -normal
+			var depth: float = counter.size.x if along == Vector2.DOWN else counter.size.y
+			var staff := Avatar.new()
+			staff.position = (counter.get_center() - normal * maxf(0.0, depth * 0.5 - 0.2)) * PX
+			staff.rotation = normal.angle() + PI * 0.5
+			staff.facing = normal
+			staff.pose = "busy"
+			staff.suit = Color("704638")
+			staff.accent = Color("d6b276")
+			staff.z_index = 9
+			staff.light_mask = 2
+			add_child(staff)
+			_bartenders[room] = staff
+			break
 
 
 func _exit_tree() -> void:
+	for staff: Avatar in _bartenders.values():
+		staff.queue_free()
+	_bartenders.clear()
 	for slot: int in _people:
 		_cancel_meal(slot, _people[slot])
 	if _search != null:
@@ -124,6 +162,7 @@ func snapshot() -> Dictionary:
 			position = Vector2(_canteen.state_of(slot).seat.approach) * PX
 		people[slot] = {"position": position,
 			"canteen_room": person.get("canteen_room", ""),
+			"bar_room": person.get("bar_room", ""),
 			"path": person.path, "fleeing": person.fleeing,
 			"leg": person.leg, "pause": person.pause, "room": person.room,
 			"previous_room": person.previous_room,
@@ -170,6 +209,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				"pause": _route_pause(slot, 0), "walking_speed": _passer_speed(slot),
 				"attraction_room": _next_interest_room(home, slot, 0, room), "journey": 1,
 				"portal_target": {},
+				"bar_room": "",
 				"previous_room": "", "request": 0, "pending": false,
 				"fighting": false, "counter_left": 0.0, "counter_tick": -1,
 				"shot_response": ShotResponse.new()}
@@ -184,6 +224,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				person.journey = int(_restored[slot].get("journey", 1))
 				person.portal_target = _restored[slot].get("portal_target", {})
 				person.canteen_room = _restored[slot].get("canteen_room", "")
+				person.bar_room = _restored[slot].get("bar_room", "")
 			_people[slot] = person
 		var alive := bool(entry.get("alive", true))
 		var actor: Avatar = person.avatar
@@ -277,6 +318,15 @@ func avatar_of(slot: int) -> Avatar:
 ## Local presentation status for a preview or an inspector, never a server projection.
 func canteen_activity_of(slot: int) -> Dictionary:
 	return _canteen.state_of(slot)
+
+
+## Local presentation status for a preview or an inspector, never a server projection.
+func bar_activity_of(slot: int) -> Dictionary:
+	return _bar.state_of(slot)
+
+
+func bartender_of(room: String) -> Avatar:
+	return _bartenders.get(room)
 
 
 func anyone_near(point: Vector2, distance: float) -> bool:
@@ -398,7 +448,8 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 				actor.advance(delta, Vector2.ZERO)
 				continue
 		var dining := _advance_meal(slot, person, delta)
-		if not dining and person.path.is_empty() and not person.fleeing and not person.pending:
+		var drinking := false if dining else _advance_bar(slot, person, delta)
+		if not dining and not drinking and person.path.is_empty() and not person.fleeing and not person.pending:
 			person.pause = maxf(0.0, float(person.pause) - delta)
 			if person.pause <= 0.0:
 				var goals := _walking_goals(person)
@@ -421,6 +472,7 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 			if not here.is_empty() and str(here.piece) != person.room:
 				_cancel_meal(slot, person)
 				person.canteen_room = ""
+				person.bar_room = ""
 				person.previous_room = person.room
 				person.room = str(here.piece)
 			if next.distance_to(path[0]) < 0.03:
@@ -443,6 +495,18 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 
 
 func _cancel_meal(slot: int, person: Dictionary) -> void:
+	if _bar.has_visit(slot):
+		var bar_state := _bar.state_of(slot)
+		_bar.cancel(slot)
+		var bar_actor: Avatar = person.avatar
+		if bar_actor.seated:
+			bar_actor.position = Vector2(bar_state.seat.approach) * PX
+		bar_actor.seated = false
+		bar_actor.holding_glass = false
+		bar_actor.pose = ""
+		bar_actor.facing = Vector2.ZERO
+		bar_actor.inebriated = false
+		person.bar_room = str(person.room)
 	if not _canteen.has_visit(slot):
 		return
 	var stand := _canteen.cancel(slot)
@@ -458,6 +522,44 @@ func _cancel_meal(slot: int, person: Dictionary) -> void:
 	person.pending = false
 	person.request = -1
 	person.canteen_room = str(person.room)
+
+
+func _advance_bar(slot: int, person: Dictionary, delta: float) -> bool:
+	if person.fleeing or person.fighting or person.shot_response.active():
+		if _bar.has_visit(slot):
+			_bar.cancel(slot)
+			(person.avatar as Avatar).pose = ""
+			(person.avatar as Avatar).inebriated = false
+		return false
+	var room := str(person.room)
+	var actor: Avatar = person.avatar
+	if not _bar.has_visit(slot) and person.path.is_empty() and not person.pending \
+			and str(person.get("bar_room", "")) != room and _bar.supports(room):
+		person.bar_room = room
+		_bar.start(slot, room, int(person.get("journey", 1)))
+	if not _bar.has_visit(slot):
+		return false
+	var before := _bar.state_of(slot)
+	var command := _bar.advance(slot, delta, actor.position / PX, person.path.is_empty() and not person.pending)
+	actor.pose = str(command.get("pose", ""))
+	var sitting := actor.pose in ["drink", "refill"]
+	if actor.seated and not sitting:
+		actor.position = Vector2(before.seat.approach) * PX
+	actor.seated = sitting
+	actor.holding_glass = sitting or bool(command.get("carrying_glass", false))
+	actor.facing = Vector2(before.seat.facing) if sitting else Vector2.ZERO
+	if sitting:
+		actor.position = Vector2(before.seat.sitting) * PX
+	actor.inebriated = bool(command.get("drunk", false))
+	if bool(command.get("done", false)):
+		actor.pose = ""
+		actor.facing = Vector2.ZERO
+		actor.inebriated = false
+		person.pause = _route_pause(slot, int(person.leg))
+		return false
+	if command.has("goal") and person.path.is_empty() and not bool(person.get("pending", false)):
+		_request_path(slot, person, [command.goal])
+	return true
 
 
 func _meal_place_occupied(point: Vector2, slot: int) -> bool:

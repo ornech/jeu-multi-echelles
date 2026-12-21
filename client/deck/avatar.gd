@@ -14,6 +14,9 @@ var cuffed := false:
 
 var moving := false
 var seated := false
+## Local visual wobble after a passer drinks at least three glasses.
+var inebriated := false
+var holding_glass := false
 ## Whether a meal tray is held.
 var carrying := false
 ## Local presentation of a dining tray: food disappears while eating, dishes stay for the return.
@@ -122,6 +125,8 @@ func advance(delta: float, heading: Vector2) -> void:
 		rotation = lerp_angle(rotation, heading.angle() + PI * 0.5, 1.0 - exp(-14.0 * delta))
 	elif facing != Vector2.ZERO:
 		rotation = lerp_angle(rotation, facing.angle() + PI * 0.5, 1.0 - exp(-6.0 * delta))
+	if inebriated and moving:
+		rotation += sin(_time * 4.0) * 0.12
 	var look := _look()
 	if look != _drawn:
 		_drawn = look
@@ -131,7 +136,7 @@ func advance(delta: float, heading: Vector2) -> void:
 ## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
 ## animated poses to twenty images a second: while it is unchanged the drawing is too.
 func _look() -> Array:
-	return [dead, knocked_out, _punch_left > 0.0, cuffed, moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
+	return [dead, knocked_out, _punch_left > 0.0, cuffed, moving, seated, carrying, holding_glass, inebriated, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
 			badge, emblem, roundi(tray_food * 100.0), meal_tray_offset,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if not pose.is_empty() else 0]
@@ -158,6 +163,13 @@ func _draw() -> void:
 			draw_circle(foot + Vector2(0, -4), 5.0, Color("343c44"))
 	if not fallen and (carrying or (pose == "meal" and not moving)):
 		_draw_meal_tray(outline)
+	if not fallen and pose == "vomit" and not moving:
+		var puddle := Color("8b9b45")
+		draw_set_transform(Vector2(0, 27), 0.0, Vector2(1.7, 0.7))
+		draw_circle(Vector2.ZERO, 10.0, outline)
+		draw_circle(Vector2(0, -1), 8.0, puddle)
+		draw_set_transform(Vector2.ZERO, 0.0)
+		draw_circle(Vector2(-10, 23), 3.0, puddle.lightened(0.1))
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector2(side * 17.0, 0)
 		var hand := Vector2(-31.0, -28.0) if knocked_out and side < 0.0 \
@@ -166,6 +178,7 @@ func _draw() -> void:
 				else Vector2(31.0, 17.0) if dead \
 				else Vector2(side * 3.0, -52.0) if _punch_left > 0.0 and side > 0.0 \
 				else Vector2(side * 7.0, -28.0) if cuffed \
+				else _glass_hand() if holding_glass and side > 0.0 \
 				else _seated_hand(side) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
 				else Vector2(side * 8.0, -29.0) if pistol_drawn \
@@ -260,6 +273,21 @@ func _draw() -> void:
 		_draw_emblem(Vector2(15.0, 14.0), outline)
 
 
+	if holding_glass and not fallen:
+		var hand := _glass_hand()
+		draw_circle(hand, 10.0, Color("10202b"))
+		draw_circle(hand, 8.0, Color("d1e4e9"))
+		draw_circle(hand, 5.8, Color("e8ac36"))
+		draw_arc(hand, 6.0, PI, TAU, 12, Color("fff1bd"), 2.0, true)
+
+
+func _glass_hand() -> Vector2:
+	if not seated:
+		return Vector2(22, -9)
+	var lift := (0.5 + 0.5 * sin(_time * 2.2)) if pose == "drink" else 0.0
+	return Vector2(24, -39).lerp(Vector2(15, -20), lift)
+
+
 func _draw_emblem(at: Vector2, outline: Color) -> void:
 	draw_circle(at, 7.5, outline)
 	match emblem:
@@ -296,6 +324,10 @@ func _posed_hand(side: float) -> Vector2:
 			return Vector2(side * 10.0, -32.0)
 		"coffee":
 			return Vector2(side * 8.0, -30.0)
+		"drink":
+			return _glass_hand() if side > 0.0 else Vector2(-17, -10)
+		"drunk", "vomit":
+			return Vector2(13.0, -22.0 + sin(_time * 3.0 + side) * 4.0) if side > 0.0 else Vector2(-17.0, -7.0)
 		"newspaper":
 			return Vector2(side * 16.0, -31.0)
 		"meal":
@@ -311,6 +343,8 @@ func _posed_hand(side: float) -> Vector2:
 
 
 func _seated_hand(side: float) -> Vector2:
+	if holding_glass:
+		return _glass_hand() if side > 0.0 else Vector2(-17, -10)
 	if pose == "coffee":
 		return Vector2(side * 8.0, -30.0)
 	if pose == "newspaper":

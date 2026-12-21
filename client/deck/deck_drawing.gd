@@ -21,7 +21,7 @@ const OUTLINE := Color("0b0f13")
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
-		"cup", "counter", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
+		"bar_stool", "bar_table", "cup", "counter", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
 
 var _shop_wall_layer: Node2D
 var _furniture_layer: Node2D
@@ -668,6 +668,14 @@ func _paint_props(c: CanvasItem) -> void:
 				_bank(c, r, prop.variant)
 			"berth":
 				_berth(c, r, prop.variant, 0.0)
+			"bar_stool":
+				c.draw_circle(r.get_center() + Vector2(2, 3), r.size.x * 0.5, Color(0, 0, 0, 0.35))
+				c.draw_circle(r.get_center(), r.size.x * 0.5, OUTLINE)
+				c.draw_circle(r.get_center(), r.size.x * 0.5 - 2.0, Color("997451"))
+			"bar_table":
+				c.draw_circle(r.get_center() + Vector2(3, 5), r.size.x * 0.5, Color(0, 0, 0, 0.3))
+				c.draw_circle(r.get_center(), r.size.x * 0.5, OUTLINE)
+				c.draw_circle(r.get_center(), r.size.x * 0.5 - 3.0, Color("75533d"))
 			"table":
 				_table(c, r, 1.0, [-1.0, -1.0])
 			"banquette":
@@ -712,8 +720,17 @@ func _paint_props(c: CanvasItem) -> void:
 
 func _counter(c: CanvasItem, r: Rect2) -> void:
 	_shadow(c, r)
-	_box(c, r, Color("77828d"), 7.0, OUTLINE, 3)
-	_box(c, r.grow(-6.0), Color("bbc4ca"), 4.0, Color("58636e"), 1)
+	var vertical := r.size.y > r.size.x
+	_box(c, r, Color("302820"), 9.0, OUTLINE, 3)
+	_box(c, r.grow(-5.0), Color("73513a"), 6.0, Color("b99164"), 2)
+	var length := r.size.y if vertical else r.size.x
+	for joint in range(1, int(length / 32.0)):
+		var at := r.position.y + joint * 32.0 if vertical else r.position.x + joint * 32.0
+		var first := Vector2(r.position.x + 8.0, at) if vertical else Vector2(at, r.position.y + 8.0)
+		var last := Vector2(r.end.x - 8.0, at) if vertical else Vector2(at, r.end.y - 8.0)
+		c.draw_line(first, last, Color("967454"), 2.0)
+	var inset := Rect2(r.position + Vector2(9, 9), r.size - Vector2(18, 18))
+	c.draw_rect(inset, Color("38291f"), false, 2.0)
 
 
 func _counter_plaque(c: CanvasItem, counter: Rect2, label: String) -> void:

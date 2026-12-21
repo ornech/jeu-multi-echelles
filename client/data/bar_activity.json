@@ -1,0 +1,15 @@
+{
+  "statut": "DÉCISION DE CONCEPTION — essai de présentation locale",
+  "description": "Visite visuelle du bar par les passants. Le tirage des verres est local et ne consomme aucun stock.",
+  "service_kind": "counter",
+  "approach_distance_m": 0.45,
+  "arrival_radius_m": 0.16,
+  "glasses_min": 1,
+  "glasses_max": 4,
+  "drink_seconds": 3.2,
+  "refill_pause_seconds": 0.8,
+  "drunk_threshold": 3,
+  "stagger_seconds": 8.0,
+  "vomit_chance_percent": 25,
+  "vomit_seconds": 2.8
+}
