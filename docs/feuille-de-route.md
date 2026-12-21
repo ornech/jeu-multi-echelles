@@ -201,6 +201,7 @@ Liste unique (`docs/decisions/2026-12-17-derogations-de-phase.md`). Une ligne su
 | Cabine privée du commandant (module `specs/noyau/cabine-privee-du-commandant.md`) | phase en cours (3 bis) | `2026-12-16-exception-cabine-privee.md` |
 | Portée des vaisseaux : recalibrage de la propulsion, puis étude des sauts | phase en cours (3 bis) | `2026-12-17-portee-et-sauts.md` |
 | Petites quêtes en mini-scénarios : colis personnel, récompense en objet | phase en cours (3 bis) | `2026-12-18-petites-quetes-en-gabarits.md` |
+| Cantines : dispositions du mobilier et repas des passants, présentation locale validée par JF le 2026-12-21 | phase en cours (3 bis) | `specs/noyau/cantines-et-repas-des-passants.md` |
 
 ## Phases
 

@@ -1,9 +1,9 @@
 {
-  "statut": "CHOIX FICTIF — dispositions de mobilier pour essai local",
+  "statut": "CHOIX FICTIF — dispositions locales de présentation validées par JF",
   "bench_offset_m": 0.8,
   "standard": [
     {
-      "name": "Deux rangées",
+      "name": "canteen.layout.rows",
       "tables": [
         [
           1.7,
@@ -28,7 +28,7 @@
       ]
     },
     {
-      "name": "Tables tournées",
+      "name": "canteen.layout.turned",
       "tables": [
         [
           1.7,
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "name": "Disposition décalée",
+      "name": "canteen.layout.staggered",
       "tables": [
         [
           1.7,
@@ -80,7 +80,7 @@
   ],
   "compact": [
     {
-      "name": "Deux îlots",
+      "name": "canteen.layout.islands",
       "tables": [
         [
           2.0,
@@ -95,7 +95,7 @@
       ]
     },
     {
-      "name": "Tables tournées",
+      "name": "canteen.layout.turned",
       "tables": [
         [
           2.1,
@@ -110,7 +110,7 @@
       ]
     },
     {
-      "name": "Disposition décalée",
+      "name": "canteen.layout.staggered",
       "tables": [
         [
           1.7,

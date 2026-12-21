@@ -1,6 +1,6 @@
 @tool
 extends "res://lieux/module.gd"
-## Trial: keep the scene envelope and service props, replace dining groups before assembly.
+## Keep the scene envelope and service props, replace dining groups before assembly.
 
 @export_enum("standard", "compact") var furniture_profile := "standard"
 @export_file("*.json") var furniture_layouts := "res://data/canteen_layouts.json"

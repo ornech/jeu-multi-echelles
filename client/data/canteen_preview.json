@@ -3,7 +3,68 @@
   "public_hall": 0,
   "information_terminals": [],
   "modules": [
-    {"id": 0, "module": "galerie", "function": "galerie", "rect": [0, 1000, 12000, 4000], "joints": [{"peer": 1, "at": [12000, 3000]}]},
-    {"id": 1, "module": "compact_cantine", "function": "cantine", "role": "service", "rect": [12000, 0, 6000, 6000], "joints": [{"peer": 0, "at": [12000, 3000]}]}
+    {
+      "id": 0,
+      "module": "galerie",
+      "function": "galerie",
+      "rect": [
+        0,
+        1000,
+        12000,
+        4000
+      ],
+      "joints": [
+        {
+          "peer": 1,
+          "at": [
+            12000,
+            3000
+          ]
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "module": "compact_cantine",
+      "function": "cantine",
+      "role": "service",
+      "rect": [
+        12000,
+        0,
+        6000,
+        6000
+      ],
+      "joints": [
+        {
+          "peer": 0,
+          "at": [
+            12000,
+            3000
+          ]
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "module": "compact_cantine",
+      "rect": [
+        12000,
+        0,
+        6000,
+        6000
+      ],
+      "furniture_profile": "compact"
+    },
+    {
+      "module": "cantine",
+      "rect": [
+        12000,
+        -1000,
+        9000,
+        8000
+      ],
+      "furniture_profile": "standard"
+    }
   ]
 }

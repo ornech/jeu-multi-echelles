@@ -1,6 +1,7 @@
 extends Node2D
 ## Standalone local preview of the same passer controller used by the port.
 
+const Texts := preload("res://scripts/texts.gd")
 const PortPlan := preload("res://deck/port_plan.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
@@ -17,19 +18,27 @@ var _status: Label
 var _paused := false
 var _speed := 1.0
 var _canteen_room := ""
+var _variant := 0
+var _standard := false
+var _texts := Texts.new()
+var _restarting := false
 
 
 func _ready() -> void:
+	_build()
+
+
+func _build() -> void:
 	RenderingServer.set_default_clear_color(Color("18212a"))
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(layout_path))
-	var variant := int(get_tree().get_meta("canteen_layout_variant", 0))
-	var standard := bool(get_tree().get_meta("canteen_standard", false))
+	var variant := _variant
+	var standard := _standard
+	var profile_data: Dictionary = layout.profiles[1 if standard else 0]
 	for module: Dictionary in layout.modules:
 		if module.function == "cantine":
 			module["furniture_variant"] = variant
-			if standard:
-				module.module = "cantine"
-				module.rect = [12000, -1000, 9000, 8000]
+			module.module = profile_data.module
+			module.rect = profile_data.rect
 	var display: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
 	_plan = DeckPlan.new(PortPlan.build(layout, 0, {}), display)
 	var grid := WalkGrid.new(_plan, 0.1)
@@ -64,47 +73,48 @@ func _ready() -> void:
 	panel.position = Vector2(18, 12)
 	ui.add_child(panel)
 	var title := Label.new()
-	title.text = "CANTINE · essai entièrement local"
 	title.add_theme_font_size_override("font_size", 22)
 	panel.add_child(title)
 	var controls := HFlowContainer.new()
 	controls.custom_minimum_size.x = 1000
 	panel.add_child(controls)
 	var pause := Button.new()
-	pause.text = "Pause / reprise"
+	pause.text = _texts.text("canteen.preview.pause")
 	pause.pressed.connect(func() -> void: _paused = not _paused)
 	controls.add_child(pause)
 	var speed := Button.new()
-	speed.text = "Vitesse ×1 / ×4"
+	speed.text = _texts.text("canteen.preview.speed")
 	speed.pressed.connect(func() -> void: _speed = 4.0 if _speed == 1.0 else 1.0)
 	controls.add_child(speed)
 	var alarm := Button.new()
-	alarm.text = "Interrompre par un tir"
+	alarm.text = _texts.text("canteen.preview.alarm")
 	alarm.pressed.connect(func() -> void: _passers.on_shot(_plan.centre_of(_canteen_room), _canteen_room))
 	controls.add_child(alarm)
 	var reset := Button.new()
-	reset.text = "Recommencer"
-	reset.pressed.connect(func() -> void: get_tree().reload_current_scene())
+	reset.text = _texts.text("canteen.preview.reset")
+	reset.pressed.connect(func() -> void: _restart.call_deferred())
 	controls.add_child(reset)
 	var next_layout := Button.new()
-	next_layout.text = "Disposition suivante"
+	next_layout.text = _texts.text("canteen.preview.next")
 	next_layout.pressed.connect(func() -> void:
-		get_tree().set_meta("canteen_layout_variant", (variant + 1) % 3)
-		get_tree().reload_current_scene())
+		_variant = (variant + 1) % 3
+		_restart.call_deferred())
 	controls.add_child(next_layout)
 	var room_size := Button.new()
-	room_size.text = "Petite / grande cantine"
+	room_size.text = _texts.text("canteen.preview.size_toggle")
 	room_size.pressed.connect(func() -> void:
-		get_tree().set_meta("canteen_standard", not standard)
-		get_tree().reload_current_scene())
+		_standard = not standard
+		_restart.call_deferred())
 	controls.add_child(room_size)
 	var layouts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/canteen_layouts.json"))
-	var profile := "standard" if standard else "compact"
-	title.text = "CANTINE · %s · %s" % ["9 × 8 m" if standard else "6 × 6 m", layouts[profile][variant].name]
+	var profile := str(profile_data.furniture_profile)
+	title.text = _texts.text("canteen.preview.title", {
+		"size": _texts.text("canteen.preview.size", {"width": int(profile_data.rect[2]) / 1000, "height": int(profile_data.rect[3]) / 1000}),
+		"layout": _texts.text(str(layouts[profile][variant].name))})
 	_status = Label.new()
 	panel.add_child(_status)
 	var help := Label.new()
-	help.text = "Molette : zoom · flèches : déplacer la vue · les plateaux et les repas sont de l’ambiance locale."
+	help.text = _texts.text("canteen.preview.help")
 	panel.add_child(help)
 
 
@@ -113,12 +123,11 @@ func _process(delta: float) -> void:
 		return
 	if not _paused:
 		_passers.advance(minf(delta, 0.1) * _speed)
-	var phases := {"to_service": "service", "to_wait": "attente", "waiting": "attente", "collect": "plateau",
-		"to_seat": "vers une place", "eat": "repas", "to_return": "retour du plateau", "clear": "débarrasse"}
 	var text: Array[String] = []
 	for slot in passer_count:
 		var state: Dictionary = _passers.canteen_activity_of(slot)
-		text.append("%d : %s" % [slot + 1, str(phases.get(str(state.get("phase", "")), "circule"))])
+		var phase := str(state.get("phase", "walk"))
+		text.append(_texts.text("canteen.preview.person", {"number": slot + 1, "phase": _texts.text("canteen.phase." + phase)}))
 	_status.text = " · ".join(text)
 	var direction := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_LEFT): direction.x -= 1.0
@@ -134,3 +143,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_camera.zoom = Vector2.ONE * minf(2.0, _camera.zoom.x * 1.15)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_camera.zoom = Vector2.ONE * maxf(0.15, _camera.zoom.x / 1.15)
+
+
+func _restart() -> void:
+	if _restarting:
+		return
+	_restarting = true
+	_paused = true
+	while _passers.paths_pending():
+		await get_tree().process_frame
+	await get_tree().process_frame
+	for child: Node in get_children():
+		child.free()
+	_paused = false
+	_speed = 1.0
+	_build()
+	_restarting = false

@@ -3108,3 +3108,72 @@ msgstr "pas encore arrivé dans cette pièce"
 
 msgid "client.aboard.radial.cancel"
 msgstr "Annuler"
+
+msgid "canteen.preview.title"
+msgstr "CANTINE · {size} · {layout}"
+
+msgid "canteen.preview.size"
+msgstr "{width} × {height} m"
+
+msgid "canteen.preview.pause"
+msgstr "Pause / reprise"
+
+msgid "canteen.preview.speed"
+msgstr "Vitesse ×1 / ×4"
+
+msgid "canteen.preview.alarm"
+msgstr "Interrompre par un tir"
+
+msgid "canteen.preview.reset"
+msgstr "Recommencer"
+
+msgid "canteen.preview.next"
+msgstr "Disposition suivante"
+
+msgid "canteen.preview.size_toggle"
+msgstr "Petite / grande cantine"
+
+msgid "canteen.preview.help"
+msgstr "Molette : zoom · flèches : déplacer la vue · les plateaux et les repas sont de l’ambiance locale."
+
+msgid "canteen.layout.rows"
+msgstr "Deux rangées"
+
+msgid "canteen.layout.islands"
+msgstr "Deux îlots"
+
+msgid "canteen.layout.turned"
+msgstr "Tables tournées"
+
+msgid "canteen.layout.staggered"
+msgstr "Disposition décalée"
+
+msgid "canteen.phase.to_service"
+msgstr "service"
+
+msgid "canteen.phase.to_wait"
+msgstr "attente"
+
+msgid "canteen.phase.waiting"
+msgstr "attente"
+
+msgid "canteen.phase.collect"
+msgstr "plateau"
+
+msgid "canteen.phase.to_seat"
+msgstr "vers une place"
+
+msgid "canteen.phase.eat"
+msgstr "repas"
+
+msgid "canteen.phase.to_return"
+msgstr "retour du plateau"
+
+msgid "canteen.phase.clear"
+msgstr "débarrasse"
+
+msgid "canteen.phase.walk"
+msgstr "circule"
+
+msgid "canteen.preview.person"
+msgstr "{number} : {phase}"
