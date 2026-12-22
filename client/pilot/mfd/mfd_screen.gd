@@ -56,7 +56,8 @@ var radar: Control
 ## The agent has ended: the screen keeps its last image and says so.
 var ended := false
 ## What the side keys set, page by page.
-var view := 0
+## The view of the NAV map, -1 until a key sets it.
+var view := -1
 var map_zoom := 1.0
 var show_vectors := true
 var show_orbits := true
@@ -143,7 +144,7 @@ func keys() -> Dictionary:
 	match page:
 		"nav":
 			for at in NavPage.VIEWS.size():
-				found[at] = [t("key." + NavPage.VIEWS[at]), view == at, _view.bind(at)]
+				found[at] = [t("key." + NavPage.VIEWS[at]), NavPage.view_of(self) == at, _view.bind(at)]
 			found[3] = [t("key.zoom_in"), null, _magnify.bind(1.5)]
 			found[4] = [t("key.zoom_out"), null, _magnify.bind(1.0 / 1.5)]
 			found[6] = [t("key.vectors"), show_vectors, _flip.bind("show_vectors")]

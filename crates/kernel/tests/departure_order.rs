@@ -585,6 +585,29 @@ fn flight_view(kernel: &Kernel, time_ms: i64) -> Option<PilotFlight> {
     }
 }
 
+/// SE-7b (`specs/noyau/saut-et-emergence.md`, rule 1 bis): a clearance at the declared
+/// acceleration lasts between one minute and a minute and a half of real time (k = 24), its
+/// acceleration lowered to last that long; a longer clearance keeps it.
+#[test]
+fn se_t11_the_clearance_lasts_about_75_s_of_real_time() {
+    let lasting = |distance_m: i64| {
+        let mut kernel = world();
+        let to = elsewhere(&kernel);
+        kernel
+            .submit_intent(1, &clearance_to(&to, "clear-d", distance_m))
+            .expect("an accepted clearance");
+        let flight = flight_view(&kernel, ms(2)).expect("a clearance under way");
+        flight.arrival_ms - flight.departure_ms
+    };
+    for distance_m in [CLEARANCE_M, 10 * CLEARANCE_M] {
+        let lasted = lasting(distance_m);
+        assert!(
+            (1_440_000..=2_160_000).contains(&lasted),
+            "{lasted} ms for {distance_m} m"
+        );
+    }
+}
+
 /// NV-6 (`specs/noyau/mfd-nav.md`, section 3.5): the pilot view marks a clearance as such and
 /// names the destination of the jump under way.
 #[test]
@@ -629,8 +652,8 @@ fn metres_between(a: OrbitalPoint, b: OrbitalPoint) -> i64 {
 }
 
 /// SE-1 (`specs/noyau/saut-et-emergence.md`, rule 6): the vessel emerges at the limit of the
-/// control zone (halfway, from a closer place), glides to the station in a straight line at a constant speed for 30 s, the
-/// pilot view showing that glide as a flight without thrust, and docks at the next tick.
+/// control zone (halfway, from a closer place), glides to the station in a straight line at a constant speed for 30 min (75 s of real time),
+/// the pilot view showing that glide as a flight without thrust, and docks at the tick it ends.
 #[test]
 fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     let mut kernel = world();
@@ -653,23 +676,25 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     let start = ms(emerged);
     let vessel = EntityId(VESSEL);
     let at = |kernel: &Kernel, time| kernel.vessel_position(vessel, time).expect("seen");
-    let glide = [at(&kernel, start), at(&kernel, start + 15_000)];
-    let flight = flight_view(&kernel, start + 15_000).expect("the glide as a flight");
-    assert_eq!(flight.end_ms, start + 30_000);
+    let glide = [at(&kernel, start), at(&kernel, start + 900_000)];
+    let flight = flight_view(&kernel, start + 900_000).expect("the glide as a flight");
+    assert_eq!(flight.end_ms, start + 1_800_000);
     assert_eq!(flight.departure_velocity_um_s, flight.arrival_velocity_um_s);
-    assert_eq!(flight_view(&kernel, start + 30_000), None);
-    // Once the glide ends, the vessel stands at the station until it docks.
-    let station = at(&kernel, start + 30_000);
-    kernel.advance_to(emerged + 1).expect("advanced");
+    assert_eq!(flight_view(&kernel, start + 1_800_000), None);
+    let station = at(&kernel, start + 1_800_000);
+    kernel.advance_to(emerged + 29).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
+    kernel.advance_to(emerged + 30).expect("advanced");
     assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
     assert_eq!(kernel.moored_at(vessel), Some(id(P1)));
-    assert!(metres_between(at(&kernel, ms(emerged + 1)), station) < 1_000_000);
+    assert!(metres_between(at(&kernel, ms(emerged + 30)), station) < 1_000_000);
     // At the limit of the control zone, 200 000 km, or halfway when the places are closer.
     let apart = kernel
         .distance_between(id(B1), id(P1), start)
         .expect("one body");
     let expected = (apart / 2).min(200_000_000);
-    let reach = metres_between(glide[0], station);
+    let then = kernel.place_position(id(P1), start).expect("the station");
+    let reach = metres_between(glide[0], then);
     assert!(
         (reach - expected).abs() < 1_000_000,
         "{reach} for {expected}"

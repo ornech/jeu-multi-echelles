@@ -46,6 +46,20 @@ static func state(flight: Dictionary, time_ms: float) -> Dictionary:
 			"thrust": thrust if time_ms < float(flight.arrival_ms) else Vector2.ZERO}
 
 
+## The vessel along `flight` as the windshield shows it: on its route near the central body
+## (specs/noyau/vue-pilote.md, 3.4), the thrust of the kernel turned along it; otherwise `state`.
+static func along(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var found := state(flight, time_ms)
+	var made := sky.planned(flight)
+	if made.is_empty() or time_ms < float(flight.departure_ms):
+		return found
+	var there := SkyState.Route.at(made, time_ms)
+	var push: float = found.thrust.length()
+	if time_ms > float(flight.switch_at_ms):
+		push = -push
+	return {"position": there.position, "velocity": there.velocity, "thrust": there.nose * push}
+
+
 ## The part of its highest acceleration the vessel pushes with at `time_ms`, from 0 to 1; 0 with no
 ## flight, once the thrust has ended, or when the vessel declares no highest acceleration.
 static func thrust_share(flight: Dictionary, time_ms: float, ceiling_mm_s2: float) -> float:
@@ -77,21 +91,28 @@ static func radius(sky: SkyState, key: String) -> float:
 	return float(sky.bodies.get(key, {}).get("radius_m", 0))
 
 
-## The vessel at `time_ms`: along its flight, or still at its last position.
+## The vessel at `time_ms`: along its flight, on the orbit a clearance left it on, or still at its last position.
 static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 	var operational := sky.operational()
 	var flight: Dictionary = operational.get("flight", {})
+	if flight.is_empty() and not sky.followed(time_ms, sky.route_settings).is_empty():
+		flight = sky.last_flight
 	if not flight.is_empty():
-		return state(flight, time_ms)
+		return along(sky, flight, time_ms)
 	return {"position": Vector2(float(operational.get("x_m", 0)),
 			float(operational.get("y_m", 0))),
 			"velocity": Vector2.ZERO, "thrust": Vector2.ZERO}
 
 
-## The destination of the flight at `time_ms`: the arrival point for a clearance, whose named
-## destination is the station of the jump (specs/noyau/mfd-nav.md, 3.1); otherwise its body when
-## placed in the frame, the arrival point when not.
+## The destination of the flight at `time_ms`: the end of the route of a departure or an approach
+## (specs/noyau/mfd-nav.md, 3.1); the arrival point for any other clearance, whose named
+## destination is the station of the jump; otherwise its body when placed in the frame, the arrival
+## point when not.
 static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var made := sky.planned(flight)
+	if not made.is_empty():
+		return {"position": SkyState.Route.at(made, made.arrival_ms).position,
+				"velocity": Vector2.ZERO}
 	var key := str(flight.get("to_body", ""))
 	if not bool(flight.get("clearance", false)) and in_frame(sky, key):
 		return body_state(sky, key, time_ms)
@@ -101,7 +122,7 @@ static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Diction
 
 ## The vessel as seen from the destination.
 static func approach(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
-	var own := state(flight, time_ms)
+	var own := along(sky, flight, time_ms)
 	var there := target(sky, flight, time_ms)
 	var sight: Vector2 = there.position - own.position
 	var velocity: Vector2 = own.velocity - there.velocity
@@ -139,12 +160,12 @@ static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dic
 	elif time_ms < float(flight.switch_at_ms):
 		point = "switch"
 		at = float(flight.switch_at_ms)
-	var there := state(flight, at)
+	var there := along(sky, flight, at)
 	var speed: Vector2 = there.velocity
 	if point != "switch":
 		speed -= target(sky, flight, at).velocity
 	return {"point": point, "time_ms": at,
-			"distance": state(flight, time_ms).position.distance_to(there.position),
+			"distance": along(sky, flight, time_ms).position.distance_to(there.position),
 			"speed": speed.length()}
 
 
@@ -166,7 +187,7 @@ static func closest_pass(sky: SkyState, flight: Dictionary) -> Dictionary:
 			continue
 		for step in steps + 1:
 			var time := lerpf(float(flight.departure_ms), float(flight.end_ms), float(step) / steps)
-			var gap: float = state(flight, time).position.distance_to(
+			var gap: float = along(sky, flight, time).position.distance_to(
 					body_state(sky, key, time).position)
 			if found.is_empty() or gap < found.distance:
 				found = {"body": key, "distance": gap, "time_ms": time}

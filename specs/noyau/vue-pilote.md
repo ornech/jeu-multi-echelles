@@ -91,6 +91,7 @@ Schémas : `sky.schema.json` et `pilot.schema.json`, à ajouter dans `schemas/pr
 - **Temps affiché.** Le client garde le `time_ms` du dernier `pilot` reçu et l'instant réel de sa réception. Le temps affiché vaut ce `time_ms` plus le temps réel écoulé depuis, multiplié par `time_rate`.
 - **Astres.** Pour un satellite, la position autour de son astre central vaut le rayon d'orbite, dans la direction donnée par la phase initiale augmentée du mouvement moyen multiplié par le temps : la même formule que le noyau (`positions-orbitales.md`), calculée en flottants. L'astre central est à l'origine.
 - **Vaisseau.** Entre deux messages, sa position avance de sa vitesse multipliée par le temps écoulé. Elle est recalée à chaque message reçu.
+- **Départ et approche.** Voir `mfd-nav.md`, 3.6.
 
 ### 3.5 Vue pilote (Godot)
 

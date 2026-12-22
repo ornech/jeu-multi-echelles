@@ -67,6 +67,7 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(windshield)
 	add_child(hyperspace)
 	glass.texts = texts
+	sky.route_settings = settings.get("route", {})
 	glass.sky = sky
 	glass.camera = windshield.camera
 	add_child(glass)

@@ -25,7 +25,7 @@ Inclus : les quatre éléments, et deux champs ajoutés à la projection pilote 
 
 ### 3.1 Indicateur de route (en vol)
 
-Il remplace le bloc DESTINATION à droite de la carte. Le vaisseau est au centre, nord en haut. Un trait part vers la destination du vol : vers le point d'arrivée pour un dégagement, et sinon vers l'astre de destination quand il est dans le repère. Une flèche donne la vitesse relative à la destination. Sous le dessin :
+Il remplace le bloc DESTINATION à droite de la carte. Le vaisseau est au centre, nord en haut. Un trait part vers la destination du vol : vers la fin de la trajectoire affichée pour un départ ou une approche (section 3.6), vers le point d'arrivée pour un autre dégagement, et sinon vers l'astre de destination quand il est dans le repère. Une flèche donne la vitesse relative à la destination. Sous le dessin :
 
 - distance et vitesse de rapprochement ;
 - **écart de route** : l'angle signé entre la ligne de visée et la vitesse relative, à gauche ou à droite ;
@@ -80,6 +80,10 @@ Deux champs s'ajoutent. Ils sont facultatifs dans le message (valeur par défaut
 - `vessel.jump.to` (nom du lieu) : la destination du saut en cours.
 
 Les deux sont déduits de l'état du moteur (cours du vaisseau). Ce sont des croyances du personnage, puisqu'il a lui-même donné l'ordre (A15).
+
+### 3.6 Trajectoire de départ et d'approche
+
+Pour l'affichage seul, au pare-brise comme sur NAV, le client remplace la droite du noyau par une trajectoire continue en position, en vitesse et en orientation : montée depuis la base, puis orbite basse gardée jusqu'au saut ; à l'arrivée, l'inverse. La carte la dessine et s'ouvre sur TRAJ ; les touches choisissent ensuite la vue. Réglages : `route` dans `client/data/pilote.json`.
 
 ## 4. Intentions et faits
 

@@ -56,7 +56,7 @@ const TESTS := [
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
-		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_item_icons_loaded_once",
+		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_pilot_route_unbroken", "test_nav_opens_on_the_route", "test_item_icons_loaded_once",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_nav_reset", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
@@ -3707,7 +3707,7 @@ func test_pilot_hop() -> bool:
 	var cruise := speeds[steps / 2]
 	for step in range(steps / 2, steps):
 		expect(speeds[step] <= cruise * 1.02, "speeding up on the approach at step %d" % step)
-	for step in range(steps / 5, steps * 4 / 5):
+	for step in range(int(steps * route.climb_share), int(steps * (1.0 - route.fall_share))):
 		expect(absf(speeds[step] / cruise - 1.0) < 0.05, "no steady speed at step %d" % step)
 	var moored := _pilot_message(to.x, to.y)
 	var turning := to.orthogonal().normalized() * 240000.0
@@ -3754,11 +3754,138 @@ func test_pilot_hop() -> bool:
 		expect(at.length() >= radius * 0.9999, "the clearance inside the body at step %d" % step)
 	var ended := _pilot_message(away_to.x, away_to.y)
 	ended.velocity_mm_s = [0, 0]
+	ended.time_ms = int(arrival)
+	var before: Dictionary = leaving.shown(arrival - 1.0, route)
 	leaving.take_pilot(ended, 0)
-	var held: Vector2 = leaving.aim(away_to, arrival + 600000.0, route)
-	expect(held.dot(leaving.ended_heading(clearance, route)) > 0.9999,
-			"the camera turns at the end of the clearance: %s" % held)
+	var held: Dictionary = leaving.shown(arrival + 1.0, route)
+	expect(held.nose.dot(before.nose) > 0.9999,
+			"the camera turns at the end of the clearance: %s" % held.nose)
+	expect(held.position.distance_to(before.position) < radius * 0.001,
+			"the vessel jumps at the end of the clearance")
 	return true
+
+
+# Regression: a departure or an approach stopped, jumped or turned at once along its way. The
+# position, the speed and the nose never break, the departure climbs then keeps an orbit until the
+# jump, the approach never speeds up, and the pages of the NAV follow the same route.
+func test_pilot_route_unbroken() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var route: Dictionary = settings.route
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var span := 1800000.0
+	for turn in 12:
+		var base := Vector2.from_angle(TAU * turn / 12.0) * radius
+		for place in [Vector2.RIGHT * radius, Vector2.RIGHT * radius * 1.5,
+				Vector2.RIGHT * radius * 3.4, Vector2.RIGHT * radius * 234.0]:
+			var name := "%.1f radii, turn %d" % [place.length() / radius, turn]
+			var leaving := _route_flight(place, place + base.normalized() * 1000000.0, span, true)
+			_check_unbroken(leaving, route, radius, "departure from " + name)
+			var made: Dictionary = _planned_sky(leaving, route).planned(leaving)
+			if made.is_empty():
+				continue
+			var reached := 0.0
+			for step in 101:
+				var at: float = SkyState.Route.at(made, span * step / 100.0).position.length()
+				expect(at >= reached * 0.9999, "a departure coming down, %s" % name)
+				reached = at
+			var after: Vector2 = SkyState.Route.at(made, span * 1.5).position
+			expect(absf(after.length() / reached - 1.0) < 0.001, "no orbit held, %s" % name)
+			for reach in [2.0e8, 2.0e7]:
+				var from: Vector2 = place + base.normalized() * reach
+				if from.length() < radius * 1.1:
+					continue
+				var coming := _route_flight(from, place, span, false)
+				_check_unbroken(coming, route, radius, "approach to %s from %.0f km"
+						% [name, reach / 1000.0])
+	# Between the balance points on the two sides of a moon, the jump ends by the moon or in it.
+	for from: Vector2 in [Vector2.LEFT * 2.0, Vector2(-0.3, 0.1), Vector2(-1.2, 0.0)]:
+		_check_unbroken(_route_flight(from * radius, Vector2.RIGHT * radius * 33.5, span, false),
+				route, radius, "approach to 33.5 radii behind the body")
+	return true
+
+
+# The page NAV opens on the route of an approach, and a key still chooses another view.
+func test_nav_opens_on_the_route() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var place := Vector2.RIGHT * radius
+	var coming := _route_flight(place + Vector2.ONE * 2.0e7, place, 1800000.0, false)
+	var view := MfdView.new(Texts.new())
+	view.show_page("nav", _planned_sky(coming, settings.route), settings, "")
+	expect(NavPage.VIEWS[NavPage.view_of(view.screen)] == "route", "the route is not shown first")
+	view.screen.view = 0
+	expect(NavPage.view_of(view.screen) == 0, "the key does not choose the view")
+	expect(Flight.target(view.screen.sky, coming, 0.0).position.distance_to(place) < radius * 0.02,
+			"the indicator does not aim at the base")
+	view.free()
+	return true
+
+
+func _planned_sky(flight: Dictionary, route: Dictionary) -> SkyState:
+	var sky := _sky(_pilot_message(flight.departure_x_m, flight.departure_y_m, flight), 0)
+	sky.route_settings = route
+	return sky
+
+
+func _route_flight(from: Vector2, to: Vector2, span: float, clearance: bool) -> Dictionary:
+	var flight := _flight()
+	var speed := (to - from) / (span / 1000.0) * 1.0e6
+	flight.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": to.x,
+			"arrival_y_m": to.y, "switch_at_ms": 0, "arrival_ms": span, "end_ms": span,
+			"clearance": clearance, "from_body": _frame() if clearance else _satellite(),
+			"to_body": _satellite() if clearance else _frame()}, true)
+	if not clearance:
+		flight.merge({"thrust_nm_s2": [[0, 0], [0, 0]],
+				"departure_velocity_um_s": [speed.x, speed.y],
+				"arrival_velocity_um_s": [speed.x, speed.y]}, true)
+	return flight
+
+
+func _check_unbroken(flight: Dictionary, route: Dictionary, radius: float, what: String) -> void:
+	var sky := _planned_sky(flight, route)
+	var made: Dictionary = sky.planned(flight)
+	expect(not made.is_empty(), "no route: " + what)
+	if made.is_empty():
+		return
+	var span := float(flight.arrival_ms)
+	var steps := 3000
+	var last := {}
+	var top := 0.0
+	var worst := {"speed": 0.0, "gap": 0.0, "turn": 0.0, "low": INF, "rise": 0.0}
+	var states: Array[Dictionary] = []
+	for step in steps * 6 / 5:
+		var now: Dictionary = SkyState.Route.at(made, span * step / steps)
+		states.append(now)
+		top = maxf(top, now.velocity.length())
+	var slowest := INF
+	for step in states.size():
+		var now := states[step]
+		worst.low = minf(worst.low, now.position.length() / radius)
+		if not last.is_empty():
+			var between: Vector2 = (now.velocity + last.velocity) / 2.0 * span / steps / 1000.0
+			worst.speed = maxf(worst.speed, (now.velocity - last.velocity).length() / top)
+			# Positions hold 24 bits.
+			var gap: float = (now.position - last.position - between).length() \
+					- now.position.length() * 2.5e-7
+			worst.gap = maxf(worst.gap, gap / (top * span / steps / 1000.0))
+			worst.turn = maxf(worst.turn, absf(now.nose.angle_to(last.nose)))
+			if step <= steps:
+				worst.rise = maxf(worst.rise, (now.velocity.length() - slowest) / top)
+				slowest = minf(slowest, now.velocity.length())
+		last = now
+	if OS.has_environment("ROUTE_DEBUG"):
+		print("ROUTE ", what, " ", made.shape, " ", worst)
+	expect(worst.speed < 0.02, "the speed breaks (%f): %s" % [worst.speed, what])
+	expect(worst.gap < 0.05, "the position breaks (%f): %s" % [worst.gap, what])
+	expect(worst.turn < 0.05, "the nose turns at once (%f): %s" % [worst.turn, what])
+	expect(worst.low > 0.999, "under the ground (%f): %s" % [worst.low, what])
+	if not bool(flight.clearance):
+		expect(worst.rise < 0.05, "speeding up on the approach (%f): %s" % [worst.rise, what])
+		expect(SkyState.Route.at(made, span).position.distance_to(Vector2(flight.arrival_x_m,
+				flight.arrival_y_m)) < radius * 0.001, "not at the place of arrival: " + what)
+	var on_map: Dictionary = NavPage.Flight.along(sky, flight, span * 0.3)
+	expect(on_map.position.is_equal_approx(SkyState.Route.at(made, span * 0.3).position),
+			"the NAV off the route shown: " + what)
 
 
 # Regression: the items on the floor loaded their icon at every frame, flooding the verbose output.

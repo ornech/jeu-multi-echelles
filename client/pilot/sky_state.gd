@@ -6,8 +6,7 @@ extends RefCounted
 const DAY_MS := 86400000.0
 const FULL_TURN_NDEG := 360000000000.0
 const Flight := preload("res://pilot/mfd/flight.gd")
-## The pieces the route of a hop is measured in.
-const HOP_STEPS := 64
+const Route := preload("res://pilot/route.gd")
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
@@ -20,6 +19,14 @@ var pilot: Dictionary = {}
 ## The last flight a `pilot` message carried, kept once it is over: the vessel at rest after it
 ## holds the heading it ended on.
 var last_flight: Dictionary = {}
+## The last flight was stopped before its end: the vessel is not where its route led.
+var cut_short := false
+## The `route` parameters of pilote.json, for the pages of the NAV; without them they show the
+## trajectory of the kernel.
+var route_settings: Dictionary = {}
+## The plan of the last flight asked, kept while that flight and the sky stay the same.
+var _planned: Dictionary = {}
+var _planned_flight: Dictionary = {}
 ## The real time (ms) the last `pilot` message came at.
 var received_ms := 0
 ## The agent has ended: the time shown stays at the last message.
@@ -28,6 +35,7 @@ var stopped := false
 
 func take_sky(message: Dictionary) -> void:
 	bodies.clear()
+	_planned_flight = {}
 	for body: Dictionary in message.get("bodies", []):
 		bodies[str(body.get("body", ""))] = body
 	# A root with a body turning around one of its satellites has systems, the bodies just below
@@ -52,6 +60,10 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	received_ms = now_ms
 	if message.has("flight"):
 		last_flight = message.flight
+		cut_short = false
+	elif not last_flight.is_empty() \
+			and float(message.get("time_ms", 0)) < float(last_flight.get("arrival_ms", 0)):
+		cut_short = true
 
 
 ## The data source used by MFD pages. The WorldStore overrides this with the systems projection.
@@ -166,10 +178,10 @@ func around() -> Array[String]:
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 	var shown_now: Dictionary = shown(time_ms, route)
 	var flight: Dictionary = pilot.get("flight", {})
-	if _flying(flight, time_ms) and not (shown_now.nose as Vector2).is_zero_approx():
+	if (_flying(flight, time_ms) or shown_now.get("routed", false)) \
+			and not (shown_now.nose as Vector2).is_zero_approx():
 		return shown_now.nose
-	var berth := str(pilot.get("vessel", {}).get("berth", ""))
-	if berth.is_empty() and last_flight.has("departure_x_m"):
+	if not moored() and last_flight.has("departure_x_m"):
 		var heading := ended_heading(last_flight, route)
 		if not heading.is_zero_approx():
 			return heading
@@ -192,8 +204,9 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 ## The heading `flight` ends on: along the route shown at its end for a hop, otherwise from its
 ## departure to its arrival.
 func ended_heading(flight: Dictionary, route: Dictionary) -> Vector2:
-	if hop(flight, route):
-		return (hop_point(flight, route, 1.0) - hop_point(flight, route, 0.98)).normalized()
+	var made := Route.plan(bodies, str(pilot.get("frame", "")), flight, route)
+	if not made.is_empty():
+		return Route.at(made, made.arrival_ms).nose
 	return (Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
 			- Vector2(float(flight.departure_x_m), float(flight.departure_y_m))).normalized()
 
@@ -237,83 +250,40 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 			"light": absolute(frame, time).normalized() if bodies.has(frame) else Vector2.ZERO}
 
 
-## The vessel the windshield shows at `time_ms`: for a hop, a flight between two points close to
-## its central body, the route of `hop_point` at the pace of `steady`, the nose along the route;
-## otherwise `motion`. The straight trajectory of the kernel crosses the body on such a hop: the
-## route shown keeps out of it and never speeds up on the approach. `route` comes from pilote.json.
+## Whether the vessel is at a berth.
+func moored() -> bool:
+	var berth = pilot.get("vessel", {}).get("berth")
+	return berth != null and not str(berth).is_empty()
+
+
+## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts and until the
+## message that ends it comes; then, after a clearance, along the orbit it reached, until the jump;
+## otherwise `motion`. `routed` tells the first two from the last. `route` comes from pilote.json.
 func shown(time_ms: float, route: Dictionary) -> Dictionary:
-	var flight: Dictionary = pilot.get("flight", {})
-	if not _flying(flight, time_ms) or time_ms >= float(flight.arrival_ms) \
-			or not hop(flight, route):
+	var made := followed(time_ms, route)
+	if made.is_empty():
 		return motion(time_ms)
-	var lengths: Array[float] = [0.0]
-	var last := hop_point(flight, route, 0.0)
-	for step in range(1, HOP_STEPS + 1):
-		var next := hop_point(flight, route, float(step) / HOP_STEPS)
-		lengths.append(lengths[-1] + last.distance_to(next))
-		last = next
-	var span := maxf(float(flight.arrival_ms) - float(flight.departure_ms), 1.0)
-	var share := clampf((time_ms - float(flight.departure_ms)) / span, 0.0, 1.0)
-	var ramp := float(route.get("speed_ramp_share", 0))
-	var wanted := steady(share, ramp) * lengths[-1]
-	var index := mini(lengths.bsearch(wanted), HOP_STEPS)
-	var s := 0.0
-	if index > 0:
-		var piece := maxf(lengths[index] - lengths[index - 1], 1.0e-9)
-		s = (float(index - 1) + (wanted - lengths[index - 1]) / piece) / HOP_STEPS
-	var tangent := hop_point(flight, route, minf(s + 0.001, 1.0)) \
-			- hop_point(flight, route, maxf(s - 0.001, 0.0))
-	var speed := lengths[-1] * steady_rate(share, ramp) / (span / 1000.0)
-	return {"position": hop_point(flight, route, s), "velocity": tangent.normalized() * speed,
-			"nose": tangent.normalized()}
+	var found := Route.at(made, time_ms)
+	found.routed = true
+	return found
 
 
-## Whether `flight` is a hop: both ends near the central body of the vessel, out of it and within
-## `near_radii` of its centre; a hop to another place of that body, or a clearance from it, whose
-## straight line towards the destination may cross the body.
-func hop(flight: Dictionary, route: Dictionary) -> bool:
-	var frame := str(pilot.get("frame", ""))
-	if route.is_empty() or not bodies.has(frame) or flight.get("from_body") != frame \
-			or (flight.get("to_body") != frame and not bool(flight.get("clearance", false))):
-		return false
-	var radius := float(bodies[frame].radius_m)
-	for end: Vector2 in [Vector2(float(flight.departure_x_m), float(flight.departure_y_m)),
-			Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))]:
-		if end.length() < radius * 0.99 or end.length() > radius * float(route.near_radii):
-			return false
-	return true
+## The plan of the route of `flight` for the pages of the NAV; empty when the kernel's is shown.
+func planned(flight: Dictionary) -> Dictionary:
+	if not is_same(flight, _planned_flight):
+		_planned_flight = flight
+		_planned = Route.plan(bodies, str(pilot.get("frame", "")), flight, route_settings)
+	return _planned
 
 
-## The point of the route of a hop at `s`, from 0 at its departure to 1 at its arrival: around the
-## centre the short way, at least `altitude_radii` above the surface once climbed, the climb and the
-## descent each over `climb_share` of the route.
-func hop_point(flight: Dictionary, route: Dictionary, s: float) -> Vector2:
-	var from := Vector2(float(flight.departure_x_m), float(flight.departure_y_m))
-	var to := Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
-	var lowest := float(bodies[str(pilot.frame)].radius_m) * (1.0 + float(route.altitude_radii))
-	var straight := lerpf(from.length(), to.length(), s)
-	var climb := float(route.climb_share)
-	var lift := smoothstep(0.0, climb, s) * smoothstep(0.0, climb, 1.0 - s)
-	var height := straight + maxf(lowest - straight, 0.0) * lift
-	return Vector2.from_angle(from.angle() + from.angle_to(to) * s) * height
-
-
-## The share of the route covered at `share` of the time: a steady speed, reached over the first
-## `ramp` of the time and left over the last, so it never rises on the approach.
-static func steady(share: float, ramp: float) -> float:
-	if ramp <= 0.0:
-		return share
-	var top := 1.0 / (1.0 - ramp)
-	if share < ramp:
-		return top * share * share / (2.0 * ramp)
-	if share > 1.0 - ramp:
-		return 1.0 - top * (1.0 - share) * (1.0 - share) / (2.0 * ramp)
-	return top * (share - ramp / 2.0)
-
-
-## The rate of `steady`: the share of the route per share of the time.
-static func steady_rate(share: float, ramp: float) -> float:
-	if ramp <= 0.0:
-		return 1.0
-	var top := 1.0 / (1.0 - ramp)
-	return top * minf(minf(share, 1.0 - share) / ramp, 1.0)
+## The plan of the route the vessel is on at `time_ms`; empty when it is on none.
+func followed(time_ms: float, route: Dictionary) -> Dictionary:
+	var flight: Dictionary = pilot.get("flight", {})
+	if flight.is_empty():
+		if last_flight.is_empty() or cut_short or moored() \
+				or not bool(last_flight.get("clearance", false)):
+			return {}
+		flight = last_flight
+	if time_ms < float(flight.departure_ms):
+		return {}
+	return Route.plan(bodies, str(pilot.get("frame", "")), flight, route)

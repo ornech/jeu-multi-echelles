@@ -59,9 +59,13 @@ const CLEARANCE_MARGIN_M: i64 = 1_000;
 /// Radius of the control zone of an establishment, in metres: 200 000 km. A jump emerges at
 /// its limit (specs/noyau/saut-et-emergence.md, rule 5). CHOIX FICTIF provisoire.
 const CONTROL_RADIUS_M: i64 = 200_000_000;
-/// Time a vessel takes from its emergence to the establishment, at a constant speed: 30 s.
-/// CHOIX FICTIF provisoire (JF, 2026-12-20): chosen for the view, not for the speed.
-const APPROACH_MS: i64 = 30_000;
+/// Time a vessel takes from its emergence to the establishment, at a constant speed: 30 min,
+/// 75 s of real time at k = 24. CHOIX FICTIF provisoire (JF, 2026-12-20): chosen for the view,
+/// not for the speed.
+const APPROACH_MS: i64 = 1_800_000;
+/// Shortest time a clearance takes: 30 min, 75 s of real time at k = 24. Its acceleration is
+/// lowered to last that long. CHOIX FICTIF provisoire (JF, 2026-12-20): chosen for the view.
+const CLEARANCE_MS: i64 = 1_800_000;
 /// Highest speed relative to the place left at which a vessel enters a jump: 10 km/s.
 /// CHOIX FICTIF provisoire.
 const JUMP_ENTRY_SPEED_MM_S: i64 = 10_000_000;
@@ -1222,6 +1226,16 @@ impl Flight {
             return Err(FlightError::TooClose);
         }
         let reach = i128::from(distance) + i128::from(CLEARANCE_MARGIN_M);
+        // Accelerating then braking over `reach` takes 2 * sqrt(reach / a): at most this
+        // acceleration, in mm/s², keeps the clearance at least `CLEARANCE_MS` long.
+        let gentle = 4_000_000_000 * reach / i128::from(CLEARANCE_MS).pow(2);
+        let burn = Burn {
+            acceleration_mm_s2: burn
+                .acceleration_mm_s2
+                .min(i64::try_from(gentle).unwrap_or(i64::MAX))
+                .max(1),
+            ..burn
+        };
         let point = |position_nm: i128, delta: i64| {
             i64::try_from(position_nm / 1_000_000_000 + reach * i128::from(delta) / length)
                 .map_err(|_| FlightError::Overflow)
