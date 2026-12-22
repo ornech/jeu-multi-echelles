@@ -61,6 +61,7 @@ size = Vector2(0.9, 0.8)
 solid = false
 interaction_id = "seat"
 action = "sit"
+screen = "pilot"
 
 [node name="seat_2" type="Node2D" parent="bridge"]
 position = Vector2(98, 194)
@@ -70,6 +71,7 @@ size = Vector2(0.9, 0.8)
 solid = false
 interaction_id = "seat"
 action = "sit"
+screen = "pilot"
 
 [node name="technical_upper" type="Node2D" parent="bridge"]
 position = Vector2(252, 41)

@@ -34,6 +34,84 @@ func key(code: Key) -> void:
 	root.push_input(event)
 
 
+## A real mouse event, through the window: what the player's mouse sends.
+func mouse(code: MouseButton, at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = code
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		root.push_input(event)
+
+
+func point_at(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	root.push_input(event)
+
+
+## The radial menu follows the mouse in the running game, whatever holds the focus.
+func check_radial_mouse(app: Node, aboard: Node, button: Button) -> void:
+	button.grab_focus()
+	var centre := Vector2(root.size) * 0.5
+	mouse(MOUSE_BUTTON_LEFT, centre)
+	check(aboard._radial_open, "a left click opens the radial menu")
+	var used: Array = []
+	var note := func(id: String, _screen: String, _index: int, _page: String,
+			_subject: String) -> void: used.append(id)
+	aboard.interaction_used.connect(note)
+	point_at(aboard._radial_centre() + Vector2(0.0, -80.0))
+	check(aboard._radial_pick == 0, "the mouse points the first sector")
+	mouse(MOUSE_BUTTON_LEFT, aboard._radial_centre() + Vector2(0.0, -80.0))
+	check(not aboard._radial_open and used.size() == 1, "a left click runs the pointed action")
+	mouse(MOUSE_BUTTON_LEFT, centre)
+	mouse(MOUSE_BUTTON_RIGHT, centre)
+	check(not aboard._radial_open, "a right click closes the radial menu")
+	var overlay := Control.new()
+	app.add_child(overlay)
+	app.port_information = overlay
+	app._sync_game_controls()
+	mouse(MOUSE_BUTTON_LEFT, centre)
+	check(not aboard._radial_open, "no radial menu under a covering view")
+	app._close_port_information()
+	app._sync_game_controls()
+	aboard.interaction_used.disconnect(note)
+
+
+## Sitting in a pilot seat opens the cockpit, and the seated pilot can come back to it, even with
+## the console broken. Any other seat stays a plain seat.
+func check_pilot_seats(aboard: Node) -> void:
+	var seats: Array = aboard.plan.props.filter(func(prop: Dictionary) -> bool:
+		return prop.kind == "pilot_seat")
+	check(seats.size() == 2, "the Polo has two pilot seats")
+	var room: String = aboard.shown_room
+	var place: Vector2 = aboard.position_m
+	var screens: Array = []
+	var note := func(_id: String, screen: String, _index: int, _page: String,
+			_subject: String) -> void: screens.append(screen)
+	aboard.interaction_used.connect(note)
+	for seat: Dictionary in seats:
+		screens.clear()
+		aboard.shown_room = str(seat.piece)
+		aboard.position_m = seat.rect.get_center()
+		key(KEY_E)
+		check(aboard.sitting and screens == ["pilot"], "sitting in a pilot seat opens the cockpit")
+		var offered: Array = aboard.actions_near()
+		check(offered.map(func(action: Dictionary) -> String: return action.action)
+				== ["stand", "screen"], "the seated pilot is offered to stand up or the cockpit")
+		aboard._selected_action = str(offered[-1].key)
+		key(KEY_E)
+		check(aboard.sitting and screens == ["pilot", "pilot"], "the seated pilot returns to the cockpit")
+		aboard._selected_action = ""
+		key(KEY_E)
+		check(not aboard.sitting and screens.size() == 2, "E stands the pilot up")
+	aboard.interaction_used.disconnect(note)
+	aboard.shown_room = room
+	aboard.position_m = place
+
+
 func _run() -> void:
 	var app := Main.new()
 	root.add_child(app)
@@ -47,7 +125,7 @@ func _run() -> void:
 	var plan: Dictionary = interior.aboard_plan()
 	interior.free()
 	aboard.receive({"state": "aboard", "vessel_class": "vessel_class.polo", "plan": plan,
-		"me": {"room": "airlock"}, "crew": []})
+		"me": {"room": "airlock", "items": [{"item": 1, "actions": ["shoot"]}]}, "crew": []})
 	aboard._shot_sound.queue_free()
 	aboard._shot_sound = SilentShot.new()
 	aboard.add_child(aboard._shot_sound)
@@ -91,6 +169,8 @@ func _run() -> void:
 	button.grab_focus()
 	key(KEY_E)
 	check(used == ["test_console"], "E interacts exactly once with button focus")
+	check_radial_mouse(app, aboard, button)
+	check_pilot_seats(aboard)
 	var terminal = preload("res://scripts/port_information.tscn").instantiate()
 	terminal.texts = app.texts
 	terminal.configure({"modules": [{"id": 0, "rect": [0, 0, 32000, 28000], "function": "hall"}]},

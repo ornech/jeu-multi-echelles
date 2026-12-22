@@ -1659,9 +1659,7 @@ func actions_near() -> Array:
 		if not is_equal_approx(float(a.distance), float(b.distance)):
 			return float(a.distance) < float(b.distance)
 		return int(a.priority) > int(b.priority))
-	if not actions.is_empty() and str(actions[0].action) == "stand":
-		actions = [actions[0]]
-	else:
+	if actions.is_empty() or str(actions[0].action) != "stand":
 		actions.append_array(_personal_actions())
 	for action: Dictionary in actions:
 		action["key"] = "%s:%s:%s:%s:%s:%s" % [action.action, action.get("interaction_id", ""),
@@ -1766,7 +1764,7 @@ func _radial_input(event: InputEvent) -> bool:
 
 func _input_in_radial(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion:
-		_radial_pick = radial_sector(get_local_mouse_position() - _radial_centre(),
+		_radial_pick = radial_sector(make_input_local(event).position - _radial_centre(),
 				_radial_actions.size())
 		_redraw_radial()
 		return false
@@ -1957,13 +1955,33 @@ static func radial_reach(centre: Vector2, box: Rect2) -> float:
 	return reach
 
 
+## The seat the character sits in, when that seat gives a screen (a pilot seat); empty otherwise.
+func _seat_with_screen() -> Dictionary:
+	var nearest := {}
+	var best := CONSOLE_REACH
+	for prop: Dictionary in plan.props:
+		if str(prop.get("piece", "")) != shown_room or str(prop.get("action", "")) != "sit":
+			continue
+		var apart := position_m.distance_to(prop.rect.get_center())
+		if apart < best:
+			best = apart
+			nearest = prop
+	return nearest if not str(nearest.get("screen", "")).is_empty() else {}
+
+
 ## The world's interactions within reach, unsorted.
 func _world_interactions() -> Array:
 	if plan == null or state != "aboard" or frozen or knocked_out:
 		return []
 	if sitting:
-		return [{"action": "stand", "distance": 0.0, "priority": 100,
+		var seated: Array = [{"action": "stand", "distance": 0.0, "priority": 100,
 				"interaction_id": "stand", "screen": "", "index": -1, "page": ""}]
+		var seat := _seat_with_screen()
+		if not seat.is_empty():
+			seated.append({"action": "screen", "distance": 0.0, "priority": 90,
+					"interaction_id": str(seat.interaction_id), "screen": str(seat.screen),
+					"index": int(seat.get("index", -1)), "page": str(seat.get("page", ""))})
+		return seated
 	var candidates: Array = []
 	# Interior objects remain usable during flight. Station-only interactions are still gated by
 	# station_accessible() through the outside branch; the previous outer gate accidentally
@@ -2575,6 +2593,10 @@ func handle_game_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "sit":
 		_sit(interaction)
+		if not str(interaction.get("screen", "")).is_empty():
+			interaction_used.emit(str(interaction.get("interaction_id", "")),
+					str(interaction.screen), int(interaction.get("index", -1)),
+					str(interaction.get("page", "")), str(interaction.get("subject", "")))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "stand":

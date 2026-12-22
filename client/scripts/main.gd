@@ -965,6 +965,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_delivery_contracts()
 		get_viewport().set_input_as_handled()
 		return
+	# The view aboard does not listen by itself: the mouse reaches it here, once the buttons and
+	# the views above it have had their turn.
+	if event is InputEventMouse and aboard != null and not aboard.frozen:
+		aboard.handle_game_input(event)
+		return
 	if pilot == null or not pilot.visible:
 		return
 	if event is InputEventKey and event.pressed and pilot.take_key(event):
