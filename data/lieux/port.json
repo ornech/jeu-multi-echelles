@@ -73,9 +73,6 @@
       "électronique",
       "atelier de robots",
       "prêteur sur gages",
-      "barbier",
-      "tatoueur",
-      "bains",
       "chapelle",
       "salle de sport",
       "bureau des nouvelles",
@@ -111,8 +108,7 @@
         "fonctions": [
           "clinique",
           "fournitures de bord",
-          "atelier de robots",
-          "bains"
+          "atelier de robots"
         ],
         "au_moins": 1,
         "un_de_plus_par": 4000
@@ -154,10 +150,8 @@
       "armurerie": "compact_armurerie",
       "atelier": "compact_atelier",
       "fournitures de bord": "compact_avitaillement",
-      "bains": "compact_bains",
       "banque": "compact_banque",
       "bar": "compact_bar",
-      "barbier": "compact_barbier",
       "cantine": "compact_cantine",
       "casino": "compact_casino",
       "chapelle": "compact_chapelle",
@@ -173,7 +167,6 @@
       "prêteur sur gages": "compact_preteur",
       "atelier de robots": "compact_robots",
       "salle de sport": "compact_sport",
-      "tatoueur": "compact_tatoueur",
       "tribunal": "compact_tribunal",
       "moyeu": "moyeu_compact",
       "ascenseur": "ascenseur_compact"
@@ -190,8 +183,6 @@
       "combinaisons",
       "électronique",
       "prêteur sur gages",
-      "barbier",
-      "tatoueur",
       "étal hydroponique"
     ]
   },

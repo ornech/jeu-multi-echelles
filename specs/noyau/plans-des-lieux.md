@@ -58,13 +58,13 @@ La recette, elle aussi en données, dit ce qu'un port contient. Toutes les valeu
 | police | selon le genre, si le lieu dépend d'un État : commissariat (avec cellules) et tribunal dans une capitale, poste de police dans une base secondaire, une station ou un relais | JF, 2026-12-14 |
 | guichet dans la salle d'accueil | un par base, tenu par l'organisation qui contrôle le lieu (État ou conseil) | JF, 2026-12-14 |
 | socle : marché, cantine, clinique, dortoir, fournitures de bord | un par base | JF, 2026-12-14 |
-| tirage : banque, casino, armurerie, vêtements et combinaisons, électronique, atelier de robots, prêteur sur gages, barbier, tatoueur, bains, chapelle, salle de sport, bureau des nouvelles, étal hydroponique | sans doublon ; 3, plus un par tranche entamée de 4 000 habitants, dans la limite des 14 | JF, 2026-12-14 |
+| tirage : banque, casino, armurerie, vêtements et combinaisons, électronique, atelier de robots, prêteur sur gages, chapelle, salle de sport, bureau des nouvelles, étal hydroponique | sans doublon ; 3, plus un par tranche entamée de 4 000 habitants, dans la limite des 11 | JF, 2026-12-14 ; barbier, tatoueur et bains retirés, JF, 2026-12-22 |
 
 Les lieux sans État (stations de la ceinture) n'ont pas de police dessinée ; ce qui en tient lieu n'est pas décidé. Les commerces tirés sont propres à la base : un nouvel essai d'assemblage ne les change pas.
 
 Exemples : une base secondaire de 2 400 habitants a 4 boutiques tirées ; une capitale de 31 950 habitants en a 11 ; un relais de 250 habitants en a 4.
 
-Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, la salle d'accueil, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord, atelier de robots et bains ; ni capitainerie ni bar. Choix de Claude, provisoire.
+Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, la salle d'accueil, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord et atelier de robots ; ni capitainerie ni bar. Choix de Claude, provisoire.
 
 ### 3.3 Disposition : la station par croissance
 
