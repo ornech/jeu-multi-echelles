@@ -128,6 +128,7 @@ func run(tree: SceneTree) -> int:
 	passers.free()
 	await _check_preview()
 	_check_player_meal()
+	_check_shop_menu()
 	return 1 if failures else 0
 
 
@@ -259,4 +260,48 @@ func _check_player_meal() -> void:
 	check(passers.available_dining_seats("port_1_room").size() == available.size(), "standing releases the player's banquette")
 	view._drop_holding()
 	check(view.holding.is_empty() and not view.avatar.carrying, "returning the empty tray frees the player's hands")
+	view.free()
+
+
+## The counter of a shop lists what the server says it sells, and one order leaves at a time.
+func _check_shop_menu() -> void:
+	var view = load("res://deck/aboard_view.gd").new()
+	view.texts = load("res://scripts/texts.gd").new()
+	_tree.root.add_child(view)
+	view._status = Label.new()
+	view._place = Label.new()
+	view._prompt = Label.new()
+	for label: Label in [view._status, view._place, view._prompt]:
+		view.add_child(label)
+	view._port_layout = {"modules": [
+		{"id": 1, "function": "shop"},
+		{"id": 2, "function": "market", "places": ["empty", "stall"]},
+	]}
+	view._port_offers = [
+		{"shop": "shop", "offer": 11, "designation": "first", "price_credits": 7},
+		{"shop": "stall", "offer": 12, "designation": "second", "price_credits": 5},
+		{"shop": "shop", "offer": 13, "designation": "third", "price_credits": 9},
+	]
+	check(view._shop_of({"kind": "counter", "piece": "port_1_room"}) == "shop", "a shop counter sells its shop's offers")
+	check(view._shop_of({"kind": "chair", "piece": "port_1_room"}).is_empty(), "only a counter sells")
+	check(view._shop_of({"kind": "counter", "piece": "port_2_room", "service_id": "hall_counter_1"}) == "stall", "a hall counter belongs to the shop of its rank")
+	check(view._shop_of({"kind": "counter", "piece": "port_2_room", "service_id": "hall_counter_0"}).is_empty(), "a shop without offer has no menu")
+	view.shown_room = "port_1_room"
+	view._shop_shown = "shop"
+	view.order_menu = "shop"
+	var lines: PackedStringArray = view._order_lines()
+	check(lines.size() == 4 and lines[1].contains("7") and lines[2].contains("9"), "each offer shows its price before paying")
+	var requests: Array = []
+	view.shop_item_requested.connect(func(module: int, offer: int) -> void: requests.append([module, offer]))
+	view._choose(2)
+	check(requests == [[1, 13]], "choosing a line asks the server for that offer")
+	view.order_menu = "shop"
+	view._choose(1)
+	check(requests.size() == 1, "a pending purchase cannot be sent twice")
+	view.shop_item_result({"type": "intent.result", "outcome": "refused", "reason": "shop.insufficient_funds"})
+	view.order_menu = "shop"
+	view._choose(1)
+	check(requests.size() == 2, "a refused purchase can be tried again")
+	view.shop_item_result({"type": "intent.result", "outcome": "accepted"})
+	check(view.notice == view.texts.text("client.shop.bought"), "an accepted purchase is announced")
 	view.free()

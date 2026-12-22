@@ -2,3 +2,10 @@
 OBJET: id objet
 DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source
 DOTER, 11 DOTATION_DE_DÉPART, 0N OBJET
+% Nombre d'objets qu'un personnage porte ou range, et ce que les boutiques vendent.
+CONVENTION_D_OBJETS: id convention d'objets, objets portés, objets au casier, statut, source, provisoire, remplacé par
+OFFRE_D_OBJET: id offre d'objet, boutique, prix, statut, source, provisoire, remplacé par
+VENDRE_OBJET, 11 OFFRE_D_OBJET, 0N OBJET
+% Ce qui traîne dans les ports au départ : un port sur `intervalle`, dans la première salle de cette fonction.
+OBJET_TROUVABLE: id objet trouvable, fonction de salle, intervalle, statut, source, provisoire, remplacé par
+TROUVER_OBJET, 11 OBJET_TROUVABLE, 0N OBJET

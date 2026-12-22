@@ -722,7 +722,7 @@ fn the_quest_template_becomes_a_definition_fact() {
     let (template, parcel, rewards, durations, texts) = &templates[0];
     assert_eq!(*template, 1);
     assert_eq!(*parcel, 3);
-    assert_eq!(rewards, &[4, 5, 6]);
+    assert_eq!(rewards, &[4, 5, 6, 8, 11, 12, 13, 14]);
     assert_eq!(*durations, (60, 3, 7200, 28_800));
     assert_eq!(texts["offered"], "quest.personal_parcel.offered");
     assert_eq!(texts.len(), 6);

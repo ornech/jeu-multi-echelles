@@ -741,6 +741,8 @@ pub(crate) fn handle(
                 Ok(items) => ServerMessage::View {
                     request: *request,
                     content: ViewContent::PersonalItems {
+                        carried_capacity: port.personal_item_limits().map(|limits| limits.carried),
+                        locker_capacity: port.personal_item_limits().map(|limits| limits.locker),
                         equipped: port
                             .personal_storage_equipped(character)
                             .ok()
@@ -1050,6 +1052,20 @@ fn submit(
             }
             match serde_json::from_value::<MealPayload>(body.intent.payload.clone()) {
                 Ok(MealPayload { module }) => kernel::IntentBody::CanteenMealOrder { module },
+                _ => return malformed(),
+            }
+        }
+        "station.shop.item.order" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct ShopPayload {
+                module: u32,
+                offer: u64,
+            }
+            match serde_json::from_value::<ShopPayload>(body.intent.payload.clone()) {
+                Ok(ShopPayload { module, offer }) => {
+                    kernel::IntentBody::ShopItemOrder { module, offer }
+                }
                 _ => return malformed(),
             }
         }

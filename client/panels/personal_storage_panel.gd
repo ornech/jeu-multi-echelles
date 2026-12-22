@@ -6,11 +6,13 @@ signal closed
 signal transfer_requested(item_id: String, target: String)
 signal equip_requested(item_id: String)
 
-const CAPACITY := 8
 const DETAIL_WIDTH := 250
 
 var carried_items: Array[Dictionary] = []
 var stored_items: Array[Dictionary] = []
+## How many items each side holds, as the server says it; 0 when it sets no limit.
+var _carried_capacity := 0
+var _locker_capacity := 0
 var _carried_area: PanelContainer
 var _locker_area: PanelContainer
 var _notice: Label
@@ -46,7 +48,7 @@ func is_locker_shown() -> bool:
 func _apply_locker_shown() -> void:
 	_locker_area.visible = _locker_shown
 	_title.text = "Effets personnels" if _locker_shown else "Inventaire"
-	_instructions.text = "Glissez les objets entre les zones. Équipez un vêtement porté avec son bouton. Le placard contient au plus 8 objets." \
+	_instructions.text = "Glissez les objets entre les zones. Équipez un vêtement porté avec son bouton." \
 			if _locker_shown else "On s'équipe devant son placard, dans la cabine. [I] ferme l'inventaire."
 
 
@@ -58,6 +60,11 @@ func configure(carried: Array[Dictionary], stored: Array[Dictionary]) -> void:
 		_notice.text = ""
 	if is_node_ready():
 		_render()
+
+
+func set_capacities(carried: int, locker: int) -> void:
+	_carried_capacity = carried
+	_locker_capacity = locker
 
 
 func show_notice(message: String) -> void:
@@ -217,8 +224,8 @@ func _refresh_detail() -> void:
 func _render() -> void:
 	if not is_instance_valid(_carried_area) or not is_instance_valid(_locker_area):
 		return
-	_carried_area.set_items(carried_items, 0)
-	_locker_area.set_items(stored_items, CAPACITY)
+	_carried_area.set_items(carried_items, _carried_capacity)
+	_locker_area.set_items(stored_items, _locker_capacity)
 	_refresh_detail()
 
 

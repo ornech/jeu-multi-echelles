@@ -328,6 +328,15 @@ fn jump_refusal(error: &FlightError) -> DepartureRefusal {
     }
 }
 
+/// Why a counter of a port serves nothing: each trade words it with its own refusal keys.
+enum CounterRefusal {
+    NotPresent,
+    Unavailable,
+    NoController,
+    InsufficientFunds,
+    Log(FactLogError),
+}
+
 impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
@@ -949,6 +958,21 @@ impl Kernel {
                     return Err(DefinitionError::Quest(crate::quest::QuestError::NoName));
                 }
             }
+            FactPayload::PersonalItemLimitsDefined { carried, locker } => {
+                self.personal_items()
+                    .check_limits_definition(carried, locker)
+                    .map_err(DefinitionError::PersonalItem)?;
+            }
+            FactPayload::PersonalItemOfferDefined {
+                offer,
+                item_type,
+                ref shop,
+                price_credits,
+            } => {
+                self.personal_items()
+                    .check_offer_definition(offer, item_type, shop, price_credits)
+                    .map_err(DefinitionError::PersonalItem)?;
+            }
             FactPayload::QuestTemplateDefined { .. } => {
                 let state = self.log.state();
                 state
@@ -1416,6 +1440,11 @@ impl Kernel {
                 FactPayload::Declared(paid) if paid.fact.name == "station.canteen.meal.purchased"
                     && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
                     && paid.fields.get("module") == Some(&i64::from(*module))),
+            IntentBody::ShopItemOrder { module, offer } => matches!(fact.payload(),
+                FactPayload::Declared(paid) if paid.fact.name == crate::personal_items::ITEM_PURCHASED
+                    && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                    && paid.fields.get("module") == Some(&i64::from(*module))
+                    && paid.fields.get("offer") == i64::try_from(*offer).ok().as_ref()),
             IntentBody::StationPoliceBail => matches!(fact.payload(),
                 FactPayload::Declared(paid) if paid.fact.name == "station.police.bail.paid"
                     && paid.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()),
@@ -1836,6 +1865,9 @@ impl Kernel {
             IntentBody::CanteenMealOrder { module } => {
                 return self.order_canteen_meal(tick, intent, *module);
             }
+            IntentBody::ShopItemOrder { module, offer } => {
+                return self.order_shop_item(tick, intent, *module, *offer);
+            }
             IntentBody::Door {
                 station,
                 first,
@@ -2254,22 +2286,19 @@ impl Kernel {
                 if !self.at_own_locker(me) {
                     return Err(refuse("personal_storage.not_authorized"));
                 }
-                if *destination == ItemLocation::Locker(me)
-                    && self
-                        .personal_items()
-                        .instances()
-                        .filter(|stored| stored.location == ItemLocation::Locker(me))
-                        .count()
-                        >= 8
-                {
-                    return Err(refuse("personal_storage.full"));
-                }
             }
             // The commander stows only what it holds.
             (_, ItemLocation::Locker(locker)) if *locker == me => {
                 return Err(refuse("personal_storage.not_owner"));
             }
             _ => return Err(refuse("personal_item.invalid_destination")),
+        }
+        if !self.personal_items().has_room(destination) {
+            return Err(refuse(match destination {
+                ItemLocation::Locker(_) => "personal_storage.full",
+                ItemLocation::Carried(holder) if *holder != me => "personal_item.receiver_full",
+                _ => "personal_item.hands_full",
+            }));
         }
         let fact = FactPayload::PersonalItemTransferred {
             item,
@@ -2319,6 +2348,10 @@ impl Kernel {
         }
         if self.personal_items().legacy_uniform_taken(victim) {
             return Err(refuse("uniform.already_taken"));
+        }
+        let hands = crate::personal_items::ItemLocation::Carried(intent.character);
+        if !self.personal_items().has_room(&hands) {
+            return Err(refuse("personal_item.hands_full"));
         }
         let (uniform, _) = self
             .initial_affiliation_of(victim)
@@ -2502,6 +2535,10 @@ impl Kernel {
         }
         if self.crew_dead_at(requester).is_some() {
             return Err(IntentRejection::Quest("quest.requester_absent"));
+        }
+        let hands = crate::personal_items::ItemLocation::Carried(intent.character);
+        if !self.personal_items().has_room(&hands) {
+            return Err(IntentRejection::PersonalItem("personal_item.hands_full"));
         }
         let payload = FactPayload::Declared(crate::quest::declared(
             crate::quest::ACCEPTED,
@@ -3127,58 +3164,67 @@ impl Kernel {
             .map_err(IntentRejection::Log)
     }
 
-    /// Atomically records a meal handed over and its payment to the current controlling faction.
-    /// Food consumption is accounted for by the station cohort, never by this operation.
-    fn order_canteen_meal(
-        &mut self,
-        tick: u64,
-        intent: &Intent,
+    /// The station whose port module the character stands in, provided the module has this
+    /// function or gathers a kiosk that has it, with the layout of that port.
+    fn port_counter(
+        &self,
+        character: EntityId,
         module: u32,
-    ) -> Result<&Fact, IntentRejection> {
-        let refuse = IntentRejection::Projectile;
-        if intent.character != intent.session_character {
-            return Err(IntentRejection::CharacterSessionMismatch);
-        }
+        function: &str,
+    ) -> Result<(EntityId, serde_json::Value), CounterRefusal> {
         let station = self
-            .docked_station_of(intent.character)
-            .ok_or(refuse("canteen.not_present"))?;
-        self.port_presence(intent.character)
+            .docked_station_of(character)
+            .ok_or(CounterRefusal::NotPresent)?;
+        self.port_presence(character)
             .filter(|p| p.present && p.station == station && p.module == module)
-            .ok_or(refuse("canteen.not_present"))?;
+            .ok_or(CounterRefusal::NotPresent)?;
         let (_, text) = self
             .place_layout(station)
-            .ok_or(refuse("canteen.unavailable"))?;
+            .ok_or(CounterRefusal::Unavailable)?;
         let layout: serde_json::Value =
-            serde_json::from_str(text).map_err(|_| refuse("canteen.unavailable"))?;
+            serde_json::from_str(text).map_err(|_| CounterRefusal::Unavailable)?;
+        // A shop is either a module of its own or one of the kiosks a market place gathers.
+        let holds = |places: &serde_json::Value| {
+            places
+                .as_array()
+                .is_some_and(|places| places.iter().any(|place| place.as_str() == Some(function)))
+        };
         if !layout["modules"].as_array().is_some_and(|modules| {
             modules.iter().any(|entry| {
                 entry["id"].as_u64() == Some(u64::from(module))
-                    && entry["function"].as_str() == Some("cantine")
+                    && (entry["function"].as_str() == Some(function) || holds(&entry["places"]))
             })
         }) {
-            return Err(refuse("canteen.unavailable"));
+            return Err(CounterRefusal::Unavailable);
         }
-        let decimals = self
+        Ok((station, layout))
+    }
+
+    /// Atomically records a receipt and its payment to the current controlling faction.
+    /// `receipt` lists the fields proper to the good; the common ones are added here.
+    fn pay_port_counter(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        (station, module): (EntityId, u32),
+        price_credits: i64,
+        (receipt, details): (&str, &[(&str, i64)]),
+    ) -> Result<(), CounterRefusal> {
+        let amount = self
             .credit_unit()
             .and_then(|(_, decimals)| u32::try_from(decimals).ok())
-            .ok_or(refuse("canteen.unavailable"))?;
-        let amount = layout["canteen_price_credits"]
-            .as_i64()
-            .and_then(|price| {
-                10_i64
-                    .checked_pow(decimals)
-                    .and_then(|scale| price.checked_mul(scale))
-            })
+            .and_then(|decimals| 10_i64.checked_pow(decimals))
+            .and_then(|scale| price_credits.checked_mul(scale))
             .filter(|amount| *amount > 0)
-            .ok_or(refuse("canteen.unavailable"))?;
+            .ok_or(CounterRefusal::Unavailable)?;
         let creditor = self
             .station_organization(station)
-            .ok_or(refuse("canteen.no_controller"))?;
+            .ok_or(CounterRefusal::NoController)?;
         if self
             .credit_available(intent.character)
             .is_none_or(|available| available < amount)
         {
-            return Err(refuse("canteen.insufficient_funds"));
+            return Err(CounterRefusal::InsufficientFunds);
         }
         // Factions acquire an empty account lazily, as when entering their trade counter.
         if self.credit_balance(creditor).is_none() {
@@ -3189,8 +3235,8 @@ impl Kernel {
             };
             self.record_source_by(tick, Emitter::WorldEngine, opening, None)
                 .map_err(|error| match error {
-                    SubmitError::Log(error) => IntentRejection::Log(error),
-                    _ => refuse("canteen.unavailable"),
+                    SubmitError::Log(error) => CounterRefusal::Log(error),
+                    _ => CounterRefusal::Unavailable,
                 })?;
         }
         let bill = crate::rule::DeclaredFact {
@@ -3210,20 +3256,22 @@ impl Kernel {
             .state()
             .credit
             .check_bill(&bill)
-            .map_err(|_| refuse("canteen.unavailable"))?;
+            .map_err(|_| CounterRefusal::Unavailable)?;
         let receipt = FactPayload::Declared(crate::rule::DeclaredFact {
             fact: crate::rule::TypeRef {
-                name: "station.canteen.meal.purchased".into(),
+                name: receipt.into(),
                 version: 1,
             },
             fields: [
-                ("station".into(), station.0 as i64),
-                ("character".into(), intent.character.0 as i64),
-                ("module".into(), i64::from(module)),
-                ("creditor".into(), creditor.0 as i64),
-                ("amount".into(), amount),
+                ("station", station.0 as i64),
+                ("character", intent.character.0 as i64),
+                ("module", i64::from(module)),
+                ("creditor", creditor.0 as i64),
+                ("amount", amount),
             ]
-            .into_iter()
+            .iter()
+            .chain(details)
+            .map(|(field, value)| ((*field).into(), *value))
             .collect(),
         });
         let first = self.log.len();
@@ -3236,12 +3284,100 @@ impl Kernel {
                 Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
                 vec![receipt, FactPayload::Declared(bill)],
             )
-            .map_err(IntentRejection::Log)?;
+            .map_err(CounterRefusal::Log)?;
         let registry = self.catalog().ledger_registry();
         for (position, fact) in (first..).zip(recorded) {
             self.apply_rules(&registry, position, fact)
-                .map_err(IntentRejection::Log)?;
+                .map_err(CounterRefusal::Log)?;
         }
+        Ok(())
+    }
+
+    /// A meal handed over and paid. Food consumption is accounted for by the station cohort,
+    /// never by this operation.
+    fn order_canteen_meal(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let refuse = |refusal| match refusal {
+            CounterRefusal::NotPresent => IntentRejection::Projectile("canteen.not_present"),
+            CounterRefusal::Unavailable => IntentRejection::Projectile("canteen.unavailable"),
+            CounterRefusal::NoController => IntentRejection::Projectile("canteen.no_controller"),
+            CounterRefusal::InsufficientFunds => {
+                IntentRejection::Projectile("canteen.insufficient_funds")
+            }
+            CounterRefusal::Log(error) => IntentRejection::Log(error),
+        };
+        let (station, layout) = self
+            .port_counter(intent.character, module, "cantine")
+            .map_err(refuse)?;
+        let price = layout["canteen_price_credits"].as_i64().unwrap_or(0);
+        self.pay_port_counter(
+            tick,
+            intent,
+            (station, module),
+            price,
+            ("station.canteen.meal.purchased", &[]),
+        )
+        .map_err(refuse)?;
+        self.intent_fact(intent)
+    }
+
+    /// A personal item bought in the shop the character stands in: it goes straight to the
+    /// character's hands, so there must be room for it.
+    fn order_shop_item(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+        offer: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let refuse = |refusal| match refusal {
+            CounterRefusal::NotPresent => IntentRejection::PersonalItem("shop.not_present"),
+            CounterRefusal::Unavailable => IntentRejection::PersonalItem("shop.unavailable"),
+            CounterRefusal::NoController => IntentRejection::PersonalItem("shop.no_controller"),
+            CounterRefusal::InsufficientFunds => {
+                IntentRejection::PersonalItem("shop.insufficient_funds")
+            }
+            CounterRefusal::Log(error) => IntentRejection::Log(error),
+        };
+        let sold = self
+            .personal_items()
+            .offer(offer)
+            .cloned()
+            .ok_or(IntentRejection::PersonalItem("shop.unknown_offer"))?;
+        let (station, _) = self
+            .port_counter(intent.character, module, &sold.shop)
+            .map_err(refuse)?;
+        let hands = crate::personal_items::ItemLocation::Carried(intent.character);
+        if !self.personal_items().has_room(&hands) {
+            return Err(IntentRejection::PersonalItem("personal_item.hands_full"));
+        }
+        let item = self.personal_items().next_purchase();
+        let code = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
+        self.pay_port_counter(
+            tick,
+            intent,
+            (station, module),
+            code(sold.price_credits),
+            (
+                crate::personal_items::ITEM_PURCHASED,
+                &[
+                    ("offer", code(offer)),
+                    ("item", code(item.0)),
+                    ("item_type", code(sold.item_type.0)),
+                ],
+            ),
+        )
+        .map_err(refuse)?;
         self.intent_fact(intent)
     }
 
@@ -8362,6 +8498,8 @@ impl Kernel {
             | FactPayload::PersonalItemTypeDefined { .. }
             | FactPayload::PersonalItemCapabilityDefined { .. }
             | FactPayload::QuestTemplateDefined { .. }
+            | FactPayload::PersonalItemLimitsDefined { .. }
+            | FactPayload::PersonalItemOfferDefined { .. }
             | FactPayload::InhabitantNamesDefined { .. }
             | FactPayload::PersonalItemInstanceDeclared { .. }
             | FactPayload::PersonalItemTransferred { .. }

@@ -404,6 +404,24 @@ impl Session {
         .await
     }
 
+    pub async fn shop_item(
+        &mut self,
+        module: u32,
+        offer: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.shop.item.order".into(),
+                type_version: 1,
+                payload: json!({"module": module, "offer": offer}),
+            },
+        }))
+        .await
+    }
+
     pub async fn police_bail(&mut self) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {

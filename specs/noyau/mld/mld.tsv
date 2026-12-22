@@ -185,6 +185,13 @@ CONVENTION_DE_VOL	capacité de caisson			normal_attribute	False
 CONVENTION_DE_VOL	plafond d'accélération			normal_attribute	False					
 CONVENTION_DE_VOL	statut			normal_attribute	False					
 CONVENTION_DE_VOL	source			normal_attribute	False					
+CONVENTION_D_OBJETS	id convention d'objets	!		primary_key	True					
+CONVENTION_D_OBJETS	objets portés			normal_attribute	False					
+CONVENTION_D_OBJETS	objets au casier			normal_attribute	False					
+CONVENTION_D_OBJETS	statut			normal_attribute	False					
+CONVENTION_D_OBJETS	source			normal_attribute	False					
+CONVENTION_D_OBJETS	provisoire			normal_attribute	False					
+CONVENTION_D_OBJETS	remplacé par			normal_attribute	False					
 CONVENTION_D_ORDRE	id convention d'ordre	!		primary_key	True					
 CONVENTION_D_ORDRE	durée travail ordonné			normal_attribute	False					
 CONVENTION_D_ORDRE	durée pause			normal_attribute	False					
@@ -440,8 +447,26 @@ OBJET	source			normal_attribute	False
 OBJET_PERSONNEL	id objet personnel	!		primary_key	True					
 OBJET_PERSONNEL	quantité			normal_attribute	False					
 OBJET_PERSONNEL	emplacement			normal_attribute	False					
+OBJET_PERSONNEL	module			normal_attribute	False					
 OBJET_PERSONNEL	id objet	!		foreign_key	False	OBJET	OBJET	APPARTENIR_AU_TYPE		
+OBJET_PERSONNEL	id lieu	?		foreign_key	False	LIEU	LIEU	REPOSER_DANS_LIEU		
 OBJET_PERSONNEL	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÊTRE_POSSÉDÉ_PAR_PERSONNAGE		
+OBJET_TROUVABLE	id objet trouvable	!		primary_key	True					
+OBJET_TROUVABLE	fonction de salle			normal_attribute	False					
+OBJET_TROUVABLE	intervalle			normal_attribute	False					
+OBJET_TROUVABLE	statut			normal_attribute	False					
+OBJET_TROUVABLE	source			normal_attribute	False					
+OBJET_TROUVABLE	provisoire			normal_attribute	False					
+OBJET_TROUVABLE	remplacé par			normal_attribute	False					
+OBJET_TROUVABLE	id objet	!		foreign_key	False	OBJET	OBJET	TROUVER_OBJET		
+OFFRE_D_OBJET	id offre d'objet	!		primary_key	True					
+OFFRE_D_OBJET	boutique			normal_attribute	False					
+OFFRE_D_OBJET	prix			normal_attribute	False					
+OFFRE_D_OBJET	statut			normal_attribute	False					
+OFFRE_D_OBJET	source			normal_attribute	False					
+OFFRE_D_OBJET	provisoire			normal_attribute	False					
+OFFRE_D_OBJET	remplacé par			normal_attribute	False					
+OFFRE_D_OBJET	id objet	!		foreign_key	False	OBJET	OBJET	VENDRE_OBJET		
 OFFRIR	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	OFFRIR		
 OFFRIR	id sorte	!		primary_foreign_key	True	SORTE	SORTE	OFFRIR		
 OFFRIR	emplacements			association_attribute	False			OFFRIR		

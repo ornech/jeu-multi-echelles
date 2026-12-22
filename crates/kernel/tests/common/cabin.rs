@@ -72,7 +72,12 @@ pub fn kernel_with_items_and_type_and_snapshot(
     items: &[ItemSeed],
     equipable: bool,
 ) -> (Kernel, kernel::KernelSnapshot) {
-    kernel_with_items_at_port(items, equipable, Vec::new())
+    kernel_with_items_at_port(items, equipable, Vec::new(), Some((20, 8)))
+}
+
+/// The cabin world with the given limits of the hands and of the locker, or none.
+pub fn kernel_with_items_and_limits(items: &[ItemSeed], limits: Option<(u32, u32)>) -> Kernel {
+    kernel_with_items_at_port(items, false, Vec::new(), limits).0
 }
 
 /// The cabin world whose mooring station `BASE` has a one-module port plan, for what happens on
@@ -83,6 +88,7 @@ pub fn kernel_with_items_and_port(items: &[ItemSeed]) -> (Kernel, kernel::Kernel
         items,
         false,
         vec![(BASE, "test-layout".into(), layout.into())],
+        Some((20, 8)),
     )
 }
 
@@ -90,6 +96,7 @@ fn kernel_with_items_at_port(
     items: &[ItemSeed],
     equipable: bool,
     layouts: Vec<(EntityId, String, String)>,
+    limits: Option<(u32, u32)>,
 ) -> (Kernel, kernel::KernelSnapshot) {
     let mut facts = definitions();
     let (_, categories) = vessel_class();
@@ -121,6 +128,9 @@ fn kernel_with_items_at_port(
             equipable,
         });
     }
+    facts.extend(
+        limits.map(|(carried, locker)| FactPayload::PersonalItemLimitsDefined { carried, locker }),
+    );
     facts.push(FactPayload::PresenceConventionDefined {
         starting_genre: "hall".into(),
         crew_only_genres: vec!["helm".into()],

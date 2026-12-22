@@ -49,7 +49,8 @@ CATALOGUE_TABLES = {
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
     "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "OBJET",
-    "GABARIT_DE_QUÊTE", "DOTATION_DE_DÉPART",
+    "GABARIT_DE_QUÊTE", "DOTATION_DE_DÉPART", "CONVENTION_D_OBJETS", "OFFRE_D_OBJET",
+    "OBJET_TROUVABLE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -62,6 +63,8 @@ INTEGER_ATTRIBUTES = {
     ("CAUTION_DE_TYPE", "taux de caution"),
     *(("GABARIT_DE_QUÊTE", attr) for attr in ("période de déclenchement", "offres maximales", "durée de validité", "délai de livraison")),
     ("OBJET_PERSONNEL", "quantité"),
+    ("OBJET_PERSONNEL", "module"),
+    ("OBJET_TROUVABLE", "intervalle"),
     ("DOTATION_DE_DÉPART", "quantité"),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
@@ -99,6 +102,9 @@ INTEGER_ATTRIBUTES = {
     ("OUVRIR_CAISSE_D_ORGANISATION", "solde initial"),
     ("LIMITE_DE_VOL", "accélération maximale"),
     ("CONVENTION_DE_RADAR", "portée"),
+    ("CONVENTION_D_OBJETS", "objets portés"),
+    ("CONVENTION_D_OBJETS", "objets au casier"),
+    ("OFFRE_D_OBJET", "prix"),
     ("JOURNÉE_TYPE", "ordre"),
     ("JOURNÉE_TYPE", "durée"),
     ("LIEU_DE_TRAVAIL", "rang"),
@@ -325,7 +331,7 @@ CONSTRAINTS = {
     "objet_personnel": [
         *required("quantite", "emplacement", "etre_possede_par_personnage"),
         bound("greater_than", "quantite", 0),
-        one_of("emplacement", "porte", "placard"),
+        one_of("emplacement", "porte", "placard", "sol"),
     ],
     "prereglage": required("designation", "configurer"),
     "modele_de_foreuse": required("designation"),
@@ -418,6 +424,17 @@ CONSTRAINTS = {
     "evenement_a_signaler": [SOURCED],
     "activite_muette": [SOURCED],
     "activite_sans_salutation": [SOURCED],
+    "convention_d_objets": [
+        *required("objets_portes", "objets_au_casier"), SOURCED,
+        bound("greater_than", "objets_portes", 0), bound("greater_than", "objets_au_casier", 0),
+    ],
+    "offre_d_objet": [
+        *required("boutique", "prix", "vendre_objet"), SOURCED, bound("greater_than", "prix", 0),
+    ],
+    "objet_trouvable": [
+        *required("fonction_de_salle", "intervalle", "trouver_objet"), SOURCED,
+        bound("greater_than", "intervalle", 0),
+    ],
     "convention_de_radar": [
         *required("genre_de_consultation", "portee"), SOURCED, bound("greater_than", "portee", 0),
     ],

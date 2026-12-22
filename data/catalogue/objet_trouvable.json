@@ -1,0 +1,62 @@
+[
+  {
+    "id": "1",
+    "trouver_objet": "11",
+    "fonction_de_salle": "cantine",
+    "intervalle": 2,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "found_items_at_start_only",
+    "remplace_par": "objets oubliés ou perdus par les habitants pendant la partie"
+  },
+  {
+    "id": "2",
+    "trouver_objet": "16",
+    "fonction_de_salle": "atelier",
+    "intervalle": 2,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "found_items_at_start_only",
+    "remplace_par": "objets oubliés ou perdus par les habitants pendant la partie"
+  },
+  {
+    "id": "3",
+    "trouver_objet": "13",
+    "fonction_de_salle": "atelier",
+    "intervalle": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "found_items_at_start_only",
+    "remplace_par": "objets oubliés ou perdus par les habitants pendant la partie"
+  },
+  {
+    "id": "4",
+    "trouver_objet": "8",
+    "fonction_de_salle": "galerie",
+    "intervalle": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "found_items_at_start_only",
+    "remplace_par": "objets oubliés ou perdus par les habitants pendant la partie"
+  },
+  {
+    "id": "5",
+    "trouver_objet": "12",
+    "fonction_de_salle": "bar",
+    "intervalle": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "found_items_at_start_only",
+    "remplace_par": "objets oubliés ou perdus par les habitants pendant la partie"
+  },
+  {
+    "id": "6",
+    "trouver_objet": "14",
+    "fonction_de_salle": "dortoir",
+    "intervalle": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "found_items_at_start_only",
+    "remplace_par": "objets oubliés ou perdus par les habitants pendant la partie"
+  }
+]

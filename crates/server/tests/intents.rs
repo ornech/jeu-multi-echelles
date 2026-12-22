@@ -612,7 +612,9 @@ fn a_personal_uniform_can_be_equipped_queried_and_resubmitted_idempotently() {
         &Signed::Query(protocol::message::QueryBody::PersonalItems { request: 6 }),
     );
     let Some(ServerMessage::View {
-        content: ViewContent::PersonalItems { equipped, items },
+        content: ViewContent::PersonalItems {
+            equipped, items, ..
+        },
         ..
     }) = view.send
     else {

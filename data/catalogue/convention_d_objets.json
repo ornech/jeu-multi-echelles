@@ -1,0 +1,11 @@
+[
+  {
+    "id": "objets",
+    "objets_portes": 6,
+    "objets_au_casier": 8,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_item_count",
+    "remplace_par": "encombrement et masse des objets, contenance du sac"
+  }
+]

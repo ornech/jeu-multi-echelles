@@ -62,6 +62,7 @@
   {
     "id": "8",
     "designation": "item.hand_lamp",
+    "sprite": "lampe",
     "portable": true,
     "fonctions": [{"eclairer": {}}],
     "statut": "CHOIX FICTIF",
@@ -70,8 +71,81 @@
   {
     "id": "9",
     "designation": "item.toolkit",
+    "sprite": "outil-multifonction",
     "portable": true,
     "fonctions": [{"reparer": {}}],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "10",
+    "designation": "item.rifle",
+    "sprite": "fusil",
+    "portable": true,
+    "fonctions": [{"tirer": {"degat": 3}}],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "11",
+    "designation": "item.flask",
+    "sprite": "gourde",
+    "portable": true,
+    "fonctions": [],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "12",
+    "designation": "item.tablet",
+    "sprite": "tablette",
+    "portable": true,
+    "fonctions": [],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "13",
+    "designation": "item.radio",
+    "sprite": "radio",
+    "portable": true,
+    "fonctions": [],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "14",
+    "designation": "item.backpack",
+    "sprite": "sac-a-dos",
+    "portable": true,
+    "fonctions": [],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "15",
+    "designation": "item.helmet",
+    "sprite": "casque",
+    "portable": true,
+    "fonctions": [],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "16",
+    "designation": "item.gloves",
+    "sprite": "gants",
+    "portable": true,
+    "fonctions": [],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": "17",
+    "designation": "item.boots",
+    "sprite": "bottes",
+    "portable": true,
+    "fonctions": [],
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   }

@@ -116,6 +116,10 @@ func canteen_meal(module: int) -> Dictionary:
 	return _intent(PackedStringArray(["canteen-meal", "--module", str(module)]))
 
 
+func shop_item(module: int, offer: int) -> Dictionary:
+	return _intent(PackedStringArray(["shop-item", "--module", str(module), "--offer", str(offer)]))
+
+
 func police_bail() -> Dictionary:
 	return _intent(PackedStringArray(["police-bail"]))
 

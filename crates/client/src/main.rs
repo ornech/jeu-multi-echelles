@@ -176,6 +176,15 @@ enum Command {
         #[arg(long)]
         module: u32,
     },
+    /// Buys a personal item in the shop of the current port module.
+    ShopItem {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        offer: u64,
+    },
     PoliceBail {
         #[command(flatten)]
         link: Link,
@@ -1390,6 +1399,24 @@ async fn main() -> ExitCode {
                 Err(code) => return code,
             };
             match session.canteen_meal(module).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::ShopItem {
+            link,
+            module,
+            offer,
+        } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.shop_item(module, offer).await {
                 Ok(message) => line(&message),
                 Err(ClientError::Connection(detail)) => {
                     refusal("client.connection_failed", &[("detail", detail)])

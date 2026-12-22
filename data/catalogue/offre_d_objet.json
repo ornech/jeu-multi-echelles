@@ -1,0 +1,142 @@
+[
+  {
+    "id": "1",
+    "boutique": "fournitures de bord",
+    "vendre_objet": "8",
+    "prix": 4,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "2",
+    "boutique": "fournitures de bord",
+    "vendre_objet": "9",
+    "prix": 15,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "3",
+    "boutique": "fournitures de bord",
+    "vendre_objet": "11",
+    "prix": 2,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "4",
+    "boutique": "fournitures de bord",
+    "vendre_objet": "14",
+    "prix": 8,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "5",
+    "boutique": "fournitures de bord",
+    "vendre_objet": "16",
+    "prix": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "6",
+    "boutique": "fournitures de bord",
+    "vendre_objet": "17",
+    "prix": 10,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "7",
+    "boutique": "combinaisons",
+    "vendre_objet": "15",
+    "prix": 30,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "8",
+    "boutique": "combinaisons",
+    "vendre_objet": "16",
+    "prix": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "9",
+    "boutique": "combinaisons",
+    "vendre_objet": "17",
+    "prix": 9,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "10",
+    "boutique": "électronique",
+    "vendre_objet": "12",
+    "prix": 40,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "11",
+    "boutique": "électronique",
+    "vendre_objet": "13",
+    "prix": 20,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "12",
+    "boutique": "électronique",
+    "vendre_objet": "8",
+    "prix": 4,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "13",
+    "boutique": "armurerie",
+    "vendre_objet": "1",
+    "prix": 60,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  },
+  {
+    "id": "14",
+    "boutique": "armurerie",
+    "vendre_objet": "10",
+    "prix": 120,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "unlimited_shop_stock",
+    "remplace_par": "stock des boutiques, réapprovisionné par le marché du lieu"
+  }
+]

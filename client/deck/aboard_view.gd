@@ -6,6 +6,7 @@ extends SubViewportContainer
 ## is named here: all come from the message and from `client/data/bord.json`.
 
 signal canteen_meal_requested(module: int)
+signal shop_item_requested(module: int, offer: int)
 
 signal move_requested(room: String)
 ## An interactive piece of the plan was used: its interaction identifier, the screen it opens
@@ -417,6 +418,9 @@ var sitting := false
 var holding := ""
 var _paid_meal := false
 var _meal_pending := false
+var _port_offers: Array = []
+var _shop_shown := ""
+var _shop_pending := false
 var _meal_order_room := ""
 var _dining_seat: Dictionary = {}
 var _holding_room := ""
@@ -1244,6 +1248,13 @@ func _choose(digit: int) -> void:
 			canteen_meal_requested.emit(_port_module_of(shown_room))
 		_show_state()
 		return
+	if order_menu == "shop":
+		var offers := _shop_offers(_shop_shown)
+		order_menu = ""
+		if digit >= 1 and digit <= offers.size() and not _shop_pending:
+			_shop_pending = true
+			shop_item_requested.emit(_port_module_of(shown_room), int(offers[digit - 1].offer))
+		return
 	if order_menu == "galley":
 		_serve(digit)
 		return
@@ -1306,6 +1317,15 @@ func _order_lines() -> PackedStringArray:
 		return PackedStringArray([texts.text("client.canteen.title"),
 			texts.text("client.canteen.confirm", {"price": int(_port_layout.get("canteen_price_credits", 0))}),
 			texts.text("client.aboard.order_cancel")])
+	if order_menu == "shop":
+		var listed := PackedStringArray([texts.text("client.shop.title", {"shop": _shop_shown})])
+		var offers := _shop_offers(_shop_shown)
+		for i in offers.size():
+			listed.append("%d : %s" % [i + 1, texts.text("client.shop.offer", {
+				"item": texts.text(str(offers[i].designation)),
+				"price": int(offers[i].price_credits)})])
+		listed.append(texts.text("client.aboard.order_cancel"))
+		return listed
 	if order_menu == "galley":
 		var served := PackedStringArray([texts.text("client.galley.title")])
 		var items: Array = _settings.galley.items
@@ -2009,7 +2029,8 @@ func _world_interactions() -> Array:
 				if declared.begins_with("trade_clerk_") and not faction_clerk_available(
 						int(prop.get("subject", "0"))):
 					continue
-				if declared.is_empty() or declared == "cargo_container":
+				var shop := _shop_of(prop) if declared.is_empty() else ""
+				if (declared.is_empty() and shop.is_empty()) or declared == "cargo_container":
 					continue
 				var point: Vector2 = prop.rect.get_center()
 				# Wide service desks are usable along their surface, not only opposite their centre.
@@ -2027,6 +2048,10 @@ func _world_interactions() -> Array:
 						action = "canteen_return"
 					elif not holding.is_empty() or _meal_pending or int(_port_layout.get("canteen_price_credits", 0)) <= 0:
 						continue
+				if not shop.is_empty():
+					if _shop_pending:
+						continue
+					action = "shop_order"
 				if action.is_empty():
 					action = "screen" if not screen.is_empty() else ""
 				if action.is_empty():
@@ -2035,7 +2060,7 @@ func _world_interactions() -> Array:
 				candidates.append({"action": action, "distance": apart, "priority": 55,
 						"interaction_id": declared, "screen": screen, "index": -1,
 						"page": str(prop.get("page", "")),
-						"subject": str(prop.get("subject", "")), "point": point})
+						"subject": str(prop.get("subject", "")), "shop": shop, "point": point})
 			for door in doors:
 				if not door.manual:
 					continue
@@ -2516,9 +2541,12 @@ func handle_game_input(event: InputEvent) -> void:
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "intercom":
 		_open_intercom_menu()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and _event_key(event) == KEY_E and interaction.get("action", "") in ["canteen_order", "canteen_return", "canteen_sit"]:
+	elif event is InputEventKey and event.pressed and not event.echo and _event_key(event) == KEY_E and interaction.get("action", "") in ["canteen_order", "canteen_return", "canteen_sit", "shop_order"]:
 		match str(interaction.action):
 			"canteen_order": order_menu = "canteen"
+			"shop_order":
+				_shop_shown = str(interaction.shop)
+				order_menu = "shop"
 			"canteen_return": _drop_holding()
 			"canteen_sit": _sit_canteen(str(interaction.seat_key))
 		_show_state()
@@ -4817,6 +4845,7 @@ func take_port_layout(message: Dictionary) -> void:
 	var incoming: Dictionary = message.get("layout", {})
 	if incoming.is_empty() or int(message.get("dock", 0)) <= 0:
 		return
+	_port_offers = message.get("shops", [])
 	if _port_dock == int(message.dock) and _port_layout == incoming:
 		return
 	_port_layout = incoming.duplicate(true)
@@ -5901,6 +5930,31 @@ func _port_module_of(room: String) -> int:
 	return int(parts[1])
 
 
+## What the shops called `shop` sell in this port, as the server listed it.
+func _shop_offers(shop: String) -> Array:
+	return _port_offers.filter(func(entry: Dictionary) -> bool: return str(entry.shop) == shop)
+
+
+## The shop whose counter is `prop`, or "" when it is no counter or its shop sells nothing. A
+## market place holds several shops, each with the counter of its rank.
+func _shop_of(prop: Dictionary) -> String:
+	if _port_offers.is_empty() or not str(prop.get("kind", "")) in ["counter", "service_counter"]:
+		return ""
+	var id := _port_module_of(str(prop.get("piece", "")))
+	for module: Dictionary in _port_layout.get("modules", []):
+		if int(module.id) != id:
+			continue
+		var shop := str(module.get("function", ""))
+		var places: Array = module.get("places", [])
+		if not places.is_empty():
+			var rank := str(prop.get("service_id", "")).trim_prefix("hall_counter_")
+			if not rank.is_valid_int() or int(rank) >= places.size():
+				return ""
+			shop = str(places[int(rank)])
+		return shop if not _shop_offers(shop).is_empty() else ""
+	return ""
+
+
 ## Where the item `item` lies on the floor of the character's room, in metres.
 func floor_point(item: int) -> Vector2:
 	if _floor_points.has(item):
@@ -6080,6 +6134,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.interaction.intercom")
 		"personal_storage":
 			return texts.text("client.aboard.use_object")
+		"shop_order":
+			return texts.text("client.shop.order", {"shop": str(interaction.shop)})
 		"canteen_order":
 			return texts.text("client.canteen.order")
 		"canteen_return":
@@ -6146,6 +6202,16 @@ func room_name(room: String) -> String:
 	if not field.is_empty() and str(piece.get(field, "")).is_empty():
 		return texts.text(str(look.get("label_empty", "")))
 	return texts.text(template.replace("{" + field + "}", str(piece.get(field, ""))))
+
+
+## The answer to an order placed at a shop counter; the item itself waits in the inventory.
+func shop_item_result(answer: Dictionary) -> void:
+	_shop_pending = false
+	if answer.get("outcome") != "accepted":
+		show_action_refusal(answer)
+		return
+	notice = texts.text("client.shop.bought")
+	_show_state()
 
 
 ## Only the network owner can confirm a paid order; the view never edits the balance.

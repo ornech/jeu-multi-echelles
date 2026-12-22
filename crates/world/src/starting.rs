@@ -81,7 +81,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let layouts =
         crate::place_layouts::PlaceLayouts::load(data, &sources).map_err(StartingError::Layout)?;
     let mut placed = Vec::new();
-    for place in layouts.places() {
+    for (rank, place) in layouts.places().enumerate() {
         let json = layouts
             .layout(place)
             .map_err(StartingError::Layout)?
@@ -94,6 +94,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         {
             add_police_officers(&mut sources, place.0)?;
         }
+        add_found_items(&mut sources, place.0, rank as u64, &layout)?;
         placed.push((place, places::GENERATOR_VERSION.to_owned(), json));
     }
     crate::validate(&sources).map_err(StartingError::World)?;
@@ -142,22 +143,8 @@ fn add_personal_loadouts(sources: &mut Sources) -> Result<(), LoadError> {
         .filter(|row| row.get("controler").is_some())
         .filter_map(|row| row["id"].as_u64())
         .collect();
-    let mut next_id = sources
-        .world
-        .values()
-        .flat_map(|table| &table.rows)
-        .filter_map(|row| row["id"].as_u64())
-        .max()
-        .unwrap_or(0)
-        .saturating_add(1);
-    let items = &mut sources
-        .world
-        .entry("objet_personnel".to_owned())
-        .or_insert_with(|| Table {
-            file: "monde-depart/objet_personnel".to_owned(),
-            rows: Vec::new(),
-        })
-        .rows;
+    let mut next_id = next_world_id(sources);
+    let items = personal_item_rows(sources);
     for owner in players {
         for (item_type, quantity) in &loadout {
             items.push(json!({
@@ -169,6 +156,90 @@ fn add_personal_loadouts(sources: &mut Sources) -> Result<(), LoadError> {
             }));
             next_id = next_id.saturating_add(1);
         }
+    }
+    Ok(())
+}
+
+fn next_world_id(sources: &Sources) -> u64 {
+    sources
+        .world
+        .values()
+        .flat_map(|table| &table.rows)
+        .filter_map(|row| row["id"].as_u64())
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1)
+}
+
+fn personal_item_rows(sources: &mut Sources) -> &mut Vec<Value> {
+    &mut sources
+        .world
+        .entry("objet_personnel".to_owned())
+        .or_insert_with(|| Table {
+            file: "monde-depart/objet_personnel".to_owned(),
+            rows: Vec::new(),
+        })
+        .rows
+}
+
+/// The items left lying in a place (`objet_trouvable`,
+/// `specs/noyau/capacites-des-objets.md`): each lies in one place out of its interval, in the
+/// first room of its function. It belongs to a character of the place; a place without any
+/// character holds none.
+fn add_found_items(
+    sources: &mut Sources,
+    place: u64,
+    rank: u64,
+    layout: &Value,
+) -> Result<(), StartingError> {
+    let invalid = || StartingError::Layout("places.found_item_invalid".into());
+    let Some(owner) = sources.world.get("personnage").and_then(|table| {
+        table
+            .rows
+            .iter()
+            .filter(|row| {
+                row["se_trouver_personnage"].as_u64() == Some(place)
+                    && row.get("controler").is_none()
+            })
+            .find_map(|row| row["id"].as_u64())
+    }) else {
+        return Ok(());
+    };
+    let modules = layout["modules"].as_array().ok_or_else(invalid)?;
+    let mut found = Vec::new();
+    let findable = sources
+        .catalogue
+        .get("objet_trouvable")
+        .map(|table| table.rows.as_slice())
+        .unwrap_or_default();
+    for (index, row) in findable.iter().enumerate() {
+        let interval = row["intervalle"].as_u64().ok_or_else(invalid)?;
+        let turn = rank
+            .saturating_add(index as u64)
+            .checked_rem(interval)
+            .ok_or_else(invalid)?;
+        let room = modules
+            .iter()
+            .find(|module| module["function"] == row["fonction_de_salle"]);
+        if let (0, Some(room)) = (turn, room) {
+            found.push((
+                row["trouver_objet"].clone(),
+                room["id"].as_u64().ok_or_else(invalid)?,
+            ));
+        }
+    }
+    let first_id = next_world_id(sources);
+    let items = personal_item_rows(sources);
+    for (id, (item_type, module)) in (first_id..).zip(found) {
+        items.push(json!({
+            "id": id,
+            "appartenir_au_type": item_type,
+            "etre_possede_par_personnage": owner,
+            "emplacement": "sol",
+            "reposer_dans_lieu": place,
+            "module": module,
+            "quantite": 1,
+        }));
     }
     Ok(())
 }

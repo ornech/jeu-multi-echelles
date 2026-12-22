@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/definition.personal_item_limits.v1.schema.json",
+  "title": "definition.personal_item_limits",
+  "description": "How many personal items a character carries and a private locker holds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "carried",
+    "locker"
+  ],
+  "properties": {
+    "carried": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "locker": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}

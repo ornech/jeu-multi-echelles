@@ -83,6 +83,10 @@ pub enum PersonalItemError {
     CapabilityEmpty,
     OwnerUnknown,
     HolderUnknown,
+    LimitInvalid,
+    LimitsAlreadyDefined,
+    OfferInvalid,
+    OfferAlreadyDefined,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -111,11 +115,118 @@ pub struct PersonalItems {
         serialize_with = "crate::market::as_pairs"
     )]
     capabilities: BTreeMap<ItemTypeId, Vec<ItemCapability>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    limits: Option<ItemLimits>,
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "crate::market::as_pairs"
+    )]
+    offers: BTreeMap<u64, ItemOffer>,
+    /// Number of items bought so far: the identity of the next one follows from it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    purchases: u64,
 }
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+
+/// How many personal items a character carries and a locker holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemLimits {
+    pub carried: u32,
+    pub locker: u32,
+}
+
+/// A personal item sold by the shops of one function of the ports.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemOffer {
+    pub item_type: ItemTypeId,
+    pub shop: String,
+    pub price_credits: u64,
+}
+
+/// Namespace of the identities of bought items, distinct from the quest parcels and below
+/// 2^53 so that a client reading JSON numbers keeps them exact.
+const PURCHASE_ITEM_NAMESPACE: u64 = 1 << 51;
+
+/// Receipt of a personal item bought in a shop of a port.
+pub const ITEM_PURCHASED: &str = "station.shop.item.purchased";
 
 impl PersonalItems {
     pub fn is_empty(&self) -> bool {
-        self.types.is_empty() && self.instances.is_empty()
+        self.types.is_empty()
+            && self.instances.is_empty()
+            && self.limits.is_none()
+            && self.offers.is_empty()
+    }
+
+    pub fn limits(&self) -> Option<ItemLimits> {
+        self.limits
+    }
+
+    pub fn offer(&self, offer: u64) -> Option<&ItemOffer> {
+        self.offers.get(&offer)
+    }
+
+    /// Everything the shops of the ports sell, by increasing identity.
+    pub fn offers(&self) -> impl Iterator<Item = (u64, &ItemOffer)> {
+        self.offers.iter().map(|(id, offer)| (*id, offer))
+    }
+
+    /// Whether one more item fits at this location. Floors have no limit, nor does a world
+    /// that defines none.
+    pub fn has_room(&self, location: &ItemLocation) -> bool {
+        let limit = match (self.limits, location) {
+            (Some(limits), ItemLocation::Carried(_)) => limits.carried,
+            (Some(limits), ItemLocation::Locker(_)) => limits.locker,
+            _ => return true,
+        };
+        let held = self
+            .instances
+            .values()
+            .filter(|item| item.location == *location)
+            .count();
+        u64::try_from(held).is_ok_and(|held| held < u64::from(limit))
+    }
+
+    /// The identity the next bought item receives.
+    pub(crate) fn next_purchase(&self) -> ItemId {
+        ItemId(PURCHASE_ITEM_NAMESPACE + self.purchases)
+    }
+
+    pub(crate) fn check_limits_definition(
+        &self,
+        carried: u32,
+        locker: u32,
+    ) -> Result<(), PersonalItemError> {
+        if carried == 0 || locker == 0 {
+            return Err(PersonalItemError::LimitInvalid);
+        }
+        if self.limits.is_some() {
+            return Err(PersonalItemError::LimitsAlreadyDefined);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_offer_definition(
+        &self,
+        offer: u64,
+        item_type: ItemTypeId,
+        shop: &str,
+        price_credits: u64,
+    ) -> Result<(), PersonalItemError> {
+        if !self.types.contains_key(&item_type) {
+            return Err(PersonalItemError::UnknownType);
+        }
+        if self.offers.contains_key(&offer) {
+            return Err(PersonalItemError::OfferAlreadyDefined);
+        }
+        if shop.is_empty() || price_credits == 0 {
+            return Err(PersonalItemError::OfferInvalid);
+        }
+        Ok(())
     }
 
     #[cfg(test)]
@@ -271,6 +382,27 @@ impl PersonalItems {
                     .or_default()
                     .push(capability.clone());
             }
+            FactPayload::PersonalItemLimitsDefined { carried, locker } => {
+                self.limits = Some(ItemLimits {
+                    carried: *carried,
+                    locker: *locker,
+                });
+            }
+            FactPayload::PersonalItemOfferDefined {
+                offer,
+                item_type,
+                shop,
+                price_credits,
+            } => {
+                self.offers.insert(
+                    *offer,
+                    ItemOffer {
+                        item_type: *item_type,
+                        shop: shop.clone(),
+                        price_credits: *price_credits,
+                    },
+                );
+            }
             FactPayload::PersonalItemTransferred {
                 item, owner, to, ..
             } => {
@@ -358,6 +490,30 @@ impl PersonalItems {
                             self.equipped.remove(&wearer);
                         }
                     }
+                }
+            }
+            FactPayload::Declared(declared) if declared.fact.name == ITEM_PURCHASED => {
+                let id = |field: &str| {
+                    declared
+                        .fields
+                        .get(field)
+                        .and_then(|value| u64::try_from(*value).ok())
+                };
+                if let (Some(item), Some(item_type), Some(character)) =
+                    (id("item"), id("item_type"), id("character"))
+                {
+                    let item = ItemId(item);
+                    self.instances.insert(
+                        item,
+                        PersonalItemInstance {
+                            id: item,
+                            item_type: ItemTypeId(item_type),
+                            owner: EntityId(character),
+                            location: ItemLocation::Carried(EntityId(character)),
+                            quantity: 1,
+                        },
+                    );
+                    self.purchases += 1;
                 }
             }
             FactPayload::Declared(declared) if declared.fact.name == "quest.request.accepted" => {

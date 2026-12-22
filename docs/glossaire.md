@@ -294,6 +294,10 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | Français | Anglais |
 | --- | --- |
 | cantine | `canteen` |
+| achat d'un objet en boutique | `ShopItemOrder` |
+| offre d'objet (type d'objet vendu par une boutique, à un prix) | `ItemOffer` |
+| nombre maximal d'objets portés ou rangés | `ItemLimits` |
+| objet trouvable (objet laissé dans une salle de port au départ du monde) | `FoundItem` |
 | plateau repas (présentation locale du repas commandé) | `meal tray` |
 | commande de plateau repas | `CanteenMealOrder` |
 | Datapad (appareil personnel du personnage, client) | `Datapad` |

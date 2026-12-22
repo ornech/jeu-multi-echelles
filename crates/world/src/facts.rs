@@ -753,6 +753,10 @@ fn creations(src: &Sources, reason: &str, zero: bool) -> Result<Vec<FactPayload>
             let location = match r.text("emplacement")?.as_str() {
                 "porte" => ItemLocation::Carried(kernel::EntityId(owner)),
                 "placard" => ItemLocation::Locker(kernel::EntityId(owner)),
+                "sol" => ItemLocation::StationFloor {
+                    station: kernel::EntityId(r.id("reposer_dans_lieu")?),
+                    module: u32::try_from(r.id("module")?).map_err(|_| r.bad("module"))?,
+                },
                 _ => return Err(r.bad("emplacement")),
             };
             out.push(FactPayload::PersonalItemInstanceDeclared {
@@ -908,6 +912,29 @@ fn items(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
     }
     for r in each(c, "dotation_de_depart") {
         item_type_code(c, &r, &r.text("doter")?, "doter")?;
+    }
+    for r in each(c, "convention_d_objets") {
+        let count = |column: &str| {
+            r.number(column)
+                .and_then(|n| u32::try_from(n).map_err(|_| r.bad(column)))
+        };
+        out.push(FactPayload::PersonalItemLimitsDefined {
+            carried: count("objets_portes")?,
+            locker: count("objets_au_casier")?,
+        });
+    }
+    for r in each(c, "offre_d_objet") {
+        out.push(FactPayload::PersonalItemOfferDefined {
+            offer: r.text("id")?.parse().map_err(|_| r.bad("id"))?,
+            item_type: ItemTypeId(item_type_code(
+                c,
+                &r,
+                &r.text("vendre_objet")?,
+                "vendre_objet",
+            )?),
+            shop: r.text("boutique")?,
+            price_credits: r.number("prix")?,
+        });
     }
     Ok(out)
 }

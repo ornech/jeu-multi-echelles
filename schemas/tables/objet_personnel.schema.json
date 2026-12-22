@@ -16,9 +16,24 @@
       "type": "string",
       "minLength": 1
     },
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
     "appartenir_au_type": {
       "type": "string",
       "minLength": 1
+    },
+    "reposer_dans_lieu": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "etre_possede_par_personnage": {
       "anyOf": [
@@ -43,6 +58,7 @@
   ],
   "x-references": {
     "appartenir_au_type": "objet",
+    "reposer_dans_lieu": "lieu",
     "etre_possede_par_personnage": "personnage"
   },
   "x-unique": [],
@@ -69,7 +85,8 @@
       "column": "emplacement",
       "values": [
         "porte",
-        "placard"
+        "placard",
+        "sol"
       ]
     }
   ]

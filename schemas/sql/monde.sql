@@ -325,6 +325,22 @@ create table monde."contrat_de_livraison" (
   unique ("rang")
 );
 
+create table monde."convention_d_objets" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "objets_portes" bigint not null check ("objets_portes" >= 0),
+  "objets_au_casier" bigint not null check ("objets_au_casier" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("objets_portes" > 0),
+  check ("objets_au_casier" > 0)
+);
+
 create table monde."convention_d_ordre" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -994,12 +1010,46 @@ create table monde."objet_personnel" (
   "id" bigint not null check ("id" >= 0),
   "quantite" bigint not null check ("quantite" >= 0),
   "emplacement" text not null check (length("emplacement") > 0),
+  "module" bigint check ("module" >= 0),
   "appartenir_au_type" text not null check (length("appartenir_au_type") > 0),
+  "reposer_dans_lieu" bigint check ("reposer_dans_lieu" >= 0),
   "etre_possede_par_personnage" bigint not null check ("etre_possede_par_personnage" >= 0),
   primary key ("id"),
   unique ("rang"),
   check ("quantite" > 0),
-  check ("emplacement" in ('porte', 'placard'))
+  check ("emplacement" in ('porte', 'placard', 'sol'))
+);
+
+create table monde."objet_trouvable" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "fonction_de_salle" text not null check (length("fonction_de_salle") > 0),
+  "intervalle" bigint not null check ("intervalle" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  "trouver_objet" text not null check (length("trouver_objet") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("intervalle" > 0)
+);
+
+create table monde."offre_d_objet" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "boutique" text not null check (length("boutique") > 0),
+  "prix" bigint not null check ("prix" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  "vendre_objet" text not null check (length("vendre_objet") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("prix" > 0)
 );
 
 create table monde."offrir" (
@@ -1692,8 +1742,17 @@ alter table monde."module_installe" add foreign key ("equiper_vaisseau")
 alter table monde."objet_personnel" add foreign key ("appartenir_au_type")
   references monde."objet" ("id") deferrable initially deferred;
 
+alter table monde."objet_personnel" add foreign key ("reposer_dans_lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
+
 alter table monde."objet_personnel" add foreign key ("etre_possede_par_personnage")
   references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."objet_trouvable" add foreign key ("trouver_objet")
+  references monde."objet" ("id") deferrable initially deferred;
+
+alter table monde."offre_d_objet" add foreign key ("vendre_objet")
+  references monde."objet" ("id") deferrable initially deferred;
 
 alter table monde."offrir" add foreign key ("classe_de_vaisseau")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;

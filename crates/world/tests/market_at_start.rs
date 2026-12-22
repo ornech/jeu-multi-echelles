@@ -112,9 +112,9 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
     );
     // The catalogue: definitions, among them the values a vessel class declares.
     assert!(
-        families[..start]
-            .iter()
-            .all(|t| t.ends_with(".defined") || *t == "vessel.class.property.declared"),
+        families[..start].iter().all(|t| t.ends_with(".defined")
+            || t.starts_with("definition.")
+            || *t == "vessel.class.property.declared"),
         "{:?}",
         &families[..start]
     );

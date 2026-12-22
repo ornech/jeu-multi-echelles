@@ -3007,6 +3007,30 @@ msgstr "Lampe torche"
 msgid "item.toolkit"
 msgstr "Trousse à outils"
 
+msgid "item.rifle"
+msgstr "Fusil"
+
+msgid "item.flask"
+msgstr "Gourde"
+
+msgid "item.tablet"
+msgstr "Tablette"
+
+msgid "item.radio"
+msgstr "Radio portative"
+
+msgid "item.backpack"
+msgstr "Sac à dos"
+
+msgid "item.helmet"
+msgstr "Casque"
+
+msgid "item.gloves"
+msgstr "Gants de travail"
+
+msgid "item.boots"
+msgstr "Bottes"
+
 msgid "item.pistol.description"
 msgstr "Arme de poing compacte, chargeur engagé."
 
@@ -3058,6 +3082,30 @@ msgstr "Lampe torche à faisceau large, rechargeable."
 msgid "item.toolkit.description"
 msgstr "Trousse de clés, tournevis et testeur pour les réparations courantes."
 
+msgid "item.rifle.description"
+msgstr "Arme longue de précision, crosse repliable."
+
+msgid "item.flask.description"
+msgstr "Gourde isotherme en acier."
+
+msgid "item.tablet.description"
+msgstr "Tablette de poche, écran un peu rayé."
+
+msgid "item.radio.description"
+msgstr "Émetteur-récepteur de poche, antenne courte."
+
+msgid "item.backpack.description"
+msgstr "Sac à dos de toile renforcée."
+
+msgid "item.helmet.description"
+msgstr "Casque de protection à visière."
+
+msgid "item.gloves.description"
+msgstr "Gants épais, paumes renforcées."
+
+msgid "item.boots.description"
+msgstr "Bottes montantes à semelle adhérente."
+
 msgid "personal_item.not_aboard"
 msgstr "Il faut être à bord."
 
@@ -3078,6 +3126,15 @@ msgstr "Impossible de mettre cet objet là."
 
 msgid "personal_item.not_carried"
 msgstr "Vous ne portez pas cet objet."
+
+msgid "personal_item.hands_full"
+msgstr "Vous portez déjà trop d’objets."
+
+msgid "personal_item.receiver_full"
+msgstr "Cette personne porte déjà trop d’objets."
+
+msgid "personal_storage.full"
+msgstr "Le placard est plein."
 
 msgid "personal_item.not_equipable"
 msgstr "Cet objet ne se porte pas."
@@ -3216,3 +3273,30 @@ msgstr "Aucune faction ne peut recevoir ce paiement."
 
 msgid "canteen.insufficient_funds"
 msgstr "Vous n’avez pas assez de crédits pour ce repas."
+
+msgid "client.shop.title"
+msgstr "{shop} : que prenez-vous ?"
+
+msgid "client.shop.offer"
+msgstr "{item} — {price} crédit(s)"
+
+msgid "client.shop.order"
+msgstr "E : Acheter ({shop})"
+
+msgid "client.shop.bought"
+msgstr "Achat effectué : l’objet est dans votre inventaire."
+
+msgid "shop.not_present"
+msgstr "Approchez-vous du comptoir de la boutique."
+
+msgid "shop.unavailable"
+msgstr "Cette boutique est fermée."
+
+msgid "shop.no_controller"
+msgstr "Aucune faction ne peut recevoir ce paiement."
+
+msgid "shop.insufficient_funds"
+msgstr "Vous n’avez pas assez de crédits pour cet objet."
+
+msgid "shop.unknown_offer"
+msgstr "Cette boutique ne vend pas cet objet."

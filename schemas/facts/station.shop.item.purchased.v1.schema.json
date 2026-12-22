@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.shop.item.purchased.v1.schema.json",
+  "title": "station.shop.item.purchased",
+  "description": "Personal item bought at a port shop; the item appears in the buyer's hands.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "character",
+    "module",
+    "creditor",
+    "amount",
+    "offer",
+    "item",
+    "item_type"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "creditor": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "item": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "item_type": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

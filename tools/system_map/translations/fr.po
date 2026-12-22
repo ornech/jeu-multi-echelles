@@ -1617,6 +1617,12 @@ msgstr "quête"
 msgid "fact.definition.quest_template"
 msgstr "gabarit de quête défini"
 
+msgid "fact.definition.personal_item_limits"
+msgstr "nombre maximal d'objets défini"
+
+msgid "fact.definition.personal_item_offer"
+msgstr "objet vendu en boutique défini"
+
 msgid "fact.npc.individual.materialized"
 msgstr "habitant matérialisé"
 

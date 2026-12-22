@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/definition.personal_item_offer.v1.schema.json",
+  "title": "definition.personal_item_offer",
+  "description": "A personal item type sold by the shops of a function, and its price in whole credits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "offer",
+    "item_type",
+    "shop",
+    "price_credits"
+  ],
+  "properties": {
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "item_type": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "shop": {
+      "type": "string",
+      "minLength": 1
+    },
+    "price_credits": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}

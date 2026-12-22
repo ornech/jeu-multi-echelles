@@ -26,6 +26,7 @@ CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, s
 CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par
 CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, pause toutes les, statut, source, provisoire, remplacé par
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, débit de carburant, capacité du réservoir, capacité de caisson, plafond d'accélération, statut, source
+CONVENTION_D_OBJETS: id convention d'objets, objets portés, objets au casier, statut, source, provisoire, remplacé par
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
 CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
@@ -58,7 +59,9 @@ MÉMOIRE: id mémoire
 MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
 NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, réponse, statut, source
 OBJET: id objet, désignation, sprite, portable, fonctions, statut, source
-OBJET_PERSONNEL: id objet personnel, quantité, emplacement
+OBJET_PERSONNEL: id objet personnel, quantité, emplacement, module
+OBJET_TROUVABLE: id objet trouvable, fonction de salle, intervalle, statut, source, provisoire, remplacé par
+OFFRE_D_OBJET: id offre d'objet, boutique, prix, statut, source, provisoire, remplacé par
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
@@ -181,6 +184,7 @@ RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION
 RELIER, 0N INTERFACE, 0N INTERFACE
 REMPLIR_AU_DÉPART, 0N VAISSEAU, 0N UNITÉ: quantité, statut, source
 RENDRE, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+REPOSER_DANS_LIEU, 01 OBJET_PERSONNEL, 0N LIEU
 RÉDIGER_ANNOTATION, 11 ANNOTATION, 0N PERSONNAGE
 RÉGIR_ORGANISATION, 01 STATUTS, 11 ORGANISATION
 SERVIR_JOURNAL, 11 ROBOT, 01 JOURNAL: date de synchronisation
@@ -193,8 +197,10 @@ STOCKER_JOURS, 11 MODÈLE_DE_MINE, 0N VALEUR_SOURCÉE
 SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
 TRANSPORTER_COLIS, 11 GABARIT_DE_QUÊTE, 0N OBJET
+TROUVER_OBJET, 11 OBJET_TROUVABLE, 0N OBJET
 UTILISER_GROUPE_DE_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N GROUPE_DE_PROPULSION
 UTILISER_SYSTÈME_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N SYSTÈME
+VENDRE_OBJET, 11 OFFRE_D_OBJET, 0N OBJET
 VERSIONNER, 11 VERSION_DE_MODÈLE_DE_ROBOT, 0N MODÈLE_DE_ROBOT
 VISER_ORGANISATION, 01 RÈGLE_D_ENGAGEMENT, 0N [cible] ORGANISATION
 ÉCRIRE_PERSONNAGE, 01 ENTRÉE, 0N PERSONNAGE

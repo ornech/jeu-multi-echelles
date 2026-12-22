@@ -42,7 +42,7 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 		return false
 	if str(data.get("id", "")).is_empty() or str(data.get("source", "")) == zone:
 		return false
-	return zone != "locker" or _items.size() < _capacity
+	return _capacity == 0 or _items.size() < _capacity
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
@@ -124,9 +124,12 @@ func _render() -> void:
 	for child in _slots.get_children():
 		_slots.remove_child(child)
 		child.queue_free()
-	_count.text = "%d / %d rangés" % [_items.size(), _capacity] if zone == "locker" \
-			else "%d objet(s) porté(s)" % _items.size()
-	var slot_count := _capacity if zone == "locker" else maxi(_items.size() + 1, 4)
+	var stored := "rangés" if zone == "locker" else "portés"
+	_count.text = "%d / %d %s" % [_items.size(), _capacity, stored] if _capacity > 0 \
+			else "%d objet(s) %s" % [_items.size(), stored]
+	# Without a declared capacity, one free slot always remains to receive a drop.
+	var slot_count := maxi(_capacity, _items.size()) if _capacity > 0 \
+			else maxi(_items.size() + 1, 4)
 	for index in slot_count:
 		var slot := Slot.new()
 		slot.zone = zone

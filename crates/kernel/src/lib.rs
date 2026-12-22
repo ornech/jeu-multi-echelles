@@ -112,8 +112,8 @@ pub use ledger::{Ledger, LedgerDirection, LedgerError, LedgerRegistry, Quantity,
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
 pub use personal_items::{
-    ItemCapability, ItemId, ItemLocation, ItemTypeId, PersonalItemError, PersonalItemInstance,
-    PersonalItemType, PersonalItems, initial_uniform_item,
+    ItemCapability, ItemId, ItemLimits, ItemLocation, ItemOffer, ItemTypeId, PersonalItemError,
+    PersonalItemInstance, PersonalItemType, PersonalItems, initial_uniform_item,
 };
 pub use pilot::{
     PilotContainer, PilotFlight, PilotImage, PilotJump, PilotVessel, PilotView,

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.shop.item.order.v1.schema.json",
+  "title": "station.shop.item.order",
+  "description": "Order of one personal item at the counter of a port shop.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "module",
+    "offer"
+  ],
+  "properties": {
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

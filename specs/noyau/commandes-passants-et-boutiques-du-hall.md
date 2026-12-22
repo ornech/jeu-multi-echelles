@@ -19,7 +19,7 @@ Les services déjà annoncés par le plan prennent la forme de boutiques dispos�
 
 ### Actions à prévoir — catalogue validé par JF le 2026-12-16
 
-Ce catalogue valide les actions à concevoir pour les boutiques ; leurs conditions, conséquences et interfaces restent à spécifier avant leur implémentation.
+Ce catalogue valide les actions à concevoir pour les boutiques ; leurs conditions, conséquences et interfaces restent à spécifier avant leur implémentation. L'achat d'objets est spécifié dans `capacites-des-objets.md` (règle 7).
 
 - **Capitainerie** : consulter les informations du port ; déclarer une arrivée ou un départ ; demander une autorisation d'accès ou d'intervention ; signaler un problème de quai.
 - **Commerce** : consulter les offres disponibles, y compris celles d'autres factions. Le flux existant des contrats de transport de conteneurs reste inchangé : aucune action, règle ou étape de ce flux n'est modifiée par ce catalogue.

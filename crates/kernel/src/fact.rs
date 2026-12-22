@@ -1171,6 +1171,17 @@ pub enum FactPayload {
         delay_ticks: u64,
         texts: BTreeMap<String, String>,
     },
+    /// `definition.personal_item_limits` v1: how many personal items a character carries and
+    /// a locker holds (`specs/noyau/capacites-des-objets.md`).
+    PersonalItemLimitsDefined { carried: u32, locker: u32 },
+    /// `definition.personal_item_offer` v1: a personal item sold by the shops of one function
+    /// of the ports (`specs/noyau/capacites-des-objets.md`).
+    PersonalItemOfferDefined {
+        offer: u64,
+        item_type: ItemTypeId,
+        shop: String,
+        price_credits: u64,
+    },
     /// `definition.inhabitant_names` v1: the given and family names an inhabitant the world
     /// materializes is named from (`specs/noyau/quete-du-colis-personnel.md`, QC-R4).
     InhabitantNamesDefined {
@@ -1805,6 +1816,15 @@ enum FactPayloadByType {
         delay_ticks: u64,
         texts: BTreeMap<String, String>,
     },
+    #[serde(rename = "definition.personal_item_limits")]
+    PersonalItemLimitsDefined { carried: u32, locker: u32 },
+    #[serde(rename = "definition.personal_item_offer")]
+    PersonalItemOfferDefined {
+        offer: u64,
+        item_type: ItemTypeId,
+        shop: String,
+        price_credits: u64,
+    },
     #[serde(rename = "definition.inhabitant_names")]
     InhabitantNamesDefined {
         given_names: Vec<String>,
@@ -2035,6 +2055,8 @@ impl FactPayload {
             FactPayload::PersonalItemTypeDefined { .. } => "personal_item.type.defined",
             FactPayload::PersonalItemCapabilityDefined { .. } => "personal_item.capability.defined",
             FactPayload::QuestTemplateDefined { .. } => "definition.quest_template",
+            FactPayload::PersonalItemLimitsDefined { .. } => "definition.personal_item_limits",
+            FactPayload::PersonalItemOfferDefined { .. } => "definition.personal_item_offer",
             FactPayload::InhabitantNamesDefined { .. } => "definition.inhabitant_names",
             FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
             FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
@@ -2223,6 +2245,8 @@ impl FactPayload {
                 | FactPayload::PersonalItemTypeDefined { .. }
                 | FactPayload::PersonalItemCapabilityDefined { .. }
                 | FactPayload::QuestTemplateDefined { .. }
+                | FactPayload::PersonalItemLimitsDefined { .. }
+                | FactPayload::PersonalItemOfferDefined { .. }
                 | FactPayload::InhabitantNamesDefined { .. }
         )
     }

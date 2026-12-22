@@ -238,6 +238,16 @@ pub trait WorldPort: Send {
         false
     }
 
+    /// How many personal items a character carries and a locker holds, if the world says so.
+    fn personal_item_limits(&self) -> Option<kernel::ItemLimits> {
+        None
+    }
+
+    /// Everything the shops of the ports sell.
+    fn personal_item_offers(&self) -> Vec<(u64, kernel::ItemOffer)> {
+        Vec::new()
+    }
+
     /// Effective geometry of a place after materialization, if it has one.
     fn place_layout(&self, _place: EntityId) -> Option<String> {
         None
@@ -703,6 +713,17 @@ impl WorldPort for Kernel {
     }
     fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
         Kernel::in_station_port(self, character, station)
+    }
+
+    fn personal_item_limits(&self) -> Option<kernel::ItemLimits> {
+        self.personal_items().limits()
+    }
+
+    fn personal_item_offers(&self) -> Vec<(u64, kernel::ItemOffer)> {
+        self.personal_items()
+            .offers()
+            .map(|(id, offer)| (id, offer.clone()))
+            .collect()
     }
 
     fn place_layout(&self, place: EntityId) -> Option<String> {

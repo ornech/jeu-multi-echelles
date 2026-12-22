@@ -76,7 +76,7 @@ QC-R9. Accepter est une intention `quest.accept` du personnage, validée par le 
 - la demande n'est plus ouverte (déjà prise, expirée) ;
 - le personnage n'est pas dans le hall du demandeur ;
 - le demandeur n'est plus présent (mort ou parti) ;
-- l'inventaire porté du personnage ne peut pas recevoir le colis.
+- l'inventaire porté du personnage ne peut pas recevoir le colis (limite d'objets portés, `capacites-des-objets.md`, règle 6).
 
 QC-R10. Acceptée, l'intention produit dans le même fait atomique :
 

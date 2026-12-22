@@ -2280,6 +2280,19 @@ fn the_aboard_message_names_the_client_functions_of_the_carried_items() {
 
 /// Test setup puts the real controlled character in a generated canteen, without a walk fixture.
 fn canteen_customer() -> (Kernel, EntityId, EntityId, u32) {
+    customer_in("cantine")
+}
+
+/// The function of a port module, and the kiosks it gathers when it is a market place.
+fn rooms_of(module: &serde_json::Value) -> impl Iterator<Item = &str> {
+    let kiosks = module["places"].as_array().into_iter().flatten();
+    std::iter::once(&module["function"])
+        .chain(kiosks)
+        .filter_map(|room| room.as_str())
+}
+
+/// The same for any room function of the port where the character's vessel is moored.
+fn customer_in(function: &str) -> (Kernel, EntityId, EntityId, u32) {
     let mut kernel = world().kernel.clone();
     let character = controlled(&kernel);
     let vessel = kernel.vessel_view(character).unwrap().vessel;
@@ -2290,7 +2303,7 @@ fn canteen_customer() -> (Kernel, EntityId, EntityId, u32) {
         .as_array()
         .unwrap()
         .iter()
-        .find(|module| module["function"] == "cantine")
+        .find(|module| rooms_of(module).any(|room| room == function))
         .unwrap()["id"]
         .as_u64()
         .unwrap() as u32;
@@ -2429,6 +2442,79 @@ fn canteen_meal_pays_current_faction_once_and_never_takes_individual_food_stock(
         );
         assert!(
             matches!(reply.send, Some(ServerMessage::View { content: ViewContent::Balance { balance, .. }, .. }) if balance == player_before - price),
+            "{reply:?}"
+        );
+    }
+}
+
+/// CO-T07 through the wire: a client that resends its order pays once.
+#[test]
+fn a_shop_order_resent_by_the_client_is_paid_once() {
+    let start = &world().kernel;
+    let vessel = start.vessel_view(controlled(start)).unwrap().vessel;
+    let port: serde_json::Value = serde_json::from_str(
+        start
+            .place_layout(start.moored_at(vessel).unwrap())
+            .unwrap()
+            .1,
+    )
+    .unwrap();
+    let functions: Vec<_> = port["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(rooms_of)
+        .collect();
+    let (offer, shop, price) = start
+        .personal_items()
+        .offers()
+        .find(|(_, offer)| functions.contains(&offer.shop.as_str()))
+        .map(|(id, offer)| (id, offer.shop.clone(), offer.price_credits))
+        .expect("a shop of this port sells something");
+    let (kernel, character, _, module) = customer_in(&shop);
+    let before = kernel.credit_balance(character).unwrap();
+    let unit = 10_i64.pow(kernel.credit_unit().unwrap().1 as u32);
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(kernel),
+        world().time,
+        None,
+        1,
+        None,
+        world().items.clone(),
+    );
+    for _ in 0..2 {
+        let mut client = open(&server, 1);
+        let reply = send(
+            &mut client,
+            &Signed::IntentSubmit(SubmitBody {
+                request: 1,
+                intent_id: "shop-payment".into(),
+                intent: ProtocolIntentBody {
+                    kind: "station.shop.item.order".into(),
+                    type_version: 1,
+                    payload: serde_json::json!({"module": module, "offer": offer}),
+                },
+            }),
+        );
+        assert!(
+            matches!(
+                reply.send,
+                Some(ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                })
+            ),
+            "{reply:?}"
+        );
+        let reply = send(
+            &mut client,
+            &Signed::Query(protocol::message::QueryBody::Balance { request: 2 }),
+        );
+        assert!(
+            matches!(reply.send, Some(ServerMessage::View { content: ViewContent::Balance { balance, .. }, .. }) if balance == before - price as i64 * unit),
             "{reply:?}"
         );
     }

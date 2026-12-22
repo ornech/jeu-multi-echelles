@@ -794,7 +794,26 @@ impl Connection {
             return Ok(None);
         };
         let layout = serde_json::from_str(&json).map_err(|_| "places.invalid_recorded_layout")?;
-        Ok(Some(ServerMessage::PortLayout { tick, dock, layout }))
+        let shops = port
+            .personal_item_offers()
+            .into_iter()
+            .map(|(offer, sold)| {
+                let look = world.items.of(sold.item_type.0);
+                protocol::message::ShopOffer {
+                    offer,
+                    shop: sold.shop,
+                    designation: look.designation,
+                    sprite: look.sprite,
+                    price_credits: sold.price_credits,
+                }
+            })
+            .collect();
+        Ok(Some(ServerMessage::PortLayout {
+            tick,
+            dock,
+            layout,
+            shops,
+        }))
     }
 
     pub fn receive(&mut self, text: &str) -> Reply {

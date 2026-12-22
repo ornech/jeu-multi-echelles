@@ -81,6 +81,11 @@ pub enum IntentBody {
     CanteenMealOrder {
         module: u32,
     },
+    /// Buys one personal item offered by the shop the character stands in.
+    ShopItemOrder {
+        module: u32,
+        offer: u64,
+    },
     Door {
         station: bool,
         first: String,

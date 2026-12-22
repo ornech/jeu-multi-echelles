@@ -29,6 +29,7 @@ func _run() -> void:
 		panel.transfer_requested.connect(func(item_id: String, target: String) -> void:
 			transfers.append([item_id, target]))
 		panel.equip_requested.connect(func(item_id: String) -> void: equipment.append(item_id))
+		panel.set_capacities(6, 8)
 		panel.configure([
 			{"id": "pistol", "designation": "Pistolet", "sprite": "pistolet",
 				"description": "Arme de poing.", "owned": true, "use_lines": ["Tir — dégâts 2"]},
@@ -142,6 +143,19 @@ func _run() -> void:
 		if locker._can_drop_data(Vector2.ZERO, {"id": "ninth", "source": "carried"}):
 			failed += 1
 			push_error("The locker area accepted a drop beyond its eight-item capacity")
+		var hands: Control = panel.get("_carried_area")
+		var carried: Array[Dictionary] = []
+		for index in 5:
+			carried.append({"id": "carried_%d" % index, "designation": "Objet"})
+		hands.set_items(carried, 6)
+		if not hands._can_drop_data(Vector2.ZERO, {"id": "last", "source": "locker"}):
+			failed += 1
+			push_error("The sixth item should fit in the hands")
+		carried.append({"id": "carried_5", "designation": "Objet"})
+		hands.set_items(carried, 6)
+		if hands._can_drop_data(Vector2.ZERO, {"id": "seventh", "source": "locker"}):
+			failed += 1
+			push_error("The hands accepted more items than their limit")
 		viewport.remove_child(panel)
 		panel.free()
 	print("Personal storage layout: %d failure(s)" % failed)

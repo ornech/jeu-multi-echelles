@@ -409,7 +409,25 @@ pub enum ViewContent {
     PersonalItems {
         items: Vec<PersonalItemEntry>,
         equipped: Option<u64>,
+        /// How many items the character carries and its locker holds; absent when the world
+        /// sets no limit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        carried_capacity: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        locker_capacity: Option<u32>,
     },
+}
+
+/// A personal item sold in the shops of one function of a port.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopOffer {
+    pub offer: u64,
+    /// Function of the port module or kiosk that sells it.
+    pub shop: String,
+    /// Translation key of the item's name.
+    pub designation: String,
+    pub sprite: String,
+    pub price_credits: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -587,6 +605,9 @@ pub enum ServerMessage {
         tick: u64,
         dock: u32,
         layout: serde_json::Value,
+        /// What the shops of the port sell.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        shops: Vec<ShopOffer>,
     },
     /// What the character perceives of its vessel at a tick, sent without request
     /// (specs/noyau/bord-du-vaisseau.md, section 3.1). No entity identifier.
