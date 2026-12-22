@@ -206,7 +206,7 @@ fn another_establishment_does_not_change_a_plan() {
         base("first", 6, 5_000),
         base("second", 12, 25_000),
         base("third", 6, 900),
-        station("fourth", 40, 30_000),
+        station("fourth", 24, 30_000),
     ];
     let plans = |bases: &[Settlement]| -> Vec<Port> {
         bases
