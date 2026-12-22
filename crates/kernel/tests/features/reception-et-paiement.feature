@@ -11,7 +11,7 @@ Fonctionnalité: Réception automatique et paiement
       Étant donné un contrat accepté dont le conteneur est à bord, à la station destinataire
       Quand le conteneur est déchargé
       Alors le contrat est clôturé
-      Et le paiement plein est versé une seule fois au compte personnel
+      Et le paiement plein, frais de trajet et part d'équipage déduits, est versé une seule fois au compte personnel
 
     Scénario: Déchargement hors de la destination
       Étant donné un contrat accepté dont le conteneur est à bord, à une autre station
@@ -28,7 +28,7 @@ Fonctionnalité: Réception automatique et paiement
       Et aucun paiement n'est versé
       Quand le joueur déclare la livraison partielle définitive
       Alors le contrat est clôturé
-      Et le paiement est proportionnel à la quantité reçue
+      Et le paiement, frais de trajet et part d'équipage déduits, est proportionnel à la quantité reçue
 
   Règle: Un contrat ne se paie qu'une fois
 

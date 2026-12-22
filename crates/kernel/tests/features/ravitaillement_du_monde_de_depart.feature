@@ -8,6 +8,7 @@ Fonctionnalité: Ravitaillement du monde de départ
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Validé par JF le 2026-12-04 (« je valide ») : ne se modifie plus sans son accord.
   Modifié avec l'accord de JF le 2026-12-10 : au moins 3 lignes de marché par station (la cartographie économique T0 en ajoute : 13 à Kourou, 17 à Tycho).
+  Modifié le 2026-12-23 (grille des prix validée par JF le 2026-12-22) : le premier chargement dépend des prix, il n'est plus fixé au métal.
 
   @simplification
   Règle: Le cargo, les marchés et les caisses sont dans l'état zéro (RM-T01 à RM-T04)
@@ -35,7 +36,7 @@ Fonctionnalité: Ravitaillement du monde de départ
     Exemple: premier départ vers Tycho
       Étant donné un monde de départ créé avec la racine de hasard "r1"
       Quand le monde avance de 3 heures
-      Alors le cargo a chargé à Kourou des caissons de métal payés par la caisse de Tycho
+      Alors le cargo a chargé à Kourou des caissons de biens consommés à Tycho payés par sa caisse
       Et le cargo est en vol vers la Colonie de Tycho
       Et la somme des soldes des caisses est inchangée
 

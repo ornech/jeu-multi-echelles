@@ -10,7 +10,7 @@ Fonctionnalité: Boucle du contrat de livraison
       Étant donné un contrat accepté dont le conteneur est à bord, à la station destinataire
       Quand le conteneur est sorti de la soute par un transfert
       Alors le contrat est clôturé
-      Et le paiement plein est versé une seule fois au compte personnel
+      Et le paiement plein, frais de trajet et part d'équipage déduits, est versé une seule fois au compte personnel
 
     Scénario: Retrait par transfert hors de la destination
       Étant donné un contrat accepté dont le conteneur est à bord, à une autre station

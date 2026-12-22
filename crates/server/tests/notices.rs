@@ -13,11 +13,16 @@ fn the_launch_signals_the_unloaded_data() {
     std::fs::create_dir_all(&work).expect("a directory");
     let enrolments = work.join("enrolments.json");
     let _ = std::fs::remove_file(&enrolments);
+    // Its own run folder: a run saved by an older starting world would refuse the launch.
+    let state = work.join("state");
+    let _ = std::fs::remove_dir_all(&state);
     // An address nothing can listen on: the launch stops after the loading.
     let output = Command::new(env!("CARGO_BIN_EXE_server"))
         .args(["run", "--listen", "not-an-address"])
         .arg("--data")
         .arg(&root)
+        .arg("--state")
+        .arg(&state)
         .arg("--enrolments")
         .arg(&enrolments)
         .arg("--cert-out")

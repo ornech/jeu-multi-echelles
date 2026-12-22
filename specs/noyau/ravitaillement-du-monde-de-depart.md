@@ -25,7 +25,7 @@ Nouveau fichier `data/monde-depart/ravitaillement.toml`, lu par `starting_world`
 | `acceleration` | 9 810 mm/s² | `service_de_ravitaillement.json` |
 | `duree_par_caisson` | 900 000 ms | idem |
 
-**Marchés** (tables `[[marche]]`, un établissement et un bien par ligne, tous les champs de `ligne_de_marche`) : Kourou reçoit les trois lignes du Relais des Quais (textile et sucre consommés, métal produit), Tycho les trois lignes des Serres d'Utopia (textile et sucre produits, métal consommé), avec les prix de la grille du commerce et les mêmes productions, consommations de référence, sensibilités, couverture et durée de période.
+**Marchés** : les lignes de marché de Kourou et de Tycho viennent de la cartographie économique T0 (`economie-quantification-t0.json`), aux prix de la grille du commerce validée par JF le 2026-12-22 ; le fichier du ravitaillement n'ajoute que les lignes que la cartographie ne porte pas. (Mise à jour du 2026-12-23 : les trois lignes par établissement de la version initiale sont remplacées.)
 
 **Première échéance** : 3 600 000 ms (une heure du monde) pour les six lignes, au lieu d'une semaine ; la période reste d'une semaine (réponse de JF : un premier départ quelques minutes réelles après le démarrage, à k = 24).
 
@@ -69,9 +69,9 @@ Les refus du composant (`supply_*`, `market_*`, `credit_*`) s'appliquent à l'im
 | --- | --- |
 | RM-T01 | L'état zéro contient un service entre Kourou et Tycho dont le porteur est un Polo à quai à Kourou, au réservoir plein, avec 4 caissons vides dans sa soute. |
 | RM-T02 | Aucun membre d'équipage du porteur n'est contrôlé par un compte ; même racine, même porteur. |
-| RM-T03 | Kourou et Tycho ont chacun trois lignes de marché et une caisse ; la première échéance est à une heure du monde. |
+| RM-T03 | Kourou et Tycho ont chacun au moins trois lignes de marché et une caisse ; la première échéance est à une heure du monde. |
 | RM-T04 | Le FactLog après la genèse ne contient toujours que les définitions puis un point de contrôle (GE-T02) ; les totaux de la genèse sont inchangés (GE-T03, GE-T05). |
-| RM-T05 | En avançant le monde jusqu'à la première échéance, puis jusqu'à la fin des chargements, le porteur charge à Kourou des caissons de métal payés par la caisse de Tycho, fait le plein et part pour Tycho ; il n'est plus à quai à Kourou. |
+| RM-T05 | En avançant le monde jusqu'à la première échéance, puis jusqu'à la fin des chargements, le porteur charge à Kourou des caissons de biens consommés à Tycho, payés par sa caisse, fait le plein et part pour Tycho ; il n'est plus à quai à Kourou. |
 | RM-T06 | Chaque cas de la section 5 refuse la genèse avec son motif. |
 | RM-T07 | La somme des soldes des caisses est la même avant et après les achats (conservation). |
 

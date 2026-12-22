@@ -956,15 +956,23 @@ fn same_carrier(world: &mut GenesisWorld) {
     assert_eq!(world.carriers[0], world.carriers[1]);
 }
 
-#[then(regex = r"^le cargo a chargé à (\S+) des caissons de (\S+) payés par la caisse de (\S+)$")]
-fn carrier_loaded(world: &mut GenesisWorld, seller: String, good: String, buyer: String) {
+#[then(
+    regex = r"^le cargo a chargé à (\S+) des caissons de biens consommés à (\S+) payés par sa caisse$"
+)]
+fn carrier_loaded(world: &mut GenesisWorld, seller: String, buyer: String) {
     let seller = world.place_named(&seller);
     let buyer = world.place_named(&buyer);
-    let code = catalogue_rows("bien.json")
-        .into_iter()
-        .find(|g| g["id"] == identifier(&good).as_str())
+    let lines = world.rows("ligne_de_marche");
+    let consumed: BTreeSet<&str> = lines
+        .iter()
+        .filter(|l| int(&l["tenir_marche"]) == buyer && int(&l["consommation_de_reference"]) > 0)
+        .filter_map(|l| l["porter_sur_bien"].as_str())
+        .collect();
+    let consumed: BTreeSet<i64> = catalogue_rows("bien.json")
+        .iter()
+        .filter(|g| g["id"].as_str().is_some_and(|id| consumed.contains(id)))
         .map(|g| int(&g["code"]))
-        .unwrap_or_else(|| panic!("no good {good}"));
+        .collect();
     let containers: BTreeSet<i64> = carrier_containers(world)
         .into_iter()
         .map(|(c, _)| i64::try_from(c.0).expect("an id"))
@@ -986,7 +994,7 @@ fn carrier_loaded(world: &mut GenesisWorld, seller: String, good: String, buyer:
         assert!(containers.contains(&fields["container"]), "{fields:?}");
         assert_eq!(fields["seller"], seller, "{fields:?}");
         assert_eq!(fields["buyer"], buyer, "{fields:?}");
-        assert_eq!(fields["good"], code, "{fields:?}");
+        assert!(consumed.contains(&fields["good"]), "{fields:?}");
     }
 }
 

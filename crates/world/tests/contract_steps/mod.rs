@@ -31,6 +31,8 @@ struct Base {
     character: EntityId,
     vessel: EntityId,
     containers: Vec<EntityId>,
+    /// The rows of the starting world.
+    rows: starting_world::Rows,
 }
 
 fn base() -> &'static Base {
@@ -50,6 +52,7 @@ fn base() -> &'static Base {
             vessel: view.vessel,
             containers: view.containers.iter().map(|c| c.id).collect(),
             kernel: loaded.kernel,
+            rows,
             character,
         }
     })
@@ -86,6 +89,31 @@ fn intent(id: &str, body: IntentBody) -> Intent {
 
 fn balance(kernel: &Kernel, holder: EntityId) -> i64 {
     kernel.credit_balance(holder).unwrap_or(0)
+}
+
+/// What the carrier pays the port of arrival out of a payment for the trip of the offer: the
+/// trip expense, never above the payment, then the crew's share of the rest.
+fn expenses(payment: i64) -> i64 {
+    let rows = &base().rows;
+    let zone = |station: EntityId| {
+        rows["lieu_de_fret"]
+            .iter()
+            .find(|p| p["desservir_en_fret"].as_u64() == Some(station.0))
+            .expect("a freight zone")["zone"]
+            .as_i64()
+            .expect("a zone")
+    };
+    let (from, to) = (zone(ORIGIN), zone(DESTINATION));
+    let number = |row: &serde_json::Value, field: &str| row[field].as_i64().expect("a number");
+    let tariff = rows["tarif_de_zone"]
+        .iter()
+        .find(|t| {
+            let pair = (number(t, "premiere_zone"), number(t, "seconde_zone"));
+            pair == (from, to) || pair == (to, from)
+        })
+        .expect("a zone tariff");
+    let trip = number(tariff, "frais_de_trajet").min(payment);
+    trip + (payment - trip) * number(tariff, "part_equipage") / 1_000
 }
 
 /// The accounts a delivery moves money between.
@@ -650,7 +678,7 @@ fn no_penalty(world: &mut GenesisWorld) {
     .unwrap()
     .payment;
     let delta = balance(c.kernel(), DESTINATION) - c.destination_after_accept;
-    assert_eq!(delta, -payment);
+    assert_eq!(delta, -payment + expenses(payment));
 }
 
 #[then(regex = r"^le transporteur a reçu le paiement de (\d+) crédits$")]
@@ -677,7 +705,7 @@ fn penalty_received(world: &mut GenesisWorld, credits: i64) {
     .unwrap()
     .payment;
     let delta = balance(c.kernel(), DESTINATION) - c.destination_after_accept;
-    assert_eq!(delta, -payment + credits * CREDIT);
+    assert_eq!(delta, -payment + expenses(payment) + credits * CREDIT);
 }
 
 #[then(regex = r"^le transporteur a récupéré (\d+) crédits? de sa caution de (\d+) crédits$")]
@@ -692,8 +720,12 @@ fn deposit_partly_returned(world: &mut GenesisWorld, returned: i64, deposit: i64
     .payment;
     let carrier = base().character;
     let gain = balance(c.kernel(), carrier) - c.carrier_after_accept;
-    // The carrier is paid, then loses the part of the deposit it did not recover.
-    assert_eq!(gain, payment - (deposit - returned) * CREDIT);
+    // The carrier is paid net of the trip expenses, then loses the part of the deposit it did
+    // not recover.
+    assert_eq!(
+        gain,
+        payment - expenses(payment) - (deposit - returned) * CREDIT
+    );
     assert_eq!(
         c.kernel().credit_available(carrier),
         Some(balance(c.kernel(), carrier))
@@ -771,7 +803,9 @@ fn runs_equal(world: &mut GenesisWorld) {
 // Steps of `reception-et-paiement.feature` (specs/noyau/reception-et-paiement.md).
 
 /// The quantity of the contract of the scenarios of the reception, in kg.
-const RECEIVED_LOT: i64 = 1_000;
+const RECEIVED_LOT: i64 = 10_000;
+/// What is left of it when a part was lost; enough for a payment above the trip expense.
+const RECEIVED_PART: i64 = 9_000;
 
 fn accepted_lot(world: &mut GenesisWorld) -> &mut Contract {
     world_and_offer(world);
@@ -797,7 +831,7 @@ fn container_elsewhere(world: &mut GenesisWorld) {
 #[given("un contrat accepté dont le conteneur a perdu une partie de son contenu")]
 fn container_lost_part(world: &mut GenesisWorld) {
     let c = accepted_lot(world);
-    c.load(0, Some(RECEIVED_LOT / 2));
+    c.load(0, Some(RECEIVED_PART));
     c.travel();
 }
 
@@ -878,23 +912,31 @@ fn nothing_paid(world: &mut GenesisWorld) {
     assert_eq!(paid, c.carrier_after_accept, "the carrier was paid");
 }
 
-#[then("le paiement plein est versé une seule fois au compte personnel")]
+#[then(
+    "le paiement plein, frais de trajet et part d'équipage déduits, est versé une seule fois au compte personnel"
+)]
 fn full_payment_once(world: &mut GenesisWorld) {
     let c = contract(world);
     let child = c.children[0];
     let payment = c.kernel().delivery_contract(child).unwrap().payment;
     let delta = balance(c.kernel(), base().character) - c.carrier_after_accept;
-    assert_eq!(delta, payment);
+    let net = payment - expenses(payment);
+    assert!(net > 0, "the lot must leave the carrier something");
+    assert_eq!(delta, net);
 }
 
-#[then("le paiement est proportionnel à la quantité reçue")]
+#[then(
+    "le paiement, frais de trajet et part d'équipage déduits, est proportionnel à la quantité reçue"
+)]
 fn proportional_payment(world: &mut GenesisWorld) {
     let c = contract(world);
     let child = c.children[0];
     let contract = c.kernel().delivery_contract(child).unwrap();
-    let expected = contract.payment * (RECEIVED_LOT / 2) / contract.quantity;
+    let expected = contract.payment * RECEIVED_PART / contract.quantity;
     let delta = balance(c.kernel(), base().character) - c.carrier_after_accept;
-    assert_eq!(delta, expected);
+    let net = expected - expenses(expected);
+    assert!(net > 0, "the part must leave the carrier something");
+    assert_eq!(delta, net);
 }
 
 #[then("l'intention est refusée")]
