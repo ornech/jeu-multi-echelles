@@ -73,13 +73,10 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 ## when it starts below; along a curve when the place is too far out for its orbit to be followed.
 static func _plan_approach(made: Dictionary, body: Dictionary, from: Vector2, to: Vector2,
 		lowest: float, settings: Dictionary) -> void:
-	var near := to.length() <= float(body.radius_m) * float(settings.orbit_radii)
-	# A place near the body turns with it; a place at a balance point, with its orbit.
-	var turning := "rotation_ndeg_per_day" if near else "mean_motion_ndeg_per_day"
-	made.end_rate = deg_to_rad(float(body.get(turning, 0)) / 1.0e9) / DAY_S * made.span_s
+	made.end_rate = place_rate(body, to, settings) * made.span_s
 	made.orbit_radius = maxf(lowest, to.length())
 	made.sense = -1.0 if made.end_rate < 0.0 else 1.0
-	if not near:
+	if not _near(body, to, settings):
 		made.shape = "curve"
 		var along: Vector2 = to.normalized().orthogonal() * -made.sense
 		var points := _curve(from, to, along, lowest)
@@ -111,6 +108,17 @@ static func _plan_approach(made: Dictionary, body: Dictionary, from: Vector2, to
 	made.start_rate = made.rate
 
 
+## The rate, in radians a second, at which a place at `at` turns around `body`: with it when it is
+## near, with its orbit at a balance point.
+static func place_rate(body: Dictionary, at: Vector2, settings: Dictionary) -> float:
+	var turning := "rotation_ndeg_per_day" if _near(body, at, settings) else "mean_motion_ndeg_per_day"
+	return deg_to_rad(float(body.get(turning, 0)) / 1.0e9) / DAY_S
+
+
+static func _near(body: Dictionary, at: Vector2, settings: Dictionary) -> bool:
+	return at.length() <= float(body.radius_m) * float(settings.orbit_radii)
+
+
 ## The steady rate that takes the angle over `turn`, the way the body turns; `left` is the rate at
 ## the start, NAN for a vessel already going round, slowing down as it rises to the orbit.
 static func _go_round(made: Dictionary, turn: float, left: float) -> void:
@@ -130,10 +138,12 @@ static func _go_round(made: Dictionary, turn: float, left: float) -> void:
 	made.start_rate = made.rate * faster if is_nan(left) else left
 
 
-## The vessel on the route at `time_ms`: {"position", "velocity", "nose"}. Past the arrival, it goes
-## on along its orbit, or with the place it reached.
+## The vessel on the route at `time_ms`: {"position", "velocity", "nose"}. Before the departure, it
+## turns with the place it leaves; past the arrival, it goes on along its orbit, or with the place
+## it reached.
 static func at(made: Dictionary, time_ms: float) -> Dictionary:
-	var u := maxf((time_ms - made.departure_ms) / 1000.0 / made.span_s, 0.0)
+	var elapsed: float = (time_ms - made.departure_ms) / 1000.0 / made.span_s
+	var u := maxf(elapsed, 0.0)
 	if made.shape == "curve":
 		return _on_curve(made, u)
 	if u < made.line:
@@ -148,6 +158,8 @@ static func at(made: Dictionary, time_ms: float) -> Dictionary:
 	var angle: float = made.start_angle + made.rate * (since - after) + made.end_rate * after \
 			+ (made.start_rate - made.rate) * made.early * (early - _eased_sum(early)) \
 			+ (made.end_rate - made.rate) * ramp * _eased_sum(late)
+	if made.kind != "approach":
+		angle += made.start_rate * minf(elapsed, 0.0)
 	var turning: float = made.rate + (made.start_rate - made.rate) * (1.0 - _eased(early)) \
 			+ (made.end_rate - made.rate) * _eased(late)
 	# The radius: up to the orbit, then down to the place.

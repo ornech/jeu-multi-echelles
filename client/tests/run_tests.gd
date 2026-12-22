@@ -56,7 +56,7 @@ const TESTS := [
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
-		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_pilot_route_unbroken", "test_nav_opens_on_the_route", "test_item_icons_loaded_once",
+		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_pilot_route_unbroken", "test_pilot_no_step", "test_pilot_through_the_jump", "test_nav_opens_on_the_route", "test_item_icons_loaded_once",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_nav_reset", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
@@ -3662,15 +3662,19 @@ func test_pilot_axis() -> bool:
 	var near: Vector2 = quay.camera(Vector2(body / 2.0, 0), 600000.0, lowest).position
 	var next: Vector2 = quay.camera(Vector2(body / 2.0, 1000), 600000.0, lowest).position
 	expect(near.distance_to(next) < 10000.0, "the camera jumps: %s then %s" % [near, next])
-	expect(Windshield.turned(Vector2.ZERO, Vector2.UP, 0, 20) == Vector2.UP, "first aim at once")
-	# Regression: the camera swung to a new aim fast, then stopped short; it turns at a bounded rate.
-	var swung := Windshield.turned(Vector2.RIGHT, Vector2.UP, 1000, 20)
-	expect(absf(absf(rad_to_deg(Vector2.RIGHT.angle_to(swung))) - 20.0) < 0.01,
-			"not 20 degrees in a second: %s" % swung)
-	var settling := Windshield.turned(Vector2.RIGHT, Vector2.from_angle(deg_to_rad(5)), 100, 20)
-	expect(absf(rad_to_deg(Vector2.RIGHT.angle_to(settling))) < 1.0, "no slowing down near the aim")
-	expect(Windshield.turned(Vector2.RIGHT, Vector2.UP, 60000, 20).dot(Vector2.UP) > 0.9999,
-			"the camera never reaches the new aim")
+	# Regression: the camera swung to a new aim fast, then stopped short; it gathers its turn, keeps
+	# to a bounded rate and settles without a jolt.
+	var left := 90.0
+	var rate := 0.0
+	var lasted := 0
+	while absf(left) > 0.01 and lasted < 20000:
+		var turn := Windshield.swung(left, rate, 50, 20)
+		expect(absf(turn[1]) <= 20.001, "turning too fast: %s" % [turn])
+		expect(absf(turn[1] - rate) <= 2.5, "a jolt at %d ms: %s then %s" % [lasted, rate, turn[1]])
+		left -= turn[0]
+		rate = turn[1]
+		lasted += 50
+	expect(lasted > 4500 and lasted < 8000, "the turn of 90 degrees lasts %d ms" % lasted)
 	return true
 
 
@@ -3727,8 +3731,15 @@ func test_pilot_hop() -> bool:
 	expect(windshield.viewport.find_world_3d().environment.ambient_light_color.is_equal_approx(
 			Color(str(settings.ambient_light))), "the night side without the ambient light set")
 	windshield.free()
-	expect(Windshield.upright(Vector2.RIGHT, Vector2(1, 0)) == Vector3.UP,
-			"no up when looking at the body")
+	# Regression: the vessel flipped when it looked straight at the body or away from it.
+	for side in [0.0, 180.0]:
+		for ahead in [Vector2(1, 0.01), Vector2(1, -0.01), Vector2(-1, 0.01)]:
+			expect(Windshield.level(Vector2.RIGHT, ahead, side) == side,
+					"the vessel rolls with the body at %s" % ahead)
+	for under in [Vector2(0, 1), Vector2(0, -1)]:
+		var up := Windshield.upright(Vector2.RIGHT, Windshield.level(Vector2.RIGHT, under, 0.0))
+		expect(up.dot(-Windshield.in_scene(under).normalized()) > 0.999,
+				"the body at %s not below: %s" % [under, up])
 	# Regression: at rest on a ground base, the camera looked straight at the ground.
 	var still := _sky(_pilot_message(to.x, to.y), 0)
 	var level: Vector2 = still.aim(to, 600000.0, route)
@@ -3839,6 +3850,70 @@ func _route_flight(from: Vector2, to: Vector2, span: float, clearance: bool) -> 
 				"departure_velocity_um_s": [speed.x, speed.y],
 				"arrival_velocity_um_s": [speed.x, speed.y]}, true)
 	return flight
+
+
+# Regression: the sky stepped at every `pilot` message, each coming a little early or late, and at
+# quay on a turning body; the view turns and moves without a step from one image to the next.
+func test_pilot_no_step() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var sky := _sky(_pilot_message(0, 0), 0)
+	var radius := float(sky.bodies[_frame()].radius_m)
+	var late := [0, 300, -250, 900, 100, -400, 600, 0]
+	for from: Vector2 in [Vector2(radius, 0), Vector2(radius * 1.5, 0)]:
+		sky = _sky(_pilot_message(from.x, from.y), 0)
+		sky.route_settings = settings.route
+		var cuts := sky.cuts
+		var windshield := Windshield.new(settings)
+		root.add_child(windshield)
+		var rate := sky.place_rate(from)
+		var last: Vector2 = windshield.show_sky(sky, 1).camera.position
+		var turned := windshield.camera.global_basis.get_rotation_quaternion()
+		var due := 1
+		for now in range(51, 20000, 50):
+			if due < late.size() and now >= due * 2500 + int(late[due]):
+				var time := 600000.0 + due * 2500 * sky.time_rate
+				var place := from.rotated(rate * (time - 600000.0) / 1000.0)
+				var message := _pilot_message(place.x, place.y)
+				message.time_ms = time
+				sky.take_pilot(message, now)
+				due += 1
+			var at: Vector2 = windshield.show_sky(sky, now).camera.position
+			var expected := absf(rate) * 0.05 * sky.time_rate
+			expect(absf(last.angle_to(at)) < expected * 1.5 + 1.0e-6,
+					"the place steps at %d ms from %s" % [now, from])
+			var turn := windshield.camera.global_basis.get_rotation_quaternion()
+			expect(turned.angle_to(turn) < expected * 1.5 + deg_to_rad(0.05),
+					"the camera steps at %d ms from %s" % [now, from])
+			last = at
+			turned = turn
+		expect(due == late.size() and sky.cuts == cuts, "the view started anew")
+		windshield.free()
+	return true
+
+
+# Regression: a vessel in a jump has no central body in its messages: the planet vanished and the
+# camera swung while the jump was charging. The body stays until the emergence, taken at once.
+func test_pilot_through_the_jump() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var sky := _sky(_pilot_message(20000000, 0), 0)
+	sky.route_settings = settings.route
+	var before := sky.scene(2500, float(settings.bounded_m), float(settings.lowest), settings.route)
+	var jumping := _pilot_message(0, 0)
+	jumping.erase("frame")
+	jumping.time_ms = 600000 + 2500 * sky.time_rate
+	jumping.vessel.jump = {"started_ms": jumping.time_ms, "emerges_ms": jumping.time_ms + 3600000}
+	var cuts := sky.cuts
+	sky.take_pilot(jumping, 2500)
+	var held := sky.scene(2500, float(settings.bounded_m), float(settings.lowest), settings.route)
+	expect((held.camera.position as Vector2).distance_to(before.camera.position) < 1000.0,
+			"the vessel leaves its place while the jump charges")
+	expect((held.camera.aim as Vector2).dot(before.camera.aim) > 0.999, "the aim swings")
+	expect(sky.cuts == cuts, "the view starts anew at the order")
+	var out := _pilot_message(0, 30000000)
+	out.time_ms = jumping.time_ms + 3600000
+	sky.take_pilot(out, 152500)
+	expect(sky.cuts == cuts + 1, "the emergence does not start the view anew")
+	return true
 
 
 func _check_unbroken(flight: Dictionary, route: Dictionary, radius: float, what: String) -> void:

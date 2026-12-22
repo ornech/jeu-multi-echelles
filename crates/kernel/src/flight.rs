@@ -1321,6 +1321,11 @@ impl Flight {
         }
     }
 
+    /// The station whose central body frames the motion of a drifting vessel.
+    pub(crate) fn drifts_from(&self, vessel: EntityId) -> Option<EntityId> {
+        self.drifting(vessel).map(|drift| drift.from)
+    }
+
     /// Whether a vessel is flying to join this one.
     fn awaited(&self, vessel: EntityId) -> bool {
         self.courses.values().any(|course| {

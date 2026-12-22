@@ -6455,7 +6455,7 @@ impl Kernel {
                 | VesselState::Holding { station },
             ) => Some(station),
             Ok(VesselState::InFlight { origin, .. }) => Some(origin),
-            _ => None,
+            _ => state.flight.drifts_from(vessel),
         };
         let frame = place
             .and_then(|place| {

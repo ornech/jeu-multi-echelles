@@ -646,6 +646,23 @@ fn se_t06_the_pilot_view_gives_the_jump_window() {
     assert_eq!(jump_window(&kernel, ms(5_000_000)), None);
 }
 
+/// VP-1 (`specs/noyau/vue-pilote.md`, 3.3), regression: the image lost the central body once the
+/// clearance had ended, though the vessel waits around it for its jump.
+#[test]
+fn vp_t08_the_central_body_stays_after_the_clearance() {
+    let mut kernel = world();
+    let frame = |kernel: &Kernel, time_ms: i64| match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => image.frame,
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    };
+    let to = elsewhere(&kernel);
+    let docked = frame(&kernel, ms(1));
+    assert!(docked.is_some());
+    let tick = cleared(&mut kernel, &to);
+    assert_eq!(flight_view(&kernel, ms(tick)), None);
+    assert_eq!(frame(&kernel, ms(tick)), docked);
+}
+
 fn metres_between(a: OrbitalPoint, b: OrbitalPoint) -> i64 {
     let (dx, dy) = (i128::from(a.x_m - b.x_m), i128::from(a.y_m - b.y_m));
     i64::try_from((dx * dx + dy * dy).isqrt()).unwrap()

@@ -4,8 +4,13 @@ extends SubViewportContainer
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
 const SkyState := preload("res://pilot/sky_state.gd")
-## The angle over which the camera slows down as it reaches a new aim, in degrees.
-const EASE_DEG := 25.0
+## How fast the camera gathers and loses its turn, in degrees a second squared.
+const TURN_GAIN_DEG_S2 := 20.0
+## The real time between two images past which the camera takes its aim at once.
+const PAUSE_MS := 1000.0
+## The body stays on the side it was below while the camera looks this near the line to its centre,
+## as the sine of the angle.
+const LEVEL := 0.05
 
 var settings: Dictionary
 var viewport := SubViewport.new()
@@ -21,6 +26,14 @@ var _light := DirectionalLight3D.new()
 ## The aim the camera shows, turning towards that of the sky, and the real time it was shown at.
 var _shown_aim := Vector2.ZERO
 var _shown_ms := 0
+## The rate it turns at, in degrees a second.
+var _turn_rate := 0.0
+## The roll shown about the aim, in degrees: 0 with the body on the right in the plane, 180 with it
+## on the left; the rate it rolls at, and the roll wanted.
+var _roll := 0.0
+var _roll_rate := 0.0
+var _level := 0.0
+var _cuts := -1
 
 
 func _init(display: Dictionary) -> void:
@@ -92,38 +105,66 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 		_light.look_at_from_position(Vector3.ZERO, in_scene(scene.light), Vector3.UP)
 	for key: String in atmospheres.keys():
 		var air: ShaderMaterial = atmospheres[key]
-		var sphere: MeshInstance3D = spheres[key]
-		var shell := sphere.scale.x * (1.0 + float(settings.atmospheres[key].thickness_radii))
 		air.set_shader_parameter("sunward", _light.global_basis.z)
-		air.set_shader_parameter("inside", 1.0 if sphere.position.length() < shell else 0.0)
-	_shown_aim = turned(_shown_aim, scene.camera.aim, float(now_ms - _shown_ms),
-			float(settings.get("camera_turn_deg_s", 0)))
+	_steer(scene.camera.aim, scene.down, float(now_ms - _shown_ms), sky.cuts != _cuts)
 	_shown_ms = now_ms
+	_cuts = sky.cuts
 	scene.camera.aim = _shown_aim
-	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), upright(_shown_aim, scene.down))
+	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), upright(_shown_aim, _roll))
 	return scene
 
 
-## The up of the camera looking along `aim`: away from the central body at offset `down`, the vessel
-## rolled so the body stays below and its horizon in sight; the normal of the plane when the camera
-## looks straight to or from the body, or stands without one.
-static func upright(aim: Vector2, down: Vector2) -> Vector3:
-	var ahead := in_scene(aim).normalized()
-	var away := -in_scene(down)
-	var up := away - ahead * away.dot(ahead)
-	return up.normalized() if up.length() > away.length() * 0.05 else Vector3.UP
+## Turns the aim shown towards `wanted` and rolls the vessel so the body at offset `down` stays
+## below; at once with no rate, after a pause or when `cut`.
+func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool) -> void:
+	var rate := float(settings.get("camera_turn_deg_s", 0))
+	var at_once := cut or rate <= 0.0 or elapsed_ms > PAUSE_MS or _shown_aim.is_zero_approx()
+	if at_once:
+		_shown_aim = wanted.normalized()
+		_turn_rate = 0.0
+	else:
+		var turn := swung(rad_to_deg(_shown_aim.angle_to(wanted)), _turn_rate, elapsed_ms, rate)
+		_shown_aim = _shown_aim.rotated(deg_to_rad(turn[0])).normalized()
+		_turn_rate = turn[1]
+	_level = level(_shown_aim, down, _level)
+	if at_once:
+		_roll = _level
+		_roll_rate = 0.0
+	else:
+		var roll := swung(_level - _roll, _roll_rate, elapsed_ms, rate)
+		_roll += roll[0]
+		_roll_rate = roll[1]
 
 
-## The aim `shown` turned towards `wanted` after `elapsed_ms` real milliseconds, the way a vessel
-## turns: at most `rate_deg_s` degrees a second, slowing over the last `EASE_DEG` so it settles
-## without a jolt; at once the first time or with no rate.
-static func turned(shown: Vector2, wanted: Vector2, elapsed_ms: float, rate_deg_s: float) -> Vector2:
-	if shown.is_zero_approx() or rate_deg_s <= 0.0:
-		return wanted
-	var left := shown.angle_to(wanted)
-	var pace := clampf(absf(left) / deg_to_rad(EASE_DEG), 0.1, 1.0)
-	var step := deg_to_rad(rate_deg_s) * pace * maxf(elapsed_ms, 0.0) / 1000.0
-	return wanted.normalized() if step >= absf(left) else shown.rotated(signf(left) * step)
+## The roll, in degrees, that keeps the body at offset `down` below a camera looking along `aim`:
+## 0 with the body on its right, 180 on its left, `kept` when it stands almost straight ahead or
+## behind, so the vessel does not roll back and forth.
+static func level(aim: Vector2, down: Vector2, kept: float) -> float:
+	var left := aim.normalized().cross(down)
+	if absf(left) <= down.length() * LEVEL:
+		return kept
+	return 180.0 if left > 0.0 else 0.0
+
+
+## The up of the camera looking along `aim`, rolled by `roll` degrees from the left of the aim.
+static func upright(aim: Vector2, roll: float) -> Vector3:
+	return in_scene(aim.normalized().rotated(PI / 2.0)).rotated(in_scene(aim).normalized(),
+			deg_to_rad(roll))
+
+
+## The turn made in `elapsed_ms` real milliseconds with `left` degrees to go, from a turn at
+## `rate` degrees a second, and the rate after it: at most `most`, gathered and lost at
+## `TURN_GAIN_DEG_S2`, so the turn starts and settles without a jolt.
+static func swung(left: float, rate: float, elapsed_ms: float, most: float) -> Array[float]:
+	var seconds := maxf(elapsed_ms, 0.0) / 1000.0
+	if seconds == 0.0:
+		return [0.0, rate]
+	var wanted := signf(left) * minf(most, sqrt(TURN_GAIN_DEG_S2 * absf(left)))
+	var reached := move_toward(rate, wanted, TURN_GAIN_DEG_S2 * seconds)
+	var step := (rate + reached) / 2.0 * seconds
+	if signf(step) == signf(left) and absf(step) >= absf(left):
+		return [left, 0.0]
+	return [step, reached]
 
 
 func _sphere(key: String) -> MeshInstance3D:
@@ -149,7 +190,7 @@ func _sphere(key: String) -> MeshInstance3D:
 
 
 ## The atmosphere of a body, as `pilote.json` sets it: a shell `thickness_radii` above its surface,
-## glowing in its colour on the lit side, at its rim from outside, over the sky from within.
+## whose air and dust scatter the sunlight (atmosphere.gdshader).
 func _atmosphere(key: String, air: Dictionary) -> MeshInstance3D:
 	var shell := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
@@ -160,7 +201,11 @@ func _atmosphere(key: String, air: Dictionary) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://pilot/atmosphere.gdshader")
 	material.set_shader_parameter("colour", Color(str(air.colour)))
+	material.set_shader_parameter("depth", float(air.depth))
+	material.set_shader_parameter("dust_colour", Color(str(air.dust_colour)))
+	material.set_shader_parameter("dust", float(air.dust))
 	material.set_shader_parameter("strength", float(air.strength))
+	material.set_shader_parameter("thickness", float(air.thickness_radii))
 	mesh.material = material
 	shell.mesh = mesh
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

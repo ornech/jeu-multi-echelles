@@ -5,6 +5,13 @@ extends RefCounted
 
 const DAY_MS := 86400000.0
 const FULL_TURN_NDEG := 360000000000.0
+## The least time a lag of the clock takes to fade, in real milliseconds, and the greatest share of
+## the pace of the world the fading may take: the time shown never stops nor goes back.
+const LAG_FADE_MS := 5000.0
+const LAG_SHARE := 0.4
+## The real time without a message, or the lag, past which the sky shown starts anew.
+const SILENCE_MS := 30000.0
+const GAP_FADE_MS := 10000.0
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Route := preload("res://pilot/route.gd")
 
@@ -29,6 +36,19 @@ var _planned: Dictionary = {}
 var _planned_flight: Dictionary = {}
 ## The real time (ms) the last `pilot` message came at.
 var received_ms := 0
+## How far the time shown was from that of the last message when it came, in world milliseconds:
+## it fades over `_lag_fade_ms` real milliseconds, so the sky never steps.
+var _lag_ms := 0.0
+var _lag_fade_ms := LAG_FADE_MS
+## The central body kept while a jump lasts, the message of a vessel in a jump naming none.
+var _frame := ""
+## What separated the vessel shown from its new place when a message moved it: a turn around the
+## central body in radians, the logarithm of a ratio of distances. It fades over `GAP_FADE_MS`.
+var _gap := Vector2.ZERO
+var _gap_ms := 0
+## Counts the changes of place no motion links to the last: the end of a jump, a long silence. The
+## windshield takes its aim at once then.
+var cuts := 0
 ## The agent has ended: the time shown stays at the last message.
 var stopped := false
 
@@ -56,14 +76,50 @@ func take_sky(message: Dictionary) -> void:
 
 
 func take_pilot(message: Dictionary, now_ms: int) -> void:
+	var first := pilot.is_empty()
+	var time := world_ms(now_ms)
+	var lag := time - float(message.get("time_ms", 0))
+	var before: Vector2 = shown(time, route_settings).position
+	var left := _frame
+	var jumped := _jumping(pilot) and not _jumping(message)
+	var anew := first or jumped or absf(lag) > SILENCE_MS * time_rate
 	pilot = message
 	received_ms = now_ms
+	_lag_ms = 0.0 if first or absf(lag) > SILENCE_MS * time_rate else lag
+	_lag_fade_ms = maxf(LAG_FADE_MS, absf(_lag_ms) / maxf(time_rate, 0.001) / LAG_SHARE)
+	if message.has("frame") or not _jumping(message):
+		_frame = str(message.get("frame", ""))
+	elif not first:
+		pilot = message.duplicate()
+		pilot.x_m = before.x
+		pilot.y_m = before.y
 	if message.has("flight"):
 		last_flight = message.flight
 		cut_short = false
 	elif not last_flight.is_empty() \
 			and float(message.get("time_ms", 0)) < float(last_flight.get("arrival_ms", 0)):
 		cut_short = true
+	if anew or _frame != left:
+		cuts += 1
+		_gap = Vector2.ZERO
+		return
+	var after: Vector2 = shown(world_ms(now_ms), route_settings).position
+	if before.length() < 1.0 or after.length() < 1.0:
+		return
+	var moved := Vector2(after.angle_to(before), log(before.length() / after.length()))
+	if moved.length() > 1.0e-5:
+		_gap = _gap_left(now_ms) + moved
+		_gap_ms = now_ms
+
+
+## Whether the vessel of a `pilot` message is in a jump.
+static func _jumping(message: Dictionary) -> bool:
+	var vessel = message.get("vessel")
+	return vessel is Dictionary and not (vessel.get("jump", {}) as Dictionary).is_empty()
+
+
+func _gap_left(now_ms: int) -> Vector2:
+	return _gap * (1.0 - smoothstep(0.0, GAP_FADE_MS, float(now_ms - _gap_ms)))
 
 
 ## The data source used by MFD pages. The WorldStore overrides this with the systems projection.
@@ -75,10 +131,11 @@ func on() -> bool:
 	return pilot.get("state") == "on"
 
 
-## The world time shown: that of the last image, plus the real time since, at the world pace.
+## The world time shown: that of the last image, plus the real time since, at the world pace. The
+## images do not come at an even pace: what the time shown led or trailed by fades.
 func world_ms(now_ms: int) -> float:
 	var since := 0.0 if stopped else float(now_ms - received_ms)
-	return float(pilot.get("time_ms", 0)) + since * time_rate
+	return float(pilot.get("time_ms", 0)) + since * time_rate + _lag_ms * exp(-since / _lag_fade_ms)
 
 
 ## The position of a satellite around its central body at `time_ms`, in metres; the origin for a
@@ -148,7 +205,17 @@ func motion(time_ms: float) -> Dictionary:
 	var turn := 0.0 if at.length() < 1.0 else at.cross(velocity) / at.length_squared()
 	var angle := turn * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
 	velocity = velocity.rotated(angle)
+	if moored() and velocity.is_zero_approx():
+		angle = place_rate(at) * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
 	return {"position": at.rotated(angle), "velocity": velocity, "nose": velocity.normalized()}
+
+
+## The rate, in radians a second, at which a place at `at` turns around the central body: with its
+## rotation near it, with its orbit at a balance point, as at the end of a route.
+func place_rate(at: Vector2) -> float:
+	if not bodies.has(_frame) or route_settings.is_empty():
+		return 0.0
+	return Route.place_rate(bodies[_frame], at, route_settings)
 
 
 ## Whether the flight places the vessel at `time_ms`: from its departure to its end, and past it
@@ -160,20 +227,20 @@ static func _flying(flight: Dictionary, time_ms: float) -> bool:
 
 ## The bodies around the central body of the vessel, that body first.
 func around() -> Array[String]:
-	var frame := str(pilot.get("frame", ""))
 	var found: Array[String] = []
-	if bodies.has(frame):
-		found.append(frame)
+	if bodies.has(_frame):
+		found.append(_frame)
 	for key: String in bodies:
-		if bodies[key].get("centre") == frame:
+		if bodies[key].get("centre") == _frame:
 			found.append(key)
 	return found
 
 
 ## Where the camera looks, in the common plane: along the nose of the vessel shown in flight; at
 ## rest off a berth after a flight, along the heading that flight ended on, so the end of a
-## clearance does not turn the vessel; otherwise along the nose, then along the horizon within
-## `near_radii` of the central body, the way its last flight went, otherwise towards that body;
+## clearance does not turn the vessel; otherwise along the nose, then along the horizon, the way the
+## place turns, at a berth its last route led to or within `near_radii` of the central body,
+## otherwise towards that body;
 ## along the x axis when the vessel stands at its centre.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 	var shown_now: Dictionary = shown(time_ms, route)
@@ -189,22 +256,20 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 		return shown_now.nose
 	if from.length() <= 1.0:
 		return Vector2.RIGHT
-	var frame := str(pilot.get("frame", ""))
-	if route.is_empty() or not bodies.has(frame) \
-			or from.length() > float(bodies[frame].radius_m) * float(route.near_radii):
+	if route.is_empty() or not bodies.has(_frame):
 		return -from.normalized()
-	var turn := 1.0
-	if last_flight.has("departure_x_m"):
-		var went := Vector2(float(last_flight.departure_x_m), float(last_flight.departure_y_m)) \
-				.angle_to(Vector2(float(last_flight.arrival_x_m), float(last_flight.arrival_y_m)))
-		turn = -1.0 if went < 0.0 else 1.0
+	var led := Route.kind(bodies, _frame, last_flight, route)
+	if from.length() > float(bodies[_frame].radius_m) * float(route.near_radii) \
+			and (led.is_empty() or led == "clearance"):
+		return -from.normalized()
+	var turn := -1.0 if Route.place_rate(bodies[_frame], from, route) < 0.0 else 1.0
 	return from.normalized().rotated(turn * PI / 2.0)
 
 
 ## The heading `flight` ends on: along the route shown at its end for a hop, otherwise from its
 ## departure to its arrival.
 func ended_heading(flight: Dictionary, route: Dictionary) -> Vector2:
-	var made := Route.plan(bodies, str(pilot.get("frame", "")), flight, route)
+	var made := Route.plan(bodies, _frame, flight, route)
 	if not made.is_empty():
 		return Route.at(made, made.arrival_ms).nose
 	return (Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
@@ -232,7 +297,9 @@ func camera(at: Vector2, time_ms: float, lowest: float, route := {}) -> Dictiona
 ## of the root of the sky travels at that body, zero when it is the root.
 func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionary:
 	var time := world_ms(now_ms)
-	var eye := camera(shown(time, route).position, time, lowest, route)
+	var gap := _gap_left(now_ms)
+	var stands: Vector2 = shown(time, route).position.rotated(gap.x) * exp(gap.y)
+	var eye := camera(stands, time, lowest, route)
 	var placed: Array[Dictionary] = []
 	var down := Vector2.ZERO
 	for key in around():
@@ -243,11 +310,10 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 		placed.append({"body": key, "offset": offset * ratio,
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance,
 				"spin": spin(bodies[key], time)})
-		if key == str(pilot.get("frame", "")):
+		if key == _frame:
 			down = offset * ratio
-	var frame := str(pilot.get("frame", ""))
 	return {"camera": eye, "bodies": placed, "down": down,
-			"light": absolute(frame, time).normalized() if bodies.has(frame) else Vector2.ZERO}
+			"light": absolute(_frame, time).normalized() if bodies.has(_frame) else Vector2.ZERO}
 
 
 ## Whether the vessel is at a berth.
@@ -256,8 +322,8 @@ func moored() -> bool:
 	return berth != null and not str(berth).is_empty()
 
 
-## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts and until the
-## message that ends it comes; then, after a clearance, along the orbit it reached, until the jump;
+## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts, whether the
+## message that ends it comes before or after; then, after a clearance, along the orbit it reached, until the jump;
 ## otherwise `motion`. `routed` tells the first two from the last. `route` comes from pilote.json.
 func shown(time_ms: float, route: Dictionary) -> Dictionary:
 	var made := followed(time_ms, route)
@@ -280,10 +346,10 @@ func planned(flight: Dictionary) -> Dictionary:
 func followed(time_ms: float, route: Dictionary) -> Dictionary:
 	var flight: Dictionary = pilot.get("flight", {})
 	if flight.is_empty():
-		if last_flight.is_empty() or cut_short or moored() \
-				or not bool(last_flight.get("clearance", false)):
+		if last_flight.is_empty() or cut_short:
+			return {}
+		if time_ms >= float(last_flight.get("arrival_ms", 0)) \
+				and (moored() or not bool(last_flight.get("clearance", false))):
 			return {}
 		flight = last_flight
-	if time_ms < float(flight.departure_ms):
-		return {}
-	return Route.plan(bodies, str(pilot.get("frame", "")), flight, route)
+	return Route.plan(bodies, _frame, flight, route)
