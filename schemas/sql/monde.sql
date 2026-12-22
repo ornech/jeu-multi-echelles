@@ -103,6 +103,7 @@ create table monde."caisse" (
   "lieu" bigint not null check ("lieu" >= 0),
   "unite" text not null check (length("unite") > 0),
   "solde_initial" bigint not null check ("solde_initial" >= 0),
+  "niveau_de_renflouement" bigint check ("niveau_de_renflouement" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   primary key ("lieu", "unite"),
@@ -783,6 +784,19 @@ create table monde."lieu" (
   check ("se_rattacher_ancrage" in ('centre', 'rotation', 'alignment'))
 );
 
+create table monde."lieu_de_fret" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "zone" bigint not null check ("zone" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "desservir_en_fret" bigint not null check ("desservir_en_fret" >= 0),
+  primary key ("id"),
+  unique ("rang"),
+  unique ("desservir_en_fret"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
 create table monde."lieu_de_travail" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1419,6 +1433,24 @@ create table monde."systeme_embarque" (
   unique ("rang")
 );
 
+create table monde."tarif_de_zone" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "premiere_zone" bigint not null check ("premiere_zone" >= 0),
+  "seconde_zone" bigint not null check ("seconde_zone" >= 0),
+  "tarif" bigint not null check ("tarif" >= 0),
+  "frais_de_trajet" bigint not null check ("frais_de_trajet" >= 0),
+  "part_equipage" bigint not null check ("part_equipage" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  unique ("premiere_zone", "seconde_zone"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
 create table monde."type_affirmable" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1690,6 +1722,9 @@ alter table monde."lieu" add foreign key ("posseder_lieu_par_personnage")
 
 alter table monde."lieu" add foreign key ("se_rattacher")
   references monde."corps" ("id") deferrable initially deferred;
+
+alter table monde."lieu_de_fret" add foreign key ("desservir_en_fret")
+  references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."ligne_de_marche" add foreign key ("porter_sur_bien")
   references monde."bien" ("id") deferrable initially deferred;

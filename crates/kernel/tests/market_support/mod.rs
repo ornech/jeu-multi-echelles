@@ -52,6 +52,8 @@ pub fn credit_types() -> Vec<FactTypeDefinition> {
         "cargo.container.purchased",
         "credit.owner_account.opened",
         "credit.bill.issued",
+        "credit.refill.declared",
+        "credit.account.refilled",
     ]
     .iter()
     .map(|name| fact_type(name))

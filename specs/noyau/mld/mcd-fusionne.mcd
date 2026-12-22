@@ -43,6 +43,7 @@ JOUEUR: id compte
 JOURNAL: id journal
 JOURNÉE_TYPE: id journée type, ordre, activité, durée, part, genre, statut, source, provisoire, remplacé par
 LIEU: id lieu, nom, établissement, quartier, archétype, nombre de docks
+LIEU_DE_FRET: id lieu de fret, zone, statut, source
 LIEU_DE_TRAVAIL: id lieu de travail, métier, pièce, rang, statut, source, provisoire, remplacé par
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
@@ -84,6 +85,7 @@ SOURCE_DE_PIÈCES: id source de pièces, désignation
 STATUTS: id statuts, chef, intérim, succession, admission, révision
 SYSTÈME: id système
 SYSTÈME_EMBARQUÉ: id système embarqué, désignation, état initial, écran, désignation d écran
+TARIF_DE_ZONE: id tarif de zone, première zone, seconde zone, tarif, frais de trajet, part équipage, statut, source, provisoire, remplacé par
 TYPE_AFFIRMABLE: id type de fait, désignation
 TYPE_D_INTERFACE: id type d interface, désignation
 UNITÉ: id unité, désignation, décimales, statut, source
@@ -124,6 +126,7 @@ CONTENIR_LIEU, 01 LIEU, 0N LIEU
 CONTENIR_RÉSERVE, 11 ASTÉROÏDE, 0N VALEUR_SOURCÉE
 CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DESSERVIR, 0N VAISSEAU, 0N [premier lieu] LIEU, 0N [second lieu] LIEU: accélération, durée par caisson, statut, source
+DESSERVIR_EN_FRET, 11 LIEU_DE_FRET, 0N LIEU
 DONNER_SUR, 11 PORTE_EXTÉRIEURE, 0N PIÈCE_DE_PONT
 DOTER, 11 DOTATION_DE_DÉPART, 0N OBJET
 DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
@@ -164,7 +167,7 @@ MOTIF_DE_NAISSANCE, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MULTIPLIER_FIABILITÉ, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 OFFRIR, 0N CLASSE_DE_VAISSEAU, 0N SORTE: emplacements
 ORBITER, 01 CORPS, 0N CORPS
-OUVRIR_CAISSE, 0N LIEU, 0N UNITÉ: solde initial, statut, source
+OUVRIR_CAISSE, 0N LIEU, 0N UNITÉ: solde initial, niveau de renflouement, statut, source
 OUVRIR_CAISSE_DE_PERSONNAGE, 0N PERSONNAGE, 0N UNITÉ: solde initial, statut, source
 OUVRIR_CAISSE_D_ORGANISATION, 0N ORGANISATION, 0N UNITÉ: solde initial, statut, source
 PERCER, 0N [première pièce] PIÈCE_DE_PONT, 0N [seconde pièce] PIÈCE_DE_PONT: x, y, largeur, hauteur

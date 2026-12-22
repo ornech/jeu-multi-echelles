@@ -547,6 +547,25 @@ fn seller_commission(world: &mut KernelWorld) {
     mark(&mut world.payment);
 }
 
+#[given(
+    regex = r"^des frais de trajet de (\d+) crédits? et une part d'équipage de (\d+) pour mille entre les deux stations$"
+)]
+fn trip_expenses(world: &mut KernelWorld, trip: i64, crew: i64) {
+    let kernel = world.payment.kernel.as_mut().expect("a world");
+    for station in [A, B] {
+        let values = [("station", station), ("zone", 1)];
+        send(kernel, 2, "delivery.freight_zone.assigned", &values).expect("a zone");
+    }
+    let values = [
+        ("first_zone", 1),
+        ("second_zone", 1),
+        ("tariff", 100),
+        ("trip_expense", thousandths(trip)),
+        ("crew_share", crew),
+    ];
+    send(kernel, 2, "delivery.zone_tariff.declared", &values).expect("a tariff");
+}
+
 #[then("le vendeur reçoit 18 crédits de commission")]
 fn seller_received_commission(world: &mut KernelWorld) {
     assert_eq!(

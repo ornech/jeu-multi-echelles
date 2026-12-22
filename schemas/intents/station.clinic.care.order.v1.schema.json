@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/station.clinic.care.order.v1.schema.json",
+  "title": "station.clinic.care.order",
+  "description": "Paid care on a bed of the clinic; the character pays what the balance allows, up to the price.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "module"
+  ],
+  "properties": {
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

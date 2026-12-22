@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.freight_zone.assigned.v1.schema.json",
+  "title": "delivery.freight_zone.assigned",
+  "description": "The freight zone a station belongs to, which with the zone of the other station gives the freight tariff of a delivery.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "zone"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer"
+    },
+    "zone": {
+      "type": "integer"
+    }
+  }
+}

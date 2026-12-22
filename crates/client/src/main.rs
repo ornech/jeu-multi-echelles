@@ -176,6 +176,13 @@ enum Command {
         #[arg(long)]
         module: u32,
     },
+    /// Receives paid care on a bed of the current clinic module.
+    ClinicCare {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+    },
     /// Buys a personal item in the shop of the current port module.
     ShopItem {
         #[command(flatten)]
@@ -1399,6 +1406,20 @@ async fn main() -> ExitCode {
                 Err(code) => return code,
             };
             match session.canteen_meal(module).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::ClinicCare { link, module } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.clinic_care(module).await {
                 Ok(message) => line(&message),
                 Err(ClientError::Connection(detail)) => {
                     refusal("client.connection_failed", &[("detail", detail)])

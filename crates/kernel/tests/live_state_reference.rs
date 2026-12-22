@@ -226,14 +226,14 @@ fn em_t07_market_and_population_forms() {
     assert_eq!(
         state_references(1, 2),
         expected(
-            "36aadd381de3023faeb6479f3832633f69728aea8665b9160838f2f92926520a",
+            "42e4e5e8327fb389052765ad421eb42d457e7bb2a48fe1959850289fa424ab8e",
             "629421df376f97a02d2f8200882d93b7c41cdc0b710fe251c47dadd79760262d"
         )
     );
     assert_eq!(
         state_references(2, 6),
         expected(
-            "2d062c9544e143bb91d4aedaa353fb0c45d42efcde594844330ca76ea9488a69",
+            "b0b8f272a51a5859586c0d41d44227a38be4ec9d90e19b27e4672e293f438b38",
             "824ccc7cff0943a96515e9f9b3e14e753ff4cc515b2d3794403710fc41197fc7"
         )
     );
@@ -244,7 +244,7 @@ fn em_t01_two_stations() {
     assert_eq!(
         station_reference(1, 2),
         expected(
-            "f3d384df84810417b8a1d3ecd3415d3487f4a5119aa22cb6a71340b099465f3c",
+            "8102e22d3d572309ec49c20ecc77bff8f63d0b0d72d16a7dd2611bc5e69e8482",
             "3a12f081867ed33067d770313b22baf3978fb1a937e59b060492061154aef619",
         )
     );
@@ -255,7 +255,7 @@ fn em_t01_six_stations() {
     assert_eq!(
         station_reference(2, 6),
         expected(
-            "68341b66a0ea4c31583cc37f22ce9425075c226105efce8de3ac014c0679b185",
+            "bb2ba270d121380662f1a871629f79eb7c4cc2ffa54cf0cbe5c89670ad7cba55",
             "87a981b84131a285ea90fc270a37c431ebe00a8d85f241336e2b99bfca88f37a",
         )
     );
@@ -279,8 +279,8 @@ fn em_t01_genesis_and_its_refusals() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "51486cc5c70bf8011c19cf03ffacba23b9182542297101afd056baff13c7f805",
-            "50338e37c9c36966ac9d4ac487a355951d4ef20cff986a5df05e0f5bd3c3be39",
+            "c3ab8277d027b43c80e834ec37312131d9aee9b15a81b5418d36b8ad5a699e7b",
+            "f3af6d8e9f6578ab0390c8a91b008359c68bc8cc22bdb88e7dadf432911235c1",
         )
     );
 }

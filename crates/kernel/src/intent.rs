@@ -81,6 +81,10 @@ pub enum IntentBody {
     CanteenMealOrder {
         module: u32,
     },
+    /// Care received on a bed of the clinic; the character's health points are not changed.
+    ClinicCareOrder {
+        module: u32,
+    },
     /// Buys one personal item offered by the shop the character stands in.
     ShopItemOrder {
         module: u32,

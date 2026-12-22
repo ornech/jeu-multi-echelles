@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tarif_de_zone",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "premiere_zone": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seconde_zone": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tarif": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frais_de_trajet": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "part_equipage": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "premiere_zone"
+    },
+    {
+      "kind": "required",
+      "column": "seconde_zone"
+    },
+    {
+      "kind": "required",
+      "column": "tarif"
+    },
+    {
+      "kind": "required",
+      "column": "frais_de_trajet"
+    },
+    {
+      "kind": "required",
+      "column": "part_equipage"
+    },
+    {
+      "kind": "unique",
+      "columns": [
+        "premiere_zone",
+        "seconde_zone"
+      ]
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    }
+  ]
+}

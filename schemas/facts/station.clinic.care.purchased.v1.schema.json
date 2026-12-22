@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.clinic.care.purchased.v1.schema.json",
+  "title": "station.clinic.care.purchased",
+  "description": "Paid care on a bed of the clinic; the character pays what the balance allows, up to the price.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "character",
+    "module",
+    "creditor",
+    "amount"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "creditor": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

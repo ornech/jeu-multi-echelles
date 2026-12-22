@@ -402,7 +402,9 @@
           "AL",
           "O",
           "ST",
-          "PI"
+          "PI",
+          "CU",
+          "SI"
         ],
         "consommation_locale": [
           "W",
@@ -1241,7 +1243,9 @@
         "production_locale": [
           "M",
           "AL",
-          "NH"
+          "NH",
+          "N",
+          "W"
         ],
         "consommation_locale": [
           "W",
@@ -1535,7 +1539,10 @@
           "PI",
           "ST",
           "M",
-          "AL"
+          "AL",
+          "CU",
+          "SI",
+          "EL"
         ],
         "consommation_locale": [
           "W",
@@ -1641,7 +1648,8 @@
       "marchandises": {
         "production_locale": [
           "M",
-          "AL"
+          "AL",
+          "W"
         ],
         "consommation_locale": [
           "W",
@@ -1890,7 +1898,8 @@
           "NH",
           "H2",
           "PP",
-          "CA"
+          "CA",
+          "N"
         ],
         "consommation_locale": [
           "F",

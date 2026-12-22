@@ -53,7 +53,15 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["designation", "classe_spectrale", "contenir_reserve"],
     ),
     ("bien", &["code", "designation", "unite", "tarif_fret"]),
-    ("caisse", &["solde_initial", "statut", "source"]),
+    (
+        "caisse",
+        &[
+            "solde_initial",
+            "niveau_de_renflouement",
+            "statut",
+            "source",
+        ],
+    ),
     (
         "caisse_d_organisation",
         &["solde_initial", "statut", "source"],
@@ -88,6 +96,22 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "rythme_de_rattrapage",
             "motif_de_naissance",
             "motif_de_mort",
+        ],
+    ),
+    (
+        "lieu_de_fret",
+        &["desservir_en_fret", "zone", "statut", "source"],
+    ),
+    (
+        "tarif_de_zone",
+        &[
+            "premiere_zone",
+            "seconde_zone",
+            "tarif",
+            "frais_de_trajet",
+            "part_equipage",
+            "statut",
+            "source",
         ],
     ),
     (

@@ -1748,7 +1748,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
     let price = loaded.kernel.police_bail_amount(station).unwrap();
     assert_eq!(
         price,
-        30_000 * 10_i64.pow(loaded.kernel.credit_unit().unwrap().1 as u32)
+        2_500 * 10_i64.pow(loaded.kernel.credit_unit().unwrap().1 as u32)
     );
     let before = loaded.kernel.credit_balance(character).unwrap();
     let port_before = loaded.kernel.credit_balance(station).unwrap();
@@ -2329,16 +2329,17 @@ fn customer_in(function: &str) -> (Kernel, EntityId, EntityId, u32) {
 }
 
 #[test]
-fn canteen_meal_pays_current_faction_once_and_never_takes_individual_food_stock() {
+fn canteen_meal_pays_the_station_once_and_never_takes_individual_food_stock() {
     let (mut kernel, character, station, module) = canteen_customer();
-    let creditor = kernel.station_organization(station).unwrap();
     let player_before = kernel.credit_balance(character).unwrap();
-    let faction_before = kernel.credit_balance(creditor).unwrap_or(0);
     let port_before = kernel.credit_balance(station).unwrap();
     let stock: Vec<_> = (0..100)
         .map(|good| kernel.station_stock(station, good))
         .collect();
-    let price = 10_i64.pow(kernel.credit_unit().unwrap().1 as u32);
+    let layout: serde_json::Value =
+        serde_json::from_str(kernel.place_layout(station).unwrap().1).unwrap();
+    let price = layout["canteen_price_credits"].as_i64().unwrap()
+        * 10_i64.pow(kernel.credit_unit().unwrap().1 as u32);
     let id = format!("{}:canteen-payment", character.0);
     let order = Intent {
         intent_id: id,
@@ -2353,13 +2354,7 @@ fn canteen_meal_pays_current_faction_once_and_never_takes_individual_food_stock(
         kernel.credit_balance(character),
         Some(player_before - price)
     );
-    assert_eq!(
-        kernel.credit_balance(creditor),
-        Some(faction_before + price)
-    );
-    if creditor != station {
-        assert_eq!(kernel.credit_balance(station), Some(port_before));
-    }
+    assert_eq!(kernel.credit_balance(station), Some(port_before + price));
     assert_eq!(
         stock,
         (0..100)
@@ -2374,7 +2369,7 @@ fn canteen_meal_pays_current_faction_once_and_never_takes_individual_food_stock(
     assert_eq!(added[added.len() - 1].fact_type(), "credit.bill.issued");
     assert!(added.iter().all(|fact| matches!(
         fact.fact_type(),
-        "station.canteen.meal.purchased" | "credit.bill.issued" | "credit.owner_account.opened"
+        "station.canteen.meal.purchased" | "credit.bill.issued"
     )));
     assert!(matches!(
         kernel.intent_status(&order),
@@ -2393,8 +2388,8 @@ fn canteen_meal_pays_current_faction_once_and_never_takes_individual_food_stock(
         kernel.credit_balance(character)
     );
     assert_eq!(
-        restored.credit_balance(creditor),
-        kernel.credit_balance(creditor)
+        restored.credit_balance(station),
+        kernel.credit_balance(station)
     );
     assert!(matches!(
         restored.intent_status(&order),

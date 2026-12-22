@@ -24,6 +24,12 @@
     },
     "flows_price_sensitivity": {
       "value": "price_sensitivity"
+    },
+    "flows_reference_price": {
+      "value": "reference_price"
+    },
+    "flows_industrial_need": {
+      "value": "industrial_need"
     }
   },
   "type": "object",
@@ -38,7 +44,9 @@
     "unmet",
     "price",
     "coverage",
-    "price_sensitivity"
+    "price_sensitivity",
+    "reference_price",
+    "industrial_need"
   ],
   "properties": {
     "station": {
@@ -80,6 +88,14 @@
     "price_sensitivity": {
       "type": "integer",
       "description": "Change of the price for a stock gap, per mille per period."
+    },
+    "reference_price": {
+      "type": "integer",
+      "description": "Price at which the reference demand holds."
+    },
+    "industrial_need": {
+      "type": "integer",
+      "description": "Quantity the industry of the station takes each period."
     }
   }
 }

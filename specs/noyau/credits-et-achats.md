@@ -2,6 +2,7 @@
 
 - Statut : validée par JF le 2026-11-28
 - Amendement du 2026-12-03, à la demande de JF : la convention de crédit (unité des comptes, motif d'ouverture) passe dans les données (§3.1, 3.3, 3.6, CA-I7, CA-T12)
+- Amendement du 2026-12-22, grille du commerce validée par JF : renflouement hebdomadaire des caisses de station (§3, CA-I1, CA-T13)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; ajoutée au transport par `docs/decisions/2026-11-28-achats-en-credits.md` (acceptée)
 - Complète `specs/noyau/cargaison.md` ; modifie le périmètre de `specs/noyau/marche-de-station.md` (« ni achat, ni monnaie »)
@@ -43,7 +44,9 @@ Monde de référence : la caisse de B1 s'ouvre avec 10 000 000 crédits, soit 10
 
 ### 3.2 Soldes
 
-Les soldes sont tenus par le grand livre de `specs/noyau/conservation.md`, un solde par lieu pour l'unité `credit`, dans l'état de la région. L'ouverture d'une caisse est une création au motif `credit.initial` ; un achat est un transfert. Aucune autre opération ne change un solde.
+Les soldes sont tenus par le grand livre de `specs/noyau/conservation.md`, un solde par lieu pour l'unité `credit`, dans l'état de la région. L'ouverture d'une caisse est une création au motif `credit.initial` ; un achat est un transfert.
+
+Une station peut déclarer un **niveau de renflouement**. À chaque échéance de son marché, si son solde est inférieur à ce niveau, une création de monnaie l'y ramène ; s'il est supérieur, rien n'est repris. Une station sans niveau n'est jamais renflouée. Provisoire (section 4) : ce renflouement tient lieu des revenus de la population et des impôts, que le monde ne calcule pas encore.
 
 ### 3.3 Faits
 
@@ -55,8 +58,10 @@ Genre `world`, émetteur : moteur du monde, version 1.
 | `credit.convention.defined` (définition) | unité des comptes, motif d'ouverture, motif de création | nomme ce que lit le composant ; après les unités et les motifs |
 | `credit.account.opened` | station, solde initial | ouvre la caisse et crée le solde |
 | `cargo.container.purchased` | caisson, station vendeuse, station acheteuse, bien, quantité, prix unitaire | remplit le caisson depuis le stock vendeur ; transfère le montant ; le contenu appartient à l'acheteuse |
+| `credit.refill.declared` | station, niveau | fixe le niveau de renflouement, une seule fois |
+| `credit.account.refilled` | station, montant | crée le montant manquant, à l'échéance du marché ; produit par le noyau |
 
-Les deux derniers faits ont la forme commune : champs entiers à plat. Le montant n'est pas un champ : il vaut **quantité × prix unitaire**, exact, sans arrondi (le prix affiché est en millièmes de crédit par unité du bien).
+Les faits de caisse et d'achat ont la forme commune : champs entiers à plat. Le montant n'est pas un champ : il vaut **quantité × prix unitaire**, exact, sans arrondi (le prix affiché est en millièmes de crédit par unité du bien).
 
 Le prix unitaire doit être le prix affiché de la ligne vendeuse au moment du fait. Une échéance postérieure change le prix affiché sans changer le montant payé.
 
@@ -97,8 +102,9 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | `credit_unit_undefined` | ouverture | convention de crédit non définie |
 | `credit_unknown_station` | ouverture | lieu non créé |
 | `credit_account_exists` | ouverture | la station a déjà une caisse |
-| `credit_bad_amount` | ouverture | solde initial négatif |
-| `credit_unknown_account` | achat | acheteuse ou vendeuse sans caisse |
+| `credit_bad_amount` | ouverture, niveau | solde initial ou niveau négatif |
+| `credit_unknown_account` | achat, niveau | acheteuse, vendeuse ou station du niveau sans caisse |
+| `credit_refill_exists` | niveau | la station a déjà un niveau |
 | `purchase_same_station` | achat | acheteuse et vendeuse identiques |
 | `market_unknown_line` | achat | l'une des deux n'a pas de ligne pour ce bien |
 | `purchase_price_mismatch` | achat | prix unitaire différent du prix affiché chez la vendeuse |
@@ -116,6 +122,7 @@ Le composant ne protège ni la réserve voulue de la vendeuse ni la caisse de l'
 | --- | --- | --- |
 | `instant_payment` | prix distant connu et paiement fait à l'instant, quelle que soit la distance | les messages avec leurs délais et le modèle des connaissances |
 | `no_station_income` | les habitants consomment sans payer ; une station n'encaisse que ses ventes | salaires et achats des habitants |
+| `station_refill` | la caisse d'une station est ramenée chaque semaine à un niveau fixe par création de monnaie | salaires, achats des habitants et taxes |
 | `no_debt` | aucun achat à crédit | les obligations (`specs/noyau/conservation.md`, CO-I9) |
 | `no_provenance` | solde non ventilé par affaire | la provenance (CO-I3 à CO-I5), avant la porte G3 |
 | `free_carrier` | le transport n'est pas payé | la rémunération du porteur |
@@ -124,7 +131,7 @@ Elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
 
 ## 5. Invariants
 
-- **CA-I1** La somme des soldes en crédits égale la somme des soldes initiaux.
+- **CA-I1** La somme des soldes en crédits égale la somme des soldes initiaux augmentée des renflouements.
 - **CA-I2** Aucun solde n'est négatif.
 - **CA-I3** Un achat accepté déplace à la fois la marchandise et le montant ; un achat refusé ne déplace rien.
 - **CA-I4** Tout contenu de caisson a une station propriétaire et ne rejoint que son stock.
@@ -150,6 +157,7 @@ Aucun identifiant du catalogue n'est nommé non plus : l'unité des comptes et l
 | CA-T10 | CA-I6 | Les empreintes de référence existantes sont inchangées. | porte |
 | CA-T11 | 3.1 | Le chargeur refuse une caisse sans statut, un solde négatif ou décimal, un lieu inconnu et deux caisses pour un lieu. | négatif |
 | CA-T12 | CA-I7 | La garde des identifiants de catalogue ne trouve dans le noyau, hors les motifs du marché, aucun identifiant de donnée, pas même ceux des conventions de crédit et de population. | négatif |
+| CA-T13 | CA-I1 | À l'échéance de son marché, une caisse sous son niveau y est ramenée ; une caisse au-dessus, ou sans niveau, ne change pas. Second niveau et niveau négatif sont refusés. | exemple |
 
 ## 7. Scénarios d'acceptation
 

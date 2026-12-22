@@ -1055,6 +1055,17 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "station.clinic.care.order" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CarePayload {
+                module: u32,
+            }
+            match serde_json::from_value::<CarePayload>(body.intent.payload.clone()) {
+                Ok(CarePayload { module }) => kernel::IntentBody::ClinicCareOrder { module },
+                _ => return malformed(),
+            }
+        }
         "station.shop.item.order" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

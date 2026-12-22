@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/credit.refill.declared.v1.schema.json",
+  "title": "credit.refill.declared",
+  "description": "The account of a station is brought back to a level at each of its market periods.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "level"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "level": {
+      "type": "integer",
+      "description": "Balance to restore, in the indivisible unit of the credit."
+    }
+  }
+}

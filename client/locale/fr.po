@@ -3265,14 +3265,20 @@ msgstr "Le médecin vous appelle : E pour vous lever, puis suivez-le"
 msgid "client.clinic.lie"
 msgstr "E : S’allonger sur le lit pour les soins"
 
+msgid "client.clinic.lie_paid"
+msgstr "E : S’allonger sur le lit pour les soins ({price} crédits)"
+
+msgid "clinic.not_present"
+msgstr "Vous n’êtes pas dans la clinique."
+
+msgid "clinic.unavailable"
+msgstr "Le service de soins est indisponible."
+
 msgid "canteen.not_present"
 msgstr "Rejoignez le service de la cantine."
 
 msgid "canteen.unavailable"
 msgstr "Le service de repas est indisponible."
-
-msgid "canteen.no_controller"
-msgstr "Aucune faction ne peut recevoir ce paiement."
 
 msgid "canteen.insufficient_funds"
 msgstr "Vous n’avez pas assez de crédits pour ce repas."
@@ -3294,9 +3300,6 @@ msgstr "Approchez-vous du comptoir de la boutique."
 
 msgid "shop.unavailable"
 msgstr "Cette boutique est fermée."
-
-msgid "shop.no_controller"
-msgstr "Aucune faction ne peut recevoir ce paiement."
 
 msgid "shop.insufficient_funds"
 msgstr "Vous n’avez pas assez de crédits pour cet objet."

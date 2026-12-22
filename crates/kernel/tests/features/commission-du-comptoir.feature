@@ -15,3 +15,17 @@ Fonctionnalité: Commission du comptoir vendeur
     Alors le compte du personnage contient 0 crédit
     Et la station doit 200 crédits au personnage
     Et le transporteur doit 18 crédits au vendeur sans création de monnaie
+
+  # Grille validée par JF le 2026-12-22, specs/noyau/contractualisation.md, section 3.1
+  Plan du scénario: Le transporteur paie à la station d'arrivée son trajet, puis son équipage
+    Étant donné un contrat personnel avec une commission de 9 pour cent pour le vendeur
+    Et des frais de trajet de <trajet> crédits et une part d'équipage de 500 pour mille entre les deux stations
+    Quand le personnage livre le contrat
+    Alors le compte du personnage contient <gain> crédits
+    Et le vendeur reçoit 18 crédits de commission
+    Et le total des crédits est inchangé
+
+    Exemples:
+      | trajet | gain |
+      | 50     | 66   |
+      | 500    | 0    |

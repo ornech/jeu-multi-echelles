@@ -24,6 +24,32 @@ def read_toml(path: str) -> dict:
         return tomllib.load(handle)
 
 
+def read_json(path: str) -> dict:
+    return json.loads((ROOT / path).read_text(encoding="utf-8"))
+
+
+def unproduced_needs() -> list[dict]:
+    """Goods the inhabitants of a place consume and that it does not produce."""
+    places = read_json("data/monde-depart/cartographie-economique-t0.json")["implantations"]
+    figures = read_json("data/monde-depart/economie-quantification-t0.json")
+    demands = figures["demandes_par_habitant_et_par_periode"]
+    needs = []
+    for place in places:
+        goods = place["marchandises"]
+        for good in goods["consommation_locale"]:
+            consumption = demands[good] * place["population"]
+            if good in goods["production_locale"] or consumption == 0:
+                continue
+            needs.append({
+                "establishment": place["id"],
+                "good": figures["identifiant_catalogue_par_code"][good],
+                "production": 0,
+                "consumption": consumption,
+                "deficit": consumption,
+            })
+    return needs
+
+
 def initial_snapshot(profile: dict) -> dict:
     model = Model.from_files(profile, "baseline")
     scores = model.structural_scores()
@@ -81,18 +107,7 @@ def build_analysis(profile: dict) -> dict:
         for item in attitudes
         if item["niveau"] in {"rivalite", "hostilite", "conflit_ouvert"}
     ]
-    supply = read_toml("data/monde-depart/ravitaillement.toml")
-    market_contradictions = []
-    for market in supply["marche"]:
-        delta = market["production_par_periode"] - market["consommation_de_reference"]
-        if delta < 0:
-            market_contradictions.append({
-                "establishment": market["etablissement"],
-                "good": market["porter_sur_bien"],
-                "production": market["production_par_periode"],
-                "consumption": market["consommation_de_reference"],
-                "deficit": -delta,
-            })
+    market_contradictions = unproduced_needs()
 
     snapshot = initial_snapshot(profile)
     tension_summary = {}

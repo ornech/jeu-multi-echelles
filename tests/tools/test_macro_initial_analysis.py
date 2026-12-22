@@ -23,7 +23,15 @@ class MacroInitialAnalysisTests(unittest.TestCase):
         pairs = self.analysis["rivalry_pairs"]
         self.assertIn(("tycho", "serenitatis", "rivalite"), pairs)
         self.assertIn(("tharsis", "hellas", "rivalite"), pairs)
-        self.assertTrue(self.analysis["market_deficits"])
+
+    def test_goods_consumed_without_local_production_are_deficits(self):
+        deficits = {
+            (item["establishment"], item["good"]): item["deficit"]
+            for item in self.analysis["market_deficits"]
+        }
+        # Kourou drinks 2 kg of water per inhabitant and period and produces none.
+        self.assertEqual(deficits[("kourou", "water")], 48000)
+        self.assertNotIn(("kourou", "sugar"), deficits)
 
     def test_initial_tensions_are_not_fabricated(self):
         tensions = self.analysis["tensions"]

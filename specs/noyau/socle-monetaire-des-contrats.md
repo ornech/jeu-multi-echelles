@@ -48,7 +48,9 @@ Il n'existe plus de solde personnel hors du système de crédits : un seul compt
 
 Montant = quantité livrée (kg) × tarif de fret de la marchandise (crédits par kg).
 
-Le tarif de fret est un champ du catalogue des biens (`data/catalogue/bien.json`), un par marchandise, avec son statut. C'est une valeur de catalogue : la source est facultative, le statut obligatoire (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`). Le montant est en millièmes de crédit, entier.
+Le tarif appliqué est d'abord celui de la paire de zones de fret (`specs/noyau/contractualisation.md`, section 3.1) ; le tarif du catalogue sert à défaut.
+
+Le tarif de fret du catalogue est un champ du catalogue des biens (`data/catalogue/bien.json`), un par marchandise, avec son statut. C'est une valeur de catalogue : la source est facultative, le statut obligatoire (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`). Le montant est en millièmes de crédit, entier.
 
 Le montant est fixé à l'acceptation et inscrit dans le contrat ; une variation ultérieure du tarif ne le change pas.
 

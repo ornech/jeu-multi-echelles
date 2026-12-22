@@ -78,7 +78,7 @@ pub fn is_zero_state_declaration(payload: &FactPayload) -> bool {
 fn is_declared_object(fact: &DeclaredFact) -> bool {
     Market::is_declaration(&fact.fact)
         || DeliveryContracts::is_declaration(&fact.fact)
-        || Credit::is_opening(&fact.fact)
+        || Credit::is_declaration(&fact.fact)
         || Cargo::is_declaration(&fact.fact)
         || Supply::is_declaration(&fact.fact)
 }

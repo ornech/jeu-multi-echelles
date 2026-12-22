@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/credit.account.refilled.v1.schema.json",
+  "title": "credit.account.refilled",
+  "description": "The account of a station is brought back to its declared level: the amount is created.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "amount"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "amount": {
+      "type": "integer",
+      "description": "Amount created, in the indivisible unit of the credit."
+    }
+  }
+}

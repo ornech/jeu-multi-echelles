@@ -151,6 +151,15 @@ impl Industry {
             .map(|((_, good), quantity)| (*good, *quantity))
     }
 
+    /// What the processes of `station` take of `good` each period at nominal capacity.
+    pub(crate) fn input_need(&self, station: i64, good: i64) -> i64 {
+        self.processes
+            .iter()
+            .filter(|(_, process)| process.station == station)
+            .filter_map(|(&id, _)| self.inputs.get(&(id, good)))
+            .fold(0, |sum, &quantity| sum.saturating_add(quantity))
+    }
+
     pub(crate) fn check(&self, fact: &DeclaredFact) -> Result<(), IndustryError> {
         match fact.fact.name.as_str() {
             PROCESS_DECLARED => {

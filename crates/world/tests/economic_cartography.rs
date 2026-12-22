@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use world::starting;
@@ -45,10 +45,47 @@ fn starting_world_imports_the_quantified_economic_cartography() {
     );
     assert_eq!(
         contracts.len(),
-        31,
+        654,
         "the component state is the single source for visible contracts"
     );
     assert!(contracts.iter().all(|contract| contract.quantity > 0));
+    // Each generated offer pays its quantity at the tariff between the two freight zones, and
+    // a large shortage is covered by several offers.
+    let world = &loaded.sources.world;
+    let zone = |station: kernel::EntityId| {
+        world["lieu_de_fret"]
+            .rows
+            .iter()
+            .find(|row| row["desservir_en_fret"].as_u64() == Some(station.0))
+            .and_then(|row| row["zone"].as_i64())
+            .expect("every station has a freight zone")
+    };
+    let tariff = |from: i64, to: i64| {
+        world["tarif_de_zone"]
+            .rows
+            .iter()
+            .find(|row| {
+                let pair = (row["premiere_zone"].as_i64(), row["seconde_zone"].as_i64());
+                pair == (Some(from), Some(to)) || pair == (Some(to), Some(from))
+            })
+            .and_then(|row| row["tarif"].as_i64())
+            .expect("every pair of zones has a tariff")
+    };
+    let mut offers = BTreeMap::new();
+    for contract in contracts
+        .iter()
+        .filter(|contract| contract.contract.0 != 900_000_000_000)
+    {
+        assert_eq!(
+            contract.payment,
+            contract.quantity * tariff(zone(contract.offer_station), zone(contract.destination)),
+            "{contract:?}"
+        );
+        *offers
+            .entry((contract.destination, contract.good))
+            .or_insert(0) += 1;
+    }
+    assert!(offers.values().any(|count| *count > 1), "{offers:?}");
     for contract in &contracts {
         let issuer = loaded
             .kernel

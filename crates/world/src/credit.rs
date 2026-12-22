@@ -36,7 +36,8 @@ const ACCOUNTS: [(&str, &str, Opening); 3] = [
     ),
 ];
 
-/// The openings of the starting accounts, by table, then by ascending holder.
+/// The openings of the starting accounts, by table, then by ascending holder; then the refill
+/// levels of the stations that declare one.
 pub(crate) fn accounts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let number =
         |row: &Row, column: &str| i64::try_from(row.number(column)?).map_err(|_| row.bad(column));
@@ -52,6 +53,21 @@ pub(crate) fn accounts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
                 .map(|(holder, balance)| opening(holder, balance)),
         );
     }
+    let mut refills = each(&src.world, "caisse")
+        .filter(|row| !row.row["niveau_de_renflouement"].is_null())
+        .map(|row| {
+            Ok((
+                number(&row, "lieu")?,
+                number(&row, "niveau_de_renflouement")?,
+            ))
+        })
+        .collect::<Result<Vec<_>, LoadError>>()?;
+    refills.sort_unstable();
+    facts.extend(
+        refills
+            .into_iter()
+            .map(|(station, level)| Credit::refill(station, level)),
+    );
     Ok(facts)
 }
 

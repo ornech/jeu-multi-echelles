@@ -284,6 +284,7 @@ func _enter_aboard() -> void:
 	aboard.personal_item_transfer_requested.connect(_transfer_item)
 	aboard.quest_requested.connect(_quest)
 	aboard.canteen_meal_requested.connect(_order_canteen_meal)
+	aboard.clinic_care_requested.connect(_order_clinic_care)
 	aboard.shop_item_requested.connect(_order_shop_item)
 	aboard.quests_received.connect(_quests_received)
 	aboard.order_requested.connect(_order)
@@ -1093,6 +1094,11 @@ func _wear_outfit(uniform: int) -> void:
 	_send_next_hit()
 
 
+func _order_clinic_care(module: int) -> void:
+	_hit_queue.append(["clinic_care", module])
+	_send_next_hit()
+
+
 func _order_canteen_meal(module: int) -> void:
 	_hit_queue.append(["canteen_meal", module])
 	_send_next_hit()
@@ -1135,6 +1141,10 @@ func _send_next_hit() -> void:
 				answer = feed.canteen_meal(int(next[1]))
 				if answer.get("outcome") == "accepted":
 					answer["balance_reading"] = feed.request("balance")
+			"clinic_care":
+				answer = feed.clinic_care(int(next[1]))
+				if answer.get("outcome") == "accepted":
+					answer["balance_reading"] = feed.request("balance")
 			"shop_item":
 				answer = feed.shop_item(int(next[1]), int(next[2]))
 				if answer.get("outcome") == "accepted":
@@ -1163,9 +1173,11 @@ func _send_next_hit() -> void:
 func _hit_done(kind: String, answer: Dictionary) -> void:
 	_hit_thread.wait_to_finish()
 	_hit_thread = null
-	if aboard != null and kind in ["canteen_meal", "shop_item"]:
+	if aboard != null and kind in ["canteen_meal", "clinic_care", "shop_item"]:
 		if kind == "shop_item":
 			aboard.shop_item_result(answer)
+		elif kind == "clinic_care":
+			aboard.clinic_care_result(answer)
 		else:
 			aboard.canteen_meal_result(answer)
 		if answer.get("outcome") == "accepted":

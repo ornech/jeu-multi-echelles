@@ -43,6 +43,10 @@ Une acceptation porte une quantité q. Elle crée un contrat fils indépendant. 
 
 Le contrat fils porte sa propre quantité, son propre paiement (q × tarif de fret, socle monétaire §3.3), sa propre caution, sa propre échéance et son propre statut. Le sort d'un fils (livré, en retard, en défaut) n'a aucun effet sur les autres fils ni sur l'offre. À l'expiration de l'offre, la quantité restante est annulée ; les fils déjà acceptés continuent.
 
+Le tarif de fret, par unité transportée, est celui de la paire de zones de fret (zone de la station d'offre, zone de la station destinataire), lu dans les deux sens. À défaut de zone ou de tarif déclaré, le tarif de catalogue du bien s'applique.
+
+À la livraison, après la commission du comptoir, le transporteur paie à la station d'arrivée les frais du trajet (propergol et escale), puis la part de l'équipage, prise sur ce qui reste. Les deux viennent de la paire de zones ; ensemble, ils ne dépassent jamais le paiement reçu.
+
 L'identifiant d'un fils est tiré du compteur d'identifiants générés du noyau (déterministe, mais non prévisible par le client).
 
 ### 3.2 Caution
@@ -79,6 +83,8 @@ Dans une zone sans caution, la pénalité est donc nulle : le retard n'a pas d'a
 
 ### 3.5 Cycle autonome
 
+Une station à découvert (stock inférieur à sa réserve cible augmentée du besoin de ses industries, commandes en cours déduites) publie autant d'offres que nécessaire, chacune d'un chargement de transporteur au plus. Les fournisseurs sont pris par coût livré croissant (prix du bien chez le fournisseur + tarif de fret), le suivant n'étant sollicité que lorsque l'excédent du précédent est épuisé. La publication s'arrête quand le besoin est couvert, quand il n'y a plus d'excédent ou quand le solde de la station ne couvre plus le paiement.
+
 Un transporteur PNJ candidat accepte q = min(capacité, quantité restante). Plusieurs PNJ peuvent ainsi se partager une offre. Il paie la caution depuis le compte de son organisation propriétaire ; s'il ne la couvre pas, la candidature est écartée.
 
 ## 4. Faits proposés
@@ -89,6 +95,8 @@ Un transporteur PNJ candidat accepte q = min(capacité, quantité restante). Plu
 | `delivery.contract.part.late` | moteur du monde | fils passé en retard |
 | `delivery.contract.part.defaulted` | moteur du monde | fils clos en défaut |
 | `delivery.contract.part.settled` | moteur du monde | caution rendue, pénalité prélevée, à la livraison |
+| `delivery.freight_zone.assigned` | import de l'état zéro | zone de fret d'une station : station, zone |
+| `delivery.zone_tariff.declared` | import de l'état zéro | tarif d'une paire de zones : première zone, seconde zone, tarif, frais du trajet, part de l'équipage |
 
 Le blocage de la caution et sa restitution passent par le mécanisme de facture existant ; la forme exacte (compte de séquestre ou réserve sur le compte) est un choix technique du plan de code. Aucun fait existant n'est modifié.
 
@@ -109,6 +117,8 @@ Scénarios proposés dans `specs/noyau/contractualisation.feature`, à déplacer
 
 - Quantité minimale, délai de retard maximal, taux de pénalité, durée de période et taux de caution des organisations : valeurs de catalogue, statut CHOIX FICTIF, provisoires. Phénomène qui les remplacera : assurance, cautionnement et jurisprudence propres à chaque juridiction, formés par le monde (relations entre organisations, réputation A12). Champ `provisoire` dans les données ; étiquette `@simplification` dans le `.feature`.
 - Pénalité versée à la station destinataire seule.
+- Frais de trajet et part d'équipage comptés par contrat, et non par voyage (CHOIX FICTIF, provisoire) : deux contrats livrés ensemble paient deux trajets. Phénomène qui les remplacera : achat réel du propergol, droits d'escale et solde de l'équipage.
+- Tarif de fret fixe par paire de zones (CHOIX FICTIF, provisoire). Phénomène qui le remplacera : coût réel du trajet (distance du moment, propergol, équipage) et concurrence entre transporteurs.
 
 ## 8. Choix validés par JF (2026-12-10)
 

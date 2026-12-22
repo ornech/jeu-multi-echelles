@@ -40,7 +40,7 @@
   "police_arrivee_reelle_ms": 5000,
   "police_intervalle_sommation_reelle_ms": 5000,
   "police_sommations": 3,
-  "police_caution_credits": 30000,
+  "police_caution_credits": 2500,
   "guichet": "guichet",
   "par_genre": {
     "capitale": [
@@ -186,10 +186,16 @@
       "étal hydroponique"
     ]
   },
-  "cantine_prix_credits": 1,
+  "cantine_prix_credits": 10,
   "cantine_prix_provisoire": {
     "provisoire": true,
     "remplace_par": "la tarification définitive des repas validée par JF",
+    "statut": "DÉCISION DE CONCEPTION"
+  },
+  "clinique_prix_credits": 150,
+  "clinique_prix_provisoire": {
+    "provisoire": true,
+    "remplace_par": "la tarification des soins selon la blessure et la santé du personnage",
     "statut": "DÉCISION DE CONCEPTION"
   }
 }

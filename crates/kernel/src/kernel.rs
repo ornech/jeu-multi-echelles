@@ -332,7 +332,6 @@ fn jump_refusal(error: &FlightError) -> DepartureRefusal {
 enum CounterRefusal {
     NotPresent,
     Unavailable,
-    NoController,
     InsufficientFunds,
     Log(FactLogError),
 }
@@ -500,7 +499,7 @@ impl Kernel {
                     if Cargo::is_declaration(&fact.fact)
                         || crate::delivery::DeliveryContracts::is_declaration(&fact.fact)
                         || fact.fact.name == "relation.attitude.declared"
-                        || Credit::is_opening(&fact.fact)
+                        || Credit::is_declaration(&fact.fact)
                         || Flight::is_tank_filling(&fact.fact)
                         || Supply::is_declaration(&fact.fact)
                         || Industry::is_declaration(&fact.fact)
@@ -1440,6 +1439,10 @@ impl Kernel {
                 FactPayload::Declared(paid) if paid.fact.name == "station.canteen.meal.purchased"
                     && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
                     && paid.fields.get("module") == Some(&i64::from(*module))),
+            IntentBody::ClinicCareOrder { module } => matches!(fact.payload(),
+                FactPayload::Declared(paid) if paid.fact.name == "station.clinic.care.purchased"
+                    && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                    && paid.fields.get("module") == Some(&i64::from(*module))),
             IntentBody::ShopItemOrder { module, offer } => matches!(fact.payload(),
                 FactPayload::Declared(paid) if paid.fact.name == crate::personal_items::ITEM_PURCHASED
                     && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
@@ -1864,6 +1867,9 @@ impl Kernel {
             IntentBody::StationPoliceBail => return self.pay_police_bail(tick, intent),
             IntentBody::CanteenMealOrder { module } => {
                 return self.order_canteen_meal(tick, intent, *module);
+            }
+            IntentBody::ClinicCareOrder { module } => {
+                return self.order_clinic_care(tick, intent, *module);
             }
             IntentBody::ShopItemOrder { module, offer } => {
                 return self.order_shop_item(tick, intent, *module, *offer);
@@ -3200,45 +3206,29 @@ impl Kernel {
         Ok((station, layout))
     }
 
-    /// Atomically records a receipt and its payment to the current controlling faction.
+    /// Atomically records a receipt and its payment to the station's own account.
     /// `receipt` lists the fields proper to the good; the common ones are added here.
+    /// With `within_means`, the character pays what the balance allows, down to nothing.
     fn pay_port_counter(
         &mut self,
         tick: u64,
         intent: &Intent,
         (station, module): (EntityId, u32),
-        price_credits: i64,
+        (price_credits, within_means): (i64, bool),
         (receipt, details): (&str, &[(&str, i64)]),
     ) -> Result<(), CounterRefusal> {
-        let amount = self
+        let price = self
             .credit_unit()
             .and_then(|(_, decimals)| u32::try_from(decimals).ok())
             .and_then(|decimals| 10_i64.checked_pow(decimals))
             .and_then(|scale| price_credits.checked_mul(scale))
             .filter(|amount| *amount > 0)
             .ok_or(CounterRefusal::Unavailable)?;
-        let creditor = self
-            .station_organization(station)
-            .ok_or(CounterRefusal::NoController)?;
-        if self
-            .credit_available(intent.character)
-            .is_none_or(|available| available < amount)
-        {
+        let available = self.credit_available(intent.character).unwrap_or(0).max(0);
+        if available < price && !within_means {
             return Err(CounterRefusal::InsufficientFunds);
         }
-        // Factions acquire an empty account lazily, as when entering their trade counter.
-        if self.credit_balance(creditor).is_none() {
-            let FactPayload::Declared(opening) =
-                crate::credit::Credit::owner_opening(creditor.0 as i64, 0)
-            else {
-                unreachable!()
-            };
-            self.record_source_by(tick, Emitter::WorldEngine, opening, None)
-                .map_err(|error| match error {
-                    SubmitError::Log(error) => CounterRefusal::Log(error),
-                    _ => CounterRefusal::Unavailable,
-                })?;
-        }
+        let amount = price.min(available);
         let bill = crate::rule::DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: crate::credit::BILL_ISSUED.into(),
@@ -3246,17 +3236,19 @@ impl Kernel {
             },
             fields: [
                 ("debtor".into(), intent.character.0 as i64),
-                ("creditor".into(), creditor.0 as i64),
+                ("creditor".into(), station.0 as i64),
                 ("amount".into(), amount),
             ]
             .into_iter()
             .collect(),
         };
-        self.log
-            .state()
-            .credit
-            .check_bill(&bill)
-            .map_err(|_| CounterRefusal::Unavailable)?;
+        if amount > 0 {
+            self.log
+                .state()
+                .credit
+                .check_bill(&bill)
+                .map_err(|_| CounterRefusal::Unavailable)?;
+        }
         let receipt = FactPayload::Declared(crate::rule::DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: receipt.into(),
@@ -3266,7 +3258,7 @@ impl Kernel {
                 ("station", station.0 as i64),
                 ("character", intent.character.0 as i64),
                 ("module", i64::from(module)),
-                ("creditor", creditor.0 as i64),
+                ("creditor", station.0 as i64),
                 ("amount", amount),
             ]
             .iter()
@@ -3274,6 +3266,10 @@ impl Kernel {
             .map(|(field, value)| ((*field).into(), *value))
             .collect(),
         });
+        let mut facts = vec![receipt];
+        if amount > 0 {
+            facts.push(FactPayload::Declared(bill));
+        }
         let first = self.log.len();
         let recorded = self
             .log
@@ -3282,7 +3278,7 @@ impl Kernel {
                 Some(intent.character),
                 None,
                 Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
-                vec![receipt, FactPayload::Declared(bill)],
+                facts,
             )
             .map_err(CounterRefusal::Log)?;
         let registry = self.catalog().ledger_registry();
@@ -3307,7 +3303,6 @@ impl Kernel {
         let refuse = |refusal| match refusal {
             CounterRefusal::NotPresent => IntentRejection::Projectile("canteen.not_present"),
             CounterRefusal::Unavailable => IntentRejection::Projectile("canteen.unavailable"),
-            CounterRefusal::NoController => IntentRejection::Projectile("canteen.no_controller"),
             CounterRefusal::InsufficientFunds => {
                 IntentRejection::Projectile("canteen.insufficient_funds")
             }
@@ -3321,8 +3316,41 @@ impl Kernel {
             tick,
             intent,
             (station, module),
-            price,
+            (price, false),
             ("station.canteen.meal.purchased", &[]),
+        )
+        .map_err(refuse)?;
+        self.intent_fact(intent)
+    }
+
+    /// Care given on a bed of the clinic. A character short of credits is treated all the same
+    /// and pays what they have.
+    fn order_clinic_care(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let refuse = |refusal| match refusal {
+            CounterRefusal::NotPresent => IntentRejection::Projectile("clinic.not_present"),
+            CounterRefusal::Unavailable | CounterRefusal::InsufficientFunds => {
+                IntentRejection::Projectile("clinic.unavailable")
+            }
+            CounterRefusal::Log(error) => IntentRejection::Log(error),
+        };
+        let (station, layout) = self
+            .port_counter(intent.character, module, "clinique")
+            .map_err(refuse)?;
+        let price = layout["clinic_price_credits"].as_i64().unwrap_or(0);
+        self.pay_port_counter(
+            tick,
+            intent,
+            (station, module),
+            (price, true),
+            ("station.clinic.care.purchased", &[]),
         )
         .map_err(refuse)?;
         self.intent_fact(intent)
@@ -3343,7 +3371,6 @@ impl Kernel {
         let refuse = |refusal| match refusal {
             CounterRefusal::NotPresent => IntentRejection::PersonalItem("shop.not_present"),
             CounterRefusal::Unavailable => IntentRejection::PersonalItem("shop.unavailable"),
-            CounterRefusal::NoController => IntentRejection::PersonalItem("shop.no_controller"),
             CounterRefusal::InsufficientFunds => {
                 IntentRejection::PersonalItem("shop.insufficient_funds")
             }
@@ -3367,7 +3394,7 @@ impl Kernel {
             tick,
             intent,
             (station, module),
-            code(sold.price_credits),
+            (code(sold.price_credits), false),
             (
                 crate::personal_items::ITEM_PURCHASED,
                 &[
@@ -4461,8 +4488,7 @@ impl Kernel {
     ) -> Result<(i64, i64), DeliveryError> {
         let state = self.log.state();
         let payment = state
-            .catalog
-            .freight_tariff(item.good)
+            .freight_tariff(item.offer_station, item.destination, item.good)
             .ok_or(DeliveryError::ContractUnavailable)?
             .checked_mul(quantity)
             .ok_or(DeliveryError::Overflow)?;
@@ -5851,6 +5877,42 @@ impl Kernel {
                 .check_bill(commission)
                 .map_err(|_| IntentRejection::Delivery(DeliveryError::AccountMissing))?;
         }
+        // Fuel, port fee and crew, paid by the carrier to the port of arrival out of what is left.
+        let paid_away = commission
+            .as_ref()
+            .and_then(|bill| bill.fields.get("amount"))
+            .copied()
+            .unwrap_or(0);
+        let expenses: Vec<DeclaredFact> = self
+            .log
+            .state()
+            .delivery
+            .zone_tariff(item.offer_station, station)
+            .map(|zone| zone.expenses((due - paid_away).max(0)))
+            .into_iter()
+            .flat_map(|(trip, crew)| [trip, crew])
+            .filter(|amount| *amount > 0)
+            .map(|amount| DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::credit::BILL_ISSUED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("debtor".into(), id(character)),
+                    ("creditor".into(), id(station)),
+                    ("amount".into(), amount),
+                ]
+                .into_iter()
+                .collect(),
+            })
+            .collect();
+        for expense in &expenses {
+            self.log
+                .state()
+                .credit
+                .check_bill(expense)
+                .map_err(|_| IntentRejection::Delivery(DeliveryError::AccountMissing))?;
+        }
         let refusal = |error: SubmitError| match error {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
@@ -5868,6 +5930,10 @@ impl Kernel {
         }
         if let Some(commission) = commission {
             self.record_source_by(tick, Emitter::IntentValidator, commission, None)
+                .map_err(refusal)?;
+        }
+        for expense in expenses {
+            self.record_source_by(tick, Emitter::IntentValidator, expense, None)
                 .map_err(refusal)?;
         }
         Ok(())
@@ -7173,6 +7239,20 @@ impl Kernel {
             let Some(station) = station.filter(|_| !more) else {
                 continue;
             };
+            // The account is refilled first: the station publishes with what it then holds.
+            if let Some(fact) = self
+                .log
+                .state()
+                .credit
+                .refill_due(EntityId(station.unsigned_abs()))
+            {
+                let refill = ComponentFact {
+                    tick: at,
+                    cause: market_fact.clone(),
+                    fact,
+                };
+                self.record_component_and_apply(&registry, refill)?;
+            }
             self.generate_autonomous_contracts(
                 at,
                 EntityId(station as u64),
@@ -7843,9 +7923,11 @@ impl Kernel {
         )
     }
 
-    /// Publishes at most one deterministic transport offer for each shortage
-    /// observed after a station market deadline. All entities are selected
-    /// from the loaded state; no vessel, crew member or container is created.
+    /// Publishes the transport offers of each shortage observed after a station market
+    /// deadline: one offer per container load, from the supplier whose good comes cheapest once
+    /// delivered, then from the next one, until the need, the surplus or the balance is used
+    /// up. All entities are selected from the loaded state; no vessel, crew member or
+    /// container is created.
     fn generate_autonomous_contracts(
         &mut self,
         tick: u64,
@@ -7865,111 +7947,52 @@ impl Kernel {
             .lines_of(i64::try_from(destination.0).unwrap_or(i64::MAX))
             .map(|(good, line)| (good, line.clone()))
             .collect::<Vec<_>>();
+        let number = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
         let mut next_contract = state.delivery.next_generated_id().unwrap_or(EntityId(1));
         let mut plans = Vec::new();
         let mut deferred = Vec::new();
+        // The largest container carried by any vessel of the world, wherever it is:
+        // publication does not wait for a carrier to be moored (decision 2026-12-08).
+        let carrier_capacity = state
+            .entities
+            .known()
+            .iter()
+            .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
+            .flat_map(|vessel| state.cargo.containers_of(vessel))
+            .filter_map(|container| state.cargo.capacity_of(container))
+            .max()
+            .unwrap_or(i64::MAX);
+        let mut balance = state.credit.balance(destination).unwrap_or(0);
+        let mut carriers = BTreeMap::new();
         for (good, destination_line) in destinations {
-            if crate::delivery::needed_quantity(&destination_line) <= 0 {
+            let lacking = crate::delivery::needed_quantity(
+                &destination_line,
+                state.industry.input_need(number(destination), good),
+            );
+            if lacking <= 0 {
                 continue;
             }
-            let Some((offer_station, offer_line)) = stations
+            let mut suppliers = stations
                 .iter()
                 .copied()
                 .filter(|station| *station != destination)
                 .filter_map(|station| {
-                    state
-                        .market
-                        .line(i64::try_from(station.0).unwrap_or(i64::MAX), good)
-                        .filter(|line| {
-                            line.stock
-                                .saturating_add(line.production)
-                                .saturating_sub(line.reference_demand)
-                                > 0
-                        })
-                        .map(|line| (station, line.clone()))
-                })
-                .min_by_key(|(station, _)| *station)
-            else {
-                deferred.push((good, 1));
-                continue;
-            };
-            // A contract asks for what one carrier can take, out of what the offer station
-            // can still spare: no stock is held for a transport that no carrier can make.
-            let around = state.around_flight();
-            let candidates = state
-                .entities
-                .known()
-                .iter()
-                .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
-                .filter(|vessel| {
-                    !state.supply.serves(*vessel)
-                        && matches!(
-                            state.flight.state(*vessel, &around),
-                            Ok(VesselState::Moored { station }) if station == offer_station
-                        )
-                })
-                .flat_map(|vessel| {
-                    let character = state
-                        .entities
-                        .crew_of(vessel)
-                        .next()
-                        .map(|(character, _)| *character);
-                    state
-                        .cargo
-                        .containers_of(vessel)
-                        .into_iter()
-                        .filter_map(move |container| {
-                            state
-                                .cargo
-                                .container(container)
-                                .filter(|container| container.content().is_none())
-                                .and_then(|_| {
-                                    character.map(|character| {
-                                        crate::delivery::AutonomousCandidate {
-                                            character,
-                                            vessel,
-                                            container,
-                                        }
-                                    })
-                                })
-                        })
+                    let line = state.market.line(number(station), good)?;
+                    let surplus = line
+                        .stock
+                        .saturating_add(line.production)
+                        .saturating_sub(line.reference_demand)
+                        .saturating_sub(state.industry.input_need(number(station), good));
+                    let tariff = state.freight_tariff(station, destination, good)?;
+                    let cost = line.price.saturating_add(tariff);
+                    (surplus > 0).then_some((cost, station, surplus, tariff))
                 })
                 .collect::<Vec<_>>();
-            // The largest container carried by any vessel of the world, wherever it is:
-            // publication does not wait for a carrier to be moored (decision 2026-12-08).
-            let carrier_capacity = state
-                .entities
-                .known()
-                .iter()
-                .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
-                .flat_map(|vessel| state.cargo.containers_of(vessel))
-                .filter_map(|container| state.cargo.capacity_of(container))
-                .max()
-                .unwrap_or(i64::MAX);
-            let already_reserved = state
-                .delivery
-                .local_contracts(offer_station)
-                .filter(|contract| {
-                    contract.good == good
-                        && matches!(
-                            contract.status,
-                            ContractStatus::Available | ContractStatus::Accepted
-                        )
-                })
-                .map(|contract| contract.quantity)
-                .try_fold(0_i64, i64::checked_add);
-            let Some(already_reserved) = already_reserved else {
-                continue;
-            };
-            let spare = offer_line
-                .stock
-                .saturating_add(offer_line.production)
-                .saturating_sub(offer_line.reference_demand)
-                .saturating_sub(already_reserved);
-            if spare <= 0 {
-                deferred.push((good, 3));
+            if suppliers.is_empty() {
+                deferred.push((good, 1));
                 continue;
             }
+            suppliers.sort_unstable();
             let period_ticks =
                 u64::try_from(destination_line.period_ms / TickDuration::REGION_DEFAULT_MS as i64)
                     .ok()
@@ -7978,85 +8001,84 @@ impl Kernel {
                 deferred.push((good, 2));
                 continue;
             };
-            let Some(acceptance_deadline) = tick.checked_add(period_ticks) else {
-                continue;
-            };
             let Some(expires_at) = tick.checked_add(period_ticks.saturating_mul(2)) else {
                 continue;
             };
-            while state.entities.known().contains_key(&next_contract)
-                || state.delivery.contract(next_contract).is_some()
-                || generated_contract_ids.contains(&next_contract)
-            {
-                let Some(next) = next_contract.0.checked_add(1) else {
-                    break;
-                };
-                next_contract = EntityId(next);
-            }
-            if state.entities.known().contains_key(&next_contract)
-                || state.delivery.contract(next_contract).is_some()
-                || generated_contract_ids.contains(&next_contract)
-            {
-                continue;
-            }
-            let contract = next_contract;
-            generated_contract_ids.insert(contract);
-            let Some(next) = contract.0.checked_add(1) else {
-                continue;
-            };
-            next_contract = EntityId(next);
-            let Some(freight_tariff) = state.catalog.freight_tariff(good) else {
-                continue;
-            };
-            let mut draft = match state.delivery.draft_from_market_line(AutonomousDraftInput {
-                contract,
-                offer_station,
-                destination,
-                good,
-                line: &destination_line,
-                freight_tariff,
-                ceiling: spare.min(carrier_capacity),
-                schedule: crate::delivery::ContractSchedule {
-                    published_at: tick,
-                    acceptance_deadline,
-                    expires_at,
-                },
-            }) {
-                Ok(Some(draft)) => draft,
-                Ok(None) => continue,
-                Err(DeliveryError::ContractUnavailable) => {
-                    deferred.push((good, 3));
-                    continue;
+            let mut need = lacking.saturating_sub(state.delivery.ordered(destination, good));
+            let mut published = false;
+            // Why the last supplier considered published nothing more.
+            let mut reason = 3;
+            'suppliers: for (_, offer_station, surplus, freight_tariff) in suppliers {
+                let reserved = state
+                    .delivery
+                    .local_contracts(offer_station)
+                    .filter(|contract| {
+                        contract.good == good
+                            && matches!(
+                                contract.status,
+                                ContractStatus::Available | ContractStatus::Accepted
+                            )
+                    })
+                    .fold(0_i64, |sum, contract| sum.saturating_add(contract.quantity));
+                let mut spare = surplus.saturating_sub(reserved);
+                while need > 0 && spare > 0 {
+                    while state.entities.known().contains_key(&next_contract)
+                        || state.delivery.contract(next_contract).is_some()
+                        || generated_contract_ids.contains(&next_contract)
+                    {
+                        let Some(next) = next_contract.0.checked_add(1) else {
+                            break 'suppliers;
+                        };
+                        next_contract = EntityId(next);
+                    }
+                    let candidates = carriers
+                        .entry(offer_station)
+                        .or_insert_with(|| state.available_carriers(offer_station));
+                    // Attribution is conditional rather than synchronized: the window depends
+                    // on the number of carrier resources that satisfy the existing policy.
+                    let attribution_window = period_ticks
+                        .checked_div((candidates.len().max(1) as u64).saturating_add(1))
+                        .unwrap_or(1)
+                        .max(1);
+                    let draft = state.delivery.draft_from_market_line(AutonomousDraftInput {
+                        contract: next_contract,
+                        offer_station,
+                        destination,
+                        good,
+                        need,
+                        freight_tariff,
+                        ceiling: spare.min(carrier_capacity),
+                        schedule: crate::delivery::ContractSchedule {
+                            published_at: tick,
+                            acceptance_deadline: tick
+                                .saturating_add(attribution_window)
+                                .min(expires_at),
+                            expires_at,
+                        },
+                    });
+                    let draft = match draft {
+                        Ok(Some(draft)) => draft,
+                        Ok(None) => break,
+                        Err(_) => {
+                            reason = 5;
+                            break 'suppliers;
+                        }
+                    };
+                    if balance < draft.payment {
+                        reason = 4;
+                        break 'suppliers;
+                    }
+                    balance -= draft.payment;
+                    need -= draft.quantity;
+                    spare -= draft.quantity;
+                    generated_contract_ids.insert(draft.contract);
+                    published = true;
+                    plans.push((draft, candidates.clone()));
                 }
-                Err(DeliveryError::Overflow) => {
-                    deferred.push((good, 5));
-                    continue;
-                }
-                Err(_) => {
-                    deferred.push((good, 5));
-                    continue;
-                }
-            };
-            if state
-                .credit
-                .balance(destination)
-                .is_none_or(|balance| balance < draft.payment)
-            {
-                deferred.push((good, 4));
-                continue;
             }
-            // Attribution is conditional rather than synchronized: the
-            // window depends on the contract workload and on the number of
-            // carrier resources that satisfy the existing policy.
-            let carrier_pool = candidates.len().max(1) as u64;
-            let attribution_window = period_ticks
-                .checked_div(carrier_pool.saturating_add(1))
-                .unwrap_or(1)
-                .max(1);
-            draft.schedule.acceptance_deadline = tick
-                .saturating_add(attribution_window)
-                .min(draft.schedule.expires_at);
-            plans.push((draft, candidates));
+            if !published {
+                deferred.push((good, reason));
+            }
         }
         for (good, reason) in deferred {
             self.record_component_and_apply(
@@ -8399,7 +8421,10 @@ impl Kernel {
                     Err(error) => self.unreported.errors.push(error),
                 }
             }
-            if let Some(flows) = self.market().flows(id, trigger.tick()) {
+            let flows = self.market().flows(id, trigger.tick(), |station, good| {
+                self.log.state().industry.input_need(station, good)
+            });
+            if let Some(flows) = flows {
                 let position = self.log.len();
                 pending.push_back((position, self.record_component(flows)?));
             }

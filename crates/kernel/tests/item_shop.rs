@@ -4,7 +4,7 @@
 mod common;
 mod market_support;
 
-use common::cabin::{self, BASE, CAPTAIN, ITEM_TYPE, ItemSeed, NPC, ORGANIZATION};
+use common::cabin::{self, BASE, CAPTAIN, ITEM_TYPE, ItemSeed, NPC};
 use kernel::{
     Credit, Emitter, FactPayload, Intent, IntentBody, IntentStatus, ItemId, ItemLocation, Kernel,
     LedgerDirection,
@@ -84,10 +84,6 @@ fn customer(credits: i64, items: u64, limits: Option<(u32, u32)>, present: bool)
             reason: common::reason(),
         },
         market_support::credit_convention(common::reason()),
-        FactPayload::PlaceAuthorityDeclared {
-            place: BASE,
-            organization: "Test crew".into(),
-        },
         FactPayload::PersonalItemOfferDefined {
             offer: OFFER,
             item_type: ITEM_TYPE,
@@ -98,13 +94,17 @@ fn customer(credits: i64, items: u64, limits: Option<(u32, u32)>, present: bool)
     for fact in facts {
         kernel.record_world_fact(1, fact).unwrap();
     }
-    let FactPayload::Declared(opening) = Credit::owner_opening(CAPTAIN.0 as i64, credits * 1000)
-    else {
-        unreachable!()
-    };
-    kernel
-        .inject_source_fact(1, Emitter::WorldEngine, opening.fact, opening.fields)
-        .unwrap();
+    for opening in [
+        Credit::owner_opening(CAPTAIN.0 as i64, credits * 1000),
+        Credit::opening(BASE.0 as i64, 0),
+    ] {
+        let FactPayload::Declared(opening) = opening else {
+            unreachable!()
+        };
+        kernel
+            .inject_source_fact(1, Emitter::WorldEngine, opening.fact, opening.fields)
+            .unwrap();
+    }
     kernel
         .materialize_place_layout(
             1,
@@ -143,7 +143,7 @@ fn co_t07_a_purchase_moves_the_credits_and_puts_the_item_in_the_hands() {
         kernel.credit_balance(CAPTAIN),
         Some((10 - 2 * PRICE) * 1000)
     );
-    assert_eq!(kernel.credit_balance(ORGANIZATION), Some(2 * PRICE * 1000));
+    assert_eq!(kernel.credit_balance(BASE), Some(2 * PRICE * 1000));
     // Two distinct items of the type sold, owned by the buyer.
     let bought: Vec<_> = kernel
         .personal_items()

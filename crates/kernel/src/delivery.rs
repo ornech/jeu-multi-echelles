@@ -33,6 +33,26 @@ const CONTRACT_FAILED: &str = "delivery.contract.failed";
 pub(crate) const CONTRACT_EXPIRED: &str = "delivery.contract.expired";
 pub(crate) const TERMS_DEFINED: &str = "delivery.terms.defined";
 pub(crate) const DEPOSIT_RATE_DEFINED: &str = "organization.deposit_rate.defined";
+pub(crate) const FREIGHT_ZONE_ASSIGNED: &str = "delivery.freight_zone.assigned";
+pub(crate) const ZONE_TARIFF_DECLARED: &str = "delivery.zone_tariff.declared";
+
+/// Freight between two zones and what a delivered contract costs its carrier, in thousandths
+/// of a credit; the crew share is per mille of what remains after the trip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct ZoneTariff {
+    pub(crate) per_kilogram: i64,
+    trip_expense: i64,
+    crew_share: i64,
+}
+
+impl ZoneTariff {
+    /// Trip expense and crew share taken from a payment; the trip never costs more than it.
+    pub(crate) fn expenses(&self, payment: i64) -> (i64, i64) {
+        let trip = self.trip_expense.min(payment).max(0);
+        let crew = i128::from(payment - trip) * i128::from(self.crew_share) / 1000;
+        (trip, i64::try_from(crew).unwrap_or(0))
+    }
+}
 pub(crate) const PART_ACCEPTED: &str = "delivery.contract.part.accepted";
 pub(crate) const PART_LATE: &str = "delivery.contract.part.late";
 pub(crate) const PART_DEFAULTED: &str = "delivery.contract.part.defaulted";
@@ -259,6 +279,10 @@ pub struct DeliveryContracts {
     terms: Option<Terms>,
     /// Deposit rate in thousandths of the payment, by organization.
     deposit_rates: BTreeMap<EntityId, i64>,
+    /// Freight zone of a station (`specs/noyau/contractualisation.md`, section 3.1).
+    freight_zones: BTreeMap<EntityId, i64>,
+    /// Freight between two zones; the lower zone first.
+    zone_tariffs: BTreeMap<(i64, i64), ZoneTariff>,
     parts: BTreeMap<EntityId, Part>,
     /// Contract part carried by each container packed for an acceptance without a pre-existing
     /// container (v2). One part may span several containers.
@@ -297,12 +321,13 @@ pub struct AutonomousContractDraft {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct AutonomousDraftInput<'a> {
+pub struct AutonomousDraftInput {
     pub contract: EntityId,
     pub offer_station: EntityId,
     pub destination: EntityId,
     pub good: i64,
-    pub line: &'a MarketLine,
+    /// What the destination still lacks once the open contracts are counted.
+    pub need: i64,
     /// Freight per kilogram, in thousandths of a credit.
     pub freight_tariff: i64,
     /// The most one carrier can take from what the offer station can spare.
@@ -312,7 +337,7 @@ pub struct AutonomousDraftInput<'a> {
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 15)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 17)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
         state.serialize_field("issuers", &self.issuers.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
@@ -335,6 +360,18 @@ impl Serialize for DeliveryContracts {
             state.serialize_field(
                 "deposit_rates",
                 &self.deposit_rates.iter().collect::<Vec<_>>(),
+            )?;
+        }
+        if !self.freight_zones.is_empty() {
+            state.serialize_field(
+                "freight_zones",
+                &self.freight_zones.iter().collect::<Vec<_>>(),
+            )?;
+        }
+        if !self.zone_tariffs.is_empty() {
+            state.serialize_field(
+                "zone_tariffs",
+                &self.zone_tariffs.iter().collect::<Vec<_>>(),
             )?;
         }
         if !self.parts.is_empty() {
@@ -367,6 +404,8 @@ impl DeliveryContracts {
                 CONTRACT_SCHEDULED,
                 TERMS_DEFINED,
                 DEPOSIT_RATE_DEFINED,
+                FREIGHT_ZONE_ASSIGNED,
+                ZONE_TARIFF_DECLARED,
             ]
             .contains(&fact.name.as_str())
                 && fact.version == 1
@@ -382,13 +421,15 @@ impl DeliveryContracts {
             && self.autonomous.is_empty()
             && self.terms.is_none()
             && self.deposit_rates.is_empty()
+            && self.freight_zones.is_empty()
+            && self.zone_tariffs.is_empty()
             && self.parts.is_empty()
             && self.packed_for.is_empty()
             && self.received.is_empty()
             && self.commerce.is_unused()
     }
 
-    pub fn fact_types() -> [TypeRef; 30] {
+    pub fn fact_types() -> [TypeRef; 32] {
         let mut types = [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
@@ -409,6 +450,8 @@ impl DeliveryContracts {
             CONTRACT_EXPIRED,
             TERMS_DEFINED,
             DEPOSIT_RATE_DEFINED,
+            FREIGHT_ZONE_ASSIGNED,
+            ZONE_TARIFF_DECLARED,
             PART_ACCEPTED,
             PART_LATE,
             PART_DEFAULTED,
@@ -426,7 +469,7 @@ impl DeliveryContracts {
             version: VERSION,
         });
         // The last entry is the second version of the part acceptance, without container.
-        types[29].version = PART_ACCEPTED_V2;
+        types[31].version = PART_ACCEPTED_V2;
         types
     }
 
@@ -438,27 +481,16 @@ impl DeliveryContracts {
         self.commerce.clerk_dead_at(counter)
     }
 
-    /// Builds one offer from an existing market line, without creating any
+    /// Builds one offer from the need of a market line, without creating any
     /// entity or mutating the contract state. A caller publishes the returned
     /// declaration and schedule as facts.
     pub fn draft_from_market_line(
         &self,
-        input: AutonomousDraftInput<'_>,
+        input: AutonomousDraftInput,
     ) -> Result<Option<AutonomousContractDraft>, DeliveryError> {
-        let quantity = needed_quantity(input.line).min(input.ceiling);
+        let quantity = input.need.min(input.ceiling);
         if quantity <= 0 {
             return Ok(None);
-        }
-        if self.contracts.values().any(|item| {
-            item.offer_station == input.offer_station
-                && item.destination == input.destination
-                && item.good == input.good
-                && matches!(
-                    item.status,
-                    ContractStatus::Available | ContractStatus::Accepted
-                )
-        }) {
-            return Err(DeliveryError::ContractUnavailable);
         }
         let payment = input
             .freight_tariff
@@ -478,6 +510,33 @@ impl DeliveryContracts {
             payment,
             schedule: input.schedule,
         }))
+    }
+
+    /// Freight per kilogram between two stations, when the zones of both and their tariff are
+    /// declared; otherwise the tariff of the good applies.
+    pub(crate) fn zone_tariff(&self, from: EntityId, to: EntityId) -> Option<ZoneTariff> {
+        let (first, second) = (
+            *self.freight_zones.get(&from)?,
+            *self.freight_zones.get(&to)?,
+        );
+        self.zone_tariffs
+            .get(&(first.min(second), first.max(second)))
+            .copied()
+    }
+
+    /// What the open contracts already bring of a good to a station.
+    pub(crate) fn ordered(&self, destination: EntityId, good: i64) -> i64 {
+        self.contracts
+            .values()
+            .filter(|item| {
+                item.destination == destination
+                    && item.good == good
+                    && matches!(
+                        item.status,
+                        ContractStatus::Available | ContractStatus::Accepted
+                    )
+            })
+            .fold(0, |sum, item| sum.saturating_add(item.quantity))
     }
 
     /// Deterministic identifier for the next generated offer.
@@ -732,6 +791,25 @@ impl DeliveryContracts {
                         late_period: late_period as u64,
                         max_late_periods: max_late_periods as u64,
                     });
+                }
+            }
+            FREIGHT_ZONE_ASSIGNED => {
+                if let (Some(station), Some(zone)) = (field("station"), field("zone")) {
+                    self.freight_zones.insert(EntityId(station as u64), zone);
+                }
+            }
+            ZONE_TARIFF_DECLARED => {
+                if let (Some(first), Some(second), Some(tariff)) =
+                    (field("first_zone"), field("second_zone"), field("tariff"))
+                {
+                    self.zone_tariffs.insert(
+                        (first.min(second), first.max(second)),
+                        ZoneTariff {
+                            per_kilogram: tariff,
+                            trip_expense: field("trip_expense").unwrap_or(0),
+                            crew_share: field("crew_share").unwrap_or(0),
+                        },
+                    );
                 }
             }
             DEPOSIT_RATE_DEFINED => {
@@ -1441,10 +1519,14 @@ impl DeliveryContracts {
 }
 
 /// What a destination line lacks to cover its reference demand over its coverage, once its
-/// stock and production are counted: zero when nothing is lacking.
-pub(crate) fn needed_quantity(line: &MarketLine) -> i64 {
+/// stock and production are counted: zero when nothing is lacking. `input_need` is what the
+/// industry of the station takes of the good each period, on top of the reference demand.
+pub(crate) fn needed_quantity(line: &MarketLine, input_need: i64) -> i64 {
     let projected_stock = line.stock.saturating_add(line.production);
-    let target_stock = line.reference_demand.saturating_mul(line.coverage.max(1));
+    let target_stock = line
+        .reference_demand
+        .saturating_add(input_need)
+        .saturating_mul(line.coverage.max(1));
     target_stock.saturating_sub(projected_stock).max(0)
 }
 
@@ -1805,7 +1887,7 @@ mod tests {
                 offer_station: OFFER,
                 destination: DESTINATION,
                 good: 10,
-                line: &line,
+                need: needed_quantity(&line, 0),
                 freight_tariff: 9,
                 ceiling: 100,
                 schedule: ContractSchedule {
@@ -1831,7 +1913,7 @@ mod tests {
                 offer_station: OFFER,
                 destination: DESTINATION,
                 good: 10,
-                line: &line,
+                need: needed_quantity(&line, 0),
                 freight_tariff: 9,
                 ceiling: 12,
                 schedule: ContractSchedule {
@@ -1844,6 +1926,43 @@ mod tests {
             .unwrap();
         assert_eq!(draft.quantity, 12);
         assert_eq!(draft.payment, 108);
+    }
+
+    #[test]
+    fn industrial_need_adds_to_the_need_of_the_line() {
+        // Reference demand of 20 kg a period, 50 kg covered by the stock and the production.
+        let line = Market::test_line(20, 7, 50);
+        assert_eq!(needed_quantity(&line, 0), 30);
+        assert_eq!(needed_quantity(&line, 5), 30 + 5 * line.coverage.max(1));
+    }
+
+    #[test]
+    fn the_tariff_of_two_zones_holds_in_both_directions() {
+        let mut world = DeliveryContracts::default();
+        for (station, zone) in [(5, 2), (6, 1)] {
+            let fields = [("station", station), ("zone", zone)];
+            world.follow(&declared(FREIGHT_ZONE_ASSIGNED, &fields), false);
+        }
+        let tariff = |from, to| world.zone_tariff(from, to).map(|zone| zone.per_kilogram);
+        assert_eq!(tariff(OFFER, DESTINATION), None);
+        let fields = [("first_zone", 2), ("second_zone", 1), ("tariff", 500)];
+        world.follow(&declared(ZONE_TARIFF_DECLARED, &fields), false);
+        let tariff = |from, to| world.zone_tariff(from, to).map(|zone| zone.per_kilogram);
+        assert_eq!(tariff(OFFER, DESTINATION), Some(500));
+        assert_eq!(tariff(DESTINATION, OFFER), Some(500));
+        assert_eq!(tariff(OFFER, OFFER), None);
+    }
+
+    #[test]
+    fn a_trip_costs_fuel_and_port_then_half_of_the_rest_never_more_than_the_payment() {
+        let zone = ZoneTariff {
+            per_kilogram: 100,
+            trip_expense: 700_000,
+            crew_share: 500,
+        };
+        assert_eq!(zone.expenses(1_000_000), (700_000, 150_000));
+        assert_eq!(zone.expenses(3_000_000), (700_000, 1_150_000));
+        assert_eq!(zone.expenses(400_000), (400_000, 0));
     }
 
     fn declared(name: &str, fields: &[(&str, i64)]) -> FactPayload {

@@ -1060,6 +1060,32 @@ fn counters(src: &Sources) -> Vec<FactPayload> {
         .collect()
 }
 
+/// The freight zone of each place served, then the tariff of each pair of zones.
+fn freight_zones(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    let places = by_id(&src.world, "lieu_de_fret").into_iter().map(|r| {
+        Ok(declared_integers(
+            "delivery.freight_zone.assigned",
+            &[
+                ("station", r.id("desservir_en_fret")? as i64),
+                ("zone", r.number("zone")? as i64),
+            ],
+        ))
+    });
+    let tariffs = by_id(&src.world, "tarif_de_zone").into_iter().map(|r| {
+        Ok(declared_integers(
+            "delivery.zone_tariff.declared",
+            &[
+                ("first_zone", r.number("premiere_zone")? as i64),
+                ("second_zone", r.number("seconde_zone")? as i64),
+                ("tariff", r.number("tarif")? as i64),
+                ("trip_expense", r.number("frais_de_trajet")? as i64),
+                ("crew_share", r.number("part_equipage")? as i64),
+            ],
+        ))
+    });
+    places.chain(tariffs).collect()
+}
+
 fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let stations = counter_stations(src);
     by_id(&src.world, "contrat_de_livraison")
@@ -1372,6 +1398,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(creations(src, &reason, zero)?);
     facts.extend(relations(src)?);
     facts.extend(counters(src));
+    facts.extend(freight_zones(src)?);
     facts.extend(delivery_contracts(src)?);
     facts.extend(market::lines(src)?);
     facts.extend(industrial_processes(src)?);

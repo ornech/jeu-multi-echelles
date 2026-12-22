@@ -16,6 +16,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "niveau_de_renflouement": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1

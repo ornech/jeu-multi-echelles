@@ -608,7 +608,13 @@ impl Market {
 
     /// The flows answering the demand fact `id`, recorded at `tick`: what is available is
     /// consumed up to the demand, the rest of the demand is lost.
-    pub(crate) fn flows(&self, id: &str, tick: u64) -> Option<ComponentFact> {
+    /// `industrial_need` gives what the industry of a station takes of a good each period.
+    pub(crate) fn flows(
+        &self,
+        id: &str,
+        tick: u64,
+        industrial_need: impl Fn(i64, i64) -> i64,
+    ) -> Option<ComponentFact> {
         let ((station, good), line) = self.answering(id)?;
         let Awaiting::Flows { quantity, .. } = line.awaiting else {
             return None;
@@ -632,6 +638,8 @@ impl Market {
                     ("price", line.price),
                     ("coverage", line.coverage),
                     ("price_sensitivity", line.price_sensitivity),
+                    ("reference_price", line.reference_price),
+                    ("industrial_need", industrial_need(station, good)),
                 ],
             ),
         })

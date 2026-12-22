@@ -24,6 +24,8 @@ pub(crate) const ACCOUNT_OPENED: &str = "credit.account.opened";
 pub(crate) const CONTAINER_PURCHASED: &str = "cargo.container.purchased";
 const OWNER_ACCOUNT_OPENED: &str = "credit.owner_account.opened";
 pub(crate) const BILL_ISSUED: &str = "credit.bill.issued";
+const REFILL_DECLARED: &str = "credit.refill.declared";
+const ACCOUNT_REFILLED: &str = "credit.account.refilled";
 const VERSION: u32 = 1;
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
@@ -42,6 +44,8 @@ pub enum CreditError {
     UnknownStation,
     UnknownOwner,
     AccountExists,
+    /// The station already declares a refill level.
+    RefillExists,
     BadAmount,
     UnknownReason,
     UnknownAccount,
@@ -66,6 +70,7 @@ impl CreditError {
             Self::UnknownStation => "credit_unknown_station",
             Self::UnknownOwner => "credit_unknown_owner",
             Self::AccountExists => "credit_account_exists",
+            Self::RefillExists => "credit_refill_exists",
             Self::BadAmount => "credit_bad_amount",
             Self::UnknownReason => "unknown_reason",
             Self::UnknownAccount => "credit_unknown_account",
@@ -128,6 +133,13 @@ pub struct Credit {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     blocked: BTreeMap<EntityId, i64>,
+    /// The balance each station is brought back to at its market period, in thousandths of a
+    /// credit.
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    refill_levels: BTreeMap<EntityId, i64>,
 }
 
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, CreditError> {
@@ -144,12 +156,14 @@ fn entity(value: i64) -> Option<EntityId> {
 
 impl Credit {
     /// The fact types of the component, which a world with accounts must define.
-    pub fn fact_types() -> [TypeRef; 4] {
+    pub fn fact_types() -> [TypeRef; 6] {
         [
             ACCOUNT_OPENED,
             CONTAINER_PURCHASED,
             OWNER_ACCOUNT_OPENED,
             BILL_ISSUED,
+            REFILL_DECLARED,
+            ACCOUNT_REFILLED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -170,6 +184,12 @@ impl Credit {
         Self::declared(OWNER_ACCOUNT_OPENED, fields)
     }
 
+    /// The level the account of a station is brought back to at each of its market periods,
+    /// to submit as a source fact.
+    pub fn refill(station: i64, level: i64) -> FactPayload {
+        Self::declared(REFILL_DECLARED, [("station", station), ("level", level)])
+    }
+
     fn declared(name: &str, fields: [(&str, i64); 2]) -> FactPayload {
         FactPayload::Declared(DeclaredFact {
             fact: TypeRef {
@@ -187,8 +207,10 @@ impl Credit {
         Self::fact_types().iter().any(|t| t.name == fact.name)
     }
 
-    pub(crate) fn is_opening(fact: &TypeRef) -> bool {
-        [ACCOUNT_OPENED, OWNER_ACCOUNT_OPENED].contains(&fact.name.as_str())
+    /// Whether a fact declares the starting state of an account: its opening or its refill
+    /// level.
+    pub(crate) fn is_declaration(fact: &TypeRef) -> bool {
+        [ACCOUNT_OPENED, OWNER_ACCOUNT_OPENED, REFILL_DECLARED].contains(&fact.name.as_str())
             && fact.version == VERSION
     }
 
@@ -268,15 +290,51 @@ impl Credit {
         Some((unit.designation.as_str(), unit.decimals))
     }
 
+    /// Whether the refill level of a station is accepted: it has an account and no level yet.
+    fn check_refill(&self, fact: &DeclaredFact) -> Result<(), CreditError> {
+        let station = entity(field(fact, "station")?)
+            .filter(|id| self.accounts.contains(id))
+            .ok_or(CreditError::UnknownAccount)?;
+        if self.refill_levels.contains_key(&station) {
+            return Err(CreditError::RefillExists);
+        }
+        if field(fact, "level")? < 0 {
+            return Err(CreditError::BadAmount);
+        }
+        Ok(())
+    }
+
+    /// What brings the account of a station back to its declared level; `None` when it holds
+    /// it already, or declares none.
+    pub(crate) fn refill_due(&self, station: EntityId) -> Option<DeclaredFact> {
+        let missing = self.refill_levels.get(&station)? - self.raw(station);
+        // The sum of all balances stays an integer a balance can hold.
+        let room = i64::MAX
+            .unsigned_abs()
+            .saturating_sub(u64::try_from(self.total()).unwrap_or(u64::MAX));
+        let amount = missing.min(i64::try_from(room).unwrap_or(i64::MAX));
+        if amount < 1 {
+            return None;
+        }
+        let station = i64::try_from(station.0).ok()?;
+        match Self::declared(ACCOUNT_REFILLED, [("station", station), ("amount", amount)]) {
+            FactPayload::Declared(fact) => Some(fact),
+            _ => None,
+        }
+    }
+
     /// Whether the opening of an account not yet recorded is accepted: that of a station, or
-    /// that of an owner.
-    pub(crate) fn check_opening(
+    /// that of an owner; or the refill level of a station.
+    pub(crate) fn check_declaration(
         &self,
         fact: &DeclaredFact,
         entities: &Entities,
         population: &Population,
     ) -> Result<(), CreditError> {
         self.unit()?;
+        if fact.fact.name == REFILL_DECLARED {
+            return self.check_refill(fact);
+        }
         let kind = |id: &EntityId| entities.known().get(id).copied();
         let holder = if fact.fact.name == ACCOUNT_OPENED {
             entity(field(fact, "station")?)
@@ -482,6 +540,23 @@ impl Credit {
                 };
                 if lost > 0 {
                     let _ = ledger.transfer(&names.unit, holder, destination, lost.unsigned_abs());
+                }
+                return;
+            }
+            REFILL_DECLARED => {
+                if let (Some(station), Ok(level)) = (id("station"), field(fact, "level")) {
+                    self.refill_levels.insert(station, level);
+                }
+                return;
+            }
+            ACCOUNT_REFILLED => {
+                let amount = part("amount").unsigned_abs();
+                if let Some(station) = id("station")
+                    && amount > 0
+                {
+                    ledger
+                        .create(&names.unit, station, amount, &names.opening_reason)
+                        .expect("only emitted within the room the balances leave");
                 }
                 return;
             }

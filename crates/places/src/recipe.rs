@@ -58,6 +58,7 @@ pub struct Recipe {
     pub(crate) police_warning_count: u64,
     pub(crate) police_bail_credits: u64,
     pub(crate) canteen_price_credits: u64,
+    pub(crate) clinic_price_credits: u64,
     pub(crate) maintenance_hp: u64,
     pub(crate) maintenance_resume_real_ms: u64,
     pub(crate) repair_max_real_ms: u64,
@@ -267,6 +268,11 @@ impl Recipe {
             canteen_price_credits: file
                 .get("cantine_prix_credits")
                 .map(|value| positive(value, "cantine_prix_credits"))
+                .transpose()?
+                .unwrap_or(0),
+            clinic_price_credits: file
+                .get("clinique_prix_credits")
+                .map(|value| positive(value, "clinique_prix_credits"))
                 .transpose()?
                 .unwrap_or(0),
             police_bail_credits: positive(

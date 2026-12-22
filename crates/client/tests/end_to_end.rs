@@ -1439,8 +1439,17 @@ async fn delivery_round_trip(with_commission: bool) {
         .filter(|debt| debt.creditor == character)
         .map(|debt| debt.amount)
         .sum();
-    // The child pays its quantity at the tariff of the good (10 000 at 1 000), not the offer's amount.
-    assert_eq!(paid + owed, 10_000 * 1_000 + initial_character_balance);
+    // The child pays its quantity at the tariff within the freight zone, less the trip expenses
+    // and the share of the crew.
+    let tariff = rows["tarif_de_zone"]
+        .iter()
+        .find(|row| row["premiere_zone"] == row["seconde_zone"])
+        .expect("tariff within a freight zone");
+    let figure = |name: &str| tariff[name].as_i64().expect("tariff figure");
+    let remainder = 10_000 * figure("tarif") - figure("frais_de_trajet");
+    let net = remainder - remainder * figure("part_equipage") / 1_000;
+    assert!(net > 0, "a delivery must bring a gain");
+    assert_eq!(paid + owed, net + initial_character_balance);
     let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
         time.region_tick_ms,
     )));
@@ -1569,12 +1578,20 @@ async fn delivery_round_trip(with_commission: bool) {
     let completed = serde_json::to_value(completed).expect("completed protocol JSON");
     assert_eq!(completed["outcome"], "accepted", "{completed}");
     let final_balance = serde_json::to_value(session.balance().await.unwrap()).unwrap();
+    // The commission is taken first, on the gross payment; the expenses and the share of the
+    // crew come out of what is left.
+    let gross = 10_000 * figure("tarif");
     let fee = if with_commission {
-        10_000 * 1_000 * commission_rate / 100
+        gross * commission_rate / 100
     } else {
         0
     };
-    assert_eq!(final_balance["balance"].as_i64(), Some(paid - fee));
+    let remainder = gross - fee - figure("frais_de_trajet");
+    let expected = remainder - remainder * figure("part_equipage") / 1_000;
+    assert_eq!(
+        final_balance["balance"].as_i64(),
+        Some(paid - net + expected)
+    );
 }
 
 /// Runs `client depart --to <to> --acceleration <acceleration>` against `run` and gives its line.

@@ -26,14 +26,15 @@
 
 ### Propriétés
 
-Lues : `flows_opening_stock`, `flows_demand`, `flows_price`, `flows_coverage`, `flows_price_sensitivity`. Écrite : `new_price`.
+Lues : `flows_opening_stock`, `flows_demand`, `flows_price`, `flows_coverage`, `flows_price_sensitivity`, `flows_reference_price`, `flows_industrial_need`. Écrite : `new_price`.
 
 ### Forme de calcul
 
-1. `desired_stock` = `flows_demand * flows_coverage` : tant de périodes de consommation demandée.
+1. `desired_stock` = `(flows_demand + flows_industrial_need) * flows_coverage` : tant de périodes de ce que la station prend, consommation demandée et intrants de son industrie.
 2. `stock_gap` = `max(zero - per_mille, floor_div((desired_stock - flows_opening_stock) * per_mille, max(one, desired_stock)))` : l'écart à la réserve voulue, en pour mille, jamais sous −1 000.
 3. `change` = `floor_div(floor_div(flows_price * stock_gap, per_mille) * flows_price_sensitivity, per_mille)`.
-4. `new_price` = `max(price_floor, flows_price + change)`.
+4. `price_floor` = `max(one, floor_div(flows_reference_price * floor_share, per_mille))` : le prix minimal du bien.
+5. `new_price` = `max(price_floor, flows_price + change)`.
 
 Le stock et le prix sont ceux du début de la période. Les quotients sont arrondis vers le bas.
 
@@ -49,9 +50,9 @@ Prix 15 000 (15 crédits), consommation demandée 57 000, couverture 4 périodes
 | --- | --- | --- | --- |
 | `per_mille` (échelle des proportions) | 1 000 | DÉCISION DE CONCEPTION | non |
 | `zero`, `one` (constantes de calcul, aucun nombre n'étant écrit dans une expression) | 0, 1 | DÉCISION DE CONCEPTION | non |
-| `price_floor` (prix minimal) | 1 000 (1 crédit) | DÉCISION DE CONCEPTION (JF, 2026-11-27) | oui : remplacé par un coût de production |
+| `floor_share` (prix minimal, en part du prix de référence) | 500 | DÉCISION DE CONCEPTION (JF, 2026-12-22) | oui : remplacé par un coût de production |
 
-Sans prix minimal assez haut, un prix tombé près de zéro ne remonterait plus : la hausse entière serait arrondie à zéro. Aucun prix maximal (réponse de JF du 2026-11-27) : la hausse s'arrête d'elle-même quand plus rien n'est demandé.
+Sans prix minimal assez haut, un prix tombé près de zéro ne remonterait plus : la hausse entière serait arrondie à zéro. Une station qui produit un bien que rien ne prend sur place descend à ce prix minimal : le bien est bon marché là où il est produit. Aucun prix maximal (réponse de JF du 2026-11-27) : la hausse s'arrête d'elle-même quand plus rien n'est demandé.
 
 La couverture (périodes) et la sensibilité du prix (pour mille de l'écart, par période) sont des données de chaque ligne de marché, posées par l'état initial ou le scénario. Valeurs des exemples : couverture 4, sensibilité 100 (textile) ou 300 (sucre), CHOIX FICTIF.
 

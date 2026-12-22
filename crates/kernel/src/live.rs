@@ -15,14 +15,14 @@ use serde::Serialize;
 use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
 use crate::contact::Contacts;
-use crate::creation::Entities;
+use crate::creation::{Entities, EntityKind};
 use crate::credit::{Credit, CreditError};
 use crate::crew_health::CrewHealth;
-use crate::delivery::DeliveryContracts;
+use crate::delivery::{AutonomousCandidate, DeliveryContracts};
 use crate::distress::{Distress, DistressError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::flight::{self, Flight, FlightError};
+use crate::flight::{self, Flight, FlightError, VesselState};
 use crate::industry::{self, Industry, IndustryError};
 use crate::journal::{Hash, verify_chain_from};
 use crate::kernel_snapshot::{
@@ -328,9 +328,9 @@ impl LiveState {
     /// Whether the account of a station can be opened, or a purchase made: the parties, then
     /// the loading at the seller, then the payment (specs/noyau/credits-et-achats.md, 3.6).
     pub(crate) fn check_credit(&self, fact: &DeclaredFact) -> Result<(), CreditRefusal> {
-        if Credit::is_opening(&fact.fact) {
+        if Credit::is_declaration(&fact.fact) {
             self.credit
-                .check_opening(fact, &self.entities, &self.population)?;
+                .check_declaration(fact, &self.entities, &self.population)?;
         } else if Credit::is_purchase(&fact.fact) {
             self.credit.check_parties(fact)?;
             self.cargo
@@ -455,6 +455,54 @@ impl LiveState {
             space: &self.space,
             place_layouts: &self.place_layouts,
         }
+    }
+
+    /// Freight per kilogram of a good between two stations: the tariff of their zones, or the
+    /// tariff of the good where no zone is declared.
+    pub(crate) fn freight_tariff(&self, from: EntityId, to: EntityId, good: i64) -> Option<i64> {
+        self.delivery
+            .zone_tariff(from, to)
+            .map(|zone| zone.per_kilogram)
+            .or_else(|| self.catalog.freight_tariff(good))
+    }
+
+    /// The empty containers of the crewed vessels moored at a station.
+    pub(crate) fn available_carriers(&self, offer_station: EntityId) -> Vec<AutonomousCandidate> {
+        let around = self.around_flight();
+        self.entities
+            .known()
+            .iter()
+            .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
+            .filter(|vessel| {
+                !self.supply.serves(*vessel)
+                    && matches!(
+                        self.flight.state(*vessel, &around),
+                        Ok(VesselState::Moored { station }) if station == offer_station
+                    )
+            })
+            .flat_map(|vessel| {
+                let character = self
+                    .entities
+                    .crew_of(vessel)
+                    .next()
+                    .map(|(character, _)| *character);
+                self.cargo
+                    .containers_of(vessel)
+                    .into_iter()
+                    .filter_map(move |container| {
+                        self.cargo
+                            .container(container)
+                            .filter(|container| container.content().is_none())
+                            .and_then(|_| {
+                                character.map(|character| AutonomousCandidate {
+                                    character,
+                                    vessel,
+                                    container,
+                                })
+                            })
+                    })
+            })
+            .collect::<Vec<_>>()
     }
 
     fn around_cargo(&self) -> cargo::Around<'_> {

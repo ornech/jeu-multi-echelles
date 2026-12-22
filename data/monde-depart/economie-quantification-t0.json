@@ -16,18 +16,18 @@
     "W": 2,
     "IC": 0,
     "O": 2,
-    "N": 1,
+    "N": 0,
     "F": 2,
     "FP": 2,
     "M": 1,
     "AL": 1,
-    "CU": 1,
-    "SI": 1,
-    "CA": 1,
-    "S": 1,
-    "H2": 1,
-    "NH": 1,
-    "PP": 1,
+    "CU": 0,
+    "SI": 0,
+    "CA": 0,
+    "S": 0,
+    "H2": 0,
+    "NH": 0,
+    "PP": 0,
     "TX": 1,
     "SU": 1,
     "PI": 1,
@@ -37,28 +37,28 @@
     "CC": 1
   },
   "prix_de_reference_par_code": {
-    "W": 15000,
-    "IC": 15000,
-    "O": 15000,
-    "N": 15000,
-    "F": 15000,
-    "FP": 15000,
-    "M": 15000,
-    "AL": 15000,
-    "CU": 15000,
-    "SI": 15000,
-    "CA": 15000,
-    "S": 15000,
-    "H2": 15000,
-    "NH": 15000,
-    "PP": 15000,
-    "TX": 15000,
-    "SU": 15000,
-    "PI": 15000,
-    "EL": 15000,
-    "MD": 15000,
-    "ST": 15000,
-    "CC": 15000
+    "W": 4000,
+    "IC": 2000,
+    "O": 5000,
+    "N": 5000,
+    "F": 10000,
+    "FP": 14000,
+    "M": 10000,
+    "AL": 14000,
+    "CU": 16000,
+    "SI": 16000,
+    "CA": 6000,
+    "S": 8000,
+    "H2": 8000,
+    "NH": 10000,
+    "PP": 12000,
+    "TX": 25000,
+    "SU": 10000,
+    "PI": 40000,
+    "EL": 120000,
+    "MD": 150000,
+    "ST": 30000,
+    "CC": 18000
   },
   "couverture": 4,
   "duree_de_periode": 604800000,
@@ -89,144 +89,81 @@
     "ST": "CS",
     "CC": "LG"
   },
-  "recettes_provisoires": {
-    "RF": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "M"
-      ],
-      "produits": [
-        "AL",
-        "SI",
-        "S"
-      ]
-    },
-    "ME": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "M"
-      ],
-      "produits": [
-        "ST"
-      ]
-    },
-    "AG": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "W",
-        "N"
-      ],
-      "produits": [
-        "F",
-        "TX"
-      ]
-    },
-    "AL": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "F"
-      ],
-      "produits": [
-        "FP",
-        "SU"
-      ]
-    },
-    "CH": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "CA",
-        "H2"
-      ],
-      "produits": [
-        "NH",
-        "PP"
-      ]
-    },
-    "EN": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "IC"
-      ],
-      "produits": [
-        "O"
-      ]
-    },
-    "FM": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "M",
-        "AL"
-      ],
-      "produits": [
-        "PI"
-      ]
-    },
-    "PH": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "N",
-        "NH"
-      ],
-      "produits": [
-        "MD"
-      ]
-    },
-    "EL": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "SI",
-        "CU"
-      ],
-      "produits": [
-        "EL"
-      ]
-    },
-    "CS": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "M",
-        "PI"
-      ],
-      "produits": [
-        "ST"
-      ]
-    },
-    "RE": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "CC"
-      ],
-      "produits": [
-        "M",
-        "AL"
-      ]
-    },
-    "LG": {
-      "coefficient_intrant": 1,
-      "intrants": [],
-      "produits": [
-        "CC"
-      ]
-    },
-    "EX": {
-      "coefficient_intrant": 1,
-      "intrants": [],
-      "produits": [
-        "W",
-        "IC",
-        "M",
-        "CA",
-        "N"
-      ]
-    },
-    "MA": {
-      "coefficient_intrant": 1,
-      "intrants": [
-        "PI"
-      ],
-      "produits": []
-    }
+  "production_visee_par_marchandise": {
+    "W": 975000,
+    "IC": 358000,
+    "O": 562000,
+    "N": 677000,
+    "F": 689000,
+    "FP": 415000,
+    "M": 433000,
+    "AL": 260000,
+    "CU": 70000,
+    "SI": 70000,
+    "CA": 0,
+    "S": 0,
+    "H2": 89000,
+    "NH": 162000,
+    "PP": 0,
+    "TX": 85000,
+    "SU": 85000,
+    "PI": 320000,
+    "EL": 127000,
+    "MD": 295000,
+    "ST": 77000,
+    "CC": 38000
   },
+  "coefficient_intrant_pour_mille": 500,
+  "recettes_par_marchandise": {
+    "F": [
+      "W",
+      "N"
+    ],
+    "TX": [
+      "W",
+      "N"
+    ],
+    "FP": [
+      "F"
+    ],
+    "SU": [
+      "F"
+    ],
+    "O": [
+      "IC"
+    ],
+    "PI": [
+      "M",
+      "AL"
+    ],
+    "MD": [
+      "N",
+      "NH"
+    ],
+    "EL": [
+      "SI",
+      "CU"
+    ],
+    "ST": [
+      "M",
+      "PI"
+    ],
+    "NH": [
+      "N",
+      "H2"
+    ],
+    "PP": [
+      "H2",
+      "O"
+    ],
+    "H2": [
+      "IC"
+    ],
+    "CC": [
+      "M"
+    ]
+  },
+  "caisse_par_habitant": 50000,
   "identifiant_catalogue_par_code": {
     "W": "water",
     "IC": "ice",
@@ -266,5 +203,49 @@
     "MA": 12,
     "RE": 13,
     "LG": 14
+  },
+  "tarif_de_fret": {
+    "meme_region": 100,
+    "ergols_meme_region_kg": 50,
+    "taxe_de_port_credits": 100,
+    "part_equipage_pour_mille": 500,
+    "entre_regions": [
+      {
+        "premiere": "Orbite terrestre",
+        "seconde": "Lune",
+        "tarif": 200,
+        "ergols_kg": 100
+      },
+      {
+        "premiere": "Orbite terrestre",
+        "seconde": "Mars",
+        "tarif": 500,
+        "ergols_kg": 250
+      },
+      {
+        "premiere": "Lune",
+        "seconde": "Mars",
+        "tarif": 500,
+        "ergols_kg": 250
+      },
+      {
+        "premiere": "Mars",
+        "seconde": "Ceinture",
+        "tarif": 500,
+        "ergols_kg": 250
+      },
+      {
+        "premiere": "Orbite terrestre",
+        "seconde": "Ceinture",
+        "tarif": 800,
+        "ergols_kg": 400
+      },
+      {
+        "premiere": "Lune",
+        "seconde": "Ceinture",
+        "tarif": 800,
+        "ergols_kg": 400
+      }
+    ]
   }
 }

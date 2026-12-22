@@ -25,11 +25,11 @@ Nouveau fichier `data/monde-depart/ravitaillement.toml`, lu par `starting_world`
 | `acceleration` | 9 810 mm/s² | `service_de_ravitaillement.json` |
 | `duree_par_caisson` | 900 000 ms | idem |
 
-**Marchés** (tables `[[marche]]`, un établissement et un bien par ligne, tous les champs de `ligne_de_marche`) : Kourou reçoit les trois lignes du Relais des Quais (textile et sucre consommés, métal produit), Tycho les trois lignes des Serres d'Utopia (textile et sucre produits, métal consommé), avec les mêmes stocks, prix, productions, consommations de référence, sensibilités, couverture et durée de période.
+**Marchés** (tables `[[marche]]`, un établissement et un bien par ligne, tous les champs de `ligne_de_marche`) : Kourou reçoit les trois lignes du Relais des Quais (textile et sucre consommés, métal produit), Tycho les trois lignes des Serres d'Utopia (textile et sucre produits, métal consommé), avec les prix de la grille du commerce et les mêmes productions, consommations de référence, sensibilités, couverture et durée de période.
 
 **Première échéance** : 3 600 000 ms (une heure du monde) pour les six lignes, au lieu d'une semaine ; la période reste d'une semaine (réponse de JF : un premier départ quelques minutes réelles après le démarrage, à k = 24).
 
-**Caisses** (tables `[[caisse]]`) : une par établissement, solde initial celui des caisses de référence ; l'unité est celle que nomme la convention de crédit du catalogue.
+**Caisses** (tables `[[caisse]]`) : une par établissement, solde initial de 50 crédits par habitant, complété chaque semaine à ce niveau (`specs/noyau/credits-et-achats.md`) ; l'unité est celle que nomme la convention de crédit du catalogue.
 
 Statuts : service et première échéance DÉCISION DE CONCEPTION (réponses de JF du 2026-12-04) ; lignes et caisses CHOIX FICTIF, comme dans le monde de référence. *Simplification provisoire* (`provisoire` et `remplace_par` dans le fichier) : valeurs réglées pour des stations d'environ 50 000 habitants, remplacées par un calibrage propre à Kourou et Tycho.
 

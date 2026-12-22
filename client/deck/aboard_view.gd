@@ -6,6 +6,7 @@ extends SubViewportContainer
 ## is named here: all come from the message and from `client/data/bord.json`.
 
 signal canteen_meal_requested(module: int)
+signal clinic_care_requested(module: int)
 signal shop_item_requested(module: int, offer: int)
 
 signal move_requested(room: String)
@@ -2583,6 +2584,8 @@ func handle_game_input(event: InputEvent) -> void:
 				position_m = bed
 				avatar.position = position_m * PX
 				sitting = true
+				if _clinic_price() > 0:
+					clinic_care_requested.emit(_port_module_of(shown_room))
 		_show_state()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
@@ -6167,6 +6170,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 		"clinic_wait":
 			return texts.text("client.clinic.wait")
 		"clinic_lie":
+			if _clinic_price() > 0:
+				return texts.text("client.clinic.lie_paid", {"price": _clinic_price()})
 			return texts.text("client.clinic.lie")
 		"galley":
 			return texts.text("client.interaction.galley")
@@ -6234,6 +6239,16 @@ func shop_item_result(answer: Dictionary) -> void:
 		return
 	notice = texts.text("client.shop.bought")
 	_show_state()
+
+
+func _clinic_price() -> int:
+	return int(_port_layout.get("clinic_price_credits", 0))
+
+
+## The care itself goes on whatever the answer: only a refused payment is worth a word.
+func clinic_care_result(answer: Dictionary) -> void:
+	if answer.get("outcome") != "accepted":
+		show_action_refusal(answer)
 
 
 ## Only the network owner can confirm a paid order; the view never edits the balance.

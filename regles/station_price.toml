@@ -6,7 +6,7 @@ key = "station_price"
 version = 1
 entry_tick = 0
 type = "dynamic"
-reads = ["flows_opening_stock", "flows_demand", "flows_price", "flows_coverage", "flows_price_sensitivity"]
+reads = ["flows_opening_stock", "flows_demand", "flows_price", "flows_coverage", "flows_price_sensitivity", "flows_reference_price", "flows_industrial_need"]
 writes = ["new_price"]
 consumes = ["market.flows.applied@1"]
 trigger = "market.flows.applied@1"
@@ -39,18 +39,18 @@ unit = "unité"
 status = "DÉCISION DE CONCEPTION"
 provisional = false
 
-# Sans prix minimal assez haut, un prix tombé près de zéro ne remonterait plus.
+# Part du prix de référence sous laquelle le prix ne descend pas (grille validée par JF le 2026-12-22).
 [[parameters]]
-name = "price_floor"
-value = 1000
-unit = "millième de crédit"
+name = "floor_share"
+value = 500
+unit = "pour mille"
 status = "DÉCISION DE CONCEPTION"
 provisional = true
 replaced_by = "coût de production"
 
 [[steps]]
 name = "desired_stock"
-expr = "flows_demand * flows_coverage"
+expr = "(flows_demand + flows_industrial_need) * flows_coverage"
 
 [[steps]]
 name = "stock_gap"
@@ -59,6 +59,10 @@ expr = "max(zero - per_mille, floor_div((desired_stock - flows_opening_stock) * 
 [[steps]]
 name = "change"
 expr = "floor_div(floor_div(flows_price * stock_gap, per_mille) * flows_price_sensitivity, per_mille)"
+
+[[steps]]
+name = "price_floor"
+expr = "max(one, floor_div(flows_reference_price * floor_share, per_mille))"
 
 [[steps]]
 name = "new_price"

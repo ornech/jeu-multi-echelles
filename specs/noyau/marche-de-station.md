@@ -36,7 +36,7 @@ Tous les types ci-dessous ont la forme commune des faits traités par les règle
 | `market.production.set` | moteur du monde (scénario) | station, bien, production par période | aucune |
 | `market.period.due` | composant, à l'échéance | station, bien, prix, consommation de référence, prix de référence, sensibilité de la consommation | `due_price`, `due_reference_demand`, `due_reference_price`, `due_demand_sensitivity` |
 | `market.demand.assessed` | règle `station_demand` | quantité demandée | aucune |
-| `market.flows.applied` | composant | station, bien, stock d'ouverture, produit, demandé, consommé, non servi, prix, couverture, sensibilité du prix | `flows_opening_stock`, `flows_demand`, `flows_price`, `flows_coverage`, `flows_price_sensitivity` |
+| `market.flows.applied` | composant | station, bien, stock d'ouverture, produit, demandé, consommé, non servi, prix, couverture, sensibilité du prix, prix de référence, besoin de l'industrie | `flows_opening_stock`, `flows_demand`, `flows_price`, `flows_coverage`, `flows_price_sensitivity`, `flows_reference_price`, `flows_industrial_need` |
 | `market.price.assessed` | règle `station_price` | prix | aucune |
 
 Le moteur du monde est l'émetteur déclaré de tous ces types (`x-emitters`). Une même grandeur apportée par deux faits porte deux noms (propriétaire unique).
