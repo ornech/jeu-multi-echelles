@@ -15,6 +15,9 @@ const SignFont := preload("res://assets/fonts/Barlow-SemiBold.ttf")
 @export_range(1.8, 3.0, 0.1) var floor_mark_length_m := 2.4
 @export_range(20, 36, 1) var floor_label_font_px := 28
 @export_range(0.7, 1.2, 0.05) var floor_mark_width_m := 0.9
+@export_range(3.0, 7.0, 0.1) var range_mark_length_m := 5.8
+@export_range(0.9, 2.0, 0.1) var range_mark_width_m := 1.6
+@export_range(28, 60, 1) var range_label_font_px := 48
 @export_range(0.0, 0.1, 0.01) var floor_mark_door_gap_m := 0.02
 @export var dock_colour := Color("e8b54d")
 @export var public_colour := Color("55c8d4")
@@ -81,6 +84,7 @@ func _draw() -> void:
 	if _plan == null:
 		return
 	_draw_dock_floor_marks()
+	_draw_corridor_range_marks()
 	for portal: Dictionary in _plan.portals:
 		_draw_portal_arrow(portal)
 
@@ -120,6 +124,76 @@ func _draw_dock_floor_marks() -> void:
 				entry_id = id
 				break
 		_draw_mark_at_module_entry(guide_id, entry_id, dock_number)
+
+
+## At the door of each corridor, the docks that it serves.
+func _draw_corridor_range_marks() -> void:
+	if _texts == null:
+		return
+	for corridor: Dictionary in corridor_ranges():
+		var label: String = _texts.text("client.port_info.sign_docks_range",
+			{"first": "%03d" % corridor.first, "last": "%03d" % corridor.last})
+		if corridor.first == corridor.last:
+			label = _texts.text("client.port_info.sign_dock_floor",
+				{"dock": "%03d" % corridor.first})
+		for connection: Dictionary in _module_entry_connections(corridor.room, corridor.gallery):
+			_draw_mark_from_connection(connection.guide, connection.entry, connection.access,
+					label, Vector2(range_mark_length_m, range_mark_width_m), range_label_font_px)
+
+
+## Each corridor with docks: the room it opens from, its first gallery, its lowest and highest dock.
+func corridor_ranges() -> Array[Dictionary]:
+	var docks := {}
+	for id: int in _modules:
+		if not bool(_modules[id].get("terminal", false)):
+			continue
+		var path := _path_from_module_to_guide(id)
+		if not path.is_empty():
+			docks.get_or_add(path[0], []).append(_dock_number(_modules[id]))
+	var result: Array[Dictionary] = []
+	var start := PortPlan.public_hall(_layout)
+	var seen := {start: true}
+	var pending: Array[int] = [start]
+	while not pending.is_empty():
+		var room: int = pending.pop_front()
+		for peer: int in _neighbours(room):
+			if seen.has(peer):
+				continue
+			seen[peer] = true
+			if not _is_gallery(_modules[peer]) or _is_gallery(_modules[room]):
+				pending.append(peer)
+				continue
+			var numbers: Array = []
+			for gallery: int in _corridor_from(peer):
+				seen[gallery] = true
+				pending.append(gallery)
+				numbers.append_array(docks.get(gallery, []))
+			if not numbers.is_empty():
+				result.append({"room": room, "gallery": peer,
+					"first": numbers.min(), "last": numbers.max()})
+	return result
+
+
+func _corridor_from(gallery: int) -> Array[int]:
+	var result: Array[int] = [gallery]
+	var index := 0
+	while index < result.size():
+		for peer: int in _neighbours(result[index]):
+			if _is_gallery(_modules[peer]) and peer not in result:
+				result.append(peer)
+		index += 1
+	return result
+
+
+func _neighbours(id: int) -> Array[int]:
+	var result: Array[int] = []
+	for joint: Dictionary in _modules.get(id, {}).get("joints", []):
+		result.append(int(joint.get("peer", -1)))
+	var lift: Array = _layout.get("lift", []) if _layout.get("lift") != null else []
+	for index in lift.size():
+		if int(lift[index]) == id:
+			result.append(int(lift[1 - index]))
+	return result.filter(func(peer: int) -> bool: return _modules.has(peer))
 
 
 func _path_from_module_to_guide(module_id: int) -> Array[int]:
@@ -223,7 +297,9 @@ func _entry_connection(guide_name: String, entry_name: String, access: Vector2,
 
 
 func _draw_mark_from_connection(guide_name: String, entry_name: String, access: Vector2,
-		label: String) -> void:
+		label: String,
+		mark_m := Vector2(floor_mark_length_m, floor_mark_width_m),
+		largest_font_px := floor_label_font_px) -> void:
 	var guide: Dictionary = _plan.piece_named(guide_name)
 	var entry: Dictionary = _plan.piece_named(entry_name)
 	if guide.is_empty() or entry.is_empty():
@@ -244,9 +320,9 @@ func _draw_mark_from_connection(guide_name: String, entry_name: String, access: 
 		direction = axis * signf(from_centre.dot(axis))
 	if direction == Vector2.ZERO:
 		return
-	var length_m := minf(floor_mark_length_m,
+	var length_m := minf(mark_m.x,
 			absf(axis.x) * guide.rect.size.x + absf(axis.y) * guide.rect.size.y - 0.25)
-	var width_m := minf(floor_mark_width_m,
+	var width_m := minf(mark_m.y,
 			absf(perpendicular.x) * guide.rect.size.x \
 			+ absf(perpendicular.y) * guide.rect.size.y - 0.25)
 	var local_direction := Vector2(direction.dot(axis), direction.dot(perpendicular)).normalized()
@@ -256,81 +332,62 @@ func _draw_mark_from_connection(guide_name: String, entry_name: String, access: 
 	if absf(local_direction.y) > 0.001:
 		edge_distance = minf(edge_distance, width_m * 0.5 / absf(local_direction.y))
 	var centre := access - direction * (edge_distance + floor_mark_door_gap_m)
-	_draw_dock_floor_mark(guide.rect, centre, direction, label)
+	_draw_dock_floor_mark(guide.rect, centre, direction, label, mark_m, largest_font_px)
 
 
 func _is_guide(module: Dictionary, id: int) -> bool:
 	return _is_gallery(module) or id == PortPlan.public_hall(_layout)
 
 
+## The direction towards the door, in the frame of a mark painted along `corridor_axis`.
+static func mark_direction(corridor_axis: Vector2, direction: Vector2) -> Vector2:
+	return direction.rotated(-corridor_axis.angle()).normalized()
+
+
 func _draw_dock_floor_mark(room: Rect2, centre: Vector2, direction: Vector2,
-		label: String) -> void:
+		label: String, mark_m: Vector2, largest_font_px: int) -> void:
 	if direction == Vector2.ZERO:
 		return
 	var corridor_axis := Vector2.RIGHT if room.size.x >= room.size.y else Vector2.DOWN
-	var perpendicular := corridor_axis.orthogonal()
-	var length_m := minf(floor_mark_length_m,
-			absf(corridor_axis.x) * room.size.x + absf(corridor_axis.y) * room.size.y - 0.25)
-	var width_m := minf(floor_mark_width_m,
-			absf(perpendicular.x) * room.size.x + absf(perpendicular.y) * room.size.y - 0.25)
+	# A door close to a corner leaves less floor: the mark shrinks instead of disappearing.
+	var before := (centre - room.position).dot(corridor_axis)
+	var after := (room.end - centre).dot(corridor_axis)
+	var length_m := minf(mark_m.x, 2.0 * minf(before, after) - 0.02)
+	var across := corridor_axis.orthogonal().abs()
+	var width_m := minf(mark_m.y, room.size.dot(across) - 0.25)
 	if length_m < 1.5 or width_m < 0.6:
 		return
-	var half_length := length_m * 0.5
-	var half_width := width_m * 0.5
-	for along: float in [-half_length, half_length]:
-		for across: float in [-half_width, half_width]:
-			if not room.has_point(centre + corridor_axis * along + perpendicular * across):
-				return
+	var half_across := across * width_m * 0.5
+	if not room.has_point(centre + half_across) or not room.has_point(centre - half_across):
+		return
 	var length_px := length_m * PX
 	var width_px := width_m * PX
 	draw_set_transform(centre * PX, corridor_axis.angle(), Vector2.ONE)
-	var worn_colour := dock_colour.lerp(Color("8e948d"), 0.4)
-	var worn_ink := Color(worn_colour.r, worn_colour.g, worn_colour.b, 0.62)
+	var paint := Color(dock_colour, 0.85)
 	var font: Font = SignFont
-	var font_size := floor_label_font_px
-	var label_width := length_px * 0.62
+	var font_size := largest_font_px
+	var local_direction := mark_direction(corridor_axis, direction)
+	var along := absf(local_direction.x) >= absf(local_direction.y)
+	var label_width := length_px * (0.7 if along else 0.92)
 	var text_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
 	while font_size > 18 and text_width > label_width:
 		font_size -= 1
 		text_width = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-	var text_baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
-	var local_direction := Vector2(direction.dot(corridor_axis),
-			direction.dot(perpendicular)).normalized()
-	var label_centre := Vector2.ZERO
-	if absf(local_direction.x) >= absf(local_direction.y):
-		label_centre.x = -signf(local_direction.x) * length_px * 0.26
-	else:
-		label_centre.y = -signf(local_direction.y) * width_px * 0.25
-	var text_top := label_centre.y + text_baseline - font.get_ascent(font_size)
-	var text_bottom := label_centre.y + text_baseline + font.get_descent(font_size)
-	var rule_start := label_centre.x - text_width * 0.5
-	var rule_end := label_centre.x + text_width * 0.5
-	var rule_gap := 5.0
-	draw_line(Vector2(rule_start, text_top - rule_gap),
-			Vector2(rule_end, text_top - rule_gap), worn_ink, 2.0, true)
-	draw_line(Vector2(rule_start, text_bottom + rule_gap),
-			Vector2(rule_end, text_bottom + rule_gap), worn_ink, 2.0, true)
-	draw_string(font, Vector2(label_centre.x - text_width * 0.5 + 2.0,
-			label_centre.y + text_baseline + 2.0),
-			label, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size, Color("071116"))
-	draw_string(font, Vector2(label_centre.x - text_width * 0.5,
-			label_centre.y + text_baseline),
-			label, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size, worn_ink)
-	var edge_distance := length_px * 0.5 if absf(local_direction.x) > 0.001 else width_px * 0.5
-	if absf(local_direction.y) > 0.001:
-		edge_distance = minf(edge_distance, width_px * 0.5 / absf(local_direction.y))
-	if absf(local_direction.x) > 0.001:
-		edge_distance = minf(edge_distance, length_px * 0.5 / absf(local_direction.x))
-	var tip := local_direction * maxf(0.0, edge_distance - 2.0)
-	# The point faces the door; the triangle's base faces the label and its top rule.
-	var base := tip - local_direction * FLOOR_ARROW_HEAD_LENGTH_PX
-	var wing := local_direction.orthogonal() * FLOOR_ARROW_HEAD_HALF_WIDTH_PX
-	draw_colored_polygon(PackedVector2Array([tip, base - wing, base + wing]), worn_ink)
-	var scuff := Color("080f14", 0.18)
-	for scuff_index in 3:
-		var scuff_x := (float(scuff_index) - 1.0) * length_px * 0.17
-		draw_line(Vector2(scuff_x, -width_px * 0.42),
-				Vector2(scuff_x + width_px * 0.13, width_px * 0.42), scuff, 2.0, true)
+	var text_height := font.get_ascent(font_size) + font.get_descent(font_size)
+	# The label lies at the far end of the mark, the arrow points at the door.
+	var plate := Vector2(text_width + 20.0, text_height + 4.0)
+	var reach := (length_px if along else width_px) * 0.5
+	var towards_door := (Vector2(signf(local_direction.x), 0.0) if along
+			else Vector2(0.0, signf(local_direction.y)))
+	var label_centre := -towards_door * (reach - (plate.x if along else plate.y) * 0.5)
+	draw_rect(Rect2(label_centre - plate * 0.5, plate), paint)
+	draw_string(font, label_centre + Vector2(-text_width * 0.5,
+			(font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5),
+			label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color("071116"))
+	var tip := towards_door * (reach - 2.0)
+	var base := tip - towards_door * FLOOR_ARROW_HEAD_LENGTH_PX
+	var wing := towards_door.orthogonal() * FLOOR_ARROW_HEAD_HALF_WIDTH_PX
+	draw_colored_polygon(PackedVector2Array([tip, base - wing, base + wing]), paint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

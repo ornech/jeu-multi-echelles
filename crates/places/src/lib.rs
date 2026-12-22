@@ -7,7 +7,7 @@ mod page;
 mod recipe;
 mod style;
 
-pub use assemble::{Placed, Port, Ring, Skeleton, assemble};
+pub use assemble::{Placed, Port, Ring, assemble};
 pub use module::{
     Connector, Module, Rect, Side, read_scene, read_sheets, sheet_text, stale_sheets, write_sheets,
 };

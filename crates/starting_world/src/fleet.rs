@@ -391,6 +391,33 @@ fn docks(
     Ok(())
 }
 
+/// Gives the moored vessels of each port their numbers: the small hulls from the first dock up, by
+/// growing length, the hulls of `large_from` metres and more from the last dock down. The free
+/// docks stay between them, so that the docks of the large carriers follow each other.
+pub(crate) fn number_docks(
+    vessels: &mut [Vessel],
+    classes: &[VesselClass],
+    ports: &[Port],
+    large_from: i64,
+) {
+    let mut moored: Vec<Vec<usize>> = vec![Vec::new(); ports.len()];
+    for (v, vessel) in vessels.iter().enumerate() {
+        if vessel.dock.is_some() {
+            moored[vessel.place].push(v);
+        }
+    }
+    for (list, port) in moored.iter_mut().zip(ports) {
+        let length = |v: usize, vessels: &[Vessel]| classes[vessels[v].class].length;
+        list.sort_by_key(|v| (length(*v, vessels), vessels[*v].dock, *v));
+        let large = list.partition_point(|v| length(*v, vessels) < large_from);
+        let free = port.docks.unwrap_or(0) - list.len() as i64;
+        for (rank, v) in list.iter().enumerate() {
+            let shift = if rank < large { 1 } else { 1 + free };
+            vessels[*v].dock = Some(rank as i64 + shift);
+        }
+    }
+}
+
 /// The vessels of the fleets, with their class, crew and place.
 pub(crate) fn vessels(
     root: u64,
@@ -506,5 +533,42 @@ mod tests {
         assert_eq!(centre(&params, 4, 1500), 3 * SCALE);
         assert_eq!(centre(&params, 4, 3), 0);
         assert!(centre(&params, 5, 400) > 2 * SCALE);
+    }
+
+    #[test]
+    fn small_hulls_take_the_first_docks_and_large_ones_the_last() {
+        let class = |length: i64| VesselClass {
+            id: length.to_string(),
+            crew_min: 0,
+            crew_max: 0,
+            dockable: true,
+            length,
+            container_slots: 0,
+            presets: Vec::new(),
+        };
+        let classes = [class(120), class(18), class(60), class(360)];
+        let vessel = |class, dock| Vessel {
+            fleet: 0,
+            class,
+            preset: 0,
+            registration: String::new(),
+            crew: 0,
+            place: 0,
+            dock,
+        };
+        let mut vessels = [
+            vessel(3, Some(1)),
+            vessel(2, Some(2)),
+            vessel(1, None),
+            vessel(0, Some(5)),
+            vessel(1, Some(6)),
+        ];
+        let port = Port {
+            docks: Some(7),
+            neighbour: None,
+        };
+        number_docks(&mut vessels, &classes, &[port], 120);
+        let docks: Vec<_> = vessels.iter().map(|vessel| vessel.dock).collect();
+        assert_eq!(docks, [Some(7), Some(2), None, Some(6), Some(1)]);
     }
 }

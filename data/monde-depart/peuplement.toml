@@ -36,6 +36,13 @@ source = "aucune"
 provisoire = "pavillon libre, réservoir plein et membres actifs et valides pour chaque vaisseau de départ"
 remplace_par = "pavillon de l'autorité d'immatriculation ; carburant issu de la préhistoire"
 
+# Numérotation des quais : les coques plus courtes que ce seuil prennent les premiers numéros du port, les
+# autres les derniers ; le générateur de lieux donne à chaque groupe ses propres couloirs.
+[quais]
+grand_porteur_longueur_m = 120
+statut = "CHOIX FICTIF"
+source = "aucune"
+
 [affectation_lieux]
 statut = "CHOIX FICTIF"
 source = "aucune"

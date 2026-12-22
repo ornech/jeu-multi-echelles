@@ -60,6 +60,10 @@ impl PlaceLayouts {
             .map_err(|_| "places.recipe_unreadable")?;
         let recipe = Recipe::parse(&recipe_text, &modules)
             .map_err(|error| format!("{}: {}", error.reason, error.detail))?;
+        let large_from =
+            starting_world::large_hull_from(&files).map_err(|error| error.reason.to_string())?;
+        let large_from = u64::try_from(large_from).map_err(|_| "places.invalid_large_dock")?;
+        let recipe = recipe.with_large_docks_from(large_from);
         let styles_text = fs::read_to_string(data.join("data/lieux/styles.json"))
             .map_err(|_| "places.styles_unreadable")?;
         let styles = Styles::parse(&styles_text)

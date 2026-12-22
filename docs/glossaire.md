@@ -312,7 +312,6 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | fiche de module (générée depuis sa scène) | `ModuleSheet` |
 | raccord (point d'un module où un autre se branche) | `Connector` |
 | recette du port | `PortRecipe` |
-| squelette (forme d'ensemble d'un plan de port) | `Skeleton` |
 | aile (les postes de quai d'une même galerie) | `Wing` |
 | aire de pose | `LandingPad` |
 | manchon d'accès | `AccessSleeve` |

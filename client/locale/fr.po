@@ -2823,6 +2823,9 @@ msgstr "{arrow} QUAI {dock}"
 msgid "client.port_info.sign_dock_floor"
 msgstr "QUAI {dock}"
 
+msgid "client.port_info.sign_docks_range"
+msgstr "QUAIS DE {first} À {last}"
+
 msgid "client.port_info.sign_lift"
 msgstr "ASCENSEUR"
 

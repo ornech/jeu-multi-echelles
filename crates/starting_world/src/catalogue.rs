@@ -83,6 +83,8 @@ pub(crate) struct VesselClass {
     pub crew_min: i64,
     pub crew_max: i64,
     pub dockable: bool,
+    /// The length of the hull, in metres.
+    pub length: i64,
     /// The container slots of the class sheet.
     pub container_slots: i64,
     /// The presets of the class, by identifier.
@@ -197,6 +199,7 @@ pub(crate) fn classes(
             dockable: field(&class, &["amarrable"], &id)?
                 .as_bool()
                 .unwrap_or(false),
+            length: int(&class, &["dimensions_m", "longueur"], &id)?,
             container_slots: int(&class, &["soute", "caissons"], &id)?,
             id,
             presets: own,

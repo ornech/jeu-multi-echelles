@@ -48,7 +48,7 @@ fn styles() -> Styles {
 #[test]
 fn small_and_large_berths_keep_their_numbers_in_separate_physical_groups() {
     let modules = modules();
-    let recipe = recipe(&recipe_file(), &modules);
+    let recipe = recipe(&recipe_file(), &modules).with_large_docks_from(120);
     let capacities = [[120, 36], [18, 9], [60, 18], [18, 9], [120, 36], [60, 18]];
     let layout = layout_for_capacities(
         &[base("zoning", 6, 2400)],
@@ -74,7 +74,8 @@ fn small_and_large_berths_keep_their_numbers_in_separate_physical_groups() {
     assert!(
         physical
             .windows(2)
-            .all(|pair| capacities[pair[0]] <= capacities[pair[1]])
+            .all(|pair| (capacities[pair[0]][0] >= 120, pair[0])
+                < (capacities[pair[1]][0] >= 120, pair[1]))
     );
     let mut numbered = physical;
     numbered.sort_unstable();

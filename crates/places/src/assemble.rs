@@ -10,29 +10,6 @@ use crate::{Connector, Error, Module, Recipe, Rect, Side, fingerprint, refuse};
 use kernel::{Context, ContextKind, DrawKey, DrawType, EntityId, bounded};
 use starting_world::settlements::Settlement;
 
-/// The overall shapes of a port.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Skeleton {
-    /// Docks on one side of the galleries.
-    Comb,
-    /// Docks on both sides.
-    DoubleComb,
-    /// Short galleries radiating from the centre.
-    Star,
-}
-
-impl Skeleton {
-    const ALL: [Skeleton; 3] = [Skeleton::Comb, Skeleton::DoubleComb, Skeleton::Star];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Skeleton::Comb => "comb",
-            Skeleton::DoubleComb => "double_comb",
-            Skeleton::Star => "star",
-        }
-    }
-}
-
 /// A module in place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placed {
@@ -51,7 +28,6 @@ pub struct Placed {
 /// The plan of one port; the centre is its first module.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Port {
-    pub skeleton: Skeleton,
     pub modules: Vec<Placed>,
     /// For a station: how its ring closes and reaches its hub.
     pub ring: Option<Ring>,
@@ -77,7 +53,7 @@ pub struct Ring {
 const HUB_GAP: i64 = 8_000;
 
 impl Port {
-    /// The skeleton and the sequence of joined functions, whatever the orientation of the plan:
+    /// The sequence of joined functions, whatever the orientation of the plan:
     /// two ports of the same shape have the same text.
     pub fn shape(&self) -> String {
         let tree = |root: usize| {
@@ -91,8 +67,7 @@ impl Port {
             .as_ref()
             .map(|ring| format!("+{}", tree(ring.hub)));
         format!(
-            "{}:{}{}[{}]",
-            self.skeleton.key(),
+            "{}{}[{}]",
             tree(0),
             hub.unwrap_or_default(),
             self.hall_places.join(",")
@@ -222,22 +197,10 @@ impl Builder<'_> {
         Some(())
     }
 
-    /// Galleries from the connectors `tips` of the centre, one on each side before a second one,
-    /// each with its first segment, which reserves the way out.
-    fn galleries(
-        &mut self,
-        tips: Vec<Free>,
-        skeleton: Skeleton,
-        docks: u64,
-        recipe: &Recipe,
-    ) -> Option<Vec<Arm>> {
-        let count = match skeleton {
-            Skeleton::Star => tips.len().min(docks as usize),
-            Skeleton::Comb | Skeleton::DoubleComb => {
-                docks.div_ceil(recipe.berths_per_wing) as usize
-            }
-        };
-        if count == 0 || count > tips.len() {
+    /// One gallery for each wing from the connectors `tips` of the centre, one on each side before
+    /// a second one, each with its first segment, which reserves the way out.
+    fn galleries(&mut self, tips: Vec<Free>, wings: usize, recipe: &Recipe) -> Option<Vec<Arm>> {
+        if wings == 0 || wings > tips.len() {
             return None;
         }
         let starts = self.draws.shuffled(tips);
@@ -253,7 +216,7 @@ impl Builder<'_> {
             .collect();
         ranked.sort_by_key(|(rank, _)| *rank);
         let mut arms = Vec::new();
-        for (_, tip) in ranked.into_iter().take(count) {
+        for (_, tip) in ranked.into_iter().take(wings) {
             let mut arm = self.arm(tip);
             self.extend(&mut arm, &recipe.gallery)?;
             arms.push(arm);
@@ -261,72 +224,61 @@ impl Builder<'_> {
         Some(arms)
     }
 
-    /// One dock after the other, each gallery in turn, lengthened when it is full.
-    #[allow(clippy::too_many_arguments)]
+    /// The docks of each wing along its own gallery, in number order from the centre outwards,
+    /// alternately on one side and on the other, each as near the centre as its clearance allows.
     fn docks(
         &mut self,
-        mut arms: Vec<Arm>,
-        skeleton: Skeleton,
+        arms: Vec<Arm>,
+        wings: &[Vec<usize>],
         berth: &[String],
         clearance: Clearance,
-        docks: u64,
         gallery: &str,
         capacities: &[[u64; 2]],
     ) -> Option<()> {
-        // The side of the docks of a comb, relative to the heading of each arm.
-        let quarter = if self.draws.below(2) == 0 { 1 } else { 3 };
-        // Docks further apart than a segment leave every other side of a gallery empty.
-        // A 360 m stand may need many gallery segments before its reserved ground is clear.
-        // Keep a finite bound, derived from the requested footprints rather than a fixed
-        // two-segment gap that only fits the old 18 m clearance.
-        let largest = capacities
-            .iter()
-            .map(|size| size[0].max(size[1]))
-            .max()
-            .unwrap_or(18);
-        let longest = docks as usize * (largest as usize / 4 + 4) + 4;
-        let count = arms.len();
-        let mut order: Vec<usize> = (0..docks as usize).collect();
-        order.sort_by_key(|dock| (capacities.get(*dock).copied().unwrap_or([0, 0]), *dock));
-        for (rank, dock) in order.into_iter().enumerate() {
-            let clearance = capacities
-                .get(dock)
-                .map(|size| Clearance {
-                    width: clearance.width.max((size[1] as i64 + 3) * 1_000),
-                    back: clearance.back,
-                    forward: clearance.forward.max((size[0] as i64 + 2) * 1_000),
-                    far_end: true,
-                })
-                .unwrap_or(clearance);
-            let arm = &mut arms[rank % count];
-            loop {
-                let open: Vec<Free> = arm
-                    .sides
-                    .iter()
-                    .copied()
-                    .filter(|at| self.joint(*at).1.is_none())
-                    .filter(|at| {
-                        skeleton != Skeleton::Comb
-                            || self.joint(*at).0.side == arm.heading.turned(quarter)
+        for (mut arm, wing) in arms.into_iter().zip(wings) {
+            let first = if self.draws.below(2) == 0 { 1 } else { 3 };
+            // A gallery grows by a segment at a time: this bound covers the widest stand of the
+            // wing in front of every one of its docks.
+            let largest = wing
+                .iter()
+                .filter_map(|dock| capacities.get(*dock))
+                .map(|size| size[0].max(size[1]))
+                .max()
+                .unwrap_or(18);
+            let longest = wing.len() * (largest as usize / 4 + 4) + 4;
+            for (rank, dock) in wing.iter().enumerate() {
+                let clearance = capacities
+                    .get(*dock)
+                    .map(|size| Clearance {
+                        // The known hull replaces the generic stand: narrow hulls stand closer.
+                        width: (size[1] as i64 + 3) * 1_000,
+                        back: clearance.back,
+                        forward: clearance.forward.max((size[0] as i64 + 2) * 1_000),
+                        far_end: true,
                     })
-                    .collect();
-                let placed = self.draws.shuffled(open).into_iter().any(|at| {
-                    if self.berth(at, berth, clearance).is_none() {
-                        return false;
+                    .unwrap_or(clearance);
+                let side = arm
+                    .heading
+                    .turned(if rank % 2 == 0 { first } else { 4 - first });
+                loop {
+                    let placed = arm.sides.clone().into_iter().any(|at| {
+                        let (connector, peer) = self.joint(at);
+                        peer.is_none()
+                            && connector.side == side
+                            && self.berth(at, berth, clearance).is_some()
+                    });
+                    if placed {
+                        self.plan
+                            .last_mut()
+                            .expect("a berth has a terminal")
+                            .dock_number = Some((dock + 1) as u32);
+                        break;
                     }
-                    self.plan
-                        .last_mut()
-                        .expect("a berth has a terminal")
-                        .dock_number = Some((dock + 1) as u32);
-                    true
-                });
-                if placed {
-                    break;
+                    if arm.segments >= longest {
+                        return None;
+                    }
+                    self.extend(&mut arm, gallery)?;
                 }
-                if arm.segments >= longest {
-                    return None;
-                }
-                self.extend(arm, gallery)?;
             }
         }
         Some(())
@@ -738,10 +690,9 @@ fn ground(
     mut builder: Builder,
     recipe: &Recipe,
     wanted: &Wanted,
-    docks: u64,
+    wings: &[Vec<usize>],
     capacities: &[[u64; 2]],
 ) -> Option<Port> {
-    let skeleton = Skeleton::ALL[builder.draws.below(Skeleton::ALL.len())];
     builder.centre(&recipe.centre)?;
 
     // Two opposite sides of the centre are for the docks, the other two for the places.
@@ -750,7 +701,7 @@ fn ground(
         .outer()
         .into_iter()
         .partition(|at| builder.joint(*at).0.side as usize % 2 == docking);
-    let arms = builder.galleries(dock_side, skeleton, docks, recipe)?;
+    let arms = builder.galleries(dock_side, wings.len(), recipe)?;
     if recipe.compact.is_some() {
         let sides = if docking == 0 {
             [Side::East, Side::West]
@@ -760,15 +711,13 @@ fn ground(
         builder.compact_places(recipe, wanted, &sides)?;
         builder.docks(
             arms,
-            skeleton,
+            wings,
             &recipe.berth,
             recipe.clearance,
-            docks,
             &recipe.gallery,
             capacities,
         )?;
         return Some(Port {
-            skeleton,
             modules: builder.plan,
             ring: None,
             hall_places: wanted
@@ -789,17 +738,8 @@ fn ground(
     let places = wanted.public.iter().copied().chain(others).collect();
     builder.places(places, &mut lanes, &recipe.concourse)?;
     let (berth, clearance) = (&recipe.berth, recipe.clearance);
-    builder.docks(
-        arms,
-        skeleton,
-        berth,
-        clearance,
-        docks,
-        &recipe.gallery,
-        capacities,
-    )?;
+    builder.docks(arms, wings, berth, clearance, &recipe.gallery, capacities)?;
     Some(Port {
-        skeleton,
         modules: builder.plan,
         ring: None,
         hall_places: wanted
@@ -815,10 +755,9 @@ fn orbit(
     mut builder: Builder,
     recipe: &Recipe,
     wanted: &Wanted,
-    docks: u64,
+    wings: &[Vec<usize>],
     capacities: &[[u64; 2]],
 ) -> Option<Port> {
-    let skeleton = Skeleton::ALL[builder.draws.below(Skeleton::ALL.len())];
     builder.centre(&recipe.centre)?;
     let tips = [builder.middle(Side::West)?, builder.middle(Side::East)?];
     let mut lanes = Vec::new();
@@ -876,21 +815,13 @@ fn orbit(
 
     builder.centre(&recipe.hub)?;
     let tips = builder.free(0);
-    let arms = builder.galleries(tips, skeleton, docks, recipe)?;
+    let arms = builder.galleries(tips, wings.len(), recipe)?;
     let berth = &recipe.orbit_berth;
     let clearance = Clearance {
         far_end: true,
         ..recipe.clearance
     };
-    builder.docks(
-        arms,
-        skeleton,
-        berth,
-        clearance,
-        docks,
-        &recipe.gallery,
-        capacities,
-    )?;
+    builder.docks(arms, wings, berth, clearance, &recipe.gallery, capacities)?;
 
     // The hub goes above the ring, in its middle, on the metre grid.
     let hub = modules.len();
@@ -911,7 +842,6 @@ fn orbit(
         module
     }));
     Some(Port {
-        skeleton,
         modules,
         hall_places: wanted
             .central
@@ -958,6 +888,9 @@ fn valid(port: &Port, recipe: &Recipe, docks: u64) -> bool {
     }
     pads as u64 == docks && apart && reached.into_iter().all(|r| r)
 }
+
+/// The plans that fit, compared before one is kept: more of them no longer shorten the galleries.
+const COMPARED_PLANS: usize = 4;
 
 /// The plan of the port of an establishment under `root`, after at most the attempts of the recipe.
 pub fn assemble(
@@ -1027,6 +960,10 @@ pub fn assemble_with_capacities(
     } else {
         modules
     };
+    let berths = berth_wings(docks as usize, recipe, capacities);
+    // Of the first plans that fit, the one with the least gallery to walk along; the first on a tie.
+    let mut best: Option<(usize, Port)> = None;
+    let mut fitting = 0;
     for number in 0..recipe.attempts {
         let builder = Builder {
             modules,
@@ -1035,11 +972,47 @@ pub fn assemble_with_capacities(
             draws: draws(number),
         };
         let attempt = if base.on_ground { ground } else { orbit };
-        if let Some(port) = attempt(builder, recipe, &wanted, docks, capacities)
+        if let Some(port) = attempt(builder, recipe, &wanted, &berths, capacities)
             && valid(&port, recipe, docks)
         {
-            return Ok(port);
+            let length = port
+                .modules
+                .iter()
+                .filter(|module| module.function == recipe.gallery)
+                .count();
+            if best.as_ref().is_none_or(|(shortest, _)| length < *shortest) {
+                best = Some((length, port));
+            }
+            fitting += 1;
+            if fitting == COMPARED_PLANS {
+                break;
+            }
         }
     }
-    refuse("places.no_port", &base.id)
+    best.map_or_else(|| refuse("places.no_port", &base.id), |(_, port)| Ok(port))
+}
+
+/// The docks of each gallery, by index in number order. The large carriers have a gallery of their
+/// own and the others another one, on the opposite side of the centre; when all are of one group,
+/// more docks than a wing holds are shared between the two.
+fn berth_wings(docks: usize, recipe: &Recipe, capacities: &[[u64; 2]]) -> Vec<Vec<usize>> {
+    let large = |dock: &usize| {
+        capacities
+            .get(*dock)
+            .is_some_and(|size| recipe.large_from.is_some_and(|from| size[0] >= from))
+    };
+    let (large, small): (Vec<usize>, Vec<usize>) = (0..docks).partition(large);
+    let mut wings: Vec<Vec<usize>> = [small, large]
+        .into_iter()
+        .filter(|group| !group.is_empty())
+        .collect();
+    if let [only] = wings.as_mut_slice()
+        && only.len() as u64 > recipe.berths_per_wing
+    {
+        // An even number of docks for the first gallery, so that they face each other.
+        let half = only.len().div_ceil(2).next_multiple_of(2);
+        let rest = only.split_off(half);
+        wings.push(rest);
+    }
+    wings
 }

@@ -51,7 +51,6 @@ pub fn page(
             "docks": base.docks,
             "authority": base.authority,
             "population": base.population,
-            "skeleton": port.skeleton.key(),
             "modules": placed,
         });
         if let Some(ring) = &port.ring {

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Scene := preload("res://scripts/port_information.tscn")
 const Texts := preload("res://scripts/texts.gd")
+const PortSigns := preload("res://deck/port_signs.gd")
 const Signs := preload("res://deck/port_signs.tscn")
 const PortPlan := preload("res://deck/port_plan.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
@@ -64,6 +65,7 @@ func _run() -> void:
 	await _frames()
 	check(signs._dock_number(signs._module_for_piece("port_2_room")) == 1,
 		"dock floor marking follows the berth number assigned by the plan")
+	_corridor_signs(kiosk.texts)
 	var map: Control = kiosk._map
 	check(map.layout.modules.size() == 3, "complete map")
 	check(map.current_room == "port_0_room", "current room injected")
@@ -142,6 +144,33 @@ func _run() -> void:
 		await _real_port(args)
 	print("information terminal: %d failures" % failures)
 	quit(1 if failures else 0)
+
+
+## A corridor on each side of the hall: each door announces the docks behind it, and only them.
+func _corridor_signs(texts: RefCounted) -> void:
+	var gallery := func(id: int, peers: Array) -> Dictionary:
+		return {"id": id, "function": "galerie", "joints": peers.map(
+			func(peer: int) -> Dictionary: return {"peer": peer})}
+	var berth := func(id: int, peer: int, number: int) -> Dictionary:
+		return {"id": id, "function": "sas", "terminal": true, "dock_number": number,
+			"joints": [{"peer": peer}]}
+	var signs := Signs.instantiate()
+	signs.configure({"public_hall": 0, "lift": null, "modules": [
+		{"id": 0, "function": "hall", "joints": [{"peer": 1}, {"peer": 6}]},
+		gallery.call(1, [0, 2, 3]), gallery.call(2, [1, 4, 5]),
+		berth.call(3, 1, 1), berth.call(4, 2, 2), berth.call(5, 2, 3),
+		gallery.call(6, [0, 7]), berth.call(7, 6, 4)]}, texts)
+	check(signs.corridor_ranges() == ([
+		{"room": 0, "gallery": 1, "first": 1, "last": 3},
+		{"room": 0, "gallery": 6, "first": 4, "last": 4}] as Array[Dictionary]),
+		"each corridor entrance announces its docks: %s" % [signs.corridor_ranges()])
+	check(texts.text("client.port_info.sign_docks_range", {"first": "001", "last": "003"})
+		== "QUAIS DE 001 À 003", "corridor sign wording")
+	for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+		for door: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var drawn := PortSigns.mark_direction(axis, door).rotated(axis.angle())
+			check(drawn.is_equal_approx(door), "the arrow of a mark points at its door: %s" % door)
+	signs.free()
 
 
 func _real_port(args: PackedStringArray) -> void:

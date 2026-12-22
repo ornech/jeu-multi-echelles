@@ -12,6 +12,18 @@ L'intérieur du hall est utilisé par des rangées de kiosques, avec allées pub
 
 La recette choisit des variantes compactes de hall, de zone marchande et de local. Les dimensions sont celles des scènes Godot et de leurs fiches générées, jamais une seconde géométrie écrite dans le générateur. L'implantation compacte est optionnelle pour conserver la lecture des recettes historiques. Le décompte des services inclut les kiosques intégrés au hall et aux zones marchandes.
 
+## Couloirs de quais
+
+Demande de JF du 22 décembre 2026. Les règles ci-dessous remplacent, pour les quais, la disposition antérieure.
+
+- Un port qui reçoit de petits et de grands vaisseaux les range dans des couloirs distincts. Un quai est grand à partir de la longueur `[quais] grand_porteur_longueur_m` de `data/monde-depart/peuplement.toml` (120 m, CHOIX FICTIF).
+- Les quais occupent les deux côtés de leur couloir. Un port dont tous les quais ont la même taille n'a qu'un groupe ; il est partagé en deux couloirs au-delà de `postes_par_aile`.
+- Chaque poste prend la largeur du vaisseau qu'il reçoit et la marge de marquage, sans largeur minimale : le couloir n'est pas plus long que ses postes. Les couloirs de grands porteurs restent longs, parce que les coques le sont.
+- Les numéros se suivent dans un couloir, les petits quais d'abord. Les vaisseaux présents au départ reçoivent un quai à leur taille.
+- Au sol, l'entrée de chaque couloir porte la mention « Quais de … à … » et chaque quai son numéro, avec une flèche vers sa porte.
+
+Un monde déjà enregistré garde son plan et ses numéros : ces règles s'appliquent à un nouveau monde.
+
 ## Accueil enregistré
 
 Le plan matérialisé déclare son module d'accueil public par `public_hall`. Le serveur et le client respectent ce module pour les services et les personnages d'accueil. Les nouveaux ports choisissent leur hall central ; en orbite, celui-ci est dans l'anneau, le moyeu gardant les quais et l'accès par ascenseur. L'anneau et le moyeu restent reliés par cet ascenseur seulement.
@@ -32,6 +44,8 @@ Les passants choisissent des services accessibles, avec les poids de présentati
 
 - `crates/places/tests/ports.rs` : mêmes services, absence de recouvrement, raccordements et dégagements sur les établissements et racines testés ; recettes historiques et renommage des modules compacts.
 - `crates/kernel/tests/features/accueil_port_enregistre.feature` : priorité de l'accueil déclaré, compatibilité des plans historiques et restauration.
+- `crates/world/tests/docks_by_corridor.rs` : sur le monde de départ, couloirs distincts par taille, deux côtés occupés, numéros consécutifs.
+- `client/tests/port_information.gd` : mention d'entrée de couloir, numéros et flèches vers les portes.
 - `client/tests/port_compact.gd` : concentration des services dans le hall et les zones marchandes sur une projection serveur.
 - `client/tests/kiosk_access.gd` : largeur et position des comptoirs, quatre rotations, chemins publics, espace du personnel inaccessible et apparitions des passants.
 - `client/tests/port_counter_interaction.gd` : touche E sur chaque comptoir nommé, sans offre, jusqu'à huit factions, vendeur et terminal sélectionnables, mort du vendeur, arrivée et restauration.

@@ -28,6 +28,9 @@ pub struct Recipe {
     /// The functions of one dock, from the gallery outwards; the last one is the landing pad.
     pub(crate) berth: Vec<String>,
     pub(crate) berths_per_wing: u64,
+    /// The length, in metres, from which a dock is one of the large carriers, in galleries of
+    /// their own; `None` when the sizes are not told apart.
+    pub(crate) large_from: Option<u64>,
     /// The functions of one dock in orbit, from the gallery outwards.
     pub(crate) orbit_berth: Vec<String>,
     /// Effective walking gravity in the rotating ring, in thousandths of terrestrial gravity.
@@ -233,6 +236,7 @@ impl Recipe {
             gallery: function(&file["galerie"], "galerie")?,
             berth,
             berths_per_wing: positive(&file["postes_par_aile"], "postes_par_aile")?,
+            large_from: None,
             concourse: function(&file["allee"], "allee")?,
             per_port: functions("par_port")?,
             hall_services: functions("accueil_hall")?,
@@ -312,6 +316,15 @@ impl Recipe {
             attempts: positive(&file["essais_au_plus"], "essais_au_plus")?,
             own: BTreeMap::new(),
         })
+    }
+
+    /// Gives the docks of `metres` and more galleries of their own, in every kind of port.
+    pub fn with_large_docks_from(mut self, metres: u64) -> Recipe {
+        for own in self.own.values_mut() {
+            own.large_from = Some(metres);
+        }
+        self.large_from = Some(metres);
+        self
     }
 
     /// The recipe of an establishment of this kind.

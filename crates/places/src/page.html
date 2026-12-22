@@ -24,7 +24,6 @@
 <div id="bases"></div>
 <script>
 const DATA = /*DATA*/null;
-const SKELETONS = { comb: "peigne", double_comb: "double peigne", star: "étoile" };
 const SCALE = 0.01; // pixels per millimetre: 10 px per metre
 const ROLES = {
   circulation: ["hall et galeries", "#8c99a6"],
@@ -65,7 +64,7 @@ const lines = (name, width) => {
 for (const base of DATA.bases) {
   const section = add(document.getElementById("bases"), "section");
   add(section, "h2", base.name);
-  add(section, "p", `${base.docks} quai${base.docks > 1 ? "s" : ""}, ${base.population.toLocaleString("fr-FR")} habitants, ${SKELETONS[base.skeleton]}.`);
+  add(section, "p", `${base.docks} quai${base.docks > 1 ? "s" : ""}, ${base.population.toLocaleString("fr-FR")} habitants.`);
   if (base.ring) add(section, "p", `Station : en haut le moyeu immobile avec les quais ; en bas l'anneau tournant déroulé (${(base.ring[1] - base.ring[0]) / 1000} m), dont les deux bords pointillés se rejoignent.`);
   if (base.authority) add(section, "p", `Guichet tenu par : ${base.authority}.`);
   const rects = base.modules.map((m) => m.rect);

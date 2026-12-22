@@ -1361,6 +1361,14 @@ fn by_population(
 }
 
 /// Loads the starting world: the rows of its tables, or a refusal.
+/// The hull length, in metres, from which a vessel berths among the large carriers of a port.
+pub fn large_hull_from(src: &Sources) -> Result<i64, LoadError> {
+    match parse(&src.settlement, "peuplement")?.get("quais") {
+        Some(Value::Table(docks)) => number(docks, "grand_porteur_longueur_m"),
+        _ => refuse("genesis.missing_field", "quais"),
+    }
+}
+
 /// The root of the genesis the game file names (`specs/noyau/serveur-sur-le-monde-de-depart.md`).
 pub fn game_root(src: &Sources) -> Result<u64, LoadError> {
     Ok(game::read(&src.game)?.root)
@@ -1730,6 +1738,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     )?;
     let mut vessels = vessels;
     move_named_vessels(&game, &mut vessels, &classes, &places)?;
+    fleet::number_docks(&mut vessels, &classes, &ports, large_hull_from(src)?);
     let members = fleet::members(root, &vessels, &fleets, &first_names, &last_names)?;
     let mut crew_ids = Vec::new();
     let mut interior_ids = Vec::new();
