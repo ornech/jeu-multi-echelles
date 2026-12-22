@@ -107,7 +107,7 @@ Les autres refus sont ceux de l'admission des règles, du chargeur de règles et
 
 `advance_to(tick)` devient une fonction de production du noyau. Elle traite chaque échéance atteinte, dans l'ordre, chacune à son tick, et n'enregistre que les faits que le composant et les règles produisent. Toute intention soumise à un tick traite d'abord les échéances atteintes. Un tick antérieur au dernier fait est refusé. Les échecs de règle et les refus sont rendus à l'appelant.
 
-Le garde d'écriture du noyau admet `advance_to` en troisième écriture publique, avec l'amorçage et la soumission d'intention. L'écriture d'un fait source (`market.production.set`, ligne en cours de partie) reste réservée aux tests.
+Le garde d'écriture du noyau admet `advance_to` en troisième écriture publique, avec l'amorçage et la soumission d'intention. Le 2026-12-22, JF valide une quatrième entrée strictement limitée à `materialize_place_layout` : le moteur peut enregistrer une seule fois le plan effectif d'un lieu connu qui n'en possède pas encore, notamment dans une ancienne sauvegarde. Le serveur fournit un plan validé et sa version de générateur ; le noyau traite les échéances puis inscrit `place.layout.materialized`. Un lieu inconnu ou déjà matérialisé est refusé sans écrire de fait. Le plan est fixe et conservé au rejeu, suivant `2026-11-20-generation-des-lieux.md`. L'écriture d'un fait source (`market.production.set`, ligne en cours de partie) reste réservée aux tests.
 
 Le serveur ne change pas : ses échéances sont traitées à la soumission suivante, avec le même résultat qu'une avance régulière (MS-I6).
 
@@ -136,7 +136,7 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 | ML-T03 | ML-I1 | Le rejeu du FactLog après avance donne le même état de marché. | métamorphique |
 | ML-T04 | ML-I2 | Deux chargements et la même avance donnent les mêmes octets ; la base et les fichiers aussi. | propriété |
 | ML-T05 | section 3.4 | Chaque code de refus est obtenu et aucun noyau n'est produit. | négatif |
-| ML-T06 | ML-I4 | Le garde d'écriture n'admet que les trois écritures publiques ; l'amorçage refuse tout autre fait de marché. | négatif |
+| ML-T06 | ML-I4 | Le garde d'écriture n'admet que les quatre entrées de la section 3.5 ; l'amorçage refuse tout autre fait de marché. La matérialisation refuse un lieu inconnu ou déjà doté d'un plan et le plan enregistré survit au rejeu. | négatif |
 | ML-T07 | section 3.5 | Une intention soumise après une échéance enregistre d'abord les faits de l'échéance. | exemple |
 
 ## 6. Cas limites

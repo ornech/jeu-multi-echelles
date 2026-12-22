@@ -80,19 +80,21 @@ def parse(text: str) -> dict:
                 raise FormatError(number, x + 1, f"signe inconnu « {char} »")
     names = _legend(legend)
     boxes: dict[str, list[int]] = {}
-    for letter in sorted(set(rooms.values())):
+    for letter in sorted(set(rooms.values()) | {key for key, name in names.items() if name[3]}):
         mine = sorted((c for c, l in rooms.items() if l == letter), key=lambda c: (c[1], c[0]))
         if letter not in names:
             raise FormatError(*places[mine[0]], f"lettre « {letter} » absente de la légende")
-        xs = [c[0] for c in mine]
-        ys = [c[1] for c in mine]
-        boxes[letter] = [min(xs), min(ys), max(xs) + 1, max(ys) + 1]
+        if names[letter][3]:
+            boxes[letter] = names[letter][3]
+        else:
+            xs = [c[0] for c in mine]
+            ys = [c[1] for c in mine]
+            boxes[letter] = [min(xs), min(ys), max(xs) + 1, max(ys) + 1]
     owner: dict[tuple[int, int], str] = {}
     for letter, (x0, y0, x1, y1) in boxes.items():
         for y in range(y0, y1):
             for x in range(x0, x1):
-                if rooms.get((x, y), letter) != letter or (x, y) in owner or (
-                        (x, y) not in rooms and (x, y) not in marks):
+                if rooms.get((x, y)) != letter and (x, y) not in marks or (x, y) in owner:
                     raise FormatError(grid[min(y, len(grid) - 1)][0], x + 1,
                                       f"la pièce « {letter} » n'est pas un rectangle")
                 owner[(x, y)] = letter
@@ -101,10 +103,12 @@ def parse(text: str) -> dict:
             raise FormatError(*places[cell], "porte hors de toute pièce")
     pieces = []
     for letter, (x0, y0, x1, y1) in boxes.items():
-        ident, genre, category = names[letter]
+        ident, genre, category, rect, private = names[letter]
         piece = {"id": ident, "genre": genre, "rect": [x0, y0, x1 - x0, y1 - y0]}
         if category:
             piece["categorie"] = category
+        if private:
+            piece["private_to_captain"] = True
         pieces.append(piece)
     ident_of = {letter: names[letter][0] for letter in names}
     walls: dict[tuple, set[int]] = {}
@@ -120,6 +124,8 @@ def parse(text: str) -> dict:
     for (letter, mark, axis, line), positions in walls.items():
         for start, length in _runs(positions):
             rect = _rect(axis, line, start, length)
+            if mark == EXIT and names[letter][3] is not None and axis == "h" and line == boxes[letter][3]:
+                rect[1] -= 1
             if mark == EXIT:
                 exits.append({"piece": ident_of[letter], "rect": rect})
             else:
@@ -142,17 +148,32 @@ def opening(cell: tuple[int, int], mark: str, owner: dict) -> str | None:
     return sides[0] if len(sides) == 1 else None
 
 
-def _legend(lines: list[tuple[int, str]]) -> dict[str, tuple[str, str, str | None]]:
-    names: dict[str, tuple[str, str, str | None]] = {}
+def _legend(lines: list[tuple[int, str]]) -> dict[str, tuple]:
+    names: dict[str, tuple] = {}
     for number, line in lines:
         if not line.strip():
             continue
         words = line.split()
-        if len(words) not in (3, 4) or len(words[0]) != 1 or words[0] not in LETTERS:
+        if len(words) < 3 or len(words[0]) != 1 or words[0] not in LETTERS:
             raise FormatError(number, 1, "légende attendue : lettre id genre [catégorie]")
         if words[0] in names:
             raise FormatError(number, 1, f"lettre « {words[0]} » déjà dans la légende")
-        names[words[0]] = (words[1], words[2], words[3] if len(words) == 4 else None)
+        extras = words[3:]
+        rect = next((part for part in extras if part.startswith("@")), None)
+        private = "private" in extras
+        category = next((part for part in extras if not part.startswith("@") and part != "private"), None)
+        if len(extras) != int(rect is not None) + int(private) + int(category is not None):
+            raise FormatError(number, 1, "légende invalide")
+        bounds = None
+        if rect:
+            try:
+                x, y, w, h = (int(value) for value in rect[1:].split(","))
+                if min(x, y) < 0 or min(w, h) <= 0:
+                    raise ValueError
+                bounds = [x, y, x + w, y + h]
+            except ValueError:
+                raise FormatError(number, 1, "rectangle invalide") from None
+        names[words[0]] = (words[1], words[2], category, bounds, private)
     return names
 
 
@@ -229,6 +250,9 @@ def draw(plan: dict) -> str:
         words = [letters[piece["id"]], piece["id"], piece["genre"]]
         if piece.get("categorie"):
             words.append(piece["categorie"])
+        if piece.get("private_to_captain"):
+            words.append("private")
+        words.append("@" + ",".join(map(str, piece["rect"])))
         lines.append(" ".join(words))
     text = "\n".join(lines) + "\n"
     if normalised(parse(text)) != normalised(plan):
@@ -240,7 +264,7 @@ def normalised(plan: dict) -> tuple:
     """A plan whatever the order of its pieces, of its doors and of the two ends of a door, and
     whatever the thickness of a door, which the drawing does not carry."""
     rect_of = {p["id"]: p["rect"] for p in plan["pieces"]}
-    pieces = sorted((p["id"], p["genre"], tuple(p["rect"]), p.get("categorie")) for p in plan["pieces"])
+    pieces = sorted((p["id"], p["genre"], tuple(p["rect"]), p.get("categorie"), p.get("private_to_captain", False)) for p in plan["pieces"])
     doors = sorted((tuple(sorted(d["entre"])), _thin(d["rect"], _across(rect_of, d["entre"])))
                    for d in plan.get("portes", []))
     exits = sorted((d["piece"], _thin(d["rect"], _outward(rect_of[d["piece"]], d["rect"])))
@@ -250,7 +274,7 @@ def normalised(plan: dict) -> tuple:
 
 def _unordered(plan: dict) -> tuple:
     """A plan whatever the order of its pieces, of its doors and of the two ends of a door."""
-    pieces = sorted((p["id"], p["genre"], tuple(p["rect"]), p.get("categorie") or None)
+    pieces = sorted((p["id"], p["genre"], tuple(p["rect"]), p.get("categorie") or None, p.get("private_to_captain", False))
                     for p in plan.get("pieces", []))
     doors = sorted((tuple(sorted(d["entre"])), tuple(d["rect"])) for d in plan.get("portes", []))
     exits = sorted((d["piece"], tuple(d["rect"])) for d in plan.get("portes_exterieures", []))
@@ -266,7 +290,11 @@ def _across(rect_of: dict, between: list[str]) -> bool:
 def _outward(room: list[int], rect: list[int]) -> bool:
     """True if an exterior door opens through a vertical wall of its piece."""
     x, y, w, h = rect
-    return not (h == 1 and y in (room[1], room[1] + room[3]))
+    if w > 1:
+        return False
+    if h > 1:
+        return True
+    return x in (room[0], room[0] + room[2] - 1)
 
 
 def _thin(rect: list[int], vertical: bool) -> tuple:
@@ -293,6 +321,8 @@ def from_fact(plan: dict) -> dict:
         entry = {"id": piece["piece"], "genre": piece["kind"], "rect": piece["rect"]}
         if piece.get("category"):
             entry["categorie"] = piece["category"]
+        if piece.get("private_to_captain"):
+            entry["private_to_captain"] = True
         pieces.append(entry)
     sheet = {"pieces": pieces, "portes": [{"entre": d["between"], "rect": d["rect"]} for d in plan["doors"]]}
     if plan.get("exterior_doors"):

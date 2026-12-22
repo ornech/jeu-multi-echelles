@@ -216,7 +216,6 @@ var _contacts: Array = []
 var _broken_props := {}
 var _door_box_punches := {}
 var _contact_tick := 0
-var _self_id := 0
 ## Services whose reserved doors the character opens, from the server (`me.services`).
 var _services: Array = []
 ## Carried items that can be taken in hand, by item id, with the primitives each allows.
@@ -568,7 +567,6 @@ func receive(message: Dictionary) -> void:
 			if not bool(clerk.get("corpse_visible", true)):
 				_expire_corpse("delivery_clerk")
 	var me: Dictionary = message.get("me", {})
-	_self_id = int(me.get("id", 0))
 	_services = me.get("services", [])
 	_functions = me.get("functions", [])
 	_sync_hand_lamp()
@@ -589,10 +587,12 @@ func receive(message: Dictionary) -> void:
 	_contact_tick = int(message.get("tick", 0))
 	_contacts = message.get("contacts", [])
 	if _maintenance != null:
-		_maintenance.set_contacts(_contacts, _contact_tick, _self_id)
+		_maintenance.set_contacts(_contacts, _contact_tick)
 	if _object_maintenance != null:
 		_object_maintenance.set_contacts(_contacts)
-	knocked_out = _contact_ko(8, _self_id, 0)
+	knocked_out = _contacts.any(func(state: Dictionary) -> bool:
+		return int(state.get("kind", 0)) == 8 and bool(state.get("target_is_me", false)) \
+				and int(state.get("until", 0)) > _contact_tick)
 	var broken_props := {}
 	for contact: Dictionary in _contacts:
 		if int(contact.get("kind", 0)) == 7 and bool(contact.get("broken", false)):
@@ -715,7 +715,7 @@ func _show_aboard_people(message: Dictionary) -> void:
 	if _port_passers != null:
 		_port_passers.sync(message.get("passers", []), message.get("port_shot", {}),
 				int(message.get("tick", -1)))
-		_port_passers.set_contacts(_contacts, _contact_tick, _self_id, knocked_out)
+		_port_passers.set_contacts(_contacts, _contact_tick, knocked_out)
 
 
 ## A carried container that no view shows any more (set down by an answer that came late, taken
@@ -2640,7 +2640,7 @@ func _contact_ko(kind: int, target: int, aux: int) -> bool:
 func _contact_fighting(kind: int, target: int, aux: int) -> bool:
 	var state := _contact_state(kind, target, aux)
 	return int(state.get("hits", 0)) > 0 and int(state.get("until", 0)) == 0 \
-			and int(state.get("attacker", -1)) == _self_id
+			and bool(state.get("attacker_is_me", false))
 
 
 func _combat_target_for_name(name: String) -> Dictionary:

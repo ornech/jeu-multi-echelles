@@ -313,7 +313,7 @@ msgid "character.unknown"
 msgstr "Ce personnage n'existe pas."
 
 msgid "logbook.reader_not_rights_holder"
-msgstr "Aucun journal de bord n'est tenu à votre nom."
+msgstr "Vous n'avez pas le droit de lire ce journal."
 
 msgid "entity.unnamed"
 msgstr "Une entité citée par le journal n'a pas de nom."
@@ -2315,6 +2315,9 @@ msgstr "Bien reçu, j'y vais."
 
 msgid "speech.order_report.1"
 msgstr "C'est fait, Commandant."
+
+msgid "speech.order_refused.1"
+msgstr "Je ne peux pas effectuer cette manutention."
 
 msgid "speech.order_released.1"
 msgstr "Bien, je reprends mon service."

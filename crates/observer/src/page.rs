@@ -95,7 +95,7 @@ pub fn observe(
     body.push_str(&writer.curves(&facts));
     body.push_str(&writer.genesis(&facts[..genesis]));
     body.push_str(&writer.timeline(&facts, intentions, &steps));
-    body.push_str(&writer.elapsed(&facts[genesis..]));
+    body.push_str(&writer.elapsed(&facts[genesis..], intentions));
 
     let title = catalog.get("observer.title").unwrap_or("observer.title");
     let html = format!(
@@ -493,8 +493,15 @@ impl<'a> Writer<'a> {
     }
 
     /// The facts after the genesis that no intention produced, collapsed.
-    fn elapsed(&mut self, facts: &[&Fact]) -> String {
-        let facts: Vec<&&Fact> = facts.iter().filter(|f| f.produced_by().is_none()).collect();
+    fn elapsed(&mut self, facts: &[&Fact], intentions: &[ListedIntent]) -> String {
+        let submitted: BTreeSet<String> = intentions
+            .iter()
+            .map(|intent| format!("{}:{}", intent.character.0, intent.intent_id))
+            .collect();
+        let facts: Vec<&&Fact> = facts
+            .iter()
+            .filter(|fact| fact.produced_by().is_none_or(|id| !submitted.contains(id)))
+            .collect();
         if facts.is_empty() {
             return String::new();
         }
@@ -549,7 +556,13 @@ impl<'a> Writer<'a> {
                 // The deadlines the intention reached are recorded before its own fact.
                 Step::Accepted { first, end } => facts[*first..*end]
                     .iter()
-                    .filter(|fact| fact.produced_by().is_some())
+                    .filter(|fact| {
+                        fact.produced_by()
+                            == Some(
+                                format!("{}:{}", intention.character.0, intention.intent_id)
+                                    .as_str(),
+                            )
+                    })
                     .map(|fact| self.accepted(fact))
                     .collect(),
                 Step::Refused { reason } => {

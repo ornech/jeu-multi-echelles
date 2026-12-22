@@ -535,6 +535,8 @@ pub struct OfferTerms {
 /// Server to client messages. A refusal carries its reason only (A15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
+/// The wire variants are kept directly accessible to callers and serializers.
+#[allow(clippy::large_enum_variant)]
 pub enum ServerMessage {
     #[serde(rename = "hello.accepted")]
     HelloAccepted {
@@ -940,8 +942,6 @@ pub enum AboardAccess {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Whereabouts {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub id: Option<u64>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub cuffed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1155,15 +1155,17 @@ pub struct DoorState {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContactStatus {
-    pub place: u64,
     pub kind: u8,
-    pub target: u64,
+    /// The local handle for a non-player target; absent for the receiving player.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<u64>,
+    pub target_is_me: bool,
     pub aux: u64,
     pub until: u64,
     pub hits: u32,
     #[serde(default)]
     pub broken: bool,
-    pub attacker: u64,
+    pub attacker_is_me: bool,
     pub last_tick: u64,
 }
 
@@ -1277,6 +1279,10 @@ pub enum Outcome {
     Rejected,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[cfg(test)]
 mod reason_list_tests {
     use super::reason;
@@ -1296,8 +1302,4 @@ mod reason_list_tests {
         sorted.dedup();
         assert_eq!(sorted.len(), declared);
     }
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }

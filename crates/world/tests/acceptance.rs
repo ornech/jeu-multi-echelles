@@ -824,6 +824,9 @@ fn import_again(world: &mut GenesisWorld) {
 #[when(regex = r"^sa destination est programmée à (\d+) mm/s²$")]
 fn destination_programmed(world: &mut GenesisWorld, acceleration: i64) {
     let (vessel, _, destination) = world.vessel.expect("a vessel");
+    // The engine processes scheduled world events before evaluating a command.
+    // Establish the baseline after those events, at the command's own tick.
+    world.kernel.advance_to(1).expect("the world advances");
     world.facts_before = world.kernel.fact_log().len();
     world.refusal = match program(&mut world.kernel, vessel, destination, acceleration) {
         Ok(_) => None,
@@ -1672,9 +1675,12 @@ fn departure_after_checkpoint(world: &mut GenesisWorld) {
         .iter()
         .position(|f| f.payload().as_checkpoint().is_some())
         .expect("the checkpoint");
-    assert_eq!(checkpoint, world.facts_before - 1);
-    assert!(facts.len() > world.facts_before);
-    assert!(facts[world.facts_before..].iter().all(|f| f.tick() > 0));
+    assert!(checkpoint < world.facts_before);
+    assert!(facts[checkpoint + 1..].iter().all(|f| f.tick() > 0));
+    assert!(facts[world.facts_before..].iter().any(|f| matches!(
+        f.payload(),
+        FactPayload::Declared(declared) if declared.fact.name == "vessel.destination.programmed"
+    )));
 }
 
 #[then(expr = "la programmation est refusée avec le motif {string}")]
@@ -1691,8 +1697,20 @@ fn still_moored(world: &mut GenesisWorld) {
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;
 /// `-- --tags '@wip'` measures the progress (docs/decisions/2026-11-22-workflow-gherkin.md).
+fn main() {
+    // Cucumber's debug futures carry the combined scenario state by value.
+    // Run the acceptance harness on its own stack, independent of the shell limit.
+    std::thread::Builder::new()
+        .name("world-acceptance".into())
+        .stack_size(32 * 1024 * 1024)
+        .spawn(run_acceptance)
+        .expect("start world acceptance harness")
+        .join()
+        .expect("world acceptance harness completed");
+}
+
 #[tokio::main]
-async fn main() {
+async fn run_acceptance() {
     let mut cli = cucumber::cli::Opts::<_, _, _, cucumber::cli::Empty>::parsed();
     // The tag filter is applied here, with the files of the other harnesses left out: a filter
     // given to cucumber would replace the one below.

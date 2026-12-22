@@ -394,6 +394,10 @@ else
   # Integration targets: every tests/*.rs of every crate except the Cucumber harness (acceptance)
   # and the duration guarantees (run in release below).
   targets=$(for f in crates/*/tests/*.rs; do basename "$f" .rs; done | grep -vxE 'acceptance|duration' | sort -u | sed 's/^/--test /' | tr '\n' ' ')
+  timed_capture "Rust : compilation du banc G1" cargo test -p g1_storage --test acceptance --no-run
+  if [ "$CAPTURED_STATUS" -ne 0 ]; then
+    echo "$CAPTURED_OUTPUT"; fail "ECHEC Rust (compilation du banc G1)"
+  fi
   # shellcheck disable=SC2086
   timed_capture "Rust : tests debug" cargo test --workspace --no-fail-fast --lib $targets
   tests_out="$CAPTURED_OUTPUT"

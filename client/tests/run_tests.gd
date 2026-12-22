@@ -2115,7 +2115,6 @@ func test_aboard_walls() -> bool:
 func test_contact_punch_and_knockout() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()
-	message.me["id"] = 99
 	view.receive(message)
 	view.server_hit_reporting = true
 	var touched := []
@@ -2155,10 +2154,10 @@ func test_contact_punch_and_knockout() -> bool:
 		view._punch_at(start + Vector2(0.7, 0.0))
 		expect(touched.size() == 1, "a punch in empty space reported damage")
 	message.tick = 2
-	message.contacts = [{"kind": 8, "target": 99, "aux": 0, "until": 10,
-			"hits": 5, "attacker": 1, "last_tick": 2},
+	message.contacts = [{"kind": 8, "target_is_me": true, "aux": 0, "until": 10,
+			"hits": 5, "attacker_is_me": false, "last_tick": 2},
 			{"kind": 1, "target": 1, "aux": 0, "until": 10,
-			"hits": 5, "attacker": 99, "last_tick": 2}]
+			"hits": 5, "attacker_is_me": true, "last_tick": 2}]
 	view.receive(message)
 	view._update_npc_fights(0.0)
 	expect(view.knocked_out and view.avatar.knocked_out \
@@ -2194,7 +2193,7 @@ func test_broken_console() -> bool:
 		message.tick = 2
 		message.contacts = [{"kind": 7, "target": DeckPlan.prop_contact_id(prop),
 				"aux": 0, "until": 0, "hits": 5, "broken": true,
-				"attacker": 99, "last_tick": 2}]
+				"attacker_is_me": true, "last_tick": 2}]
 		view.receive(message)
 		expect(not view.near_console() and view.interaction_near().get("screen", "") != "pilot",
 				"the broken console can still be used")
@@ -2243,7 +2242,6 @@ func test_passer_fights_back() -> bool:
 	var view := _new_aboard()
 	view.dock_name = "Relais des Quais"
 	var message := _aboard_message()
-	message.me["id"] = 99
 	view.receive(message)
 	var passers = view._port_passers
 	var hall: String = view.shown_room
@@ -2276,8 +2274,8 @@ func test_passer_fights_back() -> bool:
 		passers.counter_requested.connect(func(slot: int, room: String) -> void:
 			counters.append([slot, room]))
 		var state := {"kind": 3, "target": 0, "aux": 0, "until": 0, "hits": 1,
-			"attacker": 99, "last_tick": 1}
-		passers.set_contacts([state], 1, 99)
+			"attacker_is_me": true, "last_tick": 1}
+		passers.set_contacts([state], 1)
 		var person: Dictionary = passers._people[0]
 		expect(bool(person.fighting) and not bool(person.fleeing),
 				"a punched passer runs away instead of fighting")
@@ -2287,7 +2285,7 @@ func test_passer_fights_back() -> bool:
 				"the passer did not counter at fist range")
 		state.hits = 5
 		state.until = 10
-		passers.set_contacts([state], 2, 99)
+		passers.set_contacts([state], 2)
 		passers.advance(1.0, player, hall, view._openness())
 		expect(actor.knocked_out and counters.size() == 1,
 				"the knocked out passer can still fight")
@@ -2305,7 +2303,7 @@ func test_passer_fights_back() -> bool:
 		expect(not bystander.knocked_out and bystander.position != (base + Vector2(1.0, 0.0)) * AboardView.PX,
 				"the unrelated passer freezes during the first passer's KO")
 		state.until = 2
-		passers.set_contacts([state], 2, 99)
+		passers.set_contacts([state], 2)
 		passers.advance(0.1, player, hall, view._openness())
 		expect(not bool(passers._people[0].fighting) and not bool(passers._people[0].fleeing),
 				"the recovered passer keeps targeting the player")

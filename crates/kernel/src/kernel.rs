@@ -1339,7 +1339,7 @@ impl Kernel {
                 FactPayload::Declared(hit) if hit.fact.name == "character.projectile.hit" => {
                     let vessel = hit
                         .fields
-                        .get("vessel")
+                        .get(crate::cargo::VESSEL_FIELD)
                         .and_then(|id| u64::try_from(*id).ok());
                     vessel.is_some_and(|id| {
                         hit.fields.get("attacker")
@@ -1407,7 +1407,7 @@ impl Kernel {
                 action,
             } => matches!(fact.payload(),
                 FactPayload::Declared(changed) if changed.fact.name == action.event()
-                    && changed.fields.get("door") == Some(&(crate::door_maintenance::door_key(first, second) as i64))
+                    && changed.fields.get(crate::door_maintenance::DOOR_FIELD) == Some(&(crate::door_maintenance::door_key(first, second) as i64))
                     && changed.fields.get("station") == Some(&i64::from(*station))
                     && changed.fields.get("side") == Some(&i64::from(*side))
                     && changed.fields.get("operation") == Some(&action.code())
@@ -2333,7 +2333,7 @@ impl Kernel {
                 ("taker".into(), id(intent.character)),
                 ("victim".into(), id(victim)),
                 ("uniform".into(), id(uniform)),
-                ("vessel".into(), id(vessel)),
+                (crate::cargo::VESSEL_FIELD.into(), id(vessel)),
                 ("place".into(), id(place)),
             ]
             .into_iter()
@@ -2889,7 +2889,10 @@ impl Kernel {
                     &[
                         ("attacker", i64::try_from(officer.0).unwrap_or(i64::MAX)),
                         ("target", i64::try_from(character.0).unwrap_or(i64::MAX)),
-                        ("vessel", i64::try_from(vessel.0).unwrap_or(i64::MAX)),
+                        (
+                            crate::cargo::VESSEL_FIELD,
+                            i64::try_from(vessel.0).unwrap_or(i64::MAX),
+                        ),
                         ("place", station_id),
                     ],
                 )?;
@@ -3312,9 +3315,7 @@ impl Kernel {
             self.apply_rules(&registry, position, fact)
                 .map_err(IntentRejection::Log)?;
         }
-        Ok(self
-            .log
-            .indexed((tick, self.fact_log().facts()[first].sequence())))
+        self.intent_fact(intent)
     }
 
     fn report_police_contact(
@@ -3649,7 +3650,7 @@ impl Kernel {
             fields: [
                 ("attacker".into(), id(intent.character)),
                 ("target".into(), id(target)),
-                ("vessel".into(), id(vessel)),
+                (crate::cargo::VESSEL_FIELD.into(), id(vessel)),
                 ("place".into(), id(place)),
                 ("hp_loss".into(), damage),
             ]
@@ -3713,7 +3714,7 @@ impl Kernel {
                     fields: [
                         ("attacker".into(), id(intent.character)),
                         ("target".into(), id(target)),
-                        ("vessel".into(), id(vessel)),
+                        (crate::cargo::VESSEL_FIELD.into(), id(vessel)),
                         ("place".into(), id(station)),
                         ("hp_loss".into(), damage),
                     ]

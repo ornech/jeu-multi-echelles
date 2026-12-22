@@ -53,6 +53,8 @@ Le noyau lit les données de règles par l'intermédiaire d'une interface de `po
 
 Le noyau (`kernel`) est `no_std` (`core` + `alloc`) : il n'a donc pas accès par importation directe (`use std::...`) à `std::fs`, `std::time`, `std::collections::HashMap` / `HashSet` (D1 de `docs/decisions/2026-11-21-noyau-no-std.md`, acceptée). Il n'a aucune dépendance vers une liste fixée de crates interdits (interface graphique ou de terminal, réseau). Ses dépendances, y compris transitives, doivent être compatibles `no_std` et déclarées avec `default-features = false`. Ce qui doit venir de l'extérieur (données de règles, stockage du journal et des instantanés, avance du temps) entre par des traits de `ports/` ; l'implémentation est fournie par l'appelant (banc G1, serveur, tests), qui gardent `std`. Le banc G1 peut lire l'horloge pour mesurer ; le noyau, jamais.
 
+Le 2026-12-22, JF valide `serde_json` avec la seule fonctionnalité `alloc` et les fonctionnalités par défaut désactivées, pour lire les plans de lieux déjà enregistrés. Le garde TL-T02/JI-T07 vérifie les trois dépendances directes autorisées (`serde`, `sha2`, `serde_json`) et leur configuration. La compilation sur la cible sans `std` (SD-T17) reste exigée : aucune horloge, aucun accès fichier ou réseau, aucun générateur global de hasard n'est introduit par ce choix.
+
 ## 3. Entrées et sorties
 
 | Sens | Nom | Contenu (types abstraits : entier, identifiant, fait) |

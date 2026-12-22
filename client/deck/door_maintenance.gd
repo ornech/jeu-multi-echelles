@@ -23,7 +23,6 @@ var _workers := {}
 var _spawn_waits := {}
 var _contacts: Array = []
 var _contact_tick := 0
-var _player_id := 0
 
 
 class Worker:
@@ -47,10 +46,9 @@ func configure(plan, crowd, make_avatar: Callable) -> void:
 	_make_avatar = make_avatar
 
 
-func set_contacts(states: Array, tick: int, player_id: int) -> void:
+func set_contacts(states: Array, tick: int) -> void:
 	_contacts = states
 	_contact_tick = tick
-	_player_id = player_id
 
 
 func _contact_for(key: int) -> Dictionary:
@@ -134,7 +132,7 @@ func advance(delta: float, doors: Array, openness: Array, player: Vector2,
 			continue
 		var fighting := int(contact.get("hits", 0)) > 0 \
 				and int(contact.get("until", 0)) == 0 \
-				and int(contact.get("attacker", -1)) == _player_id
+				and bool(contact.get("attacker_is_me", false))
 		if fighting and str(_plan.piece_at(worker.walker.position_m).get("piece", "")) != player_room:
 			fighting = false
 		if fighting:

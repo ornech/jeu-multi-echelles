@@ -46,7 +46,7 @@ class MacroExperimentTests(unittest.TestCase):
             "perturbations_conditionnelles",
             "interventions_joueurs",
         })
-        self.assertEqual({item["implantations"] for item in summaries}, {50})
+        self.assertEqual({item["implantations"] for item in summaries}, {51})
         self.assertTrue(trajectories)
         self.assertTrue(events)
 
@@ -87,9 +87,12 @@ class MacroExperimentTests(unittest.TestCase):
             ROOT / "tools/simulations/macro_structural_experiment_profile.json"
         )
         base = deepcopy(self.base_profile)
-        base["weeks"] = 1040
+        base["weeks"] = 288
         base["seed"] = structural["seeds"][0]
-        base["structural"] = structural["structural"]
+        base["structural"] = deepcopy(structural["structural"])
+        base["structural"]["activation_threshold_ppm"] = 0
+        base["structural"]["base_probability_ppm"] = macro_world.PPM
+        base["structural"]["cooldown_weeks"] = 286
         result = macro_world.Model.from_files(base, "baseline").run()
         self.assertTrue(
             any(

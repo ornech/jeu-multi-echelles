@@ -83,15 +83,27 @@ fn tl_t02_ji_t07_the_kernel_source_reads_no_clock_and_no_global_generator() {
 #[test]
 fn tl_t02_ji_t07_the_kernel_depends_on_no_clock_or_generator_crate() {
     let manifest = include_str!("../Cargo.toml");
-    let dependencies: Vec<&str> = manifest
+    let declarations: Vec<&str> = manifest
         .lines()
         .skip_while(|l| l.trim() != "[dependencies]")
         .skip(1)
         .take_while(|l| !l.trim_start().starts_with('['))
         .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+        .collect();
+    let dependencies: Vec<&str> = declarations
+        .iter()
         .map(|l| l.split('=').next().unwrap().trim())
         .collect();
-    assert_eq!(dependencies, ["serde", "sha2"]);
+    assert_eq!(dependencies, ["serde", "sha2", "serde_json"]);
+    for declaration in &declarations {
+        assert!(
+            declaration.contains("default-features = false"),
+            "{declaration}"
+        );
+    }
+    // JSON decoding of stored place layouts uses allocation only. In particular,
+    // the std, preserve_order and arbitrary_precision features are not enabled.
+    assert!(declarations[2].contains(r#"features = ["alloc"]"#));
 }
 
 // TL-T02 and JI-T07 (partial): the guard sees a clock when there is one.

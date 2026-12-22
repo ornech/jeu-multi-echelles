@@ -250,8 +250,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				str(shot.room))
 
 
-func set_contacts(states: Array, tick: int, player_id: int,
-		player_knocked_out := false) -> void:
+func set_contacts(states: Array, tick: int, player_knocked_out := false) -> void:
 	_contact_tick = tick
 	if _session_contact_floor < 0:
 		_session_contact_floor = tick
@@ -268,7 +267,7 @@ func set_contacts(states: Array, tick: int, player_id: int,
 				break
 		var actor: Avatar = person.avatar
 		actor.knocked_out = int(state.get("until", 0)) > tick
-		if player_knocked_out and int(state.get("attacker", -1)) == player_id \
+		if player_knocked_out and bool(state.get("attacker_is_me", false)) \
 				and int(state.get("hits", 0)) > 0:
 			person.ignored_contact_tick = int(state.get("last_tick", -1))
 			person.fighting = false
@@ -283,7 +282,7 @@ func set_contacts(states: Array, tick: int, player_id: int,
 				and int(state.get("last_tick", -1)) >= _session_contact_floor \
 				and int(state.get("last_tick", -1)) > int(person.get("ignored_contact_tick", -1)) \
 				and int(state.get("last_tick", -1)) > _last_shot_tick \
-				and int(state.get("attacker", -1)) == player_id \
+				and bool(state.get("attacker_is_me", false)) \
 				and (_player_room.is_empty() or str(person.room) == _player_room)
 		if bool(person.fighting) or actor.knocked_out:
 			_cancel_meal(slot, person)

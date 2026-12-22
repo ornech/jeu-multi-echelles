@@ -111,6 +111,9 @@ func apply_plan(built: Dictionary, sheet: Dictionary) -> void:
 	designation = str(sheet.get("designation", ""))
 	hull = Vector2i(int(built.hull[0]), int(built.hull[1]))
 	var by_id := {}
+	var private_rooms := {}
+	for original: Dictionary in sheet.get("plan", {}).get("pieces", []):
+		private_rooms[str(original.id)] = bool(original.get("private_to_captain", false))
 	for entry: Dictionary in built.pieces:
 		by_id[str(entry.piece)] = entry
 	var order: Array = []
@@ -131,6 +134,7 @@ func apply_plan(built: Dictionary, sheet: Dictionary) -> void:
 			piece.owner = keeper
 		var entry: Dictionary = by_id[id]
 		piece.genre = str(entry.kind)
+		piece.private_to_captain = bool(private_rooms.get(id, false))
 		piece.categorie = str(entry.get("category", ""))
 		piece.set_metres(entry.rect)
 		move_child(piece, index)

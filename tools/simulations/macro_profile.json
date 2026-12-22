@@ -65,7 +65,7 @@
     ],
     "player_economic_intervention": [
       {"week": 12, "type": "supply_cut", "target": "tharsis", "value_ppm": 850000},
-      {"week": 30, "type": "player_delivery", "source": "kourou", "target": "tharsis", "value": 50000}
+      {"week": 30, "type": "player_delivery", "source": "hellas", "target": "tharsis", "value": 50000}
     ],
     "player_security_intervention": [
       {"week": 12, "type": "crime_pressure", "target": "ceres", "value_ppm": 450000},
@@ -73,7 +73,7 @@
     ],
     "recovery": [
       {"week": 12, "type": "supply_cut", "target": "tharsis", "value_ppm": 850000},
-      {"week": 35, "type": "player_delivery", "source": "kourou", "target": "tharsis", "value": 50000}
+      {"week": 35, "type": "player_delivery", "source": "hellas", "target": "tharsis", "value": 50000}
     ]
   }
 }

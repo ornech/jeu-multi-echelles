@@ -15,8 +15,9 @@ use serde_json::Value;
 
 const WEEK_MS: u64 = 604_800_000;
 /// What the loader of the starting world reads under the repository root.
-const DATA_DIRECTORIES: [&str; 8] = [
+const DATA_DIRECTORIES: [&str; 9] = [
     "data/catalogue",
+    "data/lieux",
     "data/monde-depart",
     "data/monde-reference",
     "schemas/fiches",

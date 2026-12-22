@@ -9,6 +9,8 @@ use crate::{Error, fingerprint, refuse};
 
 /// A capacity `[length, width]` in metres for each dock, in number order. An initially moored
 /// vessel receives a stand sized for its own hull; free stands keep the drawn distribution.
+/// The recipe uses a Gaussian weighting of dockable hull lengths.
+#[allow(clippy::float_arithmetic)]
 pub fn dock_capacities(
     place: &str,
     root: u64,

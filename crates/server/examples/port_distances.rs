@@ -78,6 +78,7 @@ fn route_lengths(layout: &Value) -> Result<Vec<(u64, u64)>, String> {
     Ok(berths)
 }
 
+#[allow(clippy::float_arithmetic)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let world = server::starting::load(&root).map_err(std::io::Error::other)?;

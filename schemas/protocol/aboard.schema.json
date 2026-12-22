@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/protocol/aboard.schema.json",
   "title": "aboard v1",
-  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1; cargo interaction: specs/noyau/interaction-cargo-a-bord.md, section 6). Ashore, nothing but the state and the world time. No character or vessel identifier, no text.",
+  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1; cargo interaction: specs/noyau/interaction-cargo-a-bord.md, section 6). Ashore, only the state, tick, world time and perceived quests. No character or vessel identifier, no text.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -49,6 +49,34 @@
     },
     "me": {
       "$ref": "#/$defs/whereabouts"
+    },
+    "contacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "target_is_me", "aux", "until", "hits", "broken", "attacker_is_me", "last_tick"],
+        "properties": {
+          "kind": {"type": "integer", "minimum": 1, "maximum": 8},
+          "target": {"type": "integer", "minimum": 0},
+          "target_is_me": {"type": "boolean"},
+          "aux": {"type": "integer", "minimum": 0},
+          "until": {"type": "integer", "minimum": 0},
+          "hits": {"type": "integer", "minimum": 0},
+          "broken": {"type": "boolean"},
+          "attacker_is_me": {"type": "boolean"},
+          "last_tick": {"type": "integer", "minimum": 0}
+        },
+        "if": {"properties": {"kind": {"const": 8}}},
+        "then": {
+          "properties": {"target_is_me": {"const": true}},
+          "not": {"required": ["target"]}
+        },
+        "else": {
+          "required": ["target"],
+          "properties": {"target_is_me": {"const": false}}
+        }
+      }
     },
     "crew": {
       "type": "array",
@@ -668,7 +696,7 @@
     }
   },
   "then": {
-    "maxProperties": 3
+    "propertyNames": {"enum": ["type", "tick", "world_time_ms", "state", "quests"]}
   },
   "else": {
     "required": [
@@ -682,10 +710,6 @@
       "type": "object",
       "description": "The room where the person stands.",
       "properties": {
-        "id": {
-          "type": "integer",
-          "minimum": 1
-        },
         "cuffed": {
           "type": "boolean"
         },

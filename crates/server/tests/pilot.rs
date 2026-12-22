@@ -50,7 +50,8 @@ fn vp_t02_an_open_session_gets_the_sky() {
         panic!("a sky message");
     };
     assert_eq!(*time_rate, world().time.k);
-    let defined: Vec<(String, i64, bool, Option<i64>, Option<i64>)> = world()
+    type DefinedBody = (String, i64, bool, Option<i64>, Option<i64>);
+    let defined: Vec<DefinedBody> = world()
         .kernel
         .fact_log()
         .iter()

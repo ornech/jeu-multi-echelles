@@ -49,6 +49,9 @@ impl DoorAction {
     }
 }
 
+/// Field of the door maintenance facts, as declared in their schemas.
+pub(crate) const DOOR_FIELD: &str = "door";
+
 /// Stable room-pair key, without exposing world entity identifiers to the client. It is
 /// limited to 52 bits: clients read JSON numbers as doubles, which keep 53 bits of integer.
 pub(crate) fn door_key(first: &str, second: &str) -> u64 {
@@ -159,7 +162,7 @@ impl Doors {
         let v = |name| d.fields.get(name).copied().unwrap_or(0);
         let fault = Fault {
             place: EntityId(v("place") as u64),
-            key: v("door") as u64,
+            key: v(DOOR_FIELD) as u64,
             station: v("station") != 0,
             first: v("first") as u32,
             second: v("second") as u32,

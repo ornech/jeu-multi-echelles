@@ -436,6 +436,7 @@ impl Server {
     }
 
     /// Starts a saved world with the generator data used on the first visit to a port.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_restored_world_and_layouts(
         enrolments: Enrollments,
         clock: Arc<dyn Clock>,
@@ -1164,7 +1165,6 @@ impl Connection {
             return Some(ashore);
         };
         me.hp = port.crew_hp(character);
-        me.id = Some(character.0);
         me.cuffed = port.character_cuffed(character);
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
             me.affiliation = Some(name);
@@ -1462,15 +1462,16 @@ impl Connection {
             contacts: port
                 .contact_states(character, tick)
                 .into_iter()
+                .filter(|state| !state.targets_player() || state.target == character.0)
                 .map(|state| protocol::message::ContactStatus {
-                    place: state.place.0,
                     kind: state.kind,
-                    target: state.target,
+                    target: (!state.targets_player()).then_some(state.target),
+                    target_is_me: state.targets_player(),
                     aux: state.aux,
                     until: state.until,
                     hits: state.hits,
                     broken: state.broken,
-                    attacker: state.attacker,
+                    attacker_is_me: state.attacker == character.0,
                     last_tick: state.last_tick,
                 })
                 .collect(),
@@ -1774,7 +1775,6 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
 fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
         kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
-            id: None,
             cuffed: false,
             room: Some(room),
             hp: None,

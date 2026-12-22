@@ -262,6 +262,7 @@ impl Builder<'_> {
     }
 
     /// One dock after the other, each gallery in turn, lengthened when it is full.
+    #[allow(clippy::too_many_arguments)]
     fn docks(
         &mut self,
         mut arms: Vec<Arm>,

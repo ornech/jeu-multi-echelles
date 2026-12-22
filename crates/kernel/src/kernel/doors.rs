@@ -96,7 +96,7 @@ impl Kernel {
         let int = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
         let fields = [
             ("place", int(fault.place.0)),
-            ("door", int(fault.key)),
+            (crate::door_maintenance::DOOR_FIELD, int(fault.key)),
             ("station", i64::from(fault.station)),
             ("first", i64::from(fault.first)),
             ("second", i64::from(fault.second)),

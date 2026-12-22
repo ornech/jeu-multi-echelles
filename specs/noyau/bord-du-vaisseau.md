@@ -43,10 +43,10 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 - `plan` : le plan de la classe, au format de la vue `vessel` ;
 - `me` : `room`, la pièce où se tient le personnage (`room_of` ; `docs/decisions/2026-12-05-tache-au-serveur.md`) ;
 - `crew` : chaque autre membre d'équipage à bord du même vaisseau, avec son nom et sa pièce ou sa destination (règle de perception, 3.2) ;
-- `state` : `aboard` ; hors d'un vaisseau, le message porte `"state": "ashore"` et rien d'autre que `type` et `tick`.
+- `state` : `aboard` ; hors d'un vaisseau, le message porte `"state": "ashore"` avec `type`, `tick`, `world_time_ms` et les quêtes personnelles perceptibles, lorsqu’il y en a.
 - `access` : pour un personnage à bord, `docked` si le vaisseau est amarré, `holding` s'il attend près d'une station sans quai, et `in_flight` dans les autres situations non amarrées. Ce champ est absent à terre. Seul `docked` autorise le décor, les collisions et les interactions de station.
 
-Aucun identifiant d'entité. Schéma : `aboard`, à ajouter dans `schemas/protocol/`.
+Aucun identifiant interne du personnage ou de son vaisseau. Les désignations nécessaires aux actions sur les objets et les contrats sont définies par leurs propres spécifications. Les contacts utilisent les indicateurs relatifs au joueur de `contact-et-degradation.md` (validation de JF du 2026-12-22). Schéma : `schemas/protocol/aboard.schema.json`.
 
 ### 3.2 Règle de perception
 
@@ -93,7 +93,7 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 - **BV-I1.** Le client ne dessine que des pièces, portes et personnes reçues dans le dernier message `aboard`.
 - **BV-I2.** La seule écriture dans le monde est `character.room.move`, à la traversée d'une porte.
 - **BV-I3.** Aucun genre, aucune classe, aucune pièce littéraux dans les scripts du bord.
-- **BV-I4.** Aucun identifiant d'entité dans `aboard`.
+- **BV-I4.** Aucun identifiant d'entité de personne ou du vaisseau occupé dans `aboard`. Les contacts n'exposent ni l'identifiant de l'agresseur ni celui du joueur cible.
 
 ## 5. Critères d'acceptation
 

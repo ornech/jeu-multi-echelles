@@ -44,7 +44,7 @@ class WithTheEngine(unittest.TestCase):
         cls.plans = plan.engine(ROOT)
 
     def test_ac_t15_a_json_plan_is_judged_like_its_grid(self):
-        drawing = re.sub(r"B(\*+)", r"\1B", plan.draw(self.plans["polo"][1]), count=1)
+        drawing = re.sub(r"R(\*+)", r"\1R", plan.draw(self.plans["polo"][1]), count=1)
         with tempfile.TemporaryDirectory() as scratch:
             root = scratch_root(scratch)
             grid, as_json = root / "polo.txt", root / "polo.json"

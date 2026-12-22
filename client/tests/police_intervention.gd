@@ -123,7 +123,7 @@ func _run() -> void:
 		if step % 20 == 0:
 			message.tick += 1
 			if punches.size() >= 5 and not view.knocked_out:
-				message.contacts = [{"kind": 8, "target": view._self_id, "aux": 0,
+				message.contacts = [{"kind": 8, "target_is_me": true, "aux": 0,
 					"hits": 5, "until": message.tick + 100}]
 			view.receive(message)
 		view._follow_police_target(0.05)

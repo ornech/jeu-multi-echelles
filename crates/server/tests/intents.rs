@@ -852,7 +852,14 @@ fn s11g_the_world_lock_is_taken_once_per_message() {
     // acquisitions, so the single guard is checked in the source (like S11h).
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/service.rs");
     let text = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(text.matches(".lock()").count(), 1, "one guard per message");
+    // The persistence-error mutex is independent of the world. Count the world
+    // acquisitions, including across whitespace, rather than every mutex.
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    assert_eq!(
+        compact.matches(".port.lock()").count(),
+        1,
+        "one world guard per message"
+    );
 }
 
 fn without_logbook() -> Value {

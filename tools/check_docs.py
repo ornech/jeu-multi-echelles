@@ -42,8 +42,9 @@ def repository_files(pattern):
     return [
         p
         for p in ROOT.rglob(pattern)
-        if not any(
-            part in {".git", "target", "venv", "node_modules"} or part.startswith(".venv")
+        if p.relative_to(ROOT).parts[0] != "target"
+        and not any(
+            part in {".git", "venv", "node_modules"} or part.startswith(".venv")
             for part in p.relative_to(ROOT).parts[:-1]
         )
     ]

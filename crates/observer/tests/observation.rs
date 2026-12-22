@@ -184,11 +184,41 @@ fn every_fact_and_every_intention_appear_once_in_order() {
         assert!(types.insert(fact_type), "two groups for {fact_type}");
     }
 
-    let in_timeline: Vec<usize> = attributes(timeline, "data-fact")
+    let (intentions_html, elapsed_html) = timeline
+        .split_once("<details class=\"elapsed\">")
+        .expect("automatic facts are shown separately");
+    let in_timeline: Vec<usize> = attributes(intentions_html, "data-fact")
         .into_iter()
         .map(position)
         .collect();
-    assert_eq!(in_timeline, (genesis..log.len()).collect::<Vec<_>>());
+    let submitted_ids: BTreeSet<String> = list
+        .iter()
+        .map(|row| {
+            format!(
+                "{}:{}",
+                row["character"],
+                row["intent_id"].as_str().unwrap()
+            )
+        })
+        .collect();
+    let expected_intentions: Vec<usize> = kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .enumerate()
+        .skip(genesis)
+        .filter(|(_, fact)| {
+            fact.produced_by()
+                .is_some_and(|id| submitted_ids.contains(id))
+        })
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(in_timeline, expected_intentions);
+    let elapsed: Vec<usize> = attributes(elapsed_html, "data-fact")
+        .into_iter()
+        .map(position)
+        .collect();
+    assert_eq!(elapsed.len() + in_timeline.len(), log.len() - genesis);
 
     let ranks: Vec<String> = (1..=list.len()).map(|i| i.to_string()).collect();
     assert_eq!(attributes(&html, "data-intent"), ranks);
@@ -211,13 +241,16 @@ fn every_fact_and_every_intention_appear_once_in_order() {
 fn a_refused_intention_adds_no_fact_and_shows_its_reason() {
     let catalog = Catalog::french();
     let list = mixed();
-    let (_, outcomes) = submitted(&list);
+    let (mut oracle, outcomes) = submitted(&list);
+    oracle
+        .advance_to(4)
+        .expect("the final intention is reached");
     let html = page(&list, &catalog).html;
     let accepted = outcomes.iter().filter(|o| o.is_none()).count();
     assert_eq!(accepted, 3);
     assert_eq!(
         attributes(&html, "data-fact").len(),
-        fact_ids(&reference_world()).len() + accepted
+        fact_ids(&oracle).len()
     );
     for (item, outcome) in timeline_items(&html).into_iter().zip(outcomes) {
         if let Some(reason) = outcome {
@@ -749,7 +782,7 @@ fn rows(block: &str) -> Vec<[u64; 4]> {
 fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
     let catalog = Catalog::french();
     let html = page_over(&[], Some(52), &catalog).html;
-    for (good, last_price) in [(TEXTILE, 14_996), (SUGAR, 14_995)] {
+    for (good, last_price) in [(TEXTILE, 14_990), (SUGAR, 14_990)] {
         let rows = rows(block(&html, STATION, good));
         assert_eq!(rows.len(), 53);
         for (week, row) in (0..).zip(&rows) {
@@ -796,10 +829,15 @@ fn every_fact_of_an_advance_appears_once_in_its_place() {
     kernel.advance_to(2 * WEEK).expect("time advances");
     let genesis = reference_world().fact_log().len();
     let after: Vec<_> = kernel.fact_log().iter().skip(genesis).collect();
+    let submitted_ids = ["3:a1", "3:a2"];
     let ids = |intended: bool| -> Vec<&str> {
         after
             .iter()
-            .filter(|f| f.produced_by().is_some() == intended)
+            .filter(|f| {
+                f.produced_by()
+                    .is_some_and(|id| submitted_ids.contains(&id))
+                    == intended
+            })
             .map(|f| f.id())
             .collect()
     };
@@ -823,7 +861,7 @@ fn every_fact_of_an_advance_appears_once_in_its_place() {
     assert_eq!(attributes(elapsed, "data-fact"), ids(false));
 
     // Without such a fact, the section is absent.
-    let quiet = page_over(&list[..1], None, &Catalog::french()).html;
+    let quiet = page_over(&[], None, &Catalog::french()).html;
     assert!(!quiet.contains("class=\"elapsed\""));
 }
 
@@ -875,7 +913,7 @@ fn without_a_duration_each_line_keeps_its_starting_point() {
             assert_eq!(block.matches("<circle ").count(), 2);
             assert!(!block.contains("<polyline"));
         }
-        assert!(!html.contains("class=\"elapsed\""));
+        assert_eq!(html.contains("class=\"elapsed\""), weeks.is_none());
     }
 }
 
@@ -981,10 +1019,8 @@ fn a_world_without_a_line_and_a_line_at_zero_are_drawn_as_such() {
     // A cohort requires a line for every good it consumes: nobody lives here.
     std::fs::write(root.join("data/monde-reference/cohorte.json"), "[]").expect("no cohort");
     // Without a quest template, nothing else happens in this world (QC-R3).
-    for table in ["gabarit_de_quete"] {
-        let path = root.join(format!("data/catalogue/{table}.json"));
-        std::fs::write(path, "[]").expect("no quest");
-    }
+    let path = root.join("data/catalogue/gabarit_de_quete.json");
+    std::fs::write(path, "[]").expect("no quest");
     let intents = root.join("intents.json");
     std::fs::write(&intents, "[]").expect("the list");
     let out = root.join("page.html");

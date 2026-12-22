@@ -376,14 +376,27 @@ fn accepted_contact_is_projected_to_the_player() {
     else {
         panic!("contact projection expected")
     };
-    assert_eq!(me.id, Some(character.0));
-    assert_eq!(
-        contacts
-            .iter()
-            .find(|state| state.kind == 7 && state.target == 101)
-            .map(|state| state.hits),
-        Some(1)
+    assert!(serde_json::to_value(&me).unwrap().get("id").is_none());
+    let contact = contacts
+        .iter()
+        .find(|state| state.kind == 7 && state.target == Some(101))
+        .expect("the object contact");
+    assert_eq!(contact.hits, 1);
+    assert!(contact.attacker_is_me && !contact.target_is_me);
+    let value = serde_json::to_value(&contacts).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("schemas/protocol/aboard.schema.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        jsonschema::draft202012::new(&schema["properties"]["contacts"])
+            .unwrap()
+            .is_valid(&value),
+        "{value}"
     );
+    for state in value.as_array().unwrap() {
+        assert!(state.get("attacker").is_none() && state.get("place").is_none());
+    }
 }
 
 #[test]
@@ -1168,19 +1181,27 @@ fn a_hit_on_a_port_officer_persists_and_the_view_keeps_the_same_identity() {
     assert_eq!(officers.len(), 2);
     let target = officers[0].0;
     let mut kernel = loaded.kernel.clone();
-    assert!(
-        kernel
-            .submit_intent(
+    // The first tick may materialize quest inhabitants after the two officers.
+    // Do not mistake handle 3 for an out-of-range target in that larger list.
+    kernel.advance_to(1).unwrap();
+    let before_invalid = kernel.fact_log().len();
+    for handle in [0, u64::MAX] {
+        assert!(matches!(
+            kernel.submit_intent(
                 1,
                 &Intent {
-                    intent_id: "invalid-police-handle".into(),
+                    intent_id: format!("invalid-police-handle-{handle}"),
                     character: attacker,
                     session_character: attacker,
-                    body: IntentBody::StationCharacterHit { handle: 3 },
+                    body: IntentBody::StationCharacterHit { handle },
                 }
-            )
-            .is_err()
-    );
+            ),
+            Err(kernel::IntentRejection::Projectile(
+                "projectile.unknown_target"
+            ))
+        ));
+    }
+    assert_eq!(kernel.fact_log().len(), before_invalid);
     assert_eq!(kernel.crew_hp(target), Some(3));
     // The starting pistol removes 2 health points per hit.
     for hit in 1..=2 {
@@ -1662,6 +1683,53 @@ fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
 }
 
 #[test]
+fn a_player_knockout_is_projected_only_to_that_player() {
+    let (loaded, character, _, wake) = cuffed_port_world();
+    let other = loaded
+        .kernel
+        .vessel_view(character)
+        .unwrap()
+        .crew
+        .into_iter()
+        .find(|member| member.id != character)
+        .expect("another crew member")
+        .id;
+    let control = Arc::new(Mutex::new(Some(HashMap::from([(
+        ACCOUNT.into(),
+        character.0,
+    )]))));
+    let probe = Probe {
+        kernel: Arc::new(Mutex::new(loaded.kernel)),
+        calls: Arc::default(),
+        control: control.clone(),
+        pause: Duration::ZERO,
+    };
+    let rig = world_rig_timed(probe, loaded.time);
+    let client = open(&rig.server, 1);
+    let own = client.conn.aboard(wake - 1).unwrap();
+    let ServerMessage::Aboard { contacts, .. } = own else {
+        panic!("aboard expected")
+    };
+    let knockout = contacts
+        .iter()
+        .find(|state| state.kind == 8)
+        .expect("own knockout");
+    assert!(knockout.target_is_me && !knockout.attacker_is_me);
+    assert_eq!(knockout.target, None);
+    assert_eq!(knockout.until, wake);
+    let value = serde_json::to_value(knockout).unwrap();
+    assert!(value.get("target").is_none() && value.get("attacker").is_none());
+    *control.lock().unwrap() = Some(HashMap::from([(ACCOUNT.into(), other.0)]));
+    let ServerMessage::Aboard { contacts, .. } = client.conn.aboard(wake - 1).unwrap() else {
+        panic!("aboard expected")
+    };
+    assert!(
+        contacts.iter().all(|state| state.kind != 8),
+        "other player's knockout was exposed"
+    );
+}
+
+#[test]
 fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
     let (mut loaded, character, station, wake) = cuffed_port_world();
     let intent = |name: &str, body| Intent {
@@ -2131,7 +2199,9 @@ fn the_personal_items_view_carries_the_catalogue_description_of_each_item() {
     for item in items {
         let row = catalogue
             .iter()
-            .find(|row| row["id"] == item.item_type.to_string())
+            .find(|row| {
+                row["id"].as_str().and_then(|id| id.parse::<u64>().ok()) == Some(item.item_type)
+            })
             .expect("the item type is in the catalogue");
         assert_eq!(item.designation, row["designation"].as_str().unwrap());
         assert_eq!(item.sprite, row["sprite"].as_str().unwrap_or_default());
@@ -2165,12 +2235,15 @@ fn the_personal_items_view_carries_the_catalogue_description_of_each_item() {
 #[test]
 fn the_aboard_message_names_the_client_functions_of_the_carried_items() {
     let loaded = starting::load(&root()).unwrap();
-    let (character, item_type) = loaded
+    let character = controlled(&loaded.kernel);
+    let (item_id, item_type) = loaded
         .kernel
         .personal_items()
         .instances()
         .find_map(|item| match item.location {
-            kernel::ItemLocation::Carried(owner) => Some((owner, item.item_type.0)),
+            kernel::ItemLocation::Carried(owner) if owner == character => {
+                Some((item.id.0, item.item_type.0))
+            }
             _ => None,
         })
         .expect("the starting character carries an item");
@@ -2181,7 +2254,7 @@ fn the_aboard_message_names_the_client_functions_of_the_carried_items() {
         .unwrap()
         .rows
         .iter_mut()
-        .find(|row| row["id"] == item_type.to_string())
+        .find(|row| row["id"].as_str().and_then(|id| id.parse::<u64>().ok()) == Some(item_type))
         .expect("the carried type is in the catalogue");
     row["fonctions"] = serde_json::json!([{"lire_heure": {}}, {"porter": {}}]);
     let clock = Arc::new(ManualClock::default());
@@ -2200,7 +2273,8 @@ fn the_aboard_message_names_the_client_functions_of_the_carried_items() {
     let Some(ServerMessage::Aboard { me: Some(me), .. }) = client.conn.aboard(0) else {
         panic!("aboard with whereabouts");
     };
-    assert_eq!(me.id, Some(character.0));
+    assert!(serde_json::to_value(&me).unwrap().get("id").is_none());
+    assert!(me.carried.iter().any(|item| item.item == item_id));
     assert_eq!(me.functions, ["lire_heure"]);
 }
 

@@ -14,7 +14,7 @@ L'apparence est faite de **sprites pré-rendus** (TQ2) : cloisons, portes et pup
 
 La marche dans le plan est un **affichage local et provisoire** (IJ3) : rien n'est écrit, aucun fait n'est produit, le monde ignore dans quelle pièce se tient le personnage.
 
-Le premier résultat (TQ8) est la **passerelle et la coursive** du cargo léger : ce sont les pièces de référence pour juger l'image. Tout le pont est dallé avec le même jeu, mais seules ces deux pièces reçoivent leur mobilier ; les autres restent nues jusqu'à validation. Restriction provisoire, marquée `@simplification`, que l'incrément suivant lève. Un second pont engendré, celui de la navette de ceinture, se visite de la même façon (`IT-T10`).
+Le premier résultat (TQ8) est la **passerelle et la coursive** du cargo léger : ce sont les pièces de référence pour juger l'image. Tout le pont est dallé avec le même jeu, mais seules ces deux pièces reçoivent leur mobilier ; les autres restent nues jusqu'à validation. Restriction provisoire, marquée `@simplification`, que l'incrément suivant lève. La navette de ceinture se visite aussi (`IT-T10`).
 
 Hors périmètre : le contenu des écrans autres que DATA et l'attente ; l'état perçu des composants ; l'accès réel aux écrans (IB5) ; les ponts multiples, les actions, l'accès en jeu aux autres vaisseaux ; le son et la lumière dynamique (TQ7).
 

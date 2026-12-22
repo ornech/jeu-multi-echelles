@@ -1,6 +1,7 @@
 //! Guard: in production (without `test-support`), no public function of the
-//! kernel writes a world fact, except `from_genesis`, `submit_intent` and
-//! `advance_to` (specs/noyau/marche-au-lancement.md, section 3.5).
+//! kernel writes a world fact, except `from_genesis`, `submit_intent`,
+//! `advance_to` and the one-time materialization of a place layout
+//! (specs/noyau/marche-au-lancement.md, section 3.5).
 //! Same principle as the literal guard (`guard.rs`): the source of `src` is
 //! read as text; a public function is one declared `pub fn` (not
 //! `pub(crate)`) and not gated by `#[cfg(feature = "test-support")]`.
@@ -75,8 +76,10 @@ fn offending(files: &[(String, String)]) -> Vec<String> {
                 }
             }
             body.retain(|c| !c.is_whitespace());
+            let materialization = file == "kernel.rs" && name == "materialize_place_layout";
             if !gated
                 && !ALLOWED.contains(&name.as_str())
+                && !materialization
                 && WRITES.iter().any(|w| body.contains(w))
             {
                 found.push(format!("{file}: {name}"));
@@ -84,6 +87,15 @@ fn offending(files: &[(String, String)]) -> Vec<String> {
         }
     }
     found
+}
+
+#[test]
+fn the_layout_exception_is_limited_to_its_kernel_entry() {
+    let writer = "pub fn materialize_place_layout(&mut self) { self.log.append(1); }";
+    assert!(offending(&[("kernel.rs".into(), writer.into())]).is_empty());
+    assert_eq!(offending(&[("other.rs".into(), writer.into())]).len(), 1);
+    let other = "pub fn materialize_other(&mut self) { self.log.append(1); }";
+    assert_eq!(offending(&[("kernel.rs".into(), other.into())]).len(), 1);
 }
 
 fn sources() -> Vec<(String, String)> {

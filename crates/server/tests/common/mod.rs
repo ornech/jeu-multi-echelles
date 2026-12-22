@@ -451,6 +451,9 @@ impl WorldPort for Probe {
         self.note("room_of");
         self.kernel.lock().unwrap().room_of(character)
     }
+    fn contact_states(&self, character: EntityId, tick: u64) -> Vec<kernel::ContactState> {
+        self.kernel.lock().unwrap().contact_states(character, tick)
+    }
     fn activity(&self, character: EntityId, tick: u64) -> Option<String> {
         self.note("activity");
         WorldPort::activity(&*self.kernel.lock().unwrap(), character, tick)

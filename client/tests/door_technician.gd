@@ -88,14 +88,14 @@ func _initialize() -> void:
 	var flee_before := _count("worker-flee")
 	door.server = {"worker_active": true, "repairing": true}
 	maintenance.set_contacts([{"kind": 6, "target": door.key, "hits": 1,
-		"until": 0, "attacker": 99}], 2, 99)
+		"until": 0, "attacker_is_me": true}], 2)
 	maintenance.advance(0.1, [door], openness, avatar.position / 96.0, worker_room)
 	check(_count("worker-flee") == flee_before + 1,
 		"a fist attack interrupts the technician's repair once")
 	maintenance.advance(0.1, [door], openness, avatar.position / 96.0, worker_room)
 	check(_count("worker-flee") == flee_before + 1,
 		"the fight does not repeatedly interrupt the same repair")
-	maintenance.set_contacts([], 3, 99)
+	maintenance.set_contacts([], 3)
 	door.server = {"worker_active": true, "repairing": false}
 	maintenance.advance(0.1, [door], openness, Vector2(2, 3))
 	check(maintenance._workers[door.key].phase == "fleeing",

@@ -414,19 +414,66 @@ fn no_acceptance(world: &mut GenesisWorld) {
 
 #[given("un transporteur autonome disposant d'un compte")]
 fn funded_autonomous_carrier(world: &mut GenesisWorld) {
-    // The starting world gives its autonomous crews no account: without one the
-    // deposit cannot be covered and the attribution stays deferred.
+    // The starting world only equips controlled ships and supply carriers with
+    // containers. In this scenario, leave the equipped player ship to its crew:
+    // it has the required empty containers and is already at the offer station.
+    // This is a local fixture, not a change to the initial world.
+    let loaded = world::starting::load(&repo()).expect("the starting world");
+    let mut sources = loaded.sources;
+    let vessel = base().vessel;
+    let crew = sources.world["equipage"]
+        .rows
+        .iter()
+        .find(|row| row["exploiter"].as_u64() == Some(vessel.0))
+        .and_then(|row| row["id"].as_u64())
+        .expect("the carrier crew");
+    for member in &mut sources
+        .world
+        .get_mut("personnage")
+        .expect("characters")
+        .rows
+    {
+        if member["appartenir_equipage"].as_u64() == Some(crew) {
+            member["controler"] = serde_json::Value::Null;
+        }
+    }
+    // Let this offer fall due immediately after the fixture is ready. Otherwise
+    // a week of unrelated autonomous trade can send the carrier elsewhere first.
+    let offer = sources
+        .world
+        .get_mut("contrat_de_livraison")
+        .expect("delivery offers")
+        .rows
+        .iter_mut()
+        .find(|row| row["id"].as_u64() == Some(OFFER.0))
+        .expect("the test offer");
+    offer["echeance_attribution"] = serde_json::json!(START + 1);
+    let (mut kernel, _) =
+        world::load_zero_state("r1", &sources).expect("the autonomous carrier fixture");
+    kernel.advance_to(START).expect("advanced");
+    assert_eq!(kernel.moored_at(vessel), Some(ORIGIN));
+    assert!(base().containers.iter().all(|id| {
+        kernel
+            .cargo_container(*id)
+            .is_some_and(|c| c.content().is_none())
+    }));
+    let beneficiary = kernel.vessel_owner(vessel).unwrap_or(base().character);
     let c = contract(world);
-    let beneficiary = c
-        .kernel()
-        .vessel_owner(EntityId(28_413))
-        .map_or(917, |owner| owner.0 as i64);
-    c.inject(
-        "credit.owner_account.opened",
-        &[
-            ("owner", beneficiary),
-            ("initial_balance", 100_000 * CREDIT),
-        ],
+    c.kernel = Some(kernel);
+    c.tick = START;
+    if c.kernel().credit_balance(beneficiary).is_none() {
+        c.inject(
+            "credit.owner_account.opened",
+            &[
+                ("owner", beneficiary.0 as i64),
+                ("initial_balance", 100_000 * CREDIT),
+            ],
+        );
+    }
+    assert!(
+        c.kernel()
+            .credit_available(beneficiary)
+            .is_some_and(|available| available >= 100_000 * CREDIT)
     );
 }
 
@@ -497,7 +544,13 @@ fn first_defaults(world: &mut GenesisWorld) {
 
 #[when("le monde passe l'échéance d'attribution de l'offre")]
 fn deadline_passes(world: &mut GenesisWorld) {
-    contract(world).advance(10_200);
+    let c = contract(world);
+    let deadline = c
+        .kernel()
+        .delivery_schedule(OFFER)
+        .expect("the offer schedule")
+        .acceptance_deadline;
+    c.advance(deadline);
 }
 
 #[when("le monde est rejoué avec la même racine de hasard")]

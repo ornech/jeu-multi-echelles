@@ -69,8 +69,8 @@ func _run() -> void:
 	check(reports.size() == 1 and reports[0].kind == 3 and reports[0].target == slot,
 			"the punch is reported against the passer")
 	message.tick = 5
-	message.contacts = [{"kind": 3, "target": slot, "attacker": int(message.me.id),
-			"hits": 1, "until": 0, "last_tick": 5, "aux": 0, "place": 0}]
+	message.contacts = [{"kind": 3, "target": slot, "attacker_is_me": true,
+			"hits": 1, "until": 0, "last_tick": 5, "aux": 0}]
 	view.receive(message)
 	for step in 120:
 		view._process(0.05)

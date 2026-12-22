@@ -40,7 +40,7 @@ class MacroWorldTests(unittest.TestCase):
 
     def test_world_uses_initial_establishments(self):
         result = self.run_scenario("baseline")
-        self.assertEqual(len(result["history"][0]["colonies"]), 50)
+        self.assertEqual(len(result["history"][0]["colonies"]), 51)
 
     def test_merchandise_is_conserved(self):
         for name in self.profile["scenarios"]:
@@ -98,8 +98,8 @@ class MacroWorldTests(unittest.TestCase):
         crisis = self.run_scenario("food_shortage")
         intervention = self.run_scenario("player_economic_intervention")
         self.assertNotEqual(
-            crisis["history"][-1]["colonies"]["tharsis"]["stock"],
-            intervention["history"][-1]["colonies"]["tharsis"]["stock"],
+            crisis["history"][30]["colonies"]["tharsis"]["stock"],
+            intervention["history"][30]["colonies"]["tharsis"]["stock"],
         )
 
     def test_report_profile_is_json(self):

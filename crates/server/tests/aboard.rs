@@ -123,8 +123,12 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
         }
     }
     let text = value.to_string();
+    assert!(value["me"].get("id").is_none());
     for id in [character.0, vessel.0] {
-        assert!(!text.contains(&format!(":{id},")) && !text.contains(&format!(":{id}}}")));
+        assert!(
+            !text.contains(&format!(":{id},")) && !text.contains(&format!(":{id}}}")),
+            "unexpected id {id} in aboard message: {value}"
+        );
     }
     for member in value["crew"].as_array().expect("a crew") {
         assert!(member.get("id").is_none(), "{member}");

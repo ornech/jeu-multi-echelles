@@ -37,7 +37,7 @@ B bay_1 module_bay
 - **Porte** : dans une case d'une pièce, le long d'une cloison, la lettre **minuscule de la pièce où mène la porte** (dans l'exemple, `o` dans la cabine mène au couloir, `s`, `n` et `b` dans le couloir mènent aux pièces voisines). Une porte s'écrit d'un seul côté de la cloison. La case doit toucher cette pièce d'un seul côté. Des cases de porte contiguës, de même lettre, sur la même cloison, forment une seule porte.
 - **Porte extérieure** : `*` dans une case d'une pièce qui touche l'extérieur d'un seul côté ; des `*` contigus sur la même cloison forment une seule porte.
 - L'épaisseur d'une porte ne se dessine pas : relue, elle vaut 1 m. L'aller-retour (OP-I2) compare les portes sans leur épaisseur.
-- **Légende** : après la grille, une ligne par lettre : `lettre id genre [catégorie]`. Une lettre sans légende est une erreur.
+- **Légende** : après la grille, une ligne par lettre : `lettre id genre [catégorie] [private] `@x,y,largeur,hauteur``. Le rectangle explicite conserve les pièces dont chaque case porte une porte, et `private` conserve la cabine du capitaine. Une lettre sans légende est une erreur.
 - Au plus 26 pièces : une classe qui en a plus ne se dessine pas en ASCII (`trop de pièces`), mais figure dans la page HTML.
 
 Une erreur de format donne sa ligne et sa colonne dans le fichier ; rien n'est écrit.

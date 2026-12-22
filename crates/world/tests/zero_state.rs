@@ -89,15 +89,23 @@ fn a_materialized_place_keeps_its_layout_after_replay() {
     let mut kernel = zero.clone();
     let layout = r#"{"id":"kourou","modules":[{"id":0}]}"#;
     assert!(kernel.place_layout(place).is_none());
+    let before = kernel.fact_log().len();
+    assert_eq!(
+        kernel.materialize_place_layout(1, EntityId(u64::MAX), "places/1".into(), layout.into()),
+        Err(kernel::SubmitError::PlaceUnknown)
+    );
+    assert_eq!(kernel.fact_log().len(), before);
     let recorded = kernel
         .materialize_place_layout(1, place, "places/1".into(), layout.into())
         .expect("first detail is recorded");
     assert_eq!(recorded.fact_type(), "place.layout.materialized");
     assert_eq!(kernel.place_layout(place), Some(("places/1", layout)));
+    let before_repeat = kernel.fact_log().len();
     assert_eq!(
         kernel.materialize_place_layout(2, place, "places/2".into(), "{}".into()),
         Err(kernel::SubmitError::PlaceAlreadyMaterialized)
     );
+    assert_eq!(kernel.fact_log().len(), before_repeat);
     let log = kernel.fact_log().clone();
     let head = log.head();
     let replayed = Kernel::restore(snapshot, log, head).expect("the run resumes");

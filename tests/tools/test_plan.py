@@ -101,7 +101,7 @@ class WithTheEngine(unittest.TestCase):
                 self.assertEqual(plan.normalised(built), plan.normalised(sheet_plan))
 
     def test_op_t04_a_plan_without_bridge_gets_the_loader_refusal(self):
-        drawing = plan.draw(self.plans["polo"][1]).replace(" bridge bridge\n", " bridge corridor\n")
+        drawing = plan.draw(self.plans["polo"][1]).replace(" bridge bridge @", " bridge corridor @")
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch) / "polo.txt"
             path.write_text(drawing, encoding="utf-8")
@@ -120,7 +120,7 @@ class WithTheEngine(unittest.TestCase):
             sheet = plan.sheet_path(root, "polo")
             before = sheet.read_text(encoding="utf-8")
             drawing = plan.draw(self.plans["polo"][1])
-            moved = re.sub(r"B(\*+)", r"\1B", drawing, count=1)
+            moved = re.sub(r"R(\*+)", r"\1R", drawing, count=1)
             self.assertNotEqual(moved, drawing)
             path = root / "polo.txt"
             path.write_text(moved, encoding="utf-8")
@@ -130,9 +130,12 @@ class WithTheEngine(unittest.TestCase):
             code, _, _ = quietly(["essayer", "polo", str(path), "--ecrire"], root)
             self.assertEqual(code, 0)
             written = json.loads(sheet.read_text(encoding="utf-8"))
-            door = json.loads(before)["plan"]["portes_exterieures"][0]
+            door = json.loads(before)["plan"]["portes_exterieures"][1]
             x, y, w, h = door["rect"]
-            self.assertEqual(written["plan"]["portes_exterieures"], [{"piece": door["piece"], "rect": [x - 1, y, w, h]}])
+            self.assertEqual(written["plan"]["portes_exterieures"], [
+                json.loads(before)["plan"]["portes_exterieures"][0],
+                {"piece": door["piece"], "rect": [x - 1, y, w, h]},
+            ])
             self.assertEqual({k: v for k, v in written.items() if k != "plan"},
                              {k: v for k, v in json.loads(before).items() if k != "plan"})
 

@@ -27,6 +27,13 @@ pub struct ContactState {
     pub last_tick: u64,
 }
 
+impl ContactState {
+    /// Player contacts use a character entity as their target, unlike local handles.
+    pub fn targets_player(&self) -> bool {
+        self.kind == PLAYER
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub(crate) struct Contacts {
     pub(crate) states: BTreeMap<(EntityId, u8, u64, u64), ContactState>,

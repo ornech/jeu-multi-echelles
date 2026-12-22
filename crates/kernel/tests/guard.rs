@@ -68,13 +68,51 @@ fn catalogue_identifiers() -> Vec<String> {
 fn offending(files: &[(String, String)], ids: &[String]) -> Vec<String> {
     let mut found = Vec::new();
     for (name, text) in files {
-        for lit in literals_of(&code_of(text)) {
+        // A declared fact field is protocol vocabulary, not a catalogue value.
+        // Only the checked declaration is exempt: other uses of the same string
+        // (including in this very file) are still examined.
+        let code = code_of(text);
+        let code = if name == "door_maintenance.rs" {
+            code.lines()
+                .filter(|line| line.trim() != r#"pub(crate) const DOOR_FIELD: &str = "door";"#)
+                .collect::<Vec<_>>()
+                .join("\n")
+        } else {
+            code
+        };
+        for lit in literals_of(&code) {
             if ids.contains(&lit) {
                 found.push(format!("{name}: \"{lit}\""));
             }
         }
     }
     found
+}
+
+#[test]
+fn c6_the_door_field_exception_is_only_for_a_schema_key_declaration() {
+    let schema: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/facts/door.control.destroyed.v1.schema.json"
+    ))
+    .expect("the door fact schema");
+    assert_eq!(schema["properties"]["door"]["type"], "integer");
+    let ids = vec!["door".to_string()];
+    let declaration = r#"pub(crate) const DOOR_FIELD: &str = "door";"#;
+    let file = |text: &str| ("door_maintenance.rs".to_string(), text.to_string());
+    assert!(offending(&[file(declaration)], &ids).is_empty());
+    assert_eq!(
+        offending(
+            &[file(&format!(
+                "{declaration}\nfn id() -> &'static str {{ \"door\" }}"
+            ))],
+            &ids
+        ),
+        ["door_maintenance.rs: \"door\""]
+    );
+    assert_eq!(
+        offending(&[("other.rs".into(), declaration.into())], &ids).len(),
+        1
+    );
 }
 
 fn sources() -> Vec<(String, String)> {
