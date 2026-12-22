@@ -143,6 +143,27 @@ func _look() -> Array:
 
 
 func _draw() -> void:
+	if pose == "patient" and not dead and not knocked_out:
+		draw_circle(Vector2(0, -58), 14, Color("b9b29a"))
+		draw_line(Vector2(-9, -59), Vector2(-3, -59), Color("544e43"), 2)
+		draw_line(Vector2(3, -59), Vector2(9, -59), Color("544e43"), 2)
+		draw_style_box(_rest_blanket(), Rect2(-25, -36, 50, 100))
+		for side: float in [-1, 1]:
+			draw_line(Vector2(side * 20, -32), Vector2(side * 25, -7), Color("d3c8ad"), 7, true)
+		for index in 3:
+			var angle := _time * 2.0 + index * TAU / 3.0
+			var centre := Vector2(cos(angle) * 25, -86 + sin(angle) * 9)
+			var points := PackedVector2Array()
+			for tip in 10:
+				points.append(centre + Vector2.from_angle(-PI * 0.5 + tip * PI / 5) * (6.0 if tip % 2 == 0 else 2.6))
+			draw_colored_polygon(points, Color("ffdf70"))
+		return
+	if pose == "rest" and not dead and not knocked_out:
+		draw_circle(Vector2(0, -55), 17, Color("17232b"))
+		draw_circle(Vector2(0, -55), 14, helmet_color)
+		draw_line(Vector2(-10, -53), Vector2(10, -53), Color("435562"), 3)
+		draw_style_box(_rest_blanket(), Rect2(-28, -32, 56, 95))
+		return
 	var outline := Color("0b0f13")
 	var dark := Color("58636e")
 	var fallen := dead or knocked_out
@@ -396,3 +417,10 @@ func _draw_meal_tray(outline: Color) -> void:
 	if tray_food > 0.0:
 		draw_circle(centre + Vector2(-7, 0), 5.8 * sqrt(tray_food), Color("c9702f"))
 		draw_circle(centre + Vector2(9, 5), 3.8 * sqrt(tray_food), Color("8fb76a"))
+
+
+func _rest_blanket() -> StyleBoxFlat:
+	var blanket := StyleBoxFlat.new()
+	blanket.bg_color = Color("42616b")
+	blanket.set_corner_radius_all(8)
+	return blanket

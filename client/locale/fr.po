@@ -3196,6 +3196,15 @@ msgstr "E : Rapporter le plateau vide"
 msgid "client.canteen.sit"
 msgstr "E : S’asseoir à table"
 
+msgid "client.clinic.wait"
+msgstr "E : S’asseoir et attendre le médecin"
+
+msgid "client.clinic.called"
+msgstr "Le médecin vous appelle : E pour vous lever, puis suivez-le"
+
+msgid "client.clinic.lie"
+msgstr "E : S’allonger sur le lit pour les soins"
+
 msgid "canteen.not_present"
 msgstr "Rejoignez le service de la cantine."
 

@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://lieux/module.gd" id="1"]
+[ext_resource type="Script" path="res://lieux/clinic_module.gd" id="1"]
 [ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
 [ext_resource type="Script" path="res://deck/interior_door.gd" id="3"]
 [ext_resource type="Script" path="res://deck/interior_prop.gd" id="4"]

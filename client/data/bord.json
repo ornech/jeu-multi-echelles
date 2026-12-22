@@ -14,6 +14,7 @@
     "door_near": 1.0, "yield_ahead": 2.5
   },
   "materials": {
+    "clinic_floor": {"base": "#e8f1ef", "pattern": "plain", "grime": 0.0, "seed": 103},
     "gangway": {"base": "#52747a", "pattern": "grate", "size": 96, "grime": 0.04, "seed": 101},
     "station": {"base": "#dbe6e3", "pattern": "plates", "size": 96, "grime": 0.02, "seed": 103},
     "neutral": {"base": "#3b4148", "pattern": "plates", "size": 96, "grime": 0.06, "seed": 5},

@@ -21,7 +21,7 @@ const OUTLINE := Color("0b0f13")
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
-		"bar_stool", "bar_table", "cup", "counter", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
+		"clinic_boundary", "clinic_partition", "clinic_bed", "clinic_scope", "clinic_reception", "clinic_wait", "clinic_plant", "dorm_bed", "bar_stool", "bar_table", "cup", "counter", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
 
 var _shop_wall_layer: Node2D
 var _furniture_layer: Node2D
@@ -662,10 +662,55 @@ func _paint_props(c: CanvasItem) -> void:
 				_pilot_seat(c, r)
 			"cockpit_cabinet":
 				_cockpit_cabinet(c, r, prop.variant)
+			"clinic_partition":
+				_shadow(c, r)
+				_box(c, r, Color("d0ddd8"), 2.0, Color("59797a"), 2)
+				c.draw_line(Vector2(r.get_center().x, r.position.y + 3), Vector2(r.get_center().x, r.end.y - 3), Color("a0bcb8"), 3)
+			"clinic_boundary":
+				c.draw_rect(r, Color("20242a"))
+				var stripe := r.position.y - 8.0
+				while stripe < r.end.y:
+					c.draw_colored_polygon(PackedVector2Array([
+						Vector2(r.position.x, clampf(stripe, r.position.y, r.end.y)),
+						Vector2(r.end.x, clampf(stripe + 8.0, r.position.y, r.end.y)),
+						Vector2(r.end.x, clampf(stripe + 20.0, r.position.y, r.end.y)),
+						Vector2(r.position.x, clampf(stripe + 12.0, r.position.y, r.end.y))
+					]), Color("e4c832"))
+					stripe += 24.0
+			"clinic_reception":
+				_shadow(c, r)
+				_box(c, r, Color("687d84"), 5.0, OUTLINE, 2)
+				_box(c, Rect2(r.position + Vector2(12, 9), Vector2(28, 20)), Color("dbe2d9"), 2.0)
+			"clinic_scope":
+				_box(c, r, Color("a0b6bc"), 4.0, OUTLINE, 2)
+				c.draw_rect(r.grow(-4), Color("102b2d"))
+				var wave := PackedVector2Array()
+				for k in 25:
+					var peak := -8.0 if k % 12 == 5 else 5.0 if k % 12 == 6 else 0.0
+					wave.append(Vector2(r.position.x + 5 + float(k) * (r.size.x - 10) / 24, r.get_center().y + peak))
+				c.draw_polyline(wave, Color("6eecb2"), 1.5, true)
+			"clinic_bed":
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				_clinic_bed(c, prop)
+			"clinic_wait":
+				_box(c, r, Color("506c77"), 7.0, OUTLINE, 2)
+				c.draw_line(r.position, Vector2(r.end.x, r.position.y), Color("a2bfc7"), 4.0)
+			"clinic_plant":
+				c.draw_circle(r.get_center() + Vector2(2, 3), r.size.x * 0.5, Color(0, 0, 0, 0.25))
+				c.draw_circle(r.get_center(), r.size.x * 0.46, Color("aebfc0"))
+				c.draw_circle(r.get_center(), r.size.x * 0.32, Color("35563d"))
+				for leaf in 5:
+					c.draw_circle(r.get_center() + Vector2.from_angle(leaf * TAU / 5.0) * r.size.x * 0.18, r.size.x * 0.10, Color("76a47b"))
 			"seat":
 				_seat(c, r.get_center())
 			"bank":
 				_bank(c, r, prop.variant)
+			"dorm_bed":
+				_shadow(c, r)
+				_box(c, r, Color("3b4750"), 6.0, OUTLINE, 2)
+				_box(c, r.grow(-6), Color("b8b3a5"), 6.0)
+				_box(c, Rect2(r.position + Vector2(12, 12), Vector2(r.size.x - 24, 30)), Color("e6decb"), 8.0)
+				_box(c, Rect2(r.position + Vector2(9, 50), r.size - Vector2(18, 60)), Color("436572") if prop.variant == 0 else Color("70614a"), 6.0)
 			"berth":
 				_berth(c, r, prop.variant, 0.0)
 			"bar_stool":
@@ -716,6 +761,28 @@ func _paint_props(c: CanvasItem) -> void:
 				_delivery_counter(c, r)
 				_counter_plaque(c, r, str(prop.get("service_label", "")))
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The pillow faces the nearest outer wall, including when the station module is turned.
+func _clinic_bed(c: CanvasItem, prop: Dictionary) -> void:
+	var world: Rect2 = _px(prop.rect)
+	var room: Rect2 = plan.piece_named(str(prop.piece)).rect
+	var horizontal := world.size.x > world.size.y
+	var angle := 0.0
+	if horizontal:
+		angle = -PI * 0.5 if prop.rect.get_center().x < room.get_center().x else PI * 0.5
+	elif prop.rect.get_center().y > room.get_center().y:
+		angle = PI
+	var size := Vector2(world.size.y, world.size.x) if horizontal else world.size
+	c.draw_set_transform(world.get_center(), angle)
+	var r := Rect2(-size * 0.5, size)
+	_shadow(c, r)
+	_box(c, r, Color("9baeb7"), 7.0, OUTLINE, 2)
+	_box(c, r.grow(-7), Color("d4e0df"), 6.0)
+	_box(c, Rect2(r.position + Vector2(12, 12), Vector2(r.size.x - 24, 32)), Color("f2eadc"), 8.0)
+	_box(c, Rect2(r.position + Vector2(10, 55), r.size - Vector2(20, 66)), Color("7eaaa8"), 6.0)
+	for edge: float in [r.position.x + 4, r.end.x - 4]:
+		c.draw_line(Vector2(edge, r.position.y + 48), Vector2(edge, r.end.y - 20), Color("dae3df"), 3.0)
 
 
 func _counter(c: CanvasItem, r: Rect2) -> void:
