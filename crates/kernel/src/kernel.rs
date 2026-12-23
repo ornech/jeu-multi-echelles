@@ -8087,6 +8087,12 @@ impl Kernel {
         else {
             return false;
         };
+        if [item.offer_station, item.destination]
+            .iter()
+            .any(|place| !state.flight.has_dock_for(vessel, *place, &around))
+        {
+            return false;
+        }
         let Some(station) = state.flight.origin(vessel, &around) else {
             return false;
         };
