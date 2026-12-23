@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/character.rest.change.v1.schema.json",
+  "title": "character.rest.change",
+  "description": "Le personnage s'endort ou s'éveille.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "asleep"
+  ],
+  "properties": {
+    "asleep": {
+      "type": "boolean"
+    }
+  }
+}

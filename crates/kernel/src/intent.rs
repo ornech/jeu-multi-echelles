@@ -81,10 +81,21 @@ pub enum IntentBody {
     CanteenMealOrder {
         module: u32,
     },
-    /// Care received on a bed of the clinic; the character's health points are not changed.
+    /// Care received on a bed of the clinic: it gives every health point back.
     ClinicCareOrder {
         module: u32,
     },
+    /// A meal or a coffee taken aboard (`specs/noyau/survie-du-personnage.md`).
+    MealEaten {
+        coffee: bool,
+    },
+    /// The character falls asleep or wakes up; `Away` comes from the server alone, when the
+    /// player leaves.
+    Rest {
+        rest: crate::needs::Rest,
+    },
+    /// An incapacitated played character stands again.
+    Recover,
     /// Buys one personal item offered by the shop the character stands in.
     ShopItemOrder {
         module: u32,
@@ -377,6 +388,8 @@ pub enum IntentRejection {
     Move(MoveRefusal),
     /// A reported hit failed the coarse server checks.
     Projectile(&'static str),
+    /// A rest, a meal or a recovery was refused (`specs/noyau/survie-du-personnage.md`).
+    Needs(&'static str),
     /// A departure order was refused (`specs/noyau/ordre-de-depart.md`, section 3.2).
     Departure(DepartureRefusal),
     /// An order to a crew member was refused (`specs/noyau/ordres-a-l-equipage.md`, 3.3).
@@ -405,7 +418,7 @@ impl IntentRejection {
             IntentRejection::ClaimNotClaimable => "logbook.claim_not_claimable",
             IntentRejection::ClaimMalformed => "logbook.claim_malformed",
             IntentRejection::Move(refusal) => refusal.reason(),
-            IntentRejection::Projectile(reason) => reason,
+            IntentRejection::Projectile(reason) | IntentRejection::Needs(reason) => reason,
             IntentRejection::Departure(refusal) => refusal.reason(),
             IntentRejection::Crew(refusal) => refusal.reason(),
             IntentRejection::Cargo(error) => error.code(),

@@ -37,6 +37,7 @@ mod ledger;
 mod live;
 mod market;
 mod mine;
+mod needs;
 mod personal_items;
 mod pilot;
 mod population;
@@ -111,6 +112,7 @@ pub use kernel_snapshot::{
 pub use ledger::{Ledger, LedgerDirection, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
+pub use needs::{NeedBand, NeedsPolicy, NeedsView, Rest};
 pub use personal_items::{
     ItemCapability, ItemId, ItemLimits, ItemLocation, ItemOffer, ItemTypeId, PersonalItemError,
     PersonalItemInstance, PersonalItemType, PersonalItems, initial_uniform_item,

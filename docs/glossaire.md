@@ -1141,3 +1141,7 @@ Le **contact de mêlée** (`contact`) est un coup de poing réellement porté à
 Un **objet réparable** (`repairable object`) est un meuble dont la scène autorise l'intervention automatique du Service de maintenance après sa dégradation. Son état visible passe de **cassé** à **en service**, puis revient à son état fonctionnel après la remise en service acceptée par le serveur.
 
 | affectation de commission au comptoir vendeur | `CommissionAssignment` |
+| faim (du personnage joué) | `Hunger` |
+| fatigue (du personnage joué) | `Tiredness` |
+| hors de combat (à 0 point de vie) | `Down` |
+| se relever (après avoir été hors de combat) | `Recover` |

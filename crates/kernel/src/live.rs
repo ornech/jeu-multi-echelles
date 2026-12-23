@@ -29,6 +29,7 @@ use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
 };
 use crate::market::{ComponentFact, Market};
+use crate::needs::Needs;
 use crate::personal_items::PersonalItems;
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::port_incident::PortIncidents;
@@ -123,6 +124,8 @@ pub(crate) struct LiveState {
     pub(crate) credit: Credit,
     #[serde(skip_serializing_if = "CrewHealth::is_unused")]
     pub(crate) crew_health: CrewHealth,
+    #[serde(skip_serializing_if = "Needs::is_unused")]
+    pub(crate) needs: Needs,
     #[serde(skip_serializing_if = "PortIncidents::is_unused")]
     pub(crate) port_incidents: PortIncidents,
     #[serde(skip_serializing_if = "crate::door_maintenance::Doors::is_unused")]
@@ -224,6 +227,7 @@ impl LiveState {
         );
         self.credit.follow(fact);
         self.crew_health.follow(fact, hit_room);
+        self.needs.follow(fact);
         self.port_incidents.follow(fact);
         self.doors.follow(fact);
         self.contacts.follow(fact);

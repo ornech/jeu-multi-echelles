@@ -259,3 +259,16 @@ Définies dans `crates/kernel/tests/quests.rs`, harnais propre. Le monde de test
 | `le personnage accepte la demande`, `le personnage remet le colis` | intentions `QuestAccept`, `QuestDeliver` |
 | `le destinataire mort` | tir mortel du tireur sur le destinataire matérialisé |
 | `N jours passent sans acceptation`, `N jours passent sans remise` | avance du monde ; lecture de `quest.request.expired` ou `quest.request.failed` |
+
+## Étapes de la survie du personnage joué (`faim_et_sommeil_du_personnage.feature`)
+
+Définies dans `crates/kernel/tests/needs_steps/mod.rs`. Le personnage est l'occupant d'un vaisseau à quai, avec 3 points de vie.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `un personnage joué, éveillé et rassasié` | seuils des fixtures, contrôle du personnage, intention `Rest` (éveillé) |
+| `il a perdu N points de vie` | fait `character.projectile.hit` |
+| `il mange à bord`, `il boit un café à bord` | intention `MealEaten` |
+| `il s'endort`, `il se réveille`, `le joueur s'absente` | intention `Rest` |
+| `il se relève` | intention `Recover` |
+| `sa faim est X et sa fatigue est Y`, `il est reposé` | lecture de `needs_of` |

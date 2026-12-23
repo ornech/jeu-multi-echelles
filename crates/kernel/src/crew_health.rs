@@ -1,4 +1,4 @@
-//! Health of individual crew members, derived from accepted projectile facts.
+//! Health of individual crew members, derived from the accepted hits, care and rest.
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 
 use crate::fact::{EntityId, Fact, FactPayload};
+use crate::rule::DeclaredFact;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CrewHealth {
@@ -55,6 +56,7 @@ impl CrewHealth {
         let FactPayload::Declared(hit) = fact.payload() else {
             return;
         };
+        self.follow_recovery(hit);
         if hit.fact.name != "character.projectile.hit" {
             return;
         }
@@ -83,6 +85,41 @@ impl CrewHealth {
             if let Some(room) = room {
                 self.dead_room.insert(target, room);
             }
+        }
+    }
+    /// Care gives every point back, rest gives some, and a character who was down stands again
+    /// with one point.
+    fn follow_recovery(&mut self, fact: &DeclaredFact) {
+        let Some(character) = fact
+            .fields
+            .get("character")
+            .and_then(|id| u64::try_from(*id).ok())
+            .map(EntityId)
+        else {
+            return;
+        };
+        match fact.fact.name.as_str() {
+            "station.clinic.care.purchased" => {
+                self.hits.remove(&character);
+            }
+            crate::needs::REST_CHANGED => {
+                let healed = fact
+                    .fields
+                    .get("healed")
+                    .and_then(|points| u32::try_from(*points).ok())
+                    .unwrap_or(0);
+                if let Some(hits) = self.hits.get_mut(&character) {
+                    *hits = hits.saturating_sub(healed);
+                }
+            }
+            crate::needs::RECOVERED => {
+                if let Some(max) = self.max_hp {
+                    self.hits.insert(character, max.saturating_sub(1));
+                }
+                self.dead_at.remove(&character);
+                self.dead_room.remove(&character);
+            }
+            _ => {}
         }
     }
 }

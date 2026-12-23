@@ -1,15 +1,32 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "sante-du-monde-de-depart",
-  "description": "Paramètre provisoire des points de vie des équipiers individualisés.",
+  "description": "Paramètres provisoires des points de vie des équipiers individualisés et des besoins des personnages joués.",
   "type": "object",
   "properties": {
     "points_de_vie_equipier": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "besoins": {
+      "type": "object",
+      "description": "Faim et fatigue des personnages joués, en ticks (minutes du monde).",
+      "additionalProperties": false,
+      "required": ["fatigue_genante", "fatigue_critique", "faim_genante", "faim_critique", "recuperation_par_tick", "cafe", "intervalle_de_cafe", "sommeil_par_point_de_vie", "duree_hors_de_combat"],
+      "properties": {
+        "fatigue_genante": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "fatigue_critique": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "faim_genante": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "faim_critique": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "recuperation_par_tick": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "cafe": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "intervalle_de_cafe": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "sommeil_par_point_de_vie": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "duree_hors_de_combat": {"type": "integer", "minimum": 1, "maximum": 4294967295}
+      }
+    },
     "statut": {"const": "DÉCISION DE CONCEPTION"},
     "source": {"type": "string", "minLength": 1},
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["points_de_vie_equipier", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["points_de_vie_equipier", "besoins", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

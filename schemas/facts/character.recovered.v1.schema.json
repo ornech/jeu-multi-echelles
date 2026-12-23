@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.recovered.v1.schema.json",
+  "title": "character.recovered",
+  "description": "Un personnage joué, mis hors de combat, se relève avec un point de vie.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

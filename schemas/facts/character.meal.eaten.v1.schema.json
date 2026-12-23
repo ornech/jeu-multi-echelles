@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.meal.eaten.v1.schema.json",
+  "title": "character.meal.eaten",
+  "description": "Repas ou café pris à bord par un personnage joué.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "coffee"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "coffee": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

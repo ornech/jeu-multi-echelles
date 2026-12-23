@@ -1063,6 +1063,43 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "character.meal.eat" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct EatPayload {
+                coffee: bool,
+            }
+            match serde_json::from_value::<EatPayload>(body.intent.payload.clone()) {
+                Ok(EatPayload { coffee }) => kernel::IntentBody::MealEaten { coffee },
+                _ => return malformed(),
+            }
+        }
+        "character.rest.change" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct RestPayload {
+                asleep: bool,
+            }
+            match serde_json::from_value::<RestPayload>(body.intent.payload.clone()) {
+                Ok(RestPayload { asleep }) => kernel::IntentBody::Rest {
+                    rest: if asleep {
+                        kernel::Rest::Asleep
+                    } else {
+                        kernel::Rest::Awake
+                    },
+                },
+                _ => return malformed(),
+            }
+        }
+        "character.recover" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct RecoverPayload {}
+            match serde_json::from_value::<RecoverPayload>(body.intent.payload.clone()) {
+                Ok(RecoverPayload {}) => kernel::IntentBody::Recover,
+                _ => return malformed(),
+            }
+        }
         "station.clinic.care.order" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

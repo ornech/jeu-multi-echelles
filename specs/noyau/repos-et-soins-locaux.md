@@ -8,7 +8,7 @@ La clinique reste un seul lieu avec un sol uni clair. Une cloison sépare l'atte
 
 Un passant réserve une chaise dès son entrée. Sans place disponible, il quitte le lieu. Un médecin vient le chercher et l'accompagne à un lit réservé. Le patient s'allonge, attend l'infirmier puis reçoit des soins pendant la durée configurée avant de repartir. Un seul médecin et un seul infirmier travaillent dans la clinique. Des étoiles animées identifient les patients malades.
 
-Le joueur peut réserver une chaise disponible, signalée par l'indicateur d'interaction bleu, attendre son tour, suivre le médecin puis utiliser le lit réservé. Il peut se relever. La gestion des points de vie est reportée, sans consommation de stock par ces personnages.
+Le joueur peut réserver une chaise disponible, signalée par l'indicateur d'interaction bleu, attendre son tour, suivre le médecin puis utiliser le lit réservé. Il peut se relever. Les points de vie rendus par le sommeil sont décrits dans `survie-du-personnage.md`. Rien de ceci n'entraîne de consommation de stock par ces personnages.
 
 ## Soins payants
 

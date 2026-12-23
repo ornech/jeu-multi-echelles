@@ -393,7 +393,7 @@ impl Kernel {
         objects: Vec<FactPayload>,
         crew_max_hp: Option<core::num::NonZeroU32>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
-        self.import_zero_state_with_layouts(objects, crew_max_hp, Vec::new())
+        self.import_zero_state_with_layouts(objects, crew_max_hp, None, Vec::new())
     }
 
     /// Includes generated port capacities in the immutable zero state before tick 0 closes.
@@ -401,6 +401,7 @@ impl Kernel {
         &mut self,
         objects: Vec<FactPayload>,
         crew_max_hp: Option<core::num::NonZeroU32>,
+        needs: Option<crate::needs::NeedsPolicy>,
         layouts: Vec<(EntityId, String, String)>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
         if self.log.has_checkpoint() || !self.entities().known().is_empty() {
@@ -411,6 +412,7 @@ impl Kernel {
         state
             .crew_health
             .set_max_hp(crew_max_hp.map(core::num::NonZeroU32::get));
+        state.needs.set_policy(needs);
         for (index, object) in objects.into_iter().enumerate() {
             zero_state::check(&mut state, &object, &holding)
                 .map_err(|cause| ZeroStateError::Object { index, cause })?;
@@ -1453,6 +1455,17 @@ impl Kernel {
                 FactPayload::Declared(paid) if paid.fact.name == "station.canteen.meal.purchased"
                     && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
                     && paid.fields.get("module") == Some(&i64::from(*module))),
+            IntentBody::MealEaten { coffee } => matches!(fact.payload(),
+                FactPayload::Declared(eaten) if eaten.fact.name == crate::needs::MEAL_EATEN
+                    && eaten.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                    && eaten.fields.get("coffee") == Some(&i64::from(*coffee))),
+            IntentBody::Rest { rest } => matches!(fact.payload(),
+                FactPayload::Declared(changed) if changed.fact.name == crate::needs::REST_CHANGED
+                    && changed.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                    && changed.fields.get("rest") == Some(&rest.code())),
+            IntentBody::Recover => matches!(fact.payload(),
+                FactPayload::Declared(stood) if stood.fact.name == crate::needs::RECOVERED
+                    && stood.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::ClinicCareOrder { module } => matches!(fact.payload(),
                 FactPayload::Declared(paid) if paid.fact.name == "station.clinic.care.purchased"
                     && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
@@ -1805,8 +1818,30 @@ impl Kernel {
     pub fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
         // The deadlines reached at this tick run before the intention.
         self.reach(tick).map_err(IntentRejection::Log)?;
+        match &intent.body {
+            // The player leaving or coming back is a fact of its own, whatever the character
+            // undergoes.
+            IntentBody::Rest { rest } if *rest != crate::needs::Rest::Asleep => {
+                return self.change_rest(tick, intent, *rest);
+            }
+            IntentBody::Recover => return self.recover(tick, intent),
+            _ => {}
+        }
         if self.crew_hp(intent.character) == Some(0) {
             return Err(IntentRejection::Projectile("character.dead"));
+        }
+        if self
+            .needs_of(intent.character, tick)
+            .is_some_and(|needs| needs.rest == crate::needs::Rest::Asleep)
+            && !matches!(
+                &intent.body,
+                IntentBody::StationPresence { .. }
+                    | IntentBody::StationPoliceContact { .. }
+                    | IntentBody::StationPoliceEscort { .. }
+                    | IntentBody::Rest { .. }
+            )
+        {
+            return Err(IntentRejection::Needs("character.asleep"));
         }
         if self.log.state().contacts.states.values().any(|state| {
             state.kind == crate::contact::PLAYER
@@ -1882,6 +1917,9 @@ impl Kernel {
             IntentBody::CanteenMealOrder { module } => {
                 return self.order_canteen_meal(tick, intent, *module);
             }
+            IntentBody::MealEaten { coffee } => return self.eat_aboard(tick, intent, *coffee),
+            IntentBody::Rest { rest } => return self.change_rest(tick, intent, *rest),
+            IntentBody::Recover => return self.recover(tick, intent),
             IntentBody::ClinicCareOrder { module } => {
                 return self.order_clinic_care(tick, intent, *module);
             }
@@ -3334,6 +3372,90 @@ impl Kernel {
             ("station.canteen.meal.purchased", &[]),
         )
         .map_err(refuse)?;
+        self.intent_fact(intent)
+    }
+
+    /// A meal or a coffee taken aboard: free, and without effect on the stocks.
+    fn eat_aboard(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        coffee: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        if !matches!(self.room_at(intent.character, tick), RoomOf::InRoom { .. }) {
+            return Err(IntentRejection::Needs("meal.not_aboard"));
+        }
+        self.record_need(
+            tick,
+            intent,
+            crate::needs::MEAL_EATEN,
+            &[("coffee", i64::from(coffee))],
+        )
+    }
+
+    /// The end of a rest carries the points it gave back.
+    fn change_rest(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        rest: crate::needs::Rest,
+    ) -> Result<&Fact, IntentRejection> {
+        let healed = if self.crew_hp(intent.character) == Some(0) {
+            0
+        } else {
+            self.log.state().needs.healed_by(intent.character, tick)
+        };
+        self.record_need(
+            tick,
+            intent,
+            crate::needs::REST_CHANGED,
+            &[("rest", rest.code()), ("healed", i64::from(healed))],
+        )
+    }
+
+    fn recover(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        match self.recovers_at(intent.character) {
+            Some(from) if tick >= from => {
+                self.record_need(tick, intent, crate::needs::RECOVERED, &[])
+            }
+            Some(_) => Err(IntentRejection::Needs("character.still_down")),
+            None => Err(IntentRejection::Needs("character.not_down")),
+        }
+    }
+
+    fn record_need(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        name: &str,
+        details: &[(&str, i64)],
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        if self.needs_of(intent.character, tick).is_none() {
+            return Err(IntentRejection::Needs("character.not_played"));
+        }
+        let fact = FactPayload::Declared(crate::rule::DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: name.into(),
+                version: 1,
+            },
+            fields: [("character", intent.character.0 as i64)]
+                .iter()
+                .chain(details)
+                .map(|(field, value)| ((*field).into(), *value))
+                .collect(),
+        });
+        self.log
+            .append_all(
+                tick,
+                Some(intent.character),
+                None,
+                Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+                vec![fact],
+            )
+            .map_err(IntentRejection::Log)?;
         self.intent_fact(intent)
     }
 
@@ -6141,6 +6263,29 @@ impl Kernel {
 
     pub fn crew_dead_at(&self, character: EntityId) -> Option<u64> {
         self.log.state().crew_health.dead_at(character)
+    }
+
+    /// Hunger, tiredness and rest of a played character; `None` for the others.
+    pub fn needs_of(&self, character: EntityId, tick: u64) -> Option<crate::needs::NeedsView> {
+        self.log.state().needs.view(character, tick)
+    }
+
+    /// The played characters whose player is there.
+    pub fn present_characters(&self) -> Vec<EntityId> {
+        self.log.state().needs.present().collect()
+    }
+
+    /// The tick from which an incapacitated played character may stand again.
+    pub fn recovers_at(&self, character: EntityId) -> Option<u64> {
+        let state = self.log.state();
+        state.needs.view(character, 0)?;
+        let down = state.needs.policy()?.down;
+        Some(
+            state
+                .crew_health
+                .dead_at(character)?
+                .saturating_add(u64::from(down)),
+        )
     }
 
     /// Organizations whose uniform this character owns, ordered by entity identifier.

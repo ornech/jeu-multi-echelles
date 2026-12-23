@@ -17,6 +17,7 @@ mod flight_steps;
 mod graph_steps;
 mod market_steps;
 mod market_support;
+mod needs_steps;
 mod orbit_steps;
 mod population_steps;
 mod population_support;

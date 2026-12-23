@@ -66,6 +66,8 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         .and_then(|value| u32::try_from(value).ok())
         .and_then(NonZeroU32::new)
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
+    let needs = needs_policy(&health["besoins"])
+        .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
     let contracts = contracts
         .as_array()
         .cloned()
@@ -75,6 +77,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         .map_err(StartingError::World)?
         .with_world_rows(rows)
         .with_crew_max_hp(crew_max_hp)
+        .with_needs(needs)
         .with_inhabitant_names(given_names, family_names);
     add_personal_loadouts(&mut sources).map_err(StartingError::World)?;
     crate::validate(&sources).map_err(StartingError::World)?;
@@ -102,7 +105,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let mut kernel = Kernel::from_genesis(REGION, definitions)
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::Genesis(error))))?;
     let zero_snapshot = kernel
-        .import_zero_state_with_layouts(objects.clone(), sources.crew_max_hp, placed)
+        .import_zero_state_with_layouts(objects.clone(), sources.crew_max_hp, sources.needs, placed)
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::ZeroState(error))))?;
     crate::constraints::check(&sources)
         .map_err(|error| StartingError::World(sources.locate(error)))?;
@@ -303,4 +306,19 @@ fn add_police_officers(sources: &mut Sources, place: u64) -> Result<(), Starting
             }));
     }
     Ok(())
+}
+
+fn needs_policy(row: &Value) -> Option<kernel::NeedsPolicy> {
+    let ticks = |name: &str| u32::try_from(row[name].as_u64()?).ok();
+    Some(kernel::NeedsPolicy {
+        tired_uneasy: ticks("fatigue_genante")?,
+        tired_critical: ticks("fatigue_critique")?,
+        hunger_uneasy: ticks("faim_genante")?,
+        hunger_critical: ticks("faim_critique")?,
+        recovery: ticks("recuperation_par_tick")?,
+        coffee: ticks("cafe")?,
+        coffee_interval: ticks("intervalle_de_cafe")?,
+        healing: ticks("sommeil_par_point_de_vie")?,
+        down: ticks("duree_hors_de_combat")?,
+    })
 }

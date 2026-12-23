@@ -6,7 +6,7 @@ Statut : proposée par Claude le 2026-12-12 ; portée et lieu choisis par JF («
 Donner au personnage une interaction de vie à bord : se servir un café ou un plateau repas à la cuisine de la salle de repos, puis le consommer assis (banquette de la salle de repos).
 
 ## Règles
-- **Geste local** : comme l'assise, il ne produit ni intention ni fait. Le monde n'en sait rien : aucun vivre consommé, aucune faim. À brancher sur un fait si la faim est un jour spécifiée.
+- **Geste local** : comme l'assise, se servir et tenir l'objet ne produisent ni intention ni fait. Seule la consommation achevée est déclarée au monde ; ses effets sont dans `survie-du-personnage.md`. Aucun vivre n'est consommé (provisoire).
 - La cuisine (meuble `galley` de la pièce de genre `common`) offre l'action « se servir » ; elle ouvre un menu à chiffres (1 café, 2 plateau repas, 0 annuler).
 - Le personnage tient l'objet servi (pose d'avatar correspondante). Assis, il le consomme pendant `consume_s` secondes, puis l'objet disparaît.
 - L'objet est perdu si le personnage quitte la pièce où il a été servi, ou à la déconnexion de la vue.

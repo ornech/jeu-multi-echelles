@@ -72,12 +72,12 @@ pub fn kernel_with_items_and_type_and_snapshot(
     items: &[ItemSeed],
     equipable: bool,
 ) -> (Kernel, kernel::KernelSnapshot) {
-    kernel_with_items_at_port(items, equipable, Vec::new(), Some((20, 8)))
+    kernel_with_items_at_port(items, equipable, Vec::new(), Some((20, 8)), None)
 }
 
 /// The cabin world with the given limits of the hands and of the locker, or none.
 pub fn kernel_with_items_and_limits(items: &[ItemSeed], limits: Option<(u32, u32)>) -> Kernel {
-    kernel_with_items_at_port(items, false, Vec::new(), limits).0
+    kernel_with_items_at_port(items, false, Vec::new(), limits, None).0
 }
 
 /// The cabin world whose mooring station `BASE` has a one-module port plan, for what happens on
@@ -89,7 +89,14 @@ pub fn kernel_with_items_and_port(items: &[ItemSeed]) -> (Kernel, kernel::Kernel
         false,
         vec![(BASE, "test-layout".into(), layout.into())],
         Some((20, 8)),
+        None,
     )
+}
+
+/// The cabin world whose characters have three hit points, and whose played character gets
+/// hungry and tired.
+pub fn kernel_with_needs(needs: kernel::NeedsPolicy) -> Kernel {
+    kernel_with_items_at_port(&[], false, Vec::new(), None, Some(needs)).0
 }
 
 fn kernel_with_items_at_port(
@@ -97,6 +104,7 @@ fn kernel_with_items_at_port(
     equipable: bool,
     layouts: Vec<(EntityId, String, String)>,
     limits: Option<(u32, u32)>,
+    needs: Option<kernel::NeedsPolicy>,
 ) -> (Kernel, kernel::KernelSnapshot) {
     let mut facts = definitions();
     let (_, categories) = vessel_class();
@@ -256,7 +264,12 @@ fn kernel_with_items_at_port(
             }),
     );
     let snapshot = kernel
-        .import_zero_state_with_layouts(objects, None, layouts)
+        .import_zero_state_with_layouts(
+            objects,
+            needs.and(std::num::NonZeroU32::new(3)),
+            needs,
+            layouts,
+        )
         .expect("test zero state imported");
     (kernel, snapshot)
 }
