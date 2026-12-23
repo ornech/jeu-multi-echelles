@@ -16,6 +16,7 @@ const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
+const Combat := preload("res://pilot/combat.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const PersonalStoragePanel := preload("res://panels/personal_storage_panel.gd")
 
@@ -36,6 +37,8 @@ var _personal_storage_action := ""
 var _personal_storage_queue: Array = []
 ## The pilot view, over the aboard view.
 var pilot: PilotView
+## The attack on the vessel of the player: it goes on whatever the screen shown.
+var combat: Combat
 ## A single MFD page on a specialized post, over the aboard view.
 var mfd_view: Control
 ## The loading gauge, until every awaited type of data has come (3.6); null once it has.
@@ -314,6 +317,13 @@ func _enter_aboard() -> void:
 		pilot.take_sky(_last_sky)
 	if not _last_pilot.is_empty():
 		pilot.take_pilot(_last_pilot, Time.get_ticks_msec())
+	combat = Combat.new()
+	add_child(combat)
+	combat.began.connect(_attack_began)
+	combat.fired.connect(_shot_heard)
+	combat.struck.connect(_impact_heard)
+	combat.resolved.connect(_attack_resolved)
+	pilot.watch_combat(combat)
 	pilot.closed.connect(close_pilot)
 	pilot.depart_asked.connect(_depart)
 	pilot.jump_asked.connect(_jump)
@@ -460,9 +470,18 @@ func open_pilot() -> void:
 	_sync_game_controls()
 
 
+## Opens the same view from the gunner's post.
+func open_turret() -> void:
+	open_pilot()
+	if pilot != null and pilot.visible:
+		pilot.man_turret(true)
+
+
 func close_pilot() -> void:
 	if pilot == null or not pilot.visible:
 		return
+	if pilot.manned:
+		pilot.man_turret(false)
 	pilot.hide()
 	_sync_game_controls()
 
@@ -474,6 +493,8 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 	match screen:
 		"pilot":
 			open_pilot()
+		"turret":
+			open_turret()
 		"mfd":
 			_open_mfd(page, subject)
 		"delivery_contracts":
@@ -811,6 +832,8 @@ func _sync_game_controls() -> void:
 		or (counter_desk != null and counter_desk.visible) \
 		or (port_information != null and port_information.visible) \
 		or (personal_storage_panel != null and personal_storage_panel.visible)
+	if pilot != null:
+		pilot.covered = loading != null or (datapad_view != null and datapad_view.visible)
 	if not aboard.frozen:
 		var focused := get_viewport().gui_get_focus_owner()
 		if focused != null:
@@ -1228,6 +1251,7 @@ func _aboard_message(message: Dictionary) -> void:
 		_follow_retry.stop()
 		aboard.receive(message)
 		watch_face.receive(message)
+		combat.take(message, pilot.sky.time_rate)
 		if port_information != null:
 			if message.get("state", "") == "aboard":
 				port_information.update_vessels(message.get("docked_vessels", []))
@@ -1431,8 +1455,33 @@ func _refresh_datapad() -> void:
 		aboard.show_balance(Amounts.credit(datapad.available, datapad.balance_decimals))
 
 
+func _attack_began() -> void:
+	pilot.sound.play("alert")
+	_announce(texts.text("client.combat.began"))
+
+
+func _shot_heard(ours: bool) -> void:
+	if ours:
+		pilot.sound.play("bolt")
+
+
+func _impact_heard(ours: bool, _at: Vector3) -> void:
+	if ours:
+		pilot.sound.play("impact")
+
+
+## The end of the fight as played here goes to the server, which draws the consequences.
+func _attack_resolved(outcome: String, damaged: PackedStringArray) -> void:
+	_announce(texts.text("client.combat.outcome." + outcome))
+	_hit_queue.append(["interception", outcome, damaged])
+	_send_next_hit()
+
+
 func _notify(notice: Dictionary) -> void:
-	var text: String = texts.text("client.datapad.notice." + str(notice.kind), notice.get("params", {}))
+	_announce(texts.text("client.datapad.notice." + str(notice.kind), notice.get("params", {})))
+
+
+func _announce(text: String) -> void:
 	aboard.show_notification(text)
 	get_tree().create_timer(float(datapad.settings.notice_seconds)).timeout.connect(
 			func() -> void: if aboard != null: aboard.clear_notification(text))

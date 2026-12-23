@@ -6769,3 +6769,138 @@ func test_cockpit_clamps_heard() -> bool:
 	expect(view.sound.mix_state().last == "clamp", "docking is not heard")
 	view.free()
 	return true
+
+
+const Combat := preload("res://pilot/combat.gd")
+const Hull := preload("res://pilot/hull.gd")
+
+
+## A message received aboard the Nansen, attacked by a Polo until 55 s from now at the pace 24.
+func _attacked_message(crew: Array = []) -> Dictionary:
+	return {"state": "aboard", "vessel_class": "vessel_class.nansen", "world_time_ms": 1000000,
+		"crew": crew, "interception": {"attack": {"vessel_class": "vessel_class.polo",
+			"registration": "BP-12", "since_ms": 1000000, "until_ms": 1000000 + 22 * 60000}}}
+
+
+func _fight(crew: Array = []) -> Node:
+	var fight := Combat.new()
+	fight.rng.seed = 5
+	fight.take(_attacked_message(crew), 24.0)
+	return fight
+
+
+## Lets a fight run until its outcome, at most two minutes: the outcomes announced.
+func _fought(fight: Node, at_each_step := Callable()) -> Array:
+	var outcomes := []
+	fight.resolved.connect(func(outcome: String, damaged: Array) -> void:
+		outcomes.append([outcome, damaged]))
+	for i in 7200:
+		if not fight.fighting():
+			break
+		if at_each_step.is_valid():
+			at_each_step.call()
+		fight.step(1.0 / 60.0)
+	return outcomes
+
+
+func test_attack_outcomes() -> bool:
+	var fight := _fight()
+	expect(fight.fighting() and is_equal_approx(fight.left_s, 55.0),
+			"the attack lasts 55 s, not %.1f" % fight.left_s)
+	fight.surrender()
+	expect(not fight.fighting() and fight.outcome() == "surrendered", "the cargo is yielded")
+	fight.free()
+	# At the turret, a player who keeps the sight on the lead mark repels the attacker.
+	fight = _fight()
+	fight.at_turret = true
+	var aimed := func() -> void:
+		var local: Vector3 = fight.aim().inverse() * fight.lead()
+		fight.turn(Vector2(local.x, -local.y) / local.length() * 300.0)
+		fight.trigger = true
+	var outcomes := _fought(fight, aimed)
+	expect(outcomes.size() == 1 and outcomes[0][0] == "repelled", "well aimed: %s" % [outcomes])
+	fight.free()
+	# With nobody at the turret, every fight ends once, escaped or lost.
+	for seed_value in 12:
+		fight = _fight()
+		fight.rng.seed = seed_value
+		outcomes = _fought(fight)
+		expect(outcomes.size() == 1 and outcomes[0][0] in ["escaped", "defeated"],
+				"nobody fires: %s" % [outcomes])
+		if outcomes.size() == 1 and outcomes[0][0] == "defeated":
+			expect("propulsion" in outcomes[0][1], "a defeat immobilises the vessel")
+		fight.free()
+	return true
+
+
+## The attack ended by someone else aboard is not answered a second time.
+func test_attack_ended_elsewhere() -> bool:
+	var fight := _fight()
+	var outcomes := []
+	fight.resolved.connect(func(outcome: String, _damaged: Array) -> void: outcomes.append(outcome))
+	var message := _attacked_message()
+	message.interception = {}
+	fight.take(message, 24.0)
+	expect(not fight.fighting() and outcomes.is_empty(), "ended elsewhere: %s" % [outcomes])
+	fight.free()
+	return true
+
+
+func test_turret_post() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(0, 0), 0)
+	var cockpit_height: float = view.windshield.size.y
+	var closings := [0]
+	view.closed.connect(func() -> void: closings[0] += 1)
+	fight.take(_attacked_message(), 24.0)
+	view.encounter.refresh()
+	expect(view.encounter.visible and view.encounter.surrender.visible,
+			"the bridge shows the attack and may yield the cargo")
+	view.man_turret(true)
+	view.encounter.refresh()
+	expect(view.windshield.size.y > cockpit_height, "the glass of the turret takes the full height")
+	expect(view.field_of_view() < 60.0, "the sight is narrower than the windshield")
+	expect(not view.encounter.surrender.visible, "nothing to click at the turret")
+	view.take_pilot({"state": "unavailable"}, 0)
+	expect(closings[0] == 0, "the gunner keeps the post without the pilot's instruments")
+	# The mark of a point aimed at is the middle of the glass, a point behind has none.
+	view.gunsight.size = Vector2(40, 40)
+	expect(not view.gunsight.has_room(), "no mark on a glass not laid out yet")
+	view.gunsight.size = Vector2(1600, 900)
+	expect(view.gunsight.has_room(), "marks on a full glass")
+	var ahead: Vector3 = fight.aim() * Vector3.FORWARD * 500.0
+	expect(view.gunsight.place(ahead).distance_to(Vector2(800, 450)) < 1.0,
+			"aimed point drawn at %s" % view.gunsight.place(ahead))
+	expect(not view.gunsight.place(-ahead).is_finite(), "a point behind is not drawn")
+	view.man_turret(false)
+	expect(not view.gunsight.armed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED,
+			"leaving the turret gives the mouse back")
+	# The breakdowns stay shown once the fight is over.
+	var message := _attacked_message()
+	message.interception = {"damage": {"propulsion": true, "turret": true, "radar": false,
+		"repaired_ms": 1000000 + 24 * 60000}}
+	fight.take(message, 24.0)
+	expect(Array(view.encounter.broken_systems()) == ["propulsion", "tourelle"],
+			"broken: %s" % [view.encounter.broken_systems()])
+	expect(is_equal_approx(fight.repaired_in_s, 60.0), "repaired in %.1f s" % fight.repaired_in_s)
+	expect(not fight.turret_works(), "a broken turret does not fire")
+	view.free()
+	fight.free()
+	return true
+
+
+## Every class an attacker or a first vessel may have gets a hull from its plan.
+func test_vessel_hulls() -> bool:
+	for vessel_class: String in ["nansen", "polo", "hopper"]:
+		var size := Hull.dimensions("vessel_class." + vessel_class)
+		expect(size.z > size.x and size.x > 1.0, "%s measures %s" % [vessel_class, size])
+		var hull: Node3D = Hull.build(size, Color.RED, 3)
+		expect(hull.get_child_count() > 0, "%s has a hull" % vessel_class)
+		hull.free()
+	return true

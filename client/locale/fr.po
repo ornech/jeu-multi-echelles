@@ -3375,3 +3375,54 @@ msgstr "Vous n’avez pas assez de crédits pour cet objet."
 
 msgid "shop.unknown_offer"
 msgstr "Cette boutique ne vend pas cet objet."
+
+msgid "client.combat.distance"
+msgstr "{v} m"
+
+msgid "client.combat.turret_out"
+msgstr "TOURELLE HORS SERVICE"
+
+msgid "client.combat.our_hull"
+msgstr "Notre coque"
+
+msgid "client.combat.their_hull"
+msgstr "Coque adverse"
+
+msgid "client.combat.surrender"
+msgstr "Céder la cargaison"
+
+msgid "client.combat.attacked_by"
+msgstr "Attaque : {class} {registration}"
+
+msgid "client.combat.hold_out"
+msgstr "Fuite possible dans {seconds} s"
+
+msgid "client.combat.outcome.repelled"
+msgstr "Agresseur repoussé"
+
+msgid "client.combat.outcome.escaped"
+msgstr "Agresseur distancé"
+
+msgid "client.combat.outcome.surrendered"
+msgstr "Cargaison cédée"
+
+msgid "client.combat.outcome.defeated"
+msgstr "Vaisseau pillé et endommagé"
+
+msgid "client.combat.damaged"
+msgstr "Hors service : {systems}"
+
+msgid "client.combat.repaired_in"
+msgstr "Réparé par l'équipage dans {seconds} s"
+
+msgid "client.combat.system.propulsion"
+msgstr "propulsion"
+
+msgid "client.combat.system.turret"
+msgstr "tourelle"
+
+msgid "client.combat.system.radar"
+msgstr "radar"
+
+msgid "client.combat.began"
+msgstr "Attaque en cours : rejoignez la tourelle ou le poste de pilotage"

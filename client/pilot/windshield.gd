@@ -30,6 +30,10 @@ var _hd_files: Dictionary = {}
 var _light_surfaces: Dictionary = {}
 var _world := Node3D.new()
 var _light := DirectionalLight3D.new()
+## The turn of the camera from the nose of the vessel, for a view from the turret.
+var turn := Basis.IDENTITY
+## The way the light of the Sun goes, in the frame of the vessel.
+var sunlight := Vector3.FORWARD
 ## The aim the camera shows, turning towards that of the sky, and the real time it was shown at.
 var _shown_aim := Vector2.ZERO
 var _shown_ms := 0
@@ -127,6 +131,8 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	_cuts = sky.cuts
 	scene.camera.aim = _shown_aim
 	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), upright(_shown_aim, _roll))
+	sunlight = camera.basis.inverse() * -_light.global_basis.z
+	camera.basis = camera.basis * turn
 	return scene
 
 

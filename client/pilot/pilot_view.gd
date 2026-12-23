@@ -29,6 +29,10 @@ const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
+const Combat := preload("res://pilot/combat.gd")
+const NearField := preload("res://pilot/near_field.gd")
+const Gunsight := preload("res://pilot/gunsight.gd")
+const EncounterPanel := preload("res://pilot/encounter_panel.gd")
 
 ## The share of the height given to the windshield.
 const GLASS := 0.46
@@ -59,6 +63,15 @@ var _jump_window: Dictionary = {}
 ## The jump of that window has placed the vessel: its emergence plays.
 var _emerged := true
 var sound: CockpitSound
+## The attack under way, given by `watch_combat`, with what shows it.
+var combat: Combat
+var near_field: NearField
+var gunsight := Gunsight.new()
+var encounter: EncounterPanel
+## True at the gunner's post: the sky fills the view and turns with the turret.
+var manned := false
+## Whether something over the view needs the mouse; the turret then lets it go.
+var covered := false
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -70,12 +83,16 @@ func _init(catalogue: RefCounted) -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	windshield = Windshield.new(settings)
 	add_child(windshield)
+	near_field = NearField.new(Color(settings.ambient_light))
+	add_child(near_field)
 	add_child(hyperspace)
 	glass.texts = texts
 	sky.route_settings = settings.get("route", {})
 	glass.sky = sky
 	glass.camera = windshield.camera
 	add_child(glass)
+	gunsight.texts = texts
+	add_child(gunsight)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
 	glass.radar = radar
@@ -117,11 +134,54 @@ func _ready() -> void:
 	_lay_out()
 
 
+func _exit_tree() -> void:
+	_arm(false)
+
+
+## Shows the attacks `fight` plays, from the cockpit and from the turret.
+func watch_combat(fight: Combat) -> void:
+	combat = fight
+	settings.sound.merge(fight.settings.sound)
+	gunsight.combat = fight
+	fight.struck.connect(func(_ours: bool, at: Vector3) -> void: near_field.flash(at))
+	encounter = EncounterPanel.new(texts, fight)
+	add_child(encounter)
+
+
+## Goes to the gunner's post, or back to the controls. The crew stops shooting while the player is
+## at the turret.
+func man_turret(taken: bool) -> void:
+	manned = taken
+	zoomed = -1
+	combat.at_turret = taken
+	combat.trigger = false
+	gunsight.manned = taken
+	encounter.manned = taken
+	if not taken:
+		_arm(false)
+	_lay_out()
+
+
+## The angle of view of the post taken, in degrees along the width.
+func field_of_view() -> float:
+	return float(combat.settings.player.field_of_view if manned else settings.field_of_view)
+
+
+## Gives the mouse to the turret, or back to the screen.
+func _arm(wanted: bool) -> void:
+	if gunsight.armed == wanted:
+		return
+	gunsight.armed = wanted
+	if not wanted:
+		combat.trigger = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if wanted else Input.MOUSE_MODE_VISIBLE
+
+
 ## The windshield on the upper part, the three MFDs side by side below, each a square; an
 ## enlarged MFD in the middle, over the rest darkened.
 func _lay_out() -> void:
-	var upper := Rect2(0, 0, size.x, size.y * GLASS)
-	for part: Control in [windshield, hyperspace, glass]:
+	var upper := Rect2(0, 0, size.x, size.y * (1.0 if manned else GLASS))
+	for part: Control in [windshield, near_field, hyperspace, glass, gunsight]:
 		part.position = upper.position
 		part.size = upper.size
 	hint.position = Vector2(12, 8)
@@ -136,13 +196,15 @@ func _lay_out() -> void:
 	for index in units.size():
 		var unit := units[index]
 		unit.size = size
-		unit.visible = zoomed < 0 or zoomed == index
+		unit.visible = not manned and (zoomed < 0 or zoomed == index)
 		if index == zoomed:
 			var large := maxf(minf(size.y - MfdUnit.BAR - 40.0, size.x - 4.0 * MfdUnit.KEY.x), 40.0)
 			unit.place(Rect2((size.x - large) / 2.0, 8.0, large, large), 6.0)
 		else:
 			var middle := (size.x - controls_width - gap) * (index + 0.5) / units.size()
 			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side))
+	glass.visible = not manned
+	controls.visible = not manned
 	controls.position = Vector2(size.x - controls_width, upper.end.y + 20.0)
 	controls.size = Vector2(controls_width - 12.0, lower - 28.0)
 	_shade.visible = zoomed >= 0
@@ -230,7 +292,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 			_say("notice")
 	_refresh_throttle()
 	_follow_lever(now_ms)
-	if message.get("state") != "on" and visible:
+	if message.get("state") != "on" and visible and not manned:
 		closed.emit()
 
 
@@ -363,7 +425,15 @@ func end() -> void:
 
 func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	var look := combat.aim() if manned else Basis.IDENTITY
+	var angle := field_of_view()
 	if visible and sky.on():
+		windshield.turn = look
+		windshield.camera.fov = angle
 		glass.scene = windshield.show_sky(sky, now)
 		_play_jump(now)
+	if combat != null and visible:
+		gunsight.field_of_view = angle
+		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
+		_arm(manned and not covered)
 	_hear(now, delta)

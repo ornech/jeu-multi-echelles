@@ -328,6 +328,7 @@ quarter_turns = 3
 solid = false
 interaction_id = "seat"
 action = "sit"
+screen = "turret"
 
 [node name="intercom" type="Node2D" parent="turret"]
 position = Vector2(184, 40)

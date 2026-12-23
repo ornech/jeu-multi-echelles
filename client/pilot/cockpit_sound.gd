@@ -2,7 +2,8 @@ extends Node
 ## The sounds heard from the pilot seat, each telling a state of the vessel: the engines at the
 ## strength they push with, the jump field while it bends the sky, the clamps taken or let go at a
 ## berth, one soft note for a refused order or a flight cut short, a higher one when the jump
-## becomes possible. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
+## becomes possible. In a fight: the bolts of the turret, a dull blow for each hit taken, two soft
+## notes when an attack begins. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
 
 const Synth := preload("res://audio/synth.gd")
 
@@ -28,6 +29,9 @@ func _ready() -> void:
 		"release": _player(Synth.once(Synth.hiss(0.9), 0.6)),
 		"notice": _player(Synth.once(_note(233.0, 1.1), 0.6)),
 		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
+		"bolt": _player(Synth.once(_bolt(0.35), 0.6), 4),
+		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
+		"alert": _player(Synth.once(_alert(), 0.6)),
 	}
 
 
@@ -40,7 +44,7 @@ func follow(thrust: float, field: float, delta: float) -> void:
 	_fade(_jump, "jump", clampf(field, 0.0, 1.0), step)
 
 
-## Plays `clamp`, `release`, `notice` or `ready`.
+## Plays one of the sounds of `_once`.
 func play(sound: String) -> void:
 	_last = sound
 	var player := _once[sound]
@@ -65,11 +69,36 @@ func _fade(player: AudioStreamPlayer, key: String, wanted: float, step: float) -
 		player.play()
 
 
-func _player(stream: AudioStreamWAV) -> AudioStreamPlayer:
+## `voices`: how many times the sound may be heard at once.
+func _player(stream: AudioStreamWAV, voices := 1) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
+	player.max_polyphony = voices
 	player.stream = stream
 	add_child(player)
 	return player
+
+
+## The turret letting a bolt go, through the hull: a short low push under a breath of noise.
+static func _bolt(seconds: float) -> PackedFloat32Array:
+	var out := Synth.buffer(seconds)
+	var noise := Synth.generator(911)
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / Synth.RATE
+		low += (noise.randf_range(-1.0, 1.0) - low) * 0.12
+		out[i] = (sin(TAU * 118.0 * t) * 0.7 + low * 0.8) \
+				* minf(t / 0.012, 1.0) * exp(-t * 13.0) * minf((seconds - t) / 0.05, 1.0)
+	return out
+
+
+## An attack begins: two soft notes, the second lower.
+static func _alert() -> PackedFloat32Array:
+	var out := _note(330.0, 1.8)
+	var second := _note(247.0, 1.3)
+	var from := out.size() - second.size()
+	for i in second.size():
+		out[from + i] += second[i]
+	return out
 
 
 ## The engines through the hull: deep filtered noise that breathes slowly, over two low tones.
