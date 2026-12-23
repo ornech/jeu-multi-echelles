@@ -7023,6 +7023,56 @@ func test_turret_targets() -> bool:
 	return true
 
 
+## From the turret, our own hull is seen below the eye, its radiators and flames gone at a berth;
+## the hits taken there land on its deck.
+func test_turret_own_hull() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(-6.0e7, 0), Time.get_ticks_msec())
+	fight.take(_attacked_message(), 24.0)
+	view._process(0.016)
+	var near: Node = view.near_field
+	expect(near._own == null, "our hull is not seen from the cockpit")
+	view.man_turret(true)
+	view._process(0.016)
+	expect(near._own != null and near._own.visible, "our hull is seen from the turret")
+	var post := Hull.post(fight.our_class)
+	var size := Hull.dimensions(fight.our_class)
+	var under: Vector3 = fight.hull_from_turret() + Hull.on_deck(size, post.x, post.y)
+	expect(under.distance_to(Vector3(0, -float(fight.settings.player.eye_m), 0)) < 0.01,
+			"the deck is right below the eye, not at %s" % under)
+	# The nose enters the view of a turret lowered as far as it goes.
+	var nose: Vector3 = fight.hull_from_turret() + Hull.on_deck(size, 0.0, -size.z * 0.4)
+	var lowest := float(fight.settings.player.pitch_deg[0])
+	var half_height := rad_to_deg(atan(tan(deg_to_rad(view.field_of_view() / 2.0)) * 9.0 / 16.0))
+	var below := rad_to_deg(atan2(nose.y, -nose.z))
+	expect(below > lowest - half_height, "the nose, %.0f degrees down, is in view" % below)
+	for moored: bool in [true, false]:
+		Hull.moor(near._own, moored)
+		for part: String in [Hull.RADIATORS, Hull.FLAMES]:
+			expect(near._own.get_node(part).visible != moored, "%s when moored is %s" % [part, moored])
+	var hits := []
+	fight.struck.connect(func(ours: bool, at: Vector3) -> void:
+		if ours:
+			hits.append(at))
+	_fought(fight)
+	expect(not hits.is_empty(), "the attacker hits us")
+	for at: Vector3 in hits:
+		var on: Vector3 = at - fight.hull_from_turret()
+		expect(on.distance_to(Hull.on_deck(size, on.x, on.z)) < 0.05, "a hit lands on the deck, not at %s" % on)
+	view.man_turret(false)
+	view._process(0.016)
+	expect(not near._own.visible, "our hull stays at the turret")
+	view.free()
+	fight.free()
+	return true
+
+
 ## A hit is seen on the hull it reached, and the light outlives that hull.
 func test_turret_impacts() -> bool:
 	var fight := Combat.new()
@@ -7043,9 +7093,9 @@ func test_turret_impacts() -> bool:
 	fight.take(_attacked_message(), 24.0)
 	view._process(0.016)
 	fight.struck.emit(true, Vector3(0.0, 0.0, -2.0))
-	expect(near._impacts[0].get_parent() == near.viewport, "a hit on us stays by us")
+	expect(near._deck_impacts[0].visible, "a hit on us is seen on our deck")
 	fight.struck.emit(false, fight.attacker)
-	var impact: Node3D = near._impacts[1]
+	var impact: Node3D = near._impacts[0]
 	expect(impact.visible and impact.get_parent() == near._hull, "a hit on them follows their hull")
 	expect(impact.position.length() < fight.their_size().length(), "it lies on the hull")
 	fight.attack["vessel_class"] = "hopper"

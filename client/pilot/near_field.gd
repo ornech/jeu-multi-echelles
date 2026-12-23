@@ -1,11 +1,13 @@
 extends SubViewportContainer
 ## What is close to our vessel, over the sky: the attacker, the projectiles and what they light
-## up, in the frame of the vessel, and the barrels and the canopy of the turret when the player sits
-## behind them.
+## up, in the frame of the vessel, and, when the player sits at the turret, its barrels, its canopy
+## and our own hull below.
 
 const Hull := preload("res://pilot/hull.gd")
 const Impact := preload("res://pilot/impact.gd")
+const OWN_LIVERY := Color(0.17, 0.33, 0.50)
 const IMPACTS := 10
+const DECK_IMPACTS := 4
 const BOLTS := 48
 const STREAK_RADIUS_M := 0.05
 const TRACER_RAD := 0.0016
@@ -27,10 +29,16 @@ var camera := Camera3D.new()
 var _light := DirectionalLight3D.new()
 var _hull: Node3D
 var _hull_of := ""
+## Our own hull, seen from the turret only.
+var _own: Node3D
+var _own_of := ""
 var _bolts: Array[MeshInstance3D] = []
 var _halos: Array[MeshInstance3D] = []
 var _impacts: Array[Impact] = []
 var _next_impact := 0
+## Those on our deck, smaller: they are seen from a few metres.
+var _deck_impacts: Array[Impact] = []
+var _next_deck_impact := 0
 var _ours := Hull.glow(Color(1.0, 0.93, 0.78), 1.0)
 var _theirs := Hull.glow(Color(1.0, 0.5, 0.3), 1.0)
 ## The barrels follow the camera, which is the eye of the gunner: the left one, then the right one.
@@ -85,6 +93,9 @@ func _init(ambient: Color) -> void:
 	for index in IMPACTS:
 		_impacts.append(Impact.new(halo, 2.2))
 		viewport.add_child(_impacts[index])
+	for index in DECK_IMPACTS:
+		_deck_impacts.append(Impact.new(halo, 0.6))
+		viewport.add_child(_deck_impacts[index])
 	_muzzle_flash = _hidden(light, Impact.glowing(halo))
 	_muzzle_light.light_color = Color(1.0, 0.76, 0.48)
 	_muzzle_light.omni_range = 11.0
@@ -108,6 +119,10 @@ func _hidden(mesh: Mesh, material: Material) -> MeshInstance3D:
 
 ## A bolt has struck a hull at `at`: ours, or the attacker's, which carries the mark away.
 func strike(ours: bool, at: Vector3) -> void:
+	if ours and _own != null and _own.visible:
+		_deck_impacts[_next_deck_impact].strike(at, Vector3.UP)
+		_next_deck_impact = (_next_deck_impact + 1) % _deck_impacts.size()
+		return
 	var impact := _impacts[_next_impact]
 	_next_impact = (_next_impact + 1) % IMPACTS
 	var on_hull := not ours and _hull != null
@@ -156,6 +171,7 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 		_place_hull(combat, delta)
 	elif _hull != null:
 		_hull.hide()
+	_place_own(combat)
 	_place_barrels(combat)
 	for index in BOLTS:
 		var shown: bool = index < combat.bolts.size()
@@ -242,6 +258,24 @@ func _barrel(mouth: Vector3) -> Node3D:
 		instance.position = mouth + Vector3(0, 0, (part.y + part.z) / 2.0)
 		holder.add_child(instance)
 	return holder
+
+
+## Our hull under the turret; at a berth its engines are out and its radiators folded.
+func _place_own(combat: Node) -> void:
+	var seen: bool = combat.at_turret and Hull.armed(combat.our_class)
+	if seen and _own_of != combat.our_class:
+		if _own != null:
+			_own.queue_free()
+		_own_of = combat.our_class
+		_own = Hull.build(Hull.dimensions(_own_of), OWN_LIVERY, hash(_own_of))
+		Hull.fit_deck(_own, Hull.dimensions(_own_of), Hull.post(_own_of), hash(_own_of))
+		viewport.add_child(_own)
+	if _own == null:
+		return
+	_own.visible = seen
+	if seen:
+		_own.position = combat.hull_from_turret()
+		Hull.moor(_own, combat.moored)
 
 
 func _place_hull(combat: Node, delta: float) -> void:

@@ -41,6 +41,7 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 - Le radar propose l'agresseur, puis les vaisseaux qu'il détecte. La cible choisie donne sa distance, sa vitesse d'approche et le temps de vol du projectile. Contre l'agresseur, le viseur marque le point à viser.
 - Un vaisseau sans tourelle ne riposte pas : il cède ou tient jusqu'à la fin. Plus il est court, moins il est touché.
 - Le tir est libre hors attaque et reste sans effet sur les autres vaisseaux. Il est verrouillé à quai et impossible quand la tourelle est en panne.
+- Le tireur voit la coque de son vaisseau sous lui, et les impacts reçus sur son pont. À quai, les radiateurs sont repliés et les moteurs éteints.
 - Radar en panne : aucune cible, visée à l'œil.
 
 ## 7. Valeurs

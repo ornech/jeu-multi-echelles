@@ -1,7 +1,7 @@
 extends Node
 ## The fight between our vessel and the one that attacks it, computed here and nowhere else: the
 ## kernel says that an attack runs and until when, this node plays it and announces how it ended.
-## Frame: our vessel at the origin, nose towards -Z, in metres. No display.
+## Frame: the eye of the player at the origin, our nose towards -Z, in metres. No display.
 
 const Hull := preload("res://pilot/hull.gd")
 const SETTINGS := "res://data/combat.json"
@@ -40,6 +40,8 @@ var left_s := 0.0
 ## Whether the player sits at the turret, and whether they hold the trigger.
 var at_turret := false
 var trigger := false
+## The class of our vessel, as last received.
+var our_class := ""
 ## The weapon is locked while the vessel is at its berth.
 var moored := false
 ## Where the turret points, in radians: yaw to the right of the nose, pitch upwards; then where the
@@ -84,7 +86,9 @@ func take(message: Dictionary, time_rate: float) -> void:
 	var world_ms_per_s := maxf(time_rate, 0.001) * 1000.0
 	damage = state.get("damage", {})
 	repaired_in_s = maxf((float(damage.get("repaired_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
-	_armed = Hull.armed(str(message.get("vessel_class", "")))
+	our_class = str(message.get("vessel_class", ""))
+	_armed = Hull.armed(our_class)
+	_our_size = Hull.dimensions(our_class)
 	# The crew received leaves the player out.
 	_crew_gunner = message.get("crew", []).any(
 			func(member: Dictionary) -> bool: return int(member.get("hp", 1)) > 0)
@@ -98,15 +102,14 @@ func take(message: Dictionary, time_rate: float) -> void:
 		return
 	var anew: bool = received.get("since_ms") != attack.get("since_ms")
 	if anew:
-		_begin(received, str(message.get("vessel_class", "")))
+		_begin(received)
 	attack = received
 	left_s = (float(received.until_ms) - world_ms) / world_ms_per_s
 	if anew:
 		began.emit()
 
 
-func _begin(received: Dictionary, our_class: String) -> void:
-	_our_size = Hull.dimensions(our_class)
+func _begin(received: Dictionary) -> void:
 	_their_size = Hull.dimensions(str(received.get("vessel_class", "")))
 	_outcome = ""
 	_elapsed = 0.0
@@ -141,6 +144,12 @@ func outcome() -> String:
 
 func their_size() -> Vector3:
 	return _their_size
+
+
+## The middle of our hull seen from the turret, whose eye stands above the deck.
+func hull_from_turret() -> Vector3:
+	var post := Hull.post(our_class)
+	return -Hull.on_deck(_our_size, post.x, post.y) - Vector3(0, float(settings.player.eye_m), 0)
 
 
 func turret_works() -> bool:
@@ -266,6 +275,9 @@ func _attacker_fires(delta: float) -> void:
 	# One that misses still passes in sight of the windshield.
 	var target := around * _our_size * 0.3 if hits \
 			else around.normalized() * (_our_size.z * 0.5 + rng.randf_range(8.0, 30.0))
+	if hits and at_turret and _armed:
+		target = hull_from_turret() + Hull.on_deck(_our_size, around.x * _our_size.x * 0.22,
+				around.z * _our_size.z * 0.42)
 	var bolt := _shoot(false, attacker, target)
 	if hits:
 		bolt.strikes_in = attacker.distance_to(target) / float(settings.bolt_m_s)
