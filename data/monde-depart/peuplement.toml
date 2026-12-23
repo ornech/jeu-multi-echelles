@@ -55,22 +55,22 @@ remplace_par = "affectations individuelles et déplacements détaillés"
 defaut = "siege_agrege"
 equipage_independant = "vaisseau_de_l_equipage"
 petit_equipage = "vaisseau_de_l_equipage"
+pilote_independant = "vaisseau_de_l_equipage"
 
 [[type]]
 id = "equipage_independant"
 famille = "equipage_petits_groupes"
-nombre = 1453
+nombre = 1413
 membres = 6
 metiers = { commandant = 1, navigateur_communicant = 1, mecanicien_propulsion = 1, technicien_energie_support_vie = 1, responsable_cargaison = 1, soignant = 1 }
-vaisseaux_total = 1453
+vaisseaux_total = 1413
 classes = ["polo"]
 immatriculation = "EI"
 solde_de_transporteur = 5000000
 modele = "Équipage {nom}"
 sieges = { vaisseaux = 1000 }
 
-# Équipages de trois à bord d'un petit cargo : le vaisseau de départ du joueur en fait partie (réponse de JF du
-# 2026-12-23). Leur nombre est pris sur celui des équipages indépendants, le total annoncé ne change pas.
+# Équipages de trois à bord d'un petit cargo (réponse de JF du 2026-12-23). Leur nombre est pris sur celui des équipages indépendants, le total annoncé ne change pas.
 [[type]]
 id = "petit_equipage"
 famille = "equipage_petits_groupes"
@@ -82,6 +82,21 @@ classes = ["nansen"]
 immatriculation = "PE"
 solde_de_transporteur = 5000000
 modele = "Équipage {nom}"
+sieges = { vaisseaux = 1000 }
+
+# Pilotes seuls à bord du plus petit des vaisseaux, dont le vaisseau de départ du joueur (réponse de JF du
+# 2026-12-23). Leur nombre est lui aussi pris sur celui des équipages indépendants.
+[[type]]
+id = "pilote_independant"
+famille = "equipage_petits_groupes"
+nombre = 40
+membres = 1
+metiers = { commandant = 1 }
+vaisseaux_total = 40
+classes = ["slocum"]
+immatriculation = "PI"
+solde_de_transporteur = 5000000
+modele = "Pilote {nom}"
 sieges = { vaisseaux = 1000 }
 
 [[type]]

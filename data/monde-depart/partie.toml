@@ -10,7 +10,7 @@ compte = "compte-test"
 etablissement = "Station capitale de Kourou"
 # a_quai ou en_attente : le compte de la partie commence à quai.
 situation = "a_quai"
-vaisseau = "PE0014-01"
+vaisseau = "PI0014-01"
 # Le personnage contrôlé commande son vaisseau, pour que ses ordres soient reçus (réponse de JF
 # du 2026-12-05) ; métier de data/catalogue/metier_qui_commande.json.
 metier = "commandant"

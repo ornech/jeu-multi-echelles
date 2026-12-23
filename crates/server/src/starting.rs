@@ -28,7 +28,18 @@ pub struct StartingWorld {
 /// for the history too. A refusal is the stable reason, then its detail; nothing is loaded in
 /// part.
 pub fn load(data: &Path) -> Result<StartingWorld, String> {
-    let loaded = world::starting::load(data).map_err(|e| match e {
+    let files = starting_world::Sources::read(
+        &data.join("data/monde-depart"),
+        &data.join("data/catalogue"),
+    )
+    .map_err(|e| format!("{} {}", e.reason, e.detail))?;
+    load_files(data, &files)
+}
+
+/// Loads the starting world from the genesis `files` already read, the other files under the
+/// repository root `data`.
+pub fn load_files(data: &Path, files: &starting_world::Sources) -> Result<StartingWorld, String> {
+    let loaded = world::starting::load_files(data, files).map_err(|e| match e {
         StartingError::Genesis(e) => format!("{} {}", e.reason, e.detail),
         StartingError::World(e) => format!("{e:?}"),
         StartingError::Layout(e) => e,

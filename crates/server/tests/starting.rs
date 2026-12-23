@@ -31,6 +31,11 @@ fn world() -> &'static StartingWorld {
     WORLD.get_or_init(|| starting::load(&root()).expect("the starting world loads"))
 }
 
+/// The starting world with the player among a crew.
+fn crewed_world() -> Result<StartingWorld, String> {
+    starting::load_files(&root(), &common::crews::crewed::sources(&root()))
+}
+
 /// The first account of the game file: test data, read from the file.
 fn first_account() -> String {
     let game = std::fs::read_to_string(root().join("data/monde-depart/partie.toml"))
@@ -883,7 +888,7 @@ fn stowing_the_weapon_stops_fire_but_keeps_the_shooter_targeted() {
 
 #[test]
 fn a_vessel_waits_for_the_player_who_walks_in_the_station() {
-    let mut kernel = starting::load(&root()).unwrap().kernel;
+    let mut kernel = crewed_world().unwrap().kernel;
     let walker = controlled(&kernel);
     let view = kernel.vessel_view(walker).unwrap();
     let here = kernel.moored_at(view.vessel).unwrap();
@@ -962,7 +967,7 @@ fn a_vessel_waits_for_the_player_who_walks_in_the_station() {
 
 #[test]
 fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reconnect() {
-    let loaded = starting::load(&root()).unwrap();
+    let loaded = crewed_world().unwrap();
     let mut kernel = loaded.kernel;
     let shooter = controlled(&kernel);
     let vessel = kernel.vessel_view(shooter).unwrap().vessel;
@@ -1691,7 +1696,7 @@ fn police_master_player(
 
 /// Test setup uses the ring hall to exercise a real door to its police post.
 fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
-    let mut loaded = starting::load(&root()).unwrap();
+    let mut loaded = crewed_world().unwrap();
     let character = controlled(&loaded.kernel);
     let station = loaded
         .kernel
@@ -2163,7 +2168,7 @@ fn door_fault_is_repaired_by_the_player_and_survives_replay() {
 
 #[test]
 fn door_repair_needs_a_carried_toolkit() {
-    let loaded = starting::load(&root()).unwrap();
+    let loaded = crewed_world().unwrap();
     let mut kernel = loaded.kernel;
     let character = controlled(&kernel);
     let vessel = kernel.location_of(character).expect("the player is aboard");
@@ -2258,7 +2263,7 @@ fn door_worker_flees_resumes_after_the_delay_and_can_die() {
 
 #[test]
 fn the_personal_items_view_carries_the_catalogue_description_of_each_item() {
-    let loaded = starting::load(&root()).unwrap();
+    let loaded = crewed_world().unwrap();
     let catalogue: Vec<serde_json::Value> = serde_json::from_str(
         &std::fs::read_to_string(root().join("data/catalogue/objet.json")).unwrap(),
     )

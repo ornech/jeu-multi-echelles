@@ -1,0 +1,23 @@
+{
+  "id": "slocum.standard",
+  "classe": "slocum",
+  "designation": "vessel_preset.slocum.standard",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "slocum_preset_calibration",
+  "remplace_par": "une configuration Slocum dont les équipements et les bilans sont vérifiés",
+  "part": 3,
+  "systemes": [
+    { "systeme": "fusion_reactor", "quantite": 1 },
+    { "systeme": "thruster", "quantite": 2 },
+    { "systeme": "fuel_tank", "quantite": 1 },
+    { "systeme": "generator", "quantite": 1 },
+    { "systeme": "radiator", "quantite": 1 },
+    { "systeme": "recycler", "quantite": 1 },
+    { "systeme": "antenna", "quantite": 1 },
+    { "systeme": "flight_computer", "quantite": 1 },
+    { "systeme": "airlock_control", "quantite": 1 },
+    { "systeme": "exoskeleton", "quantite": 1 }
+  ],
+  "modules": ["hold"]
+}

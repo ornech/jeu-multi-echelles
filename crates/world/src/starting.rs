@@ -387,6 +387,10 @@ fn interception_policy(
             },
         );
     }
+    let prey = row["proies"].as_array()?.iter().map(|prey| {
+        let share = u32::try_from(prey["part_pour_cent"].as_u64()?).ok()?;
+        Some((prey["classe"].as_str()?.to_string(), share))
+    });
     Some(kernel::InterceptionPolicy {
         attackers: attackers
             .into_iter()
@@ -396,6 +400,7 @@ fn interception_policy(
             })
             .collect(),
         territories,
+        prey: prey.collect::<Option<_>>()?,
         delay: ticks("delai")?,
         duration: ticks("duree")?,
         grace: ticks("delai_de_reponse")?,

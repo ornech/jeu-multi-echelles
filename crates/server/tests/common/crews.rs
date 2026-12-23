@@ -8,14 +8,19 @@ use std::sync::OnceLock;
 use kernel::{DeckPlan, EntityId, FactPayload, Kernel, VesselState};
 use server::starting::{self, StartingWorld};
 
+#[path = "../../../world/tests/common/crewed.rs"]
+pub mod crewed;
+
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The starting world, loaded once.
+/// The starting world with the player among a crew, loaded once.
 pub fn world() -> &'static StartingWorld {
     static WORLD: OnceLock<StartingWorld> = OnceLock::new();
-    WORLD.get_or_init(|| starting::load(&root()).expect("the starting world loads"))
+    WORLD.get_or_init(|| {
+        starting::load_files(&root(), &crewed::sources(&root())).expect("the starting world loads")
+    })
 }
 
 /// What the zero state of the starting world says of its crews: each crew member with its
@@ -35,11 +40,7 @@ pub struct Crews {
 pub fn crews() -> &'static Crews {
     static CREWS: OnceLock<Crews> = OnceLock::new();
     CREWS.get_or_init(|| {
-        let files = starting_world::Sources::read(
-            &root().join("data/monde-depart"),
-            &root().join("data/catalogue"),
-        )
-        .expect("the starting files");
+        let files = crewed::sources(&root());
         let game = starting_world::game_root(&files).expect("the game root");
         let rows = starting_world::load(&files, game).expect("the starting rows");
         let sources = world::read_sources(&world::Layout::under(&root()))

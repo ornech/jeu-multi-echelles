@@ -14,11 +14,11 @@ func check(value: bool, label: String) -> void:
 		failures += 1
 		printerr("FAIL: ", label)
 
-## The middle of a room that opens on `room`.
-func _other_side(plan, room: String) -> Vector2:
+## A door of `room`.
+func _way_in(plan, room: String) -> Vector2:
 	for door: Dictionary in plan.doors:
 		if room in door.between:
-			return plan.centre_of(door.between[1 - door.between.find(room)])
+			return door.centre
 	return Vector2.INF
 
 ## The free cells of a room, sampled every half metre.
@@ -46,11 +46,11 @@ func _run() -> void:
 	view.receive(fixture.aboard)
 	view.take_systems({"state": "on", "tick": 1, "vessel": {"berth": fixture.port.layout.name}})
 	var room := "port_%d_room" % PortPlan.public_hall(fixture.port.layout)
-	# The middle of the hall may be enclosed by furniture: stand where a door can be reached.
+	# The middle of a room may be enclosed by furniture: stand where a door can be reached.
 	var way: PackedVector2Array = view._composite_grid.path(
-		_other_side(view.plan, room),
-		view.plan.centre_of(room), true)
+		_way_in(view.plan, room), view.plan.centre_of(room), true)
 	var start: Vector2 = way[way.size() - 1]
+	check(str(view.plan.piece_at(start).get("piece", "")) == room, "the player starts in the hall")
 	view.position_m = start
 	view.shown_room = room
 	view.avatar.position = start * view.PX
@@ -76,7 +76,7 @@ func _run() -> void:
 	update.layout.style["wear"] = int(update.layout.style.get("wear", 0)) + 1
 	view.take_port_layout(update)
 	view.receive(message)
-	check(view.shown_room == room and view.position_m == start, "real layout refresh keeps physical location")
+	check(view.shown_room == room and view.position_m.distance_to(start) < 0.001, "real layout refresh keeps physical location")
 	check(view.camera.zoom == Vector2.ONE * 0.4, "real layout refresh keeps zoom")
 	check(view.pistol_drawn, "real layout refresh keeps weapon state")
 	# Every active faction must still be represented; a faction list update is not a new boarding.

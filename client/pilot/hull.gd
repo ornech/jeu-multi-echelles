@@ -14,10 +14,22 @@ const SECTIONS := [
 ]
 
 static var _dimensions: Dictionary[String, Vector3] = {}
+static var _armed: Dictionary[String, bool] = {}
 
 
 ## Width, height and length of the class whose `id` or designation is `vessel_class`, in metres.
 static func dimensions(vessel_class: String) -> Vector3:
+	_read_classes()
+	return _dimensions.get(vessel_class, Vector3(9, 9, 20))
+
+
+## Whether that class has a post to fire from.
+static func armed(vessel_class: String) -> bool:
+	_read_classes()
+	return _armed.get(vessel_class, false)
+
+
+static func _read_classes() -> void:
 	if _dimensions.is_empty():
 		var folder := Interior.repository().path_join(Interior.SHEETS)
 		for file in DirAccess.get_files_at(folder):
@@ -29,7 +41,10 @@ static func dimensions(vessel_class: String) -> Vector3:
 				var metres := Vector3(size.largeur, size.hauteur, size.longueur)
 				_dimensions[str(sheet.id)] = metres
 				_dimensions[str(sheet.designation)] = metres
-	return _dimensions.get(vessel_class, Vector3(9, 9, 20))
+				var post: bool = sheet.plan.pieces.any(
+						func(piece: Dictionary) -> bool: return piece.get("categorie") == "security")
+				_armed[str(sheet.id)] = post
+				_armed[str(sheet.designation)] = post
 
 
 ## The hull of `size` metres; `livery` tints its bands, `seed_value` its plates and windows.

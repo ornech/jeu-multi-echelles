@@ -59,6 +59,7 @@ var repaired_in_s := 0.0
 var _our_size := Vector3(8, 8, 16)
 var _their_size := Vector3(9, 14, 18)
 var _crew_gunner := false
+var _armed := true
 var _outcome := ""
 var _elapsed := 0.0
 var _since_outcome := 0.0
@@ -83,6 +84,7 @@ func take(message: Dictionary, time_rate: float) -> void:
 	var world_ms_per_s := maxf(time_rate, 0.001) * 1000.0
 	damage = state.get("damage", {})
 	repaired_in_s = maxf((float(damage.get("repaired_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
+	_armed = Hull.armed(str(message.get("vessel_class", "")))
 	# The crew received leaves the player out.
 	_crew_gunner = message.get("crew", []).any(
 			func(member: Dictionary) -> bool: return int(member.get("hp", 1)) > 0)
@@ -157,7 +159,7 @@ func _works(system: String, below: float) -> bool:
 
 ## Whether the trigger has an effect.
 func can_fire() -> bool:
-	return turret_works() and not moored
+	return _armed and turret_works() and not moored
 
 
 ## Gives the cargo up.
@@ -248,12 +250,18 @@ func _path() -> Vector3:
 	return distance * Vector3(sin(side) * cos(height), sin(height), -cos(side) * cos(height))
 
 
+## Of a bolt of the attacker: a short vessel is missed more often.
+func hit_chance() -> float:
+	return minf(float(settings.attacker.hit_chance) * _our_size.z
+			/ float(settings.attacker.reference_m), 1.0)
+
+
 func _attacker_fires(delta: float) -> void:
 	_their_wait -= delta
 	if _their_wait > 0.0 or _broken_off > 0.0:
 		return
 	_their_wait = float(settings.attacker.interval_s) * rng.randf_range(0.7, 1.3)
-	var hits := rng.randf() < float(settings.attacker.hit_chance)
+	var hits := rng.randf() < hit_chance()
 	var around := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 	# One that misses still passes in sight of the windshield.
 	var target := around * _our_size * 0.3 if hits \
@@ -359,7 +367,7 @@ func _end(ending: String) -> void:
 	var damaged := PackedStringArray()
 	if ending == DEFEATED:
 		damaged.append("propulsion")
-	if our_hull < float(settings.turret_below):
+	if _armed and our_hull < float(settings.turret_below):
 		damaged.append("turret")
 	if our_hull < float(settings.radar_below):
 		damaged.append("radar")

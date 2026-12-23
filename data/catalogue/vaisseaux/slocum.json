@@ -1,0 +1,238 @@
+{
+  "id": "slocum",
+  "designation": "vessel_class.slocum",
+  "description": "vessel_class.slocum.description",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "slocum_class_calibration",
+  "remplace_par": "une classe Slocum dont les aménagements, les masses et les bilans sont vérifiés",
+  "informations": {
+    "role": "vessel_class.slocum.role",
+    "equipage": {
+      "minimum": 1,
+      "maximum": 1
+    }
+  },
+  "dimensions_m": {
+    "longueur": 10,
+    "largeur": 5,
+    "hauteur": 5
+  },
+  "categories": {
+    "propulsion": true,
+    "power": true,
+    "heat_rejection": true,
+    "life_support": true,
+    "structure_armor": true,
+    "sensors_comms": true,
+    "navigation": true,
+    "cargo": true,
+    "medical": false,
+    "security": true
+  },
+  "soute": {
+    "caissons": 1
+  },
+  "places_de_module": 1,
+  "amarrable": true,
+  "emplacements": {
+    "reactor": 1,
+    "thruster": 2,
+    "fuel_tank": 1,
+    "generator": 1,
+    "radiator": 1,
+    "recycler": 1,
+    "antenna": 1,
+    "flight_computer": 1,
+    "airlock_control": 1,
+    "exoskeleton": 1
+  },
+  "plan": {
+    "pieces": [
+      {
+        "id": "bridge",
+        "genre": "bridge",
+        "rect": [
+          0,
+          1,
+          3,
+          3
+        ]
+      },
+      {
+        "id": "corridor",
+        "genre": "corridor",
+        "rect": [
+          3,
+          1,
+          2,
+          2
+        ]
+      },
+      {
+        "id": "airlock",
+        "genre": "airlock",
+        "rect": [
+          3,
+          3,
+          2,
+          2
+        ]
+      },
+      {
+        "id": "cargo_hold",
+        "genre": "cargo_hold",
+        "rect": [
+          5,
+          0,
+          3,
+          5
+        ]
+      },
+      {
+        "id": "engine_room",
+        "genre": "engine_room",
+        "rect": [
+          8,
+          1,
+          2,
+          3
+        ]
+      }
+    ],
+    "portes": [
+      {
+        "entre": [
+          "bridge",
+          "corridor"
+        ],
+        "rect": [
+          3,
+          2,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "corridor",
+          "airlock"
+        ],
+        "rect": [
+          4,
+          3,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "corridor",
+          "cargo_hold"
+        ],
+        "rect": [
+          5,
+          2,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "cargo_hold",
+          "engine_room"
+        ],
+        "rect": [
+          8,
+          3,
+          1,
+          1
+        ]
+      }
+    ],
+    "portes_exterieures": [
+      {
+        "piece": "airlock",
+        "rect": [
+          4,
+          4,
+          1,
+          1
+        ]
+      },
+      {
+        "piece": "cargo_hold",
+        "rect": [
+          6,
+          4,
+          2,
+          1
+        ]
+      }
+    ]
+  },
+  "graphe": {
+    "genere": "généré depuis la scène, ne pas éditer à la main",
+    "pieces": [
+      {
+        "genre": "bridge",
+        "id": "bridge"
+      },
+      {
+        "genre": "corridor",
+        "id": "corridor"
+      },
+      {
+        "genre": "airlock",
+        "id": "airlock"
+      },
+      {
+        "genre": "cargo_hold",
+        "id": "cargo_hold"
+      },
+      {
+        "genre": "engine_room",
+        "id": "engine_room"
+      }
+    ],
+    "portes": [
+      {
+        "cout_mm": 3000,
+        "entre": [
+          "bridge",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 3000,
+        "entre": [
+          "corridor",
+          "airlock"
+        ]
+      },
+      {
+        "cout_mm": 3000,
+        "entre": [
+          "corridor",
+          "cargo_hold"
+        ]
+      },
+      {
+        "cout_mm": 4500,
+        "entre": [
+          "cargo_hold",
+          "engine_room"
+        ]
+      }
+    ],
+    "portes_exterieures": [
+      {
+        "piece": "airlock"
+      },
+      {
+        "piece": "cargo_hold"
+      }
+    ],
+    "scene": "797b0976a4d019a7"
+  }
+}

@@ -921,13 +921,13 @@ impl Cargo {
         self.class_values.get(class)?.get(property).copied()
     }
 
-    /// The value of a property for a vessel: its aggregation over the values of its class, of
-    /// its onboard systems and of its modules. The state of a part is ignored (provisional).
     /// The class of a registered vessel.
     pub(crate) fn class_of(&self, vessel: EntityId) -> Option<&str> {
         self.vessel_classes.get(&vessel).map(String::as_str)
     }
 
+    /// The value of a property for a vessel: its aggregation over the values of its class, of
+    /// its onboard systems and of its modules. The state of a part is ignored (provisional).
     pub(crate) fn vessel_property(
         &self,
         vessel: EntityId,
@@ -964,11 +964,6 @@ impl Cargo {
     /// The unit a property is expressed in, if it is defined.
     pub(crate) fn property_unit(&self, property: &str) -> Option<&str> {
         self.properties.get(property).map(|p| p.unit.as_str())
-    }
-
-    /// The class of a registered vessel.
-    pub(crate) fn vessel_class_of(&self, vessel: EntityId) -> Option<&str> {
-        self.vessel_classes.get(&vessel).map(String::as_str)
     }
 
     /// The properties of the catalogue, by ascending identifier: identifier, label key and

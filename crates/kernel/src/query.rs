@@ -594,7 +594,7 @@ pub(crate) fn vessel_view(
         .ok_or(QueryRefusal::VesselIncomplete)?
         .to_string();
     let vessel_class = cargo
-        .vessel_class_of(vessel)
+        .class_of(vessel)
         .ok_or(QueryRefusal::VesselIncomplete)?;
     let class = catalog
         .vessel_class(vessel_class)

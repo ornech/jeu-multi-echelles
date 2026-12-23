@@ -47,6 +47,7 @@ fn everywhere(chance: u32) -> impl Fn(&mut InterceptionPolicy) {
         for territory in policy.territories.values_mut() {
             territory.chance = chance;
         }
+        policy.prey.clear();
     }
 }
 
@@ -497,4 +498,33 @@ fn outposts_are_more_dangerous_than_capitals() {
     assert!(lowest(&relays) > highest(&capitals));
     assert!(lowest(&states) > highest(&capitals));
     assert!(lowest(&free) > highest(&states));
+}
+
+/// IN-T12
+#[test]
+fn a_small_class_is_attacked_less_often() {
+    let (vessel, _, _) = moored();
+    let source = source();
+    let class = source.sources.world["vaisseau"]
+        .rows
+        .iter()
+        .find(|row| row["id"] == vessel.0)
+        .and_then(|row| row["etre_de_classe"].as_str())
+        .unwrap()
+        .to_string();
+    let attacked = |share: Option<u32>| {
+        let change = |policy: &mut InterceptionPolicy| {
+            assert!(policy.prey[&class] < 100, "the class of the start");
+            everywhere(1000)(policy);
+            policy
+                .prey
+                .extend(share.map(|share| (class.clone(), share)));
+        };
+        let mut voyage = Voyage::under(change, true);
+        voyage.order_clearance(DEPARTURE).unwrap();
+        voyage.attack_within(DEPARTURE, 30).is_some()
+    };
+    assert!(attacked(None));
+    assert!(attacked(Some(100)));
+    assert!(!attacked(Some(0)));
 }

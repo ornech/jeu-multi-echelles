@@ -7689,8 +7689,11 @@ impl Kernel {
                 let state = self.log.state();
                 if let Some(fact) = state.interceptions.draw(
                     self.log.seed(),
-                    vessel,
-                    state.rescue.owner_of(vessel),
+                    crate::interception::Prey {
+                        vessel,
+                        owner: state.rescue.owner_of(vessel),
+                        class: state.cargo.class_of(vessel),
+                    },
                     tick,
                     state.is_played_aboard(vessel, tick),
                 ) {

@@ -359,6 +359,18 @@ msgstr "Navette de ceinture"
 msgid "vessel_class.light_freighter"
 msgstr "Cargo léger"
 
+msgid "vessel_class.slocum"
+msgstr "Slocum"
+
+msgid "vessel_class.slocum.description"
+msgstr "Le plus petit et le moins cher des vaisseaux : un pilote seul, un caisson, un placard. Ni couchette ni armement."
+
+msgid "vessel_class.slocum.role"
+msgstr "Cargo d'un seul pilote"
+
+msgid "vessel_preset.slocum.standard"
+msgstr "Slocum standard"
+
 msgid "vessel_class.nansen"
 msgstr "Nansen"
 

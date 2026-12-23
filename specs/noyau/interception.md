@@ -11,6 +11,7 @@ Donner un risque au transport de marchandises. Un vaisseau chargé peut être at
 - **Tirage** : hasard à compteur, une seule fois par fenêtre. L'agresseur est un vaisseau existant d'une bande pirate, d'une classe autorisée. Après une attaque, un répit protège le vaisseau.
 - **Danger du lieu** : la probabilité dépend du lieu quitté ou rejoint. `dangers` est une liste ordonnée de conditions (zone, genre d'établissement, présence d'un État) ; la première qui convient donne `rencontres_pour_mille`. Un établissement qu'aucune ligne ne couvre fait échouer le chargement.
 - **Bandes** : les bandes dont le siège est dans le lieu y attaquent en premier ; sans elles, toutes le peuvent. Une bande n'attaque pas ses propres vaisseaux, et un vaisseau dont le propriétaire a son siège dans le lieu n'y risque rien.
+- **Proie** : `proies` ne laisse courir à certaines classes qu'une part du danger du lieu.
 - `@simplification` : la position réelle de l'agresseur n'est pas prise en compte. Remplacée par les déplacements des vaisseaux pirates et le choix de leurs proies.
 
 ## 3. Issues
@@ -38,6 +39,7 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 - La tourelle suit la souris à la vitesse de ses moteurs. L'azimut et le site sont relatifs au vaisseau : l'azimut se lit sur le pourtour du radar, le site sur l'échelle à sa droite.
 - Les instruments sont dessinés sur la vue, sans panneau qui la masque.
 - Le radar propose l'agresseur, puis les vaisseaux qu'il détecte. La cible choisie donne sa distance, sa vitesse d'approche et le temps de vol du projectile. Contre l'agresseur, le viseur marque le point à viser.
+- Un vaisseau sans tourelle ne riposte pas : il cède ou tient jusqu'à la fin. Plus il est court, moins il est touché.
 - Le tir est libre hors attaque et reste sans effet sur les autres vaisseaux. Il est verrouillé à quai et impossible quand la tourelle est en panne.
 - Radar en panne : aucune cible, visée à l'œil.
 
@@ -58,6 +60,7 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T09 : une bande épargne ses propres vaisseaux.
 - IN-T10 : une arrivée dépend du lieu rejoint, pas du lieu quitté.
 - IN-T11 : chaque établissement a son danger ; ceinture et relais sont plus dangereux que les capitales, la ceinture sans État plus que celle d'un État.
+- IN-T12 : une classe déclarée dans `proies` ne court que sa part du danger ; celle du vaisseau de départ est inférieure à 100 %.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, blessés, prime, réputation, réparation par le joueur, combat entre joueurs.

@@ -7,7 +7,7 @@ use std::path::Path;
 const CONTAINERS: [u64; 2] = [9_000_000_001, 9_000_000_002];
 
 /// The vessel of the player in `partie.toml`, and a Polo that holds the two containers.
-const STARTER: &str = "PE0014-01";
+const STARTER: &str = "PI0014-01";
 const CARRIER: &str = "EI0850-01";
 
 /// The files of the starting world, the player at the command of the larger carrier.

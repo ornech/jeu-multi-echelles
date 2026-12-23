@@ -1,3 +1,6 @@
+#[path = "common/crewed.rs"]
+mod crewed;
+
 use std::path::{Path, PathBuf};
 
 use kernel::{Intent, IntentBody, ItemLocation, RoomOf};
@@ -8,7 +11,8 @@ fn root() -> PathBuf {
 
 #[test]
 fn two_pistol_hits_kill_one_crew_member_and_later_hits_are_refused() {
-    let loaded = world::starting::load(&root()).expect("starting world");
+    let loaded =
+        world::starting::load_files(&root(), &crewed::sources(&root())).expect("starting world");
     let mut kernel = loaded.kernel;
     let character = kernel
         .controlled_character(&loaded.accounts[0])
@@ -63,7 +67,8 @@ fn two_pistol_hits_kill_one_crew_member_and_later_hits_are_refused() {
 
 #[test]
 fn dead_crews_uniform_can_be_taken_once_and_worn_after_reconnection_state() {
-    let loaded = world::starting::load(&root()).expect("starting world");
+    let loaded =
+        world::starting::load_files(&root(), &crewed::sources(&root())).expect("starting world");
     let mut kernel = loaded.kernel;
     let character = kernel
         .controlled_character(&loaded.accounts[0])

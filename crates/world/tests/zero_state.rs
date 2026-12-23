@@ -3,6 +3,9 @@
 //! checkpoint of tick 0 carries a fingerprint the audit compares (GE-T01, GE-T02, GE-T04,
 //! GE-T07 and the audit of section 4).
 
+#[path = "common/crewed.rs"]
+mod crewed;
+
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -139,8 +142,9 @@ fn every_starting_place_controller_reaches_the_kernel() {
 
 #[test]
 fn a_reported_hit_records_one_fact_for_a_crew_member_in_the_same_room() {
-    // The full starting world: the played character carries its starting weapon.
-    let world = world::starting::load(&repo()).expect("the starting world loads");
+    // The full starting world, the player among a crew: the played character carries its starting weapon.
+    let world = world::starting::load_files(&repo(), &crewed::sources(&repo()))
+        .expect("the starting world loads");
     let sources = &world.sources;
     let mut kernel = world.kernel;
     let attacker = kernel

@@ -22,6 +22,19 @@
         "additionalProperties": false
       }
     },
+    "proies": {
+      "type": "array",
+      "description": "Classes de vaisseaux moins recherchées ; une classe absente court tout le danger du lieu.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "classe": {"type": "string", "minLength": 1, "description": "Classe du vaisseau chargé."},
+          "part_pour_cent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Part de la chance de rencontre du lieu."}
+        },
+        "required": ["classe", "part_pour_cent"],
+        "additionalProperties": false
+      }
+    },
     "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la rencontre."},
     "duree": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks à tenir pour échapper à l'attaquant."},
     "delai_de_reponse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks laissés au client pour dire l'issue après la rencontre."},
@@ -32,6 +45,6 @@
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["type_d_organisation", "classes", "dangers", "delai", "duree", "delai_de_reponse", "repit", "reparation", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["type_d_organisation", "classes", "dangers", "proies", "delai", "duree", "delai_de_reponse", "repit", "reparation", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

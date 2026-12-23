@@ -6833,6 +6833,29 @@ func test_attack_outcomes() -> bool:
 	return true
 
 
+## Without a turret nobody fires back; a short vessel is hit less often than the reference.
+func test_unarmed_vessel() -> bool:
+	var fight := _fight([{"hp": 100}])
+	expect(fight.can_fire(), "a vessel with a turret fires back")
+	var usual: float = fight.hit_chance()
+	fight.free()
+	fight = Combat.new()
+	var message := _attacked_message([{"hp": 100}])
+	message.vessel_class = "vessel_class.slocum"
+	fight.take(message, 24.0)
+	expect(not fight.can_fire(), "no turret, no shot")
+	expect(fight.hit_chance() < usual, "a short vessel is harder to hit")
+	fight.our_hull = 1.0
+	var ours := [0]
+	fight.fired.connect(func(by_us: bool) -> void: ours[0] += int(by_us))
+	var outcomes := _fought(fight)
+	expect(ours[0] == 0, "%d shots without a turret" % ours[0])
+	expect(outcomes.size() == 1 and outcomes[0][0] == "defeated" and not "turret" in outcomes[0][1],
+			"no damage to a turret it does not have: %s" % [outcomes])
+	fight.free()
+	return true
+
+
 ## The attack ended by someone else aboard is not answered a second time.
 func test_attack_ended_elsewhere() -> bool:
 	var fight := _fight()
@@ -7038,7 +7061,7 @@ func test_turret_impacts() -> bool:
 
 ## Every class an attacker or a first vessel may have gets a hull from its plan.
 func test_vessel_hulls() -> bool:
-	for vessel_class: String in ["nansen", "polo", "hopper"]:
+	for vessel_class: String in ["slocum", "nansen", "polo", "hopper"]:
 		var size := Hull.dimensions("vessel_class." + vessel_class)
 		expect(size.z > size.x and size.x > 1.0, "%s measures %s" % [vessel_class, size])
 		var hull: Node3D = Hull.build(size, Color.RED, 3)

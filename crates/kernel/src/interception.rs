@@ -29,6 +29,9 @@ pub struct InterceptionPolicy {
     /// What a vessel risks around each place; nobody attacks around a place left out.
     #[serde(serialize_with = "crate::market::as_pairs")]
     pub territories: BTreeMap<EntityId, Territory>,
+    /// What the vessels of a class run of the chance of the place, in percent; all of it for a
+    /// class left out.
+    pub prey: BTreeMap<String, u32>,
     /// From the departure or the emergence to the encounter.
     pub delay: u32,
     /// What a vessel must hold out for to escape.
@@ -46,6 +49,14 @@ pub struct InterceptionPolicy {
 pub struct Attacker {
     pub vessel: EntityId,
     pub band: EntityId,
+}
+
+/// What the pirates know of the vessel they watch.
+#[derive(Clone, Copy)]
+pub(crate) struct Prey<'a> {
+    pub vessel: EntityId,
+    pub owner: Option<EntityId>,
+    pub class: Option<&'a str>,
 }
 
 /// The surroundings of a place, as pirates see them.
@@ -243,20 +254,19 @@ impl Interceptions {
             .filter(|due| due.tick() <= tick)
     }
 
-    /// The draw of a watched vessel that belongs to `owner`; one that no player is aboard any
-    /// more meets nobody.
+    /// The draw of a watched vessel; one that no player is aboard any more meets nobody.
     pub(crate) fn draw(
         &self,
         seed: u64,
-        vessel: EntityId,
-        owner: Option<EntityId>,
+        prey: Prey,
         tick: u64,
         played: bool,
     ) -> Option<ComponentFact> {
+        let vessel = prey.vessel;
         let policy = self.policy.as_ref()?;
         let place = self.watched.get(&vessel)?.place;
         let attacker = played
-            .then(|| Self::attacker(policy, seed, vessel, owner, place, tick))
+            .then(|| Self::attacker(policy, seed, prey, place, tick))
             .flatten();
         let fact = match attacker {
             Some(attacker) => declared(
@@ -281,11 +291,15 @@ impl Interceptions {
     fn attacker(
         policy: &InterceptionPolicy,
         seed: u64,
-        vessel: EntityId,
-        owner: Option<EntityId>,
+        prey: Prey,
         place: EntityId,
         tick: u64,
     ) -> Option<EntityId> {
+        let Prey {
+            vessel,
+            owner,
+            class,
+        } = prey;
         let territory = policy.territories.get(&place)?;
         if owner.is_some_and(|owner| territory.bands.contains(&owner)) {
             return None;
@@ -304,9 +318,13 @@ impl Interceptions {
             draw_type: rng::DrawType::Interception,
         };
         let count = u64::try_from(hunters.len()).ok()?;
+        let share = class
+            .and_then(|class| policy.prey.get(class))
+            .unwrap_or(&100);
+        let chance = u64::from(territory.chance) * u64::from(*share) / 100;
         // One draw for both: the thousandth of the chance, then the rank of the attacker.
         let drawn = rng::bounded(&key, 0, count * 1000).ok()?;
-        if drawn % 1000 >= u64::from(territory.chance) {
+        if drawn % 1000 >= chance {
             return None;
         }
         hunters

@@ -1,0 +1,236 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://deck/interior.gd" id="1"]
+[ext_resource type="Script" path="res://deck/interior_piece.gd" id="2"]
+[ext_resource type="Script" path="res://deck/interior_prop.gd" id="3"]
+[ext_resource type="Script" path="res://deck/interior_door.gd" id="4"]
+[ext_resource type="Texture2D" path="res://interieurs/images/polo_corridor.png" id="6"]
+[ext_resource type="Texture2D" path="res://interieurs/images/polo_airlock.png" id="7"]
+
+[sub_resource type="AtlasTexture" id="CorridorFloor"]
+atlas = ExtResource("6")
+region = Rect2(0, 0, 1536, 766)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="CorridorWall"]
+atlas = ExtResource("6")
+region = Rect2(0, 816, 1536, 180)
+filter_clip = true
+
+[node name="Amenagement" type="Node2D"]
+script = ExtResource("1")
+vessel_class = "slocum"
+designation = "vessel_class.slocum"
+hull = Vector2i(10, 5)
+
+[node name="bridge" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 96.0
+offset_right = 288.0
+offset_bottom = 384.0
+script = ExtResource("2")
+genre = "bridge"
+furnished = true
+nose = {"glazed": [1, 2, 3], "points": [[0, 0], [0.2, 0.1], [0.333333, 0.34], [0.333333, 0.66], [0.2, 0.9], [0, 1]], "span": 1.0, "wall": 0.16}
+
+[node name="cockpit_console" type="Node2D" parent="bridge"]
+position = Vector2(63, 144)
+script = ExtResource("3")
+kind = "cockpit_console"
+size = Vector2(0.2, 0.4)
+console = true
+solid = false
+interaction_id = "pilot_console"
+screen = "pilot"
+
+[node name="seat" type="Node2D" parent="bridge"]
+position = Vector2(112, 144)
+script = ExtResource("3")
+kind = "pilot_seat"
+size = Vector2(0.9, 0.8)
+solid = false
+interaction_id = "seat"
+action = "sit"
+screen = "pilot"
+
+[node name="technical_upper" type="Node2D" parent="bridge"]
+position = Vector2(252, 41)
+script = ExtResource("3")
+kind = "cockpit_cabinet"
+size = Vector2(0.64, 0.66)
+solid = false
+variant = 1
+
+[node name="technical_lower" type="Node2D" parent="bridge"]
+position = Vector2(252, 246)
+script = ExtResource("3")
+kind = "cockpit_cabinet"
+size = Vector2(0.64, 0.66)
+solid = false
+variant = 2
+
+[node name="intercom" type="Node2D" parent="bridge"]
+position = Vector2(278, 100)
+script = ExtResource("3")
+kind = "intercom"
+size = Vector2(0.3, 0.1)
+quarter_turns = 1
+solid = false
+interaction_id = "intercom"
+action = "intercom"
+
+[node name="corridor" type="Control" parent="."]
+offset_left = 288.0
+offset_top = 96.0
+offset_right = 480.0
+offset_bottom = 288.0
+script = ExtResource("2")
+genre = "corridor"
+furnished = true
+floor_texture = SubResource("CorridorFloor")
+wall_cap_texture = SubResource("CorridorWall")
+light = Color(1, 0.70, 0.39, 1)
+
+[node name="personal_locker" type="Node2D" parent="corridor"]
+position = Vector2(96, 20)
+script = ExtResource("3")
+kind = "lockers"
+size = Vector2(0.7, 0.35)
+solid = false
+interaction_id = "personal_locker"
+action = "personal_storage"
+
+[node name="airlock" type="Control" parent="."]
+offset_left = 288.0
+offset_top = 288.0
+offset_right = 480.0
+offset_bottom = 480.0
+script = ExtResource("2")
+genre = "airlock"
+furnished = true
+airlock_texture = ExtResource("7")
+light = Color(1, 0.70, 0.39, 1)
+
+[node name="locker" type="Node2D" parent="airlock"]
+position = Vector2(8.16, 130)
+script = ExtResource("3")
+kind = "lockers"
+size = Vector2(0.17, 0.8)
+
+[node name="cargo_hold" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 0.0
+offset_right = 768.0
+offset_bottom = 480.0
+script = ExtResource("2")
+genre = "cargo_hold"
+furnished = true
+
+[node name="container_1" type="Node2D" parent="cargo_hold"]
+position = Vector2(150, 110)
+script = ExtResource("3")
+kind = "container"
+size = Vector2(1.5, 1)
+solid = false
+interaction_id = "cargo_container"
+screen = "cargo"
+
+[node name="cargo_station" type="Node2D" parent="cargo_hold"]
+position = Vector2(276, 120)
+script = ExtResource("3")
+kind = "post"
+size = Vector2(0.2, 0.2)
+quarter_turns = 1
+solid = false
+interaction_id = "cargo_station"
+screen = "mfd"
+page = "cargo"
+
+[node name="intercom" type="Node2D" parent="cargo_hold"]
+position = Vector2(276, 340)
+script = ExtResource("3")
+kind = "intercom"
+size = Vector2(0.3, 0.1)
+quarter_turns = 1
+solid = false
+interaction_id = "intercom"
+action = "intercom"
+
+[node name="crate_1" type="Node2D" parent="cargo_hold"]
+position = Vector2(34, 40)
+script = ExtResource("3")
+kind = "crate"
+size = Vector2(0.6, 0.6)
+
+[node name="engine_room" type="Control" parent="."]
+offset_left = 768.0
+offset_top = 96.0
+offset_right = 960.0
+offset_bottom = 384.0
+script = ExtResource("2")
+genre = "engine_room"
+furnished = true
+
+[node name="reactor" type="Node2D" parent="engine_room"]
+position = Vector2(125, 50)
+script = ExtResource("3")
+kind = "reactor"
+size = Vector2(1.1, 0.9)
+
+[node name="engineering_station" type="Node2D" parent="engine_room"]
+position = Vector2(150, 255)
+script = ExtResource("3")
+kind = "post"
+size = Vector2(0.5, 0.5)
+interaction_id = "engineering_station"
+screen = "mfd"
+page = "prop"
+subject = "propulsion"
+
+[node name="bridge_corridor" type="Control" parent="."]
+offset_left = 288.0
+offset_top = 192.0
+offset_right = 384.0
+offset_bottom = 288.0
+script = ExtResource("4")
+between = PackedStringArray("bridge", "corridor")
+
+[node name="corridor_airlock" type="Control" parent="."]
+offset_left = 384.0
+offset_top = 288.0
+offset_right = 480.0
+offset_bottom = 384.0
+script = ExtResource("4")
+between = PackedStringArray("corridor", "airlock")
+
+[node name="corridor_cargo_hold" type="Control" parent="."]
+offset_left = 480.0
+offset_top = 192.0
+offset_right = 576.0
+offset_bottom = 288.0
+script = ExtResource("4")
+between = PackedStringArray("corridor", "cargo_hold")
+
+[node name="cargo_hold_engine_room" type="Control" parent="."]
+offset_left = 768.0
+offset_top = 288.0
+offset_right = 864.0
+offset_bottom = 384.0
+script = ExtResource("4")
+between = PackedStringArray("cargo_hold", "engine_room")
+
+[node name="airlock_exit" type="Control" parent="."]
+offset_left = 384.0
+offset_top = 384.0
+offset_right = 480.0
+offset_bottom = 480.0
+script = ExtResource("4")
+exterior = "airlock"
+
+[node name="cargo_door" type="Control" parent="."]
+offset_left = 576.0
+offset_top = 384.0
+offset_right = 768.0
+offset_bottom = 480.0
+script = ExtResource("4")
+exterior = "cargo_hold"

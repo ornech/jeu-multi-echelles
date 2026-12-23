@@ -517,7 +517,8 @@ fn s11c_the_same_identifier_with_another_content_is_refused_and_the_log_is_uncha
 #[test]
 fn a_personal_uniform_can_be_equipped_queried_and_resubmitted_idempotently() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let starting = server::starting::load(&root).expect("starting world");
+    let starting = server::starting::load_files(&root, &common::crews::crewed::sources(&root))
+        .expect("starting world");
     let probe = Probe {
         kernel: Arc::new(std::sync::Mutex::new(starting.kernel)),
         ..Probe::load()

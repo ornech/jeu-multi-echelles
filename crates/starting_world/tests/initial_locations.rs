@@ -8,8 +8,8 @@ fn independent_crews_without_enough_vessels_are_refused() {
     let mut data = sources();
     data.settlement = replace_once(
         &data.settlement,
-        "vaisseaux_total = 1453",
-        "vaisseaux_total = 1452",
+        "vaisseaux_total = 1413",
+        "vaisseaux_total = 1412",
     );
     let error = match load(&data, 42) {
         Err(error) => error,

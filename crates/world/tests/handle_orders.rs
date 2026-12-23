@@ -1,6 +1,9 @@
 //! MC-T04 to MC-T08 (`specs/noyau/mfd-cargo.md`, section 7): the `handle` order of the
 //! commander to a crew member, played on the single starting world.
 
+#[path = "common/crewed.rs"]
+mod crewed;
+
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -27,12 +30,8 @@ struct Base {
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
-        let loaded = world::starting::load(&repo()).expect("the starting world");
-        let files = starting_world::Sources::read(
-            &repo().join("data/monde-depart"),
-            &repo().join("data/catalogue"),
-        )
-        .expect("the starting-world files");
+        let files = crewed::sources(&repo());
+        let loaded = world::starting::load_files(&repo(), &files).expect("the starting world");
         let root = starting_world::game_root(&files).expect("a root");
         let rows = starting_world::load(&files, root).expect("the rows");
         let character = rows["personnage"]

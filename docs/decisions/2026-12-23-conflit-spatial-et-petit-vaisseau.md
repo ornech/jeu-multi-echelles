@@ -6,7 +6,10 @@
 - **Origine** : demande de JF (« donner un peu de piquant au jeu et surtout de conflictualité tangible ») ; réponses de JF du 2026-12-23 aux questions fermées ; conception de détail par Claude, dans le cadre de son mandat
 
 ## 1. Choix de JF
-- Le joueur commence sur une nouvelle petite classe (équipage de deux ou trois, un conteneur, un siège de tireur) avec 500 crédits. Le Polo devient un achat.
+- Le joueur commence avec 500 crédits sur la plus petite classe : un siège de pilote, un emplacement de cargaison, un placard, aucun équipage.
+- La classe Nansen (équipage de trois, un conteneur, un siège de tireur) et le Polo s'achètent. Prix neufs : petite classe 10 000 crédits, Nansen 30 000, Polo 80 000.
+- L'achat se fait au comptoir d'un chantier, sur les quais des grandes stations. L'ancien vaisseau est repris à la moitié du prix neuf ou conservé à quai.
+- La petite classe est attaquée moitié moins, plus difficile à toucher, et ne riposte pas : elle fuit ou cède sa cargaison.
 - Une défaite laisse le vaisseau pillé et endommagé ; la partie continue.
 - Le conflit passe avant les améliorations du vaisseau.
 - Un poste de tireur en vue extérieure 3D.
@@ -14,6 +17,8 @@
 
 ## 2. Conception proposée par Claude
 - **Classe Nansen** : 16 m, équipage de trois, un conteneur. Nom : CHOIX FICTIF.
+- **Classe Slocum** : 10 m, un pilote, un emplacement de cargaison, un placard. Ni couchette ni cuisine : le pilote dort et mange à terre. Nom : CHOIX FICTIF.
+- **Taille et tir** : les chances de toucher un vaisseau sont proportionnelles à sa longueur, celle du Nansen servant de référence. Un vaisseau sans tourelle ne riposte pas ; c'est aussi le cas du Polo.
 - **Deux moments d'attaque**, déjà présents dans le vol : l'éloignement après le départ et l'approche après l'émergence. Le vol n'est pas allongé.
 - **Trois réponses** : tenir jusqu'à la sortie de portée, céder la cargaison, ou repousser l'agresseur au canon.
 - **Partage** : le noyau tire l'attaque au sort et applique les conséquences ; le client joue le combat et n'envoie que l'issue.

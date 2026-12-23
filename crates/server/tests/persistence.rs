@@ -1,3 +1,6 @@
+#[path = "../../world/tests/common/crewed.rs"]
+mod crewed;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -179,7 +182,8 @@ fn personal_item_equipment_survives_server_store_reopen_and_fact_replay() {
 #[test]
 fn crew_death_and_uniform_survive_reopening_then_reset() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let loaded = server::starting::load(&root).expect("starting world");
+    let loaded =
+        server::starting::load_files(&root, &crewed::sources(&root)).expect("starting world");
     let character = loaded
         .kernel
         .controlled_character(&loaded.accounts[0])
