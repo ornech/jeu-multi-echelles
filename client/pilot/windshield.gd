@@ -59,7 +59,9 @@ func _init(display: Dictionary) -> void:
 	_world.add_child(world_environment)
 	_light.rotation = Vector3(-0.5, 0.8, 0.0)
 	_world.add_child(_light)
-	camera.fov = float(settings.get("field_of_view", 60))
+	# The windshield is a wide band: a vertical angle would stretch its sides.
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.fov = float(settings.get("field_of_view", 80))
 	camera.near = 0.01
 	camera.far = float(settings.bounded_m) * 4.0
 	_world.add_child(camera)

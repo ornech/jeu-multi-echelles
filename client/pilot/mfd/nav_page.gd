@@ -316,7 +316,7 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 					Flight.radius(sky, key) * factor)
 		if not flight.is_empty():
 			var made: Dictionary = sky.planned(flight)
-			if made.has("orbit_radius") and made.shape == "round":
+			if made.has("orbit_radius"):
 				_ring(screen, place, made.orbit_radius)
 			# Where the destination will be when the vessel gets there.
 			if shown < float(flight.end_ms):

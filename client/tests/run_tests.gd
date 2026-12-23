@@ -3764,8 +3764,6 @@ func test_pilot_hop() -> bool:
 	var cruise := speeds[steps / 2]
 	for step in range(steps / 2, steps):
 		expect(speeds[step] <= cruise * 1.02, "speeding up on the approach at step %d" % step)
-	for step in range(int(steps * route.climb_share), int(steps * (1.0 - route.fall_share))):
-		expect(absf(speeds[step] / cruise - 1.0) < 0.05, "no steady speed at step %d" % step)
 	var moored := _pilot_message(to.x, to.y)
 	var turning := to.orthogonal().normalized() * 240000.0
 	moored.velocity_mm_s = [turning.x, turning.y]
@@ -3868,6 +3866,60 @@ func test_pilot_route_unbroken() -> bool:
 	return true
 
 
+# Regression: a hop from a station in high orbit to a ground base turned around the body on the
+# orbit of the station, up to more than a whole turn, and arrived at full speed. It takes the
+# shortest way round the body, is the fastest half way and slows down all the way to its end.
+func test_pilot_hop_shortest() -> bool:
+	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS)).route
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var span := 6180000.0
+	var high := Vector2.RIGHT * radius * 6.61
+	for turn in 24:
+		var angle := TAU * turn / 24.0
+		var base := Vector2.from_angle(angle) * radius
+		var arc := absf(high.angle_to(base))
+		var reach := acos(1.0 / 6.61)
+		var shortest := high.distance_to(base) if arc <= reach \
+				else radius * (tan(reach) + arc - reach)
+		for ends: Array in [[high, base], [base, high]]:
+			var name := "hop %s at %.0f degrees" % ["down" if ends[0] == high else "up",
+					rad_to_deg(angle)]
+			var flight := _hop_flight(ends[0], ends[1], span)
+			_check_unbroken(flight, route, radius, name)
+			var made: Dictionary = _planned_sky(flight, route).planned(flight)
+			expect(made.length < shortest * 1.15 + radius * 0.3,
+					"%s: %.2f radii instead of %.2f" % [name, made.length / radius, shortest / radius])
+			var paces: Array[float] = []
+			for step in 101:
+				paces.append(SkyState.Route.at(made, span * step / 100.0).velocity.length())
+			var top: float = paces.max()
+			expect(absi(paces.find(top) - 50) <= 12, "%s: the fastest at %d %%" % [name, paces.find(top)])
+			expect(maxf(paces[5], paces[95]) < top * 0.05, name + ": fast at an end")
+	return true
+
+
+# Regression: the angle of view was vertical, so on the wide band of the windshield the sides were
+# stretched. It is horizontal, and in low orbit the horizon stays in the image it leaves.
+func test_windshield_angle_of_view() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var windshield := Windshield.new(settings)
+	root.add_child(windshield)
+	expect(windshield.camera.keep_aspect == Camera3D.KEEP_WIDTH and windshield.camera.fov <= 90.0,
+			"%f degrees" % windshield.camera.fov)
+	var tall := rad_to_deg(2.0 * atan(tan(deg_to_rad(windshield.camera.fov / 2.0)) / 4.0))
+	windshield.free()
+	var sky := _sky(_pilot_message(0, 0), 0)
+	var radius := float(sky.bodies[_frame()].radius_m)
+	for height in [0.0, 0.01, 0.03, 0.06, 0.12]:
+		var at: Vector2 = Vector2.RIGHT * radius * (1.0 + height)
+		var eye: Dictionary = sky.camera(at, 0.0, float(settings.lowest), settings.route)
+		var down := rad_to_deg(absf((eye.aim as Vector2).angle_to(-eye.position)))
+		var horizon := down - rad_to_deg(asin(minf(radius / eye.position.length(), 1.0)))
+		expect(horizon > -0.1 and horizon < tall / 2.0,
+				"%.2f radii up, the horizon %.1f degrees down" % [height, horizon])
+	return true
+
+
 # The page NAV opens on the route of an approach, and a key still chooses another view.
 func test_nav_opens_on_the_route() -> bool:
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
@@ -3902,6 +3954,15 @@ func _route_flight(from: Vector2, to: Vector2, span: float, clearance: bool) -> 
 		flight.merge({"thrust_nm_s2": [[0, 0], [0, 0]],
 				"departure_velocity_um_s": [speed.x, speed.y],
 				"arrival_velocity_um_s": [speed.x, speed.y]}, true)
+	return flight
+
+
+func _hop_flight(from: Vector2, to: Vector2, span: float) -> Dictionary:
+	var flight := _route_flight(from, to, span, false)
+	var push := (to - from) * 4.0 / pow(span / 1000.0, 2.0) * 1.0e9
+	flight.merge({"from_body": _frame(), "switch_at_ms": span / 2.0,
+			"thrust_nm_s2": [[push.x, push.y], [-push.x, -push.y]],
+			"departure_velocity_um_s": [0, 0], "arrival_velocity_um_s": [0, 0]}, true)
 	return flight
 
 
@@ -4002,12 +4063,12 @@ func _check_unbroken(flight: Dictionary, route: Dictionary, radius: float, what:
 				slowest = minf(slowest, now.velocity.length())
 		last = now
 	if OS.has_environment("ROUTE_DEBUG"):
-		print("ROUTE ", what, " ", made.shape, " ", worst)
+		print("ROUTE ", what, " ", worst)
 	expect(worst.speed < 0.02, "the speed breaks (%f): %s" % [worst.speed, what])
 	expect(worst.gap < 0.05, "the position breaks (%f): %s" % [worst.gap, what])
 	expect(worst.turn < 0.05, "the nose turns at once (%f): %s" % [worst.turn, what])
 	expect(worst.low > 0.999, "under the ground (%f): %s" % [worst.low, what])
-	if not bool(flight.clearance):
+	if made.kind == "approach":
 		expect(worst.rise < 0.05, "speeding up on the approach (%f): %s" % [worst.rise, what])
 		expect(SkyState.Route.at(made, span).position.distance_to(Vector2(flight.arrival_x_m,
 				flight.arrival_y_m)) < radius * 0.001, "not at the place of arrival: " + what)

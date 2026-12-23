@@ -109,7 +109,9 @@ Direction de la caméra (réponse de JF) :
 - en vol, vers le point d'arrivée ;
 - sinon, vers l'astre central.
 
-Si le vaisseau est à moins de 1,12 rayon du centre d'un astre, la caméra est reculée à 1,12 rayon, du côté opposé à sa visée. Le cas est courant au départ, parce que la genèse place les établissements au centre de leur astre (`2026-12-03-positions-de-la-genese.md`). Ce recul est un réglage d'affichage provisoire, à retirer quand les bases auront leur latitude et leur longitude.
+Près d'un astre, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
+
+La caméra ne descend jamais sous 1,0005 rayon du centre d'un astre (`lowest`) : à une base au sol, elle est juste au-dessus de la surface.
 
 **MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages NAV, PROP, DATA, RADAR et COMM du prototype.
 

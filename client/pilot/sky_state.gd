@@ -12,6 +12,9 @@ const LAG_SHARE := 0.4
 ## The real time without a message, or the lag, past which the sky shown starts anew.
 const SILENCE_MS := 30000.0
 const GAP_FADE_MS := 10000.0
+## The half angle, in radians, a body is seen under from where the camera starts looking for its
+## horizon, and from where it always shows it.
+const HORIZON_FADE := Vector2(PI / 6.0, PI / 3.0)
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Route := preload("res://pilot/route.gd")
 
@@ -34,6 +37,9 @@ var route_settings: Dictionary = {}
 ## The plan of the last flight asked, kept while that flight and the sky stay the same.
 var _planned: Dictionary = {}
 var _planned_flight: Dictionary = {}
+## The plan of the route last shown, and what it was made for: flight, central body, settings.
+var _made: Dictionary = {}
+var _made_for: Array = []
 ## The real time (ms) the last `pilot` message came at.
 var received_ms := 0
 ## How far the time shown was from that of the last message when it came, in world milliseconds:
@@ -56,6 +62,7 @@ var stopped := false
 func take_sky(message: Dictionary) -> void:
 	bodies.clear()
 	_planned_flight = {}
+	_made_for = []
 	for body: Dictionary in message.get("bodies", []):
 		bodies[str(body.get("body", ""))] = body
 	# A root with a body turning around one of its satellites has systems, the bodies just below
@@ -269,7 +276,7 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 ## The heading `flight` ends on: along the route shown at its end for a hop, otherwise from its
 ## departure to its arrival.
 func ended_heading(flight: Dictionary, route: Dictionary) -> Vector2:
-	var made := Route.plan(bodies, _frame, flight, route)
+	var made := _plan(flight, route)
 	if not made.is_empty():
 		return Route.at(made, made.arrival_ms).nose
 	return (Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
@@ -288,7 +295,20 @@ func camera(at: Vector2, time_ms: float, lowest: float, route := {}) -> Dictiona
 		if out.length() < reach:
 			var side := out.normalized() if out.length() > 1.0 else -looking
 			position = centre + side * reach
+	if bodies.has(_frame) and route.has("horizon_deg"):
+		looking = _framed(looking, position, float(route.horizon_deg))
 	return {"position": position, "aim": looking}
+
+
+## `looking` lowered towards the central body, seen from `position`, until its horizon is at most
+## `margin_deg` under the middle of the image. Only near the body, fading as it gets smaller.
+func _framed(looking: Vector2, position: Vector2, margin_deg: float) -> Vector2:
+	var half := asin(minf(float(bodies[_frame].radius_m) / maxf(position.length(), 1.0), 1.0))
+	var down := looking.angle_to(-position)
+	var over := absf(down) - half - deg_to_rad(margin_deg)
+	if over <= 0.0:
+		return looking
+	return looking.rotated(signf(down) * over * smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half))
 
 
 ## The scene of the windshield: each body around, in its direction from the camera, at most
@@ -352,4 +372,13 @@ func followed(time_ms: float, route: Dictionary) -> Dictionary:
 				and (moored() or not bool(last_flight.get("clearance", false))):
 			return {}
 		flight = last_flight
-	return Route.plan(bodies, _frame, flight, route)
+	return _plan(flight, route)
+
+
+## The plan of the route of `flight`, made again only when what it depends on changes.
+func _plan(flight: Dictionary, route: Dictionary) -> Dictionary:
+	if _made_for.is_empty() or not is_same(flight, _made_for[0]) or _frame != _made_for[1] \
+			or not is_same(route, _made_for[2]):
+		_made_for = [flight, _frame, route]
+		_made = Route.plan(bodies, _frame, flight, route)
+	return _made

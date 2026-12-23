@@ -2,17 +2,21 @@ extends RefCounted
 ## The route shown for a flight near its central body (specs/noyau/vue-pilote.md, 3.4), in place of
 ## the straight trajectory of the kernel, which crosses the body. Display only: it keeps the two
 ## ends, the duration and the end velocities of the flight, and its position, speed and direction
-## never break. A departure climbs then flattens on an orbit, held until the jump; an approach
-## falls along a tangent of the orbit, follows it, then comes down onto the place of arrival.
+## never break. It is the shortest way round the body: straight lines where the body is not in the
+## way, a low orbit where it is, a climb or a descent at a place on the ground.
 ##
-## A plan is made once by `plan`, read at any time by `at`. Angles in radians, lengths in metres;
-## rates and speeds of a plan are per duration of the flight.
+## A plan is made once by `plan`, read at any time by `at`: a path in pieces, a law of the distance
+## covered on it, and a turn of the whole around the body that follows the places at both ends.
+## Angles in radians, lengths in metres; rates of a plan are per duration of the flight.
 
 const DAY_S := 86400.0
-## The shortest arc of orbit an approach follows; a shorter one is given a full turn more.
-const SHORTEST_ARC := 1.0
-## A departure covers at least this many times its climb.
-const CLIMB_SLOPE := 3.0
+## A place is on the ground when it is no farther than this many times the low orbit.
+const GROUND_SHARE := 1.01
+## The most of an orbit a departure covers, in radians, and the least, in climbs.
+const LONGEST_LEAVING := PI / 2.0
+const LEAVING_CLIMBS := 3.0
+## The points at which the length of a curve is measured.
+const CURVE_STEPS := 128
 
 
 ## The kind of route `flight` is shown on around `frame`: "approach" after a jump, "clearance"
@@ -42,70 +46,112 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var from := _departure(flight)
 	var to := _arrival(flight)
 	var span := maxf(float(flight.arrival_ms) - float(flight.departure_ms), 1.0) / 1000.0
-	var lowest := float(body.radius_m) * (1.0 + float(settings.altitude_radii))
-	var made := {"kind": sort, "shape": "round", "departure_ms": float(flight.departure_ms),
-			"arrival_ms": float(flight.arrival_ms), "span_s": span, "line": 0.0,
-			"climb": clampf(float(settings.climb_share), 0.01, 0.5),
-			"ramp": clampf(float(settings.speed_ramp_share), 0.01, 0.5),
-			"early": clampf(float(settings.speed_ramp_share), 0.01, 0.5),
-			"start_angle": from.angle(), "start_radius": from.length(), "end_radius": to.length()}
-	if sort == "approach":
-		_plan_approach(made, body, from, to, lowest, settings)
-		return made
-	var left := _rate(from, flight.departure_velocity_um_s) * span
-	made.start_rate = left
-	made.orbit_radius = maxf(lowest, from.length())
+	var orbit := float(body.radius_m) * (1.0 + float(settings.altitude_radii))
+	var climb := deg_to_rad(float(settings.landing_arc_deg))
+	var made := {"kind": sort, "departure_ms": float(flight.departure_ms),
+			"arrival_ms": float(flight.arrival_ms), "span_s": span, "start_rate": 0.0,
+			"end_rate": 0.0, "backwards": false}
+	if sort != "approach":
+		made.start_rate = _rate(from, flight.departure_velocity_um_s) * span
 	if sort == "clearance":
-		var arc := maxf(from.distance_to(to), CLIMB_SLOPE * (made.orbit_radius - from.length()))
-		var sense := -1.0 if left < 0.0 else 1.0
-		made.sense = sense
-		made.rate = left + sense * minf(arc / made.orbit_radius, PI)
-		made.end_rate = made.rate
-		made.end_radius = made.orbit_radius
-		return made
-	made.end_rate = _rate(to, flight.arrival_velocity_um_s) * span
-	made.orbit_radius = maxf(made.orbit_radius, to.length())
-	_go_round(made, from.angle_to(to), left)
+		made.end_rate = made.start_rate
+		made.orbit_radius = maxf(orbit, from.length())
+		var arc := clampf(from.distance_to(to) / made.orbit_radius, LEAVING_CLIMBS * climb,
+				LONGEST_LEAVING)
+		made.sense = -1.0 if made.start_rate < 0.0 else 1.0
+		made.pieces = [_round(from.angle(), made.sense, made.orbit_radius, climb,
+				made.orbit_radius - from.length(), 0.0)]
+		made.pieces.append(_round(from.angle() + made.sense * climb, made.sense,
+				made.orbit_radius, arc - climb))
+	else:
+		made.end_rate = _rate(to, flight.arrival_velocity_um_s) * span if sort == "hop" \
+				else place_rate(body, to, settings) * span
+		if sort == "approach":
+			from = _emerging(from, to, orbit, float(body.radius_m) * float(settings.near_radii))
+		made.backwards = from.length() <= orbit * GROUND_SHARE and to.length() > orbit * GROUND_SHARE
+		made.pieces = _path(to, from, orbit, climb) if made.backwards \
+				else _path(from, to, orbit, climb)
+		if made.pieces.any(func(piece: Dictionary) -> bool: return piece.sort == "round"):
+			made.orbit_radius = orbit
+	made.length = made.pieces.reduce(
+			func(sum: float, piece: Dictionary) -> float: return sum + piece.length, 0.0)
 	return made
 
 
-## An approach: down a tangent of the orbit then round it when it starts well above; round the body
-## when it starts below; along a curve when the place is too far out for its orbit to be followed.
-static func _plan_approach(made: Dictionary, body: Dictionary, from: Vector2, to: Vector2,
-		lowest: float, settings: Dictionary) -> void:
-	made.end_rate = place_rate(body, to, settings) * made.span_s
-	made.orbit_radius = maxf(lowest, to.length())
-	made.sense = -1.0 if made.end_rate < 0.0 else 1.0
-	if not _near(body, to, settings):
-		made.shape = "curve"
-		var along: Vector2 = to.normalized().orthogonal() * -made.sense
-		var points := _curve(from, to, along, lowest)
-		if points.is_empty():
-			# The body is in the way: the jump, which hides the change, ends on the side of the place.
-			points = _curve(to.normalized() * lowest * 2.0, to, along, lowest)
-		made.points = points
-		made.end_velocity = to.orthogonal() * -made.end_rate
-		return
-	var orbit: float = made.orbit_radius
-	if from.length() <= orbit * 1.05:
-		made.start_radius = maxf(from.length(), lowest)
-		made.early = made.climb
-		_go_round(made, from.angle_to(to), NAN)
-		return
-	var touch: float = from.angle() + made.sense * acos(orbit / from.length())
-	var arc := fposmod((to.angle() - touch) * made.sense, TAU)
-	if arc < SHORTEST_ARC:
-		arc += TAU
-	var length := sqrt(from.length_squared() - orbit * orbit)
-	var ramp: float = made.ramp
-	# Never longer than what keeps the fall faster than the orbit: the vessel only slows down.
-	made.line = minf(float(settings.fall_share),
-			length * (1.0 - ramp / 2.0) / (length + arc * orbit))
-	made.length = length
-	made.start_angle = touch
-	made.start_radius = orbit
-	made.rate = (made.sense * arc - ramp * made.end_rate / 2.0) / (1.0 - made.line - ramp / 2.0)
-	made.start_rate = made.rate
+## Where the approach to `to` starts for a jump that ends at `from`: out of `orbit`, and, within
+## `near` of the centre, where the body is not in the way of a place in high orbit, the turn around
+## it being too sharp at the speed of an emergence. The jump hides the change.
+static func _emerging(from: Vector2, to: Vector2, orbit: float, near: float) -> Vector2:
+	var lowest := orbit * GROUND_SHARE * 1.001
+	var out := from if from.length() > 1.0 else -to
+	if to.length() > near and out.length() <= near:
+		var clear := acos(lowest / to.length()) + acos(lowest / maxf(out.length(), lowest))
+		var turn := out.angle_to(to)
+		if absf(turn) > clear:
+			return to.normalized().rotated(-signf(turn) * acos(lowest / to.length())) * lowest
+	return out.normalized() * maxf(out.length(), lowest)
+
+
+## The pieces of the shortest path from `from` to `to` out of `orbit`, `from` on the ground only when
+## `to` is; `climb` is the arc a climb or a descent takes.
+static func _path(from: Vector2, to: Vector2, orbit: float, climb: float) -> Array[Dictionary]:
+	var turn := from.angle_to(to)
+	var sense := -1.0 if turn < 0.0 else 1.0
+	var arc := absf(turn)
+	var start := from.angle()
+	if from.length() <= orbit * GROUND_SHARE:
+		# From the ground to the ground: lower when the two are near.
+		var steep := clampf(arc / 2.0, 1.0e-6, climb)
+		var ground := maxf(from.length(), to.length())
+		var top := ground + (orbit - ground) * steep / climb
+		return [_round(start, sense, top, steep, top - from.length(), 0.0),
+				_round(start + sense * steep, sense, top, maxf(arc - 2.0 * steep, 0.0)),
+				_round(to.angle() - sense * steep, sense, top, steep, 0.0, top - to.length())]
+	# The angle from an end to the point where its tangent touches the orbit.
+	var reach := acos(orbit / from.length())
+	if to.length() > orbit * GROUND_SHARE:
+		var last := acos(orbit / to.length())
+		if arc <= reach + last:
+			return [_line(from, to)]
+		return [_line(from, Vector2.from_angle(start + sense * reach) * orbit),
+				_round(start + sense * reach, sense, orbit, arc - reach - last),
+				_line(Vector2.from_angle(to.angle() - sense * last) * orbit, to)]
+	var landing := _round(to.angle() - sense * climb, sense, orbit, climb, 0.0, orbit - to.length())
+	if arc - climb >= reach:
+		return [_line(from, Vector2.from_angle(start + sense * reach) * orbit),
+				_round(start + sense * reach, sense, orbit, arc - climb - reach), landing]
+	# From above the place: a curve that joins the orbit just before the descent.
+	var joins := Vector2.from_angle(landing.angle) * orbit
+	var along := joins.normalized().orthogonal() * -sense
+	return [_curve(from, joins - along * from.distance_to(joins) * 0.5, joins), landing]
+
+
+static func _line(from: Vector2, to: Vector2) -> Dictionary:
+	return {"sort": "line", "from": from, "along": (to - from).normalized(),
+			"length": from.distance_to(to)}
+
+
+## A piece round the body from `angle` over `arc`: at `radius`, but for `rise` below it at its start
+## and `fall` below it at its end, level at the other. Its length is that of the arc at `radius`.
+static func _round(angle: float, sense: float, radius: float, arc: float, rise := 0.0,
+		fall := 0.0) -> Dictionary:
+	return {"sort": "round", "angle": angle, "sense": sense, "radius": radius, "rise": rise,
+			"fall": fall, "length": radius * arc}
+
+
+static func _curve(from: Vector2, control: Vector2, to: Vector2) -> Dictionary:
+	var lengths := PackedFloat64Array([0.0])
+	var last := from
+	for step in range(1, CURVE_STEPS + 1):
+		var point := _on_curve(from, control, to, float(step) / CURVE_STEPS)
+		lengths.append(lengths[step - 1] + last.distance_to(point))
+		last = point
+	return {"sort": "curve", "from": from, "control": control, "to": to, "lengths": lengths,
+			"length": lengths[CURVE_STEPS]}
+
+
+static func _on_curve(from: Vector2, control: Vector2, to: Vector2, t: float) -> Vector2:
+	return from.lerp(control, t).lerp(control.lerp(to, t), t)
 
 
 ## The rate, in radians a second, at which a place at `at` turns around `body`: with it when it is
@@ -119,114 +165,90 @@ static func _near(body: Dictionary, at: Vector2, settings: Dictionary) -> bool:
 	return at.length() <= float(body.radius_m) * float(settings.orbit_radii)
 
 
-## The steady rate that takes the angle over `turn`, the way the body turns; `left` is the rate at
-## the start, NAN for a vessel already going round, slowing down as it rises to the orbit.
-static func _go_round(made: Dictionary, turn: float, left: float) -> void:
-	var ramp: float = made.ramp
-	var early: float = made.early
-	var faster := pow(float(made.orbit_radius) / float(made.start_radius), 2.0)
-	var led: float = made.end_rate if made.end_rate != 0.0 or is_nan(left) else left
-	var sense := -1.0 if led < 0.0 else 1.0
-	var arc := fposmod(turn * sense, TAU)
-	made.sense = sense
-	for more in 2:
-		var ends: float = made.end_rate * ramp + (0.0 if is_nan(left) else left * early)
-		var steady := 1.0 - (ramp + early) / 2.0 + (faster * early / 2.0 if is_nan(left) else 0.0)
-		made.rate = (sense * (arc + more * TAU) - ends / 2.0) / steady
-		if made.rate * sense > 0.0:
-			break
-	made.start_rate = made.rate * faster if is_nan(left) else left
-
-
 ## The vessel on the route at `time_ms`: {"position", "velocity", "nose"}. Before the departure, it
 ## turns with the place it leaves; past the arrival, it goes on along its orbit, or with the place
 ## it reached.
 static func at(made: Dictionary, time_ms: float) -> Dictionary:
-	var elapsed: float = (time_ms - made.departure_ms) / 1000.0 / made.span_s
-	var u := maxf(elapsed, 0.0)
-	if made.shape == "curve":
-		return _on_curve(made, u)
-	if u < made.line:
-		return _on_line(made, u)
-	var ramp: float = made.ramp
-	var climb: float = made.climb
-	var since: float = u - made.line
-	# The angle: from the rate at the start to the steady rate, then to the rate at the end.
-	var early := minf(since / made.early, 1.0)
-	var late := clampf((u - 1.0 + ramp) / ramp, 0.0, 1.0)
-	var after := maxf(u - 1.0, 0.0)
-	var angle: float = made.start_angle + made.rate * (since - after) + made.end_rate * after \
-			+ (made.start_rate - made.rate) * made.early * (early - _eased_sum(early)) \
-			+ (made.end_rate - made.rate) * ramp * _eased_sum(late)
-	if made.kind != "approach":
-		angle += made.start_rate * minf(elapsed, 0.0)
-	var turning: float = made.rate + (made.start_rate - made.rate) * (1.0 - _eased(early)) \
-			+ (made.end_rate - made.rate) * _eased(late)
-	# The radius: up to the orbit, then down to the place.
-	var up := minf(since / climb, 1.0)
-	var down := clampf((u - 1.0 + climb) / climb, 0.0, 1.0)
-	var rise: float = made.orbit_radius - made.start_radius
-	var fall: float = made.end_radius - made.orbit_radius
-	var radius: float = made.start_radius + rise * _climbed(up) + fall * _climbed(down)
-	var climbing := (rise * _climbing(up) + fall * _climbing(down)) / climb
-	var out := Vector2(cos(angle), sin(angle))
-	var side := Vector2(-out.y, out.x)
-	return _state(out * radius, (out * climbing + side * (radius * turning)) / made.span_s,
-			side * made.sense)
+	var u: float = (time_ms - made.departure_ms) / 1000.0 / made.span_s
+	if made.kind == "approach":
+		u = maxf(u, 0.0)
+	var x := clampf(u, 0.0, 1.0)
+	var covered: float
+	var pace: float
+	match made.kind:
+		"clearance":
+			# Gathers its speed all the way, then keeps it along the orbit.
+			covered = 2.0 * _climbed_sum(x) + 2.0 * maxf(u - 1.0, 0.0)
+			pace = 2.0 * _climbed(x)
+		"approach":
+			covered = 1.0 - pow(1.0 - x, 4.0)
+			pace = 4.0 * pow(1.0 - x, 3.0)
+		_:
+			covered = _climbed(x)
+			pace = _climbing(x)
+	var there := _along(made, covered * made.length)
+	var turned := _turned(made, u)
+	var position: Vector2 = there.position.rotated(turned.x)
+	var velocity: Vector2 = there.slope.rotated(turned.x) * (pace * made.length) \
+			- position.orthogonal() * turned.y
+	return {"position": position, "velocity": velocity / made.span_s,
+			"nose": there.nose.rotated(turned.x)}
 
 
-static func _on_line(made: Dictionary, u: float) -> Dictionary:
-	var touch := Vector2.from_angle(made.start_angle)
-	var along := Vector2(-touch.y, touch.x) * float(made.sense)
-	var orbital: float = absf(made.rate) * made.start_radius
-	var steady: float = orbital * made.line
-	var left: float = 1.0 - u / made.line
-	var remaining: float = steady * left + (made.length - steady) * pow(left, 3.0)
-	var speed: float = orbital + 3.0 * (made.length - steady) * left * left / made.line
-	return _state(touch * float(made.start_radius) - along * remaining,
-			along * (speed / made.span_s), along)
+## The point of the path at `distance` from its start, before it turns: its position, the change of
+## the position over a metre covered and the way the nose points, level where the path goes round.
+static func _along(made: Dictionary, distance: float) -> Dictionary:
+	var pieces: Array = made.pieces
+	var left: float = made.length - distance if made.backwards else distance
+	var index := 0
+	while index < pieces.size() - 1 and left > pieces[index].length:
+		left -= pieces[index].length
+		index += 1
+	var piece: Dictionary = pieces[index]
+	var way := -1.0 if made.backwards else 1.0
+	var position: Vector2
+	var slope: Vector2
+	match piece.sort:
+		"line":
+			slope = piece.along * way
+			position = piece.from + piece.along * left
+		"curve":
+			var step := clampi(piece.lengths.bsearch(left) - 1, 0, CURVE_STEPS - 1)
+			var t: float = (step + (left - piece.lengths[step])
+					/ (piece.lengths[step + 1] - piece.lengths[step])) / CURVE_STEPS
+			position = _on_curve(piece.from, piece.control, piece.to, t)
+			slope = (piece.control - piece.from).lerp(piece.to - piece.control, t).normalized() * way
+		"round":
+			var x: float = left / maxf(piece.length, 1.0)
+			var out := Vector2.from_angle(piece.angle + piece.sense * left / piece.radius)
+			var side: Vector2 = -out.orthogonal() * piece.sense
+			var radius: float = piece.radius
+			var climbing := 0.0
+			if piece.rise != 0.0 or piece.fall != 0.0:
+				radius -= piece.rise * (1.0 - x) * (1.0 - x) + piece.fall * x * x
+				climbing = 2.0 * (piece.rise * (1.0 - x) - piece.fall * x) / piece.length
+			return {"position": out * radius, "nose": side * way,
+					"slope": (out * climbing + side * (radius / piece.radius)) * way}
+	return {"position": position, "slope": slope, "nose": slope}
 
 
-static func _on_curve(made: Dictionary, u: float) -> Dictionary:
-	var points: Array[Vector2] = made.points
-	var settled: Vector2 = made.end_velocity
-	var along := (points[3] - points[2]).normalized()
-	if u >= 1.0:
-		var turned: float = made.end_rate * (u - 1.0)
-		return _state(points[3].rotated(turned), settled.rotated(turned) / made.span_s,
-				along.rotated(turned))
-	# Slows down all the way, to the speed of the place reached.
-	var last := settled.length() / maxf(3.0 * points[2].distance_to(points[3]), 1.0)
-	var s := 1.0 - (1.0 - u) * (last + (1.0 - last) * (1.0 - u))
-	var pace := last + 2.0 * (1.0 - last) * (1.0 - u)
-	var tangent := points[0].bezier_derivative(points[1], points[2], points[3], s)
-	return _state(points[0].bezier_interpolate(points[1], points[2], points[3], s),
-			tangent * (pace / made.span_s), tangent.normalized())
+## The angle the path has turned by at `u` durations, and its rate: the path leaves with the place
+## it starts from, reaches the other with it, and turns little in between.
+static func _turned(made: Dictionary, u: float) -> Vector2:
+	if made.kind == "clearance" or u < 0.0:
+		return Vector2(made.start_rate * u, made.start_rate)
+	if u > 1.0:
+		return Vector2(made.end_rate * (u - 1.0), made.end_rate)
+	var leaving := _caught(made.start_rate, u)
+	var reaching := _caught(made.end_rate, 1.0 - u)
+	return Vector2(leaving.x - reaching.x, leaving.y + reaching.y)
 
 
-static func _state(position: Vector2, velocity: Vector2, otherwise: Vector2) -> Dictionary:
-	return {"position": position, "velocity": velocity,
-			"nose": velocity.normalized() if velocity.length() > 0.001 else otherwise}
-
-
-## The curve from `from` that reaches `to` going `along`, out of `lowest`; empty when none is.
-static func _curve(from: Vector2, to: Vector2, along: Vector2, lowest: float) -> Array[Vector2]:
-	# From ahead of the place, a wide turn on the outer side rather than a half-turn on the spot.
-	var aside := to.normalized() * maxf((from - to).dot(along), 0.0) * 0.5
-	for share: float in [0.3, 0.5, 0.15]:
-		var before: Vector2 = to - along * (from.distance_to(to) * share)
-		var points: Array[Vector2] = [from, from.lerp(before, 0.5) + aside, before, to]
-		if _clear(points, lowest):
-			return points
-	return []
-
-
-## Whether the curve stays out of `lowest` around the centre.
-static func _clear(points: Array[Vector2], lowest: float) -> bool:
-	for step in 100:
-		if points[0].bezier_interpolate(points[1], points[2], points[3], step / 100.0).length() < lowest:
-			return false
-	return true
+## A turn that starts at `rate` and comes back to nothing, over at most one duration.
+static func _caught(rate: float, u: float) -> Vector2:
+	var over := minf(1.0, 1.5 / maxf(absf(rate), 1.0))
+	var x := minf(u / over, 1.0)
+	return Vector2(rate * over * x * (1.0 - x) * (1.0 - x), rate * (1.0 - x) * (1.0 - 3.0 * x))
 
 
 static func _departure(flight: Dictionary) -> Vector2:
@@ -243,15 +265,6 @@ static func _rate(from: Vector2, velocity: Array) -> float:
 			/ maxf(from.length_squared(), 1.0)
 
 
-static func _eased(x: float) -> float:
-	return x * x * (3.0 - 2.0 * x)
-
-
-## The integral of `_eased` from 0.
-static func _eased_sum(x: float) -> float:
-	return x * x * x * (1.0 - x / 2.0)
-
-
 ## From 0 to 1, starting and ending level, without a jump of the rate nor of its change.
 static func _climbed(x: float) -> float:
 	return x * x * x * x * (35.0 + x * (-84.0 + x * (70.0 - 20.0 * x)))
@@ -259,3 +272,8 @@ static func _climbed(x: float) -> float:
 
 static func _climbing(x: float) -> float:
 	return 140.0 * pow(x * (1.0 - x), 3.0)
+
+
+## The integral of `_climbed` from 0.
+static func _climbed_sum(x: float) -> float:
+	return pow(x, 5.0) * (7.0 + x * (-14.0 + x * (10.0 - 2.5 * x)))
