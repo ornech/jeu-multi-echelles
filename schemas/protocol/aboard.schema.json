@@ -706,6 +706,13 @@
     ]
   },
   "$defs": {
+    "need": {
+      "description": "How much a need weighs on the character: the level itself is never sent.",
+      "enum": [
+        "uneasy",
+        "critical"
+      ]
+    },
     "whereabouts": {
       "type": "object",
       "description": "The room where the person stands.",
@@ -716,6 +723,30 @@
         "hp": {
           "type": "integer",
           "minimum": 0
+        },
+        "hunger": {
+          "$ref": "#/$defs/need",
+          "description": "Absent when fine."
+        },
+        "tiredness": {
+          "$ref": "#/$defs/need",
+          "description": "Absent when fine."
+        },
+        "asleep": {
+          "type": "boolean"
+        },
+        "rested": {
+          "type": "boolean",
+          "description": "No tiredness left: a sleeper wakes up."
+        },
+        "can_recover": {
+          "type": "boolean",
+          "description": "The character is down and may stand up again."
+        },
+        "floor_module": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The port module whose floor is listed."
         },
         "room": {
           "type": "string",

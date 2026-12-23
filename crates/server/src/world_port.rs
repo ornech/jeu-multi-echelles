@@ -159,6 +159,15 @@ pub trait WorldPort: Send {
     fn crew_dead_at(&self, _character: EntityId) -> Option<u64> {
         None
     }
+    fn needs_of(&self, _character: EntityId, _tick: u64) -> Option<kernel::NeedsView> {
+        None
+    }
+    fn present_characters(&self) -> Vec<EntityId> {
+        Vec::new()
+    }
+    fn recovers_at(&self, _character: EntityId) -> Option<u64> {
+        None
+    }
     fn characters_at(&self, _place: EntityId) -> Vec<(EntityId, String)> {
         Vec::new()
     }
@@ -589,6 +598,18 @@ impl WorldPort for Kernel {
 
     fn crew_dead_at(&self, character: EntityId) -> Option<u64> {
         Kernel::crew_dead_at(self, character)
+    }
+
+    fn needs_of(&self, character: EntityId, tick: u64) -> Option<kernel::NeedsView> {
+        Kernel::needs_of(self, character, tick)
+    }
+
+    fn present_characters(&self) -> Vec<EntityId> {
+        Kernel::present_characters(self)
+    }
+
+    fn recovers_at(&self, character: EntityId) -> Option<u64> {
+        Kernel::recovers_at(self, character)
     }
 
     fn characters_at(&self, place: EntityId) -> Vec<(EntityId, String)> {

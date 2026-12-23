@@ -248,6 +248,18 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().controlled_character(account)
     }
 
+    fn needs_of(&self, character: EntityId, tick: u64) -> Option<kernel::NeedsView> {
+        self.kernel.lock().unwrap().needs_of(character, tick)
+    }
+
+    fn present_characters(&self) -> Vec<EntityId> {
+        self.kernel.lock().unwrap().present_characters()
+    }
+
+    fn recovers_at(&self, character: EntityId) -> Option<u64> {
+        self.kernel.lock().unwrap().recovers_at(character)
+    }
+
     fn initial_affiliation_display_of(&self, character: EntityId) -> Option<(String, String)> {
         self.kernel
             .lock()

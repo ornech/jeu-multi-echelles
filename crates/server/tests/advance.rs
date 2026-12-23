@@ -268,7 +268,8 @@ fn av_t06_a_failure_is_reported_and_the_task_goes_on() {
     assert_eq!(server.advance_step().expect("a later step").reached, 5);
 }
 
-/// AV-T07: a session that only asks queries changes no fact of the world.
+/// AV-T07: a session that only asks queries changes no fact of the world but the presence of its
+/// player.
 #[test]
 fn av_t07_a_watching_player_changes_no_fact() {
     let target = three_hours(world().time);
@@ -284,7 +285,16 @@ fn av_t07_a_watching_player_changes_no_fact() {
             }
         }
         let kernel = probe.kernel.lock().unwrap();
-        kernel.fact_log().facts().to_vec()
+        kernel
+            .fact_log()
+            .facts()
+            .iter()
+            .map(|fact| (fact.tick(), fact.payload().clone()))
+            .filter(|(_, payload)| {
+                !matches!(payload, kernel::FactPayload::Declared(declared)
+                    if declared.fact.name == "character.rest.changed")
+            })
+            .collect::<Vec<_>>()
     };
     assert!(run(true) == run(false));
 }

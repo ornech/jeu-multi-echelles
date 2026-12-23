@@ -12,9 +12,9 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts,
-    DockedVessel, DoorState, Frame, HandlingTask, Hello, PilotContainer, PilotFlight, PilotModule,
-    PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed, StationPasser,
-    StationPolice, StationShot, StationTradeCounter, Whereabouts, reason,
+    DockedVessel, DoorState, Frame, HandlingTask, Hello, Need, PilotContainer, PilotFlight,
+    PilotModule, PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed,
+    StationPasser, StationPolice, StationShot, StationTradeCounter, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -462,6 +462,7 @@ impl Server {
                 speech: crate::speech::Memories::default(),
                 time,
                 reached: AtomicU64::new(reached),
+                attendance: crate::attendance::Attendance::default(),
                 persistence,
                 persistence_failure: Mutex::new(None),
             }),
@@ -475,6 +476,7 @@ impl Server {
         Connection {
             server: Arc::clone(self),
             state: State::AwaitingHello,
+            present: None,
         }
     }
 
@@ -530,6 +532,7 @@ impl Server {
         let mut port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
         port.advance_to(target)?;
         port.advance_port_police(target, world.time)?;
+        world.settle(&mut **port, target);
         world.persist(&**port, None)?;
         world.reached.store(target, Ordering::SeqCst);
         self.reached_tick(target);
@@ -762,6 +765,16 @@ enum State {
 pub struct Connection {
     server: Arc<Server>,
     state: State,
+    /// The character this session keeps there (`specs/noyau/survie-du-personnage.md`).
+    present: Option<kernel::EntityId>,
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        if let (Some(character), Some(world)) = (self.present, self.server.world.as_ref()) {
+            world.leave(character);
+        }
+    }
 }
 
 impl Connection {
@@ -823,7 +836,7 @@ impl Connection {
     pub(crate) fn receive_with_logs(&mut self, text: &str, logs: crate::logging::Logs) -> Reply {
         // `mem::replace` takes the state out: the challenge in `Pending` is consumed by value,
         // so it cannot be used twice, whatever the outcome.
-        match std::mem::replace(&mut self.state, State::Closed) {
+        let reply = match std::mem::replace(&mut self.state, State::Closed) {
             State::AwaitingHello => self.on_hello(text),
             State::AwaitingAuth(pending) => self.on_auth(*pending, text),
             State::Open(open) => self.on_frame(open, text, logs),
@@ -832,7 +845,14 @@ impl Connection {
                 close: true,
                 verified: None,
             },
+        };
+        // An account may take its character long after its session opened.
+        if let (None, State::Open(open), Some(world)) =
+            (self.present, &self.state, self.server.world.as_ref())
+        {
+            self.present = world.arrive(&open.account);
         }
+        reply
     }
 
     /// The radar image of the character of an open session at `tick`, computed under the world
@@ -1185,6 +1205,13 @@ impl Connection {
         };
         me.hp = port.crew_hp(character);
         me.cuffed = port.character_cuffed(character);
+        if let Some(needs) = port.needs_of(character, tick) {
+            me.hunger = need(needs.hunger);
+            me.tiredness = need(needs.tiredness);
+            me.asleep = needs.rest == kernel::Rest::Asleep;
+            me.rested = needs.rested;
+            me.can_recover = port.recovers_at(character).is_some_and(|at| at <= tick);
+        }
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
             me.affiliation = Some(name);
             me.affiliation_type = Some(kind);
@@ -1790,6 +1817,14 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
     body.versions == hello.versions && body.formats == hello.formats
 }
 
+fn need(band: kernel::NeedBand) -> Need {
+    match band {
+        kernel::NeedBand::Fine => Need::Fine,
+        kernel::NeedBand::Uneasy => Need::Uneasy,
+        kernel::NeedBand::Critical => Need::Critical,
+    }
+}
+
 /// A room; `None` off any vessel.
 fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
@@ -1808,6 +1843,11 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             carried: Vec::new(),
             floor: Vec::new(),
             floor_module: None,
+            hunger: Need::Fine,
+            tiredness: Need::Fine,
+            asleep: false,
+            rested: false,
+            can_recover: false,
         }),
         kernel::RoomOf::NotAboard => None,
     }

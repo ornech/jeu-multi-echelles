@@ -41,6 +41,7 @@ pub(crate) struct World {
     /// The tick the advance task has advanced the world to (`specs/noyau/avance-du-monde.md`),
     /// written under the world lock.
     pub(crate) reached: AtomicU64,
+    pub(crate) attendance: crate::attendance::Attendance,
     pub(crate) persistence: Option<Store>,
     pub(crate) persistence_failure: Mutex<Option<String>>,
 }

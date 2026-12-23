@@ -1010,6 +1010,35 @@ pub struct Whereabouts {
     /// The port module whose floor `floor` lists; absent for a room aboard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floor_module: Option<u32>,
+    /// How the character feels (`specs/noyau/survie-du-personnage.md`): bands, never the levels.
+    #[serde(default, skip_serializing_if = "Need::is_fine")]
+    pub hunger: Need,
+    #[serde(default, skip_serializing_if = "Need::is_fine")]
+    pub tiredness: Need,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub asleep: bool,
+    /// No tiredness left: a sleeper wakes up.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub rested: bool,
+    /// The character is down and may stand up again.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub can_recover: bool,
+}
+
+/// How much a need weighs on the character.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Need {
+    #[default]
+    Fine,
+    Uneasy,
+    Critical,
+}
+
+impl Need {
+    fn is_fine(&self) -> bool {
+        *self == Self::Fine
+    }
 }
 
 /// An item the character sees, on itself or on the floor: its identifier and the designation

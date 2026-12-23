@@ -74,7 +74,7 @@ Quand la persistance viendra, le serveur reprendra au dernier tick du FactLog co
 | AV-T04 | AV-I1 | Si l'horloge n'a pas changé de tick, un pas de la tâche n'écrit aucun fait. | négatif |
 | AV-T05 | 3.3 | Après une avance jusqu'au tick 10, une intention lue au tick 8 est traitée au tick 10, sans refus de retour en arrière. | propriété |
 | AV-T06 | 3.4 | Un échec signalé par l'avance est écrit dans le log `world` avec son code et son tick, et la tâche continue. | propriété |
-| AV-T07 | AV-I5 | Deux serveurs sur le même monde et la même horloge factice, l'un avec une session ouverte qui ne fait que des requêtes, l'autre sans session, ont le même FactLog au tick T. | métamorphique |
+| AV-T07 | AV-I5 | Deux serveurs sur le même monde et la même horloge factice, l'un avec une session ouverte qui ne fait que des requêtes, l'autre sans session, ont les mêmes faits au tick T, hors présence du joueur (`survie-du-personnage.md`). | métamorphique |
 | AV-T08 | AV-I3 | Aucun fichier du serveur hors `clock.rs` n'appelle `Instant::now` ni `SystemTime`. | négatif |
 
 Les tests passent par une fonction « un pas de la tâche », appelée directement avec l'horloge factice ; la boucle de réveil n'en est que la répétition.
