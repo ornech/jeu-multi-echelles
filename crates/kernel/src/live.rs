@@ -243,15 +243,23 @@ impl LiveState {
             space: &self.space,
             dock_sizes: &self.dock_sizes,
         };
+        // The place a departure leaves is known only until the flight follows it.
+        let exposed = self
+            .interceptions
+            .exposed(fact)
+            .and_then(|(vessel, place)| {
+                let place = place.or_else(|| self.flight.origin(vessel, &around))?;
+                Some((vessel, place))
+            });
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
         }
         self.interceptions.follow(fact);
-        if let Some(vessel) = self.interceptions.exposed(fact)
+        if let Some((vessel, place)) = exposed
             && self.cargo.load_of(vessel).is_ok_and(|load| load > 0)
             && self.is_played_aboard(vessel, fact.tick())
         {
-            self.interceptions.watch(vessel, fact.tick());
+            self.interceptions.watch(vessel, place, fact.tick());
         }
         let around = supply::Around {
             entities: &self.entities,

@@ -1,11 +1,12 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T07).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T11).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use kernel::{
-    Cargo, Damage, EntityId, FactPayload, Intent, IntentBody, Kernel, Outcome, PilotView, Rest,
+    Cargo, Damage, EntityId, FactPayload, Intent, IntentBody, InterceptionPolicy, Kernel, Outcome,
+    PilotView, Rest,
 };
 use world::starting::StartingWorld;
 
@@ -40,8 +41,27 @@ fn container_aboard() -> FactPayload {
     Cargo::declaration(CONTAINER.0 as i64, hold.installed_module.0 as i64)
 }
 
-/// The starting world with a given chance of an attack, in thousandths.
-fn world_with(chance: u32) -> Kernel {
+/// The same chance of an attack around every place, in thousandths.
+fn everywhere(chance: u32) -> impl Fn(&mut InterceptionPolicy) {
+    move |policy| {
+        for territory in policy.territories.values_mut() {
+            territory.chance = chance;
+        }
+    }
+}
+
+/// The player's vessel, the place where it is moored and its owner.
+fn moored() -> (EntityId, EntityId, EntityId) {
+    let kernel = &source().kernel;
+    let player = kernel.controlled_character(&source().accounts[0]).unwrap();
+    let vessel = kernel.vessel_view(player).unwrap().vessel;
+    let berth = kernel.moored_at(vessel).expect("moored");
+    let owner = kernel.vessel_owner(vessel).expect("owned");
+    (vessel, berth, owner)
+}
+
+/// The starting world with its interception policy changed by a test.
+fn world_with(change: impl Fn(&mut InterceptionPolicy)) -> Kernel {
     let source = source();
     let definitions = source
         .kernel
@@ -67,7 +87,7 @@ fn world_with(chance: u32) -> Kernel {
         })
         .collect();
     let mut policy = source.sources.interception.clone().expect("the policy");
-    policy.chance = chance;
+    change(&mut policy);
     let mut objects = source.objects.clone();
     objects.push(container_aboard());
     let mut kernel = Kernel::from_genesis("r1", definitions).unwrap();
@@ -93,7 +113,12 @@ struct Voyage {
 impl Voyage {
     /// The player's vessel at its berth, the player on the bridge.
     fn at_berth(chance: u32, loaded: bool) -> Self {
-        let kernel = world_with(chance);
+        Self::under(everywhere(chance), loaded)
+    }
+
+    /// The same in a world with another interception policy.
+    fn under(change: impl Fn(&mut InterceptionPolicy), loaded: bool) -> Self {
+        let kernel = world_with(change);
         let player = kernel
             .controlled_character(&source().accounts[0])
             .expect("the account controls a character");
@@ -172,16 +197,15 @@ impl Voyage {
         assert!(self.cargo() > 0);
     }
 
+    /// A place with a dock other than the one the vessel left.
+    fn elsewhere(&self) -> String {
+        let (_, berth, _) = moored();
+        let mut docks = self.kernel.docks().into_iter();
+        docks.find(|(place, _, _)| *place != berth).unwrap().1
+    }
+
     fn order_clearance(&mut self, tick: u64) -> Result<(), String> {
-        let berth = self.kernel.moored_at(self.vessel);
-        let destination = self
-            .kernel
-            .docks()
-            .into_iter()
-            .find(|(station, _, _)| Some(*station) != berth)
-            .unwrap()
-            .1
-            .to_string();
+        let destination = self.elsewhere();
         self.submit(
             tick,
             IntentBody::ClearanceOrder {
@@ -196,16 +220,18 @@ impl Voyage {
     fn attacked() -> (Self, u64) {
         let mut voyage = Self::at_berth(1000, true);
         voyage.order_clearance(DEPARTURE).expect("cleared");
-        let since = (DEPARTURE..DEPARTURE + 30)
-            .find(|tick| {
-                voyage.kernel.advance_to(*tick).unwrap();
-                voyage
-                    .kernel
-                    .interception_of(voyage.player, *tick)
-                    .is_some()
-            })
+        let since = voyage
+            .attack_within(DEPARTURE, 30)
             .expect("an attack during the clearance");
         (voyage, since)
+    }
+
+    /// Goes on for some ticks until an attack; its tick is returned.
+    fn attack_within(&mut self, from: u64, ticks: u64) -> Option<u64> {
+        (from..from + ticks).find(|tick| {
+            self.kernel.advance_to(*tick).unwrap();
+            self.under_attack(*tick)
+        })
     }
 
     fn resolve(&mut self, tick: u64, outcome: Outcome, damage: Damage) -> Result<(), String> {
@@ -363,4 +389,112 @@ fn an_attack_survives_a_restart() {
     voyage.kernel.advance_to(since + 60).unwrap();
     assert!(restored.fact_log().facts().len() > log.facts().len());
     assert_eq!(restored.fact_log().head(), voyage.kernel.fact_log().head());
+}
+
+/// IN-T08: the band seated at the place hunts there before any other.
+#[test]
+fn the_band_seated_at_the_place_attacks_first() {
+    let (_, berth, _) = moored();
+    let policy = source().sources.interception.as_ref().unwrap();
+    let bands: std::collections::BTreeSet<EntityId> =
+        policy.attackers.iter().map(|known| known.band).collect();
+    assert!(bands.len() > 1, "a choice between bands");
+    for band in bands.into_iter().take(3) {
+        let seated = |policy: &mut InterceptionPolicy| {
+            everywhere(1000)(policy);
+            policy.territories.get_mut(&berth).unwrap().bands = vec![band];
+        };
+        let mut voyage = Voyage::under(seated, true);
+        voyage.order_clearance(DEPARTURE).unwrap();
+        let tick = voyage.attack_within(DEPARTURE, 30).expect("an attack");
+        let view = voyage.kernel.interception_of(voyage.player, tick).unwrap();
+        let attacker = view.encounter.unwrap().attacker;
+        assert_eq!(voyage.kernel.vessel_owner(attacker), Some(band));
+    }
+}
+
+/// IN-T09: a band spares its own vessels, at its seat from everyone and elsewhere from itself.
+#[test]
+fn a_band_spares_its_own_vessels() {
+    let (_, berth, owner) = moored();
+    let at_home = |policy: &mut InterceptionPolicy| {
+        everywhere(1000)(policy);
+        policy.territories.get_mut(&berth).unwrap().bands = vec![owner];
+    };
+    let mut voyage = Voyage::under(at_home, true);
+    voyage.order_clearance(DEPARTURE).unwrap();
+    assert_eq!(voyage.attack_within(DEPARTURE, 30), None);
+    let among_kin = |policy: &mut InterceptionPolicy| {
+        everywhere(1000)(policy);
+        for attacker in &mut policy.attackers {
+            attacker.band = owner;
+        }
+    };
+    let mut voyage = Voyage::under(among_kin, true);
+    voyage.order_clearance(DEPARTURE).unwrap();
+    assert_eq!(voyage.attack_within(DEPARTURE, 30), None);
+}
+
+/// IN-T10: an arrival depends on the place it reaches, not on the one it left.
+#[test]
+fn an_arrival_depends_on_the_place_reached() {
+    let (_, berth, _) = moored();
+    let only_away = |policy: &mut InterceptionPolicy| {
+        everywhere(1000)(policy);
+        policy.territories.get_mut(&berth).unwrap().chance = 0;
+    };
+    let mut voyage = Voyage::under(only_away, true);
+    voyage.order_clearance(DEPARTURE).unwrap();
+    let destination = voyage.elsewhere();
+    let mut jumped = None;
+    for tick in DEPARTURE..DEPARTURE + 400 {
+        voyage.kernel.advance_to(tick).unwrap();
+        assert!(!voyage.under_attack(tick), "attacked around the departure");
+        let order = IntentBody::JumpOrder {
+            destination: destination.clone(),
+            overdrive_pct: 100,
+        };
+        if voyage.submit(tick, order).is_ok() {
+            jumped = Some(tick);
+            break;
+        }
+    }
+    let jumped = jumped.expect("a jump once cleared");
+    assert!(voyage.attack_within(jumped, 3_000).is_some());
+}
+
+/// IN-T11: every place with an establishment has its danger, and the outposts of the belt and the
+/// relays are riskier than the capitals.
+#[test]
+fn outposts_are_more_dangerous_than_capitals() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let files = starting_world::Sources::read(
+        &root().join("data/monde-depart"),
+        &root().join("data/catalogue"),
+    )
+    .expect("the files of the starting world");
+    let bases = starting_world::settlements::settlements(&files).unwrap();
+    let places = &source().sources.world["lieu"].rows;
+    let chances = |chosen: &dyn Fn(&starting_world::settlements::Settlement) -> bool| -> Vec<u32> {
+        places
+            .iter()
+            .filter_map(|place| {
+                let id = place["etablissement"].as_str()?;
+                let base = bases.iter().find(|base| base.id == id)?;
+                let place = EntityId(place["id"].as_u64()?);
+                chosen(base).then(|| policy.territories[&place].chance)
+            })
+            .collect()
+    };
+    let belt =
+        |base: &starting_world::settlements::Settlement| base.zone.as_deref() == Some("ceinture");
+    let capitals = chances(&|base| base.kind == "capitale" && !belt(base));
+    let states = chances(&|base| belt(base) && base.kind != "habitat" && base.under_state);
+    let free = chances(&|base| belt(base) && !base.under_state);
+    let relays = chances(&|base| base.kind == "relais" && !belt(base));
+    let highest = |chances: &[u32]| *chances.iter().max().expect("some place");
+    let lowest = |chances: &[u32]| *chances.iter().min().expect("some place");
+    assert!(lowest(&relays) > highest(&capitals));
+    assert!(lowest(&states) > highest(&capitals));
+    assert!(lowest(&free) > highest(&states));
 }

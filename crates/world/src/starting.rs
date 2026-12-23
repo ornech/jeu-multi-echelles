@@ -2,12 +2,13 @@
 //! and as its history is computed (`specs/noyau/histoire-du-monde-de-depart.md`): developed
 //! from `data/monde-depart/` with the root of its game file, imported as the zero state.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 use std::path::Path;
 
 use kernel::{EntityId, FactPayload, Kernel, KernelSnapshot};
 use serde_json::{Value, json};
+use starting_world::settlements::{Settlement, settlements};
 
 use crate::{
     Layout, LoadError, Sources, build_zero_state, read_sources,
@@ -98,7 +99,8 @@ pub fn load_files(
         .with_crew_max_hp(crew_max_hp)
         .with_needs(needs)
         .with_inhabitant_names(given_names, family_names);
-    let interception = interception_policy(&pirates, &sources)
+    let bases = settlements(files).map_err(StartingError::Genesis)?;
+    let interception = interception_policy(&pirates, &sources, &bases)
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
     sources = sources.with_interception(interception);
     add_personal_loadouts(&mut sources).map_err(StartingError::World)?;
@@ -337,40 +339,83 @@ fn add_police_officers(sources: &mut Sources, place: u64) -> Result<(), Starting
 }
 
 /// The encounters with pirates and the vessels that attack: those of the given classes that
-/// an organisation of the given type owns.
-fn interception_policy(row: &Value, sources: &Sources) -> Option<kernel::InterceptionPolicy> {
+/// an organisation of the given type owns. The danger around a place follows its zone, its kind
+/// and who controls it.
+fn interception_policy(
+    row: &Value,
+    sources: &Sources,
+    settlements: &[Settlement],
+) -> Option<kernel::InterceptionPolicy> {
     let ticks = |name: &str| u32::try_from(row[name].as_u64()?).ok();
     let classes = row["classes"].as_array()?;
-    let bands: BTreeSet<u64> = sources
+    // Each band with its seat, a place or a vessel.
+    let bands: BTreeMap<u64, Option<u64>> = sources
         .world
         .get("organisation")?
         .rows
         .iter()
         .filter(|organisation| organisation["type"] == row["type_d_organisation"])
-        .filter_map(|organisation| organisation["id"].as_u64())
+        .filter_map(|band| Some((band["id"].as_u64()?, band["sieger"].as_u64())))
         .collect();
-    let attackers: BTreeSet<EntityId> = sources
+    let attackers: BTreeMap<u64, u64> = sources
         .world
         .get("vaisseau")?
         .rows
         .iter()
         .filter(|vessel| classes.contains(&vessel["etre_de_classe"]))
-        .filter(|vessel| {
-            vessel["posseder_par_organisation"]
-                .as_u64()
-                .is_some_and(|owner| bands.contains(&owner))
+        .filter_map(|vessel| {
+            let owner = vessel["posseder_par_organisation"].as_u64()?;
+            Some((vessel["id"].as_u64()?, owner))
         })
-        .filter_map(|vessel| vessel["id"].as_u64().map(EntityId))
+        .filter(|(_, owner)| bands.contains_key(owner))
         .collect();
+    let dangers = row["dangers"].as_array()?;
+    let mut territories = BTreeMap::new();
+    for place in &sources.world.get("lieu")?.rows {
+        let Some(id) = place["etablissement"].as_str() else {
+            continue;
+        };
+        let settlement = settlements.iter().find(|settlement| settlement.id == id)?;
+        let place = place["id"].as_u64()?;
+        let danger = dangers.iter().find(|danger| applies(danger, settlement))?;
+        let seated = bands.iter().filter(|(_, seat)| **seat == Some(place));
+        territories.insert(
+            EntityId(place),
+            kernel::Territory {
+                chance: u32::try_from(danger["rencontres_pour_mille"].as_u64()?).ok()?,
+                bands: seated.map(|(band, _)| EntityId(*band)).collect(),
+            },
+        );
+    }
     Some(kernel::InterceptionPolicy {
-        attackers: attackers.into_iter().collect(),
-        chance: ticks("rencontres_pour_mille")?,
+        attackers: attackers
+            .into_iter()
+            .map(|(vessel, band)| kernel::Attacker {
+                vessel: EntityId(vessel),
+                band: EntityId(band),
+            })
+            .collect(),
+        territories,
         delay: ticks("delai")?,
         duration: ticks("duree")?,
         grace: ticks("delai_de_reponse")?,
         respite: ticks("repit")?,
         repair: ticks("reparation")?,
     })
+}
+
+/// Whether an establishment meets every condition of a line of the dangers.
+fn applies(danger: &Value, settlement: &Settlement) -> bool {
+    let among = |name: &str, value: &str| {
+        danger[name]
+            .as_array()
+            .is_none_or(|known| known.iter().any(|known| known == value))
+    };
+    among("zones", settlement.zone.as_deref().unwrap_or_default())
+        && among("genres", &settlement.kind)
+        && danger["sous_un_etat"]
+            .as_bool()
+            .is_none_or(|under_state| under_state == settlement.under_state)
 }
 
 fn needs_policy(row: &Value) -> Option<kernel::NeedsPolicy> {

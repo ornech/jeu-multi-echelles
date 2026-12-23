@@ -8,7 +8,9 @@ Donner un risque au transport de marchandises. Un vaisseau chargé peut être at
 ## 2. Quand un vaisseau est attaqué
 - **Moments** : après le départ, pendant l'éloignement ; après l'émergence, pendant l'approche. Le trajet du vaisseau n'est pas modifié.
 - **Cible** : un vaisseau dont la soute contient de la marchandise et qui porte un personnage joué présent (session ouverte). Condition vérifiée au début de la fenêtre et de nouveau au moment de l'attaque.
-- **Tirage** : hasard à compteur, une seule fois par fenêtre, `rencontres_pour_mille`. L'agresseur est un vaisseau existant d'une bande pirate, d'une classe autorisée. Après une attaque, un répit protège le vaisseau.
+- **Tirage** : hasard à compteur, une seule fois par fenêtre. L'agresseur est un vaisseau existant d'une bande pirate, d'une classe autorisée. Après une attaque, un répit protège le vaisseau.
+- **Danger du lieu** : la probabilité dépend du lieu quitté ou rejoint. `dangers` est une liste ordonnée de conditions (zone, genre d'établissement, présence d'un État) ; la première qui convient donne `rencontres_pour_mille`. Un établissement qu'aucune ligne ne couvre fait échouer le chargement.
+- **Bandes** : les bandes dont le siège est dans le lieu y attaquent en premier ; sans elles, toutes le peuvent. Une bande n'attaque pas ses propres vaisseaux, et un vaisseau dont le propriétaire a son siège dans le lieu n'y risque rien.
 - `@simplification` : la position réelle de l'agresseur n'est pas prise en compte. Remplacée par les déplacements des vaisseaux pirates et le choix de leurs proies.
 
 ## 3. Issues
@@ -52,6 +54,10 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T05 : défaite : cargaison perdue, propulsion en panne puis réparée.
 - IN-T06 : aucune réponse admise sans attaque.
 - IN-T07 : une attaque restaurée depuis un instantané continue à l'identique.
+- IN-T08 : la bande qui a son siège dans le lieu attaque avant les autres.
+- IN-T09 : une bande épargne ses propres vaisseaux.
+- IN-T10 : une arrivée dépend du lieu rejoint, pas du lieu quitté.
+- IN-T11 : chaque établissement a son danger ; ceinture et relais sont plus dangereux que les capitales, la ceinture sans État plus que celle d'un État.
 
 ## 9. Hors périmètre
-Blessés, prime, réputation, réparation par le joueur, combat entre joueurs.
+Attaque des établissements eux-mêmes, blessés, prime, réputation, réparation par le joueur, combat entre joueurs.

@@ -99,6 +99,7 @@ fn base(id: &str, docks: i64, population: i64) -> Settlement {
         id: id.to_string(),
         name: id.to_string(),
         kind: kind.clone(),
+        zone: None,
         population,
         docks: Some(docks),
         on_ground: true,

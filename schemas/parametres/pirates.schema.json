@@ -6,7 +6,22 @@
   "properties": {
     "type_d_organisation": {"type": "string", "minLength": 1, "description": "Type des organisations dont les vaisseaux attaquent."},
     "classes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "description": "Classes de vaisseaux employées pour attaquer."},
-    "rencontres_pour_mille": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Chance de rencontre à chaque départ et à chaque arrivée d'un vaisseau chargé."},
+    "dangers": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Chance de rencontre autour d'un établissement : la première ligne dont toutes les conditions sont remplies s'applique.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "zones": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "description": "Zones de l'établissement ; absent : toutes."},
+          "genres": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "description": "Genres d'établissement ; absent : tous."},
+          "sous_un_etat": {"type": "boolean", "description": "Vrai : tenu par un État ; faux : par un conseil ; absent : les deux."},
+          "rencontres_pour_mille": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Chance de rencontre à chaque départ et à chaque arrivée d'un vaisseau chargé."}
+        },
+        "required": ["rencontres_pour_mille"],
+        "additionalProperties": false
+      }
+    },
     "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la rencontre."},
     "duree": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks à tenir pour échapper à l'attaquant."},
     "delai_de_reponse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks laissés au client pour dire l'issue après la rencontre."},
@@ -17,6 +32,6 @@
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["type_d_organisation", "classes", "rencontres_pour_mille", "delai", "duree", "delai_de_reponse", "repit", "reparation", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["type_d_organisation", "classes", "dangers", "delai", "duree", "delai_de_reponse", "repit", "reparation", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

@@ -13,6 +13,8 @@ pub struct Settlement {
     pub id: String,
     pub name: String,
     pub kind: String,
+    /// The zone of its establishment; None for a site of its own.
+    pub zone: Option<String>,
     pub population: i64,
     /// None: the establishment has no dock.
     pub docks: Option<i64>,
@@ -48,6 +50,7 @@ pub fn settlements(src: &Sources) -> Result<Vec<Settlement>, LoadError> {
                 id: place.id,
                 name: place.name,
                 kind: place.kind,
+                zone: Some(place.zone),
                 population: place.population,
                 docks: place.docks,
             }
@@ -77,6 +80,7 @@ pub fn sites(src: &Sources, root: u64) -> Result<Vec<Settlement>, LoadError> {
                 id: crew.id,
                 name: crew.name,
                 kind: crew.kind,
+                zone: None,
                 population: crew.members,
                 docks: Some(docks),
                 on_ground: true,

@@ -1,14 +1,21 @@
 {
   "type_d_organisation": "bande_pirate",
   "classes": ["polo"],
-  "rencontres_pour_mille": 200,
+  "dangers": [
+    {"zones": ["ceinture"], "genres": ["habitat"], "rencontres_pour_mille": 600},
+    {"zones": ["ceinture"], "sous_un_etat": true, "rencontres_pour_mille": 200},
+    {"zones": ["ceinture"], "rencontres_pour_mille": 500},
+    {"genres": ["relais"], "rencontres_pour_mille": 300},
+    {"genres": ["station"], "rencontres_pour_mille": 100},
+    {"genres": ["capitale", "secondaire"], "rencontres_pour_mille": 50}
+  ],
   "delai": 4,
   "duree": 22,
   "delai_de_reponse": 2,
   "repit": 720,
   "reparation": 120,
   "statut": "DÉCISION DE CONCEPTION",
-  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé) ; valeurs choisies par Claude le 2026-12-23, à confirmer par JF",
+  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé ; danger lié à la zone et aux factions, clan épargné) ; valeurs choisies par Claude le 2026-12-23, à confirmer par JF",
   "provisoire": true,
   "remplace_par": "Déplacements réels des vaisseaux pirates et choix de leurs proies"
 }

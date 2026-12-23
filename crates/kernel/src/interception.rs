@@ -25,9 +25,10 @@ const VERSION: u32 = 1;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct InterceptionPolicy {
     /// The vessels that may attack.
-    pub attackers: Vec<EntityId>,
-    /// Chance of an encounter on each departure and each arrival, out of a thousand.
-    pub chance: u32,
+    pub attackers: Vec<Attacker>,
+    /// What a vessel risks around each place; nobody attacks around a place left out.
+    #[serde(serialize_with = "crate::market::as_pairs")]
+    pub territories: BTreeMap<EntityId, Territory>,
     /// From the departure or the emergence to the encounter.
     pub delay: u32,
     /// What a vessel must hold out for to escape.
@@ -38,6 +39,29 @@ pub struct InterceptionPolicy {
     pub respite: u32,
     /// What the crew takes to repair the damage.
     pub repair: u32,
+}
+
+/// A vessel that may attack, and the band that owns it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Attacker {
+    pub vessel: EntityId,
+    pub band: EntityId,
+}
+
+/// The surroundings of a place, as pirates see them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Territory {
+    /// Chance of an encounter on each departure and each arrival, out of a thousand.
+    pub chance: u32,
+    /// The bands seated there: they hunt around it and spare their own.
+    pub bands: Vec<EntityId>,
+}
+
+/// The draw a watched vessel awaits, and the place it leaves or reaches.
+#[derive(Clone, Copy, Debug, Serialize)]
+struct Watch {
+    tick: u64,
+    place: EntityId,
 }
 
 /// How an encounter ended.
@@ -132,9 +156,9 @@ struct Repair {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Interceptions {
     policy: Option<InterceptionPolicy>,
-    /// The tick of the draw of each watched vessel.
+    /// The draw each watched vessel awaits.
     #[serde(serialize_with = "crate::market::as_pairs")]
-    watched: BTreeMap<EntityId, u64>,
+    watched: BTreeMap<EntityId, Watch>,
     #[serde(serialize_with = "crate::market::as_pairs")]
     open: BTreeMap<EntityId, Encounter>,
     /// The tick of the last encounter of each vessel.
@@ -202,8 +226,8 @@ impl Interceptions {
         let draws = self
             .watched
             .iter()
-            .map(|(vessel, at)| InterceptionDue::Draw {
-                tick: *at,
+            .map(|(vessel, watch)| InterceptionDue::Draw {
+                tick: watch.tick,
                 vessel: *vessel,
             });
         let unanswered = self
@@ -219,17 +243,20 @@ impl Interceptions {
             .filter(|due| due.tick() <= tick)
     }
 
-    /// The draw of a watched vessel; one that no player is aboard any more meets nobody.
+    /// The draw of a watched vessel that belongs to `owner`; one that no player is aboard any
+    /// more meets nobody.
     pub(crate) fn draw(
         &self,
         seed: u64,
         vessel: EntityId,
+        owner: Option<EntityId>,
         tick: u64,
         played: bool,
     ) -> Option<ComponentFact> {
         let policy = self.policy.as_ref()?;
+        let place = self.watched.get(&vessel)?.place;
         let attacker = played
-            .then(|| Self::attacker(policy, seed, vessel, tick))
+            .then(|| Self::attacker(policy, seed, vessel, owner, place, tick))
             .flatten();
         let fact = match attacker {
             Some(attacker) => declared(
@@ -249,12 +276,26 @@ impl Interceptions {
         })
     }
 
+    /// The bands seated at the place hunt around it; every band does where none is seated or
+    /// where those seated have no vessel for it.
     fn attacker(
         policy: &InterceptionPolicy,
         seed: u64,
         vessel: EntityId,
+        owner: Option<EntityId>,
+        place: EntityId,
         tick: u64,
     ) -> Option<EntityId> {
+        let territory = policy.territories.get(&place)?;
+        if owner.is_some_and(|owner| territory.bands.contains(&owner)) {
+            return None;
+        }
+        let (local, roaming): (Vec<&Attacker>, Vec<&Attacker>) = policy
+            .attackers
+            .iter()
+            .filter(|attacker| attacker.vessel != vessel && Some(attacker.band) != owner)
+            .partition(|attacker| territory.bands.contains(&attacker.band));
+        let hunters = if local.is_empty() { roaming } else { local };
         let key = rng::DrawKey {
             seed,
             entity: vessel,
@@ -262,17 +303,15 @@ impl Interceptions {
             local_tick: tick,
             draw_type: rng::DrawType::Interception,
         };
-        let count = u64::try_from(policy.attackers.len()).ok()?;
+        let count = u64::try_from(hunters.len()).ok()?;
         // One draw for both: the thousandth of the chance, then the rank of the attacker.
         let drawn = rng::bounded(&key, 0, count * 1000).ok()?;
-        if drawn % 1000 >= u64::from(policy.chance) {
+        if drawn % 1000 >= u64::from(territory.chance) {
             return None;
         }
-        policy
-            .attackers
+        hunters
             .get(usize::try_from(drawn / 1000).ok()?)
-            .copied()
-            .filter(|attacker| *attacker != vessel)
+            .map(|attacker| attacker.vessel)
     }
 
     /// The end of an encounter. A disabled vessel has always lost its propulsion.
@@ -290,19 +329,24 @@ impl Interceptions {
         )
     }
 
-    /// The vessel a fact puts within reach of pirates, by its departure or its emergence.
-    pub(crate) fn exposed(&self, fact: &Fact) -> Option<EntityId> {
+    /// The vessel a fact puts within reach of pirates, by its departure or its emergence, and the
+    /// place it reaches; a departure does not name the place it leaves.
+    pub(crate) fn exposed(&self, fact: &Fact) -> Option<(EntityId, Option<EntityId>)> {
         self.policy.as_ref()?;
         let FactPayload::Declared(declared) = fact.payload() else {
             return None;
         };
-        [flight::CLEARANCE_PROGRAMMED, flight::JUMP_EMERGED]
-            .contains(&declared.fact.name.as_str())
-            .then(|| entity(declared, "vessel_id"))?
+        let place = match declared.fact.name.as_str() {
+            flight::CLEARANCE_PROGRAMMED => None,
+            flight::JUMP_EMERGED => entity(declared, "station"),
+            _ => return None,
+        };
+        Some((entity(declared, "vessel_id")?, place))
     }
 
-    /// Starts to watch an exposed vessel that is worth an attack, once its respite is over.
-    pub(crate) fn watch(&mut self, vessel: EntityId, tick: u64) {
+    /// Starts to watch a vessel exposed around `place` that is worth an attack, once its respite
+    /// is over.
+    pub(crate) fn watch(&mut self, vessel: EntityId, place: EntityId, tick: u64) {
         let Some(policy) = &self.policy else {
             return;
         };
@@ -313,7 +357,8 @@ impl Interceptions {
             .is_none_or(|last| tick.saturating_sub(*last) >= respite)
             && !self.open.contains_key(&vessel)
         {
-            self.watched.insert(vessel, tick + u64::from(policy.delay));
+            let tick = tick + u64::from(policy.delay);
+            self.watched.insert(vessel, Watch { tick, place });
         }
     }
 
