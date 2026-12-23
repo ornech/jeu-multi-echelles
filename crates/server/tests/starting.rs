@@ -14,7 +14,7 @@ use common::{
     ACCOUNT, CountingEntropy, ManualClock, Probe, enrolments_of, open, position, send,
     world_rig_timed,
 };
-use kernel::{EntityId, FactPayload, Intent, IntentBody, Kernel, Payload};
+use kernel::{EntityId, FactPayload, Intent, IntentBody, Kernel, Payload, PilotView, Rest};
 use protocol::message::{
     IntentBody as ProtocolIntentBody, Outcome, ServerMessage, Signed, SubmitBody, ViewContent,
 };
@@ -878,6 +878,85 @@ fn stowing_the_weapon_stops_fire_but_keeps_the_shooter_targeted() {
     assert_eq!(kernel.port_police(station).unwrap().target, Some(character));
     assert!(!kernel.port_police(station).unwrap().fired);
     assert_eq!(kernel.crew_hp(character), Some(3));
+}
+
+#[test]
+fn a_vessel_waits_for_the_player_who_walks_in_the_station() {
+    let mut kernel = starting::load(&root()).unwrap().kernel;
+    let walker = controlled(&kernel);
+    let view = kernel.vessel_view(walker).unwrap();
+    let here = kernel.moored_at(view.vessel).unwrap();
+    let pilot = view
+        .crew
+        .iter()
+        .map(|member| member.id)
+        .find(|id| *id != walker)
+        .unwrap();
+    let mut sent = 0;
+    let mut submit = |kernel: &mut Kernel, character, body| {
+        sent += 1;
+        kernel
+            .submit_intent(
+                1,
+                &Intent {
+                    intent_id: format!("ashore-{sent}"),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .map(|_| ())
+            .map_err(|refusal| refusal.reason())
+    };
+    let walks = |present| IntentBody::StationPresence {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed: false,
+        present,
+    };
+    // A null acceleration: the check that follows the one of the crew refuses it.
+    let destination = kernel
+        .docks()
+        .into_iter()
+        .find(|(station, _, _)| *station != here)
+        .unwrap()
+        .1;
+    let order = || IntentBody::DepartureOrder {
+        destination: destination.clone(),
+        acceleration_mm_s2: 0,
+    };
+    // Presence is reported from anywhere: the pilot's own stale step ashore never blocks.
+    submit(&mut kernel, pilot, walks(true)).unwrap();
+    for piece in &view.plan.pieces {
+        if kernel.pilot_view(pilot, 60_000) != PilotView::Unavailable {
+            break;
+        }
+        let _ = submit(
+            &mut kernel,
+            pilot,
+            IntentBody::RoomMove {
+                room: piece.piece.clone(),
+            },
+        );
+    }
+    let ashore = "departure.player_ashore";
+    let after = submit(&mut kernel, pilot, order()).unwrap_err();
+    assert!(
+        after != ashore && after != "departure.not_at_console",
+        "{after}"
+    );
+
+    submit(&mut kernel, walker, walks(true)).unwrap();
+    assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), ashore);
+    submit(&mut kernel, walker, walks(false)).unwrap();
+    assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), after);
+
+    // A player who leaves the game no longer holds the vessel.
+    submit(&mut kernel, walker, walks(true)).unwrap();
+    assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), ashore);
+    submit(&mut kernel, walker, IntentBody::Rest { rest: Rest::Away }).unwrap();
+    assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), after);
 }
 
 #[test]

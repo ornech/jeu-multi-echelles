@@ -345,6 +345,8 @@ pub enum DepartureRefusal {
     InFlight,
     /// A nav reset with no flight to stop.
     NotInFlight,
+    /// Another player of this vessel still walks in the station.
+    PlayerAshore,
     BadAcceleration,
     /// The destination stands around another central body: the flight cannot be computed.
     OutOfReach,
@@ -365,6 +367,7 @@ impl DepartureRefusal {
             DepartureRefusal::SamePlace => "departure.same_place",
             DepartureRefusal::InFlight => "departure.in_flight",
             DepartureRefusal::NotInFlight => "departure.not_in_flight",
+            DepartureRefusal::PlayerAshore => "departure.player_ashore",
             DepartureRefusal::BadAcceleration => "departure.bad_acceleration",
             DepartureRefusal::OutOfReach => "departure.out_of_reach",
             DepartureRefusal::TooClose => "departure.too_close",

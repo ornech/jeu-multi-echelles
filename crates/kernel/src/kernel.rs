@@ -4141,6 +4141,22 @@ impl Kernel {
         Ok(self.log.indexed(key))
     }
 
+    /// Whether a player of the vessel, other than `pilot`, walks in the station it is docked at.
+    fn leaves_a_player_ashore(&self, vessel: EntityId, pilot: EntityId) -> bool {
+        let Ok(VesselState::Moored { station }) = self.vessel_state(vessel) else {
+            return false;
+        };
+        self.log
+            .state()
+            .port_incidents
+            .presences_at(station)
+            .any(|(character, _)| {
+                character != pilot
+                    && matches!(self.room_of(character),
+                        RoomOf::InRoom { vessel: own, .. } if own == vessel)
+            })
+    }
+
     /// A departure order from the pilot console (specs/noyau/ordre-de-depart.md, section 3.2):
     /// refused in the order of the specification, accepted it writes the programming of the
     /// flight, authored by the character.
@@ -4177,6 +4193,9 @@ impl Kernel {
             Ok(VesselState::Moored { .. } | VesselState::Holding { .. } | VesselState::Adrift) => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
             Err(_) => return Err(refused(DepartureRefusal::Refused)),
+        }
+        if self.leaves_a_player_ashore(vessel, intent.character) {
+            return Err(refused(DepartureRefusal::PlayerAshore));
         }
         let allowed = state
             .flight

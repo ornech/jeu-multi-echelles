@@ -2076,6 +2076,9 @@ msgstr "Ordre refusé : le vaisseau est déjà à cette station."
 msgid "departure.in_flight"
 msgstr "Ordre refusé : le vaisseau est déjà en vol."
 
+msgid "departure.player_ashore"
+msgstr "Ordre refusé : un joueur de l'équipage est encore dans la station."
+
 msgid "departure.not_in_flight"
 msgstr "Aucun vol en cours : moteurs déjà arrêtés."
 

@@ -188,6 +188,16 @@ impl PortIncidents {
                     );
                 }
             }
+            // A player who left the game walks nowhere, and the client reports no last step.
+            crate::needs::REST_CHANGED
+                if field("rest") == Some(crate::needs::Rest::Away.code()) =>
+            {
+                if let Some(presence) =
+                    id("character").and_then(|character| self.presences.get_mut(&character))
+                {
+                    presence.present = false;
+                }
+            }
             "station.shot.fired" => {
                 if let (Some(shooter), Some(station), Some(module), Some(x_mm), Some(y_mm)) = (
                     id("shooter"),

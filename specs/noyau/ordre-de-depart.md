@@ -46,9 +46,10 @@ Dans l'ordre ; le premier refus l'emporte. Un refus n'écrit aucun fait.
 3. Le nom désigne exactement un lieu ayant au moins un dock (`attente-et-docks.md`) et rattaché à un corps. Sinon `departure.unknown_destination`.
 4. Ce lieu n'est pas celui où le vaisseau est à quai ou en attente. Sinon `departure.same_place`.
 5. Le vaisseau est à quai, en attente ou à la dérive (`vol-et-carburant.md`, 3.2). En vol ou en approche : `departure.in_flight`.
-6. L'accélération respecte les bornes de `vol-et-carburant.md`, 3.4 : de 1 mm/s² au plus petit de la limite de vol et de poussée × 1 000 / *m₀*. Sinon `departure.bad_acceleration`.
-7. La station tourne autour d'un autre corps central que le point de départ (par exemple de la Terre vers Mars) : le noyau ne sait pas encore calculer ce trajet (`positions-orbitales.md`, refus `travel_different_center`). Refus `departure.out_of_reach`.
-8. Tout autre refus de la programmation (propriété absente, estimation du trajet impossible, dépassement) : `departure.refused`.
+6. Aucun autre joueur du vaisseau ne marche dans la station où il est à quai ; un joueur déconnecté ne compte pas. Sinon `departure.player_ashore`.
+7. L'accélération respecte les bornes de `vol-et-carburant.md`, 3.4 : de 1 mm/s² au plus petit de la limite de vol et de poussée × 1 000 / *m₀*. Sinon `departure.bad_acceleration`.
+8. La station tourne autour d'un autre corps central que le point de départ (par exemple de la Terre vers Mars) : le noyau ne sait pas encore calculer ce trajet (`positions-orbitales.md`, refus `travel_different_center`). Refus `departure.out_of_reach`.
+9. Tout autre refus de la programmation (propriété absente, estimation du trajet impossible, dépassement) : `departure.refused`.
 
 Acceptée, l'intention produit le fait existant `vessel.destination.programmed` v1 (vaisseau, destination, accélération), émis par le validateur d'intentions, d'auteur le personnage, `produced_by` l'intention. Sa conséquence est celle d'aujourd'hui : départ s'il reste du carburant, consommation, arrivée ou panne sèche, amarrage ou attente. Réservoir vide : la destination est enregistrée et rien ne bouge (`vol-et-carburant.md`, 3.4) ; la page PLAN le dit avant l'ordre.
 
@@ -61,7 +62,7 @@ Une intention rejouée (même identifiant) donne le même statut, comme `charact
 - **`sky`** porte `docks` : un élément par lieu ayant au moins un dock et rattaché à un corps, dans l'ordre des noms : `name` (nom du lieu) et `body` (clé de libellé du corps). Envoyé une fois, comme le reste du ciel. Sur le monde de départ : 46 stations.
 - **`pilot`**, bloc `vessel`, porte en plus :
   - `berth` : nom de la station où le vaisseau est à quai ou en attente ; absent en vol ou à la dérive ;
-  - `max_acceleration_mm_s2` : l'accélération maximale permise à la masse actuelle (borne du point 6).
+  - `max_acceleration_mm_s2` : l'accélération maximale permise à la masse actuelle (borne du point 7).
 
 ### 3.4 Page PLAN du MFD
 
