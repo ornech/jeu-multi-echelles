@@ -251,11 +251,43 @@ fn crew_death_and_uniform_survive_reopening_then_reset() {
             )
             .expect("seller hit");
     }
+    // The kernel declares the types of these two facts itself, without a definition fact.
+    kernel
+        .submit_intent(
+            4,
+            &Intent {
+                intent_id: "hall".into(),
+                character,
+                session_character: character,
+                body: IntentBody::StationPresence {
+                    module: 1,
+                    x_mm: 0,
+                    y_mm: 0,
+                    armed: false,
+                    present: true,
+                },
+            },
+        )
+        .expect("position in the station");
+    kernel
+        .submit_intent(
+            4,
+            &Intent {
+                intent_id: "nap".into(),
+                character,
+                session_character: character,
+                body: IntentBody::Rest {
+                    rest: kernel::Rest::Asleep,
+                },
+            },
+        )
+        .expect("nap");
     store.save(kernel.fact_log(), Some(4)).expect("save");
     drop(store);
     let (store, resumed, tick) =
         Store::open(&state, loaded.kernel.clone(), &loaded.zero_snapshot).expect("reopen");
     assert_eq!(tick, 4);
+    assert_eq!(resumed.fact_log().head(), kernel.fact_log().head());
     assert_eq!(resumed.crew_hp(victim), Some(0));
     assert_eq!(resumed.clerk_hp(counter), Some(0));
     assert!(!resumed.uniform_available(victim));

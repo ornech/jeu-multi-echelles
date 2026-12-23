@@ -279,36 +279,23 @@ fn import_fact(log: &mut FactLog, recorded: &str) -> Result<(), String> {
         }
         _ => return Err("world.persistence_format".to_owned()),
     };
-    let payload = match FactPayload::deserialize_typed(
-        fact_type,
-        version,
-        field("payload")?.clone(),
-    ) {
-        Ok(payload) => payload,
-        Err(_) => {
-            let declared = log.iter().any(|fact| matches!(fact.payload(), FactPayload::FactTypeDefined(def) if def.name == fact_type && def.version == version));
-            let built_in_action = version == 1
-                && matches!(
-                    fact_type,
-                    "character.projectile.hit"
-                        | "commerce.clerk.hit"
-                        | "character.uniform.taken"
-                        | "character.outfit.changed"
-                );
-            if !declared && !built_in_action {
-                return Err("world.persistence_payload".to_owned());
+    let payload =
+        match FactPayload::deserialize_typed(fact_type, version, field("payload")?.clone()) {
+            Ok(payload) => payload,
+            Err(_) => {
+                // The chained hashes and the replay prove that the kernel wrote this fact: no list
+                // of the types it declares itself is kept here, it would go stale.
+                let fields = serde_json::from_value(field("payload")?.clone())
+                    .map_err(|_| "world.persistence_payload")?;
+                FactPayload::Declared(DeclaredFact {
+                    fact: TypeRef {
+                        name: fact_type.to_owned(),
+                        version,
+                    },
+                    fields,
+                })
             }
-            let fields = serde_json::from_value(field("payload")?.clone())
-                .map_err(|_| "world.persistence_payload")?;
-            FactPayload::Declared(DeclaredFact {
-                fact: TypeRef {
-                    name: fact_type.to_owned(),
-                    version,
-                },
-                fields,
-            })
-        }
-    };
+        };
     let fact = log
         .append_recorded(tick, executor, causation, intent_id, rule, payload)
         .map_err(|_| "world.persistence_chain".to_owned())?;
