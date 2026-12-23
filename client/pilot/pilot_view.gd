@@ -27,6 +27,8 @@ const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
+const CockpitSound := preload("res://pilot/cockpit_sound.gd")
+const Flight := preload("res://pilot/mfd/flight.gd")
 
 ## The share of the height given to the windshield.
 const GLASS := 0.46
@@ -56,6 +58,7 @@ var _jump_pending := false
 var _jump_window: Dictionary = {}
 ## The jump of that window has placed the vessel: its emergence plays.
 var _emerged := true
+var sound: CockpitSound
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -103,6 +106,8 @@ func _init(catalogue: RefCounted) -> void:
 	jump_lever.fire_asked.connect(_fire)
 	controls.add_child(jump_lever)
 	add_child(controls)
+	sound = CockpitSound.new(settings.sound)
+	add_child(sound)
 	resized.connect(_lay_out)
 
 
@@ -194,6 +199,8 @@ func take_key(event: InputEventKey) -> bool:
 
 ## The answer to an order, shown on every PLAN page, and on the lever for a jump.
 func depart_result(answer: Dictionary) -> void:
+	if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
+		_say("notice")
 	if _jump_pending:
 		_jump_pending = false
 		jump_lever.result(answer)
@@ -210,7 +217,15 @@ func take_sky(message: Dictionary) -> void:
 func take_pilot(message: Dictionary, now_ms: int) -> void:
 	if message.get("state") == "on":
 		_resume_feed()
+	var known := sky.on()
+	var moored := sky.moored()
+	var cut_short := sky.cut_short
 	sky.take_pilot(message, now_ms)
+	if known and sky.on():
+		if sky.moored() != moored:
+			_say("release" if moored else "clamp")
+		if sky.cut_short and not cut_short:
+			_say("notice")
 	_refresh_throttle()
 	_follow_lever(now_ms)
 	if message.get("state") != "on" and visible:
@@ -261,7 +276,27 @@ func _follow_lever(now_ms: int) -> void:
 	var flight: Dictionary = sky.pilot.get("flight", {})
 	var flying := not flight.is_empty() \
 			and sky.world_ms(now_ms) < float(flight.get("arrival_ms", 0))
+	var charging := jump_lever.state == JumpLever.CHARGING
 	jump_lever.follow(sky.operational().get("vessel", {}), flying)
+	if charging and jump_lever.state == JumpLever.READY:
+		_say("ready")
+
+
+## A sound played once, for whoever sits at the controls only.
+func _say(what: String) -> void:
+	if visible:
+		sound.play(what)
+
+
+## The engines and the jump field heard at `now_ms`: nothing once the view is closed.
+func _hear(now_ms: int, delta: float) -> void:
+	var heard := visible and sky.on()
+	var vessel: Dictionary = sky.pilot.get("vessel", {})
+	var thrust := Flight.thrust_share(sky.pilot.get("flight", {}), sky.world_ms(now_ms),
+			float(vessel.get("max_acceleration_mm_s2", 0))) if heard else 0.0
+	var field: float = Hyperspace.intensity(hyperspace.phase, hyperspace.progress).warp \
+			if heard else 0.0
+	sound.follow(thrust, field, delta)
 
 
 ## The station of the jump chosen on PLAN, given to the lever.
@@ -324,8 +359,9 @@ func end() -> void:
 	radar.end()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var now := Time.get_ticks_msec()
 	if visible and sky.on():
-		var now := Time.get_ticks_msec()
 		glass.scene = windshield.show_sky(sky, now)
 		_play_jump(now)
+	_hear(now, delta)

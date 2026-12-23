@@ -759,7 +759,7 @@ func _paint_props(c: CanvasItem) -> void:
 				_delivery_counter(c, r)
 			"service_counter":
 				_delivery_counter(c, r)
-				_counter_plaque(c, r, str(prop.get("service_label", "")))
+				_counter_plaque(c, r, prop)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -800,7 +800,15 @@ func _counter(c: CanvasItem, r: Rect2) -> void:
 	c.draw_rect(inset, Color("38291f"), false, 2.0)
 
 
-func _counter_plaque(c: CanvasItem, counter: Rect2, label: String) -> void:
+## The transform in which to write about `at`, a point of an item turned by `turns` about `centre`:
+## a half turn is undone, so that nothing is written upside down.
+static func writing_transform(centre: Vector2, turns: int, at: Vector2) -> Transform2D:
+	var angle := turns * PI / 2.0
+	return Transform2D(0.0 if posmod(turns, 4) == 2 else angle, centre + at.rotated(angle))
+
+
+func _counter_plaque(c: CanvasItem, counter: Rect2, prop: Dictionary) -> void:
+	var label := str(prop.get("service_label", ""))
 	if label.is_empty():
 		return
 	var width := maxf(24.0, counter.size.x - 104.0)
@@ -815,9 +823,13 @@ func _counter_plaque(c: CanvasItem, counter: Rect2, label: String) -> void:
 	var size := 18
 	while size > 10 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width - 18.0:
 		size -= 1
-	var baseline := plaque.get_center().y + (font.get_ascent(size) - font.get_descent(size)) * 0.5
-	c.draw_string(font, Vector2(plaque.position.x + 9.0, baseline), label,
+	var baseline := (font.get_ascent(size) - font.get_descent(size)) * 0.5
+	var turns := int(prop.get("turns", 0))
+	var centre := _px(prop.rect).get_center() if turns != 0 else Vector2.ZERO
+	c.draw_set_transform_matrix(writing_transform(centre, turns, plaque.get_center()))
+	c.draw_string(font, Vector2(9.0 - width * 0.5, baseline), label,
 		HORIZONTAL_ALIGNMENT_CENTER, width - 18.0, size, Color("c4c0aa"))
+	c.draw_set_transform(centre, turns * PI / 2.0)
 	# Fixed, faint abrasion crosses both the old paint and the lettering.
 	for scratch in 4:
 		var at := plaque.position + Vector2(width * (0.17 + float(scratch) * 0.21),

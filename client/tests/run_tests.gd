@@ -26,6 +26,8 @@ const Crowd := preload("res://deck/crowd.gd")
 const TarmacMarks := preload("res://deck/tarmac_marks.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
+const CockpitSound := preload("res://pilot/cockpit_sound.gd")
+const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const WorldStore := preload("res://scripts/world_store.gd")
 const Windshield := preload("res://pilot/windshield.gd")
@@ -6673,4 +6675,60 @@ func test_needs() -> bool:
 func test_canteen() -> bool:
 	var suite := CanteenSuite.new()
 	expect(await suite.run(self) == 0, "canteen layout, dining animation and interrupted visits")
+	return true
+
+
+func test_counter_label_upright() -> bool:
+	var at := Vector2(20, 30)
+	for turns in 4:
+		var writing := DeckDrawing.writing_transform(Vector2(100, 200), turns, at)
+		expect(writing.x.x > -0.5, "%d quarter turns write upside down" % turns)
+		expect(writing.origin.is_equal_approx(Vector2(100, 200) + at.rotated(turns * PI / 2.0)),
+				"%d quarter turns move the label to %s" % [turns, writing.origin])
+	return true
+
+
+func test_cockpit_sounds() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(200000000, 0))
+	var before := Time.get_ticks_usec()
+	var alone := CockpitSound.new(view.settings.sound)
+	root.add_child(alone)
+	print("cockpit sounds made in %d ms" % ((Time.get_ticks_usec() - before) / 1000))
+	alone.free()
+	view.set_process(false)
+	view._process(5.0)
+	var mix := view.sound.mix_state()
+	expect(not mix.engine_on and not mix.jump_on and mix.last == "", "coasting is heard: %s" % mix)
+	view.take_pilot(_pilot_message(200000000, 0, _flight()), Time.get_ticks_msec())
+	view._process(5.0)
+	mix = view.sound.mix_state()
+	expect(mix.engine_on and mix.engine > 0.1 and mix.engine < 1.0,
+			"a light thrust is heard at %s" % mix.engine)
+	view.hyperspace.phase = "transit"
+	view._hear(Time.get_ticks_msec(), 5.0)
+	expect(view.sound.mix_state().jump == 1.0, "the jump is not heard")
+	view.depart_result({"type": "intent.result", "outcome": "accepted"})
+	expect(view.sound.mix_state().last == "", "an accepted order is announced")
+	view.depart_result({"type": "intent.result", "outcome": "rejected", "reason": "x"})
+	expect(view.sound.mix_state().last == "notice", "a refused order is not heard")
+	view.hide()
+	view._process(5.0)
+	mix = view.sound.mix_state()
+	expect(not mix.engine_on and not mix.jump_on, "the closed view still sounds: %s" % mix)
+	view.free()
+	return true
+
+
+func test_cockpit_clamps_heard() -> bool:
+	var berth := _pilot_message(200000000, 0)
+	berth.vessel.berth = "Quai d'essai"
+	var away := _pilot_message(200000000, 0)
+	var view: PilotView = await _drawn_pilot(berth)
+	expect(view.sky.moored() and view.sound.mix_state().last == "",
+			"sitting down at a berth is heard as a docking")
+	view.take_pilot(away, Time.get_ticks_msec())
+	expect(view.sound.mix_state().last == "release", "leaving the berth is not heard")
+	view.take_pilot(berth, Time.get_ticks_msec())
+	expect(view.sound.mix_state().last == "clamp", "docking is not heard")
+	view.free()
 	return true

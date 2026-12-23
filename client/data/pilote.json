@@ -15,6 +15,16 @@
     "charge": 8000,
     "emergence": 6000
   },
+  "sound": {
+    "statut": "DÉCISION DE CONCEPTION",
+    "fade_per_s": 0.8,
+    "engine_db": -15.0,
+    "jump_db": -20.0,
+    "clamp_db": -13.0,
+    "release_db": -20.0,
+    "notice_db": -19.0,
+    "ready_db": -21.0
+  },
   "neutral": "#8c8c8c",
   "bounded_m": 1000,
   "lowest": 1.0005,

@@ -1,0 +1,108 @@
+extends Node
+## The sounds heard from the pilot seat, each telling a state of the vessel: the engines at the
+## strength they push with, the jump field while it bends the sky, the clamps taken or let go at a
+## berth, one soft note for a refused order or a flight cut short, a higher one when the jump
+## becomes possible. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
+
+const Synth := preload("res://audio/synth.gd")
+
+## Levels in dB and the fade per second, from pilote.json (`sound`).
+var _settings: Dictionary
+var _engine: AudioStreamPlayer
+var _jump: AudioStreamPlayer
+var _once: Dictionary[String, AudioStreamPlayer] = {}
+var _levels := {"engine": 0.0, "jump": 0.0}
+## The last sound played once.
+var _last := ""
+
+
+func _init(settings: Dictionary) -> void:
+	_settings = settings
+
+
+func _ready() -> void:
+	_engine = _player(Synth.loop(_rumble(3.3), 0.7))
+	_jump = _player(Synth.loop(_field(4.0), 0.6, 0.0))
+	_once = {
+		"clamp": _player(Synth.once(Synth.thud(0.6), 0.8)),
+		"release": _player(Synth.once(Synth.hiss(0.9), 0.6)),
+		"notice": _player(Synth.once(_note(233.0, 1.1), 0.6)),
+		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
+	}
+
+
+## Follows the vessel each frame: the part of the highest thrust given and the strength of the
+## jump field, both from 0 to 1; both 0 when the pilot view is closed.
+func follow(thrust: float, field: float, delta: float) -> void:
+	var step := delta * float(_settings.fade_per_s)
+	# The ear hears small thrusts too: the root lifts them.
+	_fade(_engine, "engine", sqrt(clampf(thrust, 0.0, 1.0)), step)
+	_fade(_jump, "jump", clampf(field, 0.0, 1.0), step)
+
+
+## Plays `clamp`, `release`, `notice` or `ready`.
+func play(sound: String) -> void:
+	_last = sound
+	var player := _once[sound]
+	player.volume_db = float(_settings[sound + "_db"])
+	player.play()
+
+
+## The levels of the loops, whether they play, and the last sound played once.
+func mix_state() -> Dictionary:
+	return {"engine": _levels.engine, "jump": _levels.jump, "last": _last,
+			"engine_on": _engine.playing, "jump_on": _jump.playing}
+
+
+func _fade(player: AudioStreamPlayer, key: String, wanted: float, step: float) -> void:
+	_levels[key] = move_toward(_levels[key], wanted, step)
+	if _levels[key] <= 0.0:
+		if player.playing:
+			player.stop()
+		return
+	player.volume_db = float(_settings[key + "_db"]) + linear_to_db(_levels[key])
+	if not player.playing:
+		player.play()
+
+
+func _player(stream: AudioStreamWAV) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	add_child(player)
+	return player
+
+
+## The engines through the hull: deep filtered noise that breathes slowly, over two low tones.
+static func _rumble(seconds: float) -> PackedFloat32Array:
+	var out := Synth.buffer(seconds)
+	var noise := Synth.generator(307)
+	var low := 0.0
+	var lower := 0.0
+	for i in out.size():
+		var t := float(i) / Synth.RATE
+		low += (noise.randf_range(-1.0, 1.0) - low) * 0.045
+		lower += (low - lower) * 0.045
+		out[i] = lower * (3.2 + 0.5 * sin(TAU * t / 1.5)) \
+				+ sin(TAU * 46.0 * t) * 0.16 + sin(TAU * 92.0 * t) * 0.09
+	return out
+
+
+## The jump field: three close low tones that beat slowly against each
+## other, on whole periods over the 4 seconds of the loop.
+static func _field(seconds: float) -> PackedFloat32Array:
+	var out := Synth.buffer(seconds)
+	for i in out.size():
+		var t := float(i) / Synth.RATE
+		out[i] = sin(TAU * 110.0 * t) * 0.5 + sin(TAU * 110.5 * t) * 0.4 \
+				+ sin(TAU * 165.0 * t) * 0.2
+	return out
+
+
+## One soft note: a slow rise, then a slow fall.
+static func _note(hertz: float, seconds: float) -> PackedFloat32Array:
+	var out := Synth.buffer(seconds)
+	for i in out.size():
+		var t := float(i) / Synth.RATE
+		out[i] = smoothstep(0.0, 0.06, t) * exp(-t * 4.5) * smoothstep(seconds, seconds - 0.1, t) \
+				* (sin(TAU * hertz * t) + sin(TAU * hertz * 2.0 * t) * 0.15)
+	return out
