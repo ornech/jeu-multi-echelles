@@ -1066,6 +1066,25 @@ create table monde."offre_d_objet" (
   check ("prix" > 0)
 );
 
+create table monde."offre_de_vaisseau" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "boutique" text not null check (length("boutique") > 0),
+  "nom" text not null check (length("nom") > 0),
+  "pavillon" text not null check (length("pavillon") > 0),
+  "prix" bigint not null check ("prix" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  "motiver_la_vente" text not null check (length("motiver_la_vente") > 0),
+  "vendre_vaisseau" text not null check (length("vendre_vaisseau") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("prix" > 0)
+);
+
 create table monde."offrir" (
   "rang" bigint not null check ("rang" >= 0),
   "classe_de_vaisseau" text not null check (length("classe_de_vaisseau") > 0),
@@ -1790,6 +1809,12 @@ alter table monde."objet_trouvable" add foreign key ("trouver_objet")
 
 alter table monde."offre_d_objet" add foreign key ("vendre_objet")
   references monde."objet" ("id") deferrable initially deferred;
+
+alter table monde."offre_de_vaisseau" add foreign key ("motiver_la_vente")
+  references monde."motif_de_creation" ("id") deferrable initially deferred;
+
+alter table monde."offre_de_vaisseau" add foreign key ("vendre_vaisseau")
+  references monde."prereglage" ("id") deferrable initially deferred;
 
 alter table monde."offrir" add foreign key ("classe_de_vaisseau")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;

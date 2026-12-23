@@ -5,6 +5,7 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::cargo::Cargo;
@@ -303,6 +304,7 @@ impl Entities {
                 role,
                 ..
             } => {
+                self.leave_crews(*character, *vessel);
                 self.crew
                     .entry(*vessel)
                     .or_default()
@@ -321,6 +323,12 @@ impl Entities {
             FactPayload::Declared(declared) => {
                 if let Some(container) = Cargo::declared_container(declared) {
                     self.known.insert(container, EntityKind::CargoContainer);
+                }
+                // The shipyard moves the vessel it takes back off the numbered docks.
+                if let Some(sale) = crate::shipyard::Shipyard::sale(payload)
+                    && let Some(traded) = sale.traded
+                {
+                    self.set_berth(traded, Some((sale.station, None)));
                 }
             }
             _ => {}
@@ -391,6 +399,40 @@ impl Entities {
 
     pub(crate) fn vessel_place(&self, vessel: EntityId) -> Option<EntityId> {
         self.vessel_places.get(&vessel).copied()
+    }
+
+    /// A character joining the crew of `vessel` leaves the others, and the one it was aboard;
+    /// the logbook it holds and the robot serving it follow it there.
+    fn leave_crews(&mut self, character: EntityId, vessel: EntityId) {
+        let former: Vec<EntityId> = self
+            .crew
+            .iter()
+            .filter(|(other, crew)| **other != vessel && crew.contains_key(&character))
+            .map(|(other, _)| *other)
+            .collect();
+        for left in former {
+            if let Some(crew) = self.crew.get_mut(&left) {
+                crew.remove(&character);
+            }
+            if let Some(place) = self.vessel_places.get(&vessel)
+                && self.locations.get(&character) == self.vessel_places.get(&left)
+            {
+                self.locations.insert(character, *place);
+            }
+            let held = self.logbook_held_by(character);
+            if held.is_none() || self.logbook_of_vessel(left) != held {
+                continue;
+            }
+            if let Some(entry) = self.vessel_logbooks.remove(&left) {
+                self.originals.insert(entry.1, vessel);
+                if let (Some(robot), Some(place)) =
+                    (self.robots.get(&entry.1), self.vessel_places.get(&vessel))
+                {
+                    self.locations.insert(*robot, *place);
+                }
+                self.vessel_logbooks.insert(vessel, entry);
+            }
+        }
     }
 
     /// Moves a vessel: to the berth of a station, at a numbered dock or not, or away from

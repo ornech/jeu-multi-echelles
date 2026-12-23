@@ -86,6 +86,17 @@ pub struct DockedVesselView {
     pub hull: [u64; 2],
 }
 
+/// A vessel on sale at a shipyard counter.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct VesselOfferView {
+    pub offer: u64,
+    pub shop: String,
+    pub vessel_class: String,
+    /// Length and width of its class hull, in metres.
+    pub hull: [u64; 2],
+    pub price_credits: u64,
+}
+
 /// A faction represented at this port, whether or not it currently has a contract.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TradeFactionView {

@@ -778,10 +778,19 @@ impl Drop for Connection {
     }
 }
 
+/// What decides whether the port a connection was sent is still the right one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PortKey {
+    pub station: kernel::EntityId,
+    pub dock: u32,
+    pub owned_vessels: Vec<protocol::message::OwnedVessel>,
+}
+
 impl Connection {
-    /// The numbered dock of the player's vessel, if it is moored at a world establishment.
-    /// The network driver uses this cheap key to send a large plan only when it changes.
-    pub fn port_key(&self) -> Option<(u64, u32)> {
+    /// Where the player's vessel is moored and which vessels it owns there, if it is at a world
+    /// establishment. The network driver uses this cheap key to send a large plan only when it
+    /// changes.
+    pub fn port_key(&self) -> Option<PortKey> {
         let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
             return None;
         };
@@ -791,20 +800,39 @@ impl Connection {
         let kernel::VesselState::Moored { station } = port.vessel_state(character)? else {
             return None;
         };
-        Some((station.0, port.dock_of(vessel)?))
+        Some(PortKey {
+            station,
+            dock: port.dock_of(vessel)?,
+            owned_vessels: port
+                .vessels_owned_at(character, station)
+                .into_iter()
+                .map(|owned| protocol::message::OwnedVessel {
+                    vessel: owned.vessel.0,
+                    name: owned.name,
+                    vessel_class: owned.vessel_class,
+                    dock: owned.dock,
+                    commanded: owned.vessel == vessel,
+                })
+                .collect(),
+        })
     }
 
     /// The effective plan at the dock. Its first request writes a materialization fact and
     /// persists it before the plan is sent; later requests use the recorded content.
     pub fn port_layout(&self, tick: u64) -> Result<Option<ServerMessage>, String> {
-        let Some((place, dock)) = self.port_key() else {
+        let Some(PortKey {
+            station,
+            dock,
+            owned_vessels,
+        }) = self.port_key()
+        else {
             return Ok(None);
         };
         let Some(world) = &self.server.world else {
             return Ok(None);
         };
         let mut port = world.port.lock().map_err(|_| "world.locked")?;
-        let Some(json) = world.layout_for_place(&mut **port, tick, kernel::EntityId(place))? else {
+        let Some(json) = world.layout_for_place(&mut **port, tick, station)? else {
             return Ok(None);
         };
         let layout = serde_json::from_str(&json).map_err(|_| "places.invalid_recorded_layout")?;
@@ -822,11 +850,24 @@ impl Connection {
                 }
             })
             .collect();
+        let vessel_offers = port
+            .vessel_offers()
+            .into_iter()
+            .map(|sold| protocol::message::VesselOffer {
+                offer: sold.offer,
+                shop: sold.shop,
+                vessel_class: sold.vessel_class,
+                length_m: sold.hull[0],
+                price_credits: sold.price_credits,
+            })
+            .collect();
         Ok(Some(ServerMessage::PortLayout {
             tick,
             dock,
             layout,
             shops,
+            vessel_offers,
+            owned_vessels,
         }))
     }
 

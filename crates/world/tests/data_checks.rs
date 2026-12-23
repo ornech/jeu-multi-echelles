@@ -404,6 +404,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("objet_trouvable", "remplace_par", 6),
             column_notice("offre_d_objet", "provisoire", 14),
             column_notice("offre_d_objet", "remplace_par", 14),
+            column_notice("offre_de_vaisseau", "provisoire", 3),
+            column_notice("offre_de_vaisseau", "remplace_par", 3),
             column_notice("organisation", "regir_organisation", 2),
             column_notice("parole", "provisoire", 8),
             column_notice("parole", "remplace_par", 8),

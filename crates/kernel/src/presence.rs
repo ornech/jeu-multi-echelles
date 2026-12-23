@@ -173,6 +173,13 @@ impl Presence {
                 vessel, character, ..
             } => {
                 self.crew_vessel.insert(*character, *vessel);
+                if self
+                    .rooms
+                    .get(character)
+                    .is_some_and(|(aboard, _)| aboard != vessel)
+                {
+                    self.rooms.remove(character);
+                }
             }
             FactPayload::CharacterRoomChanged {
                 character,

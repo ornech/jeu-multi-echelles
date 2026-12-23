@@ -322,4 +322,48 @@ func _check_shop_menu() -> void:
 	check(requests.size() == 2, "a refused purchase can be tried again")
 	view.shop_item_result({"type": "intent.result", "outcome": "accepted"})
 	check(view.notice == view.texts.text("client.shop.bought"), "an accepted purchase is announced")
+	_check_shipyard(view)
 	view.free()
+
+
+func _check_shipyard(view: Node) -> void:
+	view._port_layout = {"modules": [{"id": 4, "function": "yard"}]}
+	view._port_offers = []
+	check(view._shop_of({"kind": "counter", "piece": "port_4_room"}).is_empty(), "a yard that sells nothing has no menu")
+	view._vessel_offers = [
+		{"offer": 21, "shop": "yard", "vessel_class": "small", "length_m": 8, "price_credits": 101},
+		{"offer": 22, "shop": "yard", "vessel_class": "large", "length_m": 20, "price_credits": 900},
+	]
+	view._owned_vessels = [
+		{"vessel": 5, "name": "Mine", "vessel_class": "small", "dock": 1, "commanded": true},
+		{"vessel": 6, "name": "Kept", "vessel_class": "large", "dock": 2, "commanded": false},
+	]
+	check(view._shop_of({"kind": "counter", "piece": "port_4_room"}) == "yard", "the yard's counter sells its vessels")
+	view.shown_room = "port_4_room"
+	view._shop_shown = "yard"
+	view.order_menu = "shipyard"
+	var listed: PackedStringArray = view._order_lines()
+	check(listed.size() == 5 and listed[1].contains("101") and listed[3].contains("Kept"), "the vessels for sale come first, then those left at the docks")
+	var orders: Array = []
+	var commands: Array = []
+	view.vessel_order_requested.connect(func(module: int, offer: int, trade_in: bool) -> void: orders.append([module, offer, trade_in]))
+	view.vessel_command_requested.connect(func(module: int, vessel: int) -> void: commands.append([module, vessel]))
+	view._choose(1)
+	check(orders.is_empty() and view.order_menu == "shipyard_deal", "a vessel is not bought before its price is settled")
+	var deal: PackedStringArray = view._order_lines()
+	check(deal[1].contains("101") and deal[2].contains("51") and deal[2].contains("Mine"), "the trade-in pays half of the new vessel, rounded down")
+	view._choose(2)
+	check(orders == [[4, 21, true]], "the second line hands the present vessel over")
+	view.vessel_shop_result({"type": "intent.result", "outcome": "refused", "reason": "shipyard.no_free_dock"}, true)
+	view._owned_vessels[0].commanded = false
+	view.order_menu = "shipyard_deal"
+	check(view._order_lines().size() == 3, "without a vessel in command there is nothing to trade in")
+	view._choose(2)
+	check(orders.size() == 1, "and the missing line orders nothing")
+	view.order_menu = "shipyard"
+	view._choose(4)
+	check(commands == [[4, 6]], "an owned vessel at the docks can be commanded again")
+	view.vessel_shop_result({"type": "intent.result", "outcome": "accepted"}, false)
+	check(view.notice == view.texts.text("client.shipyard.commanded"), "the change of command is announced")
+	var behind: Vector2 = view._behind_counter(Rect2(6, 4, 0.8, 2.6), Vector2(4, 4))
+	check(behind.x > 6.8, "the seller stands behind its counter, away from the customers")

@@ -278,6 +278,13 @@ impl PersonalItems {
         self.equipped.get(&wearer).copied()
     }
 
+    /// Whether an item lies on the floor of `vessel`.
+    pub(crate) fn lies_aboard(&self, vessel: EntityId) -> bool {
+        self.instances.values().any(|instance| {
+            matches!(&instance.location, ItemLocation::Floor { vessel: aboard, .. } if *aboard == vessel)
+        })
+    }
+
     pub fn instance(&self, item: ItemId) -> Option<&PersonalItemInstance> {
         self.instances.get(&item)
     }

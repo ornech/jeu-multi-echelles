@@ -58,6 +58,7 @@ mod retention;
 mod rng;
 mod routine;
 mod rule;
+mod shipyard;
 mod snapshot;
 mod space;
 mod speech;
@@ -136,8 +137,8 @@ pub use query::{
     EntryView, LogbookView, MacroscopicCohort, MacroscopicDelivery, MacroscopicMarketLine,
     MacroscopicProjection, NamedEntity, ParamView, PositionView, QueryRefusal, SituationAction,
     SituationConsequence, SituationConstraint, SituationObjective, TradeFactionView,
-    VesselCargoView, VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselPlanView,
-    VesselPropertyView, VesselSystemView, VesselView,
+    VesselCargoView, VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselOfferView,
+    VesselPlanView, VesselPropertyView, VesselSystemView, VesselView,
 };
 pub use quest::{QuestError, QuestRequest, QuestStage, QuestTemplate, Quests};
 pub use radar::{Blip, RadarImage};
@@ -161,6 +162,7 @@ pub use rule::{
     Rulebook, SeriesDeclaration, Source, Step, TypeRef, VariableBinding, admit, evaluate, is_name,
     parse_expr,
 };
+pub use shipyard::{ShipyardError, VesselOffer};
 pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,
     replay, replay_from_snapshot, state_hash, verify_prefix,

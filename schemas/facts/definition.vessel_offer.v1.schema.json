@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/definition.vessel_offer.v1.schema.json",
+  "title": "definition.vessel_offer",
+  "description": "A vessel sold new by the shipyards of a function: its preset, the name and the flag it is registered under, its price in whole credits and the reason of its registration.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "shop": {
+      "type": "string",
+      "minLength": 1
+    },
+    "vessel_preset": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "flag": {
+      "type": "string",
+      "minLength": 1
+    },
+    "price_credits": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "offer",
+    "shop",
+    "vessel_preset",
+    "name",
+    "flag",
+    "price_credits",
+    "reason"
+  ],
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}

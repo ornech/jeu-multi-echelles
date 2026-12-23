@@ -1,6 +1,9 @@
 //! End to end in one process: the server on an ephemeral port with the reference world, and the
 //! client of Alma (and of Gabriel on a second device) talking to it over TLS 1.3 and WebSocket.
 
+#[path = "../../world/tests/common/crewed.rs"]
+mod crewed;
+
 use std::path::Path;
 use std::sync::Arc;
 
@@ -1144,7 +1147,7 @@ async fn run_cargo_load(
 #[tokio::test]
 async fn a_delegated_cargo_load_names_a_crew_number() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut starting = server::starting::load(&root).unwrap();
+    let mut starting = server::starting::load_files(&root, &crewed::sources(&root)).unwrap();
     let account = starting.accounts[0].clone();
     let character = starting.kernel.controlled_character(&account).unwrap();
     let view = starting.kernel.vessel_view(character).expect("vessel view");
@@ -1967,7 +1970,7 @@ async fn order_server(scene: OrderScene, time: WorldTime) -> Running {
 #[tokio::test]
 async fn mq_t07_the_order_agent_writes_the_result_of_the_order() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let starting = server::starting::load(&root).unwrap();
+    let starting = server::starting::load_files(&root, &crewed::sources(&root)).unwrap();
     let awake = order_scene(&root, &starting, false).expect("a member to order");
     let (member, room) = (awake.member, awake.room.clone());
     let run = order_server(awake, starting.time).await;

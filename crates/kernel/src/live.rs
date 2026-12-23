@@ -41,6 +41,7 @@ use crate::relation::Relations;
 use crate::rescue::{self, Rescue, RescueError};
 use crate::retention::Retention;
 use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
+use crate::shipyard::Shipyard;
 use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchored};
 use crate::space::Space;
 use crate::supply::{self, Supply, SupplyError};
@@ -135,6 +136,8 @@ pub(crate) struct LiveState {
     pub(crate) contacts: Contacts,
     #[serde(default, skip_serializing_if = "PersonalItems::is_empty")]
     pub(crate) personal_items: PersonalItems,
+    #[serde(skip_serializing_if = "Shipyard::is_unused")]
+    pub(crate) shipyard: Shipyard,
     #[serde(skip_serializing_if = "Quests::is_unused")]
     pub(crate) quests: Quests,
     #[serde(skip_serializing_if = "Interceptions::is_unused")]
@@ -235,6 +238,7 @@ impl LiveState {
         self.doors.follow(fact);
         self.contacts.follow(fact);
         self.personal_items.follow(fact);
+        self.shipyard.follow(fact);
         self.quests.follow(fact);
         let around = flight::Around {
             entities: &self.entities,

@@ -500,6 +500,43 @@ impl Session {
         .await
     }
 
+    pub async fn shop_vessel(
+        &mut self,
+        module: u32,
+        offer: u64,
+        trade_in: bool,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.shop.vessel.order".into(),
+                type_version: 1,
+                payload: json!({"module": module, "offer": offer, "trade_in": trade_in}),
+            },
+        }))
+        .await
+    }
+
+    pub async fn command_vessel(
+        &mut self,
+        module: u32,
+        vessel: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "station.shop.vessel.command".into(),
+                type_version: 1,
+                payload: json!({"module": module, "vessel": vessel}),
+            },
+        }))
+        .await
+    }
+
     pub async fn police_bail(&mut self) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {

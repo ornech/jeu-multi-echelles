@@ -3376,6 +3376,72 @@ msgstr "E : Acheter ({shop})"
 msgid "client.shop.bought"
 msgstr "Achat effectué : l’objet est dans votre inventaire."
 
+msgid "client.shipyard.consult"
+msgstr "E : Consulter les vaisseaux"
+
+msgid "client.shipyard.title"
+msgstr "Chantier naval : quel vaisseau ?"
+
+msgid "client.shipyard.offer"
+msgstr "{vessel_class} — {role}, {length} m — {price} crédits"
+
+msgid "client.shipyard.command"
+msgstr "Prendre le commandement : {name} ({vessel_class}, quai {dock})"
+
+msgid "client.shipyard.deal"
+msgstr "{vessel_class} neuf : comment payez-vous ?"
+
+msgid "client.shipyard.buy"
+msgstr "{price} crédits, en gardant votre vaisseau à quai"
+
+msgid "client.shipyard.trade_in"
+msgstr "{price} crédits, avec la reprise de {name}"
+
+msgid "client.shipyard.bought"
+msgstr "Achat effectué : votre vaisseau vous attend à quai."
+
+msgid "client.shipyard.commanded"
+msgstr "Vous commandez ce vaisseau : il vous attend à quai."
+
+msgid "reason.vessel_purchase"
+msgstr "Achat d’un vaisseau"
+
+msgid "shipyard.unknown_offer"
+msgstr "Ce vaisseau n’est pas en vente."
+
+msgid "shipyard.not_present"
+msgstr "Approchez-vous du comptoir du chantier naval."
+
+msgid "shipyard.unavailable"
+msgstr "Le chantier naval est fermé."
+
+msgid "shipyard.insufficient_funds"
+msgstr "Vous n’avez pas assez de crédits pour ce vaisseau."
+
+msgid "shipyard.no_free_dock"
+msgstr "Aucun quai libre ne peut recevoir ce vaisseau."
+
+msgid "shipyard.no_vessel"
+msgstr "Vous n’avez pas de vaisseau à faire reprendre."
+
+msgid "shipyard.not_owner"
+msgstr "Ce vaisseau ne vous appartient pas."
+
+msgid "shipyard.vessel_away"
+msgstr "Ce vaisseau n’est pas à quai ici."
+
+msgid "shipyard.crew_aboard"
+msgstr "Des membres d’équipage servent encore sur votre vaisseau."
+
+msgid "shipyard.cargo_aboard"
+msgstr "Déchargez votre vaisseau avant de le faire reprendre."
+
+msgid "shipyard.items_aboard"
+msgstr "Retirez vos objets de votre vaisseau avant de le faire reprendre."
+
+msgid "shipyard.already_commanded"
+msgstr "Vous commandez déjà ce vaisseau."
+
 msgid "shop.not_present"
 msgstr "Approchez-vous du comptoir de la boutique."
 

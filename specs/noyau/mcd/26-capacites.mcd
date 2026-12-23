@@ -6,6 +6,12 @@ DOTER, 11 DOTATION_DE_DÉPART, 0N OBJET
 CONVENTION_D_OBJETS: id convention d'objets, objets portés, objets au casier, statut, source, provisoire, remplacé par
 OFFRE_D_OBJET: id offre d'objet, boutique, prix, statut, source, provisoire, remplacé par
 VENDRE_OBJET, 11 OFFRE_D_OBJET, 0N OBJET
+% Vaisseaux neufs que vend un chantier naval ; le motif est celui de l'enregistrement du vaisseau vendu.
+PRÉRÉGLAGE: id préréglage
+MOTIF_DE_CRÉATION: id motif
+OFFRE_DE_VAISSEAU: id offre de vaisseau, boutique, nom, pavillon, prix, statut, source, provisoire, remplacé par
+VENDRE_VAISSEAU, 11 OFFRE_DE_VAISSEAU, 0N PRÉRÉGLAGE
+MOTIVER_LA_VENTE, 11 OFFRE_DE_VAISSEAU, 0N MOTIF_DE_CRÉATION
 % Ce qui traîne dans les ports au départ : un port sur `intervalle`, dans la première salle de cette fonction.
 OBJET_TROUVABLE: id objet trouvable, fonction de salle, intervalle, statut, source, provisoire, remplacé par
 TROUVER_OBJET, 11 OBJET_TROUVABLE, 0N OBJET

@@ -547,6 +547,34 @@ fn footprint_fits(vessel: EntityId, station: EntityId, dock: u32, around: &Aroun
     }
 }
 
+/// The free dock of `station` a vessel of this hull is delivered at, the one `leaving` holds
+/// counted as free.
+pub(crate) fn delivery_dock(
+    hull: [u64; 2],
+    station: EntityId,
+    leaving: Option<EntityId>,
+    around: &Around,
+) -> Option<u32> {
+    let left = leaving
+        .filter(|vessel| around.entities.moored_at(*vessel) == Some(station))
+        .and_then(|vessel| around.entities.dock_of(vessel));
+    let Some(count) = around.entities.docks_of(station) else {
+        return left.or_else(|| around.entities.free_dock(station));
+    };
+    let mut free = (1..=count).filter(|dock| {
+        left == Some(*dock)
+            || around
+                .entities
+                .check_dock(station, Some(*dock), true)
+                .is_ok()
+    });
+    match around.dock_sizes.get(&station) {
+        Some(None) => None,
+        None => free.next(),
+        Some(Some(capacities)) => best_compatible_dock(hull, capacities, free),
+    }
+}
+
 fn free_compatible_dock(vessel: EntityId, station: EntityId, around: &Around) -> Option<u32> {
     let Some(count) = around.entities.docks_of(station) else {
         return around

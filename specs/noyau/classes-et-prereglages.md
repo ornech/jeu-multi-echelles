@@ -16,7 +16,7 @@ Vocabulaire (décision `2026-11-29-module-et-systeme-embarque.md`) :
 - **module** : espace installé à bord, qui occupe une place de module (module médical, lieu de vie, cabine équipage, soute).
 - **catégorie** : une des dix fonctions (propulsion, énergie, chaleur, support vie, structure, capteurs et communications, navigation, cargo, médical, sécurité).
 
-Hors périmètre : changement d'un système embarqué en cours de jeu, achat d'un vaisseau, nombre définitif de places de module (fixé avec l'espace de vie), contenu des écrans et des MFD, caractéristiques d'un capteur ou d'une arme, désignation du vaisseau d'un joueur.
+Hors périmètre : changement d'un système embarqué en cours de jeu, achat d'un vaisseau (`docs/decisions/2026-12-23-chantier-naval.md`), nombre définitif de places de module (fixé avec l'espace de vie), contenu des écrans et des MFD, caractéristiques d'un capteur ou d'une arme, désignation du vaisseau d'un joueur.
 
 ## 2. Exigences couvertes
 

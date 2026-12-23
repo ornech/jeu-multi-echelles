@@ -77,6 +77,7 @@
 - OBJET (_id objet_, désignation, sprite, portable, fonctions, statut, source)
 - OBJET_PERSONNEL (_id objet personnel_, quantité, emplacement, module, #id objet!, #id lieu?, #id personnage?)
 - OBJET_TROUVABLE (_id objet trouvable_, fonction de salle, intervalle, statut, source, provisoire, remplacé par, #id objet!)
+- OFFRE_DE_VAISSEAU (_id offre de vaisseau_, boutique, nom, pavillon, prix, statut, source, provisoire, remplacé par, #id motif!, #id préréglage!)
 - OFFRE_D_OBJET (_id offre d'objet_, boutique, prix, statut, source, provisoire, remplacé par, #id objet!)
 - OFFRIR (_#id classe de vaisseau_, _#id sorte_, emplacements)
 - ORGANISATION (_id organisation_, nom¹, type, #id lieu 1?, #id statuts!², #id lieu 2?)

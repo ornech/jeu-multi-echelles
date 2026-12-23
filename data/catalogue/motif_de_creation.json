@@ -13,5 +13,10 @@
     "id": "fresh_start",
     "designation": "reason.fresh_start",
     "admis_en_genese": 0
+  },
+  {
+    "id": "vessel_purchase",
+    "designation": "reason.vessel_purchase",
+    "admis_en_genese": 0
   }
 ]

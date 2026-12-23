@@ -293,6 +293,8 @@ func _enter_aboard() -> void:
 	aboard.recovery_requested.connect(_order_need.bind(true, "recover"))
 	aboard.clinic_care_requested.connect(_order_clinic_care)
 	aboard.shop_item_requested.connect(_order_shop_item)
+	aboard.vessel_order_requested.connect(_order_vessel)
+	aboard.vessel_command_requested.connect(_command_vessel)
 	aboard.quests_received.connect(_quests_received)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
@@ -1029,6 +1031,16 @@ func _order_shop_item(module: int, offer: int) -> void:
 	_send_next_hit()
 
 
+func _order_vessel(module: int, offer: int, trade_in: bool) -> void:
+	_hit_queue.append(["shop_vessel", module, offer, trade_in])
+	_send_next_hit()
+
+
+func _command_vessel(module: int, vessel: int) -> void:
+	_hit_queue.append(["command_vessel", module, vessel])
+	_send_next_hit()
+
+
 func _quest(kind: String, handle: int) -> void:
 	_hit_queue.append([kind, handle, ""])
 	_send_next_hit()
@@ -1073,6 +1085,11 @@ func _send_next_hit() -> void:
 				answer = feed.shop_item(int(next[1]), int(next[2]))
 				if answer.get("outcome") == "accepted":
 					answer["balance_reading"] = feed.request("balance")
+			"shop_vessel":
+				answer = feed.shop_vessel(int(next[1]), int(next[2]), bool(next[3]))
+				if answer.get("outcome") == "accepted":
+					answer["balance_reading"] = feed.request("balance")
+			"command_vessel": answer = feed.command_vessel(int(next[1]), int(next[2]))
 			"station_police_contact": answer = feed.police_contact(int(next[1]))
 			"door": answer = feed.door_event(str(next[1]), bool(next[2]), str(next[3]),
 					str(next[4]), int(next[5]), int(next[6]))
@@ -1097,9 +1114,13 @@ func _send_next_hit() -> void:
 func _hit_done(kind: String, answer: Dictionary) -> void:
 	_hit_thread.wait_to_finish()
 	_hit_thread = null
-	if aboard != null and kind in ["canteen_meal", "clinic_care", "shop_item"]:
+	if aboard != null and kind == "command_vessel":
+		aboard.vessel_shop_result(answer, false)
+	if aboard != null and kind in ["canteen_meal", "clinic_care", "shop_item", "shop_vessel"]:
 		if kind == "shop_item":
 			aboard.shop_item_result(answer)
+		elif kind == "shop_vessel":
+			aboard.vessel_shop_result(answer, true)
 		elif kind == "clinic_care":
 			aboard.clinic_care_result(answer)
 		else:

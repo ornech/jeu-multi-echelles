@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.shop.vessel.purchased.v1.schema.json",
+  "title": "station.shop.vessel.purchased",
+  "description": "Vessel bought at a shipyard; it waits at a dock of the port. `traded_vessel` is the old vessel left in part payment, 0 without one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "character",
+    "module",
+    "creditor",
+    "amount",
+    "offer",
+    "vessel",
+    "traded_vessel"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "creditor": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "vessel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "traded_vessel": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

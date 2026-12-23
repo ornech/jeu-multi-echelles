@@ -1920,6 +1920,18 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             }));
             // The Logbook of a vessel has one rights holder: the first played character aboard.
             if logbook_vessels.insert(m.vessel) {
+                // The vessel an account names is the property of its character, who may trade
+                // it in or leave it for another.
+                let named = game
+                    .accounts
+                    .iter()
+                    .any(|a| a.account == *account && a.vessel.is_some());
+                if named
+                    && let Some(vessel) = rows.get_mut("vaisseau").and_then(|v| v.get_mut(m.vessel))
+                {
+                    vessel["posseder_par_organisation"] = json!(null);
+                    vessel["posseder_par_personnage"] = id.clone();
+                }
                 logbook_holders.push((id, vessel_ids[m.vessel]));
             }
         }

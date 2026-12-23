@@ -8,6 +8,8 @@ extends SubViewportContainer
 signal canteen_meal_requested(module: int)
 signal clinic_care_requested(module: int)
 signal shop_item_requested(module: int, offer: int)
+signal vessel_order_requested(module: int, offer: int, trade_in: bool)
+signal vessel_command_requested(module: int, vessel: int)
 
 signal move_requested(room: String)
 ## An interactive piece of the plan was used: its interaction identifier, the screen it opens
@@ -445,6 +447,11 @@ var holding := ""
 var _paid_meal := false
 var _meal_pending := false
 var _port_offers: Array = []
+## The vessels the shipyard of this port sells, and those the character owns at its docks.
+var _vessel_offers: Array = []
+var _owned_vessels: Array = []
+## The vessel offer whose price is being settled.
+var _vessel_offer := {}
 var _shop_shown := ""
 var _shop_pending := false
 var _meal_order_room := ""
@@ -565,7 +572,10 @@ func receive(message: Dictionary) -> void:
 	var key := JSON.stringify([class_key, vessel_received])
 	var first := plan == null or class_key != str(_vessel_source.get("vessel_class", ""))
 	var rebuild := key != _plan_key
-	var kept_player := _player_display_state() if not first else {}
+	# Taking the command of another vessel from a port room leaves the character in that room.
+	var ashore: bool = first and plan != null and _joined_berth == dock_name \
+			and plan.piece_named(shown_room).get("local_only", false)
+	var kept_player := _player_display_state() if not first or ashore else {}
 	if rebuild:
 		_trace_connection("view.receive rebuild_plan")
 		_vessel_source = {
@@ -581,8 +591,9 @@ func receive(message: Dictionary) -> void:
 			_joined_berth = ""
 		_build(received_plan, class_key)
 		_plan_key = key
-		if not first:
+		if not kept_player.is_empty():
 			_restore_player_display(kept_player)
+			ashore = ashore and shown_room == str(kept_player.room)
 	elif trade_changed:
 		_refresh_trade_furniture()
 	state = "aboard"
@@ -666,7 +677,9 @@ func receive(message: Dictionary) -> void:
 		_apply_outfit()
 	var previous_server_room := server_room
 	server_room = str(me.get("room", ""))
-	if first:
+	if ashore:
+		pending = ""
+	elif first:
 		pending = ""
 		_trace_connection("view.receive initial_place room=%s" % server_room)
 		_place_in(server_room)
@@ -1283,6 +1296,16 @@ func _choose(digit: int) -> void:
 			_shop_pending = true
 			shop_item_requested.emit(_port_module_of(shown_room), int(offers[digit - 1].offer))
 		return
+	if order_menu == "shipyard":
+		_choose_vessel(digit)
+		return
+	if order_menu == "shipyard_deal":
+		order_menu = ""
+		if (digit == 1 or digit == 2 and not _commanded_vessel().is_empty()) and not _shop_pending:
+			_shop_pending = true
+			vessel_order_requested.emit(_port_module_of(shown_room), int(_vessel_offer.offer),
+					digit == 2)
+		return
 	if order_menu == "galley":
 		_serve(digit)
 		return
@@ -1354,6 +1377,10 @@ func _order_lines() -> PackedStringArray:
 				"price": int(offers[i].price_credits)})])
 		listed.append(texts.text("client.aboard.order_cancel"))
 		return listed
+	if order_menu == "shipyard":
+		return _shipyard_lines()
+	if order_menu == "shipyard_deal":
+		return _vessel_deal_lines()
 	if order_menu == "galley":
 		var served := PackedStringArray([texts.text("client.galley.title")])
 		var items: Array = _settings.galley.items
@@ -2652,7 +2679,7 @@ func handle_game_input(event: InputEvent) -> void:
 			"canteen_order": order_menu = "canteen"
 			"shop_order":
 				_shop_shown = str(interaction.shop)
-				order_menu = "shop"
+				order_menu = "shop" if _vessels_sold_in(_shop_shown).is_empty() else "shipyard"
 			"canteen_return": _drop_holding()
 			"canteen_sit": _sit_canteen(str(interaction.seat_key))
 		_show_state()
@@ -4352,6 +4379,14 @@ func _add_station_clerk() -> void:
 		return
 
 
+## Where a seller stands: against the long side of its counter turned away from the room's centre.
+func _behind_counter(counter: Rect2, room_centre: Vector2) -> Vector2:
+	var centre := counter.get_center()
+	var across := Vector2.RIGHT if counter.size.y > counter.size.x else Vector2.DOWN
+	var side := -1.0 if (room_centre - centre).dot(across) > 0.0 else 1.0
+	return centre + across * side * (counter.size.dot(across) * 0.5 + 0.35)
+
+
 ## Adds a visible, non-interactive attendant to each fixed shop without an existing clerk.
 func _add_shop_attendants() -> void:
 	if _station_plan == null:
@@ -4393,6 +4428,23 @@ func _add_shop_attendants() -> void:
 			_shop_attendants[name] = actor
 		actor.position = position_px
 		actor.facing = front
+		actor.visible = docked
+	for counter: Dictionary in _station_plan.props:
+		if _vessels_sold_in(_shop_of(counter)).is_empty():
+			continue
+		var name := "%s:vessels" % str(counter.piece)
+		seen[name] = true
+		var actor: Avatar = _shop_attendants.get(name)
+		if actor == null:
+			actor = _add_avatar(Color("395b72"))
+			actor.name = "ShopAttendant_vessels"
+			actor.greyscale = true
+			actor.pose = "tablet"
+			_shop_attendants[name] = actor
+		var room_centre: Vector2 = _station_plan.centre_of(str(counter.piece))
+		var behind := _behind_counter(counter.rect, room_centre)
+		actor.position = behind * PX
+		actor.facing = (counter.rect.get_center() - behind).normalized()
 		actor.visible = docked
 	for name: String in _shop_attendants.keys():
 		if not seen.has(name):
@@ -4639,6 +4691,11 @@ func _clear_world() -> void:
 		_shot_hit_avatar.modulate = Color.WHITE
 	_shot_hit_avatar = null
 	_shot_hit_left = 0.0
+	quest_requesters.clear()
+	quest_bubbles.clear()
+	_requester_rooms.clear()
+	_requester_heard.clear()
+	_leaving_requesters.clear()
 	_training_target = null
 	_training_target_room = ""
 	pistol_drawn = false
@@ -5067,6 +5124,8 @@ func take_port_layout(message: Dictionary) -> void:
 	if incoming.is_empty() or int(message.get("dock", 0)) <= 0:
 		return
 	_port_offers = message.get("shops", [])
+	_vessel_offers = message.get("vessel_offers", [])
+	_owned_vessels = message.get("owned_vessels", [])
 	if _port_dock == int(message.dock) and _port_layout == incoming:
 		return
 	_port_layout = incoming.duplicate(true)
@@ -5300,13 +5359,11 @@ func take_pilot(message: Dictionary) -> void:
 	# The berth can be learnt while holding, before the docking: the station rooms join the plan
 	# when the vessel is docked and the plan shown does not hold them yet.
 	if at_dock and dock_name != _joined_berth and not _vessel_source.is_empty():
-		var saved_room := shown_room
-		var saved_position := position_m
+		var kept_player := _player_display_state()
 		var saved_server_room := server_room
 		var saved_pending := pending
 		var saved_cargo := cargo.duplicate(true)
 		var saved_market := market.duplicate(true)
-		var saved_zoom := camera.zoom if camera != null else Vector2.ONE * ZOOM_START
 		_plan_key = ""
 		_build(_combined_plan(_vessel_source.get("plan", {})),
 				str(_vessel_source.get("vessel_class", "")))
@@ -5316,14 +5373,11 @@ func take_pilot(message: Dictionary) -> void:
 		pending = saved_pending
 		cargo = saved_cargo
 		market = saved_market
-		if not saved_room.is_empty() and not plan.piece_named(saved_room).is_empty():
-			shown_room = saved_room
-			position_m = saved_position
-			avatar.position = position_m * PX
-		camera.zoom = saved_zoom
 		_set_docked(true)
+		_restore_player_display(kept_player)
 		if not _aboard_source.is_empty():
 			_show_aboard_people(_aboard_source)
+			_sync_quest_requesters()
 		_update_hatch_state()
 		return
 	if at_dock:
@@ -6186,10 +6240,88 @@ func _shop_offers(shop: String) -> Array:
 	return _port_offers.filter(func(entry: Dictionary) -> bool: return str(entry.shop) == shop)
 
 
+## The vessels a shop called `shop` sells: only a shipyard has any.
+func _vessels_sold_in(shop: String) -> Array:
+	return _vessel_offers.filter(func(entry: Dictionary) -> bool: return str(entry.shop) == shop)
+
+
+## The vessel the character commands, when it owns it and it lies at this port; else empty.
+func _commanded_vessel() -> Dictionary:
+	for owned: Dictionary in _owned_vessels:
+		if bool(owned.commanded):
+			return owned
+	return {}
+
+
+func _vessels_left_docked() -> Array:
+	return _owned_vessels.filter(func(owned: Dictionary) -> bool: return not bool(owned.commanded))
+
+
+## The price left once the vessel handed over has paid half of the new one.
+func _price_with_trade_in(price: int) -> int:
+	@warning_ignore("integer_division")
+	return price - price / 2
+
+
+func _choose_vessel(digit: int) -> void:
+	var offers := _vessels_sold_in(_shop_shown)
+	var docked_here := _vessels_left_docked()
+	order_menu = ""
+	if digit < 1 or _shop_pending:
+		return
+	if digit <= offers.size():
+		_vessel_offer = offers[digit - 1]
+		order_menu = "shipyard_deal"
+	elif digit <= offers.size() + docked_here.size():
+		_shop_pending = true
+		vessel_command_requested.emit(_port_module_of(shown_room),
+				int(docked_here[digit - offers.size() - 1].vessel))
+
+
+func _shipyard_lines() -> PackedStringArray:
+	var listed := PackedStringArray([texts.text("client.shipyard.title")])
+	for sold: Dictionary in _vessels_sold_in(_shop_shown):
+		listed.append("%d : %s" % [listed.size(), texts.text("client.shipyard.offer", {
+			"vessel_class": texts.text(str(sold.vessel_class)),
+			"role": texts.text(str(sold.vessel_class) + ".role"),
+			"length": int(sold.length_m), "price": int(sold.price_credits)})])
+	for owned: Dictionary in _vessels_left_docked():
+		listed.append("%d : %s" % [listed.size(), texts.text("client.shipyard.command", {
+			"name": str(owned.name), "vessel_class": texts.text(str(owned.vessel_class)),
+			"dock": int(owned.dock)})])
+	listed.append(texts.text("client.aboard.order_cancel"))
+	return listed
+
+
+func _vessel_deal_lines() -> PackedStringArray:
+	var price := int(_vessel_offer.price_credits)
+	var lines := PackedStringArray([
+		texts.text("client.shipyard.deal", {
+			"vessel_class": texts.text(str(_vessel_offer.vessel_class))}),
+		"1 : " + texts.text("client.shipyard.buy", {"price": price})])
+	var handed_over := _commanded_vessel()
+	if not handed_over.is_empty():
+		lines.append("2 : " + texts.text("client.shipyard.trade_in", {
+			"price": _price_with_trade_in(price), "name": str(handed_over.name)}))
+	lines.append(texts.text("client.aboard.order_cancel"))
+	return lines
+
+
+## The answer to a vessel bought, or taken command of, at the shipyard.
+func vessel_shop_result(answer: Dictionary, bought: bool) -> void:
+	_shop_pending = false
+	if answer.get("outcome") != "accepted":
+		show_action_refusal(answer)
+		return
+	notice = texts.text("client.shipyard.bought" if bought else "client.shipyard.commanded")
+	_show_state()
+
+
 ## The shop whose counter is `prop`, or "" when it is no counter or its shop sells nothing. A
 ## market place holds several shops, each with the counter of its rank.
 func _shop_of(prop: Dictionary) -> String:
-	if _port_offers.is_empty() or not str(prop.get("kind", "")) in ["counter", "service_counter"]:
+	if _port_offers.is_empty() and _vessel_offers.is_empty() \
+			or not str(prop.get("kind", "")) in ["counter", "service_counter"]:
 		return ""
 	var id := _port_module_of(str(prop.get("piece", "")))
 	for module: Dictionary in _port_layout.get("modules", []):
@@ -6202,7 +6334,7 @@ func _shop_of(prop: Dictionary) -> String:
 			if not rank.is_valid_int() or int(rank) >= places.size():
 				return ""
 			shop = str(places[int(rank)])
-		return shop if not _shop_offers(shop).is_empty() else ""
+		return "" if _shop_offers(shop).is_empty() and _vessels_sold_in(shop).is_empty() else shop
 	return ""
 
 
@@ -6415,6 +6547,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 		"personal_storage":
 			return texts.text("client.aboard.use_object")
 		"shop_order":
+			if not _vessels_sold_in(str(interaction.shop)).is_empty():
+				return texts.text("client.shipyard.consult")
 			return texts.text("client.shop.order", {"shop": str(interaction.shop)})
 		"canteen_order":
 			return texts.text("client.canteen.order")

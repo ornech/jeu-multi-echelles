@@ -418,6 +418,29 @@ fn an_impossible_recipe_is_refused_with_the_base() {
     );
 }
 
+/// A shipyard stands in the large ports only, whoever controls them.
+#[test]
+fn only_the_large_ports_have_a_shipyard() {
+    let (modules, file) = (modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let large = file["grands_ports"].as_object().unwrap();
+    let yards: Vec<_> = large.values().flat_map(entries).collect();
+    for kind in file["par_genre"].as_object().unwrap().keys() {
+        for (on_ground, under_state) in [(true, true), (true, false), (false, true), (false, false)]
+        {
+            let mut port = base("port", 6, 2_000);
+            port.kind = kind.clone();
+            port.on_ground = on_ground;
+            port.under_state = under_state;
+            let port = assemble(&port, &recipe, &modules, 2).unwrap();
+            for yard in &yards {
+                let expected = usize::from(large.contains_key(kind));
+                assert_eq!(count(&port, yard), expected, "{kind}");
+            }
+        }
+    }
+}
+
 /// LX-T09: police offices stay peripheral; public counters move inside the hall.
 #[test]
 fn police_and_counter_follow_the_control_of_the_base() {

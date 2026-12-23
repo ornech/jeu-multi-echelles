@@ -433,6 +433,29 @@ pub struct ShopOffer {
     pub price_credits: u64,
 }
 
+/// A vessel sold at the counter of one function of a port.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VesselOffer {
+    pub offer: u64,
+    pub shop: String,
+    /// Translation key of the vessel class.
+    pub vessel_class: String,
+    pub length_m: u64,
+    pub price_credits: u64,
+}
+
+/// A vessel the character owns, moored at this port.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnedVessel {
+    /// Handle to give back when taking its command.
+    pub vessel: u64,
+    pub name: String,
+    pub vessel_class: String,
+    pub dock: u32,
+    /// The character commands it now.
+    pub commanded: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PersonalItemEntry {
     pub id: u64,
@@ -617,6 +640,12 @@ pub enum ServerMessage {
         /// What the shops of the port sell.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         shops: Vec<ShopOffer>,
+        /// What the shipyards of the port sell.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        vessel_offers: Vec<VesselOffer>,
+        /// The character's own vessels moored here.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        owned_vessels: Vec<OwnedVessel>,
     },
     /// What the character perceives of its vessel at a tick, sent without request
     /// (specs/noyau/bord-du-vaisseau.md, section 3.1). No entity identifier.

@@ -464,6 +464,17 @@ OBJET_TROUVABLE	source			normal_attribute	False
 OBJET_TROUVABLE	provisoire			normal_attribute	False					
 OBJET_TROUVABLE	remplacé par			normal_attribute	False					
 OBJET_TROUVABLE	id objet	!		foreign_key	False	OBJET	OBJET	TROUVER_OBJET		
+OFFRE_DE_VAISSEAU	id offre de vaisseau	!		primary_key	True					
+OFFRE_DE_VAISSEAU	boutique			normal_attribute	False					
+OFFRE_DE_VAISSEAU	nom			normal_attribute	False					
+OFFRE_DE_VAISSEAU	pavillon			normal_attribute	False					
+OFFRE_DE_VAISSEAU	prix			normal_attribute	False					
+OFFRE_DE_VAISSEAU	statut			normal_attribute	False					
+OFFRE_DE_VAISSEAU	source			normal_attribute	False					
+OFFRE_DE_VAISSEAU	provisoire			normal_attribute	False					
+OFFRE_DE_VAISSEAU	remplacé par			normal_attribute	False					
+OFFRE_DE_VAISSEAU	id motif	!		foreign_key	False	MOTIF_DE_CRÉATION	MOTIF_DE_CRÉATION	MOTIVER_LA_VENTE		
+OFFRE_DE_VAISSEAU	id préréglage	!		foreign_key	False	PRÉRÉGLAGE	PRÉRÉGLAGE	VENDRE_VAISSEAU		
 OFFRE_D_OBJET	id offre d'objet	!		primary_key	True					
 OFFRE_D_OBJET	boutique			normal_attribute	False					
 OFFRE_D_OBJET	prix			normal_attribute	False					

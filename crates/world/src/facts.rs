@@ -939,6 +939,23 @@ fn items(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
     Ok(out)
 }
 
+/// The vessels the shipyards sell, each built from a preset already defined.
+fn vessel_offers(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
+    let mut out = Vec::new();
+    for r in each(c, "offre_de_vaisseau") {
+        out.push(FactPayload::VesselOfferDefined {
+            offer: r.text("id")?.parse().map_err(|_| r.bad("id"))?,
+            shop: r.text("boutique")?,
+            vessel_preset: r.text("vendre_vaisseau")?,
+            name: r.text("nom")?,
+            flag: r.text("pavillon")?,
+            price_credits: r.number("prix")?,
+            reason: r.text("motiver_la_vente")?,
+        });
+    }
+    Ok(out)
+}
+
 /// One definition per quest template of the catalogue (QC-R1).
 fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, LoadError> {
     let mut out = Vec::new();
@@ -1372,6 +1389,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     }
     let reason = reason.ok_or_else(|| LoadError::new(Cause::NoCreationReason))?;
     let mut facts = definitions(src, &reason)?;
+    facts.extend(vessel_offers(&src.catalogue)?);
     // Among the definitions of the catalogue, after the classes, whose plans the starting genre
     // must name once.
     let presence = presence::convention(src, &reason, &facts)?;

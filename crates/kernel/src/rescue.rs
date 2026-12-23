@@ -342,6 +342,13 @@ impl Rescue {
                 | crate::fact::Owner::Organisation(owner)) = *owner;
                 self.owners.insert(*vessel, owner);
             }
+            payload if crate::shipyard::Shipyard::sale(payload).is_some() => {
+                if let Some(sale) = crate::shipyard::Shipyard::sale(payload)
+                    && let Some(traded) = sale.traded
+                {
+                    self.owners.insert(traded, sale.station);
+                }
+            }
             FactPayload::DistressNatureDefined { code, .. } => {
                 self.natures.insert(*code);
             }

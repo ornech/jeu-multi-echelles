@@ -101,6 +101,18 @@ pub enum IntentBody {
         module: u32,
         offer: u64,
     },
+    /// Buys a vessel at the shipyard the character stands in and takes its command, leaving
+    /// the former vessel in part payment or not.
+    VesselOrder {
+        module: u32,
+        offer: u64,
+        trade_in: bool,
+    },
+    /// Takes, at a shipyard, the command of another vessel the character owns there.
+    VesselCommand {
+        module: u32,
+        vessel: EntityId,
+    },
     Door {
         station: bool,
         first: String,
@@ -413,6 +425,8 @@ pub enum IntentRejection {
     Basket(alloc::vec::Vec<crate::commerce::LineReview>),
     SystemControl(&'static str),
     PersonalItem(&'static str),
+    /// The shipyard does not sell, take back or hand over the vessel.
+    Shipyard(&'static str),
     /// A quest step was refused (`specs/noyau/quete-du-colis-personnel.md`, QC-R8).
     Quest(&'static str),
     /// No encounter to resolve (`specs/noyau/interception.md`).
@@ -439,7 +453,7 @@ impl IntentRejection {
             IntentRejection::Delivery(error) => error.code(),
             IntentRejection::Basket(_) => "delivery_basket_revised",
             IntentRejection::SystemControl(reason) => reason,
-            IntentRejection::PersonalItem(reason) => reason,
+            IntentRejection::PersonalItem(reason) | IntentRejection::Shipyard(reason) => reason,
             IntentRejection::Quest(reason) | IntentRejection::Interception(reason) => reason,
             IntentRejection::Log(_) => "log.write_refused",
         }

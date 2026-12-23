@@ -67,6 +67,8 @@ pub struct Recipe {
     pub(crate) counter: String,
     /// For each kind of establishment under a state.
     pub(crate) per_kind: BTreeMap<String, Vec<String>>,
+    /// For each kind of establishment large enough for them, whoever controls it.
+    pub(crate) large_ports: BTreeMap<String, Vec<String>>,
     /// One of each, everywhere.
     pub(crate) core: Vec<String>,
     /// Each base draws some of these, more where more people live.
@@ -136,6 +138,14 @@ impl Recipe {
             entries.iter().map(|v| function(v, field)).collect()
         };
         let functions = |field: &str| list(&file[field], field);
+        let by_kind = |field: &str| -> Result<BTreeMap<String, Vec<String>>, Error> {
+            file[field]
+                .as_object()
+                .ok_or_else(|| invalid(field))?
+                .iter()
+                .map(|(kind, entry)| Ok((kind.clone(), list(entry, field)?)))
+                .collect()
+        };
         let positive = |value: &Value, field: &str| {
             value
                 .as_u64()
@@ -297,12 +307,8 @@ impl Recipe {
             )?,
             police_warning_count: positive(&file["police_sommations"], "police_sommations")?,
             counter: function(&file["guichet"], "guichet")?,
-            per_kind: file["par_genre"]
-                .as_object()
-                .ok_or_else(|| invalid("par_genre"))?
-                .iter()
-                .map(|(kind, entry)| Ok((kind.clone(), list(entry, "par_genre")?)))
-                .collect::<Result<_, Error>>()?,
+            per_kind: by_kind("par_genre")?,
+            large_ports: by_kind("grands_ports")?,
             core: functions("socle")?,
             pool: list(&file["tirage"]["fonctions"], "tirage")?,
             pool_at_least: positive(&file["tirage"]["au_moins"], "tirage")?,

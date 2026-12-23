@@ -1182,6 +1182,18 @@ pub enum FactPayload {
         shop: String,
         price_credits: u64,
     },
+    /// `definition.vessel_offer` v1: a vessel sold by the shipyards of the ports, built from a
+    /// preset (`docs/decisions/2026-12-23-chantier-naval.md`). `reason` is the creation reason
+    /// the vessels sold carry, `name` what their own names start with.
+    VesselOfferDefined {
+        offer: u64,
+        shop: String,
+        vessel_preset: String,
+        name: String,
+        flag: String,
+        price_credits: u64,
+        reason: String,
+    },
     /// `definition.inhabitant_names` v1: the given and family names an inhabitant the world
     /// materializes is named from (`specs/noyau/quete-du-colis-personnel.md`, QC-R4).
     InhabitantNamesDefined {
@@ -1825,6 +1837,16 @@ enum FactPayloadByType {
         shop: String,
         price_credits: u64,
     },
+    #[serde(rename = "definition.vessel_offer")]
+    VesselOfferDefined {
+        offer: u64,
+        shop: String,
+        vessel_preset: String,
+        name: String,
+        flag: String,
+        price_credits: u64,
+        reason: String,
+    },
     #[serde(rename = "definition.inhabitant_names")]
     InhabitantNamesDefined {
         given_names: Vec<String>,
@@ -2057,6 +2079,7 @@ impl FactPayload {
             FactPayload::QuestTemplateDefined { .. } => "definition.quest_template",
             FactPayload::PersonalItemLimitsDefined { .. } => "definition.personal_item_limits",
             FactPayload::PersonalItemOfferDefined { .. } => "definition.personal_item_offer",
+            FactPayload::VesselOfferDefined { .. } => "definition.vessel_offer",
             FactPayload::InhabitantNamesDefined { .. } => "definition.inhabitant_names",
             FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
             FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
@@ -2247,6 +2270,7 @@ impl FactPayload {
                 | FactPayload::QuestTemplateDefined { .. }
                 | FactPayload::PersonalItemLimitsDefined { .. }
                 | FactPayload::PersonalItemOfferDefined { .. }
+                | FactPayload::VesselOfferDefined { .. }
                 | FactPayload::InhabitantNamesDefined { .. }
         )
     }

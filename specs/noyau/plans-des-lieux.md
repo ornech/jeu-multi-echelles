@@ -62,6 +62,8 @@ La recette, elle aussi en données, dit ce qu'un port contient. Toutes les valeu
 
 Les lieux sans État (stations de la ceinture) n'ont pas de police dessinée ; ce qui en tient lieu n'est pas décidé. Les commerces tirés sont propres à la base : un nouvel essai d'assemblage ne les change pas.
 
+Les grands ports (`grands_ports`) ont en plus un chantier naval, près des quais (`docs/decisions/2026-12-23-chantier-naval.md`).
+
 Exemples : une base secondaire de 2 400 habitants a 4 boutiques tirées ; une capitale de 31 950 habitants en a 11 ; un relais de 250 habitants en a 4.
 
 Un genre peut avoir une recette propre (`recettes_propres`) : ses éléments remplacent ceux de la recette du port, les autres sont gardés. La mine (25 personnes) a un quai, la salle d'accueil, le guichet et la police si elle dépend d'une autorité (ce n'est pas le cas aujourd'hui), le socle cantine, dortoir, combinaisons et atelier, et 2 lieux tirés parmi clinique, fournitures de bord et atelier de robots ; ni capitainerie ni bar. Choix de Claude, provisoire.

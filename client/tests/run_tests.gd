@@ -524,13 +524,18 @@ func _aboard_message() -> Dictionary:
 
 ## An `aboard` message of the Polo, whose scene gives the geometry: the server names pieces only.
 func _polo_message() -> Dictionary:
-	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	return _vessel_message("polo", "bridge")
+
+
+func _vessel_message(scene: String, room: String) -> Dictionary:
+	var interior := (load("res://interieurs/%s.tscn" % scene) as PackedScene).instantiate()
 	var pieces := []
 	for piece: Dictionary in interior.aboard_plan().pieces:
 		pieces.append({"piece": piece.piece, "kind": piece.kind})
+	var vessel_class := str(interior.get("designation"))
 	interior.free()
-	return {"type": "aboard", "tick": 1, "state": "aboard", "vessel_class": "vessel_class.polo",
-		"plan": {"pieces": pieces}, "me": {"room": "bridge"}, "crew": []}
+	return {"type": "aboard", "tick": 1, "state": "aboard", "vessel_class": vessel_class,
+		"plan": {"pieces": pieces}, "me": {"room": room}, "crew": []}
 
 
 ## Every vessel drawn on its own keeps its doors and hatches free, and all its furniture.
@@ -6382,6 +6387,51 @@ func test_personal_storage_confirms_room() -> bool:
 	expect(lines.size() == 3 and lines[1].contains("personal-item-equip") and not lines[1].contains("--item")
 			and lines[2].contains("personal-item-transfer --item 7 --target locker"),
 			"an equipped item is unequipped before it is stored: %s" % [lines])
+	return true
+
+
+## Taking the command of another vessel from the port (a purchase, a kept vessel) leaves the
+## character where it stands, whichever of the vessel, the port and the berth is told first.
+func test_change_vessel_ashore() -> bool:
+	var layout := _quest_port_layout()
+	layout.modules[0].joints.append({"peer": 5, "side": 3, "at": [0, 2000]})
+	layout.modules.append({"id": 5, "module": "manchon", "function": "manchon", "terminal": true,
+		"rect": [-8000, 0, 8000, 4000], "joints": [{"peer": 0, "side": 1, "at": [0, 2000]}]})
+	var offer := {"handle": 1, "stage": "offered", "text": "quest.personal_parcel.offered",
+		"requester": "Ada", "recipient": "Ben", "recipient_station": "Luna",
+		"delay_ms": 86_400_000, "here": true}
+	var tell := {
+		"vessel": func(view: AboardView) -> void:
+			var message := _vessel_message("nansen", "bridge")
+			message["quests"] = [offer]
+			view.receive(message),
+		"port": func(view: AboardView) -> void:
+			view.take_port_layout({"dock": 2, "layout": layout}),
+		"berth": func(view: AboardView) -> void:
+			view.take_pilot({"state": "on", "vessel": {"berth": "quest-test-2"}}),
+	}
+	for order: Array in [["vessel", "port", "berth"], ["berth", "port", "vessel"],
+			["port", "vessel", "berth"], ["port", "berth", "vessel"]]:
+		var view := _new_aboard()
+		view.take_port_layout({"dock": 1, "layout": layout})
+		view.dock_name = "quest-test-1"
+		var message := _polo_message()
+		message["quests"] = [offer]
+		view.receive(message)
+		view._place_in("port_1_room")
+		var stood: Vector2 = view._player_display_state().port_position
+		for told: String in order + ["vessel"]:
+			tell[told].call(view)
+			view._process(1.0 / 30.0)
+			expect(view.shown_room == "port_1_room", "%s: %s moves the character to %s" % [
+					order, told, view.shown_room])
+			var stands: Vector2 = view._player_display_state().port_position
+			expect(stands.distance_to(stood) < 0.05, "%s: %s shifts the character from %s to %s" % [
+					order, told, stood, stands])
+			expect(view.quest_requesters.values().all(func(person: Variant) -> bool:
+				return is_instance_valid(person)), "%s: %s keeps a freed requester" % [order, told])
+		expect(view.quest_requesters.size() == 1, "%s: the requester is gone" % [order])
+		view.free()
 	return true
 
 

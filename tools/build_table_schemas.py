@@ -50,6 +50,7 @@ CATALOGUE_TABLES = {
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
     "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE", "OBJET",
     "GABARIT_DE_QUÊTE", "DOTATION_DE_DÉPART", "CONVENTION_D_OBJETS", "OFFRE_D_OBJET",
+    "OFFRE_DE_VAISSEAU",
     "OBJET_TROUVABLE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
@@ -109,6 +110,7 @@ INTEGER_ATTRIBUTES = {
     ("CONVENTION_D_OBJETS", "objets portés"),
     ("CONVENTION_D_OBJETS", "objets au casier"),
     ("OFFRE_D_OBJET", "prix"),
+    ("OFFRE_DE_VAISSEAU", "prix"),
     ("JOURNÉE_TYPE", "ordre"),
     ("JOURNÉE_TYPE", "durée"),
     ("LIEU_DE_TRAVAIL", "rang"),
@@ -436,6 +438,10 @@ CONSTRAINTS = {
     ],
     "offre_d_objet": [
         *required("boutique", "prix", "vendre_objet"), SOURCED, bound("greater_than", "prix", 0),
+    ],
+    "offre_de_vaisseau": [
+        *required("boutique", "nom", "pavillon", "prix", "vendre_vaisseau", "motiver_la_vente"), SOURCED,
+        bound("greater_than", "prix", 0),
     ],
     "objet_trouvable": [
         *required("fonction_de_salle", "intervalle", "trouver_objet"), SOURCED,

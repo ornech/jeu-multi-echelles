@@ -144,7 +144,10 @@ func _run() -> void:
 	check(view.pistol_drawn, "weapon controls restored after release")
 	view._toggle_pistol()
 	var before: Vector2 = view.position_m
-	view.advance(0.1, Vector2.RIGHT)
+	# The desk stands on one side or the other, depending on the port.
+	for way_out: Vector2 in [Vector2.RIGHT, Vector2.LEFT]:
+		if view.position_m == before:
+			view.advance(0.1, way_out)
 	check(view.position_m != before, "walking controls restored after release")
 	check(view.texts.missing.is_empty(), "custody hints are translated")
 	view.free()

@@ -221,6 +221,27 @@ enum Command {
         #[arg(long)]
         offer: u64,
     },
+    /// Buys a vessel at the shipyard counter of the current port module.
+    ShopVessel {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        offer: u64,
+        /// Hands over the commanded vessel for half the price of the new one.
+        #[arg(long)]
+        trade_in: bool,
+    },
+    /// Takes the command of another vessel the character owns at this port.
+    SwitchVessel {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        vessel: u64,
+    },
     PoliceBail {
         #[command(flatten)]
         link: Link,
@@ -1527,6 +1548,43 @@ async fn main() -> ExitCode {
                 Err(code) => return code,
             };
             match session.shop_item(module, offer).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::ShopVessel {
+            link,
+            module,
+            offer,
+            trade_in,
+        } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.shop_vessel(module, offer, trade_in).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::SwitchVessel {
+            link,
+            module,
+            vessel,
+        } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.command_vessel(module, vessel).await {
                 Ok(message) => line(&message),
                 Err(ClientError::Connection(detail)) => {
                     refusal("client.connection_failed", &[("detail", detail)])

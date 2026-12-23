@@ -31,6 +31,21 @@ fn by_id(rows: &[Value]) -> BTreeMap<i64, &Value> {
         .collect()
 }
 
+/// The organization a vessel answers to: its owner, or the one its crew serves when the vessel
+/// belongs to a played character.
+fn owning_organization(vessel: &Value, crews: &BTreeMap<i64, &Value>) -> i64 {
+    vessel["posseder_par_organisation"]
+        .as_i64()
+        .unwrap_or_else(|| {
+            assert!(vessel["posseder_par_personnage"].is_i64(), "{vessel}");
+            crews
+                .values()
+                .find(|crew| crew["exploiter"] == vessel["id"])
+                .and_then(|crew| crew["preter_allegeance_equipage"].as_i64())
+                .expect("the crew of a character's vessel serves an organization")
+        })
+}
+
 fn int(t: &toml::Table, key: &str) -> i64 {
     t[key].as_integer().expect("an integer")
 }
@@ -199,10 +214,11 @@ fn every_starting_place_has_its_effective_controller() {
         }
     }
 
+    let crews = by_id(&rows["equipage"]);
     let mut docked_under_another_authority = 0;
     for vessel in &rows["vaisseau"] {
         let interior = vessel["constituer_lieu"].as_i64().unwrap();
-        let owner = vessel["posseder_par_organisation"].as_i64().unwrap();
+        let owner = owning_organization(vessel, &crews);
         assert_eq!(
             places[&interior]["organisation_au_pouvoir"]
                 .as_str()
@@ -337,6 +353,7 @@ fn the_game_account_keeps_its_vessel_and_moves_it_to_a_dock() {
 #[test]
 fn every_vessel_has_a_class_its_organization_may_own() {
     let rows = rows();
+    let crews = by_id(&rows["equipage"]);
     let organizations = by_id(&rows["organisation"]);
     let settlement = data("peuplement.toml");
     let states_file = data("etats.toml");
@@ -349,7 +366,7 @@ fn every_vessel_has_a_class_its_organization_may_own() {
         list(&states_file, "marine_classes"),
     );
     for v in &rows["vaisseau"] {
-        let owner = organizations[&v["posseder_par_organisation"].as_i64().expect("an owner")];
+        let owner = organizations[&owning_organization(v, &crews)];
         let kind = owner["type"].as_str().expect("a type");
         let class = v["etre_de_classe"].as_str().expect("a class").to_string();
         assert!(allowed[kind].contains(&class), "{v}");
@@ -389,9 +406,7 @@ fn every_crew_fits_its_class_and_its_organization() {
         let min = range["minimum"].as_i64().expect("a minimum");
         let max = range["maximum"].as_i64().expect("a maximum");
         assert!(min <= *n && *n <= max, "{vessel}: {n}");
-        let owner = organizations[&vessel["posseder_par_organisation"]
-            .as_i64()
-            .expect("an owner")];
+        let owner = organizations[&owning_organization(vessel, &crews)];
         assert_eq!(crews[crew]["preter_allegeance_equipage"], owner["id"]);
         if let Some(whole) = whole_aboard.get(owner["type"].as_str().expect("a type")) {
             assert_eq!(n, whole, "{owner}");
@@ -402,6 +417,7 @@ fn every_crew_fits_its_class_and_its_organization() {
 #[test]
 fn the_capped_classes_are_capped_and_the_reserved_ones_kept_for_the_states() {
     let rows = rows();
+    let crews = by_id(&rows["equipage"]);
     let organizations = by_id(&rows["organisation"]);
     let states_file = data("etats.toml");
     let cap = table(&states_file, "plafond");
@@ -414,7 +430,7 @@ fn the_capped_classes_are_capped_and_the_reserved_ones_kept_for_the_states() {
     ];
     let mut capped: BTreeMap<i64, i64> = BTreeMap::new();
     for v in &rows["vaisseau"] {
-        let owner = organizations[&v["posseder_par_organisation"].as_i64().expect("an owner")];
+        let owner = organizations[&owning_organization(v, &crews)];
         let class = v["etre_de_classe"].as_str().expect("a class").to_string();
         if reserved.contains(&class) {
             assert!(public.iter().any(|kind| owner["type"] == *kind), "{v}");

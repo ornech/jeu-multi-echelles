@@ -1,0 +1,41 @@
+[
+  {
+    "id": "1",
+    "boutique": "chantier naval",
+    "vendre_vaisseau": "slocum.standard",
+    "nom": "Slocum",
+    "pavillon": "libre",
+    "prix": 10000,
+    "motiver_la_vente": "vessel_purchase",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "construction des vaisseaux par les chantiers du lieu, livrés selon leur carnet de commandes"
+  },
+  {
+    "id": "2",
+    "boutique": "chantier naval",
+    "vendre_vaisseau": "nansen.standard",
+    "nom": "Nansen",
+    "pavillon": "libre",
+    "prix": 30000,
+    "motiver_la_vente": "vessel_purchase",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "construction des vaisseaux par les chantiers du lieu, livrés selon leur carnet de commandes"
+  },
+  {
+    "id": "3",
+    "boutique": "chantier naval",
+    "vendre_vaisseau": "polo.standard",
+    "nom": "Polo",
+    "pavillon": "libre",
+    "prix": 80000,
+    "motiver_la_vente": "vessel_purchase",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "construction des vaisseaux par les chantiers du lieu, livrés selon leur carnet de commandes"
+  }
+]

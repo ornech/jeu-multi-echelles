@@ -16,7 +16,9 @@ use crate::cargo::CargoError;
 use crate::creation::{Entities, EntityKind};
 use crate::credit::CreditError;
 use crate::distress::DistressError;
-use crate::fact::{ClaimableType, DeckPlan, FactPayload, ProtocolLine, Screen, SystemSlot};
+use crate::fact::{
+    ClaimableType, DeckPlan, FactPayload, PresetCategory, ProtocolLine, Screen, SystemSlot,
+};
 use crate::fact_log::FactLogError;
 use crate::flight::FlightError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
@@ -108,7 +110,17 @@ pub enum DefinitionError {
     PersonalItem(crate::personal_items::PersonalItemError),
     /// A quest template definition was refused.
     Quest(crate::quest::QuestError),
+    /// The definition of a vessel sold by a shipyard was refused.
+    Shipyard(crate::shipyard::ShipyardError),
     Log(FactLogError),
+}
+
+/// A preset of the catalogue: the class it configures and what it fits aboard.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Preset {
+    pub vessel_class: String,
+    pub systems: Vec<PresetCategory>,
+    pub modules: Vec<String>,
 }
 
 /// An onboard system of the catalogue: its label key, its sort, its initial state and the
@@ -230,8 +242,8 @@ pub(crate) struct Catalog {
     propulsion_groups: BTreeMap<String, PropulsionGroup>,
     modules: BTreeMap<String, Module>,
     vessel_classes: BTreeMap<String, VesselClass>,
-    /// Presets, with the class each one configures.
-    presets: BTreeMap<String, String>,
+    /// Presets, with the class each one configures and what it fits aboard.
+    presets: BTreeMap<String, Preset>,
     robot_models: BTreeSet<String>,
     versions: BTreeMap<String, ModelVersion>,
     asteroids: BTreeMap<String, Asteroid>,
@@ -434,10 +446,18 @@ impl Catalog {
             FactPayload::VesselPresetDefined {
                 vessel_preset,
                 vessel_class,
+                systems,
+                modules,
                 ..
             } => {
-                self.presets
-                    .insert(vessel_preset.clone(), vessel_class.clone());
+                self.presets.insert(
+                    vessel_preset.clone(),
+                    Preset {
+                        vessel_class: vessel_class.clone(),
+                        systems: systems.clone(),
+                        modules: modules.clone(),
+                    },
+                );
             }
             FactPayload::RobotModelDefined { robot_model, .. } => {
                 self.robot_models.insert(robot_model.clone());
@@ -552,6 +572,10 @@ impl Catalog {
 
     pub(crate) fn vessel_class(&self, id: &str) -> Option<&VesselClass> {
         self.vessel_classes.get(id)
+    }
+
+    pub(crate) fn preset(&self, id: &str) -> Option<&Preset> {
+        self.presets.get(id)
     }
 
     pub(crate) fn has_preset(&self, id: &str) -> bool {

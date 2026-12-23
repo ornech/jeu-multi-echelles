@@ -653,6 +653,9 @@ fn wanted<'a>(base: &Settlement, recipe: &'a Recipe, mut draws: Draws, wings: u6
         public.extend(police.iter().map(String::as_str));
     }
     let mut others: Vec<&str> = recipe.core.iter().map(String::as_str).collect();
+    if let Some(yards) = recipe.large_ports.get(&base.kind) {
+        others.extend(yards.iter().map(String::as_str));
+    }
     let pool = draws.shuffled(recipe.pool.iter().map(String::as_str).collect());
     others.extend(pool.into_iter().take(recipe.pool_size(population)));
     for _ in 0..wings {

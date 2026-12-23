@@ -42,6 +42,14 @@
   "police_sommations": 3,
   "police_caution_credits": 2500,
   "guichet": "guichet",
+  "grands_ports": {
+    "capitale": [
+      "chantier naval"
+    ],
+    "secondaire": [
+      "chantier naval"
+    ]
+  },
   "par_genre": {
     "capitale": [
       "commissariat",
@@ -166,6 +174,7 @@
       "poste de police": "compact_police",
       "prêteur sur gages": "compact_preteur",
       "atelier de robots": "compact_robots",
+      "chantier naval": "compact_chantier",
       "salle de sport": "compact_sport",
       "tribunal": "compact_tribunal",
       "moyeu": "moyeu_compact",

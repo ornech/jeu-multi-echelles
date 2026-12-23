@@ -268,6 +268,20 @@ pub trait WorldPort: Send {
         Vec::new()
     }
 
+    /// Everything the shipyards of the ports sell.
+    fn vessel_offers(&self) -> Vec<kernel::VesselOfferView> {
+        Vec::new()
+    }
+
+    /// The vessels a character owns among those moored at a station.
+    fn vessels_owned_at(
+        &self,
+        _character: EntityId,
+        _station: EntityId,
+    ) -> Vec<kernel::DockedVesselView> {
+        Vec::new()
+    }
+
     /// Effective geometry of a place after materialization, if it has one.
     fn place_layout(&self, _place: EntityId) -> Option<String> {
         None
@@ -763,6 +777,18 @@ impl WorldPort for Kernel {
             .offers()
             .map(|(id, offer)| (id, offer.clone()))
             .collect()
+    }
+
+    fn vessel_offers(&self) -> Vec<kernel::VesselOfferView> {
+        self.vessel_offer_views()
+    }
+
+    fn vessels_owned_at(
+        &self,
+        character: EntityId,
+        station: EntityId,
+    ) -> Vec<kernel::DockedVesselView> {
+        self.vessels_owned_at(character, station)
     }
 
     fn place_layout(&self, place: EntityId) -> Option<String> {

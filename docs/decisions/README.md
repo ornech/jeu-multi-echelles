@@ -211,4 +211,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-18-exception-pesanteur-des-stations.md | Exception fictive : pesanteur de 1 g dans les établissements en orbite, sans anneau ni moyeu | acceptée |
 | 2026-12-18-plan-en-aerogare.md | Plan des ports en aérogare : îlot compact, galerie des quais, plafonds de distance | remplacée par 2026-12-18-station-par-croissance.md |
 | 2026-12-18-station-par-croissance.md | Station par croissance en deux quartiers (quais, vie), aucune pièce vide de plus de 25 m², plafonds de distance ; justification architecturale | acceptée |
+| 2026-12-23-chantier-naval.md | Chantier naval des grands ports : achat, reprise ou conservation d'un vaisseau | proposée |
 | 2026-12-23-conflit-spatial-et-petit-vaisseau.md | Conflit spatial : interception par des pirates, poste de tireur, petit vaisseau de départ | proposée |

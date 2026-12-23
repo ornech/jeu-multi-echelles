@@ -1126,6 +1126,42 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "station.shop.vessel.order" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct VesselPayload {
+                module: u32,
+                offer: u64,
+                trade_in: bool,
+            }
+            match serde_json::from_value::<VesselPayload>(body.intent.payload.clone()) {
+                Ok(VesselPayload {
+                    module,
+                    offer,
+                    trade_in,
+                }) => kernel::IntentBody::VesselOrder {
+                    module,
+                    offer,
+                    trade_in,
+                },
+                _ => return malformed(),
+            }
+        }
+        "station.shop.vessel.command" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CommandPayload {
+                module: u32,
+                vessel: u64,
+            }
+            match serde_json::from_value::<CommandPayload>(body.intent.payload.clone()) {
+                Ok(CommandPayload { module, vessel }) => kernel::IntentBody::VesselCommand {
+                    module,
+                    vessel: kernel::EntityId(vessel),
+                },
+                _ => return malformed(),
+            }
+        }
         "station.police.bail.pay" => {
             if body
                 .intent

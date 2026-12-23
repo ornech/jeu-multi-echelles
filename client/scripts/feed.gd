@@ -145,6 +145,18 @@ func shop_item(module: int, offer: int) -> Dictionary:
 	return _intent(PackedStringArray(["shop-item", "--module", str(module), "--offer", str(offer)]))
 
 
+func shop_vessel(module: int, offer: int, trade_in: bool) -> Dictionary:
+	var args := PackedStringArray(["shop-vessel", "--module", str(module), "--offer", str(offer)])
+	if trade_in:
+		args.append("--trade-in")
+	return _intent(args)
+
+
+func command_vessel(module: int, vessel: int) -> Dictionary:
+	return _intent(PackedStringArray(["switch-vessel", "--module", str(module),
+			"--vessel", str(vessel)]))
+
+
 func police_bail() -> Dictionary:
 	return _intent(PackedStringArray(["police-bail"]))
 

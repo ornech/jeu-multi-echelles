@@ -2625,6 +2625,84 @@ fn a_shop_order_resent_by_the_client_is_paid_once() {
     }
 }
 
+/// The port tells the player what its shipyard sells and which vessels it owns there; the
+/// counter's two orders reach the kernel, which answers with its own refusals.
+#[test]
+fn the_shipyard_counter_shows_its_vessels_and_takes_orders_through_the_wire() {
+    let shop = world()
+        .kernel
+        .vessel_offers()
+        .next()
+        .unwrap()
+        .1
+        .shop
+        .clone();
+    let (kernel, character, station, module) = customer_in(&shop);
+    let vessel = kernel.vessel_view(character).unwrap().vessel;
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1)]),
+        Arc::new(ManualClock::default()),
+        Box::new(CountingEntropy::default()),
+        Box::new(kernel),
+        world().time,
+        None,
+        1,
+        None,
+        world().items.clone(),
+    );
+    let mut client = open(&server, 1);
+    let key = client.conn.port_key().unwrap();
+    assert_eq!(key.station, station);
+    let ServerMessage::PortLayout {
+        vessel_offers,
+        owned_vessels,
+        ..
+    } = client.conn.port_layout(1).unwrap().unwrap()
+    else {
+        panic!("a port layout was expected");
+    };
+    assert_eq!(vessel_offers.len(), world().kernel.vessel_offers().count());
+    assert!(vessel_offers.iter().all(|sold| sold.shop == shop));
+    assert_eq!(owned_vessels, key.owned_vessels);
+    let [own] = owned_vessels.as_slice() else {
+        panic!("the player starts with one vessel: {owned_vessels:?}");
+    };
+    assert!(own.commanded && own.vessel == vessel.0 && own.dock == key.dock);
+    let dearest = vessel_offers
+        .iter()
+        .max_by_key(|sold| sold.price_credits)
+        .unwrap()
+        .offer;
+    for (request, kind, payload, expected) in [
+        (
+            1,
+            "station.shop.vessel.order",
+            serde_json::json!({"module": module, "offer": dearest, "trade_in": false}),
+            "shipyard.insufficient_funds",
+        ),
+        (
+            2,
+            "station.shop.vessel.command",
+            serde_json::json!({"module": module, "vessel": vessel.0}),
+            "shipyard.already_commanded",
+        ),
+    ] {
+        let reply = send(
+            &mut client,
+            &Signed::IntentSubmit(SubmitBody {
+                request,
+                intent_id: kind.replace('.', "-"),
+                intent: ProtocolIntentBody {
+                    kind: kind.into(),
+                    type_version: 1,
+                    payload,
+                },
+            }),
+        );
+        assert!(format!("{reply:?}").contains(expected), "{reply:?}");
+    }
+}
+
 #[test]
 fn canteen_refuses_remote_mismatched_and_unaffordable_orders_without_a_charge() {
     let (mut kernel, character, station, module) = canteen_customer();

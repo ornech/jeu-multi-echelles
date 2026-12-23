@@ -324,6 +324,9 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | socle (commerces et services présents dans toute base) | `CoreServices` |
 | tirage de boutiques (commerces propres à une base) | `DrawnServices` |
 | moyeu (partie immobile et sans pesanteur d'une station, qui tient les quais) | `Hub` |
+| chantier naval (salle des quais d'un grand port où un vendeur cède des vaisseaux) | `Shipyard` |
+| offre de vaisseau (préréglage vendu par un chantier, à un prix) | `VesselOffer` |
+| reprise (vaisseau cédé au chantier en paiement partiel d'un neuf) | `trade_in` |
 | anneau (partie tournante d'une station, dessinée déroulée) | `Ring` |
 | ascenseur (passage entre l'anneau et le moyeu) | `Lift` |
 | repère | `Landmark` |

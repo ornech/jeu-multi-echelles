@@ -1392,7 +1392,13 @@ fn class_fits_organization(world: &mut GenesisWorld) {
         let minimum = int(
             &classes[v["etre_de_classe"].as_str().expect("a class")]["informations"]["equipage"]["minimum"],
         );
-        let (members, _) = &profiles[&int(&v["posseder_par_organisation"])];
+        // The vessel of a played character is manned by the organization its crew serves.
+        let organization = v["posseder_par_organisation"].as_i64().unwrap_or_else(|| {
+            let crew = world.rows("equipage").iter();
+            let mut crew = crew.filter(|crew| crew["exploiter"] == v["id"]);
+            int(&crew.next().expect("a crew")["preter_allegeance_equipage"])
+        });
+        let (members, _) = &profiles[&organization];
         assert!(minimum <= *members, "{v}");
     }
 }

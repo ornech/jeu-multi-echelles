@@ -492,8 +492,22 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
         .rows
         .iter()
         .find(|row| row["exploiter"].as_u64() == Some(vessel.0))
-        .and_then(|row| row["id"].as_u64())
         .expect("the carrier crew");
+    let owner = crew["preter_allegeance_equipage"]
+        .as_u64()
+        .expect("the organization the crew serves");
+    let crew = crew["id"].as_u64().expect("a crew id");
+    // Without a player, the vessel goes back to the organization of its crew.
+    let ship = sources
+        .world
+        .get_mut("vaisseau")
+        .expect("vessels")
+        .rows
+        .iter_mut()
+        .find(|row| row["id"].as_u64() == Some(vessel.0))
+        .expect("the carrier vessel");
+    ship["posseder_par_personnage"] = serde_json::Value::Null;
+    ship["posseder_par_organisation"] = serde_json::json!(owner);
     for member in &mut sources
         .world
         .get_mut("personnage")
@@ -504,12 +518,6 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
             member["controler"] = serde_json::Value::Null;
         }
     }
-    let owner = sources.world["vaisseau"]
-        .rows
-        .iter()
-        .find(|row| row["id"].as_u64() == Some(vessel.0))
-        .and_then(|row| row["posseder_par_organisation"].as_u64())
-        .expect("the carrier owner");
     let account = sources
         .world
         .get_mut("caisse_d_organisation")

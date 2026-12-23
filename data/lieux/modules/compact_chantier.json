@@ -1,0 +1,14 @@
+{
+  "controle": "dbfdd616c2d99d7f",
+  "fonction": "chantier naval",
+  "genere_depuis": "compact_chantier.tscn",
+  "hauteur_mm": 6000,
+  "largeur_mm": 6000,
+  "raccords": [
+    {
+      "cote": "ouest",
+      "x_mm": 0,
+      "y_mm": 3000
+    }
+  ]
+}
