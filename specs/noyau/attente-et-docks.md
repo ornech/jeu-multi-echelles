@@ -42,7 +42,7 @@ Les schémas sont écrits dans `schemas/facts/` avant le code.
 
 ## 5. Données
 
-- Nombre de docks des 50 établissements : `data/monde-depart/lieux.toml`, avec statut CHOIX FICTIF (spécification des États, décision du 2026-12-03). Kourou a 20 quais et Lagrange 15 après réduction pour dégager les emprises réelles, soit 329 quais au total.
+- Nombre de docks des 59 établissements : `data/monde-depart/lieux.toml`, avec statut CHOIX FICTIF (spécification des États, décision du 2026-12-03). Kourou a 20 quais et Lagrange 15 après réduction pour dégager les emprises réelles, soit 365 quais au total.
 - Emprise de chaque quai : `[longueur, largeur]` en mètres dans le plan persistant du port. Les classes amarrables du catalogue fournissent les gabarits ; `data/lieux/port.json` désigne la classe de 60 × 18 m comme centre du tirage gaussien. La dispersion provient des longueurs distinctes du catalogue. Un vaisseau déjà à quai à l'état zéro impose à son poste une emprise au moins égale à sa coque.
 - `amarrable` dans chaque fiche de classe de `data/catalogue/vaisseaux/` : vrai, sauf Copernic et Terechkova (CHOIX FICTIF).
 

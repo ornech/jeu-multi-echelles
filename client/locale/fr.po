@@ -3161,7 +3161,7 @@ msgid "personal_item.not_equipable"
 msgstr "Cet objet ne se porte pas."
 
 msgid "client.actions.wheel_hint"
-msgstr "Clic gauche : menu des actions ({count}) · E ou clic molette : action choisie · Molette : choisir · Ctrl + molette : zoom"
+msgstr "Molette ou clic gauche : actions ({count})"
 
 msgid "client.actions.take_uniform"
 msgstr "E : prendre l'uniforme ({faction})"

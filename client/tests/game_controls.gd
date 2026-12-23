@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Main := preload("res://scripts/main.gd")
 const Aboard := preload("res://deck/aboard_view.gd")
 
 class SilentShot extends "res://deck/shot_sound.gd":
@@ -45,10 +44,11 @@ func mouse(code: MouseButton, at: Vector2) -> void:
 		root.push_input(event)
 
 
-func point_at(at: Vector2) -> void:
+func point_at(at: Vector2, moved := Vector2(100.0, 0.0)) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = at
 	event.global_position = at
+	event.relative = moved
 	root.push_input(event)
 
 
@@ -69,6 +69,18 @@ func check_radial_mouse(app: Node, aboard: Node, button: Button) -> void:
 	mouse(MOUSE_BUTTON_LEFT, centre)
 	mouse(MOUSE_BUTTON_RIGHT, centre)
 	check(not aboard._radial_open, "a right click closes the radial menu")
+	mouse(MOUSE_BUTTON_WHEEL_DOWN, centre)
+	check(aboard._radial_open and aboard._radial_pick == 0,
+			"the wheel opens the radial menu on the proposed action")
+	mouse(MOUSE_BUTTON_WHEEL_DOWN, centre)
+	var count: int = aboard._radial_actions.size()
+	check(aboard._radial_pick == 1 % count, "the wheel points the next action")
+	mouse(MOUSE_BUTTON_WHEEL_UP, centre)
+	point_at(centre + Vector2(3.0, 0.0), Vector2(3.0, 0.0))
+	check(aboard._radial_pick == 0, "a shake of the mouse keeps the action the wheel points")
+	used.clear()
+	mouse(MOUSE_BUTTON_MIDDLE, centre)
+	check(not aboard._radial_open and used.size() == 1, "a click of the wheel runs the pointed action")
 	var overlay := Control.new()
 	app.add_child(overlay)
 	app.port_information = overlay
@@ -113,13 +125,19 @@ func check_pilot_seats(aboard: Node) -> void:
 
 
 func _run() -> void:
-	var app := Main.new()
+	# The real scene, stretched over the window: a root that stops the mouse is seen here.
+	root.size = Vector2i(1100, 700)
+	var app: Control = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(app)
 	app.set_process(false)
+	# The connection screen leaves before the view aboard comes, as in the game.
+	app.connection_background.free()
+	app.connection_background = null
 	var aboard := Aboard.new()
 	aboard.texts = app.texts
 	app.add_child(aboard)
 	aboard.set_process_unhandled_input(false)
+	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	app.aboard = aboard
 	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
 	var plan: Dictionary = interior.aboard_plan()

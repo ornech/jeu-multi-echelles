@@ -273,16 +273,18 @@ var _floor_module := -1
 const FLOOR_ITEM_SIZE_M := 0.45
 ## The action the player picked with the wheel, by its key; empty for the default one.
 var _selected_action := ""
-## Seconds the unfolded action list stays shown after a wheel move.
-var _choices_left := 0.0
-const CHOICES_SECONDS := 3.0
-## The radial menu of the actions within reach: a left click opens it, the mouse, the arrows or the
-## wheel point a sector, a left click on it or Enter runs it, a left click at the centre, a right
-## click or Escape closes it. The character stands still while it is open. No key is held, so a
+## The radial menu of the actions within reach: the wheel opens it on the action E runs, a left
+## click opens it with nothing pointed; the mouse, the arrows or the wheel point a sector; a left
+## click, a click of the wheel or Enter runs it; a left click at the centre, a right click or Escape
+## closes it. The character stands still while it is open. No key is held, so a
 ## touchpad the system turns off while a key is down keeps moving the pointer.
 var _radial_open := false
 var _radial_actions: Array = []
 var _radial_pick := -1
+## Pixels the mouse travelled since the wheel or the arrows pointed a sector: a hand shaking on the
+## wheel does not move the choice.
+var _radial_travel := 0.0
+const RADIAL_MOUSE_TRAVEL_PX := 16.0
 var _radial_layer: Layer
 const RADIAL_RADIUS_PX := 110.0
 const RADIAL_DEADZONE_PX := 28.0
@@ -441,7 +443,6 @@ var _places: Places
 var _status: Label
 var _place: Label
 var _prompt: Label
-var _choices: RichTextLabel
 ## The interior scene of each class, by designation.
 var interiors := {}
 ## The problems of the interiors already reported, each once.
@@ -486,18 +487,6 @@ func _ready() -> void:
 	_place = _label(Vector2(24, 20), 18)
 	_prompt = _label(Vector2(24, 52), 15)
 	_prompt.add_theme_color_override("font_color", Color("5fe0f0"))
-	_choices = RichTextLabel.new()
-	_choices.bbcode_enabled = true
-	_choices.fit_content = true
-	_choices.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_choices.custom_minimum_size = Vector2(720, 0)
-	_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_choices.add_theme_font_size_override("normal_font_size", 15)
-	_choices.add_theme_color_override("default_color", Color("5fe0f0"))
-	_choices.add_theme_color_override("font_outline_color", Color("05080c"))
-	_choices.add_theme_constant_override("outline_size", 5)
-	_choices.visible = false
-	add_child(_choices)
 	_show_state()
 
 
@@ -1738,33 +1727,18 @@ func _personal_actions() -> Array:
 	return actions
 
 
-## Picks the next (`step` 1) or previous (-1) action within reach and unfolds the list. Returns
-## false when nothing is within reach, so the wheel zooms instead.
-func cycle_action(step: int) -> bool:
-	var actions := actions_near()
-	if actions.is_empty():
-		return false
-	var chosen := str(interaction_near().get("key", ""))
-	var current := -1
-	for index in actions.size():
-		if actions[index].key == chosen:
-			current = index
-	var next := posmod(current + step, actions.size()) if current >= 0 \
-			else (0 if step > 0 else actions.size() - 1)
-	_selected_action = actions[next].key
-	_choices_left = CHOICES_SECONDS
-	_show_state()
-	return true
-
-
-## Takes the radial menu's input: the left click that opens it, then every key and button while it
-## is open, and the wheel button, which runs the chosen action. Returns true when the event is
-## consumed here.
+## Takes the radial menu's input: the wheel or the left click that opens it, then every key and
+## button while it is open, and the wheel button, which runs the chosen action. With Ctrl held, or
+## with nothing within reach, the wheel zooms. Returns true when the event is consumed here.
 func _radial_input(event: InputEvent) -> bool:
 	if _radial_open:
 		return _input_in_radial(event)
 	if not (event is InputEventMouseButton and event.pressed) \
-			or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+			or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE,
+					MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return false
+	var wheel: bool = event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	if wheel and event.ctrl_pressed:
 		return false
 	if state != "aboard" or plan == null or frozen or dead or cuffed or knocked_out \
 			or not order_menu.is_empty() or actions_near().is_empty():
@@ -1774,6 +1748,11 @@ func _radial_input(event: InputEvent) -> bool:
 		return true
 	_radial_actions = actions_near()
 	_radial_pick = -1
+	if wheel:
+		var proposed := str(interaction_near().get("key", ""))
+		_radial_pick = maxi(0, _radial_actions.find_custom(func(action: Dictionary) -> bool:
+			return action.key == proposed))
+		_radial_travel = 0.0
 	_radial_open = true
 	_redraw_radial()
 	return true
@@ -1781,6 +1760,9 @@ func _radial_input(event: InputEvent) -> bool:
 
 func _input_in_radial(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion:
+		_radial_travel += event.relative.length()
+		if _radial_pick >= 0 and _radial_travel < RADIAL_MOUSE_TRAVEL_PX:
+			return false
 		_radial_pick = radial_sector(make_input_local(event).position - _radial_centre(),
 				_radial_actions.size())
 		_redraw_radial()
@@ -1789,7 +1771,7 @@ func _input_in_radial(event: InputEvent) -> bool:
 		if not event.pressed:
 			return true
 		match event.button_index:
-			MOUSE_BUTTON_LEFT:
+			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
 				_run_radial_pick()
 			MOUSE_BUTTON_RIGHT:
 				_close_radial()
@@ -1820,6 +1802,7 @@ func _step_radial_pick(step: int) -> void:
 	var count := _radial_actions.size()
 	_radial_pick = posmod(_radial_pick + step, count) if _radial_pick >= 0 \
 			else (0 if step > 0 else count - 1)
+	_radial_travel = 0.0
 	_redraw_radial()
 
 
@@ -2221,10 +2204,6 @@ func _process(delta: float) -> void:
 	if _port_signs != null and not outside:
 		_port_signs.set_player_position(position_m)
 	_punch_cooldown = maxf(0.0, _punch_cooldown - delta)
-	if _choices_left > 0.0:
-		_choices_left = maxf(0.0, _choices_left - delta)
-		if _choices_left <= 0.0:
-			_show_state()
 	_presence_left = maxf(0, _presence_left - delta)
 	_follow_police_target(delta)
 	if _port_passers != null:
@@ -2686,11 +2665,6 @@ func handle_game_input(event: InputEvent) -> void:
 		var quantity := int(_cargo_by_id(id).get("quantity_kg", 0))
 		_presume_delivery(id)
 		cargo_delivery_requested.emit(id, quantity)
-		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed and not event.ctrl_pressed \
-			and order_menu.is_empty() \
-			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
-			and cycle_action(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var factor := 0.0
@@ -3396,7 +3370,6 @@ func _run_personal_action(action: Dictionary) -> bool:
 			and not action.has("refused"):
 		return false
 	_selected_action = ""
-	_choices_left = 0.0
 	if action.has("refused"):
 		notice = texts.text(str(action.refused))
 	else:
@@ -5030,6 +5003,7 @@ func _background() -> void:
 	_background_fill.color = Color("#192931")
 	_background_fill.position = Vector2(-500, -500)
 	_background_fill.size = Vector2(4000, 4000)
+	_background_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_background_fill)
 	_star_layer = Layer.new()
 	_star_layer.painter = _paint_stars
@@ -6223,11 +6197,7 @@ func _show_state() -> void:
 		if not near_member.is_empty():
 			shown.append(texts.text("client.aboard.order_prompt", {"name": near_member}))
 	_prompt.text = "\n".join(shown)
-	_choices.visible = _choices_left > 0.0 and not actions.is_empty() and not _radial_open
-	_prompt.visible = _prompt.visible and not _choices.visible and not _radial_open
-	if _choices.visible:
-		_choices.position = _prompt.position
-		_choices.text = _choices_text(actions)
+	_prompt.visible = _prompt.visible and not _radial_open
 
 
 ## The line that names what E does with `interaction`, empty when it takes no key.
@@ -6305,18 +6275,6 @@ func _interaction_line(interaction: Dictionary) -> String:
 				return texts.text("client.actions.civilian")
 			return texts.text("client.actions.wear", {"faction": interaction.faction})
 	return ""
-
-
-## The unfolded list: the chosen action marked and keyed to E, refused ones greyed with why.
-func _choices_text(actions: Array) -> String:
-	var chosen := str(interaction_near().get("key", ""))
-	var shown := PackedStringArray()
-	for action: Dictionary in actions:
-		var line := _interaction_line(action).trim_prefix("E : ").replace("\nE : ", " · ")
-		if action.has("refused"):
-			line = "[color=#6b7784]%s — %s[/color]" % [line, texts.text(str(action.refused))]
-		shown.append(("▸ E : " if action.key == chosen else "      ") + line)
-	return "\n".join(shown)
 
 
 ## The translated name of a room, from the label template of its genre in the settings.

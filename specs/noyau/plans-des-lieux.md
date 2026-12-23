@@ -8,7 +8,7 @@
 
 Un outil dessine, à partir des données, le plan du quartier du port de chaque établissement qui a des quais. JF juge les formes à l'œil avant qu'un module de lieu soigné soit écrit. L'outil n'écrit rien dans le monde, ne matérialise aucun lieu et ne touche ni au serveur ni au client.
 
-Il couvre les 50 établissements de `data/monde-depart/lieux.toml` : au sol (position de la forme `sol`), 12 bases secondaires à 6 quais et 6 capitales à 12 quais ; en orbite, 2 capitales, 22 stations, 4 relais et les 4 habitats de la ceinture à 6 quais. Il couvre aussi les 600 mines, une par équipe minière de `peuplement.toml`, à un seul quai (`2026-12-14-docks-des-habitats-et-des-mines.md`, proposée). Aucun quartier hors du port.
+Il couvre les 59 établissements de `data/monde-depart/lieux.toml` : au sol (position de la forme `sol`), 12 bases secondaires à 6 quais et 6 capitales à 12 quais, et les 9 bases de la Terre à 4 quais ; en orbite, 2 capitales, 22 stations, 4 relais et les 4 habitats de la ceinture à 6 quais. Il couvre aussi les 600 mines, une par équipe minière de `peuplement.toml`, à un seul quai (`2026-12-14-docks-des-habitats-et-des-mines.md`, proposée). Aucun quartier hors du port.
 
 ## 2. Exigences couvertes
 
@@ -124,12 +124,12 @@ L'invariant de fixité (un lieu généré ne change plus) ne s'applique pas ici 
 | --- | --- | --- | --- |
 | `LX-T01` | `LX-I1` | Deux exécutions sur les mêmes données et la même racine donnent la même page, octet pour octet. | automatique |
 | `LX-T02` | `LX-I2` | Sur des établissements de test, en retirer un laisse les plans des autres identiques. | exemple |
-| `LX-T03` | `LX-I3`, `LX-I4` | Sur les 50 établissements et 100 racines, chaque port passe les validateurs. | propriété |
+| `LX-T03` | `LX-I3`, `LX-I4` | Sur les 59 établissements et 100 racines, chaque port passe les validateurs. | propriété |
 | `LX-T04` | recette | Une base de test à 12 quais et 25 000 habitants a 12 aires, deux comptoirs, deux ateliers, une salle d'accueil avec la capitainerie, trois bars. | exemple |
 | `LX-T05` | validateurs | Une recette impossible à satisfaire échoue avec l'identifiant de la base, après un nombre borné de tirages, sans page partielle. | exemple |
 | `LX-T06` | `LX-I5` | Renommer un module de test (scène et fiche) ne demande aucune retouche du code. | exemple |
 | `LX-T07` | section 3.1 | Une fiche dont la somme de contrôle ne correspond plus à sa scène fait échouer les tests. | automatique |
-| `LX-T08` | `LX-I7` | Sur les 50 établissements et 100 racines, les quartiers sont séparés par l'accueil seul et aucune circulation ne dépasse 25 m². | propriété |
+| `LX-T08` | `LX-I7` | Sur les 59 établissements et 100 racines, les quartiers sont séparés par l'accueil seul et aucune circulation ne dépasse 25 m². | propriété |
 | `LX-T09` | police, guichet | La police d'une base de test suit son genre ; sans État, aucun accueil de police ; sans organisation au contrôle, aucun guichet. Les accueils sont dans la salle d'accueil et les locaux de police restent périphériques. | exemple |
 | `LX-T10` | socle et tirage | Le socle est toujours présent ; les boutiques tirées sont sans doublon, au nombre de la formule, et plus nombreuses dans une base plus peuplée. | exemple |
 | `LX-T12` | dégagement | Sur toutes les bases et 20 racines, aucun autre module ni aucune autre bande ne touche la bande d'un poste. | propriété |

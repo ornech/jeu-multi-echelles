@@ -96,6 +96,8 @@ func _trace_connection(text: String) -> void:
 
 
 func _ready() -> void:
+	# The root covers the whole window: it lets the mouse through to the view aboard.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_window().title = texts.text("window.title")
 	_follow_retry.one_shot = true
 	_follow_retry.timeout.connect(_retry_follow)

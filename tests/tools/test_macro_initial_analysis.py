@@ -17,7 +17,7 @@ class MacroInitialAnalysisTests(unittest.TestCase):
         cls.analysis = macro_initial_analysis.build_analysis(cls.profile)
 
     def test_all_initial_establishments_are_examined(self):
-        self.assertEqual(self.analysis["establishments_count"], 51)
+        self.assertEqual(self.analysis["establishments_count"], 59)
 
     def test_initial_relational_contradictions_are_detected(self):
         pairs = self.analysis["rivalry_pairs"]

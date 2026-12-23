@@ -6,6 +6,7 @@
   "table_kind": "dining_table",
   "approach_distance_m": 0.45,
   "seat_edge_margin_m": 0.25,
+  "tray_reach_m": 1.2,
   "return_offset_m": 0.6,
   "arrival_radius_m": 0.12,
   "service_seconds": 2.0,

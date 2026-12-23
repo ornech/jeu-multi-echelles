@@ -165,6 +165,8 @@ func _check_geometry(module_name: String, turns: int, variant: int) -> void:
 		check(not grid.path(entrance, room.service).is_empty(), "the entrance remains connected to service")
 		for seat: Dictionary in room.seats:
 			check(not grid.path(room.service, seat.approach).is_empty(), "reserved banquette is reachable from service")
+			check((seat.sitting as Vector2).distance_to(seat.tray) <= float(settings.tray_reach_m),
+					"a diner sits within reach of its tray (%.2f m)" % (seat.sitting as Vector2).distance_to(seat.tray))
 			check(absf(seat.facing.x) + absf(seat.facing.y) == 1.0, "seated diners face a table edge without a diagonal")
 			var avatar := Avatar.new()
 			avatar.seated = true

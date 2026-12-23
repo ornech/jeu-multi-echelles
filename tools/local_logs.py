@@ -18,6 +18,8 @@ COMMANDS = {
     "client": ["godot", "--verbose", "--path", "client"],
     "test-client": ["godot", "--verbose", "--headless", "--path", "client",
                     "--script", "res://tests/run_tests.gd"],
+    "test-controls": ["godot", "--verbose", "--headless", "--path", "client",
+                      "--script", "res://tests/game_controls.gd"],
     "test-map": ["godot", "--verbose", "--headless", "--path", "tools/system_map",
                  "--script", "res://tests/run_tests.gd"],
 }

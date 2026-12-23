@@ -7,7 +7,7 @@
 
 ## 1. Objet
 
-La carte ne montre que le monde de référence : 2 stations et 3 vaisseaux. Le monde de départ compte 50 établissements, rattachés à la Terre, à la Lune, à Mars, à Phobos, à Déimos, à Cérès, à Vesta, à Pallas et à Hygie, et 2 391 vaisseaux : 117 sont à quai, les autres attendent près d'un établissement (décision `2026-12-03-attente-et-docks.md`).
+La carte ne montre que le monde de référence : 2 stations et 3 vaisseaux. Le monde de départ compte 59 établissements, rattachés à la Terre, à la Lune, à Mars, à Phobos, à Déimos, à Cérès, à Vesta, à Pallas et à Hygie, et 2 391 vaisseaux : 117 sont à quai, les autres attendent près d'un établissement (décision `2026-12-03-attente-et-docks.md`).
 
 Ce composant permet de voir ce monde sur la carte, dans son état zéro, sans qu'une ligne par vaisseau ne rende la vue illisible. Exemple : vue du Soleil, « Terre · 6 établissements · 458 vaisseaux » ; Cérès sélectionnée, « Colonie de Cérès · 4 à quai · 44 en attente ».
 

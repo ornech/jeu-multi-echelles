@@ -65,7 +65,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
     Exemple: établissements, docks et populations
       Étant donné les fichiers de départ et la racine de hasard "r1"
       Quand le monde de départ est créé
-      Alors l'état zéro contient 51 établissements et 333 docks
+      Alors l'état zéro contient 59 établissements et 365 docks
       Et la Colonie de Tycho compte 29400 habitants
       Et la Colonie de Clavius compte 9800 habitants
       Et l'Habitat de Vesta compte 6250 habitants

@@ -151,11 +151,12 @@ changed_test_targets() {
 
 # 2a. System map (specs/noyau/carte-affichage.md, section 7): Godot 4.7.2 is required, its absence fails.
 # The exit status alone is not trusted: the success marker is required and no script error is accepted.
-godot_suite() { # $1 = project path, $2 = success marker, $3 = label
+godot_suite() { # $1 = project path or suite name, $2 = success marker, $3 = label
   local out
   local component
   component="test-client"
   [ "$1" = "tools/system_map" ] && component="test-map"
+  [ "$1" = "controls" ] && component="test-controls"
   local start end code
   start=$(date +%s%3N)
   out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 python3 tools/local_logs.py "$component" 2>&1)
@@ -183,6 +184,8 @@ else
       godot_suite tools/system_map 'system_map tests: OK' Carte
       # 2b. Client panels (specs/noyau/client-panneaux.md, section 5), same Godot version.
       godot_suite client 'client tests: OK' Client
+      # The player's keys and mouse, sent through the window of the real scene.
+      godot_suite controls 'game controls: 0 failures' Commandes
       ;;
     *) fail "ECHEC carte : Godot 4.7.2 attendu, version trouvée : « $godot_version »" ;;
   esac

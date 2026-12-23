@@ -68,6 +68,9 @@ func configure(plan, rooms: Array[String], settings: Dictionary, walkable: Calla
 				var along_table := clampf((sitting - tabletop.get_center()).dot(axis),
 					-maxf(0.0, half_length - 0.25), maxf(0.0, half_length - 0.25))
 				var tray := tabletop.get_center() + axis * along_table - facing * maxf(0.0, half_depth - 0.2)
+				# A bench with no table in front of it is a waiting bench: nobody eats there.
+				if sitting.distance_to(tray) > float(settings.tray_reach_m):
+					continue
 				seats.append({"key": "%s:%d" % [room, seats.size()], "approach": approach,
 					"sitting": sitting, "facing": facing, "tray": tray, "table": tabletop})
 				break # One reservation per physical banquette in this first activity.

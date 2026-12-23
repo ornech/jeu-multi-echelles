@@ -46,7 +46,7 @@ class MacroExperimentTests(unittest.TestCase):
             "perturbations_conditionnelles",
             "interventions_joueurs",
         })
-        self.assertEqual({item["implantations"] for item in summaries}, {51})
+        self.assertEqual({item["implantations"] for item in summaries}, {59})
         self.assertTrue(trajectories)
         self.assertTrue(events)
 

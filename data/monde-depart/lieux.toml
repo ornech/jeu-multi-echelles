@@ -10,7 +10,7 @@
 # docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, §5), CHOIX FICTIF ; `etat` : État de
 # rattachement, absent pour la ceinture hors Protectorat. Les noms des stations sont descriptifs,
 # en attendant leurs noms (« noms à définir »).
-# `total` : habitants hors Terre (le personnel de la base de Kourou compris), dont `a_bord` à bord des vaisseaux, comptés à part, même à quai ;
+# `total` : habitants hors Terre (le personnel des bases au sol de la Terre compris), dont `a_bord` à bord des vaisseaux, comptés à part, même à quai ;
 # sa `zone` est celle des organisations qui siègent à bord.
 total = 300000
 a_bord = { zone = "vaisseaux", habitants = 25000 }
@@ -68,7 +68,7 @@ zone = "orbite"
 astre = "earth"
 position = { forme = "synchrone", longitude = -53.0 }
 etat = "kourou"
-habitants = 23000
+habitants = 21500
 docks = 20
 
 [[etablissement]]
@@ -93,7 +93,8 @@ etat = "kourou"
 habitants = 500
 docks = 6
 
-# Seule base au sol de la Terre : le port spatial au pied de la capitale orbitale. Position
+# Bases au sol de la Terre : les ports spatiaux, sur les sites de lancement d'aujourd'hui.
+# Kourou, au pied de la capitale orbitale, ouvre la liste. Position
 # RÉELLE du centre spatial guyanais (5,236° N, 52,769° O) ; habitants pris sur la capitale
 # orbitale, docks : CHOIX FICTIF.
 [[etablissement]]
@@ -107,6 +108,96 @@ etat = "kourou"
 habitants = 1000
 docks = 4
 
+# Positions des huit bases qui suivent : SOURCE À VÉRIFIER (sites de lancement existants, relevés sans
+# référence) ; habitants pris sur la capitale orbitale de leur État, docks et rattachement : CHOIX FICTIF.
+[[etablissement]]
+id = "canaveral"
+nom = "Base du cap Canaveral"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 28.573, longitude = -80.649 }
+etat = "kourou"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "vandenberg"
+nom = "Base de Vandenberg"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 34.742, longitude = -120.572 }
+etat = "kourou"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "mahia"
+nom = "Base de Mahia"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = -39.262, longitude = 177.865 }
+etat = "kourou"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "malindi"
+nom = "Base de Malindi"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = -2.938, longitude = 40.213 }
+etat = "lagrange"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "baikonour"
+nom = "Base de Baïkonour"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 45.965, longitude = 63.305 }
+etat = "lagrange"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "sriharikota"
+nom = "Base de Sriharikota"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 13.72, longitude = 80.23 }
+etat = "lagrange"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "wenchang"
+nom = "Base de Wenchang"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 19.614, longitude = 110.951 }
+etat = "lagrange"
+habitants = 500
+docks = 4
+
+[[etablissement]]
+id = "tanegashima"
+nom = "Base de Tanegashima"
+genre = "secondaire"
+zone = "orbite"
+astre = "earth"
+position = { forme = "sol", latitude = 30.4, longitude = 130.97 }
+etat = "lagrange"
+habitants = 500
+docks = 4
+
 [[etablissement]]
 id = "lagrange"
 nom = "Station capitale de Lagrange"
@@ -115,7 +206,7 @@ zone = "orbite"
 astre = "earth"
 position = { forme = "synchrone", longitude = 10.0 }
 etat = "lagrange"
-habitants = 14000
+habitants = 11500
 docks = 15
 
 [[etablissement]]

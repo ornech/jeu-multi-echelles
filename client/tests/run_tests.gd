@@ -624,16 +624,17 @@ func _press_key(view: Node, keycode: Key, ctrl := false) -> void:
 	view._unhandled_input(release)
 
 
-## Turns the wheel until the chosen action satisfies the predicate; false if no action does.
+## Opens the radial menu with the wheel and turns it until the pointed action satisfies the
+## predicate; false if no action does. E then runs it.
 func _choose_action(view: Node, wanted: Callable) -> bool:
-	for turn in view.actions_near().size():
-		if wanted.call(view.interaction_near()):
+	for turn in view.actions_near().size() + 1:
+		if view._radial_open and wanted.call(view._radial_actions[view._radial_pick]):
 			return true
 		var wheel := InputEventMouseButton.new()
 		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
 		wheel.pressed = true
 		view._unhandled_input(wheel)
-	return wanted.call(view.interaction_near())
+	return view._radial_open and wanted.call(view._radial_actions[view._radial_pick])
 
 
 func test_unified_action_list() -> bool:
@@ -657,12 +658,9 @@ func test_unified_action_list() -> bool:
 	expect(transfers == [[9, "carried", 0]], "E did not take the floor object: %s" % [transfers])
 	expect(_choose_action(view, func(a: Dictionary) -> bool: return a.get("action", "") == "drop_item"),
 			"the carried object cannot be chosen")
-	expect(view._choices.visible and not view._prompt.visible and "▸ E : " in view._choices.text,
-			"turning the wheel does not unfold the list with the chosen action marked")
 	_press_key(view, KEY_E)
 	expect(transfers.back() == [7, "floor", 0], "E did not put the carried object down")
-	view._process(view.CHOICES_SECONDS + 0.1)
-	expect(not view._choices.visible, "the unfolded list does not fold back")
+	expect(not view._radial_open, "running the pointed action does not close the menu")
 	var zoom: float = view.camera.zoom.x
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP

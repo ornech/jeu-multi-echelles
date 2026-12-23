@@ -627,7 +627,7 @@ fn sm_t01_the_server_starts_on_the_starting_world() {
 #[test]
 fn every_establishment_has_a_port_generator_entry() {
     let loaded = world();
-    assert_eq!(loaded.layouts.known_places(), 51);
+    assert_eq!(loaded.layouts.known_places(), 59);
     let first = loaded
         .layouts
         .layout(EntityId(1))

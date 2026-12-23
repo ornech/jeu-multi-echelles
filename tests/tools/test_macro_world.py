@@ -40,7 +40,7 @@ class MacroWorldTests(unittest.TestCase):
 
     def test_world_uses_initial_establishments(self):
         result = self.run_scenario("baseline")
-        self.assertEqual(len(result["history"][0]["colonies"]), 51)
+        self.assertEqual(len(result["history"][0]["colonies"]), 59)
 
     def test_merchandise_is_conserved(self):
         for name in self.profile["scenarios"]:
