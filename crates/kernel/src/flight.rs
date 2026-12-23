@@ -964,6 +964,19 @@ impl Flight {
             .count()
     }
 
+    /// Whether `station` has a dock, free or not, that can ever take `vessel`.
+    pub(crate) fn has_dock_for(
+        &self,
+        vessel: EntityId,
+        station: EntityId,
+        around: &Around,
+    ) -> bool {
+        dockable(vessel, around)
+            && around.entities.docks_of(station).is_none_or(|count| {
+                (1..=count).any(|dock| footprint_fits(vessel, station, dock, around))
+            })
+    }
+
     /// A dock frees at `station`: the dockable vessel holding there longest, the smallest
     /// identifier first, is to dock at the same tick (AD-T05). A vessel parked there since the
     /// zero state never came to dock: it asks for none.

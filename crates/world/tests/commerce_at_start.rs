@@ -1,7 +1,7 @@
 //! Technical tests CT-T01 to CT-T04 of `specs/noyau/comptoir-et-terminal-commercial.md`, on the
 //! single starting world (`data/monde-depart`): its offer, its counters and its carrier.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -385,16 +385,43 @@ fn a_split_basket_assigns_each_contract_and_a_refusal_assigns_nothing() {
     assert_eq!(assigned(&kernel), 2);
 }
 
+/// The hull, length and width, of each vessel of the world whose class can dock.
+fn hulls(sources: &world::Sources) -> BTreeMap<i64, [u64; 2]> {
+    let classes = &sources.catalogue["classe_de_vaisseau"].rows;
+    let vessels = &sources.world["vaisseau"].rows;
+    let hull = |vessel: &Value| {
+        let class = classes
+            .iter()
+            .find(|class| class["id"] == vessel["etre_de_classe"])?;
+        class["amarrable"].as_bool().unwrap_or(true).then_some(())?;
+        Some((
+            vessel["id"].as_i64()?,
+            [class["longueur"].as_u64()?, class["largeur"].as_u64()?],
+        ))
+    };
+    vessels.iter().filter_map(hull).collect()
+}
+
+/// The hull each dock of a station takes.
+fn dock_sizes(layouts: &world::place_layouts::PlaceLayouts, station: i64) -> Vec<[u64; 2]> {
+    let station = EntityId(u64::try_from(station).expect("a station id"));
+    let layout = layouts.layout(station).expect("a plan").expect("a port");
+    let layout: Value = serde_json::from_str(&layout).expect("a plan in JSON");
+    serde_json::from_value(layout["dock_footprints"].clone()).expect("dock sizes")
+}
+
 /// The world trades without the players: its carriers accept freight offers, deliver them and
 /// are paid, week after week, while the ship of the player never leaves on its own. They only
 /// take goods that the stations hold: no stock is ever negative. A vessel parked near a station
-/// since the zero state is never called to a freed dock (AD-T05).
+/// since the zero state is never called to a freed dock (AD-T05), and none flies to a station
+/// whose docks are all too small for it.
 #[test]
 fn the_carriers_of_the_world_execute_freight_offers() {
     const WEEKS: u64 = 3;
-    let mut kernel = starting::load(&repository())
-        .expect("the starting world")
-        .kernel;
+    let world = starting::load(&repository()).expect("the starting world");
+    let hulls = hulls(&world.sources);
+    let mut docks = BTreeMap::new();
+    let mut kernel = world.kernel;
     let player_vessel = i64::try_from(base().vessel.0).expect("a vessel id");
     let week = 604_800_000 / kernel::TickDuration::REGION_DEFAULT_MS;
     kernel.advance_to(WEEKS * week).expect("advanced");
@@ -414,6 +441,19 @@ fn the_carriers_of_the_world_execute_freight_offers() {
         let vessel = fact.fields.get("vessel_id").copied();
         if fact.fact.name == "vessel.flight.arrived" {
             flown.extend(vessel);
+        }
+        if fact.fact.name == "vessel.destination.programmed" {
+            let station = fact.fields["destination"];
+            let docks = docks
+                .entry(station)
+                .or_insert_with(|| dock_sizes(&world.layouts, station));
+            let hull = vessel.and_then(|vessel| hulls.get(&vessel));
+            assert!(
+                hull.is_some_and(|hull| docks
+                    .iter()
+                    .any(|dock| hull[0] <= dock[0] && hull[1] <= dock[1])),
+                "a vessel flies where no dock can take it: {fact:?}"
+            );
         }
         if fact.fact.name == "vessel.docking.completed" {
             assert!(
