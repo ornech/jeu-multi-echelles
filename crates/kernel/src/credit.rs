@@ -463,7 +463,11 @@ impl Credit {
                     opening_reason: opening_reason.clone(),
                 });
             }
-            FactPayload::Declared(declared) if declared.fact.version == VERSION => {
+            FactPayload::Declared(declared)
+                if declared.fact.version == VERSION
+                    || (declared.fact.name == crate::delivery::PART_ACCEPTED
+                        && declared.fact.version == crate::delivery::PART_ACCEPTED_V2) =>
+            {
                 if declared.fact.name == BILL_ISSUED {
                     self.follow_bill(declared, fact.tick());
                 } else {

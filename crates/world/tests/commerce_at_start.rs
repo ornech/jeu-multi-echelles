@@ -147,6 +147,44 @@ fn ct_t02_a_refused_basket_keeps_every_remainder() {
     assert_eq!(kernel.fact_log().len(), facts);
 }
 
+// A part taken without naming a container is recorded under the second version of its fact: its
+// deposit is blocked all the same (contracting spec, section 3.2).
+#[test]
+fn the_deposit_is_blocked_with_or_without_a_named_container() {
+    for container in [Some(base().container), None] {
+        let mut kernel = base().kernel.clone();
+        let before = kernel.credit_available(base_character()).unwrap();
+        let body = IntentBody::BasketSubmit {
+            vessel: base().vessel,
+            lines: vec![BasketLine {
+                contract: OFFER,
+                container,
+                quantity: Some(1_000),
+            }],
+        };
+        submit(&mut kernel, "deposit", body).expect("the basket is accepted");
+        let deposit: i64 = kernel
+            .fact_log()
+            .iter()
+            .filter_map(|fact| match fact.payload() {
+                kernel::FactPayload::Declared(fact)
+                    if fact.fact.name == "delivery.contract.part.accepted"
+                        && fact.fields["beneficiary"] == base_character().0 as i64 =>
+                {
+                    Some(fact.fields["deposit"])
+                }
+                _ => None,
+            })
+            .sum();
+        assert!(deposit > 0, "{container:?}: the offer asks for a deposit");
+        assert_eq!(
+            kernel.credit_available(base_character()),
+            Some(before - deposit),
+            "{container:?}"
+        );
+    }
+}
+
 // CT-T03: opening the terminal on the same state records readings with the same identifiers.
 #[test]
 fn ct_t03_the_reading_fact_ids_are_deterministic() {
