@@ -23,6 +23,8 @@ use serde_json::Value;
 mod commerce_steps;
 mod container_steps;
 mod contract_steps;
+#[path = "common/empties.rs"]
+mod empties;
 mod handling_steps;
 use world::{Layout, LoadError, Sources, audit_zero_state, build_zero_state, load_zero_state};
 

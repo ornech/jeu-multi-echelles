@@ -49,7 +49,7 @@ fn base() -> &'static Base {
             .expect("the vessel")
             .vessel;
         let mut sources = loaded.sources;
-        crate::contract_steps::empty_containers(&mut sources, vessel.0);
+        crate::empties::empty_containers(&mut sources, vessel.0);
         let (kernel, _) = world::load_zero_state("r1", &sources).expect("the starting world");
         let view = kernel.vessel_view(character).expect("the vessel");
         Base {

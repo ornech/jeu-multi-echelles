@@ -11,6 +11,9 @@ use kernel::{
 use serde_json::Value;
 use world::starting;
 
+#[path = "common/empties.rs"]
+mod empties;
+
 const OFFER: EntityId = EntityId(900_000_000_000);
 const ORIGIN: EntityId = EntityId(1);
 const START: u64 = 10;
@@ -31,7 +34,15 @@ fn base() -> &'static Base {
     BASE.get_or_init(|| {
         let root = repository();
         let character = base_character();
-        let mut kernel = starting::load(&root).expect("the starting world").kernel;
+        let loaded = starting::load(&root).expect("the starting world");
+        let vessel = loaded
+            .kernel
+            .vessel_view(character)
+            .expect("the vessel")
+            .vessel;
+        let mut sources = loaded.sources;
+        empties::empty_containers(&mut sources, vessel.0);
+        let (mut kernel, _) = world::load_zero_state("r1", &sources).expect("the starting world");
         kernel.advance_to(START).expect("advanced");
         let view = kernel.vessel_view(character).expect("the vessel");
         let (vessel, container) = (view.vessel, view.containers[0].id);

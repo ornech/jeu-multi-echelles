@@ -26,9 +26,6 @@ const START: u64 = 10;
 const LATE_PERIOD: u64 = 1_440;
 const MAX_LATE: u64 = 3;
 
-/// The containers the scenarios put aboard: numbers the starting world does not reach.
-const CONTAINERS: [u64; 2] = [9_000_000_001, 9_000_000_002];
-
 struct Base {
     kernel: Kernel,
     character: EntityId,
@@ -59,33 +56,6 @@ fn idle_carriers(sources: &mut world::Sources, kept: Option<u64>) {
         });
 }
 
-/// Puts two empty containers in the hold of `vessel`: the vessel of the player starts without any.
-pub fn empty_containers(sources: &mut world::Sources, vessel: u64) {
-    let holds: BTreeSet<u64> = sources.world["caisson"]
-        .rows
-        .iter()
-        .filter_map(|row| row["ranger"].as_u64())
-        .collect();
-    let modules = &sources.world["module_installe"].rows;
-    let model = |row: &serde_json::Value| row["installer_module"].clone();
-    let hold_models: Vec<_> = modules
-        .iter()
-        .filter(|row| row["id"].as_u64().is_some_and(|id| holds.contains(&id)))
-        .map(model)
-        .collect();
-    let hold = modules
-        .iter()
-        .find(|row| {
-            row["equiper_vaisseau"].as_u64() == Some(vessel) && hold_models.contains(&model(row))
-        })
-        .and_then(|row| row["id"].as_u64())
-        .expect("a hold");
-    let rows = &mut sources.world.get_mut("caisson").expect("containers").rows;
-    for id in CONTAINERS {
-        rows.push(serde_json::json!({ "id": id, "ranger": hold }));
-    }
-}
-
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
@@ -105,7 +75,7 @@ fn base() -> &'static Base {
             .vessel_view(character)
             .expect("the vessel")
             .vessel;
-        empty_containers(&mut sources, vessel.0);
+        crate::empties::empty_containers(&mut sources, vessel.0);
         let (kernel, _) = world::load_zero_state("r1", &sources).expect("the idle carriers");
         let view = kernel.vessel_view(character).expect("the vessel");
         Base {
@@ -542,7 +512,7 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
         .expect("the account of the carrier owner");
     account["solde_initial"] = serde_json::json!(100_000 * CREDIT);
     idle_carriers(&mut sources, Some(owner));
-    empty_containers(&mut sources, vessel.0);
+    crate::empties::empty_containers(&mut sources, vessel.0);
     // Let this offer fall due immediately after the fixture is ready. Otherwise
     // a week of unrelated autonomous trade can send the carrier elsewhere first.
     let offer = sources
