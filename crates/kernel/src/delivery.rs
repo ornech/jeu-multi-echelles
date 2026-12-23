@@ -37,19 +37,29 @@ pub(crate) const DEPOSIT_RATE_DEFINED: &str = "organization.deposit_rate.defined
 pub(crate) const FREIGHT_ZONE_ASSIGNED: &str = "delivery.freight_zone.assigned";
 pub(crate) const ZONE_TARIFF_DECLARED: &str = "delivery.zone_tariff.declared";
 
-/// Freight between two zones and what a delivered contract costs its carrier, in thousandths
-/// of a credit; the crew share is per mille of what remains after the trip.
+/// Freight between two zones and what a delivery costs its carrier, in thousandths of a credit:
+/// `trip_expense` for a vessel carrying `full_load`, then `crew_share` per mille of the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct ZoneTariff {
     pub(crate) per_kilogram: i64,
     trip_expense: i64,
+    full_load: i64,
     crew_share: i64,
 }
 
 impl ZoneTariff {
-    /// Trip expense and crew share taken from a payment; the trip never costs more than it.
-    pub(crate) fn expenses(&self, payment: i64) -> (i64, i64) {
-        let trip = self.trip_expense.min(payment).max(0);
+    /// The part of the trip expense that `quantity` bears, and the crew share, per mille of the
+    /// rest: a small lot shares the trip with the others of the hold.
+    pub(crate) fn expense_terms(&self, quantity: i64) -> (i64, i64) {
+        let trip = i128::from(self.trip_expense) * i128::from(quantity.max(0))
+            / i128::from(self.full_load.max(1));
+        (i64::try_from(trip).unwrap_or(i64::MAX), self.crew_share)
+    }
+
+    /// Trip expense and crew share taken from the payment of `quantity`; the trip never costs
+    /// more than it.
+    pub(crate) fn expenses(&self, payment: i64, quantity: i64) -> (i64, i64) {
+        let trip = self.expense_terms(quantity).0.min(payment).max(0);
         let crew = i128::from(payment - trip) * i128::from(self.crew_share) / 1000;
         (trip, i64::try_from(crew).unwrap_or(0))
     }
@@ -182,6 +192,10 @@ pub struct OfferQuote {
     pub remainder: i64,
     pub payment: i64,
     pub deposit: i64,
+    /// Fuel and port of arrival, once per contract whatever its quantity.
+    pub trip_expense: i64,
+    /// Per mille of what remains after the commission and the trip.
+    pub crew_share: i64,
     /// The tick by which a contract accepted now must be delivered.
     pub due_at: u64,
     /// Thousandths of the payment per started late period.
@@ -845,6 +859,7 @@ impl DeliveryContracts {
                         ZoneTariff {
                             per_kilogram: tariff,
                             trip_expense: field("trip_expense").unwrap_or(0),
+                            full_load: field("full_load").unwrap_or(1),
                             crew_share: field("crew_share").unwrap_or(0),
                         },
                     );
@@ -2002,11 +2017,14 @@ mod tests {
         let zone = ZoneTariff {
             per_kilogram: 100,
             trip_expense: 700_000,
+            full_load: 30_000,
             crew_share: 500,
         };
-        assert_eq!(zone.expenses(1_000_000), (700_000, 150_000));
-        assert_eq!(zone.expenses(3_000_000), (700_000, 1_150_000));
-        assert_eq!(zone.expenses(400_000), (400_000, 0));
+        assert_eq!(zone.expenses(1_000_000, 30_000), (700_000, 150_000));
+        assert_eq!(zone.expenses(3_000_000, 30_000), (700_000, 1_150_000));
+        assert_eq!(zone.expenses(400_000, 30_000), (400_000, 0));
+        // A small lot bears its part of the trip only, rounded down.
+        assert_eq!(zone.expenses(50_000, 500), (11_666, 19_167));
     }
 
     fn declared(name: &str, fields: &[(&str, i64)]) -> FactPayload {

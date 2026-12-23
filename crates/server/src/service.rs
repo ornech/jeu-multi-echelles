@@ -668,6 +668,11 @@ pub(crate) fn handle(
                             payment_decimals: port
                                 .credit_unit()
                                 .map_or(0, |(_designation, decimals)| decimals),
+                            commission_rate: port.counter_commission_rate(
+                                character,
+                                EntityId(station),
+                                tick,
+                            ),
                             contracts: contracts
                                 .into_iter()
                                 .map(|contract| delivery_contract(&**port, contract, tick, time_ms))
@@ -897,6 +902,9 @@ fn delivery_contract(
 ) -> DeliveryContract {
     let open = contract.status == kernel::ContractStatus::Available;
     let (received, due_at) = port.delivery_progress(contract.contract);
+    let quote = open
+        .then(|| port.offer_quote(contract.contract, tick))
+        .flatten();
     DeliveryContract {
         issuer: port.delivery_issuer(contract.contract).map(|id| id.0),
         received: (received > 0).then_some(received),
@@ -904,17 +912,16 @@ fn delivery_contract(
         origin: contract.offer_station.0,
         origin_name: port.place_name(contract.offer_station).unwrap_or_default(),
         destination_counter: port.station_counter(contract.destination).map(|id| id.0),
-        terms: open
-            .then(|| port.offer_quote(contract.contract, tick))
-            .flatten()
-            .map(|quote| OfferTerms {
-                remainder: quote.remainder,
-                deposit: quote.deposit,
-                due_at: quote.due_at,
-                penalty_rate: quote.penalty_rate,
-                late_period: quote.late_period,
-                max_late_periods: quote.max_late_periods,
-            }),
+        terms: quote.as_ref().map(|quote| OfferTerms {
+            remainder: quote.remainder,
+            deposit: quote.deposit,
+            trip_expense: quote.trip_expense,
+            crew_share: quote.crew_share,
+            due_at: quote.due_at,
+            penalty_rate: quote.penalty_rate,
+            late_period: quote.late_period,
+            max_late_periods: quote.max_late_periods,
+        }),
         acceptance_deadline: port
             .delivery_schedule(contract.contract)
             .map(|schedule| schedule.acceptance_deadline),
@@ -926,7 +933,8 @@ fn delivery_contract(
         good_designation: port.good_designation(contract.good).unwrap_or_default(),
         unit: port.good_unit(contract.good).unwrap_or_default(),
         quantity: contract.quantity,
-        payment: contract.payment,
+        // An open offer pays what its remainder would bring, as its other terms.
+        payment: quote.map_or(contract.payment, |quote| quote.payment),
         vessel: contract.vessel.map(|id| id.0),
         container: contract.container.map(|id| id.0),
         status: match contract.status {

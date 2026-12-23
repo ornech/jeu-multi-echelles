@@ -561,6 +561,7 @@ fn trip_expenses(world: &mut KernelWorld, trip: i64, crew: i64) {
         ("second_zone", 1),
         ("tariff", 100),
         ("trip_expense", thousandths(trip)),
+        ("full_load", 100),
         ("crew_share", crew),
     ];
     send(kernel, 2, "delivery.zone_tariff.declared", &values).expect("a tariff");

@@ -107,7 +107,7 @@
 - STATUTS (_id statuts_, chef, intérim, succession, admission, révision)
 - SYSTÈME (_id système_, #id vaisseau!, #id catégorie de système!)
 - SYSTÈME_EMBARQUÉ (_id système embarqué_, désignation, état initial, écran, désignation d écran, #id sorte!)
-- TARIF_DE_ZONE (_id tarif de zone_, première zone, seconde zone, tarif, frais de trajet, part équipage, statut, source, provisoire, remplacé par)
+- TARIF_DE_ZONE (_id tarif de zone_, première zone, seconde zone, tarif, frais de trajet, charge complète, part équipage, statut, source, provisoire, remplacé par)
 - TYPE_AFFIRMABLE (_id type de fait_, désignation)
 - TYPE_D_INTERFACE (_id type d interface_, désignation)
 - UNITÉ (_id unité_, désignation, décimales, statut, source)

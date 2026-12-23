@@ -26,6 +26,9 @@ const START: u64 = 10;
 const LATE_PERIOD: u64 = 1_440;
 const MAX_LATE: u64 = 3;
 
+/// The containers the scenarios put aboard: numbers the starting world does not reach.
+const CONTAINERS: [u64; 2] = [9_000_000_001, 9_000_000_002];
+
 struct Base {
     kernel: Kernel,
     character: EntityId,
@@ -56,6 +59,33 @@ fn idle_carriers(sources: &mut world::Sources, kept: Option<u64>) {
         });
 }
 
+/// Puts two empty containers in the hold of `vessel`: the vessel of the player starts without any.
+pub fn empty_containers(sources: &mut world::Sources, vessel: u64) {
+    let holds: BTreeSet<u64> = sources.world["caisson"]
+        .rows
+        .iter()
+        .filter_map(|row| row["ranger"].as_u64())
+        .collect();
+    let modules = &sources.world["module_installe"].rows;
+    let model = |row: &serde_json::Value| row["installer_module"].clone();
+    let hold_models: Vec<_> = modules
+        .iter()
+        .filter(|row| row["id"].as_u64().is_some_and(|id| holds.contains(&id)))
+        .map(model)
+        .collect();
+    let hold = modules
+        .iter()
+        .find(|row| {
+            row["equiper_vaisseau"].as_u64() == Some(vessel) && hold_models.contains(&model(row))
+        })
+        .and_then(|row| row["id"].as_u64())
+        .expect("a hold");
+    let rows = &mut sources.world.get_mut("caisson").expect("containers").rows;
+    for id in CONTAINERS {
+        rows.push(serde_json::json!({ "id": id, "ranger": hold }));
+    }
+}
+
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
@@ -70,6 +100,12 @@ fn base() -> &'static Base {
             .expect("the controlled character");
         let mut sources = loaded.sources;
         idle_carriers(&mut sources, None);
+        let vessel = loaded
+            .kernel
+            .vessel_view(character)
+            .expect("the vessel")
+            .vessel;
+        empty_containers(&mut sources, vessel.0);
         let (kernel, _) = world::load_zero_state("r1", &sources).expect("the idle carriers");
         let view = kernel.vessel_view(character).expect("the vessel");
         Base {
@@ -115,9 +151,9 @@ fn balance(kernel: &Kernel, holder: EntityId) -> i64 {
     kernel.credit_balance(holder).unwrap_or(0)
 }
 
-/// What the carrier pays the port of arrival out of a payment for the trip of the offer: the
+/// What the carrier pays the port of arrival out of the payment of `quantity`: its part of the
 /// trip expense, never above the payment, then the crew's share of the rest.
-fn expenses(payment: i64) -> i64 {
+fn expenses(payment: i64, quantity: i64) -> i64 {
     let rows = &base().rows;
     let zone = |station: EntityId| {
         rows["lieu_de_fret"]
@@ -136,7 +172,8 @@ fn expenses(payment: i64) -> i64 {
             pair == (from, to) || pair == (to, from)
         })
         .expect("a zone tariff");
-    let trip = number(tariff, "frais_de_trajet").min(payment);
+    let trip = number(tariff, "frais_de_trajet") * quantity / number(tariff, "charge_complete");
+    let trip = trip.min(payment);
     trip + (payment - trip) * number(tariff, "part_equipage") / 1_000
 }
 
@@ -466,8 +503,8 @@ fn no_acceptance(world: &mut GenesisWorld) {
 
 #[given("un transporteur autonome disposant d'un compte")]
 fn funded_autonomous_carrier(world: &mut GenesisWorld) {
-    // In this scenario, leave the equipped player ship to its crew: it has the
-    // required empty containers and is already at the offer station. Its owner gets
+    // In this scenario, leave the equipped player ship to its crew: it is
+    // already at the offer station and gets two empty containers. Its owner gets
     // the balance the scenario asks for, above the one of the starting world.
     // This is a local fixture, not a change to the initial world.
     let loaded = world::starting::load(&repo()).expect("the starting world");
@@ -505,6 +542,7 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
         .expect("the account of the carrier owner");
     account["solde_initial"] = serde_json::json!(100_000 * CREDIT);
     idle_carriers(&mut sources, Some(owner));
+    empty_containers(&mut sources, vessel.0);
     // Let this offer fall due immediately after the fixture is ready. Otherwise
     // a week of unrelated autonomous trade can send the carrier elsewhere first.
     let offer = sources
@@ -702,14 +740,14 @@ fn deposit_returned(world: &mut GenesisWorld, credits: i64) {
 #[then("la station destinataire n'a reçu aucune pénalité")]
 fn no_penalty(world: &mut GenesisWorld) {
     let c = contract(world);
-    let payment = {
+    let part = {
         let id = c.children[0];
         c.kernel().delivery_contract(id)
     }
-    .unwrap()
-    .payment;
+    .unwrap();
+    let payment = part.payment;
     let delta = balance(c.kernel(), DESTINATION) - c.destination_after_accept;
-    assert_eq!(delta, -payment + expenses(payment));
+    assert_eq!(delta, -payment + expenses(payment, part.quantity));
 }
 
 #[then(regex = r"^le transporteur a reçu le paiement de (\d+) crédits$")]
@@ -729,33 +767,36 @@ fn payment_received(world: &mut GenesisWorld, credits: i64) {
 fn penalty_received(world: &mut GenesisWorld, credits: i64) {
     delivered(world);
     let c = contract(world);
-    let payment = {
+    let part = {
         let id = c.children[0];
         c.kernel().delivery_contract(id)
     }
-    .unwrap()
-    .payment;
+    .unwrap();
+    let payment = part.payment;
     let delta = balance(c.kernel(), DESTINATION) - c.destination_after_accept;
-    assert_eq!(delta, -payment + expenses(payment) + credits * CREDIT);
+    assert_eq!(
+        delta,
+        -payment + expenses(payment, part.quantity) + credits * CREDIT
+    );
 }
 
 #[then(regex = r"^le transporteur a récupéré (\d+) crédits? de sa caution de (\d+) crédits$")]
 fn deposit_partly_returned(world: &mut GenesisWorld, returned: i64, deposit: i64) {
     let c = contract(world);
     assert_eq!(c.deposit, deposit * CREDIT);
-    let payment = {
+    let part = {
         let id = c.children[0];
         c.kernel().delivery_contract(id)
     }
-    .unwrap()
-    .payment;
+    .unwrap();
+    let payment = part.payment;
     let carrier = base().character;
     let gain = balance(c.kernel(), carrier) - c.carrier_after_accept;
     // The carrier is paid net of the trip expenses, then loses the part of the deposit it did
     // not recover.
     assert_eq!(
         gain,
-        payment - expenses(payment) - (deposit - returned) * CREDIT
+        payment - expenses(payment, part.quantity) - (deposit - returned) * CREDIT
     );
     assert_eq!(
         c.kernel().credit_available(carrier),
@@ -949,9 +990,10 @@ fn nothing_paid(world: &mut GenesisWorld) {
 fn full_payment_once(world: &mut GenesisWorld) {
     let c = contract(world);
     let child = c.children[0];
-    let payment = c.kernel().delivery_contract(child).unwrap().payment;
+    let part = c.kernel().delivery_contract(child).unwrap();
+    let payment = part.payment;
     let delta = balance(c.kernel(), base().character) - c.carrier_after_accept;
-    let net = payment - expenses(payment);
+    let net = payment - expenses(payment, part.quantity);
     assert!(net > 0, "the lot must leave the carrier something");
     assert_eq!(delta, net);
 }
@@ -965,7 +1007,7 @@ fn proportional_payment(world: &mut GenesisWorld) {
     let contract = c.kernel().delivery_contract(child).unwrap();
     let expected = contract.payment * RECEIVED_PART / contract.quantity;
     let delta = balance(c.kernel(), base().character) - c.carrier_after_accept;
-    let net = expected - expenses(expected);
+    let net = expected - expenses(expected, RECEIVED_PART);
     assert!(net > 0, "the part must leave the carrier something");
     assert_eq!(delta, net);
 }

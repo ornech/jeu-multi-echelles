@@ -43,11 +43,19 @@ fn base() -> &'static Base {
             .find_map(|p| p["controler"].as_str().map(|_| p["id"].as_u64().unwrap()))
             .map(EntityId)
             .expect("the controlled character");
-        let view = loaded.kernel.vessel_view(character).expect("the vessel");
+        let vessel = loaded
+            .kernel
+            .vessel_view(character)
+            .expect("the vessel")
+            .vessel;
+        let mut sources = loaded.sources;
+        crate::contract_steps::empty_containers(&mut sources, vessel.0);
+        let (kernel, _) = world::load_zero_state("r1", &sources).expect("the starting world");
+        let view = kernel.vessel_view(character).expect("the vessel");
         Base {
             vessel: view.vessel,
             containers: view.containers.iter().map(|c| (c.id, c.capacity)).collect(),
-            kernel: loaded.kernel,
+            kernel,
             character,
         }
     })

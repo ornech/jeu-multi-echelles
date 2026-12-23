@@ -430,6 +430,19 @@ impl Kernel {
         self.snapshot(0).map_err(ZeroStateError::Checkpoint)
     }
 
+    /// Adds one object to the imported zero state, before the world advances. Test support only:
+    /// the checkpoint of tick 0 is not taken again.
+    #[cfg(feature = "test-support")]
+    pub fn add_zero_object(&mut self, object: FactPayload) -> Result<(), ZeroStateError> {
+        let holding = zero_state::holding_vessels(core::slice::from_ref(&object));
+        let mut state = self.log.state().clone();
+        zero_state::check(&mut state, &object, &holding)
+            .map_err(|cause| ZeroStateError::Object { index: 0, cause })?;
+        state.absorb(object);
+        self.log.set_zero_state(state);
+        Ok(())
+    }
+
     fn apply_genesis(&mut self, facts: Vec<FactPayload>) -> Result<(), GenesisError> {
         if self.log.len() != 0 {
             return Err(GenesisError::LogNotEmpty);
@@ -4511,7 +4524,13 @@ impl Kernel {
             return None;
         }
         let (payment, deposit) = self.part_price(&item, remainder).ok()?;
+        let (trip_expense, crew_share) = state
+            .delivery
+            .zone_tariff(item.offer_station, item.destination)
+            .map_or((0, 0), |zone| zone.expense_terms(remainder));
         Some(crate::delivery::OfferQuote {
+            trip_expense,
+            crew_share,
             remainder,
             payment,
             deposit,
@@ -5272,6 +5291,27 @@ impl Kernel {
     }
 
     /// A basket is validated as one batch: one refused line refuses all and records nothing.
+    /// Percentage the seller facing `character` keeps of a contract accepted at `station` at
+    /// `tick`: the more factions trade there, the less. Nothing without a seller.
+    pub fn counter_commission_rate(
+        &self,
+        character: EntityId,
+        station: EntityId,
+        tick: u64,
+    ) -> i64 {
+        if self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .seller_for(character)
+            .is_none()
+        {
+            return 0;
+        }
+        11 - self.trade_factions_at(station, tick).len().clamp(1, 8) as i64
+    }
+
     fn assign_counter_commission(
         &mut self,
         tick: u64,
@@ -5292,7 +5332,7 @@ impl Kernel {
                 .or_else(|| source.fields.get("contract"))
                 .copied()
                 .unwrap();
-            let rate = 11 - self.trade_factions_at(station, tick).len().clamp(1, 8) as i64;
+            let rate = self.counter_commission_rate(intent.character, station, tick);
             let assignment = DeclaredFact {
                 fact: crate::rule::TypeRef {
                     name: crate::commerce::COMMISSION_ASSIGNED.into(),
@@ -5886,7 +5926,7 @@ impl Kernel {
             .state()
             .delivery
             .zone_tariff(item.offer_station, station)
-            .map(|zone| zone.expenses((due - paid_away).max(0)))
+            .map(|zone| zone.expenses((due - paid_away).max(0), received.min(item.quantity)))
             .into_iter()
             .flat_map(|(trip, crew)| [trip, crew])
             .filter(|amount| *amount > 0)
@@ -8043,6 +8083,28 @@ impl Kernel {
         else {
             return Ok(());
         };
+        // The tank of a player's vessel is filled at every call
+        // (docs/decisions/2026-11-28-choix-du-transport.md); the vessels of the world fill theirs
+        // when they start a contract or a supply service.
+        let state = self.log.state();
+        if docked
+            && state
+                .entities
+                .crew_of(vessel)
+                .any(|(member, _)| state.presence.routine.is_controlled(*member))
+            && let Some(fact) = state
+                .flight
+                .refuelling(vessel, destination, &state.around_flight())
+        {
+            self.record_component_and_apply(
+                registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("vessel:{}:refuel", vessel.0),
+                    fact,
+                },
+            )?;
+        }
         let Some(contract) = self
             .log
             .state()

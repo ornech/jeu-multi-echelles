@@ -553,6 +553,7 @@ fn append_freight_tariffs(
     let propellant = amount(&economy.figures["prix_de_reference_par_code"], "PP")?;
     let port_fee = amount(tariffs, "taxe_de_port_credits")? * 1000;
     let crew_share = amount(tariffs, "part_equipage_pour_mille")?;
+    let full_load = amount(tariffs, "charge_complete_kg")?;
     let fuel_within = amount(tariffs, "ergols_meme_region_kg")?;
     let mut pairs: Vec<(usize, usize, i64, i64)> = (0..economy.regions().len())
         .map(|zone| (zone, zone, within, fuel_within))
@@ -572,6 +573,7 @@ fn append_freight_tariffs(
             "seconde_zone": second,
             "tarif": tariff,
             "frais_de_trajet": fuel * propellant + port_fee,
+            "charge_complete": full_load,
             "part_equipage": crew_share,
             "statut": "CHOIX FICTIF",
             "source": "economie-quantification-t0.json",
@@ -1858,26 +1860,6 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 "equiper_vaisseau": vessel,
             }));
         }
-        // A controlled vessel is the player's first physical means of acting on
-        // an available delivery contract. Give it the empty containers already
-        // prescribed by its cargo class; supply carriers remain generated below
-        // and are never duplicated here.
-        if game
-            .accounts
-            .iter()
-            .any(|account| account.vessel.as_deref() == Some(v.registration.as_str()))
-            && let Some((_, hold)) = module_ids
-                .last()
-                .into_iter()
-                .flatten()
-                .find(|(module, _)| preset.hold.as_ref() == Some(module))
-        {
-            for _ in 0..class.container_slots {
-                rows.entry("caisson")
-                    .or_default()
-                    .push(json!({ "id": new_id(), "ranger": hold }));
-            }
-        }
         rows.entry("equipage").or_default().push(json!({
             "id": crew,
             "exploiter": vessel,
@@ -2091,6 +2073,12 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 "source": "aucune",
             }));
     }
+    // The station packs the containers of a player: empty ones would only take up the hold.
+    let played: BTreeSet<&str> = game
+        .accounts
+        .iter()
+        .filter_map(|account| account.vessel.as_deref())
+        .collect();
     let equipped: BTreeSet<u64> = rows
         .get("caisson")
         .into_iter()
@@ -2104,6 +2092,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             continue;
         };
         if v.dock.is_none()
+            || played.contains(v.registration.as_str())
             || !carriers.contains(&fleets[v.fleet].owner)
             || equipped.contains(&u64::try_from(*hold).unwrap_or(0))
         {

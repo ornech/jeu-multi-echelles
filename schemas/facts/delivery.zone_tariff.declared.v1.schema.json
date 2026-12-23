@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/delivery.zone_tariff.declared.v1.schema.json",
   "title": "delivery.zone_tariff.declared",
-  "description": "The freight per kilogram between two zones, in thousandths of a credit, in both directions; the same zone twice gives the tariff inside it. A delivered contract costs the carrier the trip expense (thousandths of a credit), then the crew share (per mille of what remains).",
+  "description": "The freight per kilogram between two zones, in thousandths of a credit, in both directions; the same zone twice gives the tariff inside it. A delivered contract costs the carrier its part of the trip expense (thousandths of a credit for a full load, in proportion to the kilograms delivered over the full load), then the crew share (per mille of what remains).",
   "x-kinds": [
     "world"
   ],
@@ -16,6 +16,7 @@
     "second_zone",
     "tariff",
     "trip_expense",
+    "full_load",
     "crew_share"
   ],
   "properties": {
@@ -32,6 +33,10 @@
     "trip_expense": {
       "type": "integer",
       "minimum": 0
+    },
+    "full_load": {
+      "type": "integer",
+      "minimum": 1
     },
     "crew_share": {
       "type": "integer",

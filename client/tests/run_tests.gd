@@ -43,7 +43,7 @@ const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
 	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_inventory_key", "test_watch_face_reads_the_world_time", "test_carried_lamp_lights_around_the_character", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
-	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
+	"test_default_launch", "test_examples", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
@@ -177,18 +177,6 @@ func test_examples() -> bool:
 				shown = shown.slice(0, 1)
 			expect(shown == expected[file][1], "%s shows %s" % [file, shown])
 	expect(host.texts.missing.is_empty(), "missing: %s" % [host.texts.missing])
-	host.free()
-	return true
-
-
-func test_delivery_contracts() -> bool:
-	var host := _new_host()
-	host.show_file("res://examples/delivery_contracts.json")
-	expect(host.refusal.is_empty(), "delivery contracts are refused: %s" % host.refusal)
-	expect(host.panel != null and host.panel.get_script() == preload("res://panels/delivery_contracts_panel.gd"),
-		"wrong delivery contracts panel")
-	expect(_shown(host) == ["Contrat 4 — disponible\nSucre : 100 kilogramme\nVers : Station capitale de Kourou\nPaiement : ₡150,000"],
-		"delivery contracts show %s" % [_shown(host)])
 	host.free()
 	return true
 
@@ -2763,10 +2751,11 @@ func test_counter_desk() -> bool:
 	var desk := CounterDesk.new()
 	desk.texts = Texts.new()
 	root.add_child(desk)
-	var contracts := {"tick": 40, "payment_decimals": 2, "contracts": [
+	var contracts := {"tick": 40, "payment_decimals": 2, "commission_rate": 10, "contracts": [
 		{"contract": 7, "destination_name": "Lune", "good_designation": "good.water",
 			"unit": "unit.kilogram", "quantity": 10, "payment": 12345, "status": "available",
-			"distance": 384000000, "terms": {"remainder": 10, "deposit": 500, "due_at": 90}},
+			"distance": 384000000, "terms": {"remainder": 10, "deposit": 500,
+				"trip_expense": 1000, "crew_share": 250, "due_at": 90}},
 		{"contract": 8, "destination_name": "Mars", "good_designation": "good.water",
 			"unit": "unit.kilogram", "quantity": 4, "payment": 100, "status": "accepted"}]}
 	desk._contracts = contracts
@@ -2803,6 +2792,11 @@ func test_counter_desk() -> bool:
 	expect(unit._screen.size.x == unit._screen.size.y and unit._screen.size.x > 400,
 			"the terminal screen is not a large square: %s" % unit._screen.size)
 	expect(unit.keys().keys() == [0, 1], "the prices page has keys other than the cursor")
+	expect(14.0 + unit._font.get_string_size("100000010048", HORIZONTAL_ALIGNMENT_LEFT, -1,
+			unit.SMALL).x < 132.0, "a contract number runs over the good in the basket")
+	expect(132.0 + unit._font.get_string_size("1234567890", HORIZONTAL_ALIGNMENT_LEFT, -1, unit.SIZE).x
+			< 380.0 - unit._font.get_string_size("30000/30000", HORIZONTAL_ALIGNMENT_LEFT, -1,
+			unit.SIZE).x, "the good runs over the quantity in the basket")
 	unit.show_page("offers")
 	expect(unit._rows().size() == 1, "the terminal does not list the one open offer: %d"
 			% unit._rows().size())
@@ -2813,7 +2807,7 @@ func test_counter_desk() -> bool:
 	unit.press(8)
 	expect(unit.basket.get(7) == 9, "QTÉ − does not take one tenth off: %s" % unit.basket.get(7))
 	unit.show_page("basket")
-	expect(unit.totals() == [11110, 450], "the basket totals are %s" % [unit.totals()])
+	expect(unit.totals() == [11110, 450, 6825], "the basket totals are %s" % [unit.totals()])
 	expect(unit.keys().has(11), "the basket offers no VALIDER key")
 	unit.basket = {7: 10}
 	desk._submitted({"type": "basket.revised", "lines": [
@@ -2826,12 +2820,17 @@ func test_counter_desk() -> bool:
 			"Contrat conclu")
 	expect(unit.status == "Contrat conclu" and not unit.status_bad,
 			"the clerk's word after a deal is lost: '%s'" % unit.status)
+	# Regression: the clerk's word was cut just before saying where and when the containers come.
+	expect(unit._wrap(desk.texts.text("client.delivery.basket_accepted"), 62).size() <= 2,
+			"the clerk's word does not fit in the two status lines")
 	unit.left.emit()
 	expect(not unit.visible and desk._frame.visible, "GUICHET does not go back to the clerk")
 	desk.free()
 	var view := _new_aboard()
 	view.dock_name = "Station capitale de Kourou"
 	view.receive(_aboard_message())
+	expect(view._prompt.position.y >= view._place.position.y + view._place.get_minimum_size().y,
+			"the prompt covers the name of the place")
 	var terminals: Array = view._station_plan.props.filter(
 			func(prop: Dictionary) -> bool:
 				return prop.get("screen", "") == "commercial_terminal")

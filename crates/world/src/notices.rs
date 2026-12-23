@@ -109,6 +109,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "seconde_zone",
             "tarif",
             "frais_de_trajet",
+            "charge_complete",
             "part_equipage",
             "statut",
             "source",

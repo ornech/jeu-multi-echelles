@@ -45,7 +45,7 @@ Le contrat fils porte sa propre quantité, son propre paiement (q × tarif de fr
 
 Le tarif de fret, par unité transportée, est celui de la paire de zones de fret (zone de la station d'offre, zone de la station destinataire), lu dans les deux sens. À défaut de zone ou de tarif déclaré, le tarif de catalogue du bien s'applique.
 
-À la livraison, après la commission du comptoir, le transporteur paie à la station d'arrivée les frais du trajet (propergol et escale), puis la part de l'équipage, prise sur ce qui reste. Les deux viennent de la paire de zones ; ensemble, ils ne dépassent jamais le paiement reçu.
+À la livraison, après la commission du comptoir, le transporteur paie à la station d'arrivée les frais du trajet (propergol et escale), au prorata de la quantité livrée sur une charge complète, puis la part de l'équipage, prise sur ce qui reste. Les frais d'une charge complète, la charge complète (30 000 kg, CHOIX FICTIF provisoire) et la part de l'équipage viennent de la paire de zones ; ensemble, ils ne dépassent jamais le paiement reçu.
 
 L'identifiant d'un fils est tiré du compteur d'identifiants générés du noyau (déterministe, mais non prévisible par le client).
 
@@ -103,7 +103,7 @@ La candidature n'est enregistrée que si le transporteur est retenu. Le monde n'
 | `delivery.contract.part.defaulted` | moteur du monde | fils clos en défaut |
 | `delivery.contract.part.settled` | moteur du monde | caution rendue, pénalité prélevée, à la livraison |
 | `delivery.freight_zone.assigned` | import de l'état zéro | zone de fret d'une station : station, zone |
-| `delivery.zone_tariff.declared` | import de l'état zéro | tarif d'une paire de zones : première zone, seconde zone, tarif, frais du trajet, part de l'équipage |
+| `delivery.zone_tariff.declared` | import de l'état zéro | tarif d'une paire de zones : première zone, seconde zone, tarif, frais du trajet, charge complète, part de l'équipage |
 
 Le blocage de la caution et sa restitution passent par le mécanisme de facture existant ; la forme exacte (compte de séquestre ou réserve sur le compte) est un choix technique du plan de code. Aucun fait existant n'est modifié.
 
@@ -124,7 +124,7 @@ Scénarios proposés dans `specs/noyau/contractualisation.feature`, à déplacer
 
 - Quantité minimale, délai de retard maximal, taux de pénalité, durée de période et taux de caution des organisations : valeurs de catalogue, statut CHOIX FICTIF, provisoires. Phénomène qui les remplacera : assurance, cautionnement et jurisprudence propres à chaque juridiction, formés par le monde (relations entre organisations, réputation A12). Champ `provisoire` dans les données ; étiquette `@simplification` dans le `.feature`.
 - Pénalité versée à la station destinataire seule.
-- Frais de trajet et part d'équipage comptés par contrat, et non par voyage (CHOIX FICTIF, provisoire) : deux contrats livrés ensemble paient deux trajets. Phénomène qui les remplacera : achat réel du propergol, droits d'escale et solde de l'équipage.
+- Frais de trajet comptés au prorata d'une charge complète de référence, et non selon le voyage réel (CHOIX FICTIF, provisoire) : un vaisseau qui part à moitié vide ne paie que la moitié du trajet. Phénomène qui les remplacera : achat réel du propergol, droits d'escale et solde de l'équipage.
 - Tarif de fret fixe par paire de zones (CHOIX FICTIF, provisoire). Phénomène qui le remplacera : coût réel du trajet (distance du moment, propergol, équipage) et concurrence entre transporteurs.
 
 ## 8. Choix validés par JF (2026-12-10)

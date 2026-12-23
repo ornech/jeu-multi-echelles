@@ -832,6 +832,9 @@ impl WorldPort for StartingAccount {
     fn balance_view(&self, character: EntityId) -> Result<(i64, i64), kernel::QueryRefusal> {
         WorldPort::balance_view(&self.kernel, character)
     }
+    fn counter_commission_rate(&self, character: EntityId, station: EntityId, tick: u64) -> i64 {
+        WorldPort::counter_commission_rate(&self.kernel, character, station, tick)
+    }
     fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {
         WorldPort::offer_quote(&self.kernel, offer, tick)
     }
@@ -1020,10 +1023,36 @@ async fn run_delivery_accept(
 /// DL-T04 (`specs/noyau/contrats-de-livraison-et-stations-provisoires.md`, section 9): on the
 /// starting world, `client delivery-accept` writes the result of the intent as one JSON line,
 /// which is how the Godot client reads an action (`specs/noyau/client-connexion.md`, section 3.1).
+/// Declares an empty container in the hold of the vessel `character` is aboard, and gives its
+/// identifier: the player's vessel starts without any.
+fn empty_container(kernel: &mut kernel::Kernel, character: EntityId) -> u64 {
+    const CONTAINER: i64 = 9_000_000_000;
+    let vessel = kernel.vessel_view(character).expect("vessel view").vessel;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let files = starting_world::Sources::read(
+        &root.join("data/monde-depart"),
+        &root.join("data/catalogue"),
+    )
+    .expect("starting-world sources");
+    let rows = starting_world::load(&files, 42).expect("starting-world rows");
+    // Only a hold accepts the declaration.
+    let declared = rows["module_installe"].iter().any(|module| {
+        if module["equiper_vaisseau"].as_u64() != Some(vessel.0) {
+            return false;
+        }
+        let hold = module["id"].as_i64().expect("a module identifier");
+        kernel
+            .add_zero_object(kernel::Cargo::declaration(CONTAINER, hold))
+            .is_ok()
+    });
+    assert!(declared, "a hold for the container");
+    CONTAINER.unsigned_abs()
+}
+
 #[tokio::test]
 async fn dl_t04_the_delivery_accept_agent_writes_the_result_of_the_intent() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let starting = server::starting::load(&root).unwrap();
+    let mut starting = server::starting::load(&root).unwrap();
     let account = starting.accounts[0].clone();
     let character = starting.kernel.controlled_character(&account).unwrap();
     let station = starting
@@ -1044,13 +1073,7 @@ async fn dl_t04_the_delivery_accept_agent_writes_the_result_of_the_intent() {
         .0;
     let view = starting.kernel.vessel_view(character).expect("vessel view");
     let vessel = view.vessel.0;
-    let container = view
-        .containers
-        .iter()
-        .find(|container| container.quantity == 0)
-        .expect("an empty container")
-        .id
-        .0;
+    let container = empty_container(&mut starting.kernel, character);
     let time = starting.time;
     let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
         time.region_tick_ms,
@@ -1121,17 +1144,11 @@ async fn run_cargo_load(
 #[tokio::test]
 async fn a_delegated_cargo_load_names_a_crew_number() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let starting = server::starting::load(&root).unwrap();
+    let mut starting = server::starting::load(&root).unwrap();
     let account = starting.accounts[0].clone();
     let character = starting.kernel.controlled_character(&account).unwrap();
     let view = starting.kernel.vessel_view(character).expect("vessel view");
-    let container = view
-        .containers
-        .iter()
-        .find(|container| container.quantity == 0)
-        .expect("an empty container")
-        .id
-        .0;
+    let container = empty_container(&mut starting.kernel, character);
     let mut members: Vec<EntityId> = view.crew.iter().map(|member| member.id).collect();
     members.sort();
     let handle = members
@@ -1200,12 +1217,12 @@ async fn run_handling_begin(run: &Running, container: u64, direction: u8) -> ser
 #[tokio::test]
 async fn a_handling_begin_is_submitted_through_the_line_client() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let starting = server::starting::load(&root).unwrap();
+    let mut starting = server::starting::load(&root).unwrap();
     let account = starting.accounts[0].clone();
     let character = starting.kernel.controlled_character(&account).unwrap();
     let view = starting.kernel.vessel_view(character).expect("vessel view");
     assert!(view.handling.is_empty(), "no task at the start");
-    let container = view.containers.first().expect("a container").id.0;
+    let container = empty_container(&mut starting.kernel, character);
     let time = starting.time;
     let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
         time.region_tick_ms,
@@ -1251,7 +1268,7 @@ async fn delivery_round_trip(with_commission: bool) {
         .and_then(|row| row["nom"].as_str())
         .expect("contract destination name")
         .to_owned();
-    let starting = server::starting::load(&root).expect("starting world");
+    let mut starting = server::starting::load(&root).expect("starting world");
     let account = starting.accounts[0].clone();
     let character = starting
         .kernel
@@ -1271,12 +1288,7 @@ async fn delivery_round_trip(with_commission: bool) {
         .0;
     let vessel_view = starting.kernel.vessel_view(character).expect("vessel view");
     let vessel = vessel_view.vessel.0;
-    let container = vessel_view
-        .containers
-        .iter()
-        .find(|container| container.quantity == 0)
-        .map(|container| container.id.0)
-        .expect("empty container");
+    let container = empty_container(&mut starting.kernel, character);
     let acceleration = match starting.kernel.pilot_view(character, 0) {
         PilotView::On(image) => image
             .vessel
@@ -1446,7 +1458,8 @@ async fn delivery_round_trip(with_commission: bool) {
         .find(|row| row["premiere_zone"] == row["seconde_zone"])
         .expect("tariff within a freight zone");
     let figure = |name: &str| tariff[name].as_i64().expect("tariff figure");
-    let remainder = 10_000 * figure("tarif") - figure("frais_de_trajet");
+    let trip = |quantity: i64| figure("frais_de_trajet") * quantity / figure("charge_complete");
+    let remainder = 10_000 * figure("tarif") - trip(10_000);
     let net = remainder - remainder * figure("part_equipage") / 1_000;
     assert!(net > 0, "a delivery must bring a gain");
     assert_eq!(paid + owed, net + initial_character_balance);
@@ -1485,6 +1498,21 @@ async fn delivery_round_trip(with_commission: bool) {
         "the view names the counter to enter: {json}"
     );
     assert_eq!(json["payment_decimals"], 3, "{json}");
+    // The offer tells what the carrier will be paid and what will be kept of it.
+    assert_eq!(
+        json["commission_rate"],
+        if with_commission { commission_rate } else { 0 },
+        "{json}"
+    );
+    let offer = &json["contracts"][0];
+    let remainder = offer["terms"]["remainder"].as_i64().expect("a remainder");
+    assert_eq!(offer["payment"], remainder * figure("tarif"), "{json}");
+    assert_eq!(offer["terms"]["trip_expense"], trip(remainder), "{json}");
+    assert_eq!(
+        offer["terms"]["crew_share"],
+        figure("part_equipage"),
+        "{json}"
+    );
     assert_eq!(json["contracts"].as_array().unwrap().len(), 1, "{json}");
     assert_eq!(json["contracts"][0]["contract"], 900000000000u64, "{json}");
     assert_eq!(
@@ -1586,7 +1614,7 @@ async fn delivery_round_trip(with_commission: bool) {
     } else {
         0
     };
-    let remainder = gross - fee - figure("frais_de_trajet");
+    let remainder = gross - fee - trip(10_000);
     let expected = remainder - remainder * figure("part_equipage") / 1_000;
     assert_eq!(
         final_balance["balance"].as_i64(),

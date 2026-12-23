@@ -132,7 +132,8 @@ fn sample_row(table: &str) -> Value {
         "lieu_de_fret" => json!({"id": 9_001, "zone": 1, "statut": "CHOIX FICTIF",
                                  "source": "sample", "desservir_en_fret": 1}),
         "tarif_de_zone" => json!({"id": 9_001, "premiere_zone": 1, "seconde_zone": 1,
-                                  "tarif": 1, "frais_de_trajet": 1, "part_equipage": 1,
+                                  "tarif": 1, "frais_de_trajet": 1, "charge_complete": 1,
+                                  "part_equipage": 1,
                                   "statut": "CHOIX FICTIF", "source": "sample"}),
         other => panic!("no sample row for {other}"),
     }

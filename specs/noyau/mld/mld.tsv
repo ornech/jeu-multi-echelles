@@ -644,6 +644,7 @@ TARIF_DE_ZONE	première zone			normal_attribute	False
 TARIF_DE_ZONE	seconde zone			normal_attribute	False					
 TARIF_DE_ZONE	tarif			normal_attribute	False					
 TARIF_DE_ZONE	frais de trajet			normal_attribute	False					
+TARIF_DE_ZONE	charge complète			normal_attribute	False					
 TARIF_DE_ZONE	part équipage			normal_attribute	False					
 TARIF_DE_ZONE	statut			normal_attribute	False					
 TARIF_DE_ZONE	source			normal_attribute	False					

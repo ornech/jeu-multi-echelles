@@ -232,26 +232,6 @@ func handling_transfer(container: int, direction: int, slot: int) -> Dictionary:
 			"--direction", str(direction), "--slot", str(slot)]))
 
 
-func delivery_accept(contract: int, vessel: int, container: int) -> Dictionary:
-	return _intent(PackedStringArray(["delivery-accept", "--contract", str(contract),
-			"--vessel", str(vessel), "--container", str(container)]))
-
-
-func delivery_documents(contract: int, destination: int, good: int, quantity: int,
-		container: int) -> Dictionary:
-	return _intent(PackedStringArray(["delivery-documents", "--contract", str(contract),
-			"--destination", str(destination), "--good", str(good), "--quantity", str(quantity),
-			"--container", str(container)]))
-
-
-func delivery_inspection(contract: int) -> Dictionary:
-	return _intent(PackedStringArray(["delivery-inspection", "--contract", str(contract)]))
-
-
-func delivery_seize(contract: int) -> Dictionary:
-	return _intent(PackedStringArray(["delivery-seize", "--contract", str(contract)]))
-
-
 func delivery_complete(contract: int) -> Dictionary:
 	return _intent(PackedStringArray(["delivery-complete", "--contract", str(contract)]))
 

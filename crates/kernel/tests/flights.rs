@@ -1169,3 +1169,47 @@ fn fl_t15_an_empty_tank_keeps_the_destination_and_nothing_moves() {
     assert_eq!(kernel.fact_log().len(), before + 2);
     assert_eq!(position(&kernel, AUBE, later), course);
 }
+
+/// The tank of a vessel that a player's character crews is full after each docking; a vessel of
+/// the world keeps what the flight left it, and fills its own when it starts a contract.
+#[test]
+fn a_docking_fills_the_tank_of_a_players_vessel_only() {
+    let mut kernel = world();
+    register(&mut kernel, 31, B1, &[DRIVE]);
+    accept(
+        &mut kernel,
+        vec![
+            FactPayload::VesselCrewMemberAssigned {
+                vessel: EntityId(AUBE),
+                character: OWNER,
+                role: None,
+                reason: common::reason(),
+            },
+            FactPayload::CharacterControlAssigned {
+                character: OWNER,
+                account: "player".to_string(),
+                reason: common::reason(),
+            },
+        ],
+    );
+    for vessel in [AUBE, 31] {
+        fill(&mut kernel, 0, vessel, TANK / 2).expect("filled");
+        program(&mut kernel, 0, vessel, P1, LIMIT).expect("programmed");
+    }
+    kernel.advance_to(61).expect("advanced");
+    assert_eq!(facts(&kernel, "vessel.docking.completed").len(), 2);
+    let refuelled: Vec<_> = facts(&kernel, "vessel.refuel.completed")
+        .into_iter()
+        .map(|(_, fields)| (fields["vessel_id"], fields["quantity"]))
+        .collect();
+    let burned = facts(&kernel, "vessel.flight.arrived")
+        .into_iter()
+        .map(|(_, fields)| fields)
+        .find(|fields| fields["vessel_id"] == i64::try_from(AUBE).unwrap())
+        .expect("arrived")["burned"];
+    assert!(burned > 0);
+    assert_eq!(
+        refuelled,
+        [(i64::try_from(AUBE).unwrap(), TANK - TANK / 2 + burned)]
+    );
+}

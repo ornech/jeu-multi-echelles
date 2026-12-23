@@ -208,6 +208,7 @@
     "meme_region": 100,
     "ergols_meme_region_kg": 50,
     "taxe_de_port_credits": 100,
+    "charge_complete_kg": 30000,
     "part_equipage_pour_mille": 500,
     "entre_regions": [
       {

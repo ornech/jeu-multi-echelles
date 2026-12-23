@@ -31,7 +31,7 @@ Hors périmètre : la négociation (règle A10, bloc B3.3 ultérieur ; le champ 
 
 - R5. La vue des offres n'est produite que pour un personnage présent dans le comptoir. Hors comptoir (vaisseau, Datapad), la vue est vide et l'intention d'acceptation est refusée avec le motif `delivery_not_at_counter`.
 - R6. Les offres affichées viennent exclusivement des offres de la simulation. Aucune offre n'est créée pour le terminal.
-- R7. Pour chaque offre, la vue donne : donneur d'ordre, bien, quantité disponible (le reste), station et comptoir destinataires, rémunération (quantité × tarif de fret), distance, masse, volume, caution, échéance d'acceptation, échéance de livraison, pénalité de retard.
+- R7. Pour chaque offre, la vue donne : donneur d'ordre, bien, quantité disponible (le reste), station et comptoir destinataires, rémunération (quantité × tarif de fret), distance, masse, volume, caution, échéance d'acceptation, échéance de livraison, pénalité de retard, et ce qui sera retenu à la livraison : commission du vendeur, frais du trajet, part de l'équipage (contractualisation, §3.3). Le terminal en déduit le gain net.
 
 ### 3.3 Relevés de prix (B2.3)
 
@@ -65,7 +65,7 @@ Hors périmètre : la négociation (règle A10, bloc B3.3 ultérieur ; le champ 
 ## 5. Conséquences sur l'existant
 
 - `contrat_de_livraison.json` et les offres : le champ `station_destination` devient `comptoir_destination` ; `station_offre` devient `comptoir_offre`. Les scénarios B3 qui nomment une station sont mis à jour (exception Commerce) et le compte rendu le signale.
-- `specs/noyau/panneau-des-contrats-de-livraison.md` (autre session, non validée) : remplacée dans son rôle par le terminal ; non modifiée ici.
+- `specs/noyau/panneau-des-contrats-de-livraison.md` (autre session, non validée) : remplacée dans son rôle par le terminal ; le panneau est retiré du client.
 
 ## 6. Tests
 

@@ -1079,6 +1079,7 @@ fn freight_zones(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
                 ("second_zone", r.number("seconde_zone")? as i64),
                 ("tariff", r.number("tarif")? as i64),
                 ("trip_expense", r.number("frais_de_trajet")? as i64),
+                ("full_load", r.number("charge_complete")? as i64),
                 ("crew_share", r.number("part_equipage")? as i64),
             ],
         ))

@@ -6100,7 +6100,7 @@ func _show_state() -> void:
 				lines.append(texts.text("client.aboard.pistol_ammo", {
 						"loaded": pistol_loaded, "reserve": pistol_reserve}))
 	_place.text = "\n".join(lines)
-	_prompt.position.y = 20 + _place.get_line_count() * 26
+	_prompt.position.y = _place.position.y + _place.get_minimum_size().y + 4
 	# One line per key: what E does here on the first, what F does on the second. An open order
 	# menu replaces both.
 	var shown := PackedStringArray()

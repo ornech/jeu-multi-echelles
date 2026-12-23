@@ -199,6 +199,8 @@ func _describe(contract: Dictionary) -> String:
 		"origin": str(contract.get("origin_name", "")),
 		"destination": contract.destination_name,
 		"payment": _money(int(contract.payment)),
+		"net": _money(CommercialTerminal.net(contract, int(contract.payment),
+				int(_contracts.get("commission_rate", 0)))),
 		"deposit": _money(int(terms.get("deposit", 0))),
 		"due": int(terms.get("due_at", 0)),
 		"distance": int(contract.get("distance", 0)) / 1000,

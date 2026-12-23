@@ -848,13 +848,27 @@ fn the_carriers_of_the_world_have_an_account_and_empty_containers() {
         let hold = container["ranger"].as_i64().expect("a hold");
         *containers.entry(vessel_of[&hold]).or_default() += 1;
     }
+    let character = rows["personnage"]
+        .iter()
+        .find(|row| row.get("controler").is_some())
+        .expect("the played character");
+    let played = rows["equipage"]
+        .iter()
+        .find(|row| row["id"] == character["appartenir_equipage"])
+        .and_then(|crew| crew["exploiter"].as_i64())
+        .expect("the played vessel");
+    assert_eq!(
+        containers.get(&played),
+        None,
+        "the station packs the containers of a player"
+    );
     let mut equipped = 0;
     for v in &rows["vaisseau"] {
         let id = v["id"].as_i64().expect("an id");
         let carrier = v["posseder_par_organisation"]
             .as_i64()
             .is_some_and(|owner| accounts.contains_key(&owner));
-        if !carrier || v.get("amarrer").is_none() {
+        if !carrier || id == played || v.get("amarrer").is_none() {
             continue;
         }
         // A vessel is equipped once, also when a player or a supply service uses it.

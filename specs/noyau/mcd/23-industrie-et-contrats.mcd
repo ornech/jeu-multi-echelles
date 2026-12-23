@@ -15,4 +15,4 @@ CAUTION_DE_TYPE: id caution de type, type d organisation, taux de caution, statu
 % Tarif de fret (specs/noyau/contractualisation.md, 3.1) : la zone de chaque comptoir et le tarif, par kilogramme, de chaque paire de zones. Une zone est un code numérique.
 LIEU_DE_FRET: id lieu de fret, zone, statut, source
 DESSERVIR_EN_FRET, 11 LIEU_DE_FRET, 0N LIEU
-TARIF_DE_ZONE: id tarif de zone, première zone, seconde zone, tarif, frais de trajet, part équipage, statut, source, provisoire, remplacé par
+TARIF_DE_ZONE: id tarif de zone, première zone, seconde zone, tarif, frais de trajet, charge complète, part équipage, statut, source, provisoire, remplacé par

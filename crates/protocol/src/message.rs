@@ -383,6 +383,9 @@ pub enum ViewContent {
         /// Display scale of the credit, in decimals, as the world's unit declares it: the
         /// client converts a payment at that scale (A12, no world data in the client).
         payment_decimals: i64,
+        /// Percentage the seller facing the character keeps of a contract accepted now.
+        #[serde(default)]
+        commission_rate: i64,
         contracts: Vec<DeliveryContract>,
     },
     /// The prices the character read (R9 to R11): never a true market line of another station.
@@ -543,6 +546,12 @@ pub struct OfferTerms {
     /// Quantity still open.
     pub remainder: i64,
     pub deposit: i64,
+    /// Fuel and port of arrival, once per contract whatever its quantity.
+    #[serde(default)]
+    pub trip_expense: i64,
+    /// Per mille of what remains after the commission and the trip.
+    #[serde(default)]
+    pub crew_share: i64,
     pub due_at: u64,
     /// Thousandths of the payment per started late period.
     pub penalty_rate: i64,

@@ -232,18 +232,32 @@ static func remainder(contract: Dictionary) -> int:
 	return maxi(int(contract.get("terms", {}).get("remainder", contract.get("quantity", 1))), 1)
 
 
-## Payment and deposit of the basket, in proportion to the quantities taken.
+## Payment, deposit and net gain of the basket at the quantities taken.
 func totals() -> Array:
 	var payment := 0
 	var deposit := 0
+	var gain := 0
 	for contract: Dictionary in _rows() if page == "basket" else contracts.get("contracts", []):
 		var id := int(contract.contract)
 		if not basket.has(id):
 			continue
-		payment += int(contract.payment) * int(basket[id]) / remainder(contract)
+		var part := int(contract.payment) * int(basket[id]) / remainder(contract)
+		payment += part
+		gain += net(contract, part, int(contracts.get("commission_rate", 0)))
 		deposit += int(contract.get("terms", {}).get("deposit", 0)) * int(basket[id]) \
 				/ remainder(contract)
-	return [payment, deposit]
+	return [payment, deposit, gain]
+
+
+## What the carrier keeps of a contract of `payment`, in the order of the settlement: the
+## commission of the seller, the trip in proportion to the cargo taken (`terms` gives it for the
+## whole remainder, as the payment of the contract), then the crew's share of the rest.
+static func net(contract: Dictionary, payment: int, commission_rate: int) -> int:
+	var terms: Dictionary = contract.get("terms", {})
+	var rest := payment - payment * commission_rate / 100
+	var trip := int(terms.get("trip_expense", 0)) * payment / maxi(int(contract.payment), 1)
+	rest -= clampi(trip, 0, rest)
+	return rest - rest * int(terms.get("crew_share", 0)) / 1000
 
 
 # ------------------------------------------------------------------ Frame
@@ -297,7 +311,10 @@ func _paint() -> void:
 		_:
 			_paint_basket()
 	_screen.draw_line(Vector2(10, 560), Vector2(590, 560), AMBER.darkened(0.4), 1.0)
-	_say(14, 586, _fit(status, 62), BAD if status_bad else INK, SMALL)
+	var said := _wrap(status, 62)
+	for index in mini(said.size(), 2):
+		_say(14, (586.0 if said.size() == 1 else 576.0) + 18.0 * index, said[index],
+				BAD if status_bad else INK, SMALL)
 
 
 func _paint_prices() -> void:
@@ -373,6 +390,7 @@ func _paint_offers() -> void:
 		_right(586, y, _money(int(row.payment)), ink))
 	var row := current()
 	var terms: Dictionary = row.get("terms", {})
+	var gain := net(row, int(row.payment), int(contracts.get("commission_rate", 0)))
 	var y := 380.0
 	for line: String in [
 			t("client.terminal.detail.route", {"origin": str(row.get("origin_name", "")), "destination": row.destination_name,
@@ -381,9 +399,12 @@ func _paint_offers() -> void:
 				"quantity": remainder(row), "unit": t(str(row.unit))}),
 			t("client.terminal.detail.money", {"payment": _money(int(row.payment)),
 				"deposit": _money(int(terms.get("deposit", 0)))}),
+			t("client.terminal.detail.net", {"net": _money(gain),
+				"kept": _money(int(row.payment) - gain)}),
 			t("client.terminal.detail.due", {"due": int(terms.get("due_at", 0))})]:
-		_say(14, y, _fit(line, 52), INK)
-		y += ROW - 2
+		for part: String in _wrap(line, 52):
+			_say(14, y, part, INK)
+			y += ROW - 2
 	if basket.has(int(row.contract)):
 		_say(14, y + 8, t("client.terminal.detail.taken", {"quantity": int(basket[int(row.contract)]),
 				"remainder": remainder(row), "unit": t(str(row.unit))}), GOOD)
@@ -395,18 +416,18 @@ func _paint_basket() -> void:
 	if rows.is_empty():
 		_say(14, 134, _fit(t("client.terminal.basket.empty"), 52), DIM)
 	else:
-		_heads([[14, "client.terminal.col.contract"], [120, "client.terminal.col.good"],
+		_heads([[14, "client.terminal.col.contract"], [132, "client.terminal.col.good"],
 				[-380, "client.terminal.col.quantity"], [-586, "client.terminal.col.payment"]])
 		_list(rows, func(row: Dictionary, y: float, ink: Color) -> void:
 			var id := int(row.contract)
-			_say(14, y, str(id), ink)
-			_say(120, y, _fit(t(str(row.good_designation)), 12), ink)
-			_right(380, y, "%d / %d" % [int(basket[id]), remainder(row)], ink)
+			_say(14, y, str(id), ink, SMALL)
+			_say(132, y, _fit(t(str(row.good_designation)), 10), ink)
+			_right(380, y, "%d/%d" % [int(basket[id]), remainder(row)], ink)
 			_right(586, y, _money(int(row.payment) * int(basket[id]) / remainder(row)), ink))
 		var sums := totals()
 		var y := 368.0
 		for line: String in _wrap(t("client.terminal.basket.totals", {"lines": basket.size(),
-				"payment": _money(sums[0]), "deposit": _money(sums[1])}), 52):
+				"payment": _money(sums[0]), "deposit": _money(sums[1]), "net": _money(sums[2])}), 52):
 			_say(14, y, line, INK)
 			y += ROW - 4
 	var y := 440.0

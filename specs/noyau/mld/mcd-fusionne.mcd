@@ -85,7 +85,7 @@ SOURCE_DE_PIÈCES: id source de pièces, désignation
 STATUTS: id statuts, chef, intérim, succession, admission, révision
 SYSTÈME: id système
 SYSTÈME_EMBARQUÉ: id système embarqué, désignation, état initial, écran, désignation d écran
-TARIF_DE_ZONE: id tarif de zone, première zone, seconde zone, tarif, frais de trajet, part équipage, statut, source, provisoire, remplacé par
+TARIF_DE_ZONE: id tarif de zone, première zone, seconde zone, tarif, frais de trajet, charge complète, part équipage, statut, source, provisoire, remplacé par
 TYPE_AFFIRMABLE: id type de fait, désignation
 TYPE_D_INTERFACE: id type d interface, désignation
 UNITÉ: id unité, désignation, décimales, statut, source

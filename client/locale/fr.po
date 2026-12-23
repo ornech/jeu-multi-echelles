@@ -21,23 +21,11 @@ msgstr "Identifiant sans traduction : {id}"
 msgid "view.position"
 msgstr "Vous êtes à {name}."
 
-msgid "view.delivery_contracts.empty"
-msgstr "Aucun contrat local n'est disponible."
-
-msgid "client.delivery_contracts.loading"
-msgstr "Chargement des contrats locaux..."
-
-msgid "client.delivery.accepting"
-msgstr "Acceptation du contrat..."
-
-msgid "client.delivery.accepted"
-msgstr "Contrat accepté."
-
 msgid "client.delivery.processing"
 msgstr "Traitement de la livraison..."
 
 msgid "client.delivery.basket_accepted"
-msgstr "Le commis : « Contrat conclu. Vos conteneurs sont en préparation ; ils vous attendront au pied de votre rampe cargo. »"
+msgstr "Le commis : « Contrat conclu. Vos conteneurs se préparent ; retrouvez-les au pied de votre rampe. »"
 
 msgid "client.aboard.containers_available"
 msgstr "{count} conteneur(s) prêt(s) sur la zone de dépôt, au pied de la rampe cargo."
@@ -45,23 +33,8 @@ msgstr "{count} conteneur(s) prêt(s) sur la zone de dépôt, au pied de la ramp
 msgid "client.aboard.container_received"
 msgstr "Conteneur réceptionné à destination."
 
-msgid "client.delivery.no_container"
-msgstr "Aucun caisson vide disponible."
-
 msgid "client.interaction.delivery_clerk"
 msgstr "E : parler au commis du comptoir"
-
-msgid "view.delivery_contract"
-msgstr "Contrat {contract} — {status}\n{good} : {quantity} {unit}\nVers : {destination}\nPaiement : {payment}"
-
-msgid "view.delivery_contract.accept"
-msgstr "Accepter"
-
-msgid "view.delivery_contract.present"
-msgstr "Présenter les papiers"
-
-msgid "view.delivery_contract.complete"
-msgstr "Valider la livraison"
 
 msgid "delivery.status.available"
 msgstr "disponible"
@@ -2429,7 +2402,7 @@ msgid "client.counter.offers.none"
 msgstr "Aucune offre ouverte pour le moment."
 
 msgid "client.counter.offer"
-msgstr "{good} : {quantity} {unit} de {origin} pour {destination} ({distance} km) — rémunération {payment}, caution {deposit}, échéance au tick {due}"
+msgstr "{good} : {quantity} {unit} de {origin} pour {destination} ({distance} km) — rémunération {payment}, soit {net} net pour vous, caution {deposit}, échéance au tick {due}"
 
 msgid "client.counter.own_contract"
 msgstr "{good} : {quantity} {unit} de {origin} pour {destination}, rémunération {payment} — {status}"
@@ -2453,7 +2426,7 @@ msgid "client.terminal.basket"
 msgstr "Panier"
 
 msgid "client.terminal.basket.totals"
-msgstr "{lines} ligne(s) — rémunération estimée {payment}, cautions {deposit}"
+msgstr "{lines} ligne(s) — rémunération {payment}, net {net}, cautions {deposit}"
 
 msgid "client.terminal.tick"
 msgstr "T {tick}"
@@ -2547,6 +2520,9 @@ msgstr "{quantity} {unit} de {good}"
 
 msgid "client.terminal.detail.money"
 msgstr "Rémunération {payment}, caution {deposit}"
+
+msgid "client.terminal.detail.net"
+msgstr "Net pour vous {net}, retenues {kept}"
 
 msgid "client.terminal.detail.due"
 msgstr "Échéance au tick {due}"

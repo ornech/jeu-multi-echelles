@@ -1,6 +1,6 @@
 # Composant : panneau des contrats de livraison
 
-- **Statut** : proposée
+- **Statut** : proposée ; remplacée par `specs/noyau/comptoir-et-terminal-commercial.md`, panneau retiré du client le 2026-12-23
 - **Date** : 2026-12-09
 - **Porte visée** : phase 3, action de livraison depuis le client Godot (dérogation `docs/decisions/2026-11-26-client-godot.md`)
 - **Origine** : demande de JF du 2026-12-09 de rendre lisibles les détails d'un contrat accepté et le paiement ; réponses de JF du 2026-12-09 aux questions fermées (le bouton « Refuser » ferme la fenêtre ; le caisson est déposé à l'entrée du vaisseau ; aucune variante de repli du signe du crédit)

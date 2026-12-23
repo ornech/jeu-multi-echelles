@@ -96,6 +96,10 @@ pub trait WorldPort: Send {
     ) -> Result<EntityId, QueryRefusal> {
         self.where_am_i(character).map(|position| position.place)
     }
+    /// Percentage the seller facing a character keeps of a contract accepted at `tick`.
+    fn counter_commission_rate(&self, _character: EntityId, _station: EntityId, _tick: u64) -> i64 {
+        0
+    }
     /// Terms of an offer if accepted at `tick`: remainder, deposit, deadline, penalty.
     fn offer_quote(&self, _offer: EntityId, _tick: u64) -> Option<kernel::OfferQuote> {
         None
@@ -530,6 +534,10 @@ impl WorldPort for Kernel {
         character: EntityId,
     ) -> Result<EntityId, QueryRefusal> {
         Kernel::delivery_station_for_character(self, character)
+    }
+
+    fn counter_commission_rate(&self, character: EntityId, station: EntityId, tick: u64) -> i64 {
+        Kernel::counter_commission_rate(self, character, station, tick)
     }
 
     fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {

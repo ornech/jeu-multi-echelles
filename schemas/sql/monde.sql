@@ -1440,6 +1440,7 @@ create table monde."tarif_de_zone" (
   "seconde_zone" bigint not null check ("seconde_zone" >= 0),
   "tarif" bigint not null check ("tarif" >= 0),
   "frais_de_trajet" bigint not null check ("frais_de_trajet" >= 0),
+  "charge_complete" bigint not null check ("charge_complete" >= 0),
   "part_equipage" bigint not null check ("part_equipage" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
@@ -1448,7 +1449,8 @@ create table monde."tarif_de_zone" (
   primary key ("id"),
   unique ("rang"),
   unique ("premiere_zone", "seconde_zone"),
-  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("charge_complete" > 0)
 );
 
 create table monde."type_affirmable" (

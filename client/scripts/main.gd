@@ -8,7 +8,6 @@ const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const WatchFace := preload("res://panels/watch_face.gd")
-const DeliveryContractsPanel := preload("res://panels/delivery_contracts_panel.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 const PortInformationScene := preload("res://scripts/port_information.tscn")
 const Texts := preload("res://scripts/texts.gd")
@@ -24,7 +23,6 @@ var feed := Feed.new()
 var follow_feed := FollowFeed.new()
 var _last_port_layout := {}
 var aboard: AboardView
-var delivery_view: PanelHost
 ## The counter of the station: its clerk and its commercial terminal.
 var counter_desk: CounterDesk
 var port_information: Control
@@ -81,7 +79,6 @@ var _move_next := ""
 var _cargo_thread: Thread
 var _cargo_kind := ""
 var _cargo_queue: Array = []
-var _delivery_thread: Thread
 const Datapad := preload("res://scripts/datapad.gd")
 const DatapadView := preload("res://deck/datapad_view.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
@@ -664,7 +661,7 @@ func _close_personal_storage() -> void:
 
 
 func _open_counter(start: String, issuer := 0) -> void:
-	if counter_desk != null or delivery_view != null or aboard == null or aboard.outside:
+	if counter_desk != null or aboard == null or aboard.outside:
 		return
 	var available := aboard.faction_clerk_available(issuer) if issuer > 0 else aboard.clerk_available()
 	if start == "dialogue" and not available:
@@ -707,115 +704,6 @@ func _close_port_information() -> void:
 		port_information = null
 	if aboard != null:
 		_sync_game_controls()
-
-
-func _open_delivery_contracts() -> void:
-	if delivery_view != null or _delivery_thread != null or aboard == null or aboard.outside:
-		return
-	delivery_view = PanelHost.new()
-	delivery_view.texts = texts
-	add_child(delivery_view)
-	delivery_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	delivery_view.show_text(texts.text("client.delivery_contracts.loading"))
-	_delivery_thread = Thread.new()
-	_delivery_thread.start(func() -> void:
-		_delivery_done.call_deferred(feed.request("delivery_contracts")))
-
-
-## Closing never waits for the agent: a call still running ends by itself, and its answer is dropped
-## by `_delivery_done` since the view is gone.
-func _close_delivery_contracts() -> void:
-	if delivery_view != null:
-		delivery_view.queue_free()
-		delivery_view = null
-
-
-func _delivery_done(answer: Dictionary) -> void:
-	if _delivery_thread != null:
-		_delivery_thread.wait_to_finish()
-		_delivery_thread = null
-	if delivery_view == null:
-		return
-	if answer.get("type") == "view":
-		delivery_view.show_view(answer)
-		if delivery_view.panel is DeliveryContractsPanel:
-			var panel: DeliveryContractsPanel = delivery_view.panel
-			if not panel.accept_requested.is_connected(_accept_delivery):
-				panel.accept_requested.connect(_accept_delivery)
-			if not panel.documents_requested.is_connected(_present_delivery_documents):
-				panel.documents_requested.connect(_present_delivery_documents)
-			if not panel.complete_requested.is_connected(_complete_delivery):
-				panel.complete_requested.connect(_complete_delivery)
-	else:
-		delivery_view.refuse(str(answer.get("reason", PanelHost.INVALID_VIEW)))
-
-
-func _accept_delivery(contract: int) -> void:
-	if _delivery_thread != null or aboard == null:
-		return
-	delivery_view.show_text(texts.text("client.delivery.accepting"))
-	_delivery_thread = Thread.new()
-	_delivery_thread.start(func() -> void:
-		var vessel_answer := feed.request("vessel")
-		if vessel_answer.get("type") != "view":
-			_delivery_action_done.call_deferred(vessel_answer)
-			return
-		var vessel := int(vessel_answer.get("vessel", 0))
-		var container := _empty_container()
-		if vessel <= 0 or container <= 0:
-			_delivery_action_done.call_deferred({
-				"type": "refusal", "reason": "client.delivery.no_container"})
-			return
-		_delivery_action_done.call_deferred(feed.delivery_accept(contract, vessel, container)))
-
-
-func _empty_container() -> int:
-	for item: Dictionary in aboard.cargo:
-		if int(item.get("quantity_kg", 0)) == 0:
-			return int(item.get("id", 0))
-	return 0
-
-
-func _delivery_action_done(answer: Dictionary) -> void:
-	if _delivery_thread != null:
-		_delivery_thread.wait_to_finish()
-		_delivery_thread = null
-	if delivery_view == null:
-		return
-	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
-		delivery_view.show_text(texts.text("client.delivery.accepted"))
-		_reload_delivery_contracts()
-	else:
-		delivery_view.refuse(str(answer.get("reason", PanelHost.INVALID_VIEW)))
-
-
-func _present_delivery_documents(contract: int, destination: int, good: int, quantity: int,
-		container: int) -> void:
-	_delivery_action(func() -> Dictionary:
-		return feed.delivery_documents(contract, destination, good, quantity, container))
-
-
-func _complete_delivery(contract: int) -> void:
-	_delivery_action(func() -> Dictionary:
-		return feed.delivery_complete(contract))
-
-
-func _delivery_action(action: Callable) -> void:
-	if _delivery_thread != null or delivery_view == null:
-		return
-	delivery_view.show_text(texts.text("client.delivery.processing"))
-	_delivery_thread = Thread.new()
-	_delivery_thread.start(func() -> void:
-		_delivery_action_done.call_deferred(action.call()))
-
-
-func _reload_delivery_contracts() -> void:
-	if delivery_view == null or _delivery_thread != null:
-		return
-	delivery_view.show_text(texts.text("client.delivery_contracts.loading"))
-	_delivery_thread = Thread.new()
-	_delivery_thread.start(func() -> void:
-		_delivery_done.call_deferred(feed.request("delivery_contracts")))
 
 
 func _open_mfd(page: String, subject := "") -> void:
@@ -914,7 +802,6 @@ func _sync_game_controls() -> void:
 		or (mfd_view != null and mfd_view.visible) \
 		or (datapad_view != null and datapad_view.visible) \
 		or (counter_desk != null and counter_desk.visible) \
-		or (delivery_view != null and delivery_view.visible) \
 		or (port_information != null and port_information.visible) \
 		or (personal_storage_panel != null and personal_storage_panel.visible)
 	if not aboard.frozen:
@@ -960,10 +847,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode == KEY_ESCAPE and (delivery_view != null or counter_desk != null):
-		if counter_desk != null:
-			counter_desk.leave()
-		_close_delivery_contracts()
+			and event.keycode == KEY_ESCAPE and counter_desk != null:
+		counter_desk.leave()
 		get_viewport().set_input_as_handled()
 		return
 	# The view aboard does not listen by itself: the mouse reaches it here, once the buttons and
