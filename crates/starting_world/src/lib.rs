@@ -768,6 +768,8 @@ struct Org {
     classes: Vec<String>,
     registration: Option<String>,
     aboard: bool,
+    /// The opening balance of an organization whose vessels carry freight for the stations.
+    freight_balance: Option<i64>,
 }
 
 struct Rule {
@@ -1166,6 +1168,10 @@ fn read_settlement(
             }
             _ => return refuse("genesis.invalid_location_mode", kind),
         };
+        let freight_balance = match t.get("solde_de_transporteur") {
+            Some(_) => Some(number(t, "solde_de_transporteur")?),
+            None => None,
+        };
         let pattern = text(t, "modele")?;
         let weights = match t.get("sieges") {
             Some(Value::Table(w)) if !w.is_empty() => w,
@@ -1233,6 +1239,7 @@ fn read_settlement(
                 classes: classes.clone(),
                 registration: registration.map(|code| format!("{code}{rank:04}")),
                 aboard,
+                freight_balance,
             });
         }
     }
@@ -2058,6 +2065,55 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "detenir_droits": holder,
             "placer_original": vessel,
         }));
+    }
+    // The carriers of the world: each organization that carries freight holds the account its
+    // deposits are drawn from and its payments go to, and each of its moored vessels has its
+    // empty containers, except those a player or a supply service already equipped. The rows
+    // come last so that no other identifier moves.
+    let mut carriers = BTreeSet::new();
+    for (owner, id) in owners.iter().zip(&owner_ids) {
+        let Some(balance) = settlement
+            .orgs
+            .iter()
+            .find(|o| o.id == owner.id)
+            .and_then(|o| o.freight_balance)
+        else {
+            continue;
+        };
+        carriers.insert(*id);
+        rows.entry("caisse_d_organisation")
+            .or_default()
+            .push(json!({
+                "organisation": id,
+                "unite": credit_unit,
+                "solde_initial": balance,
+                "statut": "CHOIX FICTIF",
+                "source": "aucune",
+            }));
+    }
+    let equipped: BTreeSet<u64> = rows
+        .get("caisson")
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row["ranger"].as_u64())
+        .collect();
+    for (v, modules) in vessels.iter().zip(&module_ids) {
+        let class = &classes[v.class];
+        let hold = class.presets[v.preset].hold.as_ref();
+        let Some((_, hold)) = modules.iter().find(|(module, _)| hold == Some(module)) else {
+            continue;
+        };
+        if v.dock.is_none()
+            || !carriers.contains(&fleets[v.fleet].owner)
+            || equipped.contains(&u64::try_from(*hold).unwrap_or(0))
+        {
+            continue;
+        }
+        for _ in 0..class.container_slots {
+            rows.entry("caisson")
+                .or_default()
+                .push(json!({ "id": new_id(), "ranger": hold }));
+        }
     }
     Ok(rows)
 }

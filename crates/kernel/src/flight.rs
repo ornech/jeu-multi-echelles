@@ -442,7 +442,7 @@ pub(crate) struct Around<'a> {
     pub(crate) catalog: &'a Catalog,
     pub(crate) cargo: &'a Cargo,
     pub(crate) space: &'a Space,
-    pub(crate) place_layouts: &'a BTreeMap<EntityId, (String, String)>,
+    pub(crate) dock_sizes: &'a DockSizes,
 }
 
 /// The tanks and flights of a region.
@@ -495,19 +495,23 @@ fn vessel_hull(vessel: EntityId, around: &Around) -> Option<[u64; 2]> {
         .map(|class| class.plan.hull)
 }
 
-fn dock_capacities(station: EntityId, around: &Around) -> Result<Option<Vec<[u64; 2]>>, ()> {
-    let Some((_, layout)) = around.place_layouts.get(&station) else {
-        return Ok(None);
+/// The hull each dock of a station takes, by dock number from 1, read once from its plan.
+/// `None` for a plan which cannot be read: no vessel docks there.
+pub(crate) type DockSizes = BTreeMap<EntityId, Option<Vec<[u64; 2]>>>;
+
+/// Keeps the dock sizes a plan declares, if it declares any.
+pub(crate) fn read_dock_sizes(sizes: &mut DockSizes, place: EntityId, layout: &str) {
+    let Ok(layout) = serde_json::from_str::<serde_json::Value>(layout) else {
+        sizes.insert(place, None);
+        return;
     };
-    let layout = serde_json::from_str::<serde_json::Value>(layout).map_err(|_| ())?;
-    let Some(capacities) = layout["dock_footprints"].as_array() else {
-        return Ok(None);
-    };
-    capacities
-        .iter()
-        .map(|size| Ok([size[0].as_u64().ok_or(())?, size[1].as_u64().ok_or(())?]))
-        .collect::<Result<Vec<_>, _>>()
-        .map(Some)
+    if let Some(docks) = layout["dock_footprints"].as_array() {
+        let docks = docks
+            .iter()
+            .map(|size| Some([size[0].as_u64()?, size[1].as_u64()?]))
+            .collect();
+        sizes.insert(place, docks);
+    }
 }
 
 fn size_fits(hull: [u64; 2], capacity: [u64; 2]) -> bool {
@@ -534,12 +538,12 @@ fn footprint_fits(vessel: EntityId, station: EntityId, dock: u32, around: &Aroun
     let Some(hull) = vessel_hull(vessel, around) else {
         return true;
     };
-    match dock_capacities(station, around) {
-        Ok(None) => true,
-        Ok(Some(capacities)) => capacities
+    match around.dock_sizes.get(&station) {
+        None => true,
+        Some(Some(capacities)) => capacities
             .get((dock - 1) as usize)
             .is_some_and(|capacity| size_fits(hull, *capacity)),
-        Err(()) => false,
+        Some(None) => false,
     }
 }
 
@@ -556,12 +560,12 @@ fn free_compatible_dock(vessel: EntityId, station: EntityId, around: &Around) ->
             .check_dock(station, Some(*dock), true)
             .is_ok()
     });
-    match dock_capacities(station, around) {
-        Err(()) => None,
-        Ok(None) => free.min(),
-        Ok(Some(capacities)) => best_compatible_dock(
+    match around.dock_sizes.get(&station) {
+        Some(None) => None,
+        None => free.min(),
+        Some(Some(capacities)) => best_compatible_dock(
             vessel_hull(vessel, around).unwrap_or([0, 0]),
-            &capacities,
+            capacities,
             free,
         ),
     }
@@ -931,7 +935,7 @@ impl Flight {
     }
 
     /// The station a vessel leaves: its berth, or the establishment it holds near (AD-T04).
-    fn origin(&self, vessel: EntityId, around: &Around) -> Option<EntityId> {
+    pub(crate) fn origin(&self, vessel: EntityId, around: &Around) -> Option<EntityId> {
         match self.courses.get(&vessel) {
             None => around.entities.moored_at(vessel),
             Some(Course::Holding { station, .. }) => Some(*station),
@@ -939,8 +943,30 @@ impl Flight {
         }
     }
 
+    /// How many free docks of `station` take the hull of `vessel`.
+    pub(crate) fn free_compatible_docks(
+        &self,
+        vessel: EntityId,
+        station: EntityId,
+        around: &Around,
+    ) -> usize {
+        let Some(count) = around.entities.docks_of(station) else {
+            return usize::from(free_compatible_dock(vessel, station, around).is_some());
+        };
+        (1..=count)
+            .filter(|dock| {
+                around
+                    .entities
+                    .check_dock(station, Some(*dock), true)
+                    .is_ok()
+                    && footprint_fits(vessel, station, *dock, around)
+            })
+            .count()
+    }
+
     /// A dock frees at `station`: the dockable vessel holding there longest, the smallest
-    /// identifier first, is to dock at the same tick (AD-T05).
+    /// identifier first, is to dock at the same tick (AD-T05). A vessel parked there since the
+    /// zero state never came to dock: it asks for none.
     fn call_holder(
         &mut self,
         station: EntityId,
@@ -959,7 +985,8 @@ impl Flight {
                         .is_some_and(|dock| footprint_fits(**vessel, station, dock, around))
                         || free_compatible_dock(**vessel, station, around).is_some())
             })
-            .map(|(vessel, _)| (self.since.get(vessel).copied().unwrap_or(0), *vessel))
+            .filter_map(|(vessel, _)| Some((*self.since.get(vessel)?, *vessel)))
+            .filter(|(since_ms, _)| *since_ms > 0)
             .min();
         if let Some((_, vessel)) = longest {
             self.courses.insert(
@@ -1072,6 +1099,82 @@ impl Flight {
             .cargo
             .vessel_property(vessel, &self.names()?.tank_capacity)?;
         Ok(capacity - self.tank(vessel))
+    }
+
+    /// The fact that fills the tank of `vessel` at the station it is moored at, when the tank
+    /// has room and the world lets it be filled there.
+    pub(crate) fn refuelling(
+        &self,
+        vessel: EntityId,
+        station: EntityId,
+        around: &Around,
+    ) -> Option<DeclaredFact> {
+        let quantity = self.room(vessel, around).ok()?;
+        let fact = DeclaredFact {
+            fact: TypeRef {
+                name: REFUEL_COMPLETED.into(),
+                version: VERSION,
+            },
+            fields: [
+                ("vessel_id".into(), vessel.0 as i64),
+                ("station".into(), station.0 as i64),
+                ("quantity".into(), quantity),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.check_refuel(&fact, around).ok().map(|()| fact)
+    }
+
+    /// The acceleration at which `vessel` flies between two stations, on a full tank unless it
+    /// leaves from where it holds and cannot refuel, its cap
+    /// halved until the tank lasts up to the arrival, and the duration of that flight in
+    /// milliseconds. `None` when no acceleration lasts.
+    pub(crate) fn lasting_flight(
+        &self,
+        vessel: EntityId,
+        [origin, destination]: [EntityId; 2],
+        tick: u64,
+        around: &Around,
+        legs: &mut Legs,
+    ) -> Option<(i64, i64)> {
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let holds = matches!(
+            self.courses.get(&vessel),
+            Some(Course::Holding { station, .. }) if *station == origin
+        );
+        let tank = if holds {
+            self.tank(vessel)
+        } else {
+            around
+                .cargo
+                .vessel_property(vessel, &self.names().ok()?.tank_capacity)
+                .ok()?
+        };
+        let departure_ms = time_of(tick).ok()?;
+        let mut acceleration = self.acceleration_cap(vessel, around.cargo).ok()?;
+        while acceleration > 0 {
+            let burn = self.burn(vessel, acceleration, around).ok()?;
+            let duration_ms = (*legs
+                .entry((origin, destination, acceleration))
+                .or_insert_with(|| {
+                    around
+                        .space
+                        .trajectory(
+                            place(origin),
+                            place(destination),
+                            departure_ms,
+                            acceleration,
+                        )
+                        .ok()
+                        .map(|trajectory| trajectory.duration_ms)
+                }))?;
+            if !burn.exceeds(duration_ms, tank) {
+                return Some((acceleration, duration_ms));
+            }
+            acceleration /= 2;
+        }
+        None
     }
 
     /// What a programming fact does: the flight it starts, none for a vessel without fuel,
@@ -2204,6 +2307,10 @@ impl Burn {
         i64::try_from(wanted.div_ceil(rate.max(1))).unwrap_or(i64::MAX)
     }
 }
+
+/// The durations of the legs already computed for one departure tick, by origin, destination
+/// and acceleration: many vessels of one class compare the same ones.
+pub(crate) type Legs = BTreeMap<(EntityId, EntityId, i64), Option<i64>>;
 
 /// The world time of a tick.
 fn time_of(tick: u64) -> Result<i64, FlightError> {

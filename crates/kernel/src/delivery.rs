@@ -1,6 +1,7 @@
 //! Delivery contracts, manifests and station fallback plans.
 //! See `specs/noyau/contrats-de-livraison-et-stations-provisoires.md`.
 
+use alloc::vec;
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     format,
@@ -291,7 +292,31 @@ pub struct DeliveryContracts {
     /// Goods unloaded at the destination from the container of an accepted contract, by
     /// contract (specs/noyau/reception-et-paiement.md, R4).
     received: BTreeMap<EntityId, i64>,
+    index: Index,
 }
+
+/// What `DeliveryContracts` can find without reading every contract the world ever had. It
+/// follows from the other fields, and `reindex` keeps it in step with them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Index {
+    /// Available and accepted contracts.
+    open: BTreeSet<EntityId>,
+    /// The earliest deadline of each contract that has one: tick, rank among the due facts of
+    /// that tick, contract.
+    deadlines: BTreeSet<(u64, u8, EntityId)>,
+    deadline_of: BTreeMap<EntityId, (u64, u8)>,
+    /// The parts of each offer.
+    parts: BTreeMap<EntityId, BTreeSet<EntityId>>,
+}
+
+/// Ranks of the due facts of one tick.
+const ACCEPTANCE_RANK: u8 = 0;
+const EXPIRY_RANK: u8 = 1;
+const LATE_RANK: u8 = 2;
+const DEFAULT_RANK: u8 = 3;
+
+/// The most attribution attempts an offer makes over its window.
+const ATTEMPTS_PER_WINDOW: u64 = 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct ContractSchedule {
@@ -526,16 +551,8 @@ impl DeliveryContracts {
 
     /// What the open contracts already bring of a good to a station.
     pub(crate) fn ordered(&self, destination: EntityId, good: i64) -> i64 {
-        self.contracts
-            .values()
-            .filter(|item| {
-                item.destination == destination
-                    && item.good == good
-                    && matches!(
-                        item.status,
-                        ContractStatus::Available | ContractStatus::Accepted
-                    )
-            })
+        self.open_contracts()
+            .filter(|item| item.destination == destination && item.good == good)
             .fold(0, |sum, item| sum.saturating_add(item.quantity))
     }
 
@@ -549,9 +566,29 @@ impl DeliveryContracts {
             .or(Some(EntityId(1)))
     }
 
+    /// The offers of `station` the world may attribute at `tick` and whose goods still wait for
+    /// a carrier, the oldest first.
+    pub(crate) fn waiting_offers(&self, station: EntityId, tick: u64) -> Vec<EntityId> {
+        self.index
+            .open
+            .iter()
+            .copied()
+            .filter(|offer| {
+                self.contracts
+                    .get(offer)
+                    .is_some_and(|item| item.offer_station == station)
+                    && self
+                        .schedules
+                        .get(offer)
+                        .is_some_and(|schedule| schedule.acceptance_deadline <= tick)
+                    && self.remainder(*offer) > 0
+            })
+            .collect()
+    }
+
     /// The next retry is earlier when more suitable carrier resources exist.
     /// This is deterministic and depends only on the contract window and the
-    /// carrier pool already discovered for this contract.
+    /// free carriers already discovered for this contract.
     pub(crate) fn next_attribution_attempt(&self, contract: EntityId, at: u64) -> u64 {
         let Some(item) = self.contracts.get(&contract) else {
             return at;
@@ -559,15 +596,13 @@ impl DeliveryContracts {
         let Some(schedule) = self.schedules.get(&contract) else {
             return at;
         };
-        let candidates = self
-            .autonomous_candidates
-            .get(&contract)
-            .map_or(1, |items| items.len().max(1)) as u64;
+        let candidates = self.free_candidates(contract).len().max(1) as u64;
         let window = schedule.expires_at.saturating_sub(schedule.published_at);
         let quantity_factor = item.quantity.saturating_div(10_000).max(1) as u64;
         let delay = window
             .checked_div(candidates.saturating_add(quantity_factor))
             .unwrap_or(1)
+            .max(window / ATTEMPTS_PER_WINDOW)
             .max(1);
         at.checked_add(delay)
             .filter(|next| *next < schedule.expires_at)
@@ -673,6 +708,7 @@ impl DeliveryContracts {
                 {
                     self.next_attempt_at
                         .insert(EntityId(contract as u64), next as u64);
+                    self.reindex(EntityId(contract as u64));
                 }
             }
             CONTRACT_ACCEPTED => {
@@ -684,6 +720,7 @@ impl DeliveryContracts {
                 ) && let Some(item) = self.contracts.get(&EntityId(contract as u64)).copied()
                 {
                     self.next_attempt_at.remove(&EntityId(contract as u64));
+                    self.reindex(EntityId(contract as u64));
                     let accepted = self
                         .accept(
                             EntityId(contract as u64),
@@ -791,6 +828,7 @@ impl DeliveryContracts {
                         late_period: late_period as u64,
                         max_late_periods: max_late_periods as u64,
                     });
+                    self.reindex_all();
                 }
             }
             FREIGHT_ZONE_ASSIGNED => {
@@ -873,6 +911,8 @@ impl DeliveryContracts {
                             late: false,
                         },
                     );
+                    self.index.parts.entry(offer).or_default().insert(part);
+                    self.reindex(part);
                     if !deliberate {
                         self.autonomous.insert(part);
                     }
@@ -881,6 +921,7 @@ impl DeliveryContracts {
                         if let Some(item) = self.contracts.get_mut(&offer) {
                             item.status = ContractStatus::Allotted;
                         }
+                        self.reindex(offer);
                     }
                 }
             }
@@ -895,6 +936,7 @@ impl DeliveryContracts {
                     && let Some(item) = self.parts.get_mut(&EntityId(part as u64))
                 {
                     item.late = true;
+                    self.reindex(EntityId(part as u64));
                 }
             }
             PART_DEFAULTED => {
@@ -903,6 +945,7 @@ impl DeliveryContracts {
                     && item.status == ContractStatus::Accepted
                 {
                     item.status = ContractStatus::Defaulted;
+                    self.reindex(EntityId(part as u64));
                 }
             }
             _ => {}
@@ -948,10 +991,12 @@ impl DeliveryContracts {
             return 0;
         }
         let taken = self
+            .index
             .parts
-            .iter()
-            .filter(|(_, part)| part.offer == offer)
-            .filter_map(|(id, _)| self.contracts.get(id))
+            .get(&offer)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.contracts.get(id))
             .fold(0_i64, |sum, child| sum.saturating_add(child.quantity));
         item.quantity.saturating_sub(taken).max(0)
     }
@@ -982,63 +1027,98 @@ impl DeliveryContracts {
             .and_then(|at| at.checked_add(1))
     }
 
-    /// Lateness and default facts due at or before `tick`, with their rank in the order of
-    /// due facts.
-    fn part_due(&self, tick: u64) -> impl Iterator<Item = (u64, u8, EntityId, DeclaredFact)> + '_ {
-        self.parts
+    /// The earliest deadline of `contract` with its rank: the next attribution attempt or the
+    /// expiry of an available offer, the lateness then the default of an accepted part.
+    fn deadline(&self, contract: EntityId) -> Option<(u64, u8)> {
+        match self.contracts.get(&contract)?.status {
+            ContractStatus::Available => {
+                let schedule = self.schedules.get(&contract)?;
+                let attempt = self
+                    .next_attempt_at
+                    .get(&contract)
+                    .copied()
+                    .unwrap_or(schedule.acceptance_deadline);
+                Some(if attempt < schedule.expires_at {
+                    (attempt, ACCEPTANCE_RANK)
+                } else {
+                    (schedule.expires_at, EXPIRY_RANK)
+                })
+            }
+            ContractStatus::Accepted => {
+                let part = self.parts.get(&contract)?;
+                if part.late {
+                    Some((self.default_at(part)?, DEFAULT_RANK))
+                } else {
+                    Some((part.due_at.checked_add(1)?, LATE_RANK))
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Brings the index in step with what `contract` has become.
+    fn reindex(&mut self, contract: EntityId) {
+        if self.contracts.get(&contract).is_some_and(|item| {
+            matches!(
+                item.status,
+                ContractStatus::Available | ContractStatus::Accepted
+            )
+        }) {
+            self.index.open.insert(contract);
+        } else {
+            self.index.open.remove(&contract);
+        }
+        if let Some((at, rank)) = self.index.deadline_of.remove(&contract) {
+            self.index.deadlines.remove(&(at, rank, contract));
+        }
+        if let Some((at, rank)) = self.deadline(contract) {
+            self.index.deadline_of.insert(contract, (at, rank));
+            self.index.deadlines.insert((at, rank, contract));
+        }
+    }
+
+    fn reindex_all(&mut self) {
+        let contracts: Vec<_> = self.contracts.keys().copied().collect();
+        for contract in contracts {
+            self.reindex(contract);
+        }
+    }
+
+    fn open_contracts(&self) -> impl Iterator<Item = &DeliveryContract> {
+        self.index
+            .open
             .iter()
-            .filter(|(id, _)| {
-                self.contracts
-                    .get(id)
-                    .is_some_and(|item| item.status == ContractStatus::Accepted)
+            .filter_map(|id| self.contracts.get(id))
+    }
+
+    /// What the open offers of `station` still offer of `good`.
+    pub(crate) fn offered(&self, station: EntityId, good: i64) -> i64 {
+        self.open_contracts()
+            .filter(|item| item.offer_station == station && item.good == good)
+            .fold(0, |sum, item| {
+                sum.saturating_add(self.remainder(item.contract))
             })
-            .flat_map(move |(id, part)| {
-                let late = (!part.late)
-                    .then(|| part.due_at.checked_add(1))
-                    .flatten()
-                    .filter(|at| *at <= tick)
-                    .map(|at| {
-                        (
-                            at,
-                            2,
-                            *id,
-                            DeclaredFact {
-                                fact: TypeRef {
-                                    name: PART_LATE.into(),
-                                    version: VERSION,
-                                },
-                                fields: [("part".into(), id.0 as i64)].into_iter().collect(),
-                            },
-                        )
-                    });
-                let destination = self.contracts.get(id).map(|item| item.destination);
-                let defaulted = self
-                    .default_at(part)
-                    .filter(|at| *at <= tick)
-                    .zip(destination)
-                    .map(|(at, destination)| {
-                        (
-                            at,
-                            3,
-                            *id,
-                            DeclaredFact {
-                                fact: TypeRef {
-                                    name: PART_DEFAULTED.into(),
-                                    version: VERSION,
-                                },
-                                fields: [
-                                    ("part".into(), id.0 as i64),
-                                    ("beneficiary".into(), part.beneficiary.0 as i64),
-                                    ("destination".into(), destination.0 as i64),
-                                    ("deposit".into(), part.deposit),
-                                ]
-                                .into_iter()
-                                .collect(),
-                            },
-                        )
-                    });
-                late.into_iter().chain(defaulted)
-            })
+    }
+
+    pub(crate) fn accepted_contracts(&self) -> impl Iterator<Item = &DeliveryContract> {
+        self.open_contracts()
+            .filter(|item| item.status == ContractStatus::Accepted)
+    }
+
+    /// Whether an accepted contract already takes this vessel or this container.
+    pub(crate) fn engaged(&self, vessel: EntityId, container: EntityId) -> bool {
+        self.accepted_contracts()
+            .any(|item| item.vessel == Some(vessel) || item.container == Some(container))
+    }
+
+    pub(crate) fn knows_candidate(
+        &self,
+        contract: EntityId,
+        candidate: &AutonomousCandidate,
+    ) -> bool {
+        self.autonomous_candidates
+            .get(&contract)
+            .is_some_and(|known| known.contains(candidate))
     }
 
     /// The settlement fact of `part` delivered at `tick`, or `None` for a contract that is
@@ -1092,13 +1172,7 @@ impl DeliveryContracts {
             .get(&contract)?
             .iter()
             .copied()
-            .find(|candidate| {
-                !self.contracts.values().any(|other| {
-                    other.status == ContractStatus::Accepted
-                        && (other.vessel == Some(candidate.vessel)
-                            || other.container == Some(candidate.container))
-                })
-            })?;
+            .find(|candidate| !self.engaged(candidate.vessel, candidate.container))?;
         Some(DeclaredFact {
             fact: TypeRef {
                 name: CONTRACT_ACCEPTED.into(),
@@ -1119,16 +1193,18 @@ impl DeliveryContracts {
     /// per vessel, in candidate order.
     pub(crate) fn free_candidates(&self, contract: EntityId) -> Vec<AutonomousCandidate> {
         let mut vessels = BTreeSet::new();
+        let engaged: Vec<_> = self
+            .accepted_contracts()
+            .map(|item| (item.vessel, item.container))
+            .collect();
         self.autonomous_candidates
             .get(&contract)
             .into_iter()
             .flatten()
             .copied()
             .filter(|candidate| {
-                !self.contracts.values().any(|other| {
-                    other.status == ContractStatus::Accepted
-                        && (other.vessel == Some(candidate.vessel)
-                            || other.container == Some(candidate.container))
+                !engaged.iter().any(|(vessel, container)| {
+                    *vessel == Some(candidate.vessel) || *container == Some(candidate.container)
                 })
             })
             .filter(|candidate| vessels.insert(candidate.vessel))
@@ -1148,80 +1224,52 @@ impl DeliveryContracts {
             return Err(DeliveryError::ContractUnavailable);
         }
         self.schedules.insert(contract, schedule);
+        self.reindex(contract);
         Ok(())
     }
 
-    /// The next expiration fact due at or before `tick`.
+    /// The next fact due at or before `tick`.
     pub(crate) fn next_due(&self, tick: u64) -> Option<ComponentFact> {
-        let acceptance = self
-            .schedules
-            .iter()
-            .filter(|(contract, schedule)| {
-                self.next_attempt_at
-                    .get(contract)
-                    .copied()
-                    .unwrap_or(schedule.acceptance_deadline)
-                    < schedule.expires_at
-                    && self
-                        .next_attempt_at
-                        .get(contract)
-                        .copied()
-                        .unwrap_or(schedule.acceptance_deadline)
-                        <= tick
-                    && self
-                        .contracts
-                        .get(contract)
-                        .is_some_and(|item| item.status == ContractStatus::Available)
-            })
-            .map(|(contract, schedule)| {
+        let (at, rank, contract) = self.index.deadlines.first().copied()?;
+        if at > tick {
+            return None;
+        }
+        let id = contract.0 as i64;
+        let (name, fields) = match rank {
+            ACCEPTANCE_RANK => (
+                CONTRACT_ACCEPTANCE_DUE,
+                vec![("contract".into(), id), ("reason".into(), 1)],
+            ),
+            EXPIRY_RANK => (
+                CONTRACT_EXPIRED,
+                vec![("contract".into(), id), ("reason".into(), 1)],
+            ),
+            LATE_RANK => (PART_LATE, vec![("part".into(), id)]),
+            _ => {
+                let part = self.parts.get(&contract)?;
+                let destination = self.contracts.get(&contract)?.destination;
                 (
-                    self.next_attempt_at
-                        .get(contract)
-                        .copied()
-                        .unwrap_or(schedule.acceptance_deadline),
-                    *contract,
-                    true,
+                    PART_DEFAULTED,
+                    vec![
+                        ("part".into(), id),
+                        ("beneficiary".into(), part.beneficiary.0 as i64),
+                        ("destination".into(), destination.0 as i64),
+                        ("deposit".into(), part.deposit),
+                    ],
                 )
-            });
-        let expiration = self
-            .schedules
-            .iter()
-            .filter(|(contract, schedule)| {
-                schedule.expires_at <= tick
-                    && self
-                        .contracts
-                        .get(contract)
-                        .is_some_and(|item| item.status == ContractStatus::Available)
-            })
-            .map(|(contract, schedule)| (schedule.expires_at, *contract, false));
-        let schedule_fact = |name: &str, contract: EntityId| DeclaredFact {
-            fact: TypeRef {
-                name: name.into(),
-                version: VERSION,
-            },
-            fields: [("contract".into(), contract.0 as i64), ("reason".into(), 1)]
-                .into_iter()
-                .collect(),
+            }
         };
-        acceptance
-            .map(|(at, contract, _)| {
-                (
-                    at,
-                    0,
-                    contract,
-                    schedule_fact(CONTRACT_ACCEPTANCE_DUE, contract),
-                )
-            })
-            .chain(expiration.map(|(at, contract, _)| {
-                (at, 1, contract, schedule_fact(CONTRACT_EXPIRED, contract))
-            }))
-            .chain(self.part_due(tick))
-            .min_by_key(|(at, rank, contract, _)| (*at, *rank, *contract))
-            .map(|(at, _, contract, fact)| ComponentFact {
-                tick: at,
-                cause: format!("contract:{}", contract.0),
-                fact,
-            })
+        Some(ComponentFact {
+            tick: at,
+            cause: format!("contract:{}", contract.0),
+            fact: DeclaredFact {
+                fact: TypeRef {
+                    name: name.into(),
+                    version: VERSION,
+                },
+                fields: fields.into_iter().collect(),
+            },
+        })
     }
 
     pub fn declare_good(&mut self, good: i64, tolerance: i64) -> Result<(), DeliveryError> {
@@ -1239,7 +1287,9 @@ impl DeliveryContracts {
         if contract.payment < 0 {
             return Err(DeliveryError::ContractUnavailable);
         }
-        if self.contracts.insert(contract.contract, contract).is_some() {
+        let replaced = self.contracts.insert(contract.contract, contract).is_some();
+        self.reindex(contract.contract);
+        if replaced {
             return Err(DeliveryError::ContractExists);
         }
         self.inspections
@@ -1275,11 +1325,7 @@ impl DeliveryContracts {
             contract: contract.contract,
             sender: contract.offer_station,
             destination: contract.destination,
-            due_at: self
-                .parts
-                .values()
-                .find(|part| part.offer == contract.contract)
-                .map(|part| part.due_at),
+            due_at: self.due_of(contract.contract),
         })
     }
 
@@ -1287,9 +1333,8 @@ impl DeliveryContracts {
         &self,
         vessel: EntityId,
     ) -> impl Iterator<Item = &DeliveryContract> {
-        self.contracts.values().filter(move |contract| {
-            contract.status == ContractStatus::Accepted && contract.vessel == Some(vessel)
-        })
+        self.accepted_contracts()
+            .filter(move |contract| contract.vessel == Some(vessel))
     }
 
     pub fn accept(
@@ -1314,11 +1359,7 @@ impl DeliveryContracts {
         if item.status != ContractStatus::Available {
             return Err(DeliveryError::ContractUnavailable);
         }
-        if self.contracts.values().any(|other| {
-            other.contract != contract
-                && other.status == ContractStatus::Accepted
-                && (other.vessel == Some(vessel) || other.container == Some(container))
-        }) {
+        if self.engaged(vessel, container) {
             return Err(DeliveryError::ContractUnavailable);
         }
         let item = self
@@ -1329,6 +1370,7 @@ impl DeliveryContracts {
         item.vessel = Some(vessel);
         item.container = Some(container);
         item.status = ContractStatus::Accepted;
+        self.reindex(contract);
         Ok(())
     }
 
@@ -1416,6 +1458,7 @@ impl DeliveryContracts {
             return Err(DeliveryError::InspectionNotRequested);
         }
         self.contract_mut(contract)?.status = ContractStatus::Seized;
+        self.reindex(contract);
         Ok(())
     }
 
@@ -1446,6 +1489,7 @@ impl DeliveryContracts {
         let character = item.accepted_by.ok_or(DeliveryError::ContractNotAccepted)?;
         let payment = item.payment;
         self.contract_mut(contract)?.status = ContractStatus::Completed;
+        self.reindex(contract);
         Ok((character, payment))
     }
 
@@ -1461,6 +1505,7 @@ impl DeliveryContracts {
             return Err(DeliveryError::AlreadyFailed);
         }
         item.status = ContractStatus::Failed;
+        self.reindex(contract);
         Ok(())
     }
 
@@ -1470,6 +1515,7 @@ impl DeliveryContracts {
             return Err(DeliveryError::ContractUnavailable);
         }
         item.status = ContractStatus::Expired;
+        self.reindex(contract);
         Ok(())
     }
 
@@ -1484,19 +1530,16 @@ impl DeliveryContracts {
     }
     /// The accepted contract whose container is `container`.
     pub(crate) fn accepted_for_container(&self, container: EntityId) -> Option<&DeliveryContract> {
-        self.contracts.values().find(|item| {
-            item.status == ContractStatus::Accepted
-                && (item.container == Some(container)
-                    || self.packed_for.get(&container) == Some(&item.contract))
+        self.accepted_contracts().find(|item| {
+            item.container == Some(container)
+                || self.packed_for.get(&container) == Some(&item.contract)
         })
     }
 
     /// The tick by which the part accepted for `contract` is due.
     pub fn due_of(&self, contract: EntityId) -> Option<u64> {
-        self.parts
-            .values()
-            .find(|part| part.offer == contract)
-            .map(|part| part.due_at)
+        let part = self.index.parts.get(&contract)?.first()?;
+        self.parts.get(part).map(|part| part.due_at)
     }
 
     /// What was unloaded at the destination from the container of `contract`.
@@ -1820,6 +1863,7 @@ mod tests {
         assert_eq!(due.tick, 8);
         assert_eq!(due.fact.fact.name, CONTRACT_ACCEPTANCE_DUE);
         world.next_attempt_at.insert(CONTRACT, 100);
+        world.reindex(CONTRACT);
         let due = world.next_due(12).unwrap();
         assert_eq!(due.tick, 12);
         assert_eq!(due.fact.fact.name, CONTRACT_EXPIRED);

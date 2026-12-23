@@ -42,6 +42,7 @@ Après les vaisseaux, les équipages et l'attribution des comptes :
 1. **Porteur.** Les candidats sont les vaisseaux à quai au premier établissement, de la classe du service, dont aucun membre d'équipage n'est contrôlé par un compte, rangés par identifiant. Un candidat est tiré par le hasard à compteur : racine de la genèse, type de tirage `ravitaillement`, rang du service dans le fichier.
 2. **Caissons.** Le porteur reçoit autant de lignes `caisson` que de places de caissons de sa classe, rangées dans le module de soute de son préréglage.
 3. **Lignes** `ligne_de_marche`, `caisse` et `service_de_ravitaillement`, aux identifiants de la suite unique du monde de départ.
+4. **Transporteurs du monde.** Chaque organisation d'un type portant `solde_de_transporteur` (`data/monde-depart/peuplement.toml`) reçoit une ligne `caisse_d_organisation` à ce solde, et chacun de ses vaisseaux à quai reçoit les caissons vides de sa classe, sauf si sa soute en contient déjà. Soldes CHOIX FICTIF, provisoires : 5 000 crédits pour un équipage indépendant, 50 000 pour une compagnie marchande. Sans eux, aucun transporteur PNJ ne couvre sa caution (`contractualisation.md`, section 3.5) et les offres de fret expirent toutes.
 
 Le porteur garde son équipage, son propriétaire, son réservoir plein et son dock : aucun vaisseau ni personnage n'est ajouté, aucun total de la genèse ne change.
 

@@ -1027,6 +1027,20 @@ impl Cargo {
             .collect()
     }
 
+    /// The first empty container of a vessel, by ascending identifier.
+    pub(crate) fn empty_container_of(&self, vessel: EntityId) -> Option<EntityId> {
+        self.vessels
+            .get(&vessel)?
+            .iter()
+            .flat_map(|part| self.containers_in(*part))
+            .filter(|container| {
+                self.containers
+                    .get(container)
+                    .is_some_and(|container| container.content().is_none())
+            })
+            .min()
+    }
+
     /// The vessel whose hold carries a container.
     pub(crate) fn carrier_of(&self, container: EntityId) -> Option<EntityId> {
         let hold = self.containers.get(&container)?.hold()?;

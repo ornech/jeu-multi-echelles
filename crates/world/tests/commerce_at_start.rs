@@ -1,10 +1,13 @@
 //! Technical tests CT-T01 to CT-T04 of `specs/noyau/comptoir-et-terminal-commercial.md`, on the
 //! single starting world (`data/monde-depart`): its offer, its counters and its carrier.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use kernel::{BasketLine, EntityId, Fact, Intent, IntentBody, IntentRejection, Kernel};
+use kernel::{
+    BasketLine, EntityId, Fact, FactPayload, Intent, IntentBody, IntentRejection, Kernel,
+};
 use serde_json::Value;
 use world::starting;
 
@@ -369,4 +372,59 @@ fn a_split_basket_assigns_each_contract_and_a_refusal_assigns_nothing() {
     assert!(submit(&mut kernel, "too-much", basket(i64::MAX)).is_err());
     assert_eq!(kernel.delivery_remainder(OFFER), remainder);
     assert_eq!(assigned(&kernel), 2);
+}
+
+/// The world trades without the players: its carriers accept freight offers, deliver them and
+/// are paid, week after week, while the ship of the player never leaves on its own. They only
+/// take goods that the stations hold: no stock is ever negative. A vessel parked near a station
+/// since the zero state is never called to a freed dock (AD-T05).
+#[test]
+fn the_carriers_of_the_world_execute_freight_offers() {
+    const WEEKS: u64 = 3;
+    let mut kernel = starting::load(&repository())
+        .expect("the starting world")
+        .kernel;
+    let player_vessel = i64::try_from(base().vessel.0).expect("a vessel id");
+    let week = 604_800_000 / kernel::TickDuration::REGION_DEFAULT_MS;
+    kernel.advance_to(WEEKS * week).expect("advanced");
+    let mut settled_weeks = BTreeSet::new();
+    let mut movers = BTreeSet::new();
+    let mut flown = BTreeSet::new();
+    for entry in kernel.fact_log().iter() {
+        let FactPayload::Declared(fact) = entry.payload() else {
+            continue;
+        };
+        if let Some(stock) = fact.fields.get("opening_stock") {
+            assert!(
+                *stock >= 0,
+                "a station gave goods it does not hold: {fact:?}"
+            );
+        }
+        let vessel = fact.fields.get("vessel_id").copied();
+        if fact.fact.name == "vessel.flight.arrived" {
+            flown.extend(vessel);
+        }
+        if fact.fact.name == "vessel.docking.completed" {
+            assert!(
+                vessel.is_some_and(|vessel| flown.contains(&vessel)),
+                "a parked vessel docked without a flight: {fact:?}"
+            );
+        }
+        if fact.fact.name == "delivery.contract.part.settled" {
+            settled_weeks.insert(entry.tick().saturating_sub(1) / week);
+        }
+        if fact.fact.name == "delivery.contract.part.accepted" {
+            movers.extend(fact.fields.get("ship").copied());
+        }
+    }
+    assert_eq!(
+        settled_weeks,
+        (0..WEEKS).collect(),
+        "a week without any delivery of the world"
+    );
+    assert!(!movers.is_empty(), "no vessel accepted an offer");
+    assert!(
+        !movers.contains(&player_vessel),
+        "the ship of the player accepted an offer on its own"
+    );
 }

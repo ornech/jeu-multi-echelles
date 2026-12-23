@@ -4,6 +4,9 @@
 # `metiers` : effectifs par organisation ; les membres d'équipage sont tirés de ce profil.
 # `classes` : classes de vaisseaux que le type peut posséder (validées par JF le 2026-12-03, CHOIX FICTIF).
 # `immatriculation` : préfixe des immatriculations ; suivi du rang de l'organisation et du numéro du vaisseau.
+# `solde_de_transporteur` : solde initial du compte de chaque organisation du type, en millièmes de crédit ;
+# sa présence désigne les types dont les vaisseaux transportent du fret pour les stations. Provisoire : de quoi
+# payer plusieurs cautions (au plus 800 crédits pour un conteneur de 10 t de médicaments).
 # Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
 total_organisations = 2355
 syllabes = ["ka", "ro", "mi", "ta", "ven", "lor", "dun", "sel", "bar", "ix", "or", "an", "el", "tur", "nes"]
@@ -60,6 +63,7 @@ metiers = { commandant = 1, navigateur_communicant = 1, mecanicien_propulsion = 
 vaisseaux_total = 1493
 classes = ["polo"]
 immatriculation = "EI"
+solde_de_transporteur = 5000000
 modele = "Équipage {nom}"
 sieges = { vaisseaux = 1000 }
 
@@ -84,6 +88,7 @@ metiers = { membre_equipage = 240, logisticien = 65, technicien = 45, administra
 vaisseaux_total = 750
 classes = ["polo", "gagarine", "encelade", "pallas", "hellas"]
 immatriculation = "CM"
+solde_de_transporteur = 50000000
 modele = "Compagnie {nom}"
 sieges = { lune = 150, mars = 150, orbite = 200, vaisseaux = 500 }
 

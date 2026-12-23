@@ -335,12 +335,19 @@ impl GenesisWorld {
     }
 
     /// The accounts of the establishments, read from the kernel.
+    /// The balances of the stations and of the organizations: the carriers of the world are
+    /// paid by the first into the second.
     fn balances(&self) -> i64 {
-        self.rows("caisse")
+        let stations = self.rows("caisse").iter().map(|c| &c["lieu"]);
+        let organizations = self
+            .rows("caisse_d_organisation")
             .iter()
-            .map(|c| {
-                let place = EntityId(c["lieu"].as_u64().expect("an id"));
-                self.kernel.credit_balance(place).expect("an account")
+            .map(|c| &c["organisation"]);
+        stations
+            .chain(organizations)
+            .map(|holder| {
+                let holder = EntityId(holder.as_u64().expect("an id"));
+                self.kernel.credit_balance(holder).expect("an account")
             })
             .sum()
     }

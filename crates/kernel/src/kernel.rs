@@ -17,8 +17,8 @@ use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::credit::{Credit, CreditError, Debt};
 use crate::crew_order::CrewState;
 use crate::delivery::{
-    AutonomousDraftInput, ContractStatus, DeliveryContracts, DeliveryError, InspectionResult,
-    InspectionState, Manifest,
+    AutonomousCandidate, AutonomousDraftInput, ContractStatus, DeliveryContracts, DeliveryError,
+    InspectionResult, InspectionState, Manifest,
 };
 use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
@@ -417,6 +417,7 @@ impl Kernel {
             state.absorb(object);
         }
         for (place, version, json) in layouts {
+            crate::flight::read_dock_sizes(&mut state.dock_sizes, place, &json);
             state.place_layouts.insert(place, (version, json));
         }
         state
@@ -4477,9 +4478,6 @@ impl Kernel {
         }
     }
 
-    /// The part a carrier takes of a split offer (contracting spec, sections 3.1 to 3.3):
-    /// its quantity, payment, deposit and due date. `carrier` is the character, the vessel and
-    /// the container; `beneficiary` pays the deposit and receives the payment.
     /// The payment and the deposit of `quantity` taken of an offer.
     fn part_price(
         &self,
@@ -4524,6 +4522,9 @@ impl Kernel {
         })
     }
 
+    /// The part a carrier takes of a split offer (contracting spec, sections 3.1 to 3.3):
+    /// its quantity, payment, deposit and due date. `carrier` is the character, the vessel and
+    /// the container; `beneficiary` pays the deposit and receives the payment.
     fn part_source(
         &self,
         tick: u64,
@@ -4618,10 +4619,7 @@ impl Kernel {
             *total = total.saturating_add(*quantity);
         }
         for ((station, good), total) in wanted {
-            let stock = self
-                .market()
-                .line(station, good)
-                .map_or(0, |line| line.stock);
+            let stock = u64::try_from(station).map_or(0, |id| state.stock(EntityId(id), good));
             if stock < total {
                 return Err(CargoError::StockInsufficient);
             }
@@ -7126,7 +7124,9 @@ impl Kernel {
                     .map(EntityId);
                 let at = expired.tick;
                 self.record_component_and_apply(&registry, expired)?;
-                if let Some(contract) = acceptance {
+                if let Some(contract) = acceptance
+                    && self.log.state().delivery.terms().is_none()
+                {
                     self.refresh_autonomous_candidates(&registry, at, contract)?;
                 }
                 if let Some(contract) = acceptance
@@ -7543,98 +7543,194 @@ impl Kernel {
         .min()
     }
 
+    /// The carriers of the world free to take a contract offered at `offer_station`, the closest
+    /// first: each is moored at that station or, where contracts have a term of delivery that
+    /// lets it come from elsewhere, moored or holding at another one. It serves no supply
+    /// service, carries no contract and has no character of a player aboard: a player accepts
+    /// its own contracts. It offers its first empty container, since a vessel carries one
+    /// contract at a time. Where a deposit is due, its beneficiary has an account to pay it from.
+    fn free_carriers(&self, tick: u64, offer_station: EntityId) -> Vec<AutonomousCandidate> {
+        let state = self.log.state();
+        let around = state.around_flight();
+        let with_terms = state.delivery.terms().is_some();
+        let time_ms = i64::try_from(tick)
+            .unwrap_or(i64::MAX)
+            .saturating_mul(TickDuration::REGION_DEFAULT_MS as i64);
+        let engaged: BTreeSet<EntityId> = state
+            .delivery
+            .accepted_contracts()
+            .flat_map(|part| [part.vessel, part.container])
+            .flatten()
+            .collect();
+        let mut distances: BTreeMap<EntityId, Option<i64>> = BTreeMap::new();
+        let mut carriers = Vec::new();
+        for (vessel, kind) in state.entities.known() {
+            if *kind != EntityKind::Vessel
+                || engaged.contains(vessel)
+                || state.supply.serves(*vessel)
+            {
+                continue;
+            }
+            let station = match state.flight.state(*vessel, &around) {
+                Ok(VesselState::Moored { station }) if station == offer_station || with_terms => {
+                    station
+                }
+                // Holding near the offer station means that no dock there takes it.
+                Ok(VesselState::Holding { station }) if station != offer_station && with_terms => {
+                    station
+                }
+                _ => continue,
+            };
+            let mut crew = state.entities.crew_of(*vessel);
+            let Some((character, _)) = crew.next() else {
+                continue;
+            };
+            let routine = &state.presence.routine;
+            if routine.is_controlled(*character)
+                || crew.any(|(member, _)| routine.is_controlled(*member))
+            {
+                continue;
+            }
+            let Some(container) = state.cargo.empty_container_of(*vessel) else {
+                continue;
+            };
+            let payer = state.rescue.owner_of(*vessel).unwrap_or(*character);
+            if engaged.contains(&container)
+                || (with_terms && state.credit.available(payer).is_none())
+            {
+                continue;
+            }
+            let distance = *distances.entry(station).or_insert_with(|| {
+                if station == offer_station {
+                    Some(0)
+                } else {
+                    self.distance_between(station, offer_station, time_ms).ok()
+                }
+            });
+            if let Some(distance) = distance {
+                carriers.push((
+                    distance,
+                    AutonomousCandidate {
+                        character: *character,
+                        vessel: *vessel,
+                        container,
+                    },
+                ));
+            }
+        }
+        carriers.sort_unstable();
+        carriers.into_iter().map(|(_, carrier)| carrier).collect()
+    }
+
+    fn record_candidate(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        contract: EntityId,
+        candidate: AutonomousCandidate,
+    ) -> Result<(), FactLogError> {
+        if self
+            .log
+            .state()
+            .delivery
+            .knows_candidate(contract, &candidate)
+        {
+            return Ok(());
+        }
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:candidate-search", contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::delivery::CONTRACT_CANDIDATE_AVAILABLE.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("contract".into(), contract.0 as i64),
+                        ("character".into(), candidate.character.0 as i64),
+                        ("ship".into(), candidate.vessel.0 as i64),
+                        ("container".into(), candidate.container.0 as i64),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )
+    }
+
+    /// Records the carriers free at the offer station of a contract taken whole.
     fn refresh_autonomous_candidates(
         &mut self,
         registry: &LedgerRegistry,
         tick: u64,
         contract: EntityId,
     ) -> Result<(), FactLogError> {
-        let state = self.log.state();
-        let Some(offer_station) = state
-            .delivery
-            .contract(contract)
-            .map(|item| item.offer_station)
-        else {
+        let Some(item) = self.log.state().delivery.contract(contract).copied() else {
             return Ok(());
         };
-        let around = state.around_flight();
-        // A candidate is moored at the offer station, and its containers are not already
-        // committed to a supply service.
-        let candidates = state
-            .entities
-            .known()
-            .iter()
-            .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
-            .filter(|vessel| {
-                !state.supply.serves(*vessel)
-                    && matches!(
-                        state.flight.state(*vessel, &around),
-                        Ok(VesselState::Moored { station }) if station == offer_station
-                    )
-            })
-            .flat_map(|vessel| {
-                let character = state
-                    .entities
-                    .crew_of(vessel)
-                    .next()
-                    .map(|(character, _)| *character);
-                state
-                    .cargo
-                    .containers_of(vessel)
-                    .into_iter()
-                    .filter_map(move |container| {
-                        state
-                            .cargo
-                            .container(container)
-                            .filter(|container| container.content().is_none())
-                            .and_then(|_| character.map(|character| (character, vessel, container)))
-                    })
-            })
-            .collect::<Vec<_>>();
-        for (character, vessel, container) in candidates {
-            self.record_component_and_apply(
-                registry,
-                ComponentFact {
-                    tick,
-                    cause: format!("contract:{}:candidate-search", contract.0),
-                    fact: DeclaredFact {
-                        fact: crate::rule::TypeRef {
-                            name: crate::delivery::CONTRACT_CANDIDATE_AVAILABLE.into(),
-                            version: 1,
-                        },
-                        fields: [
-                            ("contract".into(), contract.0 as i64),
-                            ("character".into(), character.0 as i64),
-                            ("ship".into(), vessel.0 as i64),
-                            ("container".into(), container.0 as i64),
-                        ]
-                        .into_iter()
-                        .collect(),
-                    },
-                },
-            )?;
+        for candidate in self.free_carriers(tick, item.offer_station) {
+            self.record_candidate(registry, tick, contract, candidate)?;
         }
         Ok(())
     }
 
+    /// What a carrier of the world can take of a split offer now: its remainder, within the
+    /// stock the station has not promised yet; nothing below the smallest part.
+    fn takeable(&self, offer: EntityId) -> i64 {
+        let state = self.log.state();
+        let remainder = state.delivery.remainder(offer);
+        let (Some(item), Some(terms)) = (state.delivery.contract(offer), state.delivery.terms())
+        else {
+            return 0;
+        };
+        if remainder <= 0 {
+            return 0;
+        }
+        let quantity = remainder.min(state.unpromised_stock(item.offer_station, item.good));
+        if quantity < terms.min_quantity && quantity != remainder {
+            return 0;
+        }
+        quantity
+    }
+
     /// The world attributes a split offer by parts (contracting spec, section 3.5): each free
-    /// candidate takes what its container holds of the remainder, its owner paying the
-    /// deposit; a candidate whose part is refused is passed. A remainder left is deferred.
-    fn attribute_parts(
+    /// carrier, the closest first, takes what its container holds of what is takeable, its
+    /// owner paying the deposit; one that cannot fly the delivery on its tank or in time, or
+    /// whose part is refused, is passed.
+    fn place_parts(
         &mut self,
         registry: &LedgerRegistry,
         tick: u64,
         offer: EntityId,
+        carriers: &[AutonomousCandidate],
+        legs: &mut crate::flight::Legs,
     ) -> Result<(), FactLogError> {
-        for candidate in self.log.state().delivery.free_candidates(offer) {
-            let state = self.log.state();
-            let remainder = state.delivery.remainder(offer);
-            if remainder <= 0 {
+        let Some(station) = self
+            .log
+            .state()
+            .delivery
+            .contract(offer)
+            .map(|item| item.offer_station)
+        else {
+            return Ok(());
+        };
+        let mut coming = self.coming_carriers(station);
+        let mut takeable = self.takeable(offer);
+        for candidate in carriers.iter().copied() {
+            if takeable <= 0 {
                 break;
             }
+            let state = self.log.state();
             let Some(capacity) = state.cargo.capacity_of(candidate.container) else {
                 continue;
             };
+            if !self.finds_dock(candidate.vessel, station, coming)
+                || !self.can_fly_delivery(tick, offer, candidate.vessel, legs)
+            {
+                continue;
+            }
             let beneficiary = state
                 .rescue
                 .owner_of(candidate.vessel)
@@ -7647,7 +7743,7 @@ impl Kernel {
                     candidate.vessel,
                     Some(candidate.container),
                 ),
-                Some(capacity.min(remainder)),
+                Some(capacity.min(takeable)),
                 beneficiary,
             ) else {
                 continue;
@@ -7657,6 +7753,7 @@ impl Kernel {
                 .get("part")
                 .and_then(|id| u64::try_from(*id).ok())
                 .map(EntityId);
+            self.record_candidate(registry, tick, offer, candidate)?;
             self.record_component_and_apply(
                 registry,
                 ComponentFact {
@@ -7668,6 +7765,94 @@ impl Kernel {
             if let Some(part) = part {
                 self.start_autonomous_delivery(registry, tick, part)?;
             }
+            coming = self.coming_carriers(station);
+            takeable = self.takeable(offer);
+        }
+        Ok(())
+    }
+
+    /// How many carriers are on their way to load at `station`: their container is empty until
+    /// they have docked there.
+    fn coming_carriers(&self, station: EntityId) -> usize {
+        let state = self.log.state();
+        state
+            .delivery
+            .accepted_contracts()
+            .filter(|part| part.offer_station == station)
+            .filter_map(|part| part.container)
+            .filter(|container| {
+                state
+                    .cargo
+                    .container(*container)
+                    .is_some_and(|container| container.content().is_none())
+            })
+            .count()
+    }
+
+    /// Whether `vessel` is already at `station`, or finds a dock left for it there once the
+    /// `coming` carriers have theirs.
+    fn finds_dock(&self, vessel: EntityId, station: EntityId, coming: usize) -> bool {
+        let state = self.log.state();
+        let around = state.around_flight();
+        state.flight.origin(vessel, &around) == Some(station)
+            || state.flight.free_compatible_docks(vessel, station, &around) > coming
+    }
+
+    /// A loaded carrier has left a dock of `station`: the offers that still wait there for a
+    /// carrier, the oldest first, try to have one come to it.
+    fn place_waiting_parts(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        station: EntityId,
+    ) -> Result<(), FactLogError> {
+        let mut offers = self.log.state().delivery.waiting_offers(station, tick);
+        offers.retain(|offer| self.takeable(*offer) > 0);
+        if offers.is_empty() {
+            return Ok(());
+        }
+        let coming = self.coming_carriers(station);
+        let mut carriers = self.free_carriers(tick, station);
+        carriers.retain(|carrier| self.finds_dock(carrier.vessel, station, coming));
+        if carriers.is_empty() {
+            return Ok(());
+        }
+        let mut legs = crate::flight::Legs::new();
+        for offer in offers {
+            let before = self.log.state().delivery.remainder(offer);
+            self.place_parts(registry, tick, offer, &carriers, &mut legs)?;
+            if self.log.state().delivery.remainder(offer) < before {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Attributes an offer at one of its attempts; a remainder left is deferred to the next.
+    fn attribute_parts(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        offer: EntityId,
+    ) -> Result<(), FactLogError> {
+        let Some(station) = self
+            .log
+            .state()
+            .delivery
+            .contract(offer)
+            .map(|item| item.offer_station)
+        else {
+            return Ok(());
+        };
+        if self.takeable(offer) > 0 {
+            let carriers = self.free_carriers(tick, station);
+            self.place_parts(
+                registry,
+                tick,
+                offer,
+                &carriers,
+                &mut crate::flight::Legs::new(),
+            )?;
         }
         if self.log.state().delivery.remainder(offer) <= 0 {
             return Ok(());
@@ -7699,6 +7884,43 @@ impl Kernel {
         )
     }
 
+    /// Whether a carrier reaches the offer station, then the destination, within the term of
+    /// delivery.
+    fn can_fly_delivery(
+        &self,
+        tick: u64,
+        offer: EntityId,
+        vessel: EntityId,
+        legs: &mut crate::flight::Legs,
+    ) -> bool {
+        let state = self.log.state();
+        let around = state.around_flight();
+        let (Some(item), Some(terms)) = (state.delivery.contract(offer), state.delivery.terms())
+        else {
+            return false;
+        };
+        let Some(station) = state.flight.origin(vessel, &around) else {
+            return false;
+        };
+        let mut duration = |leg| {
+            state
+                .flight
+                .lasting_flight(vessel, leg, tick, &around, legs)
+                .map(|(_, duration_ms)| duration_ms)
+        };
+        let approach = if station == item.offer_station {
+            Some(0)
+        } else {
+            duration([station, item.offer_station])
+        };
+        let term_ms = i64::try_from(terms.delivery_delay)
+            .unwrap_or(i64::MAX)
+            .saturating_mul(TickDuration::REGION_DEFAULT_MS as i64);
+        approach
+            .zip(duration([item.offer_station, item.destination]))
+            .is_some_and(|(approach, delivery)| approach.saturating_add(delivery) <= term_ms)
+    }
+
     /// Starts an autonomous delivery with the existing cargo and flight facts.
     /// Cargo and Flight remain the owners of the physical state.
     fn start_autonomous_delivery(
@@ -7714,10 +7936,13 @@ impl Kernel {
             return Ok(());
         };
         let state = self.log.state();
-        let at_offer = matches!(
-            state.flight.state(vessel, &state.around_flight()),
-            Ok(VesselState::Moored { station }) if station == item.offer_station
-        );
+        let Some(berth) = state.flight.origin(vessel, &state.around_flight()) else {
+            return Ok(());
+        };
+        let at_offer = berth == item.offer_station;
+        if at_offer && state.stock(item.offer_station, item.good) < item.quantity {
+            return Ok(());
+        }
         if at_offer {
             self.record_component_and_apply(
                 registry,
@@ -7742,18 +7967,33 @@ impl Kernel {
             )?;
         }
         let state = self.log.state();
-        let acceleration = state
+        if let Some(fact) = state
             .flight
-            .acceleration_cap(vessel, &state.cargo)
-            .ok()
-            .filter(|value| *value > 0);
-        let Some(acceleration) = acceleration else {
-            return Ok(());
-        };
+            .refuelling(vessel, berth, &state.around_flight())
+        {
+            self.record_component_and_apply(
+                registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("contract:{}:refuel", contract.0),
+                    fact,
+                },
+            )?;
+        }
         let destination = if at_offer {
             item.destination
         } else {
             item.offer_station
+        };
+        let state = self.log.state();
+        let Some((acceleration, _)) = state.flight.lasting_flight(
+            vessel,
+            [berth, destination],
+            tick,
+            &state.around_flight(),
+            &mut crate::flight::Legs::new(),
+        ) else {
+            return Ok(());
         };
         self.record_component_and_apply(
             registry,
@@ -7783,7 +8023,8 @@ impl Kernel {
         tick: u64,
         arrival: &DeclaredFact,
     ) -> Result<(), FactLogError> {
-        if arrival.fact.name != "vessel.flight.arrived" {
+        let docked = arrival.fact.name == crate::flight::DOCKING_COMPLETED;
+        if !docked && arrival.fact.name != "vessel.flight.arrived" {
             return Ok(());
         }
         let Some(vessel) = arrival
@@ -7822,8 +8063,17 @@ impl Kernel {
         if !self.log.state().delivery.is_autonomous(contract.contract) {
             return Ok(());
         }
+        // It loads at the offer station once docked, and delivers as soon as it arrives.
         if contract.offer_station == destination {
-            return self.start_autonomous_delivery(registry, tick, contract.contract);
+            return if docked {
+                self.start_autonomous_delivery(registry, tick, contract.contract)?;
+                self.place_waiting_parts(registry, tick, destination)
+            } else {
+                Ok(())
+            };
+        }
+        if docked {
+            return Ok(());
         }
         let Some(container) = contract.container else {
             return Ok(());
@@ -8011,15 +8261,8 @@ impl Kernel {
             'suppliers: for (_, offer_station, surplus, freight_tariff) in suppliers {
                 let reserved = state
                     .delivery
-                    .local_contracts(offer_station)
-                    .filter(|contract| {
-                        contract.good == good
-                            && matches!(
-                                contract.status,
-                                ContractStatus::Available | ContractStatus::Accepted
-                            )
-                    })
-                    .fold(0_i64, |sum, contract| sum.saturating_add(contract.quantity));
+                    .offered(offer_station, good)
+                    .saturating_add(state.promised(offer_station, good));
                 let mut spare = surplus.saturating_sub(reserved);
                 while need > 0 && spare > 0 {
                     while state.entities.known().contains_key(&next_contract)
@@ -8073,7 +8316,15 @@ impl Kernel {
                     spare -= draft.quantity;
                     generated_contract_ids.insert(draft.contract);
                     published = true;
-                    plans.push((draft, candidates.clone()));
+                    // An offer split by parts looks for its carriers when it is attributed.
+                    plans.push((
+                        draft,
+                        if state.delivery.terms().is_none() {
+                            candidates.clone()
+                        } else {
+                            Vec::new()
+                        },
+                    ));
                 }
             }
             if !published {

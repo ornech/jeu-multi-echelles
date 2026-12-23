@@ -791,3 +791,80 @@ fn a_share_that_is_not_positive_is_refused() {
         assert_eq!(reason(&data), "genesis.invalid_preset_share");
     }
 }
+
+/// Each organization of a type that carries freight opens an account with the balance of its
+/// type, and each of its moored vessels has the empty containers its class holds.
+#[test]
+fn the_carriers_of_the_world_have_an_account_and_empty_containers() {
+    let rows = rows();
+    let file: toml::Table = sources().settlement.parse().expect("peuplement.toml");
+    let balances: Vec<i64> = tables(&file, "type")
+        .into_iter()
+        .filter(|t| t.contains_key("solde_de_transporteur"))
+        .flat_map(|t| {
+            let count = usize::try_from(int(t, "nombre")).expect("a count");
+            std::iter::repeat_n(int(t, "solde_de_transporteur"), count)
+        })
+        .collect();
+    let accounts: BTreeMap<i64, i64> = rows["caisse_d_organisation"]
+        .iter()
+        .map(|a| {
+            (
+                a["organisation"].as_i64().expect("an organization"),
+                a["solde_initial"].as_i64().expect("a balance"),
+            )
+        })
+        .collect();
+    assert!(!balances.is_empty());
+    let sorted = |mut values: Vec<i64>| {
+        values.sort_unstable();
+        values
+    };
+    assert_eq!(
+        sorted(accounts.values().copied().collect()),
+        sorted(balances)
+    );
+
+    let slots: BTreeMap<String, i64> = catalogue("vaisseaux")
+        .into_iter()
+        .map(|c| {
+            (
+                c["id"].as_str().expect("an id").to_string(),
+                c["soute"]["caissons"].as_i64().expect("the slots"),
+            )
+        })
+        .collect();
+    let vessel_of: BTreeMap<i64, i64> = rows["module_installe"]
+        .iter()
+        .map(|m| {
+            (
+                m["id"].as_i64().expect("an id"),
+                m["equiper_vaisseau"].as_i64().expect("a vessel"),
+            )
+        })
+        .collect();
+    let mut containers: BTreeMap<i64, i64> = BTreeMap::new();
+    for container in &rows["caisson"] {
+        let hold = container["ranger"].as_i64().expect("a hold");
+        *containers.entry(vessel_of[&hold]).or_default() += 1;
+    }
+    let mut equipped = 0;
+    for v in &rows["vaisseau"] {
+        let id = v["id"].as_i64().expect("an id");
+        let carrier = v["posseder_par_organisation"]
+            .as_i64()
+            .is_some_and(|owner| accounts.contains_key(&owner));
+        if !carrier || v.get("amarrer").is_none() {
+            continue;
+        }
+        // A vessel is equipped once, also when a player or a supply service uses it.
+        let class = v["etre_de_classe"].as_str().expect("a class");
+        assert_eq!(
+            containers.get(&id).copied().unwrap_or(0),
+            slots[class],
+            "vessel {id}"
+        );
+        equipped += 1;
+    }
+    assert!(equipped > 0, "a carrier is moored");
+}

@@ -43,9 +43,13 @@ fn starting_world_imports_the_quantified_economic_cartography() {
         ids.len(),
         "contract identifiers must be unique"
     );
+    // The parts the carriers of the world already took are contracts of their own.
+    let offers = contracts
+        .iter()
+        .filter(|contract| loaded.kernel.delivery_part(contract.contract).is_none())
+        .count();
     assert_eq!(
-        contracts.len(),
-        654,
+        offers, 654,
         "the component state is the single source for visible contracts"
     );
     assert!(contracts.iter().all(|contract| contract.quantity > 0));

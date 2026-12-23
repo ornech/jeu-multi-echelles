@@ -2,7 +2,7 @@
 //! (`data/monde-depart`): the offer, the carrier, its vessel and its two containers are the
 //! ones of the data. The steps submit intents and read the kernel; they hold no game logic.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use cucumber::{given, then, when};
@@ -35,6 +35,27 @@ struct Base {
     rows: starting_world::Rows,
 }
 
+/// The scenarios follow one offer of the starting world: without an account, the other carriers
+/// of the world cannot take what the scenario leaves of it. `kept` is the one that may.
+fn idle_carriers(sources: &mut world::Sources, kept: Option<u64>) {
+    let owners: BTreeSet<u64> = sources.world["vaisseau"]
+        .rows
+        .iter()
+        .filter_map(|row| row["posseder_par_organisation"].as_u64())
+        .filter(|owner| Some(*owner) != kept)
+        .collect();
+    sources
+        .world
+        .get_mut("caisse_d_organisation")
+        .expect("organization accounts")
+        .rows
+        .retain(|row| {
+            row["organisation"]
+                .as_u64()
+                .is_none_or(|organization| !owners.contains(&organization))
+        });
+}
+
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
@@ -47,11 +68,14 @@ fn base() -> &'static Base {
             .find_map(|p| p["controler"].as_str().map(|_| p["id"].as_u64().unwrap()))
             .map(EntityId)
             .expect("the controlled character");
-        let view = loaded.kernel.vessel_view(character).expect("the vessel");
+        let mut sources = loaded.sources;
+        idle_carriers(&mut sources, None);
+        let (kernel, _) = world::load_zero_state("r1", &sources).expect("the idle carriers");
+        let view = kernel.vessel_view(character).expect("the vessel");
         Base {
             vessel: view.vessel,
             containers: view.containers.iter().map(|c| c.id).collect(),
-            kernel: loaded.kernel,
+            kernel,
             rows,
             character,
         }
@@ -442,9 +466,9 @@ fn no_acceptance(world: &mut GenesisWorld) {
 
 #[given("un transporteur autonome disposant d'un compte")]
 fn funded_autonomous_carrier(world: &mut GenesisWorld) {
-    // The starting world only equips controlled ships and supply carriers with
-    // containers. In this scenario, leave the equipped player ship to its crew:
-    // it has the required empty containers and is already at the offer station.
+    // In this scenario, leave the equipped player ship to its crew: it has the
+    // required empty containers and is already at the offer station. Its owner gets
+    // the balance the scenario asks for, above the one of the starting world.
     // This is a local fixture, not a change to the initial world.
     let loaded = world::starting::load(&repo()).expect("the starting world");
     let mut sources = loaded.sources;
@@ -465,6 +489,22 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
             member["controler"] = serde_json::Value::Null;
         }
     }
+    let owner = sources.world["vaisseau"]
+        .rows
+        .iter()
+        .find(|row| row["id"].as_u64() == Some(vessel.0))
+        .and_then(|row| row["posseder_par_organisation"].as_u64())
+        .expect("the carrier owner");
+    let account = sources
+        .world
+        .get_mut("caisse_d_organisation")
+        .expect("organization accounts")
+        .rows
+        .iter_mut()
+        .find(|row| row["organisation"].as_u64() == Some(owner))
+        .expect("the account of the carrier owner");
+    account["solde_initial"] = serde_json::json!(100_000 * CREDIT);
+    idle_carriers(&mut sources, Some(owner));
     // Let this offer fall due immediately after the fixture is ready. Otherwise
     // a week of unrelated autonomous trade can send the carrier elsewhere first.
     let offer = sources
@@ -489,15 +529,6 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
     let c = contract(world);
     c.kernel = Some(kernel);
     c.tick = START;
-    if c.kernel().credit_balance(beneficiary).is_none() {
-        c.inject(
-            "credit.owner_account.opened",
-            &[
-                ("owner", beneficiary.0 as i64),
-                ("initial_balance", 100_000 * CREDIT),
-            ],
-        );
-    }
     assert!(
         c.kernel()
             .credit_available(beneficiary)

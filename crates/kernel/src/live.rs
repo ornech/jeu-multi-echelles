@@ -106,6 +106,9 @@ pub(crate) struct LiveState {
         serialize_with = "crate::market::as_pairs"
     )]
     pub(crate) place_layouts: BTreeMap<EntityId, (String, String)>,
+    /// Derived from the effective plans.
+    #[serde(skip)]
+    pub(crate) dock_sizes: flight::DockSizes,
     pub(crate) market: Market,
     pub(crate) industry: Industry,
     pub(crate) population: Population,
@@ -199,9 +202,10 @@ impl LiveState {
             layout_json,
         } = fact.payload()
         {
-            self.place_layouts
-                .entry(*place)
-                .or_insert_with(|| (generator_version.clone(), layout_json.clone()));
+            self.place_layouts.entry(*place).or_insert_with(|| {
+                flight::read_dock_sizes(&mut self.dock_sizes, *place, layout_json);
+                (generator_version.clone(), layout_json.clone())
+            });
             self.contacts
                 .load_policy(core::iter::once(layout_json.as_str()));
         }
@@ -230,7 +234,7 @@ impl LiveState {
             catalog: &self.catalog,
             cargo: &self.cargo,
             space: &self.space,
-            place_layouts: &self.place_layouts,
+            dock_sizes: &self.dock_sizes,
         };
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
@@ -248,7 +252,7 @@ impl LiveState {
                 catalog: &self.catalog,
                 cargo: &self.cargo,
                 space: &self.space,
-                place_layouts: &self.place_layouts,
+                dock_sizes: &self.dock_sizes,
             },
         };
         self.supply.follow(fact, &around);
@@ -265,7 +269,7 @@ impl LiveState {
                 catalog: &self.catalog,
                 cargo: &self.cargo,
                 space: &self.space,
-                place_layouts: &self.place_layouts,
+                dock_sizes: &self.dock_sizes,
             },
         };
         self.rescue.follow(fact, &around);
@@ -453,7 +457,7 @@ impl LiveState {
             catalog: &self.catalog,
             cargo: &self.cargo,
             space: &self.space,
-            place_layouts: &self.place_layouts,
+            dock_sizes: &self.dock_sizes,
         }
     }
 
@@ -464,6 +468,34 @@ impl LiveState {
             .zone_tariff(from, to)
             .map(|zone| zone.per_kilogram)
             .or_else(|| self.catalog.freight_tariff(good))
+    }
+
+    /// What a station holds of a good.
+    pub(crate) fn stock(&self, station: EntityId, good: i64) -> i64 {
+        i64::try_from(station.0)
+            .ok()
+            .and_then(|station| self.market.line(station, good))
+            .map_or(0, |line| line.stock)
+    }
+
+    /// What the accepted parts of a station are still to load of a good: their carrier is
+    /// named, its container is empty. Packed parts have already left the stock.
+    pub(crate) fn promised(&self, station: EntityId, good: i64) -> i64 {
+        self.delivery
+            .accepted_contracts()
+            .filter(|part| part.offer_station == station && part.good == good)
+            .filter(|part| {
+                part.container
+                    .and_then(|container| self.cargo.container(container))
+                    .is_some_and(|container| container.content().is_none())
+            })
+            .fold(0, |sum, part| sum.saturating_add(part.quantity))
+    }
+
+    /// What a station holds of a good and has promised to no carrier.
+    pub(crate) fn unpromised_stock(&self, station: EntityId, good: i64) -> i64 {
+        self.stock(station, good)
+            .saturating_sub(self.promised(station, good))
     }
 
     /// The empty containers of the crewed vessels moored at a station.
