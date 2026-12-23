@@ -6268,9 +6268,13 @@ impl Kernel {
     /// Hunger, tiredness and rest of a played character; `None` for the others.
     pub fn needs_of(&self, character: EntityId, tick: u64) -> Option<crate::needs::NeedsView> {
         let state = self.log.state();
-        state
-            .needs
-            .view(character, tick, state.crew_health.wounds(character))
+        let health = &state.crew_health;
+        state.needs.view(
+            character,
+            tick,
+            health.hp(character).unwrap_or(0),
+            health.wounds(character),
+        )
     }
 
     /// The played characters whose player is there.
@@ -6281,7 +6285,7 @@ impl Kernel {
     /// The tick from which an incapacitated played character may stand again.
     pub fn recovers_at(&self, character: EntityId) -> Option<u64> {
         let state = self.log.state();
-        state.needs.view(character, 0, 0)?;
+        state.needs.view(character, 0, 0, 0)?;
         let down = state.needs.policy()?.down;
         Some(
             state

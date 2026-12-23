@@ -1010,7 +1010,7 @@ pub struct Whereabouts {
     /// The port module whose floor `floor` lists; absent for a room aboard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floor_module: Option<u32>,
-    /// How the character feels (`specs/noyau/survie-du-personnage.md`): bands, never the levels.
+    /// How the character feels (`specs/noyau/survie-du-personnage.md`): what each need does to it.
     #[serde(default, skip_serializing_if = "Need::is_fine")]
     pub hunger: Need,
     #[serde(default, skip_serializing_if = "Need::is_fine")]
@@ -1025,6 +1025,18 @@ pub struct Whereabouts {
     /// The character is down and may stand up again.
     #[serde(default, skip_serializing_if = "is_false")]
     pub can_recover: bool,
+    /// Absent for a character without needs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gauges: Option<Gauges>,
+}
+
+/// What is left of each need, from 100 (nothing lacking) to 0 (at the critical threshold).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gauges {
+    pub health: u32,
+    pub satiety: u32,
+    pub vigour: u32,
 }
 
 /// How much a need weighs on the character.

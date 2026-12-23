@@ -272,8 +272,9 @@ func _check_shop_menu() -> void:
 	_tree.root.add_child(view)
 	view._status = Label.new()
 	view._place = Label.new()
-	view._prompt = Label.new()
-	for label: Label in [view._status, view._place, view._prompt]:
+	view._prompt = load("res://deck/action_prompt.gd").new()
+	view._band = load("res://deck/player_band.gd").new()
+	for label: Control in [view._status, view._place, view._prompt, view._band]:
 		view.add_child(label)
 	view._port_layout = {"modules": [
 		{"id": 1, "function": "shop"},

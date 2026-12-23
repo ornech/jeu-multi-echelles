@@ -743,6 +743,17 @@
           "type": "boolean",
           "description": "The character is down and may stand up again."
         },
+        "gauges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["health", "satiety", "vigour"],
+          "description": "What is left of each need, from 100 (nothing lacking) to 0 (at the critical threshold). Absent for a character without needs.",
+          "properties": {
+            "health": {"type": "integer", "minimum": 0, "maximum": 100},
+            "satiety": {"type": "integer", "minimum": 0, "maximum": 100},
+            "vigour": {"type": "integer", "minimum": 0, "maximum": 100}
+          }
+        },
         "floor_module": {
           "type": "integer",
           "minimum": 0,

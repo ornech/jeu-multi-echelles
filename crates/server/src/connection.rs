@@ -12,7 +12,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts,
-    DockedVessel, DoorState, Frame, HandlingTask, Hello, Need, PilotContainer, PilotFlight,
+    DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello, Need, PilotContainer, PilotFlight,
     PilotModule, PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed,
     StationPasser, StationPolice, StationShot, StationTradeCounter, Whereabouts, reason,
 };
@@ -1211,6 +1211,11 @@ impl Connection {
             me.asleep = needs.rest == kernel::Rest::Asleep;
             me.rested = needs.rested;
             me.wounded = needs.wounded;
+            me.gauges = Some(Gauges {
+                health: needs.gauges.health,
+                satiety: needs.gauges.satiety,
+                vigour: needs.gauges.vigour,
+            });
             me.can_recover = port.recovers_at(character).is_some_and(|at| at <= tick);
         }
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
@@ -1850,6 +1855,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             rested: false,
             wounded: false,
             can_recover: false,
+            gauges: None,
         }),
         kernel::RoomOf::NotAboard => None,
     }

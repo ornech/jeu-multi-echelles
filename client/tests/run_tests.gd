@@ -52,7 +52,7 @@ const TESTS := [
 	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_radial_action_menu", "test_floor_items_drawn", "test_item_moves_shown_at_once", "test_empty_floor_left_out", "test_uniform_taken_after_death",
+	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_radial_action_menu", "test_player_band", "test_floor_items_drawn", "test_item_moves_shown_at_once", "test_empty_floor_left_out", "test_uniform_taken_after_death",
 	"test_clerk_server_health",
 	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -625,16 +625,57 @@ func _press_key(view: Node, keycode: Key, ctrl := false) -> void:
 
 
 ## Opens the radial menu with the wheel and turns it until the pointed action satisfies the
-## predicate; false if no action does. E then runs it.
+## predicate, opening the items when it is one of them; false if no action does. E then runs it.
 func _choose_action(view: Node, wanted: Callable) -> bool:
-	for turn in view.actions_near().size() + 1:
-		if view._radial_open and wanted.call(view._radial_actions[view._radial_pick]):
-			return true
+	for turn in view.actions_near().size() + 2:
+		if view._radial_open:
+			var pointed: Dictionary = view._radial_actions[view._radial_pick]
+			if wanted.call(pointed):
+				return true
+			if pointed.get("entries", []).any(wanted):
+				_press_key(view, KEY_E)
+				continue
 		var wheel := InputEventMouseButton.new()
 		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
 		wheel.pressed = true
 		view._unhandled_input(wheel)
 	return view._radial_open and wanted.call(view._radial_actions[view._radial_pick])
+
+
+## The band at the bottom shows what the server says of the character, and the names of the crew do
+## not cover the deck.
+func test_player_band() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me["gauges"] = {"health": 80, "satiety": 45, "vigour": 10}
+	view.receive(message)
+	expect(view._band.visible and view._band.gauges == message.me.gauges,
+			"the band does not show the gauges: %s" % [view._band.gauges])
+	view.show_balance("1 250 cr")
+	expect(view._band.balance == "1 250 cr", "the band does not show the money")
+	expect(view._band.keys[0].label == view.texts.text("client.band.datapad"),
+			"the band does not recall the datapad key")
+	view.size = Vector2(1280, 720)
+	view._band.size = view.size
+	var covered: Rect2 = view._band.covered()
+	expect(covered.size.y <= 70.0 and Rect2(Vector2.ZERO, view.size).encloses(covered),
+			"the band is thick or leaves the view: %s" % covered)
+	view._prompt.text = "E : S'asseoir"
+	view._prompt.place_beside(Vector2(640, 715), Rect2(0, 0, 1280, covered.position.y))
+	expect(view._prompt.position.y + view._prompt.size.y <= covered.position.y,
+			"the prompt covers the band")
+	var person: String = view._crew_tags.keys()[0]
+	var at: Vector2 = view.crowd.walkers[person].position_m
+	view.crew_avatars[person].visible = true
+	var away := at + Vector2(100, 100)
+	view._show_names(away, away)
+	expect(not view._crew_tags[person].visible, "a distant person is named")
+	view._show_names(at + Vector2(1, 0), away)
+	expect(view._crew_tags[person].visible, "the nearest person is not named")
+	view._show_names(away, at)
+	expect(view._crew_tags[person].visible, "the person under the mouse is not named")
+	view.free()
+	return true
 
 
 func test_unified_action_list() -> bool:
@@ -715,19 +756,29 @@ func test_radial_action_menu() -> bool:
 	view._unhandled_input(right)
 	expect(not view._radial_open and transfers.is_empty(), "a right click does not close the radial menu")
 	view._unhandled_input(click)
-	var drop := -1
-	for index in view._radial_actions.size():
-		if view._radial_actions[index].get("action", "") == "drop_item":
-			drop = index
+	var sector_of := func(kind: String) -> int:
+		return view._radial_actions.find_custom(
+				func(action: Dictionary) -> bool: return action.action == kind)
+	expect(sector_of.call("drop_item") == -1, "the items are not gathered in one entry")
+	var items: int = sector_of.call("items")
 	var arrow := InputEventKey.new()
 	arrow.keycode = KEY_RIGHT
 	arrow.pressed = true
-	for step in drop + 1:
+	for step in items + 1:
 		view._unhandled_input(arrow)
-	expect(view._radial_pick == drop, "the arrows do not point the sectors in turn")
+	expect(view._radial_pick == items, "the arrows do not point the sectors in turn")
 	var enter := InputEventKey.new()
 	enter.keycode = KEY_ENTER
 	enter.pressed = true
+	view._unhandled_input(enter)
+	expect(view._radial_open and sector_of.call("drop_item") >= 0 and transfers.is_empty(),
+			"the entry of the items does not open them")
+	view._unhandled_input(right)
+	expect(view._radial_open and view._radial_pick == items,
+			"a right click on the items does not go back to the actions")
+	view._unhandled_input(enter)
+	while view._radial_pick != sector_of.call("drop_item"):
+		view._unhandled_input(arrow)
 	view._unhandled_input(enter)
 	expect(not view._radial_open and transfers == [[7, "floor", 0]],
 			"Enter on a sector does not run its action: %s" % [transfers])
@@ -746,11 +797,13 @@ func test_radial_action_menu() -> bool:
 			"a click of the wheel button does not run the default action: %s" % [transfers])
 	var font := ThemeDB.fallback_font
 	var long_label := "Ranger la clé à molette dans le casier personnel du quartier d'équipage"
-	var labels: Array[Dictionary] = view.radial_labels(Vector2.ZERO, 110.0, 3, font, 14,
-			[long_label, "Prendre\nRefusé : les mains sont pleines", "Poser"])
-	var label_width := font.get_string_size(long_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	expect(labels[0].box.size.x >= label_width and view.radial_reach(Vector2.ZERO, labels[0].box)
-			> 110.0 * 1.35, "the radial menu backdrop is not widened to cover a long label")
+	var names := [long_label, "Prendre\nRefusé : les mains sont pleines", "Poser"]
+	var hole: float = view.radial_hole(font, names)
+	for name: String in names:
+		for line in view.wrap_text(font, name):
+			expect(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x <= hole * 2.0,
+					"the centre of the menu does not cover \"%s\"" % line)
+	expect(" ".join(view.wrap_text(font, long_label)) == long_label, "wrapping loses words")
 	view.free()
 	return true
 
@@ -2828,7 +2881,9 @@ func test_counter_desk() -> bool:
 	var view := _new_aboard()
 	view.dock_name = "Station capitale de Kourou"
 	view.receive(_aboard_message())
-	expect(view._prompt.position.y >= view._place.position.y + view._place.get_minimum_size().y,
+	view._place_prompt()
+	expect(not Rect2(view._prompt.position, view._prompt.size).intersects(
+			Rect2(view._place.position, view._place.get_minimum_size())),
 			"the prompt covers the name of the place")
 	var terminals: Array = view._station_plan.props.filter(
 			func(prop: Dictionary) -> bool:
@@ -6174,6 +6229,12 @@ func test_quest_requester() -> bool:
 	view.receive(message)
 	expect(view.quest_requesters.size() == 1 and view.quest_requesters.values()[0] == second,
 			"the requester stays after the offer is taken")
+	second.visible = true
+	expect(view.quest_markers() == ([second.position] as Array[Vector2]),
+			"only the person awaiting the player is marked: %s" % [view.quest_markers()])
+	second.visible = false
+	expect(view.quest_markers().is_empty(), "a person out of sight is marked")
+	second.visible = true
 	expect(is_instance_valid(first) and not first.is_queued_for_deletion(),
 			"the requester vanishes instead of walking away once its offer is taken")
 	var start := first.position

@@ -1,13 +1,8 @@
 extends Control
 
 ## What the player perceives of the hunger, tiredness and wounds of the character
-## (specs/noyau/survie-du-personnage.md): discreet pictograms once a need is felt, darkened
-## edges when exhausted, and the dark of the sleep. No figure is ever shown.
-
-const ICON := 34.0
-const MARGIN := 24.0
-const FELT := Color(0.93, 0.76, 0.42, 0.85)
-const PRESSING := Color(0.92, 0.38, 0.3, 0.95)
+## (specs/noyau/survie-du-personnage.md): darkened edges when exhausted and the dark of the
+## sleep. The gauges are drawn by the band of the player.
 
 const Texts := preload("res://scripts/texts.gd")
 
@@ -17,6 +12,8 @@ var asleep := false
 var rested := false
 var wounded := false
 var hp := -1
+## What is left of each need, 0 to 100, as the server gives it.
+var gauges: Dictionary = {}
 var lying := false:
 	set(value):
 		if lying != value:
@@ -52,6 +49,7 @@ func ingest(me: Dictionary) -> String:
 	rested = bool(me.get("rested", false))
 	wounded = bool(me.get("wounded", false))
 	hp = int(me.get("hp", -1))
+	gauges = me.get("gauges", {})
 	queue_redraw()
 	return news
 
@@ -86,19 +84,6 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(0.75, 0.8, 0.88, 0.8))
 	elif tiredness == "critical":
 		_draw_heavy_eyes()
-	var at := Vector2(MARGIN + ICON * 0.5, size.y - MARGIN - ICON * 0.5)
-	if not hunger.is_empty():
-		_draw_bowl(at, _tint(hunger))
-		at.x += ICON * 1.4
-	if not tiredness.is_empty():
-		_draw_moon(at, _tint(tiredness))
-		at.x += ICON * 1.4
-	if wounded:
-		_draw_cross(at, FELT)
-
-
-func _tint(need: String) -> Color:
-	return PRESSING if need == "critical" else FELT
 
 
 func _draw_heavy_eyes() -> void:
@@ -111,29 +96,3 @@ func _draw_heavy_eyes() -> void:
 	draw_polygon(PackedVector2Array([Vector2(0.0, size.y - band),
 			Vector2(size.x, size.y - band), size, Vector2(0.0, size.y)]),
 			PackedColorArray([clear, clear, dark, dark]))
-
-
-func _draw_bowl(at: Vector2, tint: Color) -> void:
-	var bowl := PackedVector2Array()
-	for step in 13:
-		bowl.append(at + Vector2.from_angle(PI * step / 12.0) * ICON * 0.42)
-	draw_colored_polygon(bowl, tint)
-	for side: float in [-0.18, 0.18]:
-		var foot := at + Vector2(side * ICON, -ICON * 0.12)
-		draw_line(foot, foot - Vector2(0.0, ICON * 0.26), tint, 2.5, true)
-
-
-func _draw_moon(at: Vector2, tint: Color) -> void:
-	var moon := PackedVector2Array()
-	for step in 17:
-		moon.append(at + Vector2.from_angle(PI * 0.5 + PI * step / 16.0) * ICON * 0.42)
-	for step in range(1, 16):
-		var angle := -PI * 0.5 - PI * step / 16.0
-		moon.append(at + Vector2(cos(angle) * 0.18, sin(angle) * 0.42) * ICON)
-	draw_colored_polygon(moon, tint)
-
-
-func _draw_cross(at: Vector2, tint: Color) -> void:
-	var arm := Vector2(ICON * 0.7, ICON * 0.24)
-	draw_rect(Rect2(at - arm * 0.5, arm), tint)
-	draw_rect(Rect2(at - Vector2(arm.y, arm.x) * 0.5, Vector2(arm.y, arm.x)), tint)

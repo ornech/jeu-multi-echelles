@@ -119,6 +119,19 @@ fn bands(world: &mut KernelWorld, hunger: String, tiredness: String) {
     );
 }
 
+#[then(regex = r"^ses jauges sont santé (\d+), faim (\d+) et sommeil (\d+)$")]
+fn gauges(world: &mut KernelWorld, health: u32, satiety: u32, vigour: u32) {
+    let needs = world.kernel.needs_of(CAPTAIN, world.tick).unwrap();
+    assert_eq!(
+        needs.gauges,
+        kernel::Gauges {
+            health,
+            satiety,
+            vigour
+        }
+    );
+}
+
 fn band(name: &str) -> NeedBand {
     match name {
         "nulle" => NeedBand::Fine,

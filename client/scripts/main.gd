@@ -3,6 +3,7 @@ extends Control
 ## the aboard view and nothing else (specs/noyau/bord-du-vaisseau.md, 3.4). At the console of the
 ## bridge, E opens the pilot view (vue-pilote.md, 3.5): the other views are its MFD pages.
 
+const Amounts := preload("res://scripts/amounts.gd")
 const TraceLog := preload("res://scripts/trace_log.gd")
 const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
@@ -86,7 +87,8 @@ var datapad := Datapad.new()
 var datapad_view: DatapadView
 var _datapad_thread: Thread
 var _datapad_clock := 0.0
-var _datapad_poll := 0.0
+## Due from the first frame after the loading: the band shows the money without waiting a whole period.
+var _datapad_poll := INF
 @export_range(0.1, 30.0, 0.1) var follow_retry_seconds := 2.0
 var _follow_retry := Timer.new()
 
@@ -790,7 +792,7 @@ func _process(delta: float) -> void:
 		return
 	_datapad_clock += delta
 	_datapad_poll += delta
-	if _datapad_poll >= float(datapad.settings.poll_seconds):
+	if loading == null and _datapad_poll >= float(datapad.settings.poll_seconds):
 		_datapad_poll = 0.0
 		_read_datapad()
 	if datapad_view != null:
@@ -1396,7 +1398,7 @@ func _read_datapad() -> void:
 	_datapad_thread.start(func() -> void:
 		var contracts := feed.request("delivery_contracts")
 		var book := feed.request("logbook") if with_logbook else {}
-		var balance := feed.request("balance") if with_logbook else {}
+		var balance := feed.request("balance")
 		_datapad_read.call_deferred(contracts, book, balance))
 
 
@@ -1424,6 +1426,8 @@ func _datapad_read(answer: Dictionary, book: Dictionary = {}, balance: Dictionar
 func _refresh_datapad() -> void:
 	if datapad_view != null:
 		datapad_view.refresh()
+	if aboard != null and datapad.balance_read:
+		aboard.show_balance(Amounts.credit(datapad.available, datapad.balance_decimals))
 
 
 func _notify(notice: Dictionary) -> void:

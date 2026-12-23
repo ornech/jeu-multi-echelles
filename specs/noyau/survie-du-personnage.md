@@ -13,7 +13,7 @@ Donner au personnage un rythme de vie : manger, dormir, se rétablir. Un besoin 
 - **Points de vie** : le sommeil en rend, sauf en état de faim critique. La clinique reste le moyen immédiat et payant.
 - **Hors de combat** (0 point de vie) : le personnage reste à terre un délai fixe, puis se relève avec un point de vie. Il n'y a pas de mort définitive du personnage joué.
 - **Absence du joueur** : à la dernière déconnexion, le personnage mange et dort seul. Une absence ne coûte rien. Seul le serveur déclare l'absence et le retour, d'après les sessions ouvertes ; il refait le rapprochement à chaque avance du monde.
-- **Ce que voit le joueur** : l'état, jamais un chiffre. Rien n'est affiché tant que les deux besoins sont nuls.
+- **Ce que voit le joueur** : trois jauges toujours visibles dans la barre basse (santé, faim, sommeil), sans chiffre. Le noyau donne ce qui reste de chaque besoin, de 100 (rien ne manque) à 0 (seuil critique atteint) ; la jauge change de couleur quand le besoin est gênant, puis critique (choix de JF du 2026-12-23).
 
 ## Effets, appliqués par le client
 | État | Fatigue | Faim |

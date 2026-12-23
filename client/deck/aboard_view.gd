@@ -60,6 +60,9 @@ signal recovery_requested
 
 const PoliceEscort := preload("res://deck/police_escort.gd")
 const NeedsView := preload("res://deck/needs_view.gd")
+const PlayerBand := preload("res://deck/player_band.gd")
+const ActionPrompt := preload("res://deck/action_prompt.gd")
+const ActionIcons := preload("res://deck/action_icons.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const DAY_MS := 86_400_000
 const TraceLog := preload("res://scripts/trace_log.gd")
@@ -169,6 +172,9 @@ var _requester_heard := {}
 var _leaving_requesters: Array[Dictionary] = []
 ## Distance in metres under which a requester turns to the player (display only).
 const REQUESTER_NOTICE_M := 3.0
+## A person is named when the character is this near, or the mouse this near.
+const NAME_REACH_M := 3.0
+const NAME_POINTED_M := 0.5
 ## Distance in metres under which a requester can be answered: in contact, like a counter.
 const REQUESTER_REACH_M := 1.0
 ## What each requester says over its head, by request id: a hail within notice, the offer and the
@@ -280,13 +286,20 @@ var _selected_action := ""
 ## touchpad the system turns off while a key is down keeps moving the pointer.
 var _radial_open := false
 var _radial_actions: Array = []
+## The items are open: the menu shows what can be done with them, one step back leads to the actions.
+var _radial_in_items := false
 var _radial_pick := -1
 ## Pixels the mouse travelled since the wheel or the arrows pointed a sector: a hand shaking on the
 ## wheel does not move the choice.
 var _radial_travel := 0.0
 const RADIAL_MOUSE_TRAVEL_PX := 16.0
 var _radial_layer: Layer
-const RADIAL_RADIUS_PX := 110.0
+## The menu is a ring of this width around a hole that holds the name of the pointed action.
+const RADIAL_RING_PX := 54.0
+const RADIAL_HOLE_PX := 56.0
+const RADIAL_TEXT_PX := 130.0
+const RADIAL_FONT_SIZE := 14
+const RADIAL_ICON_PX := 26.0
 const RADIAL_DEADZONE_PX := 28.0
 var _npc_hp := {}
 var _dead_npcs := {}
@@ -442,7 +455,8 @@ var _holding_left := 0.0
 var _places: Places
 var _status: Label
 var _place: Label
-var _prompt: Label
+var _prompt: ActionPrompt
+var _band: PlayerBand
 ## The interior scene of each class, by designation.
 var interiors := {}
 ## The problems of the interiors already reported, each once.
@@ -485,8 +499,11 @@ func _ready() -> void:
 	add_child(_needs)
 	_status = _label(Vector2(24, 20), 18)
 	_place = _label(Vector2(24, 20), 18)
-	_prompt = _label(Vector2(24, 52), 15)
-	_prompt.add_theme_color_override("font_color", Color("5fe0f0"))
+	_band = PlayerBand.new()
+	_band.configure(texts)
+	add_child(_band)
+	_prompt = ActionPrompt.new()
+	add_child(_prompt)
 	_show_state()
 
 
@@ -1746,12 +1763,13 @@ func _radial_input(event: InputEvent) -> bool:
 	if event.button_index == MOUSE_BUTTON_MIDDLE:
 		_dispatch_action()
 		return true
-	_radial_actions = actions_near()
+	_radial_actions = _radial_ring()
 	_radial_pick = -1
 	if wheel:
 		var proposed := str(interaction_near().get("key", ""))
 		_radial_pick = maxi(0, _radial_actions.find_custom(func(action: Dictionary) -> bool:
-			return action.key == proposed))
+			return action.key == proposed or action.get("entries", []).any(
+					func(entry: Dictionary) -> bool: return entry.key == proposed)))
 		_radial_travel = 0.0
 	_radial_open = true
 	_redraw_radial()
@@ -1774,7 +1792,7 @@ func _input_in_radial(event: InputEvent) -> bool:
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
 				_run_radial_pick()
 			MOUSE_BUTTON_RIGHT:
-				_close_radial()
+				_leave_radial_ring()
 			MOUSE_BUTTON_WHEEL_UP:
 				_step_radial_pick(-1)
 			MOUSE_BUTTON_WHEEL_DOWN:
@@ -1791,9 +1809,38 @@ func _input_in_radial(event: InputEvent) -> bool:
 			KEY_ENTER, KEY_KP_ENTER, KEY_E:
 				_run_radial_pick()
 			KEY_ESCAPE:
-				_close_radial()
+				_leave_radial_ring()
 		return true
 	return false
+
+
+## The actions within reach as the menu shows them: what the character can do with its own items and
+## clothes holds in a single entry, which opens them.
+func _radial_ring() -> Array:
+	var ring: Array = []
+	var items: Array = []
+	for action: Dictionary in actions_near():
+		(items if bool(action.get("passive", false)) else ring).append(action)
+	if items.size() < 2:
+		return ring + items
+	var group := {"action": "items", "key": "items", "entries": items}
+	if items.all(func(entry: Dictionary) -> bool: return entry.has("refused")):
+		group["refused"] = items[0].refused
+	ring.append(group)
+	return ring
+
+
+## Goes back from the items to the actions, or closes the menu.
+func _leave_radial_ring() -> void:
+	if not _radial_in_items:
+		_close_radial()
+		return
+	_radial_in_items = false
+	_radial_actions = _radial_ring()
+	_radial_pick = _radial_actions.find_custom(func(action: Dictionary) -> bool:
+		return action.action == "items")
+	_radial_travel = 0.0
+	_redraw_radial()
 
 
 ## Points the next sector clockwise (`step` 1) or the previous one; from the centre, the first or the
@@ -1806,9 +1853,17 @@ func _step_radial_pick(step: int) -> void:
 	_redraw_radial()
 
 
-## Runs the pointed sector's action and closes the menu; at the centre, only closes it.
+## Runs the pointed sector's action and closes the menu; the items open in its place; at the centre,
+## only closes it.
 func _run_radial_pick() -> void:
 	var picked := _radial_pick >= 0 and _radial_pick < _radial_actions.size()
+	if picked and _radial_actions[_radial_pick].has("entries"):
+		_radial_actions = _radial_actions[_radial_pick].entries
+		_radial_in_items = true
+		_radial_pick = 0
+		_radial_travel = 0.0
+		_redraw_radial()
+		return
 	if picked:
 		_selected_action = str(_radial_actions[_radial_pick].key)
 	_close_radial()
@@ -1826,6 +1881,7 @@ func _dispatch_action() -> void:
 
 func _close_radial() -> void:
 	_radial_open = false
+	_radial_in_items = false
 	_radial_actions = []
 	_radial_pick = -1
 	_redraw_radial()
@@ -1857,60 +1913,49 @@ static func radial_sector(offset: Vector2, count: int) -> int:
 	return int(round(fposmod(offset.angle() + PI / 2.0, TAU) / step)) % count
 
 
-## The radial menu around the character: one sector per action, the pointed one lit, the refused
-## ones greyed with their reason. Drawn at a constant screen size whatever the zoom; the backdrop
-## grows to cover the longest label.
+## The radial menu around the character: one icon per action, the pointed one lit and named at the
+## centre, the refused ones greyed with their reason. Drawn at a constant screen size whatever the
+## zoom; the hole is wide enough for every name, so the ring keeps still while the choice moves.
 func _paint_radial(c: CanvasItem) -> void:
 	if not _radial_open or _radial_actions.is_empty():
 		return
 	var zoom_scale := 1.0 / maxf(camera.zoom.x, 0.01) if camera != null else 1.0
-	var centre := position_m * PX
+	c.draw_set_transform(position_m * PX, 0.0, Vector2.ONE * zoom_scale)
 	var count := _radial_actions.size()
 	var step := TAU / count
-	var radius := RADIAL_RADIUS_PX * zoom_scale
-	var inner := RADIAL_DEADZONE_PX * zoom_scale
 	var font := ThemeDB.fallback_font
-	var font_size := int(round(14.0 * zoom_scale))
-	var labels := radial_labels(centre, radius, count, font, font_size,
-			_radial_actions.map(func(action: Dictionary) -> String: return _radial_text(action)))
-	var backdrop := radius * 1.35
-	for label: Dictionary in labels:
-		backdrop = maxf(backdrop, radial_reach(centre, label.box) + 10.0 * zoom_scale)
-	c.draw_circle(centre, backdrop, Color(0.02, 0.05, 0.08, 0.55))
+	var names := _radial_actions.map(_radial_text)
+	names.append(texts.text("client.aboard.radial.cancel"))
+	var hole := radial_hole(font, names)
+	var radius := hole + RADIAL_RING_PX
+	c.draw_circle(Vector2.ZERO, radius + 6.0, Color(0.02, 0.05, 0.08, 0.72))
 	for index in count:
 		var action: Dictionary = _radial_actions[index]
 		var middle := -PI / 2.0 + index * step
 		var picked := index == _radial_pick
 		var refused := action.has("refused")
 		var wedge := PackedVector2Array()
-		for k in 9:
-			var a := middle - step * 0.46 + step * 0.92 * k / 8.0
-			wedge.append(centre + Vector2.from_angle(a) * radius)
-		for k in 9:
-			var a := middle + step * 0.46 - step * 0.92 * k / 8.0
-			wedge.append(centre + Vector2.from_angle(a) * inner)
+		for k in 17:
+			wedge.append(Vector2.from_angle(middle + step * 0.46 * (k / 8.0 - 1.0)) * radius)
+		for k in 17:
+			wedge.append(Vector2.from_angle(middle - step * 0.46 * (k / 8.0 - 1.0)) * hole)
 		var fill := Color(0.35, 0.9, 1.0, 0.45) if picked else Color(0.2, 0.35, 0.42, 0.55)
 		if refused:
 			fill = Color(0.4, 0.4, 0.42, 0.5 if picked else 0.3)
 		c.draw_colored_polygon(wedge, fill)
 		wedge.append(wedge[0])
-		c.draw_polyline(wedge, Color(0.55, 1.0, 1.0, 0.9 if picked else 0.35), 2.0 * zoom_scale, true)
-		var label: Dictionary = labels[index]
-		var colour := Color("6b7784") if refused else (Color.WHITE if picked else Color("c8e6ea"))
-		var box: Rect2 = label.box
-		for line_index in label.lines.size():
-			var at := Vector2(box.position.x, label.first_baseline + line_index * font_size * 1.2)
-			c.draw_string_outline(font, at, label.lines[line_index], label.alignment, box.size.x,
-					font_size, int(4 * zoom_scale), Color(0, 0, 0, 0.85))
-			c.draw_string(font, at, label.lines[line_index], label.alignment, box.size.x, font_size,
-					colour)
-	if _radial_pick < 0:
-		var cancel := texts.text("client.aboard.radial.cancel")
-		var cancel_size := font.get_string_size(cancel, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		c.draw_string_outline(font, centre + Vector2(-cancel_size.x * 0.5, font_size * 0.35), cancel,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, int(4 * zoom_scale), Color(0, 0, 0, 0.85))
-		c.draw_string(font, centre + Vector2(-cancel_size.x * 0.5, font_size * 0.35), cancel,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("c8e6ea"))
+		c.draw_polyline(wedge, Color(0.55, 1.0, 1.0, 0.9 if picked else 0.35), 2.0, true)
+		ActionIcons.paint(c, str(action.action),
+				Vector2.from_angle(middle) * (hole + radius) * 0.5, RADIAL_ICON_PX,
+				Color("6b7784") if refused else (Color.WHITE if picked else Color("c8e6ea")))
+	var pointed: bool = _radial_pick >= 0
+	var lines := wrap_text(font, names[_radial_pick if pointed else count])
+	var first := (lines.size() - 1) * -0.6 + 0.35
+	for index in lines.size():
+		c.draw_string(font, Vector2(-RADIAL_TEXT_PX, (first + index * 1.2) * RADIAL_FONT_SIZE),
+				lines[index], HORIZONTAL_ALIGNMENT_CENTER, RADIAL_TEXT_PX * 2.0, RADIAL_FONT_SIZE,
+				Color.WHITE if pointed else Color("c8e6ea"))
+	c.draw_set_transform(Vector2.ZERO)
 
 
 ## What one sector of the radial menu says: the action, and the reason when it is refused.
@@ -1921,38 +1966,34 @@ func _radial_text(action: Dictionary) -> String:
 	return text
 
 
-## Where the label of each sector goes, outside the ring of `radius` around `centre`: its lines,
-## alignment, first baseline and box, measured with `font` so the backdrop can cover it.
-static func radial_labels(centre: Vector2, radius: float, count: int, font: Font, font_size: int,
-		texts_by_sector: Array) -> Array[Dictionary]:
-	var labels: Array[Dictionary] = []
-	var step := TAU / count
-	for index in count:
-		var middle := -PI / 2.0 + index * step
-		var lines := str(texts_by_sector[index]).split("\n")
-		var width := 0.0
-		for line in lines:
-			width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
-		var anchor := centre + Vector2.from_angle(middle) * radius * 1.18
-		var side := cos(middle)
-		var left := anchor.x if side > 0.3 else (anchor.x - width if side < -0.3 else anchor.x - width * 0.5)
-		var alignment := HORIZONTAL_ALIGNMENT_CENTER if absf(side) <= 0.3 \
-				else (HORIZONTAL_ALIGNMENT_LEFT if side > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT)
-		var first := anchor.y - (lines.size() - 1) * font_size * 0.6 + font_size * 0.35
-		var top := first - font.get_ascent(font_size)
-		var bottom := first + (lines.size() - 1) * font_size * 1.2 + font.get_descent(font_size)
-		labels.append({"lines": lines, "alignment": alignment, "first_baseline": first,
-				"box": Rect2(left, top, width, bottom - top)})
-	return labels
+## The lines of `text` once cut between words to hold in the width of the menu's centre.
+static func wrap_text(font: Font, text: String) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for paragraph in text.split("\n"):
+		var line := ""
+		for word in paragraph.split(" ", false):
+			var longer := word if line.is_empty() else line + " " + word
+			if not line.is_empty() and _radial_width(font, longer) > RADIAL_TEXT_PX:
+				lines.append(line)
+				longer = word
+			line = longer
+		lines.append(line)
+	return lines
 
 
-## The distance from `centre` to the farthest corner of `box`.
-static func radial_reach(centre: Vector2, box: Rect2) -> float:
-	var reach := 0.0
-	for corner in [box.position, box.position + Vector2(box.size.x, 0),
-			box.position + Vector2(0, box.size.y), box.end]:
-		reach = maxf(reach, centre.distance_to(corner))
-	return reach
+static func _radial_width(font: Font, line: String) -> float:
+	return font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, RADIAL_FONT_SIZE).x
+
+
+## The radius of the menu's hole that covers every one of `names`, whichever is pointed.
+static func radial_hole(font: Font, names: Array) -> float:
+	var hole := RADIAL_HOLE_PX
+	for name: String in names:
+		var lines := wrap_text(font, name)
+		for index in lines.size():
+			var height := (absf(index - (lines.size() - 1) * 0.5) * 1.2 + 0.6) * RADIAL_FONT_SIZE
+			hole = maxf(hole, Vector2(_radial_width(font, lines[index]) * 0.5, height).length() + 8.0)
+	return hole
 
 
 ## The seat the character sits in, when that seat gives a screen (a pilot seat); empty otherwise.
@@ -2266,6 +2307,10 @@ func _process(delta: float) -> void:
 	_check_police_contact(delta)
 	_advance_shot(delta)
 	_age_bubbles(delta)
+	if avatar != null:
+		_band.suit = avatar.suit
+		_band.accent = avatar.accent
+	_place_prompt()
 	if _station_ambience != null:
 		_station_ambience.follow(position_m, shown_room, docked and state == "aboard", delta)
 
@@ -3506,6 +3551,8 @@ func _leave_berth() -> void:
 func _follow_needs(me: Dictionary) -> void:
 	var before := _needs.hp
 	var news := _needs.ingest(me)
+	_band.show_gauges(_needs.gauges, {"hunger": _needs.hunger, "tiredness": _needs.tiredness},
+			_needs.wounded)
 	if not news.is_empty() and not dead:
 		show_notification(news)
 	if dead or cuffed or knocked_out:
@@ -3832,6 +3879,28 @@ func _move_crew(delta: float) -> void:
 			bubbles[name].position = at - Vector2(0, float(_settings.bubble.lift))
 			bubbles[name].visible = _bubble_in_reach(name, walker.position_m)
 		_update_activity_bubble(name, at, walker)
+	var hand := _viewport.get_canvas_transform().affine_inverse() * get_local_mouse_position() / PX
+	_show_names(position_m, hand)
+
+
+## Names only the person nearest `here` and the one under the mouse, at `pointed` on the deck.
+func _show_names(here: Vector2, pointed: Vector2) -> void:
+	var named := [_person_near(here, NAME_REACH_M), _person_near(pointed, NAME_POINTED_M)]
+	for name: String in _crew_tags:
+		_crew_tags[name].visible = name in named
+
+
+## The visible member of the crew or police officer nearest `at`, within `reach` metres.
+func _person_near(at: Vector2, reach: float) -> String:
+	var nearest := ""
+	for name: String in _crew_tags:
+		if not crowd.walkers.has(name) or not crew_avatars[name].visible:
+			continue
+		var distance: float = at.distance_to(crowd.walkers[name].position_m)
+		if distance <= reach:
+			reach = distance
+			nearest = name
+	return nearest
 
 
 func _bubble_in_reach(name: String, at: Vector2) -> bool:
@@ -4898,7 +4967,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(_slot_layer)
 	_label_layer = Layer.new()
 	_label_layer.z_index = 12
-	_label_layer.painter = _paint_container_label
+	_label_layer.painter = _paint_labels
 	_world.add_child(_label_layer)
 	_set_docked(station_accessible())
 	_update_hatch_state()
@@ -5798,6 +5867,34 @@ func label_target() -> Dictionary:
 	return {}
 
 
+func _paint_labels(c: CanvasItem) -> void:
+	_paint_quest_markers(c)
+	_paint_container_label(c)
+
+
+## The person who offers the player a request, or awaits its parcel, stands out in the hall.
+func _paint_quest_markers(c: CanvasItem) -> void:
+	for at: Vector2 in quest_markers():
+		var tip := at + Vector2(0, -40)
+		var diamond := PackedVector2Array([tip + Vector2(0, -11), tip + Vector2(8, 0),
+				tip + Vector2(0, 11), tip + Vector2(-8, 0)])
+		c.draw_colored_polygon(diamond, HAZARD_OCHRE)
+		diamond.append(diamond[0])
+		c.draw_polyline(diamond, Color("#0b0f11"), 2.0, true)
+
+
+## Where the persons to meet here for a request stand, in pixels of the deck.
+func quest_markers() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for quest: Dictionary in quests:
+		if not _quest_met_here(quest) or _quest_refused(quest):
+			continue
+		var person: Avatar = quest_requesters.get(_quest_person_id(quest))
+		if person != null and person.visible:
+			points.append(person.position)
+	return points
+
+
 ## The label card of the targeted container, above it (specs/noyau/mfd-cargo.md R2).
 func _paint_container_label(c: CanvasItem) -> void:
 	var target := label_target()
@@ -6121,10 +6218,54 @@ func _update_hatch_state() -> void:
 
 # ---------------------------------------------------------------- texts
 
+## What the player can spend, as written in the band.
+func show_balance(amount: String) -> void:
+	_band.balance = amount
+
+
+## The keys that serve now, besides those of the object at hand.
+func _band_keys(actions: Array) -> Array[Dictionary]:
+	var keys: Array[Dictionary] = [_band_key("client.band.key_tab", "client.band.datapad")]
+	if order_menu.is_empty() and _hands_free_for_pistol():
+		if pistol_drawn:
+			keys.append(_band_key("client.band.key_space", "client.band.fire"))
+			keys.append(_band_key("client.band.key_pistol", "client.band.holster"))
+			var ammo := "client.band.ammo"
+			if pistol_reload_left > 0.0:
+				ammo = "client.band.reloading"
+			elif pistol_loaded == 0 and pistol_reserve == 0:
+				ammo = "client.band.empty"
+			keys.append(_band_key("client.band.key_reload", ammo,
+					{"loaded": pistol_loaded, "reserve": pistol_reserve}))
+		elif item_allowing(_hand_items, "shoot") != 0:
+			keys.append(_band_key("client.band.key_pistol", "client.band.pistol"))
+	if not actions.is_empty():
+		keys.append(_band_key("client.band.key_wheel", "client.band.actions"))
+	return keys
+
+
+func _band_key(key: String, label: String, params := {}) -> Dictionary:
+	return {"key": texts.text(key), "label": texts.text(label, params)}
+
+
+## Shows what the keys do beside the object concerned, or beside the character.
+func _place_prompt() -> void:
+	if not _prompt.visible:
+		return
+	var point := position_m
+	if order_menu.is_empty():
+		var concerned: Vector2 = interaction_near().get("point", position_m)
+		if concerned.is_finite():
+			point = concerned
+	var area := Rect2(Vector2.ONE * 10.0, Vector2(size.x - 20.0, _band.covered().position.y - 20.0))
+	_prompt.place_beside(_viewport.get_canvas_transform() * (point * PX), area)
+
+
 func _show_state() -> void:
 	_status.visible = state != "aboard"
 	_place.visible = state == "aboard"
 	_prompt.visible = state == "aboard"
+	_band.visible = state == "aboard"
 	match state:
 		"waiting":
 			_status.text = texts.text("client.aboard.waiting")
@@ -6136,7 +6277,7 @@ func _show_state() -> void:
 			_status.text = texts.text("client.aboard.feed_ended")
 	if state != "aboard" and state != "ended":
 		return
-	var lines := PackedStringArray([texts.text("interior.where", {"piece": room_name(shown_room)})])
+	var lines := PackedStringArray([room_name(shown_room).to_upper()])
 	if not notice.is_empty():
 		lines.append(notice)
 	if dead:
@@ -6160,27 +6301,12 @@ func _show_state() -> void:
 		else:
 			lines.append(texts.text("client.police.escorting"))
 		_place.text = "\n".join(lines)
+		_band.keys = _band_keys([])
 		_prompt.text = ""
 		_prompt.visible = false
 		return
-	lines.append(texts.text("client.aboard.datapad_hint", {}))
-	var actions := actions_near() if order_menu.is_empty() else []
-	if not actions.is_empty():
-		lines.append(texts.text("client.actions.wheel_hint", {"count": actions.size()}))
-	if order_menu.is_empty() and _hands_free_for_pistol() \
-			and (pistol_drawn or item_allowing(_hand_items, "shoot") != 0):
-		lines.append(texts.text("client.aboard.pistol_hide" if pistol_drawn \
-				else "client.aboard.pistol_draw"))
-		if pistol_drawn:
-			if pistol_reload_left > 0.0:
-				lines.append(texts.text("client.aboard.pistol_reloading"))
-			elif pistol_loaded == 0 and pistol_reserve == 0:
-				lines.append(texts.text("client.aboard.pistol_empty"))
-			else:
-				lines.append(texts.text("client.aboard.pistol_ammo", {
-						"loaded": pistol_loaded, "reserve": pistol_reserve}))
+	_band.keys = _band_keys(actions_near() if order_menu.is_empty() else [])
 	_place.text = "\n".join(lines)
-	_prompt.position.y = _place.position.y + _place.get_minimum_size().y + 4
 	# One line per key: what E does here on the first, what F does on the second. An open order
 	# menu replaces both.
 	var shown := PackedStringArray()
@@ -6205,6 +6331,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 	match str(interaction.get("action", "")):
 		"screen":
 			return _interaction_text(interaction)
+		"items":
+			return texts.text("client.actions.items")
 		"cargo":
 			return texts.text("client.aboard.use_cargo")
 		"ramp_button":

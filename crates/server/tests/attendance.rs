@@ -137,13 +137,20 @@ fn aboard_tells_how_the_character_feels_and_a_meal_and_sleep_answer_it() {
     for hidden in ["hunger", "tiredness", "asleep", "can_recover"] {
         assert!(fresh.get(hidden).is_none(), "{hidden} says nothing yet");
     }
+    assert_eq!(
+        fresh["gauges"],
+        serde_json::json!({"health": 100, "satiety": 100, "vigour": 100})
+    );
     let hungry = (1..)
         .find(|&tick| {
             let needs = kernel.lock().unwrap().needs_of(character, tick).unwrap();
             needs.hunger != NeedBand::Fine
         })
         .unwrap();
-    assert_eq!(me(&client, hungry).hunger, Need::Uneasy);
+    let felt = me(&client, hungry);
+    assert_eq!(felt.hunger, Need::Uneasy);
+    let gauges = felt.gauges.unwrap();
+    assert!((1..100).contains(&gauges.satiety) && gauges.health == 100);
     advance(&rig, hungry - 1);
     assert_eq!(
         act(

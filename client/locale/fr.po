@@ -581,9 +581,6 @@ msgstr "Quartiers"
 msgid "interior.place_libre"
 msgstr "Place libre"
 
-msgid "interior.where"
-msgstr "Lieu : {piece}"
-
 msgid "interior.screen_waiting"
 msgstr "Écran en attente de contenu."
 
@@ -784,24 +781,6 @@ msgstr "Croiseur"
 
 msgid "vessel_preset.copernic.standard"
 msgstr "Copernic standard"
-
-msgid "client.aboard.datapad_hint"
-msgstr "Tab : Datapad (missions, messages, journal de bord)"
-
-msgid "client.aboard.pistol_draw"
-msgstr "G : sortir le pistolet"
-
-msgid "client.aboard.pistol_hide"
-msgstr "Espace : tirer · G : ranger le pistolet"
-
-msgid "client.aboard.pistol_ammo"
-msgstr "Munitions : {loaded}/12 · réserve : {reserve} · T : recharger"
-
-msgid "client.aboard.pistol_reloading"
-msgstr "Rechargement du pistolet…"
-
-msgid "client.aboard.pistol_empty"
-msgstr "Plus de munitions"
 
 msgid "character.dead"
 msgstr "Ce personnage est hors de combat et ne peut pas agir."
@@ -3160,9 +3139,6 @@ msgstr "Le placard est plein."
 msgid "personal_item.not_equipable"
 msgstr "Cet objet ne se porte pas."
 
-msgid "client.actions.wheel_hint"
-msgstr "Molette ou clic gauche : actions ({count})"
-
 msgid "client.actions.take_uniform"
 msgstr "E : prendre l'uniforme ({faction})"
 
@@ -3186,6 +3162,57 @@ msgstr "mains prises par le conteneur"
 
 msgid "client.actions.no_floor"
 msgstr "pas encore arrivé dans cette pièce"
+
+msgid "client.band.health"
+msgstr "Santé"
+
+msgid "client.band.satiety"
+msgstr "Faim"
+
+msgid "client.band.vigour"
+msgstr "Sommeil"
+
+msgid "client.band.datapad"
+msgstr "Datapad"
+
+msgid "client.band.pistol"
+msgstr "Pistolet"
+
+msgid "client.band.fire"
+msgstr "Tirer"
+
+msgid "client.band.holster"
+msgstr "Ranger"
+
+msgid "client.band.ammo"
+msgstr "{loaded}/12 · {reserve}"
+
+msgid "client.band.reloading"
+msgstr "Rechargement…"
+
+msgid "client.band.empty"
+msgstr "Plus de munitions"
+
+msgid "client.band.actions"
+msgstr "Actions"
+
+msgid "client.band.key_tab"
+msgstr "Tab"
+
+msgid "client.band.key_space"
+msgstr "Espace"
+
+msgid "client.band.key_pistol"
+msgstr "G"
+
+msgid "client.band.key_reload"
+msgstr "T"
+
+msgid "client.band.key_wheel"
+msgstr "Molette"
+
+msgid "client.actions.items"
+msgstr "Objets"
 
 msgid "client.aboard.radial.cancel"
 msgstr "Annuler"

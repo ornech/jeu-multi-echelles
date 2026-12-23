@@ -72,6 +72,22 @@ pub struct NeedsView {
     /// Nothing more to gain from this rest, neither vigour nor hit points: a sleeper wakes up.
     pub rested: bool,
     pub wounded: bool,
+    pub gauges: Gauges,
+}
+
+/// What is left of each need, from 100 (nothing lacking) down to 0 (at the critical threshold).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gauges {
+    pub health: u32,
+    pub satiety: u32,
+    pub vigour: u32,
+}
+
+/// Rounded up, so that only what is spent reads 0.
+fn left(spent: u32, whole: u32) -> u32 {
+    let whole = u64::from(whole.max(1));
+    let kept = whole.saturating_sub(u64::from(spent));
+    u32::try_from((kept * 100).div_ceil(whole)).unwrap_or(100)
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -103,8 +119,14 @@ impl Needs {
         self.policy.as_ref()
     }
 
-    /// `wounds` is the number of hit points the character has lost.
-    pub(crate) fn view(&self, character: EntityId, tick: u64, wounds: u32) -> Option<NeedsView> {
+    /// `hp` is the number of hit points the character has left, `wounds` those it has lost.
+    pub(crate) fn view(
+        &self,
+        character: EntityId,
+        tick: u64,
+        hp: u32,
+        wounds: u32,
+    ) -> Option<NeedsView> {
         let policy = self.policy.as_ref()?;
         let now = settled(self.levels.get(&character)?, policy, tick);
         Some(NeedsView {
@@ -115,6 +137,11 @@ impl Needs {
                 && (now.hunger >= policy.hunger_critical
                     || self.healed_by(character, tick) >= wounds),
             wounded: wounds > 0,
+            gauges: Gauges {
+                health: left(wounds, hp.saturating_add(wounds)),
+                satiety: left(now.hunger, policy.hunger_critical),
+                vigour: left(now.tired, policy.tired_critical),
+            },
         })
     }
 

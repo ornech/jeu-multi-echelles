@@ -19,6 +19,17 @@ Fonctionnalité: Faim, sommeil et rétablissement du personnage joué
       | 100   | critique | gênante  |
       | 5000  | critique | critique |
 
+  Plan du scénario: Les jauges donnent ce qui reste de chaque besoin
+    Quand <ticks> ticks passent
+    Alors ses jauges sont santé 100, faim <faim> et sommeil <sommeil>
+
+    Exemples:
+      | ticks | faim | sommeil |
+      | 0     | 100  | 100     |
+      | 45    | 50   | 63      |
+      | 89    | 2    | 26      |
+      | 5000  | 0    | 0       |
+
   Scénario: La faim et la fatigue n'enlèvent jamais de point de vie
     Quand 5000 ticks passent
     Alors il lui reste 3 points de vie
