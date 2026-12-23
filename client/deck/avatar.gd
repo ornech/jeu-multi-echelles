@@ -88,6 +88,12 @@ var greyscale := false:
 ## the poses of `stroll.gd`, and the way it then faces; zero keeps its heading.
 var pose := ""
 var facing := Vector2.ZERO
+## Whether it can be seen: out of sight, it goes on moving but is not drawn again.
+var on_screen := true:
+	set(value):
+		if value and not on_screen:
+			queue_redraw()
+		on_screen = value
 var _phase := 0.0
 var _time := 0.0
 ## What the last drawing showed: the pose and the quantised swing of the limbs and breath. The
@@ -127,6 +133,8 @@ func advance(delta: float, heading: Vector2) -> void:
 		rotation = lerp_angle(rotation, facing.angle() + PI * 0.5, 1.0 - exp(-6.0 * delta))
 	if inebriated and moving:
 		rotation += sin(_time * 4.0) * 0.12
+	if not on_screen:
+		return
 	var look := _look()
 	if look != _drawn:
 		_drawn = look

@@ -5528,6 +5528,77 @@ func test_walk_out_of_reach() -> bool:
 	return true
 
 
+## The doors found through the squares are those a comparison with every door would find.
+func test_approached_doors() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Relais des Quais"
+	view.receive(_aboard_message())
+	var passers = view._port_passers
+	expect(passers != null and view.doors.size() > 10, "no station with doors")
+	if passers == null:
+		view.free()
+		return true
+	view.crowd.walkers.clear()
+	var actor := Avatar.new()
+	passers.add_child(actor)
+	passers._people = {0: {"avatar": actor, "alive": true}}
+	var found := 0
+	for wanted_open in [false, true]:
+		for door in view.doors:
+			door.wanted_open = wanted_open
+		var reach := AboardView.DOOR_LEAVE if wanted_open else AboardView.DOOR_REACH
+		for door in view.doors:
+			for side in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0.7, 0.7)]:
+				for distance in [0.0, reach * 0.95, reach * 1.05]:
+					actor.position = (door.centre + side * distance) * AboardView.PX
+					var at: Vector2 = actor.position / AboardView.PX
+					var direct := range(view.doors.size()).filter(func(index: int) -> bool:
+						return at.distance_to(view.doors[index].centre) < reach)
+					var indexed: Array = view._approached_doors().keys()
+					indexed.sort()
+					expect(indexed == direct, "at %s: %s instead of %s" % [at, indexed, direct])
+					found += direct.size()
+	expect(found > 0, "no door was ever approached")
+	passers._people[0].alive = false
+	actor.position = view.doors[0].centre * AboardView.PX
+	expect(view._approached_doors().is_empty(), "a body on the ground keeps a door open")
+	view.free()
+	return true
+
+
+## What the prompt, the ring and the key band state is what E would do.
+func test_shown_interaction() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	var stated := 0
+	for prop: Dictionary in view.plan.props:
+		view.position_m = prop.rect.get_center()
+		view.advance(1.0 / 30.0, Vector2.ZERO)
+		view._show_state()
+		expect(view._shown_interaction == view.interaction_near(), "at %s: %s shown, %s done" % [
+				view.position_m, view._shown_interaction, view.interaction_near()])
+		stated += int(not view._shown_interaction.is_empty())
+	expect(stated > 0, "nothing to do near any piece of furniture")
+	view.free()
+	return true
+
+
+## A passer-by out of sight goes on walking without its limbs being worked out, and is
+## animated again as soon as it comes back into view.
+func test_avatar_out_of_sight() -> bool:
+	var actor := Avatar.new()
+	expect(actor.on_screen, "an avatar is drawn unless told otherwise")
+	actor.on_screen = false
+	actor.advance(1.0, Vector2.RIGHT)
+	expect(actor.moving and actor.rotation > 1.0, "it stopped turning towards where it walks")
+	expect(actor._drawn.is_empty(), "its look was worked out while nobody sees it")
+	actor.on_screen = true
+	actor.advance(1.0, Vector2.RIGHT)
+	expect(not actor._drawn.is_empty(), "it is not animated once back in view")
+	actor.free()
+	return true
+
+
 # MQ-T06 (3.6): a door opens before a crew member alone, who walks through it.
 func test_walk_door() -> bool:
 	var view := _new_aboard()

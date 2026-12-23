@@ -21,6 +21,8 @@ var _map_transform := Transform2D.IDENTITY
 var _layout: Dictionary
 var _room_neighbors: Dictionary[String, Array] = {}
 var _room_steps: Dictionary[String, Dictionary] = {}
+## The part of the station the player sees, in pixels of the deck; empty when unknown.
+var shown_area := Rect2()
 var _people := {}
 var _last_shot_tick := -1
 var _session_contact_floor := -1
@@ -343,11 +345,13 @@ func bartender_of(room: String) -> Avatar:
 	return _bartenders.get(room)
 
 
-func anyone_near(point: Vector2, distance: float) -> bool:
+## Where the living passers-by are, in metres.
+func standing_points() -> PackedVector2Array:
+	var found := PackedVector2Array()
 	for person: Dictionary in _people.values():
-		if person.alive and point.distance_to((person.avatar as Avatar).position / PX) < distance:
-			return true
-	return false
+		if person.alive:
+			found.append((person.avatar as Avatar).position / PX)
+	return found
 
 
 func slot_of_avatar(actor: Avatar) -> int:
@@ -426,6 +430,7 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		if not person.alive:
 			continue
 		var actor: Avatar = person.avatar
+		actor.on_screen = not shown_area.has_area() or shown_area.has_point(actor.position)
 		if actor.knocked_out:
 			_cancel_meal(slot, person)
 			actor.advance(delta, Vector2.ZERO)
@@ -485,7 +490,11 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		if _grid.is_free(next):
 			actor.position = next * PX
 			actor.advance(delta, heading)
-			var here: Dictionary = _plan.piece_at(next)
+			# Rooms do not overlap: the search through all of them waits until this one is left.
+			var here: Dictionary = person.get("piece", {})
+			if here.is_empty() or here.piece != person.room or not (here.rect as Rect2).has_point(next):
+				here = _plan.piece_at(next)
+				person.piece = here
 			if not here.is_empty() and str(here.piece) != person.room:
 				_cancel_meal(slot, person)
 				person.canteen_room = ""

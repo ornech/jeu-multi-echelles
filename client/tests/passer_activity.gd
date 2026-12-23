@@ -91,6 +91,8 @@ func _run() -> void:
 			longest_still[slot] = maxf(longest_still[slot], still[slot])
 			var room := passers.room_of_avatar(passers.avatar_of(slot))
 			check(grid.is_free(position), "passer stays on walkable floor")
+			var under: String = str(plan.piece_at(position).get("piece", room))
+			check(room == under, "the room of a passer is the one it stands in")
 			var destination: String = str(passers._people[slot].get("attraction_room", ""))
 			check(destination.is_empty() or destination in passers._interest_rooms(), "destination is always a service")
 			if room != "port_1_room":

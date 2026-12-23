@@ -108,6 +108,7 @@ enum AccessState { DOCKED, HOLDING, FLIGHT }
 const SPEED := 2.8
 const DOOR_REACH := 1.5
 const DOOR_LEAVE := 1.9
+const DOOR_CELL := 4.0  # side of the squares the doors are sorted into, metres
 ## Distance to the console's desk under which E opens its screens, in metres (3.5).
 const CONSOLE_REACH := 1.0
 ## Provisional wide view for checking the complete port and its docked ships.
@@ -338,6 +339,10 @@ var cargo_piece := ""
 var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
 var delivery_area := Rect2(10.0, 9.5, 5.0, 2.0)
 var _dock_layer: Layer
+var _dock_drawn: Array = []  # what the ground markings were last drawn from
+var _airlock_lamp_drawn: Array = []
+var _door_cells := {}  # Vector2i -> indices of the doors that can be opened from there
+var _shown_interaction := {}  # what E does, as the prompt of this frame states it
 var _dock_detail_layer: Layer
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
@@ -1661,7 +1666,10 @@ func _cargo_door_near() -> bool:
 ## The caller uses the returned action for both the prompt and the key dispatch, so an object
 ## cannot advertise one action and trigger another.
 func interaction_near() -> Dictionary:
-	var actions := actions_near()
+	return _default_action(actions_near())
+
+
+func _default_action(actions: Array) -> Dictionary:
 	if not _selected_action.is_empty():
 		for action: Dictionary in actions:
 			if action.key == _selected_action:
@@ -2248,6 +2256,8 @@ func _process(delta: float) -> void:
 	_presence_left = maxf(0, _presence_left - delta)
 	_follow_police_target(delta)
 	if _port_passers != null:
+		_port_passers.shown_area = (_viewport.get_canvas_transform().affine_inverse()
+				* Rect2(Vector2.ZERO, _viewport.size)).grow(2.0 * PX)
 		_port_passers.advance(delta, position_m, shown_room, _openness())
 	_watch_as_requesters(delta)
 	_age_corpses(delta * _sky.time_rate)
@@ -2270,7 +2280,9 @@ func _process(delta: float) -> void:
 	if _drawing != null:
 		_drawing.set_thrust(thrust_share(Time.get_ticks_msec()))
 	_airlock_indicator_time += delta
-	if _airlock_indicator_layer != null:
+	var lamp := [docked, _airlock_lamp_lit()]
+	if _airlock_indicator_layer != null and lamp != _airlock_lamp_drawn:
+		_airlock_lamp_drawn = lamp
 		_airlock_indicator_layer.queue_redraw()
 	_interaction_time += delta
 	var ramp_target := 1.0 if ramp == 1 or ramp == 2 else 0.0
@@ -2292,7 +2304,10 @@ func _process(delta: float) -> void:
 		_label_layer.queue_redraw()
 	if docked and _dock_layer != null:
 		_gangway_light_time += delta
-		_dock_layer.queue_redraw()
+		var ground := [dock_name, _port_dock, cargo_piece]
+		if ground != _dock_drawn:
+			_dock_drawn = ground
+			_dock_layer.queue_redraw()
 		if _dock_detail_layer != null:
 			_dock_detail_layer.queue_redraw()
 	if not docked and _star_layer != null:
@@ -2451,18 +2466,15 @@ func advance(delta: float, heading: Vector2) -> void:
 	crowd.advance(delta, openness, position_m, true)
 	_move_crew(delta)
 	# A door opens for anyone near it, the character or a crew member (3.6).
-	for door in doors:
+	var approached := _approached_doors()
+	for index in doors.size():
+		var door: Door = doors[index]
 		var was_open: bool = door.wanted_open
 		if door.manual:
 			door.advance(delta, door.wanted_open)
 		else:
-			var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
-			var near := may_pass(door, _services) and position_m.distance_to(door.centre) < reach
-			for walker in crowd.walkers.values():
-				near = near or walker.position_m.distance_to(door.centre) < reach
-			if _port_passers != null:
-				near = near or _port_passers.anyone_near(door.centre, reach)
-			door.advance(delta, near)
+			door.advance(delta, approached.has(index) or (may_pass(door, _services)
+					and position_m.distance_to(door.centre) < _door_reach(door)))
 		if _station_ambience != null and door.wanted_open != was_open \
 				and (str(door.get_meta("between_first", "")).begins_with("port_") \
 					or str(door.get_meta("between_second", "")).begins_with("port_")):
@@ -2487,6 +2499,40 @@ func advance(delta: float, heading: Vector2) -> void:
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()
 	_show_state()
+
+
+## A door already open closes a little further than where it opens, so that nobody standing at
+## the limit makes it flap.
+func _door_reach(door: Door) -> float:
+	return DOOR_LEAVE if door.wanted_open else DOOR_REACH
+
+
+## The doors, by index, that a crew member or a passer-by has come close enough to open. Each
+## person only meets the few doors of its own cell, not all those of the station.
+func _approached_doors() -> Dictionary:
+	if _door_cells.is_empty():
+		for index in doors.size():
+			var centre: Vector2 = doors[index].centre
+			var first := _door_cell(centre - Vector2.ONE * DOOR_LEAVE)
+			var last := _door_cell(centre + Vector2.ONE * DOOR_LEAVE)
+			for x in range(first.x, last.x + 1):
+				for y in range(first.y, last.y + 1):
+					_door_cells.get_or_add(Vector2i(x, y), []).append(index)
+	var people := PackedVector2Array()
+	for walker in crowd.walkers.values():
+		people.append(walker.position_m)
+	if _port_passers != null:
+		people.append_array(_port_passers.standing_points())
+	var found := {}
+	for at in people:
+		for index: int in _door_cells.get(_door_cell(at), []):
+			if not found.has(index) and at.distance_to(doors[index].centre) < _door_reach(doors[index]):
+				found[index] = true
+	return found
+
+
+static func _door_cell(at: Vector2) -> Vector2i:
+	return Vector2i((at / DOOR_CELL).floor())
 
 
 func _ask(room: String, from: String) -> void:
@@ -4619,6 +4665,7 @@ func _clear_world() -> void:
 	_plan_key = ""
 	_vessel_pieces.clear()
 	doors.clear()
+	_door_cells.clear()
 	crew_avatars.clear()
 	_crew_tags.clear()
 	bubbles.clear()
@@ -4636,6 +4683,8 @@ func _clear_world() -> void:
 	_station_drawing = null
 	_station_plan = null
 	_dock_layer = null
+	_dock_drawn = []
+	_airlock_lamp_drawn = []
 	_dock_detail_layer = null
 	_airlock_indicator_layer = null
 	_cargo_layer = null
@@ -5409,10 +5458,13 @@ func _paint_airlock_indicator(c: CanvasItem) -> void:
 		colour = Color("#b54a4a")
 		intensity = 0.38
 	else:
-		var blink := fposmod(_airlock_indicator_time, 0.9)
-		intensity = 1.0 if blink < 0.58 else 0.22
+		intensity = 1.0 if _airlock_lamp_lit() else 0.22
 	c.draw_circle(point, 11.0, Color(colour, 0.18 * intensity))
 	c.draw_circle(point, 5.5, Color(colour, intensity))
+
+
+func _airlock_lamp_lit() -> bool:
+	return fposmod(_airlock_indicator_time, 0.9) < 0.58
 
 
 func _dock_mark() -> String:
@@ -6099,10 +6151,8 @@ func _paint_interaction(c: CanvasItem) -> void:
 			_draw_floor_item(c, item)
 	if frozen or outside or cuffed:
 		return
-	var interaction := interaction_near()
-	if interaction.is_empty() or not interaction.has("point"):
-		return
-	_draw_interaction_ring(c, interaction.point * PX)
+	if _shown_interaction.has("point"):
+		_draw_interaction_ring(c, _shown_interaction.point * PX)
 
 
 ## The listed floor is the one shown: the server room's, or the port module the character is
@@ -6253,7 +6303,7 @@ func _place_prompt() -> void:
 		return
 	var point := position_m
 	if order_menu.is_empty():
-		var concerned: Vector2 = interaction_near().get("point", position_m)
+		var concerned: Vector2 = _shown_interaction.get("point", position_m)
 		if concerned.is_finite():
 			point = concerned
 	var area := Rect2(Vector2.ONE * 10.0, Vector2(size.x - 20.0, _band.covered().position.y - 20.0))
@@ -6274,6 +6324,7 @@ func _show_state() -> void:
 			_status.visible = true
 			_status.position.y = 84
 			_status.text = texts.text("client.aboard.feed_ended")
+	_shown_interaction = {}
 	if state != "aboard" and state != "ended":
 		return
 	var lines := PackedStringArray([room_name(shown_room).to_upper()])
@@ -6304,7 +6355,9 @@ func _show_state() -> void:
 		_prompt.text = ""
 		_prompt.visible = false
 		return
-	_band.keys = _band_keys(actions_near() if order_menu.is_empty() else [])
+	var actions := actions_near()
+	_shown_interaction = _default_action(actions)
+	_band.keys = _band_keys(actions if order_menu.is_empty() else [])
 	_place.text = "\n".join(lines)
 	# One line per key: what E does here on the first, what F does on the second. An open order
 	# menu replaces both.
@@ -6312,11 +6365,10 @@ func _show_state() -> void:
 	if not order_menu.is_empty():
 		shown = _order_lines()
 	else:
-		var interaction := interaction_near()
-		if not interaction.is_empty():
-			var line := _interaction_line(interaction)
-			if interaction.has("refused"):
-				line += " — " + texts.text(str(interaction.refused))
+		if not _shown_interaction.is_empty():
+			var line := _interaction_line(_shown_interaction)
+			if _shown_interaction.has("refused"):
+				line += " — " + texts.text(str(_shown_interaction.refused))
 			shown.append(line)
 		var near_member := listener()
 		if not near_member.is_empty():
