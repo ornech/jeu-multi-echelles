@@ -32,6 +32,7 @@ const Flight := preload("res://pilot/mfd/flight.gd")
 const Combat := preload("res://pilot/combat.gd")
 const NearField := preload("res://pilot/near_field.gd")
 const Gunsight := preload("res://pilot/gunsight.gd")
+const TurretInstruments := preload("res://pilot/turret_instruments.gd")
 const EncounterPanel := preload("res://pilot/encounter_panel.gd")
 
 ## The share of the height given to the windshield.
@@ -67,6 +68,7 @@ var sound: CockpitSound
 var combat: Combat
 var near_field: NearField
 var gunsight := Gunsight.new()
+var instruments := TurretInstruments.new()
 var encounter: EncounterPanel
 ## True at the gunner's post: the sky fills the view and turns with the turret.
 var manned := false
@@ -93,6 +95,10 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(glass)
 	gunsight.texts = texts
 	add_child(gunsight)
+	instruments.texts = texts
+	add_child(instruments)
+	gunsight.target_stepped.connect(instruments.step_target)
+	gunsight.target_nearest_asked.connect(instruments.select_nearest)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
 	glass.radar = radar
@@ -143,6 +149,7 @@ func watch_combat(fight: Combat) -> void:
 	combat = fight
 	settings.sound.merge(fight.settings.sound)
 	gunsight.combat = fight
+	instruments.combat = fight
 	fight.struck.connect(func(_ours: bool, at: Vector3) -> void: near_field.flash(at))
 	encounter = EncounterPanel.new(texts, fight)
 	add_child(encounter)
@@ -181,7 +188,7 @@ func _arm(wanted: bool) -> void:
 ## enlarged MFD in the middle, over the rest darkened.
 func _lay_out() -> void:
 	var upper := Rect2(0, 0, size.x, size.y * (1.0 if manned else GLASS))
-	for part: Control in [windshield, near_field, hyperspace, glass, gunsight]:
+	for part: Control in [windshield, near_field, hyperspace, glass, gunsight, instruments]:
 		part.position = upper.position
 		part.size = upper.size
 	hint.position = Vector2(12, 8)
@@ -204,6 +211,7 @@ func _lay_out() -> void:
 			var middle := (size.x - controls_width - gap) * (index + 0.5) / units.size()
 			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side))
 	glass.visible = not manned
+	instruments.visible = manned
 	controls.visible = not manned
 	controls.position = Vector2(size.x - controls_width, upper.end.y + 20.0)
 	controls.size = Vector2(controls_width - 12.0, lower - 28.0)
@@ -423,6 +431,33 @@ func end() -> void:
 	radar.end()
 
 
+## What the turret can select: the attacker, then the contacts of the radar, in the frame of the
+## vessel. Nothing when the radar is out of order: the gunner then aims by eye.
+func _targets(now: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if not combat.radar_works():
+		return found
+	var attacker := str(combat.attack.get("registration", "")) if combat.showing() else ""
+	if combat.showing():
+		found.append({"id": attacker, "vessel_class": str(combat.attack.get("vessel_class", "")),
+				"at": combat.attacker, "hostile": true,
+				"closing_m_s": -combat.attacker_velocity.dot(combat.attacker.normalized())})
+	if not sky.on():
+		return found
+	var vessel := windshield.camera.basis * windshield.turn.inverse()
+	var world_s := maxf(float(radar.duration_ms) / 1000.0 * sky.time_rate, 0.001)
+	for contact: Dictionary in glass.contacts(now):
+		var blip: Dictionary = contact.blip
+		if str(blip.registration) == attacker:
+			continue
+		var way := vessel.inverse() * Vector3(contact.towards.x, 0.0, -contact.towards.y).normalized()
+		found.append({"id": str(blip.registration), "vessel_class": str(blip.vessel_class),
+				"at": way * float(contact.distance), "hostile": false,
+				"closing_m_s": (Vector2(blip.from[0], blip.from[1]).length()
+						- Vector2(blip.to[0], blip.to[1]).length()) / world_s})
+	return found
+
+
 func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	var look := combat.aim() if manned else Basis.IDENTITY
@@ -433,6 +468,10 @@ func _process(delta: float) -> void:
 		glass.scene = windshield.show_sky(sky, now)
 		_play_jump(now)
 	if combat != null and visible:
+		combat.moored = sky.on() and sky.moored()
+		if manned:
+			instruments.show_targets(_targets(now), radar.state)
+		gunsight.target = instruments.target()
 		gunsight.field_of_view = angle
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)

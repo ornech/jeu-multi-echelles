@@ -1,11 +1,17 @@
 extends Control
-## What helps to follow the attacker over the windshield: a bracket on its hull, or an arrow at the
-## edge towards it. At the turret, also the reticle, the point to shoot at and the turret frame; the
-## mouse then turns the turret and its left button fires.
+## The marks laid over what is seen outside. From the cockpit: a bracket on the hull of the attacker,
+## or an arrow at the edge towards it. At the turret: the reticle, the same marks on the target
+## selected on the radar, the point to shoot at when it is the attacker, and the window frame. The
+## mouse then turns the turret, its left button fires, its wheel and its right button select a target.
+
+## The wheel asked for the next target (1) or the previous one (-1).
+signal target_stepped(step: int)
+## The right button asked for the target nearest to the line of sight.
+signal target_nearest_asked
 
 const Combat := preload("res://pilot/combat.gd")
-const HUD := Color("7ff0c8")
-const HOSTILE := Color("ff6a4d")
+const HUD := Color("b9d3cd")
+const HOSTILE := Color("e0705a")
 const FRAME := Color("161c23")
 const EDGE := 46.0
 
@@ -16,6 +22,8 @@ var field_of_view := 80.0
 ## Whether the player sits at the turret, and whether the mouse is theirs to aim with.
 var manned := false
 var armed := false
+## At the turret, what is selected on the radar (turret_instruments.gd), empty when nothing is.
+var target: Dictionary = {}
 
 
 func _init() -> void:
@@ -36,6 +44,11 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			combat.trigger = event.pressed
+		elif event.pressed:
+			match event.button_index:
+				MOUSE_BUTTON_WHEEL_UP: target_stepped.emit(-1)
+				MOUSE_BUTTON_WHEEL_DOWN: target_stepped.emit(1)
+				MOUSE_BUTTON_RIGHT: target_nearest_asked.emit()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -60,10 +73,17 @@ func _focal() -> float:
 func _draw() -> void:
 	if combat == null or not has_room():
 		return
-	if manned:
-		_paint_turret()
-	if combat.showing():
-		_paint_attacker()
+	if not manned:
+		if combat.showing():
+			_paint_mark(combat.attacker, combat.their_size().z,
+					HOSTILE if combat.fighting() else Color(HOSTILE, 0.5))
+		return
+	if not target.is_empty():
+		_paint_mark(target.at, combat.their_size().z if target.hostile else 0.0,
+				HOSTILE if target.hostile else HUD)
+		if target.hostile and combat.fighting() and combat.turret_works():
+			_paint_lead()
+	_paint_turret()
 
 
 ## Before the first layout the glass has no size: there is nowhere to draw the marks.
@@ -71,11 +91,11 @@ func has_room() -> bool:
 	return minf(size.x, size.y) > 2.0 * EDGE
 
 
-func _paint_attacker() -> void:
-	var at := place(combat.attacker)
-	var colour := HOSTILE if combat.fighting() else Color(HOSTILE, 0.5)
+## A vessel `length` metres long at `point`, in the frame of ours.
+func _paint_mark(point: Vector3, length: float, colour: Color) -> void:
+	var at := place(point)
 	if not Rect2(Vector2.ZERO, size).grow(-EDGE).has_point(at):
-		var local := _local(combat.attacker)
+		var local := _local(point)
 		var way := Vector2(local.x, -local.y).normalized()
 		if way == Vector2.ZERO:
 			way = Vector2.RIGHT
@@ -83,20 +103,26 @@ func _paint_attacker() -> void:
 		var tip := size / 2.0 + way * minf(room.x / maxf(absf(way.x), 0.001),
 				room.y / maxf(absf(way.y), 0.001))
 		var side := way.orthogonal() * 13.0
-		draw_colored_polygon(PackedVector2Array([tip + way * 20.0, tip + side, tip - side]), colour)
+		draw_polyline(PackedVector2Array([tip + side, tip + way * 14.0, tip - side]), colour, 2.0, true)
 		return
-	var half := maxf(combat.their_size().z * 0.6 / combat.attacker.length() * _focal(), 14.0)
+	var half := maxf(length * 0.6 / point.length() * _focal(), 14.0)
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var tip := at + corner * half
 		draw_polyline(PackedVector2Array([tip - Vector2(corner.x * half * 0.4, 0), tip,
 				tip - Vector2(0, corner.y * half * 0.4)]), colour, 1.8, true)
-	draw_string(ThemeDB.fallback_font, at + Vector2(half + 8, 5), texts.text("client.combat.distance",
-			{"v": roundi(combat.attacker.length())}), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
-	if manned and combat.fighting() and combat.turret_works():
-		var ahead := place(combat.lead())
-		if ahead != Vector2.INF:
-			draw_line(at, ahead, Color(HUD, 0.35), 1.2, true)
-			draw_arc(ahead, 7.0, 0.0, TAU, 24, HUD, 2.0, true)
+	# The turret has its instruments for the distance.
+	if not manned:
+		draw_string(ThemeDB.fallback_font, at + Vector2(half + 8, 5), texts.text("client.combat.distance",
+				{"v": roundi(point.length())}), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
+
+
+## Where to aim for a projectile fired now to meet the attacker, as the radar computes it.
+func _paint_lead() -> void:
+	var ahead := place(combat.lead())
+	if ahead == Vector2.INF:
+		return
+	for side: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+		draw_line(ahead - side * 6.0, ahead + side * 6.0, HUD, 1.6, true)
 
 
 ## The posts of the turret window, then the reticle.
@@ -110,12 +136,16 @@ func _paint_turret() -> void:
 				Vector2(edge + inward * post * 1.9, size.y), Vector2(edge, size.y)]), FRAME)
 	draw_rect(Rect2(0, size.y - 26.0, size.x, 26.0), FRAME)
 	var centre := size / 2.0
-	var works := combat.turret_works()
-	var colour := HUD if works else HOSTILE
-	draw_arc(centre, 26.0, 0.0, TAU, 48, Color(colour, 0.8), 1.6, true)
-	draw_circle(centre, 2.0, colour)
+	var colour := HUD if combat.can_fire() else HOSTILE
 	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		draw_line(centre + side * 34.0, centre + side * 62.0, Color(colour, 0.8), 1.6, true)
-	if not works:
-		draw_string(ThemeDB.fallback_font, Vector2(0, centre.y + 96.0),
-				texts.text("client.combat.turret_out"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, HOSTILE)
+		draw_line(centre + side * 7.0, centre + side * 34.0, Color(colour, 0.85), 1.4, true)
+	# A graduation every degree, to judge an angle.
+	for degree in range(1, 6):
+		var x := tan(deg_to_rad(degree)) * _focal()
+		for side: float in [-x, x]:
+			draw_line(centre + Vector2(side, -4), centre + Vector2(side, 4), Color(colour, 0.6), 1.2, true)
+	# Where the hand asks the turret to go, while it is on its way.
+	var order := place(Basis(Vector3.UP, -combat.wanted_yaw) * Basis(Vector3.RIGHT, combat.wanted_pitch)
+			* Vector3.FORWARD)
+	if order != Vector2.INF and order.distance_to(centre) > 6.0:
+		draw_arc(order, 4.0, 0.0, TAU, 20, Color(HUD, 0.6), 1.2, true)

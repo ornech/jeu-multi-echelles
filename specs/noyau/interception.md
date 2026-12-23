@@ -30,10 +30,18 @@ Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le déb
 ## 5. Systèmes endommagés
 L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni départ, ni dégagement, ni saut ; radar en panne, plus d'image ; tourelle en panne, plus de tir. Un vol déjà lancé va à son terme.
 
-## 6. Valeurs
-`data/monde-depart/pirates.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
+## 6. Poste du tireur
+Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 
-## 7. Garanties
+- La tourelle suit la souris à la vitesse de ses moteurs. L'azimut et le site affichés sont relatifs au vaisseau.
+- Le radar propose l'agresseur, puis les vaisseaux qu'il détecte. La cible choisie donne sa distance, sa vitesse d'approche, sa direction et le temps de vol du projectile. Contre l'agresseur, le viseur marque le point à viser.
+- Le tir est libre hors attaque et reste sans effet sur les autres vaisseaux. Il est verrouillé à quai et impossible quand la tourelle est en panne.
+- Radar en panne : aucune cible, visée à l'œil.
+
+## 7. Valeurs
+`data/monde-depart/pirates.json` et `client/data/combat.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
+
+## 8. Garanties
 Tests `crates/server/tests/interception.rs`.
 
 - IN-T01 : un vaisseau chargé rencontre un pirate connu par sa classe et son immatriculation ; le même tirage donne le même pirate.
@@ -44,5 +52,5 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T06 : aucune réponse admise sans attaque.
 - IN-T07 : une attaque restaurée depuis un instantané continue à l'identique.
 
-## 8. Hors périmètre
+## 9. Hors périmètre
 Blessés, prime, réputation, réparation par le joueur, combat entre joueurs.

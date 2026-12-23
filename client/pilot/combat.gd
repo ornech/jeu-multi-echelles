@@ -40,9 +40,17 @@ var left_s := 0.0
 ## Whether the player sits at the turret, and whether they hold the trigger.
 var at_turret := false
 var trigger := false
-## The aim of the turret, in radians: yaw to the right, pitch upwards.
+## The weapon is locked while the vessel is at its berth.
+var moored := false
+## Where the turret points, in radians: yaw to the right of the nose, pitch upwards; then where the
+## gunner wants it, which it follows at the speed of its motors.
 var yaw := 0.0
 var pitch := 0.0
+var wanted_yaw := 0.0
+var wanted_pitch := 0.0
+## The barrel that fired last, 1 on the right and -1 on the left, and its recoil, from 1 to 0.
+var barrel := 1.0
+var recoil := 0.0
 ## The systems of our vessel out of order, as last received, and the real seconds before the crew
 ## has them repaired.
 var damage: Dictionary = {}
@@ -60,7 +68,6 @@ var _broken_off := 0.0
 var _taken_since := 0.0
 var _their_wait := 0.0
 var _our_wait := 0.0
-var _barrel := 1.0
 
 
 func _init() -> void:
@@ -135,11 +142,22 @@ func their_size() -> Vector3:
 
 
 func turret_works() -> bool:
-	return not damage.get("turret", false) and our_hull >= float(settings.turret_below)
+	return _works("turret", float(settings.turret_below))
 
 
 func radar_works() -> bool:
-	return not damage.get("radar", false) and our_hull >= float(settings.radar_below)
+	return _works("radar", float(settings.radar_below))
+
+
+## The hull counts during an attack only: afterwards the damage received tells what is broken, and
+## its end that the crew has repaired it.
+func _works(system: String, below: float) -> bool:
+	return not damage.get(system, false) and (not showing() or our_hull >= below)
+
+
+## Whether the trigger has an effect.
+func can_fire() -> bool:
+	return turret_works() and not moored
 
 
 ## Gives the cargo up.
@@ -148,12 +166,27 @@ func surrender() -> void:
 		_end(SURRENDERED)
 
 
-## Turns the turret by a movement of the mouse, in pixels.
+## Asks the turret to turn, by a movement of the mouse in pixels. The order never runs far ahead of
+## the turret, which would go on turning long after the hand has stopped.
 func turn(moved: Vector2) -> void:
 	var step := deg_to_rad(float(settings.player.turn_deg_per_px))
+	var ahead := deg_to_rad(float(settings.player.ahead_deg))
 	var limits: Array = settings.player.pitch_deg
-	yaw = wrapf(yaw + moved.x * step, -PI, PI)
-	pitch = clampf(pitch - moved.y * step, deg_to_rad(limits[0]), deg_to_rad(limits[1]))
+	wanted_yaw = wrapf(yaw + clampf(angle_difference(yaw, wanted_yaw) + moved.x * step, -ahead, ahead),
+			-PI, PI)
+	wanted_pitch = clampf(clampf(wanted_pitch - moved.y * step, pitch - ahead, pitch + ahead),
+			deg_to_rad(limits[0]), deg_to_rad(limits[1]))
+
+
+## The motors bring the turret to the wanted aim, slowing down as it gets there.
+func _traverse(delta: float) -> void:
+	if not turret_works():
+		return
+	var share := minf(float(settings.player.follow_per_s) * delta, 1.0)
+	var rates: Array = settings.player.traverse_deg_s
+	var most := Vector2(deg_to_rad(rates[0]), deg_to_rad(rates[1])) * delta
+	yaw = wrapf(yaw + clampf(angle_difference(yaw, wanted_yaw) * share, -most.x, most.x), -PI, PI)
+	pitch += clampf((wanted_pitch - pitch) * share, -most.y, most.y)
 
 
 ## The turret in the frame of the vessel.
@@ -173,25 +206,32 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	repaired_in_s = maxf(repaired_in_s - delta, 0.0)
-	if not showing() or delta <= 0.0:
+	if delta <= 0.0:
 		return
-	_elapsed += delta
+	recoil = maxf(recoil - delta / float(settings.player.recoil_s), 0.0)
+	_traverse(delta)
 	var before := attacker
+	if showing():
+		_move_attacker(delta)
+	_fly(before, delta)
+	if fighting():
+		left_s -= delta
+		if left_s <= 0.0:
+			_end(ESCAPED)
+		else:
+			_attacker_fires(delta)
+	_we_fire(delta)
+
+
+func _move_attacker(delta: float) -> void:
+	_elapsed += delta
 	_broken_off = maxf(_broken_off - delta, 0.0)
 	_away = move_toward(_away, 1.0 if _broken_off > 0.0 else 0.0, delta * 0.7)
 	if not fighting():
 		_since_outcome += delta
+	var before := attacker
 	attacker = _path()
 	attacker_velocity = attacker_velocity.lerp((attacker - before) / delta, minf(delta * 8.0, 1.0))
-	_fly(before, delta)
-	if not fighting():
-		return
-	left_s -= delta
-	if left_s <= 0.0:
-		_end(ESCAPED)
-		return
-	_attacker_fires(delta)
-	_we_fire(delta)
 
 
 ## The way of the attacker: a smooth weave, mostly ahead of us, nearer and farther.
@@ -224,29 +264,41 @@ func _attacker_fires(delta: float) -> void:
 	fired.emit(false)
 
 
+## The player shoots whenever they hold the trigger, the crew at an attacker only.
 func _we_fire(delta: float) -> void:
 	_our_wait = maxf(_our_wait - delta, 0.0)
-	if _our_wait > 0.0 or not turret_works():
+	if _our_wait > 0.0 or not can_fire():
 		return
-	var direction: Vector3
+	var wanted: Vector3
+	var spread: float
 	if at_turret:
 		if not trigger:
 			return
-		direction = -aim().z
+		wanted = -aim().z
+		spread = float(settings.player.spread_deg)
 		_our_wait = float(settings.player.interval_s)
 	else:
-		if not _crew_gunner:
+		if not _crew_gunner or not fighting():
 			return
-		var spread := deg_to_rad(float(settings.crew.spread_deg))
-		var wanted := lead().normalized()
-		var right := wanted.cross(Vector3.UP).normalized()
-		direction = wanted.rotated(right, rng.randfn(0.0, spread)).rotated(Vector3.UP, rng.randfn(0.0, spread))
+		wanted = lead().normalized()
+		spread = float(settings.crew.spread_deg)
 		_our_wait = float(settings.crew.interval_s) * rng.randf_range(0.7, 1.3)
-	_barrel = -_barrel
-	var basis := Basis.looking_at(direction, Vector3.UP if absf(direction.y) < 0.99 else Vector3.BACK)
-	var muzzle := basis * Vector3(1.6 * _barrel, -1.1, -2.0)
-	_shoot(true, muzzle, direction * maxf(attacker.length(), 100.0))
+	var right := wanted.cross(Vector3.UP).normalized()
+	var direction := wanted.rotated(right, rng.randfn(0.0, deg_to_rad(spread))) \
+			.rotated(Vector3.UP, rng.randfn(0.0, deg_to_rad(spread)))
+	barrel = -barrel
+	recoil = 1.0
+	# Both barrels converge on the attacker, or at their usual distance when there is none.
+	var converge := maxf(attacker.length(), 100.0) if showing() else float(settings.converge_m)
+	var bolt := _shoot(true, Basis.looking_at(direction) * muzzle(barrel), direction * converge)
+	bolt.life = float(settings.range_m) / float(settings.bolt_m_s)
 	fired.emit(true)
+
+
+## The mouth of the barrel on that side, in the frame of the turret.
+func muzzle(side: float) -> Vector3:
+	var at: Array = settings.player.muzzle_m
+	return Vector3(at[0] * side, at[1], at[2])
 
 
 func _shoot(ours: bool, from: Vector3, target: Vector3) -> Bolt:

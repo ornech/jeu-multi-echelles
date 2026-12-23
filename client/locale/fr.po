@@ -3382,6 +3382,54 @@ msgstr "{v} m"
 msgid "client.combat.turret_out"
 msgstr "TOURELLE HORS SERVICE"
 
+msgid "client.turret.bearing"
+msgstr "AZIMUT {v}°"
+
+msgid "client.turret.elevation"
+msgstr "SITE {v}°"
+
+msgid "client.turret.radar"
+msgstr "RADAR"
+
+msgid "client.turret.target"
+msgstr "CIBLE"
+
+msgid "client.turret.no_target"
+msgstr "Aucun contact"
+
+msgid "client.turret.no_radar"
+msgstr "Radar sans signal"
+
+msgid "client.turret.radar_moored"
+msgstr "Radar coupé à quai"
+
+msgid "client.turret.distance"
+msgstr "Distance"
+
+msgid "client.turret.closing"
+msgstr "Approche"
+
+msgid "client.turret.towards"
+msgstr "Direction"
+
+msgid "client.turret.flight"
+msgstr "Temps de vol"
+
+msgid "client.turret.out_of_range"
+msgstr "HORS DE PORTÉE"
+
+msgid "client.turret.locked"
+msgstr "TIR VERROUILLÉ À QUAI"
+
+msgid "client.turret.radar_out"
+msgstr "RADAR HORS SERVICE : VISÉE À VUE"
+
+msgid "client.turret.unit.m_s"
+msgstr "{v} m/s"
+
+msgid "client.turret.controls"
+msgstr "Souris : orienter   Clic gauche : tirer   Molette : changer de cible   Clic droit : cible la plus proche du viseur   Échap : quitter"
+
 msgid "client.combat.our_hull"
 msgstr "Notre coque"
 

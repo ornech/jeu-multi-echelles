@@ -6895,6 +6895,111 @@ func test_turret_post() -> bool:
 	return true
 
 
+## The turret fires without an attack: only the berth and a breakdown lock it.
+func test_turret_fires_at_will() -> bool:
+	var fight := Combat.new()
+	var shots := [0]
+	fight.fired.connect(func(ours: bool) -> void: shots[0] += 1 if ours else 0)
+	fight.at_turret = true
+	fight.step(1.0 / 60.0)
+	expect(shots[0] == 0, "nothing leaves without the trigger")
+	fight.trigger = true
+	fight.step(1.0 / 60.0)
+	expect(shots[0] == 1 and fight.bolts.size() == 1 and fight.recoil > 0.0,
+			"%d shots out of an attack" % shots[0])
+	for i in 60:
+		fight.step(1.0 / 60.0)
+	expect(shots[0] in [2, 3], "%d shots in a second" % shots[0])
+	fight.trigger = false
+	for i in 600:
+		fight.step(1.0 / 60.0)
+	expect(fight.bolts.is_empty(), "a projectile is spent beyond its range")
+	fight.moored = true
+	fight.trigger = true
+	shots[0] = 0
+	fight.step(1.0)
+	expect(shots[0] == 0 and not fight.can_fire(), "the turret is locked at the berth")
+	fight.free()
+	return true
+
+
+## The turret follows the hand at the speed of its motors, within its limits.
+func test_turret_traverse() -> bool:
+	var fight := Combat.new()
+	var most := deg_to_rad(float(fight.settings.player.traverse_deg_s[0])) / 60.0
+	fight.turn(Vector2(5000, -5000))
+	fight.step(1.0 / 60.0)
+	expect(fight.yaw > 0.0 and fight.yaw <= most + 0.0001, "turned %.3f rad in a frame" % fight.yaw)
+	for i in 600:
+		fight.turn(Vector2(0, -5000))
+		fight.step(1.0 / 60.0)
+	expect(absf(fight.yaw - fight.wanted_yaw) < 0.001, "the turret reaches the aim ordered")
+	expect(absf(rad_to_deg(fight.pitch) - float(fight.settings.player.pitch_deg[1])) < 0.1,
+			"raised to its stop, not %.1f" % rad_to_deg(fight.pitch))
+	fight.free()
+	return true
+
+
+## After a lost fight, the turret and the radar work again once repaired.
+func test_turret_repaired_after_a_defeat() -> bool:
+	var fight := _fight()
+	fight.our_hull = 1.0
+	expect(not fight.turret_works() and not fight.radar_works(), "both fail with the hull")
+	_fought(fight)
+	var message := _attacked_message()
+	message.interception = {}
+	fight.take(message, 24.0)
+	for i in 1200:
+		fight.step(1.0 / 60.0)
+	expect(not fight.showing() and fight.turret_works() and fight.radar_works(),
+			"the systems stay broken after their repair")
+	fight.free()
+	return true
+
+
+## At the turret, the radar gives the targets, in the frame of the vessel, and the attacker first.
+func test_turret_targets() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(-6.0e7, 0), Time.get_ticks_msec())
+	view.man_turret(true)
+	var instruments: Control = view.instruments
+	expect(instruments.visible, "the gunner has instruments")
+	view.radar.receive(_radar_message(1, [_blip(3.0e6, 4.0e6, "R01"), _blip(-2.0e7, 0.0, "R02")]),
+			Time.get_ticks_msec())
+	view._process(0.016)
+	expect(view.near_field.visible, "the barrels are seen without an attack")
+	expect(instruments.target().is_empty(), "nothing is selected at first")
+	instruments.step_target(1)
+	expect(instruments.selected == "R01", "nearest first, not %s" % instruments.selected)
+	expect(absf(instruments.target().at.length() - 5.0e6) < 5.0e4, "its distance is kept")
+	instruments.step_target(1)
+	expect(instruments.selected == "R02", "then the next one, not %s" % instruments.selected)
+	instruments.step_target(1)
+	expect(instruments.selected == "R01", "then the first again")
+	# The gunner turned towards a contact selects it.
+	var to: Vector2 = instruments.angles(instruments._targets[1].at)
+	fight.yaw = deg_to_rad(to.x)
+	instruments.select_nearest()
+	expect(instruments.selected == "R02", "the one in the sight, not %s" % instruments.selected)
+	fight.take(_attacked_message(), 24.0)
+	view._process(0.016)
+	expect(instruments.target().get("hostile", false), "an attacker is selected as it shows up")
+	fight.our_hull = 40.0
+	view._process(0.016)
+	expect(instruments.target().is_empty(), "no target without a radar")
+	view.man_turret(false)
+	expect(not instruments.visible, "the instruments stay at the turret")
+	view.free()
+	fight.free()
+	return true
+
+
 ## Every class an attacker or a first vessel may have gets a hull from its plan.
 func test_vessel_hulls() -> bool:
 	for vessel_class: String in ["nansen", "polo", "hopper"]:

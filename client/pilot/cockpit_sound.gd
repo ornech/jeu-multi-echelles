@@ -2,7 +2,7 @@ extends Node
 ## The sounds heard from the pilot seat, each telling a state of the vessel: the engines at the
 ## strength they push with, the jump field while it bends the sky, the clamps taken or let go at a
 ## berth, one soft note for a refused order or a flight cut short, a higher one when the jump
-## becomes possible. In a fight: the bolts of the turret, a dull blow for each hit taken, two soft
+## becomes possible. In a fight: the shots of the turret, a dull blow for each hit taken, two soft
 ## notes when an attack begins. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
 
 const Synth := preload("res://audio/synth.gd")
@@ -29,7 +29,7 @@ func _ready() -> void:
 		"release": _player(Synth.once(Synth.hiss(0.9), 0.6)),
 		"notice": _player(Synth.once(_note(233.0, 1.1), 0.6)),
 		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
-		"bolt": _player(Synth.once(_bolt(0.35), 0.6), 4),
+		"bolt": _player(Synth.once(_shot(0.8), 0.85), 4),
 		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
 		"alert": _player(Synth.once(_alert(), 0.6)),
 	}
@@ -78,16 +78,21 @@ func _player(stream: AudioStreamWAV, voices := 1) -> AudioStreamPlayer:
 	return player
 
 
-## The turret letting a bolt go, through the hull: a short low push under a breath of noise.
-static func _bolt(seconds: float) -> PackedFloat32Array:
+## A shot of the turret, heard through the structure: the blow of the breech, low and dry, the
+## rattle of the mounting, then the hull that rings out. Nothing comes from outside.
+static func _shot(seconds: float) -> PackedFloat32Array:
 	var out := Synth.buffer(seconds)
 	var noise := Synth.generator(911)
 	var low := 0.0
+	var lower := 0.0
 	for i in out.size():
 		var t := float(i) / Synth.RATE
-		low += (noise.randf_range(-1.0, 1.0) - low) * 0.12
-		out[i] = (sin(TAU * 118.0 * t) * 0.7 + low * 0.8) \
-				* minf(t / 0.012, 1.0) * exp(-t * 13.0) * minf((seconds - t) / 0.05, 1.0)
+		low += (noise.randf_range(-1.0, 1.0) - low) * 0.22
+		lower += (low - lower) * 0.05
+		var blow := sin(TAU * 62.0 * t + 3.0 * (1.0 - exp(-t * 30.0))) * exp(-t * 11.0)
+		var mounting := low * 1.3 * exp(-t * 28.0) + sin(TAU * 187.0 * t) * 0.16 * exp(-t * 16.0)
+		var ringing := lower * 1.6 * exp(-t * 4.5)
+		out[i] = (blow + mounting + ringing) * minf(t / 0.004, 1.0) * minf((seconds - t) / 0.1, 1.0)
 	return out
 
 
