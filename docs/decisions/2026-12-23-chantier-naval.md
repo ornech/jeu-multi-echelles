@@ -8,7 +8,7 @@
 ## 1. Choix de JF
 - Un comptoir de chantier, tenu par un vendeur, du côté des quais, dans les grandes stations seulement.
 - Le vaisseau acheté attend à un quai libre ; sans quai libre, l'achat est refusé.
-- L'ancien vaisseau est repris, pour la moitié du prix du neuf, ou conservé à quai.
+- L'ancien vaisseau est repris, pour la moitié du prix neuf de sa propre classe (précisé par JF le 2026-12-24), ou conservé à quai.
 - Prix : Slocum 10 000 crédits, Nansen 30 000, Polo 80 000.
 
 ## 2. Conception proposée par Claude
@@ -19,6 +19,6 @@
 - **Livraison** : préréglage standard de la classe, réservoir rempli, aucun équipage.
 
 ## 3. Conséquences
-- La reprise vaut la moitié du neuf quel que soit le vaisseau cédé : rendre un Slocum de 10 000 crédits épargne 40 000 crédits sur un Polo.
+- Un Slocum rendu épargne 5 000 crédits sur un Polo de 80 000. La reprise est refusée si le vaisseau cédé vaut plus que l'achat, ou si le chantier ne vend pas sa classe.
 - Le stock du chantier est illimité (provisoire) : il viendra de la production des vaisseaux.
 - L'embauche d'un équipage n'existe pas : un Nansen ou un Polo acheté part avec son seul pilote.

@@ -351,7 +351,13 @@ func _check_shipyard(view: Node) -> void:
 	view._choose(1)
 	check(orders.is_empty() and view.order_menu == "shipyard_deal", "a vessel is not bought before its price is settled")
 	var deal: PackedStringArray = view._order_lines()
-	check(deal[1].contains("101") and deal[2].contains("51") and deal[2].contains("Mine"), "the trade-in pays half of the new vessel, rounded down")
+	check(deal[1].contains("101") and deal[2].contains("51") and deal[2].contains("Mine"), "the trade-in pays half of what a vessel of its class sells for, rounded down")
+	view._vessel_offer = view._vessel_offers[1]
+	check(view._order_lines()[2].contains("850"), "whatever the price of the new vessel")
+	view._owned_vessels[0].vessel_class = "large"
+	view._vessel_offer = view._vessel_offers[0]
+	check(view._order_lines().size() == 3, "a vessel worth more than the new one is not traded in")
+	view._owned_vessels[0].vessel_class = "small"
 	view._choose(2)
 	check(orders == [[4, 21, true]], "the second line hands the present vessel over")
 	view.vessel_shop_result({"type": "intent.result", "outcome": "refused", "reason": "shipyard.no_free_dock"}, true)

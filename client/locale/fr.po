@@ -3439,6 +3439,12 @@ msgstr "Déchargez votre vaisseau avant de le faire reprendre."
 msgid "shipyard.items_aboard"
 msgstr "Retirez vos objets de votre vaisseau avant de le faire reprendre."
 
+msgid "shipyard.class_not_taken"
+msgstr "Le chantier ne reprend pas les vaisseaux de cette classe."
+
+msgid "shipyard.trade_in_above_price"
+msgstr "Votre vaisseau vaut plus que celui que vous achetez : gardez-le à quai."
+
 msgid "shipyard.already_commanded"
 msgstr "Vous commandez déjà ce vaisseau."
 

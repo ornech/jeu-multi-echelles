@@ -1301,7 +1301,8 @@ func _choose(digit: int) -> void:
 		return
 	if order_menu == "shipyard_deal":
 		order_menu = ""
-		if (digit == 1 or digit == 2 and not _commanded_vessel().is_empty()) and not _shop_pending:
+		var traded := _price_with_trade_in(int(_vessel_offer.price_credits), _commanded_vessel()) > 0
+		if (digit == 1 or digit == 2 and traded) and not _shop_pending:
 			_shop_pending = true
 			vessel_order_requested.emit(_port_module_of(shown_room), int(_vessel_offer.offer),
 					digit == 2)
@@ -6257,10 +6258,14 @@ func _vessels_left_docked() -> Array:
 	return _owned_vessels.filter(func(owned: Dictionary) -> bool: return not bool(owned.commanded))
 
 
-## The price left once the vessel handed over has paid half of the new one.
-func _price_with_trade_in(price: int) -> int:
-	@warning_ignore("integer_division")
-	return price - price / 2
+## The price left once the vessel handed over has paid half of what its class sells for new; 0
+## when the shipyard does not sell that class, or when it is worth more than the new vessel.
+func _price_with_trade_in(price: int, handed_over: Dictionary) -> int:
+	for sold: Dictionary in _vessel_offers:
+		if str(sold.vessel_class) == str(handed_over.get("vessel_class", "")):
+			@warning_ignore("integer_division")
+			return maxi(price - int(sold.price_credits) / 2, 0)
+	return 0
 
 
 func _choose_vessel(digit: int) -> void:
@@ -6300,9 +6305,10 @@ func _vessel_deal_lines() -> PackedStringArray:
 			"vessel_class": texts.text(str(_vessel_offer.vessel_class))}),
 		"1 : " + texts.text("client.shipyard.buy", {"price": price})])
 	var handed_over := _commanded_vessel()
-	if not handed_over.is_empty():
+	var left := _price_with_trade_in(price, handed_over)
+	if left > 0:
 		lines.append("2 : " + texts.text("client.shipyard.trade_in", {
-			"price": _price_with_trade_in(price), "name": str(handed_over.name)}))
+			"price": left, "name": str(handed_over.name)}))
 	lines.append(texts.text("client.aboard.order_cancel"))
 	return lines
 

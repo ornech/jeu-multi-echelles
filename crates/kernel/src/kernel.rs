@@ -3600,6 +3600,20 @@ impl Kernel {
         Ok(vessel)
     }
 
+    /// What a shipyard gives for a vessel: half of what one of its class sells for new.
+    fn trade_in_credits(&self, vessel: EntityId) -> Result<u64, IntentRejection> {
+        let state = self.log.state();
+        let class = state.cargo.class_of(vessel);
+        self.shipyard()
+            .offers()
+            .find(|(_, offer)| {
+                let preset = state.catalog.preset(&offer.vessel_preset);
+                preset.map(|preset| preset.vessel_class.as_str()) == class
+            })
+            .map(|(_, offer)| offer.price_credits / 2)
+            .ok_or(IntentRejection::Shipyard("shipyard.class_not_taken"))
+    }
+
     /// The part `character` plays in its present crew, which it keeps aboard another vessel.
     fn crew_role(&self, character: EntityId) -> Option<String> {
         let state = self.log.state();
@@ -3673,10 +3687,13 @@ impl Kernel {
             )
             .ok_or_else(unavailable)?;
         let code = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
-        let price = if trade_in {
-            sold.price_credits - sold.price_credits / 2
-        } else {
-            sold.price_credits
+        let price = match traded {
+            Some(former) => sold
+                .price_credits
+                .checked_sub(self.trade_in_credits(former)?)
+                .filter(|price| *price > 0)
+                .ok_or(IntentRejection::Shipyard("shipyard.trade_in_above_price"))?,
+            None => sold.price_credits,
         };
         self.pay_port_counter(
             tick,

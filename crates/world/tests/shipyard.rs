@@ -188,23 +188,29 @@ fn every_offer_of_the_catalogue_is_delivered_and_the_former_vessel_is_kept() {
 }
 
 #[test]
-fn a_traded_vessel_pays_half_of_the_new_one() {
+fn a_traded_vessel_pays_half_of_what_its_class_sells_for() {
     let (mut kernel, character) = rich();
     let former = vessel_of(&kernel, character);
     let (station, module) = at_the_counter(&mut kernel, character);
     let before = kernel.credit_balance(character).unwrap();
+    // The player starts with a vessel of the cheapest class.
+    let (cheapest, new) = offers(&kernel)[0];
     let (offer, price) = offers(&kernel)[1];
-    let order = IntentBody::VesselOrder {
+    let order = |offer| IntentBody::VesselOrder {
         module,
         offer,
         trade_in: true,
     };
-    submit(&mut kernel, character, "trade", order).unwrap();
+    submit(&mut kernel, character, "trade", order(offer)).unwrap();
     assert_ne!(vessel_of(&kernel, character), former);
     assert_eq!(kernel.vessel_owner(former), Some(station));
     assert_eq!(
         kernel.credit_balance(character),
-        Some(before - (price - price / 2))
+        Some(before - (price - new / 2))
+    );
+    assert_eq!(
+        refused(submit(&mut kernel, character, "down", order(cheapest))),
+        "shipyard.trade_in_above_price"
     );
     let command = IntentBody::VesselCommand {
         module,
