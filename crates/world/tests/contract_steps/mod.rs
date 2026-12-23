@@ -59,8 +59,8 @@ fn idle_carriers(sources: &mut world::Sources, kept: Option<u64>) {
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
-        let loaded = world::starting::load(&repo()).expect("the starting world");
-        let files = crate::starting_files();
+        let files = crate::empties::carrier_files(&repo());
+        let loaded = world::starting::load_files(&repo(), &files).expect("the starting world");
         let root = starting_world::game_root(&files).expect("a root");
         let rows = starting_world::load(&files, root).expect("the rows");
         let character = rows["personnage"]
@@ -484,7 +484,8 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
     // already at the offer station and gets two empty containers. Its owner gets
     // the balance the scenario asks for, above the one of the starting world.
     // This is a local fixture, not a change to the initial world.
-    let loaded = world::starting::load(&repo()).expect("the starting world");
+    let files = crate::empties::carrier_files(&repo());
+    let loaded = world::starting::load_files(&repo(), &files).expect("the starting world");
     let mut sources = loaded.sources;
     let vessel = base().vessel;
     let crew = sources.world["equipage"]

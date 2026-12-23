@@ -978,6 +978,18 @@ msgstr "Cargo de ligne"
 msgid "vessel_preset.light_freighter.standard"
 msgstr "Cargo léger standard"
 
+msgid "vessel_class.nansen"
+msgstr "Nansen"
+
+msgid "vessel_class.nansen.description"
+msgstr "Petit cargo armé pour un équipage de trois personnes au plus, avec un poste de tir."
+
+msgid "vessel_class.nansen.role"
+msgstr "Petit cargo"
+
+msgid "vessel_preset.nansen.standard"
+msgstr "Nansen standard"
+
 msgid "vessel_class.polo"
 msgstr "Polo"
 

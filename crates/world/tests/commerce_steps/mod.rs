@@ -34,8 +34,8 @@ struct Base {
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
-        let loaded = world::starting::load(&repo()).expect("the starting world");
-        let files = crate::starting_files();
+        let files = crate::empties::carrier_files(&repo());
+        let loaded = world::starting::load_files(&repo(), &files).expect("the starting world");
         let root = starting_world::game_root(&files).expect("a root");
         let rows = starting_world::load(&files, root).expect("the rows");
         let character = rows["personnage"]

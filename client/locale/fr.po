@@ -359,6 +359,18 @@ msgstr "Navette de ceinture"
 msgid "vessel_class.light_freighter"
 msgstr "Cargo léger"
 
+msgid "vessel_class.nansen"
+msgstr "Nansen"
+
+msgid "vessel_class.nansen.description"
+msgstr "Petit cargo armé pour un équipage de trois personnes au plus, avec un poste de tir."
+
+msgid "vessel_class.nansen.role"
+msgstr "Petit cargo"
+
+msgid "vessel_preset.nansen.standard"
+msgstr "Nansen standard"
+
 msgid "vessel_class.polo"
 msgstr "Polo"
 

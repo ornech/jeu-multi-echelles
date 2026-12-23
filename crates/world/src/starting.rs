@@ -45,11 +45,20 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         &data.join("data/catalogue"),
     )
     .map_err(StartingError::Genesis)?;
-    let root = starting_world::game_root(&files).map_err(StartingError::Genesis)?;
-    let accounts = starting_world::game_accounts(&files).map_err(StartingError::Genesis)?;
-    let mut rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
+    load_files(data, &files)
+}
+
+/// Loads the starting world from the genesis `files` already read, the other files under the
+/// repository root `data`.
+pub fn load_files(
+    data: &Path,
+    files: &starting_world::Sources,
+) -> Result<StartingWorld, StartingError> {
+    let root = starting_world::game_root(files).map_err(StartingError::Genesis)?;
+    let accounts = starting_world::game_accounts(files).map_err(StartingError::Genesis)?;
+    let mut rows = starting_world::load(files, root).map_err(StartingError::Genesis)?;
     let (given_names, family_names) =
-        starting_world::inhabitant_names(&files).map_err(StartingError::Genesis)?;
+        starting_world::inhabitant_names(files).map_err(StartingError::Genesis)?;
     let contracts = read_json(&data.join("data/monde-depart/contrat_de_livraison.json"))
         .map_err(StartingError::World)?;
     let health_file = data.join("data/monde-depart/sante.json");

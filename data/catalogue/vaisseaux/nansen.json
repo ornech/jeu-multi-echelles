@@ -1,0 +1,358 @@
+{
+  "id": "nansen",
+  "designation": "vessel_class.nansen",
+  "description": "vessel_class.nansen.description",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "nansen_class_calibration",
+  "remplace_par": "une classe Nansen dont les aménagements, les masses et les bilans sont vérifiés",
+  "informations": {
+    "role": "vessel_class.nansen.role",
+    "equipage": {
+      "minimum": 1,
+      "maximum": 3
+    }
+  },
+  "dimensions_m": {
+    "longueur": 16,
+    "largeur": 7,
+    "hauteur": 8
+  },
+  "categories": {
+    "propulsion": true,
+    "power": true,
+    "heat_rejection": true,
+    "life_support": true,
+    "structure_armor": true,
+    "sensors_comms": true,
+    "navigation": true,
+    "cargo": true,
+    "medical": false,
+    "security": true
+  },
+  "soute": {
+    "caissons": 1
+  },
+  "places_de_module": 1,
+  "amarrable": true,
+  "emplacements": {
+    "reactor": 1,
+    "thruster": 2,
+    "fuel_tank": 1,
+    "generator": 1,
+    "radiator": 1,
+    "recycler": 1,
+    "antenna": 1,
+    "flight_computer": 1,
+    "airlock_control": 1,
+    "exoskeleton": 1
+  },
+  "plan": {
+    "pieces": [
+      {
+        "id": "bridge",
+        "genre": "bridge",
+        "rect": [
+          0,
+          2,
+          3,
+          3
+        ]
+      },
+      {
+        "id": "corridor",
+        "genre": "corridor",
+        "rect": [
+          3,
+          3,
+          6,
+          1
+        ]
+      },
+      {
+        "id": "cabin_1",
+        "genre": "quarters",
+        "rect": [
+          3,
+          1,
+          2,
+          2
+        ]
+      },
+      {
+        "id": "cabin_2",
+        "genre": "quarters",
+        "rect": [
+          3,
+          4,
+          2,
+          2
+        ],
+        "private_to_captain": true
+      },
+      {
+        "id": "common",
+        "genre": "common",
+        "rect": [
+          5,
+          1,
+          4,
+          2
+        ]
+      },
+      {
+        "id": "airlock",
+        "genre": "airlock",
+        "rect": [
+          5,
+          4,
+          2,
+          2
+        ]
+      },
+      {
+        "id": "turret",
+        "genre": "system_room",
+        "rect": [
+          7,
+          4,
+          2,
+          2
+        ],
+        "categorie": "security"
+      },
+      {
+        "id": "cargo_hold",
+        "genre": "cargo_hold",
+        "rect": [9, 0, 4, 7]
+      },
+      {
+        "id": "engine_room",
+        "genre": "engine_room",
+        "rect": [13, 2, 3, 3]
+      }
+    ],
+    "portes": [
+      {
+        "entre": [
+          "bridge",
+          "corridor"
+        ],
+        "rect": [
+          3,
+          3,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "cabin_1",
+          "corridor"
+        ],
+        "rect": [
+          4,
+          3,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "corridor",
+          "cabin_2"
+        ],
+        "rect": [
+          4,
+          4,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "common",
+          "corridor"
+        ],
+        "rect": [
+          7,
+          3,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "corridor",
+          "airlock"
+        ],
+        "rect": [
+          6,
+          4,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "corridor",
+          "turret"
+        ],
+        "rect": [
+          7,
+          4,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "corridor",
+          "cargo_hold"
+        ],
+        "rect": [
+          9,
+          3,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "cargo_hold",
+          "engine_room"
+        ],
+        "rect": [13, 3, 1, 1]
+      }
+    ],
+    "portes_exterieures": [
+      {
+        "piece": "airlock",
+        "rect": [
+          6,
+          5,
+          1,
+          1
+        ]
+      },
+      {
+        "piece": "cargo_hold",
+        "rect": [
+          10,
+          6,
+          2,
+          1
+        ]
+      }
+    ]
+  },
+  "graphe": {
+    "genere": "généré depuis la scène, ne pas éditer à la main",
+    "pieces": [
+      {
+        "genre": "bridge",
+        "id": "bridge"
+      },
+      {
+        "genre": "corridor",
+        "id": "corridor"
+      },
+      {
+        "genre": "quarters",
+        "id": "cabin_1"
+      },
+      {
+        "genre": "quarters",
+        "id": "cabin_2"
+      },
+      {
+        "genre": "common",
+        "id": "common"
+      },
+      {
+        "genre": "airlock",
+        "id": "airlock"
+      },
+      {
+        "categorie": "security",
+        "genre": "system_room",
+        "id": "turret"
+      },
+      {
+        "genre": "cargo_hold",
+        "id": "cargo_hold"
+      },
+      {
+        "genre": "engine_room",
+        "id": "engine_room"
+      }
+    ],
+    "portes": [
+      {
+        "cout_mm": 4500,
+        "entre": [
+          "bridge",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 3500,
+        "entre": [
+          "cabin_1",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 3500,
+        "entre": [
+          "corridor",
+          "cabin_2"
+        ]
+      },
+      {
+        "cout_mm": 3500,
+        "entre": [
+          "common",
+          "corridor"
+        ]
+      },
+      {
+        "cout_mm": 2500,
+        "entre": [
+          "corridor",
+          "airlock"
+        ]
+      },
+      {
+        "cout_mm": 3500,
+        "entre": [
+          "corridor",
+          "turret"
+        ]
+      },
+      {
+        "cout_mm": 5000,
+        "entre": [
+          "corridor",
+          "cargo_hold"
+        ]
+      },
+      {
+        "cout_mm": 3500,
+        "entre": [
+          "cargo_hold",
+          "engine_room"
+        ]
+      }
+    ],
+    "portes_exterieures": [
+      {
+        "piece": "airlock"
+      },
+      {
+        "piece": "cargo_hold"
+      }
+    ],
+    "scene": "2388992491f5eccc"
+  }
+}

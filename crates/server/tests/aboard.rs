@@ -389,8 +389,8 @@ fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
         .count();
     let mut rooms = std::collections::HashMap::new();
     let mut moves = 0;
-    // Two hours of world at most: a minute is a tick.
-    for tick in 1..=120 {
+    // Up to the next change of watch: a minute is a tick, a small crew moves little before it.
+    for tick in 1..=720 {
         probe
             .kernel
             .lock()
@@ -415,7 +415,7 @@ fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
             }
         }
     }
-    assert!(moves > 0, "someone changes room within two hours");
+    assert!(moves > 0, "someone changes room within half a day");
 }
 
 /// The view lists the carried items that can be taken in hand with their primitives

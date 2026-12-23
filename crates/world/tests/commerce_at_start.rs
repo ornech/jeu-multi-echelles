@@ -34,7 +34,8 @@ fn base() -> &'static Base {
     BASE.get_or_init(|| {
         let root = repository();
         let character = base_character();
-        let loaded = starting::load(&root).expect("the starting world");
+        let loaded = starting::load_files(&root, &empties::carrier_files(&root))
+            .expect("the starting world");
         let vessel = loaded
             .kernel
             .vessel_view(character)
@@ -81,11 +82,7 @@ fn base_character() -> EntityId {
     static CHARACTER: OnceLock<EntityId> = OnceLock::new();
     *CHARACTER.get_or_init(|| {
         let root = repository();
-        let files = starting_world::Sources::read(
-            &root.join("data/monde-depart"),
-            &root.join("data/catalogue"),
-        )
-        .expect("the starting-world files");
+        let files = empties::carrier_files(&root);
         let rows = starting_world::load(&files, starting_world::game_root(&files).expect("a root"))
             .expect("the rows");
         rows["personnage"]
@@ -418,7 +415,9 @@ fn dock_sizes(layouts: &world::place_layouts::PlaceLayouts, station: i64) -> Vec
 #[test]
 fn the_carriers_of_the_world_execute_freight_offers() {
     const WEEKS: u64 = 3;
-    let world = starting::load(&repository()).expect("the starting world");
+    let root = repository();
+    let world =
+        starting::load_files(&root, &empties::carrier_files(&root)).expect("the starting world");
     let hulls = hulls(&world.sources);
     let mut docks = BTreeMap::new();
     let mut kernel = world.kernel;

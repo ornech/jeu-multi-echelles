@@ -533,6 +533,19 @@ func _polo_message() -> Dictionary:
 		"plan": {"pieces": pieces}, "me": {"room": "bridge"}, "crew": []}
 
 
+## Every vessel drawn on its own keeps its doors and hatches free, and all its furniture.
+func test_interiors_leave_their_doors_clear() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	for file: String in ResourceLoader.list_directory("res://interieurs"):
+		if not file.ends_with(".tscn"):
+			continue
+		var interior := (load("res://interieurs/" + file) as PackedScene).instantiate()
+		var plan := DeckPlan.new(interior.aboard_plan(), settings, interior.layout())
+		expect(plan.reports.is_empty(), "%s leaves its doors clear: %s" % [file, plan.reports])
+		interior.free()
+	return true
+
+
 ## The room of the plan whose genre carries the console.
 func _console_room(plan: Dictionary) -> String:
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))

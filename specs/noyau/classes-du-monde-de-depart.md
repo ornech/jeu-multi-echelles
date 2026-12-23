@@ -1,6 +1,6 @@
 # Classes de vaisseaux du monde de départ
 
-- Statut : noms, rôles, dotations de principe et bases des douze classes validés par JF ; fiches et préréglages provisoires établis, équipements de mission et bilans à vérifier ; modifiée par `docs/decisions/2026-12-03-lieux-et-classes-du-depart.md` (2026-12-03)
+- Statut : noms, rôles, dotations de principe et bases des douze classes validés par JF ; fiches et préréglages provisoires établis, équipements de mission et bilans à vérifier ; modifiée par `docs/decisions/2026-12-03-lieux-et-classes-du-depart.md` (2026-12-03) ; Nansen, treizième classe et vaisseau de départ du joueur, ajoutée sur choix de JF du 2026-12-23
 - Date : 2026-12-02
 - Porte visée : G3
 - Origine : choix de JF du 2026-12-02 ; `docs/decisions/2026-11-29-module-et-systeme-embarque.md`, `docs/decisions/2026-11-29-prereglages-et-emplacements.md` et `docs/decisions/2026-12-02-architecture-electrique-vaisseau.md` (acceptées)
@@ -22,6 +22,7 @@ La limite de propulsion à fusion de 1 g continu est une **DÉCISION DE CONCEPTI
 
 | Classe | Rôle | Dotation en plus du socle commun |
 | --- | --- | --- |
+| Nansen | Petit cargo de départ | Deux ou trois personnes, un caisson, un poste de tir ; plan et valeurs provisoires dérivés du Polo. |
 | Polo | Cargo léger | Soute à caissons, équipements d'arrimage et de manutention, espace équipage compact, matériel de réparation courant. |
 | Hellas | Cargo lourd | Grandes soutes à caissons, manutention renforcée, contrôle de cargaison, atelier et espaces de vie. |
 | Gagarine | Transport de passagers | Cabines ou espaces passagers, sanitaires, réserves adaptées, infirmerie, équipements d'évacuation et de secours. |

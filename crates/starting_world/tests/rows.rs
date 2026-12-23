@@ -327,8 +327,8 @@ fn the_game_account_keeps_its_vessel_and_moves_it_to_a_dock() {
         .iter()
         .find(|row| row["id"] == crew["exploiter"])
         .expect("the crew vessel");
-    assert_eq!(vessel["identite_permanente"], "EI0850-01");
-    assert_eq!(vessel["etre_de_classe"], "polo");
+    assert_eq!(vessel["identite_permanente"], "PE0014-01");
+    assert_eq!(vessel["etre_de_classe"], "nansen");
     assert_eq!(vessel["amarrer"], 1);
     assert!(vessel.get("amarrer_numero_de_dock").is_some());
     assert!(vessel.get("attendre").is_none());
