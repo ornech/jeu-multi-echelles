@@ -4557,6 +4557,30 @@ func test_glass_body_abeam() -> bool:
 	return true
 
 
+# The vessels of the radar are lights in their direction, nearest first; one behind a body, or
+# with the radar off, is not seen.
+func test_glass_contacts() -> bool:
+	var glass := Glass.new()
+	glass.radar = _radar_panel()
+	glass.scene = {"bodies": [{"body": "body.mars", "offset": Vector2(0.0, 100.0),
+			"radius": 10.0, "distance": 5_000_000.0}]}
+	glass.radar.receive(_radar_message(1, [_blip(8_000_000.0, 0.0, "FAR"),
+			_blip(0.0, 9_000_000.0, "HIDDEN"), _blip(0.0, 4_000_000.0, "BEFORE"),
+			_blip(-1_000_000.0, 0.0, "NEAR")]), 0)
+	var seen := glass.contacts(0)
+	expect(seen.map(func(item: Dictionary) -> String: return item.blip.registration)
+			== ["NEAR", "BEFORE", "FAR"], "seen: %s" % [seen])
+	expect(seen[0].towards == Vector2.LEFT, "the nearest is towards %s" % seen[0].towards)
+	glass.radar.receive({"type": "radar", "tick": 2, "state": "off", "blips": []}, 10)
+	expect(glass.contacts(10).is_empty(), "seen with the radar off")
+	var taken: Array[Rect2] = [Rect2(0, 40, 50, 30), Rect2(0, 0, 50, 30)]
+	expect(Glass.free_box(Rect2(10, 10, 50, 30), taken).position == Vector2(10, 72),
+			"a label covers another one")
+	glass.radar.free()
+	glass.free()
+	return true
+
+
 class ErrorCounter extends Logger:
 	var count := 0
 

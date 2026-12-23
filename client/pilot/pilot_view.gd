@@ -78,6 +78,8 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(glass)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
+	glass.radar = radar
+	glass.contact_settings = settings.contacts
 	_shade.color = Color(0, 0, 0, 0.72)
 	_shade.visible = false
 	add_child(_shade)

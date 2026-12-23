@@ -2,10 +2,13 @@ extends Control
 ## What is drawn over the windshield (specs/noyau/mfd-pilote.md, 3.7), after the prototype
 ## (tools/deck/cockpit/cockpit.gd): the boresight, a bracket on each body with its name and
 ## distance, an arrow towards the destination body when it is out of the field, and the alarm
-## lamp, lit when the flight runs dry.
+## lamp, lit when the flight runs dry. The vessels the radar sees are lights in their true
+## direction, the nearest ones in a frame with their registration, class and distance.
 
 const SkyState := preload("res://pilot/sky_state.gd")
+const RadarPanel := preload("res://panels/radar_panel.gd")
 const HUD := Color("7ff0c8")
+const DRIVE := Color("bfe0ff")
 const LAMP := Color("ff4536")
 const LAMP_OFF := Color("21100f")
 const LAMP_TEXT_OFF := Color("5a3330")
@@ -16,6 +19,9 @@ var sky: SkyState
 var camera: Camera3D
 ## The last scene of the windshield (`SkyState.scene`).
 var scene: Dictionary = {}
+var radar: RadarPanel
+## The "contacts" settings of pilote.json.
+var contact_settings: Dictionary = {}
 var _elapsed := 0.0
 
 
@@ -46,6 +52,7 @@ func _draw() -> void:
 	_paint_lamp(font)
 	if camera == null or scene.is_empty():
 		return
+	_paint_contacts(font)
 	var destination := str(sky.pilot.get("flight", {}).get("to_body", ""))
 	var margin := Rect2(Vector2.ZERO, size).grow(-40.0)
 	for placed: Dictionary in scene.bodies:
@@ -66,6 +73,74 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
 		draw_string(font, at + Vector2(half + 8, 13), texts.text("client.mfd.unit.km",
 				{"v": _grouped(placed.distance / 1000.0)}), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, colour)
+
+
+## The vessels of the last radar image seen through the windshield at `now_ms`, nearest first:
+## the blip, its direction in the plane and its distance in metres. A vessel behind a body is
+## not seen.
+func contacts(now_ms: int) -> Array[Dictionary]:
+	var seen: Array[Dictionary] = []
+	if radar == null or radar.state != "on":
+		return seen
+	for blip: Dictionary in radar.blips:
+		var at := radar.at(blip, now_ms)
+		var distance := sqrt(at[0] * at[0] + at[1] * at[1])
+		if distance > 0.0:
+			var towards := Vector2(at[0] / distance, at[1] / distance)
+			if not _hidden(towards, distance):
+				seen.append({"blip": blip, "towards": towards, "distance": distance})
+	seen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
+	return seen
+
+
+func _hidden(towards: Vector2, distance: float) -> bool:
+	for placed: Dictionary in scene.get("bodies", []):
+		var offset: Vector2 = placed.offset
+		if distance > float(placed.distance) and towards.dot(offset) > 0.0 \
+				and absf(towards.cross(offset)) < float(placed.radius):
+			return true
+	return false
+
+
+func _paint_contacts(font: Font) -> void:
+	var margin := Rect2(Vector2.ZERO, size).grow(-20.0)
+	var framed := 0
+	var labels: Array[Rect2] = []
+	for contact: Dictionary in contacts(Time.get_ticks_msec()):
+		var at := place(camera, Vector3(contact.towards.x, 0.0, -contact.towards.y))
+		if not margin.has_point(at):
+			continue
+		var near := clampf(1.0 - contact.distance / float(contact_settings.faint_m), 0.0, 1.0)
+		draw_circle(at, 2.0 + 3.0 * near, Color(DRIVE, 0.12 + 0.18 * near), true, -1.0, true)
+		draw_circle(at, 1.0 + near, Color(DRIVE, 0.5 + 0.5 * near), true, -1.0, true)
+		if framed >= int(contact_settings.framed):
+			continue
+		framed += 1
+		draw_polyline(PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0),
+				at + Vector2(0, 9), at + Vector2(-9, 0), at + Vector2(0, -9)]),
+				Color(HUD, 0.7), 1.2, true)
+		var label: String = texts.text(contact.blip.vessel_class) \
+				if contact.blip.registration == "" else texts.text("client.radar.label", {
+				"class": texts.text(contact.blip.vessel_class),
+				"registration": contact.blip.registration})
+		var box := free_box(Rect2(at + Vector2(24, -14), Vector2(font.get_string_size(label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 30.0)), labels)
+		labels.append(box)
+		draw_line(at + Vector2(9, 0), box.position + Vector2(-4, 14), Color(HUD, 0.3), 1.0, true)
+		draw_string(font, box.position + Vector2(0, 12), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(HUD, 0.8))
+		draw_string(font, box.position + Vector2(0, 26), texts.text("client.mfd.unit.km",
+				{"v": _grouped(contact.distance / 1000.0)}), HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+				Color(HUD, 0.6))
+
+
+## `box` moved down until it covers none of the `taken` ones.
+static func free_box(box: Rect2, taken: Array[Rect2]) -> Rect2:
+	for other: Rect2 in taken.duplicate():
+		for each: Rect2 in taken:
+			if box.intersects(each):
+				box.position.y = each.end.y + 2.0
+	return box
 
 
 ## The place of a point on the screen, infinite when it is not ahead: a point in the plane of
