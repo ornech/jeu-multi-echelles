@@ -355,6 +355,51 @@ impl Session {
         .await
     }
 
+    /// The character finishes a meal, or a coffee, served aboard.
+    pub async fn meal_eat(&mut self, coffee: bool) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.meal.eat".into(),
+                type_version: 1,
+                payload: json!({"coffee": coffee}),
+            },
+        }))
+        .await
+    }
+
+    /// The character falls asleep or wakes up.
+    pub async fn rest_change(&mut self, asleep: bool) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.rest.change".into(),
+                type_version: 1,
+                payload: json!({"asleep": asleep}),
+            },
+        }))
+        .await
+    }
+
+    /// The character, down for long enough, stands up again.
+    pub async fn recover(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.recover".into(),
+                type_version: 1,
+                payload: json!({}),
+            },
+        }))
+        .await
+    }
+
     pub async fn station_character_hit(
         &mut self,
         handle: u64,

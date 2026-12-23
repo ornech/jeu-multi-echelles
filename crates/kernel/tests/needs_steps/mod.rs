@@ -128,6 +128,11 @@ fn band(name: &str) -> NeedBand {
     }
 }
 
+#[then("il n'est pas encore reposé")]
+fn not_rested(world: &mut KernelWorld) {
+    assert!(!world.kernel.needs_of(CAPTAIN, world.tick).unwrap().rested);
+}
+
 #[then("il est reposé")]
 fn rested(world: &mut KernelWorld) {
     assert!(world.kernel.needs_of(CAPTAIN, world.tick).unwrap().rested);

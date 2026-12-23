@@ -69,8 +69,9 @@ pub struct NeedsView {
     pub hunger: NeedBand,
     pub tiredness: NeedBand,
     pub rest: Rest,
-    /// No tiredness left: a sleeper wakes up.
+    /// Nothing more to gain from this rest, neither vigour nor hit points: a sleeper wakes up.
     pub rested: bool,
+    pub wounded: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -102,14 +103,18 @@ impl Needs {
         self.policy.as_ref()
     }
 
-    pub(crate) fn view(&self, character: EntityId, tick: u64) -> Option<NeedsView> {
+    /// `wounds` is the number of hit points the character has lost.
+    pub(crate) fn view(&self, character: EntityId, tick: u64, wounds: u32) -> Option<NeedsView> {
         let policy = self.policy.as_ref()?;
         let now = settled(self.levels.get(&character)?, policy, tick);
         Some(NeedsView {
             hunger: band(now.hunger, policy.hunger_uneasy, policy.hunger_critical),
             tiredness: band(now.tired, policy.tired_uneasy, policy.tired_critical),
             rest: now.rest,
-            rested: now.tired == 0,
+            rested: now.tired == 0
+                && (now.hunger >= policy.hunger_critical
+                    || self.healed_by(character, tick) >= wounds),
+            wounded: wounds > 0,
         })
     }
 

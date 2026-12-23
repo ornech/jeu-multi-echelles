@@ -169,6 +169,25 @@ enum Command {
         #[arg(long, default_value_t = false)]
         arrived: bool,
     },
+    /// Finishes a meal, or a coffee, served aboard.
+    MealEat {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long, default_value_t = false)]
+        coffee: bool,
+    },
+    /// Falls asleep, or wakes up without `--asleep`.
+    RestChange {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long, default_value_t = false)]
+        asleep: bool,
+    },
+    /// Stands up again after having been down.
+    Recover {
+        #[command(flatten)]
+        link: Link,
+    },
     /// Orders a paid meal in the current canteen module.
     CanteenMeal {
         #[command(flatten)]
@@ -1400,6 +1419,48 @@ async fn main() -> ExitCode {
             y_mm,
             arrived,
         } => police_custody_agent(&key, &link, Some((module, x_mm, y_mm, arrived))).await,
+        Command::MealEat { link, coffee } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.meal_eat(coffee).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::RestChange { link, asleep } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.rest_change(asleep).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::Recover { link } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.recover().await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
         Command::CanteenMeal { link, module } => {
             let mut session = match agent_session(&key, &link).await {
                 Ok(session) => session,

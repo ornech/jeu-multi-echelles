@@ -804,7 +804,7 @@ msgid "client.aboard.pistol_empty"
 msgstr "Plus de munitions"
 
 msgid "character.dead"
-msgstr "Ce personnage est mort et ne peut plus agir."
+msgstr "Ce personnage est hors de combat et ne peut pas agir."
 
 msgid "crew.target_dead"
 msgstr "Cet équipier est mort et ne peut plus recevoir d'ordre."
@@ -868,6 +868,48 @@ msgstr "E : afficheur de soute"
 
 msgid "client.interaction.seat"
 msgstr "E : s'asseoir"
+
+msgid "client.interaction.berth"
+msgstr "E : dormir"
+
+msgid "client.needs.wake"
+msgstr "E : se réveiller"
+
+msgid "client.needs.sleeping"
+msgstr "Vous dormez"
+
+msgid "client.needs.awake"
+msgstr "Vous vous réveillez reposé"
+
+msgid "client.needs.hurt_awake"
+msgstr "Une douleur vous réveille"
+
+msgid "client.needs.hunger.uneasy"
+msgstr "Vous avez faim"
+
+msgid "client.needs.hunger.critical"
+msgstr "Vous êtes affamé : mangez à la cuisine du bord ou à la cantine"
+
+msgid "client.needs.tiredness.uneasy"
+msgstr "La fatigue se fait sentir"
+
+msgid "client.needs.tiredness.critical"
+msgstr "Vous êtes épuisé : dormez dans une couchette"
+
+msgid "character.asleep"
+msgstr "Votre personnage dort."
+
+msgid "character.still_down"
+msgstr "Vous n'avez pas encore repris connaissance."
+
+msgid "character.not_down"
+msgstr "Vous êtes déjà debout."
+
+msgid "character.not_played"
+msgstr "Ce personnage n'est pas joué."
+
+msgid "meal.not_aboard"
+msgstr "Il faut être à bord pour prendre ce repas."
 
 msgid "client.interaction.galley"
 msgstr "E : se servir"
@@ -2737,7 +2779,7 @@ msgstr "R : ouvrir la rampe"
 msgid "client.cargo.ramp_close"
 msgstr "R : fermer la rampe"
 msgid "client.aboard.dead"
-msgstr "Vous êtes mort. Commandes désactivées."
+msgstr "Vous êtes hors de combat. Vous allez reprendre connaissance."
 
 msgid "client.aboard.police_warning"
 msgstr "Police : posez votre arme (G). Sommation {number}/3."

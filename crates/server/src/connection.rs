@@ -1210,6 +1210,7 @@ impl Connection {
             me.tiredness = need(needs.tiredness);
             me.asleep = needs.rest == kernel::Rest::Asleep;
             me.rested = needs.rested;
+            me.wounded = needs.wounded;
             me.can_recover = port.recovers_at(character).is_some_and(|at| at <= tick);
         }
         if let Some((name, kind)) = port.initial_affiliation_display_of(character) {
@@ -1847,6 +1848,7 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             tiredness: Need::Fine,
             asleep: false,
             rested: false,
+            wounded: false,
             can_recover: false,
         }),
         kernel::RoomOf::NotAboard => None,

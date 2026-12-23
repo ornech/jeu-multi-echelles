@@ -9,7 +9,7 @@ Donner au personnage un rythme de vie : manger, dormir, se rétablir. Un besoin 
 - **Portée** : les personnages joués seulement. Les autres suivent `specs/regles/fatigue.md`.
 - **Faim et fatigue** montent avec le temps passé éveillé. Chacune a trois états : nulle, gênante, critique. Elles ne retirent aucun point de vie.
 - **Manger** (cuisine du bord ou cantine) efface la faim. **Un café** retarde la fatigue, une fois par intervalle.
-- **Dormir** est au choix du joueur (`docs/decisions/2026-11-20-facteurs-humains.md`). Le sommeil efface la fatigue ; la faim continue de monter. Un dormeur n'agit pas et peut se réveiller à tout moment.
+- **Dormir** est au choix du joueur (`docs/decisions/2026-11-20-facteurs-humains.md`). Le sommeil efface la fatigue ; la faim continue de monter. Un dormeur n'agit pas et peut se réveiller à tout moment ; il se réveille seul quand le repos ne lui apporte plus rien, ni vigueur ni point de vie.
 - **Points de vie** : le sommeil en rend, sauf en état de faim critique. La clinique reste le moyen immédiat et payant.
 - **Hors de combat** (0 point de vie) : le personnage reste à terre un délai fixe, puis se relève avec un point de vie. Il n'y a pas de mort définitive du personnage joué.
 - **Absence du joueur** : à la dernière déconnexion, le personnage mange et dort seul. Une absence ne coûte rien. Seul le serveur déclare l'absence et le retour, d'après les sessions ouvertes ; il refait le rapprochement à chaque avance du monde.
@@ -18,8 +18,8 @@ Donner au personnage un rythme de vie : manger, dormir, se rétablir. Un besoin 
 ## Effets, appliqués par le client
 | État | Fatigue | Faim |
 |---|---|---|
-| gênante | tâches plus longues, visée moins stable | tâches plus longues |
-| critique | marche plus lente | marche plus lente, plus de guérison par le sommeil (noyau) |
+| gênante | signalée à l'écran, visée moins stable | signalée à l'écran |
+| critique | marche plus lente, visée très instable | marche plus lente, plus de guérison par le sommeil (noyau) |
 
 ## Valeurs
 `data/monde-depart/sante.json`, clé `besoins` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.

@@ -39,6 +39,7 @@ const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const ProgPage := preload("res://pilot/mfd/prog_page.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
 const CanteenSuite := preload("res://tests/canteen_suite.gd")
+const NeedsSuite := preload("res://tests/needs_suite.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
@@ -61,7 +62,7 @@ const TESTS := [
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_nav_reset", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
 	"test_pilot_surfaces",
-	"test_systems_are_frames", "test_flight_room_sync", "test_canteen",
+	"test_systems_are_frames", "test_flight_room_sync", "test_canteen", "test_needs",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -6411,6 +6412,12 @@ esac
 			"calls: %s" % [asked])
 	expect(not view.notice.is_empty(), "the refusal of the queued placement was not shown")
 	main.free()
+	return true
+
+
+func test_needs() -> bool:
+	var suite := NeedsSuite.new()
+	expect(suite.run(self) == 0, "hunger, tiredness, sleep and recovery of the character")
 	return true
 
 

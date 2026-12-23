@@ -1017,9 +1017,11 @@ pub struct Whereabouts {
     pub tiredness: Need,
     #[serde(default, skip_serializing_if = "is_false")]
     pub asleep: bool,
-    /// No tiredness left: a sleeper wakes up.
+    /// Nothing more to gain from this rest, neither vigour nor hit points: a sleeper wakes up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub rested: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub wounded: bool,
     /// The character is down and may stand up again.
     #[serde(default, skip_serializing_if = "is_false")]
     pub can_recover: bool,

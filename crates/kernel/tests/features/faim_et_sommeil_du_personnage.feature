@@ -73,12 +73,21 @@ Fonctionnalité: Faim, sommeil et rétablissement du personnage joué
     Et il se réveille
     Alors il lui reste 2 points de vie
 
+  Scénario: Un blessé n'est reposé qu'une fois ses points de vie rendus
+    Étant donné qu'il a perdu 2 points de vie
+    Quand il s'endort
+    Et 39 ticks passent
+    Alors il n'est pas encore reposé
+    Quand 1 ticks passent
+    Alors il est reposé
+
   Scénario: Le ventre vide, le sommeil ne soigne pas
     Étant donné qu'il a perdu 2 points de vie
     Quand 90 ticks passent
     Et il s'endort
     Et 20 ticks passent
-    Et il se réveille
+    Alors il est reposé
+    Quand il se réveille
     Alors il lui reste 1 points de vie
 
   Scénario: Mis hors de combat, il se relève après le délai avec un point de vie

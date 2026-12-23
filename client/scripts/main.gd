@@ -281,6 +281,9 @@ func _enter_aboard() -> void:
 	aboard.personal_item_transfer_requested.connect(_transfer_item)
 	aboard.quest_requested.connect(_quest)
 	aboard.canteen_meal_requested.connect(_order_canteen_meal)
+	aboard.meal_eaten.connect(_order_need.bind("meal_eat"))
+	aboard.rest_changed.connect(_order_need.bind("rest_change"))
+	aboard.recovery_requested.connect(_order_need.bind(true, "recover"))
 	aboard.clinic_care_requested.connect(_order_clinic_care)
 	aboard.shop_item_requested.connect(_order_shop_item)
 	aboard.quests_received.connect(_quests_received)
@@ -984,6 +987,11 @@ func _order_clinic_care(module: int) -> void:
 	_send_next_hit()
 
 
+func _order_need(value: bool, kind: String) -> void:
+	_hit_queue.append([kind, value])
+	_send_next_hit()
+
+
 func _order_canteen_meal(module: int) -> void:
 	_hit_queue.append(["canteen_meal", module])
 	_send_next_hit()
@@ -1022,6 +1030,9 @@ func _send_next_hit() -> void:
 					int(next[3]), bool(next[4]), bool(next[5]))
 			"station_police_escort": answer = feed.police_escort(int(next[1]), int(next[2]), int(next[3]), bool(next[4]))
 			"station_police_bail": answer = feed.police_bail()
+			"meal_eat": answer = feed.meal_eat(bool(next[1]))
+			"rest_change": answer = feed.rest_change(bool(next[1]))
+			"recover": answer = feed.recover()
 			"canteen_meal":
 				answer = feed.canteen_meal(int(next[1]))
 				if answer.get("outcome") == "accepted":
@@ -1084,6 +1095,9 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 	if aboard != null and (kind in ["take", "station_take", "wear", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
 			and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
+	if aboard != null and kind in ["meal_eat", "rest_change", "recover"] \
+			and answer.get("outcome") != "accepted":
+		aboard.need_refused(kind, answer)
 	_send_next_hit()
 
 

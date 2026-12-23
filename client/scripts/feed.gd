@@ -120,6 +120,19 @@ func canteen_meal(module: int) -> Dictionary:
 	return _intent(PackedStringArray(["canteen-meal", "--module", str(module)]))
 
 
+## A meal or a coffee finished aboard.
+func meal_eat(coffee: bool) -> Dictionary:
+	return _intent(PackedStringArray(["meal-eat", "--coffee"] if coffee else ["meal-eat"]))
+
+
+func rest_change(asleep: bool) -> Dictionary:
+	return _intent(PackedStringArray(["rest-change", "--asleep"] if asleep else ["rest-change"]))
+
+
+func recover() -> Dictionary:
+	return _intent(PackedStringArray(["recover"]))
+
+
 func shop_item(module: int, offer: int) -> Dictionary:
 	return _intent(PackedStringArray(["shop-item", "--module", str(module), "--offer", str(offer)]))
 

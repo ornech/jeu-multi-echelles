@@ -53,8 +53,13 @@ signal personal_item_transfer_requested(item: int, target: String, to: int)
 signal quest_requested(kind: String, handle: int)
 ## The quests of each aboard image, for the Datapad.
 signal quests_received(quests: Array)
+## The character finished what the galley served: a coffee, or else a meal.
+signal meal_eaten(coffee: bool)
+signal rest_changed(asleep: bool)
+signal recovery_requested
 
 const PoliceEscort := preload("res://deck/police_escort.gd")
+const NeedsView := preload("res://deck/needs_view.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const DAY_MS := 86_400_000
 const TraceLog := preload("res://scripts/trace_log.gd")
@@ -424,6 +429,12 @@ var _shop_shown := ""
 var _shop_pending := false
 var _meal_order_room := ""
 var _dining_seat: Dictionary = {}
+## Where the character stood before lying down, under "approach"; empty when it is up.
+var _lying: Dictionary = {}
+var _needs: NeedsView
+## Successive messages in which the server shows a sleeper that is up here.
+var _asleep_elsewhere := 0
+var _recovery_asked := false
 var _holding_room := ""
 var _holding_left := 0.0
 var _places: Places
@@ -468,6 +479,9 @@ func _ready() -> void:
 	add_child(_viewport)
 	_shot_sound = ShotSound.new()
 	add_child(_shot_sound)
+	_needs = NeedsView.new()
+	_needs.configure(texts, _settings.needs)
+	add_child(_needs)
 	_status = _label(Vector2(24, 20), 18)
 	_place = _label(Vector2(24, 20), 18)
 	_prompt = _label(Vector2(24, 52), 15)
@@ -624,6 +638,7 @@ func receive(message: Dictionary) -> void:
 		avatar.dead = dead
 		avatar.knocked_out = knocked_out
 		avatar.cuffed = cuffed
+	_follow_needs(me)
 	var affiliation := str(me.get("affiliation", ""))
 	if not affiliation.is_empty() and wardrobe.true_affiliation == "equipage":
 		wardrobe.start(affiliation, str(me.get("affiliation_type", "")))
@@ -1211,6 +1226,7 @@ func _tick_holding(delta: float) -> void:
 	elif sitting:
 		_holding_left = maxf(0.0, _holding_left - delta)
 		if _holding_left <= 0.0 and not _paid_meal:
+			meal_eaten.emit(holding == "coffee")
 			_drop_holding()
 	if _paid_meal and avatar != null:
 		avatar.carrying = true
@@ -2053,7 +2069,7 @@ func _world_interactions() -> Array:
 					continue
 				var point: Vector2 = prop.rect.get_center()
 				# Wide service desks are usable along their surface, not only opposite their centre.
-				if str(prop.get("kind", "")) in ["counter", "service_counter"] \
+				if str(prop.get("kind", "")) in ["counter", "service_counter", "berth"] \
 						or (str(prop.get("kind", "")) == "console" \
 							and not str(prop.get("service_id", "")).is_empty()):
 					point = position_m.clamp(prop.rect.position, prop.rect.end)
@@ -2079,7 +2095,8 @@ func _world_interactions() -> Array:
 				candidates.append({"action": action, "distance": apart, "priority": 55,
 						"interaction_id": declared, "screen": screen, "index": -1,
 						"page": str(prop.get("page", "")),
-						"subject": str(prop.get("subject", "")), "shop": shop, "point": point})
+						"subject": str(prop.get("subject", "")), "shop": shop, "point": point,
+						"rect": prop.rect})
 			for door in doors:
 				if not door.manual:
 					continue
@@ -2347,7 +2364,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		_cargo_layer.queue_redraw()
 	if outside:
 		if heading != Vector2.ZERO:
-			_walk_outside(heading * SPEED * delta)
+			_walk_outside(heading * _walk_speed() * delta)
 		avatar.position = position_m * PX
 		avatar.advance(delta, heading)
 		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
@@ -2368,7 +2385,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		heading = Vector2.ZERO
 	if heading != Vector2.ZERO:
 		var before := position_m
-		var next := navigation.step(position_m, heading * SPEED * delta, openness)
+		var next := navigation.step(position_m, heading * _walk_speed() * delta, openness)
 		# A carried container is solid: the step is refused where it would push it into a wall
 		# (unless it already overlaps one, so that nothing ever traps the character).
 		if carried_inside and _crate_fits(position_m, facing_m, navigation, openness) \
@@ -2592,6 +2609,10 @@ func handle_game_input(event: InputEvent) -> void:
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "galley":
 		order_menu = "galley"
 		_show_state()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "sleep":
+		_lie_down(interaction)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "sit":
@@ -2920,13 +2941,14 @@ func _punch_at(aim: Vector2) -> void:
 
 
 func _fire_at(aim: Vector2) -> void:
-	if dead or cuffed or not pistol_drawn or not _hand_allows("shoot") or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
+	if dead or cuffed or not _lying.is_empty() or not pistol_drawn or not _hand_allows("shoot") or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
 			or pistol_reload_left > 0.0 or pistol_loaded <= 0 \
 			or _world == null or camera == null:
 		return
 	var direction := (aim - position_m).normalized()
 	if direction == Vector2.ZERO:
 		return
+	direction = direction.rotated(_needs.aim_error())
 	pistol_loaded -= 1
 	if _maintenance != null:
 		_maintenance.shot_fired()
@@ -3469,8 +3491,87 @@ func _sit(interaction: Dictionary) -> void:
 	_show_state()
 
 
-## Stands the character up, wherever it was sitting.
+## Lies down on the berth, the head on its pillow; the server says when the night is over.
+func _lie_down(interaction: Dictionary) -> void:
+	if avatar == null or not _lying.is_empty():
+		return
+	if not holding.is_empty():
+		_drop_holding()
+	var berth: Rect2 = interaction.rect
+	_lying = {"approach": position_m}
+	sitting = true
+	position_m = berth.get_center()
+	facing_m = Vector2.LEFT if berth.size.x >= berth.size.y else Vector2.UP
+	_draw_lying()
+	rest_changed.emit(true)
+	_show_state()
+
+
+func _draw_lying() -> void:
+	avatar.position = position_m * PX
+	avatar.facing = facing_m
+	avatar.pose = "rest"
+	avatar.seated = false
+	_needs.lying = true
+
+
+## Leaves the berth without telling the server: it already knows, or refused the rest.
+func _leave_berth() -> void:
+	if _lying.is_empty():
+		return
+	position_m = _lying.approach
+	_lying.clear()
+	sitting = false
+	_needs.lying = false
+	if avatar != null:
+		avatar.pose = ""
+		avatar.position = position_m * PX
+
+
+## What the server says of the hunger, tiredness and sleep of the character, and what follows:
+## waking at the end of the night or when hurt, standing up again after being put down.
+func _follow_needs(me: Dictionary) -> void:
+	var before := _needs.hp
+	var news := _needs.ingest(me)
+	if not news.is_empty() and not dead:
+		show_notification(news)
+	if dead or cuffed or knocked_out:
+		_leave_berth()
+	elif not _lying.is_empty() and ((_needs.asleep and _needs.rested) or _needs.hp < before):
+		_stand()
+		show_notification(texts.text(
+				"client.needs.hurt_awake" if _needs.hp < before else "client.needs.awake"))
+	_asleep_elsewhere = _asleep_elsewhere + 1 \
+			if _needs.asleep and _lying.is_empty() and not dead else 0
+	if _asleep_elsewhere == 3:
+		_asleep_elsewhere = 0
+		rest_changed.emit(false)
+	if not dead:
+		_recovery_asked = false
+	elif bool(me.get("can_recover", false)) and not _recovery_asked:
+		_recovery_asked = true
+		recovery_requested.emit()
+
+
+## The answer to a refused meal, rest or recovery.
+func need_refused(kind: String, answer: Dictionary) -> void:
+	if kind == "rest_change":
+		_leave_berth()
+	elif kind == "recover":
+		_recovery_asked = false
+		return
+	show_action_refusal(answer)
+
+
+func _walk_speed() -> float:
+	return SPEED * _needs.walk_factor()
+
+
+## Stands the character up, wherever it was sitting or lying.
 func _stand() -> void:
+	if not _lying.is_empty():
+		_leave_berth()
+		rest_changed.emit(false)
 	if _port_passers != null and not _port_passers.clinic_player_state().is_empty():
 		var clinic_approach: Vector2 = _port_passers.clinic_player_stand()
 		if clinic_approach.is_finite():
@@ -4251,7 +4352,7 @@ func _refresh_trade_furniture() -> void:
 		position_m = _public_port_position(shown_room, position_m)
 		avatar.position = position_m * PX
 	# A new counter may occupy the character's former standing point; stay in this room.
-	if shown_room in changed_rooms and not outside and not plan.is_free(position_m, _openness()):
+	if shown_room in changed_rooms and not outside and _lying.is_empty() and not plan.is_free(position_m, _openness()):
 		for step in range(1, ceili((plan.piece_named(shown_room).rect as Rect2).size.length() / DeckPlan.RADIUS)):
 			var free := _places.floor_near(shown_room, position_m, step * DeckPlan.RADIUS)
 			if not free.is_empty():
@@ -4394,7 +4495,7 @@ func _player_display_state() -> Dictionary:
 		"zoom": camera.zoom if camera != null else Vector2.ONE * ZOOM_START,
 		"pistol": pistol_drawn, "sitting": sitting and _dining_seat.is_empty(), "holding": holding,
 		"holding_room": _holding_room, "holding_left": _holding_left, "paid_meal": _paid_meal,
-		"outside": outside, "carrying": carrying_container}
+		"outside": outside, "carrying": carrying_container, "lying": _lying.duplicate()}
 
 
 func _restore_player_display(saved: Dictionary) -> void:
@@ -4420,12 +4521,17 @@ func _restore_player_display(saved: Dictionary) -> void:
 	avatar.facing = facing_m
 	avatar.pistol_drawn = pistol_drawn
 	avatar.seated = sitting
+	_lying = (saved.get("lying", {}) as Dictionary).duplicate()
+	if not _lying.is_empty():
+		_draw_lying()
 	camera.position = avatar.position
 	camera.zoom = saved.zoom
 
 
 func _clear_world() -> void:
 	_dining_seat.clear()
+	_lying.clear()
+	_needs.lying = false
 	_paid_meal = false
 	_station_ambience = null
 	_port_signs = null
@@ -6177,7 +6283,11 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.interaction.galley")
 		"sit":
 			return texts.text("client.interaction.seat")
+		"sleep":
+			return texts.text("client.interaction.berth")
 		"stand":
+			if not _lying.is_empty():
+				return texts.text("client.needs.wake")
 			if _port_passers != null and str(_port_passers.clinic_player_state().get("phase", "")) == "player_follow":
 				return texts.text("client.clinic.called")
 			return texts.text("client.aboard.stand")

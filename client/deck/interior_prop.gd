@@ -29,7 +29,7 @@ const OUTLINE := Color(0.39, 0.9, 0.63, 0.7)
 @export var page := ""
 ## The onboard system projection read by this control panel.
 @export var subject := ""
-## What E does with the object: "screen" when empty, or "sit".
+## What E does with the object: "screen" when empty, "sit" or "sleep".
 @export var action := ""
 @export var variant := 0
 @export_file("*.png") var image := ""

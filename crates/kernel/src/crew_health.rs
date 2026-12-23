@@ -42,6 +42,11 @@ impl CrewHealth {
             .map(|max| max.saturating_sub(self.hits.get(&character).copied().unwrap_or(0)))
     }
 
+    /// Hit points lost and not given back.
+    pub(crate) fn wounds(&self, character: EntityId) -> u32 {
+        self.hits.get(&character).copied().unwrap_or(0)
+    }
+
     pub(crate) fn dead_at(&self, character: EntityId) -> Option<u64> {
         self.dead_at.get(&character).copied()
     }

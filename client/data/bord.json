@@ -53,8 +53,8 @@
     "quarters": {
       "floor": "cabin", "light": "#ffd9ae",
       "furniture": [
-        {"prop": "berth", "at": [0.5, 0], "size": [1.9, 0.74]},
-        {"prop": "berth", "at": [0.5, 1], "size": [1.9, 0.74], "variant": 1}
+        {"prop": "berth", "at": [0.5, 0], "size": [1.9, 0.74], "interaction_id": "berth", "action": "sleep"},
+        {"prop": "berth", "at": [0.5, 1], "size": [1.9, 0.74], "variant": 1, "interaction_id": "berth", "action": "sleep"}
       ]
     },
     "mess": {
@@ -103,6 +103,7 @@
     }
   },
   "galley": {"_comment": "Repas et café du joueur (specs/noyau/repas-et-cafe-du-joueur.md): items = poses servies par la cuisine, consume_s = secondes pour finir assis.", "items": ["coffee", "meal"], "consume_s": 20},
+  "needs": {"_comment": "Effets de la faim et de la fatigue du joueur (specs/noyau/survie-du-personnage.md), DÉCISION DE CONCEPTION, provisoire : walk_critical = part de la vitesse de marche gardée à l'état critique ; aim_uneasy_deg et aim_critical_deg = écart maximal de la visée, en degrés, selon la fatigue ; dark = opacité du noir du sommeil.", "walk_critical": 0.6, "aim_uneasy_deg": 3, "aim_critical_deg": 7, "dark": 0.9},
   "places": {"_comment": "Places of the crew by activity (specs/noyau/marche-de-l-equipage.md, 3.3, 3.10): display only. by_activity: the genres of furniture of each activity, the first one present in the room giving its places; spacing: least distance in metres between two places along one piece of furniture; step: distance in metres from the furniture edge to a place; face_reach: distance in metres under which a crew member standing turns to the nearest solid furniture. seated: the activities drawn seated once at their place. display_fallback: room genres used to move crew away from a cramped room in the visual view; the room where the character stands is never a source or a target, so the crew drawn around it are exactly those the world puts there.", "spacing": 0.8, "step": 0.35, "face_reach": 1.2, "display_fallback": {"from": "bridge", "to": "common"}, "seated": ["meal", "leisure"], "by_activity": {"watch": ["console", "post"], "work": ["post", "console", "galley", "crate", "container"], "meal": ["cushion", "bank", "seat", "table"], "leisure": ["cushion", "bank", "seat", "table"], "sleep": ["berth"]}},
   "stroll": {"_comment": "Gestes et attitudes locales (specs/noyau/marche-de-l-equipage.md, 3.10, 3.11).", "every": [5, 12], "pause": [3, 7], "wander": 1.5, "still": ["sleep", "station_guard"], "rest_rooms": ["common"], "rest_activities": ["leisure", "drink"], "rest_breaks": ["coffee", "newspaper"], "break_chance": 0.35, "breaks": {"stretch": [3, 5], "tablet": [5, 10], "talk": [6, 12], "coffee": [5, 10], "newspaper": [5, 10]}, "talk_distance": 1.0, "seated_poses": ["coffee", "newspaper", "tablet", "meal"], "activity_poses": {"station_guard": ["busy", "tablet"], "work": ["busy", "toolbox", "tablet"], "watch": ["busy", "tablet"], "meal": ["meal"], "leisure": ["coffee", "newspaper", "tablet"], "drink": ["coffee"], "sleep": ["sleep"]}, "indicators": {"coffee": "coffee", "newspaper": "newspaper", "tablet": "tablet", "meal": "meal", "toolbox": "toolbox", "sleep": "sleep", "talk": "talk"}},
   "bubble": {"_comment": "Bulles visibles dans la même pièce et à 6 m maximum.", "reach": 6.0, "least_seconds": 2.8, "requester_seconds": 2.0, "per_char": 0.055, "width": 260, "font_size": 15, "padding": 8, "fill": "#f4f1e8", "ink": "#1a1d22", "edge": "#1a1d22", "radius": 12, "tail": 14, "lift": 62}
