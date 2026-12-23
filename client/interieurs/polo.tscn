@@ -319,16 +319,16 @@ airlock_texture = ExtResource("7")
 light = Color(1, 0.70, 0.39, 1)
 
 [node name="locker" type="Node2D" parent="airlock"]
-position = Vector2(13, 144)
+position = Vector2(8.16, 144)
 script = ExtResource("3")
 kind = "lockers"
-size = Vector2(0.27, 0.8)
+size = Vector2(0.17, 0.8)
 
 [node name="locker_2" type="Node2D" parent="airlock"]
-position = Vector2(275, 144)
+position = Vector2(279.84, 144)
 script = ExtResource("3")
 kind = "lockers"
-size = Vector2(0.27, 0.8)
+size = Vector2(0.17, 0.8)
 
 [node name="intercom" type="Node2D" parent="airlock"]
 position = Vector2(230, 144)

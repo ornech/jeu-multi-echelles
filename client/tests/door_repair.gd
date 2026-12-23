@@ -29,7 +29,7 @@ func _run() -> void:
 	interior.free()
 	view.receive({"type": "aboard", "tick": 1, "state": "aboard",
 			"vessel_class": "vessel_class.polo", "plan": plan,
-			"me": {"room": "cargo_hold"}, "crew": []})
+			"me": {"room": "cargo_hold", "items": [{"item": 1, "actions": ["shoot"]}]}, "crew": []})
 	view.door_event_requested.connect(func(action: String, station: bool, first: String,
 			second: String, side: int, generation: int) -> void:
 		events.append([action, station, first, second, side, generation]))

@@ -113,7 +113,7 @@ func _run() -> void:
 	while passers.paths_pending() and Time.get_ticks_msec() < wait_until:
 		await process_frame
 	passers.advance(0.0)
-	var passer_ok := passers.get_child_count() == 6
+	var passer_ok := passers._people.size() == 6
 	var first_passer: Avatar = passers.avatar_of(0)
 	passer_ok = passer_ok and first_passer != null \
 		and passers.hit_at(first_passer.position / 96.0) == 0
@@ -142,15 +142,17 @@ func _run() -> void:
 	passer_ok = passer_ok and not first_passer.visible
 	passers.free()
 	var hall_labels: Array = hall_drawn.props.filter(func(prop: Dictionary) -> bool:
-		return str(prop.get("service_label", "")) != "")
+		return prop.kind == "shopfront" and str(prop.get("service_label", "")) != "")
 	var hall_grid := WalkGrid.new(hall_drawn, 0.1)
 	var shops_ok := true
+	# The police booth stays open at the front: its officers walk out of it.
 	for shop: Dictionary in hall_drawn.props.filter(func(prop: Dictionary) -> bool:
 		return prop.kind == "shopfront"):
 		var entrance: Vector2 = shop.rect.get_center() + Vector2(0, 3.4)
 		var staff_point: Vector2 = shop.rect.get_center() - Vector2(0, 0.4)
 		shops_ok = shops_ok and not hall_grid.path(Vector2(16, 14), entrance).is_empty() \
-			and hall_grid.path(entrance, staff_point).is_empty()
+			and (hall_grid.path(entrance, staff_point).is_empty() \
+				or str(shop.service_id) == "police")
 		var back_wall: Vector2 = shop.rect.get_center() + Vector2(0, -2.75)
 		shops_ok = shops_ok and not hall_grid.is_free(back_wall)
 	if not shops_ok:

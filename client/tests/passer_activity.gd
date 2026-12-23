@@ -69,7 +69,7 @@ func _run() -> void:
 		longest_still.append(0.0)
 		visits.append({})
 	passers.sync(entries, {})
-	check(passers.get_child_count() == 6, "all passers appear")
+	check(passers._people.size() == 6, "all passers appear")
 	var activity_frames := 0
 	var corridor_stops := 0
 	for frame in 10800:

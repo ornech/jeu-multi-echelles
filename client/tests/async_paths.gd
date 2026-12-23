@@ -40,6 +40,7 @@ func _run() -> void:
 	var grid := WalkGrid.new(plan, 0.2)
 	var layout := {"modules": [{"id": 0, "rect": [0, 0, 12000, 12000]}]}
 	var passers := Passers.new()
+	passers.pause_seconds = 0.0
 	passers.configure(plan, grid, layout)
 	passers._search.cancel()
 	var search := SlowSearch.new(plan, 0.2)
@@ -64,6 +65,7 @@ func _run() -> void:
 	check(passers.avatar_of(0).position == body_position, "late route cannot move a dead passer")
 	passers.free()
 	passers = Passers.new()
+	passers.pause_seconds = 0.0
 	passers.configure(plan, grid, layout)
 	passers._search.cancel()
 	search = SlowSearch.new(plan, 0.2)

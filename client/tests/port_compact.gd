@@ -122,7 +122,9 @@ func verify_hall(layout: Dictionary, settings: Dictionary) -> bool:
 		var approach := rect.get_center() + front * (height * 0.5 + 0.5)
 		var behind := rect.get_center() - front * 0.4
 		check(not grid.path(start, approach).is_empty(), "public approach reaches %s" % shop.service_id)
-		check(grid.path(approach, behind).is_empty(), "counter protects the staff area %s" % shop.service_id)
+		# The police booth is open at the front: its officers walk out of it.
+		if str(shop.service_id) != "police":
+			check(grid.path(approach, behind).is_empty(), "counter protects the staff area %s" % shop.service_id)
 	check(internal == layout.hall_places.size(), "all central services occupy real booths")
 	print("hall services: ", shops.size(), ", footprint ", footprint, ", hall area ", hall.rect.get_area())
 	check(footprint / hall.rect.get_area() >= 0.24, "service islands occupy the hall interior")

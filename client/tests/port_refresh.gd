@@ -14,6 +14,24 @@ func check(value: bool, label: String) -> void:
 		failures += 1
 		printerr("FAIL: ", label)
 
+## The middle of a room that opens on `room`.
+func _other_side(plan, room: String) -> Vector2:
+	for door: Dictionary in plan.doors:
+		if room in door.between:
+			return plan.centre_of(door.between[1 - door.between.find(room)])
+	return Vector2.INF
+
+## The free cells of a room, sampled every half metre.
+func _free_floor(view, room: String) -> Array:
+	var found := []
+	var rect: Rect2 = view.plan.piece_named(room).rect
+	for x in int(rect.size.x * 2):
+		for y in int(rect.size.y * 2):
+			var at := rect.position + Vector2(x, y) * 0.5
+			if view._composite_grid.is_free(at):
+				found.append(at)
+	return found
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -28,7 +46,11 @@ func _run() -> void:
 	view.receive(fixture.aboard)
 	view.take_systems({"state": "on", "tick": 1, "vessel": {"berth": fixture.port.layout.name}})
 	var room := "port_%d_room" % PortPlan.public_hall(fixture.port.layout)
-	var start: Vector2 = view._places.floor_near(room, view.plan.centre_of(room), 1.0)[0]
+	# The middle of the hall may be enclosed by furniture: stand where a door can be reached.
+	var way: PackedVector2Array = view._composite_grid.path(
+		_other_side(view.plan, room),
+		view.plan.centre_of(room), true)
+	var start: Vector2 = way[way.size() - 1]
 	view.position_m = start
 	view.shown_room = room
 	view.avatar.position = start * view.PX
@@ -62,6 +84,7 @@ func _run() -> void:
 		var hall_plan = view.plan
 		var hall_avatar = view.avatar
 		var hall_grid = view._composite_grid
+		var hall_floor := _free_floor(view, room)
 		var hall_passers = view._port_passers
 		var fleeing_slot := -1
 		var fleeing_goals: Array = []
@@ -92,17 +115,17 @@ func _run() -> void:
 		check(added.size() == 1, "new faction receives a physical counter with interactions")
 		if added.size() == 1:
 			check(not view._composite_grid.is_free(added[0].rect.get_center()), "new counter blocks walking in refreshed grid")
-		check(view.shown_room == room and view.position_m == start, "new faction counter does not respawn the player")
+		# A counter set up right where the player stands pushes them aside, no further.
+		var pushed: Vector2 = view.position_m
+		check(view.shown_room == room and pushed.distance_to(start) < 0.5, "new faction counter does not respawn the player")
 		check(view.camera.zoom == Vector2.ONE * 0.4, "new faction counter keeps zoom")
 		check(view.pistol_drawn, "new faction counter keeps weapon state")
-		var removed_at: Vector2 = added[0].rect.get_center() if added.size() == 1 else Vector2.INF
 		message.trade_counters.pop_back()
 		view.receive(message)
 		check(is_same(view.plan, hall_plan) and is_same(view._composite_grid, hall_grid), "counter removal keeps the scene and navigation grid")
 		check(view._trade_clerks.size() == message.trade_counters.size(), "removed faction no longer has a vendor")
-		if removed_at.is_finite():
-			check(view._composite_grid.is_free(removed_at), "removed counter releases its previous collision cells")
-		check(view.shown_room == room and view.position_m == start, "counter removal keeps the character in place")
+		check(_free_floor(view, room) == hall_floor, "removed counter releases its previous collision cells")
+		check(view.shown_room == room and view.position_m == pushed, "counter removal keeps the character in place")
 	var before: Vector2 = view.position_m
 	view.advance(0.1, Vector2.RIGHT)
 	check(view.position_m != before, "walking still responds after layout updates")

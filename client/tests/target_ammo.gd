@@ -20,13 +20,13 @@ func _run() -> void:
 	interior.free()
 	view.receive({"type": "aboard", "tick": 1, "state": "aboard",
 			"vessel_class": "vessel_class.polo", "plan": plan,
-			"me": {"room": "cargo_hold"}, "crew": []})
+			"me": {"room": "cargo_hold", "items": [{"item": 1, "actions": ["shoot"]}]}, "crew": []})
 	var okay := view._training_target != null and view.pistol_loaded == 12 \
 			and view.pistol_reserve == 48
 	if okay:
 		var target: Vector2 = view._training_target.position / view.PX
 		var normal: Vector2 = (target - view.plan.centre_of("cargo_hold")).normalized()
-		var start: Vector2 = target - normal * 1.5
+		var start: Vector2 = target - normal * 0.8
 		view.position_m = start
 		view.avatar.position = start * view.PX
 		view._toggle_pistol()

@@ -178,7 +178,7 @@ func verify_fallback(fixture: Dictionary) -> bool:
 		view.position_m = prop.rect.get_center() + front * (depth * 0.5 + 0.5)
 		check(view.interaction_near().get("interaction_id", "") == prop.interaction_id,
 			"generic clerk and terminal can each be selected from the aisle")
-	check(checked == 2 * (fixture.port.layout.hall_places.size() + 1),
+	check(checked == 2 * (fixture.port.layout.hall_places.count("comptoir") + 1),
 		"all generic kiosks have a clerk and a terminal")
 	view.free()
 	return true
@@ -244,7 +244,7 @@ func verify_copied_desks(fixture: Dictionary) -> bool:
 		client._sync_game_controls()
 		await process_frame
 	check(named == fixture.port.layout.hall_places.size(), "each copied service has a named counter")
-	check(checked == (fixture.port.layout.hall_places.size() + fixture.aboard.trade_counters.size()) * 2,
+	check(checked == (fixture.port.layout.hall_places.count("comptoir") + fixture.aboard.trade_counters.size()) * 2,
 		"all copied and named faction counters retain vendor and terminal interactions")
 	client.aboard = null
 	client.free()

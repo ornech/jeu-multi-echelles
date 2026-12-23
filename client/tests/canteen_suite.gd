@@ -25,6 +25,9 @@ func run(tree: SceneTree) -> int:
 			for turns in 4:
 				_check_geometry(module_name, turns, variant)
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bord.json"))
+	for variant in 3:
+		_check_door_clearance("cantine", Vector2(9, 8), variant, settings)
+		_check_door_clearance("compact_cantine", Vector2(6, 6), variant, settings)
 	var layout := {"public_hall": 0, "information_terminals": [], "modules": [
 		{"id": 0, "module": "galerie", "function": "galerie", "rect": [0, 1000, 12000, 4000], "joints": [{"peer": 1, "at": [12000, 3000]}]},
 		{"id": 1, "module": "compact_cantine", "function": "cantine", "role": "service", "rect": [12000, 0, 6000, 6000], "joints": [{"peer": 0, "at": [12000, 3000]}]}]}
@@ -130,6 +133,18 @@ func run(tree: SceneTree) -> int:
 	_check_player_meal()
 	_check_shop_menu()
 	return 1 if failures else 0
+
+
+## A table too close to the entrance would be dropped, leaving its benches alone.
+func _check_door_clearance(module_name: String, span: Vector2, variant: int, settings: Dictionary) -> void:
+	var middle := span.y * 500
+	var plan := DeckPlan.new(PortPlan.build({"public_hall": 0, "information_terminals": [], "modules": [
+		{"id": 0, "module": "galerie", "function": "galerie", "rect": [0, middle - 2000, 12000, 4000],
+			"joints": [{"peer": 1, "at": [12000, middle]}]},
+		{"id": 1, "module": module_name, "function": "cantine", "role": "service", "furniture_variant": variant,
+			"rect": [12000, 0, span.x * 1000, span.y * 1000], "joints": [{"peer": 0, "at": [12000, middle]}]}]},
+		0, {}), settings)
+	check(plan.reports.is_empty(), "%s layout %d leaves its door free: %s" % [module_name, variant, plan.reports])
 
 
 func _check_geometry(module_name: String, turns: int, variant: int) -> void:

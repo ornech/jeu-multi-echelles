@@ -4222,13 +4222,12 @@ func _station_officer_home(room: String, taken: Array) -> Vector2:
 						or (source.distance_to(point) <= CONSOLE_REACH \
 							and _composite_grid.is_clear(source, point))):
 					return point
-		# A wall may hide every point toward the room centre. Approach from another side
+		# A wall may hide every point toward the room centre. Stand on another side
 		# with a clear contact instead of stopping across that wall or returning to the desk.
-		if approaching:
-			for distance: float in distances:
-				for point: Vector2 in _places.floor_near(room, source, distance):
-					if _room_for_place(point, taken) and _composite_grid.is_clear(source, point):
-						return point
+		for distance: float in distances:
+			for point: Vector2 in _places.floor_near(room, source, distance):
+				if _room_for_place(point, taken) and _composite_grid.is_clear(source, point):
+					return point
 	var public_room := "port_%d_room" % PortPlan.public_hall(_port_layout)
 	var service := "police" if room == public_room else "police_poste"
 	for prop: Dictionary in _station_plan.props:

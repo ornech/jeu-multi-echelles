@@ -186,6 +186,8 @@ else
       godot_suite client 'client tests: OK' Client
       # The player's keys and mouse, sent through the window of the real scene.
       godot_suite controls 'game controls: 0 failures' Commandes
+      run_checked "tests client isolés" env XDG_DATA_HOME="$XDG_CONFIG_HOME" \
+        python3 tools/client_standalone_tests.py
       ;;
     *) fail "ECHEC carte : Godot 4.7.2 attendu, version trouvée : « $godot_version »" ;;
   esac

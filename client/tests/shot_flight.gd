@@ -21,7 +21,7 @@ func _run() -> void:
 			"doors": [], "exterior_doors": []}
 	view.receive({"type": "aboard", "tick": 1, "state": "aboard",
 			"vessel_class": "test_class", "plan": plan,
-			"me": {"room": start}, "crew": [{"handle": 1, "name": "Alma", "room": start}]})
+			"me": {"room": start, "items": [{"item": 1, "actions": ["shoot"]}]}, "crew": [{"handle": 1, "name": "Alma", "room": start}]})
 	view._toggle_pistol()
 	var crew: Avatar = view.crew_avatars["Alma"]
 	var line_y: float = view.position_m.y

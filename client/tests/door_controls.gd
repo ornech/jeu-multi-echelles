@@ -12,7 +12,8 @@ func _initialize() -> void:
 	for axis: String in ["h", "v"]:
 		var door := Door.new()
 		root.add_child(door)
-		door.setup({"axis": axis, "line": 4.0, "lo": 2.0, "hi": 4.0})
+		door.setup({"axis": axis, "line": 4.0, "lo": 2.0, "hi": 4.0,
+				"between": ["a", "b"]})
 		var boxes := door.control_boxes()
 		check(boxes.size() == 2, "two control boxes per door")
 		check(boxes[0].get_center().y < 0 and boxes[1].get_center().y > 0, "one box faces each adjoining room")

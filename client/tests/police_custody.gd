@@ -40,7 +40,14 @@ func _run() -> void:
 			post = "port_%d_room" % int(module.id)
 			break
 	check(not post.is_empty(), "fixture includes a police post")
-	var start: Vector2 = initial.plan.centre_of(room)
+	# The middle of the hall may be enclosed by furniture: start where the post can be reached.
+	var way: PackedVector2Array = initial._composite_grid.path(initial.plan.centre_of(post),
+		initial.plan.centre_of(room), true)
+	check(not way.is_empty(), "the hall is reachable from the police post")
+	if way.is_empty():
+		quit(1)
+		return
+	var start: Vector2 = way[way.size() - 1]
 	var local: Vector2i = initial._port_passers.local_from_point(room, start)
 	message.me.cuffed = true
 	message.port_police = {"room": room, "alert_tick": 1, "warnings": 3, "shots": 0,
@@ -84,6 +91,9 @@ func _run() -> void:
 			check(view.position_m.distance_to(current) < 0.01, "stale custody packets preserve local walking progress")
 		if not reports.is_empty() and bool(reports.back().arrived):
 			break
+	# The guards walk behind the prisoner: they come in a few steps later.
+	for step in 100:
+		view.advance(0.05, Vector2.ZERO)
 	check(crossed_door, "escort crosses a physical room door")
 	check(not reports.is_empty() and bool(reports.back().arrived), "escort reports arrival at post")
 	for name: String in view._station_npc_handles:
