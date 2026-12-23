@@ -61,11 +61,16 @@ fn three_hours(time: WorldTime) -> u64 {
 
 /// The vessels whose destination a fact of the log programmed.
 fn departed(kernel: &Kernel) -> Vec<EntityId> {
+    vessels_of(kernel, "vessel.destination.programmed")
+}
+
+/// The vessels named by the facts of this kind.
+fn vessels_of(kernel: &Kernel, kind: &str) -> Vec<EntityId> {
     kernel
         .fact_log()
         .iter()
         .filter_map(|fact| match fact.payload() {
-            FactPayload::Declared(d) if d.fact.name == "vessel.destination.programmed" => d
+            FactPayload::Declared(d) if d.fact.name == kind => d
                 .fields
                 .get("vessel_id")
                 .map(|v| EntityId(u64::try_from(*v).expect("an id"))),
@@ -121,13 +126,21 @@ fn av_t02_the_cargo_leaves_without_any_intent() {
     catch_up(&rig.server);
     let kernel = probe.kernel.lock().unwrap();
     let left = departed(&kernel);
-    assert!(!left.is_empty(), "a departure");
+    // A short trip ends within the three hours: its vessel is in flight, or it has arrived.
+    let arrived = vessels_of(&kernel, "vessel.flight.arrived");
+    let in_flight = |vessel| {
+        kernel.moored_at(vessel).is_none()
+            && matches!(
+                kernel.vessel_state(vessel),
+                Ok(VesselState::InFlight { .. })
+            )
+    };
+    assert!(left.iter().any(|&vessel| in_flight(vessel)), "a departure");
     for vessel in left {
-        assert_eq!(kernel.moored_at(vessel), None);
-        assert!(matches!(
-            kernel.vessel_state(vessel),
-            Ok(VesselState::InFlight { .. })
-        ));
+        assert!(
+            in_flight(vessel) || arrived.contains(&vessel),
+            "{vessel:?} left and is nowhere"
+        );
     }
     assert!(!probe.calls().contains(&"submit_intent"));
 }
