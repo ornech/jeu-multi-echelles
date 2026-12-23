@@ -3,6 +3,7 @@ extends SubViewportContainer
 ## seen from the vessel, in the common plane, rolled so the central body stays below. One sphere per body
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
+const HdSurface := preload("res://pilot/hd_surface.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 ## How fast the camera gathers and loses its turn, in degrees a second squared.
 const TURN_GAIN_DEG_S2 := 20.0
@@ -21,6 +22,12 @@ var spheres: Dictionary = {}
 var atmospheres: Dictionary = {}
 ## The surfaces of the map (tools/system_map/textures.json), or empty without the file.
 var surfaces: Dictionary = {}
+## The high-definition surface of the body nearby.
+var hd: HdSurface
+## Body label key to its high-definition file, for the spheres shown that have one.
+var _hd_files: Dictionary = {}
+## Body label key to the light surface of its sphere.
+var _light_surfaces: Dictionary = {}
 var _world := Node3D.new()
 var _light := DirectionalLight3D.new()
 ## The aim the camera shows, turning towards that of the sky, and the real time it was shown at.
@@ -41,6 +48,7 @@ func _init(display: Dictionary) -> void:
 	var catalogue := _root().path_join(str(settings.get("textures", "")))
 	if FileAccess.file_exists(catalogue):
 		surfaces = JSON.parse_string(FileAccess.get_file_as_string(catalogue))
+	hd = HdSurface.new(settings.hd_surface)
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewport.own_world_3d = true
@@ -89,6 +97,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest),
 			settings.get("route", {}))
 	var seen := {}
+	var distances := {}
 	for placed: Dictionary in scene.bodies:
 		var sphere: MeshInstance3D = spheres.get(placed.body)
 		if sphere == null:
@@ -98,11 +107,16 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 		sphere.scale = Vector3.ONE * float(placed.radius)
 		sphere.rotation = Vector3(0.0, facing(placed.body, float(placed.spin)), 0.0)
 		seen[placed.body] = true
+		distances[placed.body] = (placed.offset as Vector2).length() / float(placed.radius)
 	for key: String in spheres.keys():
 		if not seen.has(key):
 			spheres[key].queue_free()
 			spheres.erase(key)
 			atmospheres.erase(key)
+			_hd_files.erase(key)
+			_light_surfaces.erase(key)
+	if hd.follow(distances, _hd_files):
+		_dress()
 	if not (scene.light as Vector2).is_zero_approx():
 		_light.look_at_from_position(Vector3.ZERO, in_scene(scene.light), Vector3.UP)
 	for key: String in atmospheres.keys():
@@ -178,10 +192,16 @@ func _sphere(key: String) -> MeshInstance3D:
 	mesh.rings = 128
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(settings.colours.get(key, settings.neutral))
+	# From a low orbit the ground is seen at a grazing angle.
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var surface := surface_of(key)
 	if surface != null:
 		material.albedo_texture = surface
 		material.albedo_color = Color.WHITE
+		_light_surfaces[key] = surface
+		var file := hd_file(key)
+		if file != "":
+			_hd_files[key] = file
 	mesh.material = material
 	sphere.mesh = mesh
 	_world.add_child(sphere)
@@ -189,6 +209,14 @@ func _sphere(key: String) -> MeshInstance3D:
 	if not air.is_empty():
 		sphere.add_child(_atmosphere(key, air))
 	return sphere
+
+
+## Gives each sphere the surface held for it: the high-definition one, or its light one.
+func _dress() -> void:
+	for key: String in _light_surfaces:
+		var material: StandardMaterial3D = spheres[key].mesh.material
+		material.albedo_texture = hd.texture if hd.key == key and hd.texture != null \
+				else _light_surfaces[key]
 
 
 ## The atmosphere of a body, as `pilote.json` sets it: a shell `thickness_radii` above its surface,
@@ -235,7 +263,20 @@ func surface_of(key: String) -> Texture2D:
 				"%s_%d.png" % [settings.generic_family, variant])
 	var image := Image.load_from_file(path.simplify_path()) if FileAccess.file_exists(
 			path.simplify_path()) else null
-	return ImageTexture.create_from_image(image) if image != null else null
+	if image == null:
+		return null
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+## The high-definition file the catalogue of the map names for a body, empty without one.
+func hd_file(key: String) -> String:
+	var entry: Dictionary = surfaces.bodies.get(key.trim_prefix("body."), {})
+	if not entry.has("hd"):
+		return ""
+	var path := _root().path_join(str(settings.textures).get_base_dir()).path_join(
+			surfaces.directory).path_join(entry.hd.file).simplify_path()
+	return path if FileAccess.file_exists(path) else ""
 
 
 ## The folder of the repository, above the client.

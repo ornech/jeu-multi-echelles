@@ -42,28 +42,6 @@ const CanteenSuite := preload("res://tests/canteen_suite.gd")
 const NeedsSuite := preload("res://tests/needs_suite.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
-const TESTS := [
-	"test_datapad_model", "test_datapad_view", "test_datapad_pages", "test_quests", "test_quest_requester", "test_quest_recipient", "test_personal_item_id_from_json_is_an_integer", "test_every_world_item_type_is_named", "test_personal_item_entry_takes_name_and_sprite_from_the_view", "test_personal_item_slot_shows_its_description", "test_inventory_key", "test_watch_face_reads_the_world_time", "test_carried_lamp_lights_around_the_character", "test_personal_storage_confirms_room", "test_pistol_needs_a_carried_weapon",
-	"test_default_launch", "test_examples", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
-	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
-	"test_radar_feed", "test_follow_resume_actions", "test_follow_retry_spacing", "test_radar_scales", "test_radar_states", "test_radar_vectors",
-	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_pending_move_superseded", "test_aboard_walls", "test_contact_punch_and_knockout", "test_broken_console", "test_decor_shot_contact", "test_passer_fights_back", "test_aboard_hatch", "test_ramp_zone_overlap", "test_aboard_default_rendering", "test_aboard_piece_missing_from_scene", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_plan_phase_holding", "test_delivery_refused", "test_tarmac_marks",
-	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_berthed_station_keeps_cockpit_nose", "test_polo_engine_rooms", "test_crew_common_room",
-	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
-	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_uniform_looks", "test_uniform_and_civilian", "test_unified_action_list", "test_radial_action_menu", "test_player_band", "test_floor_items_drawn", "test_item_moves_shown_at_once", "test_empty_floor_left_out", "test_uniform_taken_after_death",
-	"test_clerk_server_health",
-	"test_projectile_hit_confirmation", "test_shared_crew_death_and_uniform",
-	"test_walk_narrow_passage", "test_walk_corner_assist",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
-		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_hyperspace_passage", "test_pilot_outside", "test_pilot_axis", "test_pilot_hop", "test_pilot_route_unbroken", "test_pilot_no_step", "test_pilot_through_the_jump", "test_nav_opens_on_the_route", "test_item_icons_loaded_once",
-	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_nav_berth", "test_mfd_nav_next_point", "test_mfd_nav_clearance", "test_mfd_nav_route_error", "test_mfd_nav_jump", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo", "test_mfd_prog_stages", "test_mfd_prog_clearance_and_jump", "test_mfd_prog_checklist", "test_mfd_prog_checklist_reserve", "test_mfd_prog_fuel_balance",
-	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
-	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_nav_reset", "test_trip_profile", "test_jump_lever", "test_plan_visual_flight",
-	"test_pilot_surfaces",
-	"test_systems_are_frames", "test_flight_room_sync", "test_canteen", "test_needs",
-]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
 
@@ -81,7 +59,10 @@ func _run() -> void:
 	root.size = Vector2i(1400, 900)
 	folder = DirAccess.create_temp("client_tests")
 	var selected := OS.get_cmdline_user_args()
-	for test in TESTS:
+	for method: Dictionary in get_script().get_script_method_list():
+		var test: String = method.name
+		if not test.begins_with("test_"):
+			continue
 		if not selected.is_empty() and not selected.has(test):
 			continue
 		var finished: Variant = await call(test)
@@ -3887,7 +3868,8 @@ func test_pilot_hop_shortest() -> bool:
 			var flight := _hop_flight(ends[0], ends[1], span)
 			_check_unbroken(flight, route, radius, name)
 			var made: Dictionary = _planned_sky(flight, route).planned(flight)
-			expect(made.length < shortest * 1.15 + radius * 0.3,
+			# Straight above the base, the route still turns a quarter to come in along the ground.
+			expect(made.length < shortest * 1.15 + radius * 0.45,
 					"%s: %.2f radii instead of %.2f" % [name, made.length / radius, shortest / radius])
 			var paces: Array[float] = []
 			for step in 101:
@@ -4554,6 +4536,32 @@ func test_mfd_lamp() -> bool:
 	expect(not view.glass.alarm(), "the lamp is lit before the dry end")
 	view.free()
 	return true
+
+
+# A body exactly abeam is in the plane of the camera: it has no place on the glass, and asking
+# for it reports no error (it did at each frame).
+func test_glass_body_abeam() -> bool:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
+	for aside: Vector3 in [Vector3(5.0, 0.0, 0.0), Vector3(0.0, 0.0, 5.0)]:
+		expect(Glass.place(camera, aside) == Vector2.INF, "%s has a place on the glass" % aside)
+	expect(Glass.place(camera, Vector3(0.0, 0.0, -5.0)).is_finite(),
+			"a point ahead has no place on the glass")
+	OS.remove_logger(errors)
+	expect(errors.count == 0, "%d errors reported" % errors.count)
+	camera.free()
+	return true
+
+
+class ErrorCounter extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String,
+			_rationale: String, _editor_notify: bool, _error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		count += 1
 
 
 # VP-T12 (3.6): the gauge moves one step per type first received, shows the label of the last
@@ -5258,6 +5266,56 @@ func test_pilot_surfaces() -> bool:
 	expect(named > 0, "no body of the sky has a real map")
 	windshield.free()
 	return true
+
+
+# carte-textures.md, 3.3: the high-definition surface of the body nearby is read in the background
+# while the light one stays, then shown, and let go far away; one body at a time.
+func test_pilot_hd_surface() -> bool:
+	var windshield := Windshield.new(JSON.parse_string(FileAccess.get_file_as_string(
+			"res://data/pilote.json")))
+	var folder := OS.get_user_data_dir().path_join("hd_surface")
+	DirAccess.make_dir_recursive_absolute(folder)
+	for file: Array in [["light", 16], ["fine", 64]]:
+		var image := Image.create(file[1], file[1] / 2, false, Image.FORMAT_RGB8)
+		image.save_png(folder.path_join(file[0] + ".png"))
+	var up := "../".repeat(Windshield._root().count("/"))
+	windshield.surfaces = {"directory": up + folder.trim_prefix("/"), "bodies": {}}
+	windshield.settings.textures = "textures.json"
+	for body: String in ["a", "b"]:
+		windshield.surfaces.bodies[body] = {"file": "light.png", "hd": {"file": "fine.png"}}
+	windshield.surfaces.bodies["c"] = {"file": "light.png", "hd": {"file": "missing.png"}}
+	expect(windshield.hd_file("body.a") != "" and windshield.hd_file("body.c") == "",
+			"the high-definition files are not those of the folder")
+	var files := {"body.a": windshield.hd_file("body.a"), "body.b": windshield.hd_file("body.b")}
+	expect(windshield.surface_of("body.a").get_width() == 16, "the light surface is not read")
+	expect(not ProjectSettings.get_setting(
+			"rendering/textures/vram_compression/compress_with_gpu"),
+			"the background compression goes through the graphics card, which ends the client")
+	var hd: Windshield.HdSurface = windshield.hd
+	expect(not hd.follow({"body.a": hd.near_radii + 1.0}, files) and hd.key == "",
+			"a surface is loaded from afar")
+	expect(not hd.follow({"body.a": 2.0, "body.b": 5.0}, files) and hd.key == "body.a"
+			and hd.texture == null, "the nearest body is not being loaded in the background")
+	expect(await _hd_held(hd, {"body.a": 2.0}, files) and hd.texture.get_width() == 64,
+			"the high-definition surface is not shown")
+	expect(not hd.follow({"body.a": hd.near_radii + 1.0}, files) and hd.texture != null,
+			"the surface is let go too near")
+	expect(hd.follow({"body.a": hd.near_radii + 1.0, "body.b": 2.0}, files)
+			and hd.texture == null, "the surface stays for a farther body")
+	expect(await _hd_held(hd, {"body.b": 2.0}, files) and hd.key == "body.b",
+			"the second body has no high-definition surface")
+	expect(hd.follow({"body.b": hd.far_radii + 1.0}, files) and hd.texture == null,
+			"the surface is not let go far away")
+	windshield.free()
+	return true
+
+
+func _hd_held(hd: Windshield.HdSurface, distances: Dictionary, files: Dictionary) -> bool:
+	for step in 300:
+		if hd.follow(distances, files):
+			return hd.texture != null
+		await process_frame
+	return false
 
 
 # PE-T09 (positions-des-etablissements.md, 3.5): a body turning around the root of a world with

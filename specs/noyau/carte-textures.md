@@ -62,9 +62,18 @@ Un fichier `textures.json` du projet de la carte associe un identifiant de corps
 
 Un fichier absent ou d'empreinte fausse ne bloque rien : la fiche le dit.
 
-Les images réelles sont placées dans `data/textures/`, hors du dépôt. Visées : le Soleil, les huit planètes, Pluton, la Lune et les lunes de rayon moyen d'au moins 200 km ; Phobos et Deimos s'il existe un fichier. Premier temps (demande de JF du 2026-11-30) : seules les huit planètes ont une entrée ; le Soleil reste en couleur unie, la Lune et les autres lunes montrent une surface générique. Un fichier n'entre que si sa licence autorise cet usage, vérifiée sur sa page et notée dans l'entrée, avec sa source ajoutée à la bibliographie au statut a-verifier. Les images en projection équirectangulaire (largeur double de la hauteur), longitude croissante vers la droite, de 4 096 pixels de large au plus, sont seules admises. Vénus montre son apparence visible (nuages).
+Les images réelles sont placées dans `data/textures/`, hors du dépôt. Visées : le Soleil, les huit planètes, Pluton, la Lune et les lunes de rayon moyen d'au moins 200 km ; Phobos et Deimos s'il existe un fichier. Premier temps (demande de JF du 2026-11-30) : seules les huit planètes ont une entrée ; le Soleil reste en couleur unie. Second temps (demande de JF du 2026-12-23) : s'y ajoutent la Lune, Phobos, Cérès et Vesta. Deimos, Pallas et Hygie gardent une surface générique : la seule carte trouvée de Deimos est vide sur un tiers, et il n'en existe pas des deux autres. Un fichier n'entre que si sa licence autorise cet usage, vérifiée sur sa page et notée dans l'entrée, avec sa source ajoutée à la bibliographie au statut a-verifier. Les images en projection équirectangulaire (largeur double de la hauteur), longitude croissante vers la droite, de 4 096 pixels de large au plus (8 192 pour l'image fine ci-dessous), sont seules admises. Vénus montre son apparence visible (nuages).
 
 Premier fournisseur, pour les planètes : [@solarsystemscopetextures], licence CC BY 4.0. La page annonce des zones non cartographiées complétées par invention et des cartes entièrement fictives pour des planètes naines : les secondes sont écartées. Elle ne dit pas quelles cartes ont des zones complétées : toutes les siennes portent la simplification `texture_gaps_completed`, remplacée par des mosaïques de mesure.
+
+Second fournisseur, pour les petits corps : l'USGS Astrogeology Science Center, mosaïques des sondes Dawn et Mars Express [@usgsceresmosaic] [@usgsphobosmosaic] [@usgsvestamosaic]. Leur contraste est étiré et leurs zones sans lumière sont complétées par le grain des zones voisines : même simplification `texture_gaps_completed`.
+
+**Image fine** (demande de JF du 2026-12-23) : une entrée peut nommer sous `hd` une seconde image du même corps, de même longitude au centre, et son empreinte. Seule la vue pilote l'utilise :
+
+- elle est lue en arrière-plan quand le centre du corps est à moins de 12 rayons, et rendue au-delà de 18 (DÉCISION DE CONCEPTION, `hd_surface` de `client/data/pilote.json`) ;
+- l'image ordinaire reste affichée jusqu'à ce que l'image fine soit prête, et revient quand elle est rendue ;
+- une seule est en mémoire à la fois, celle du corps le plus proche en rayons ;
+- si le fichier manque, l'image ordinaire reste.
 
 ### 3.4 Surfaces génériques
 

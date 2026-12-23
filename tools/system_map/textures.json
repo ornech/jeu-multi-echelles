@@ -27,6 +27,10 @@
     "mercury": {
       "file": "2k_mercury.jpg",
       "sha256": "5a5c80607f643496bac9a631e71957def35ed788895f18b678ac849c2b38e48a",
+      "hd": {
+        "file": "8k_mercury.jpg",
+        "sha256": "5c8bd885ae3571c6ba2cd34b3446b9c6d767e314bf0ee8c1d5c147cadd388fc3"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -37,6 +41,10 @@
     "venus": {
       "file": "2k_venus_atmosphere.jpg",
       "sha256": "225012ad4911730605c4e189ca2a3bf674fce50cc48aab4102b936b47d6991ac",
+      "hd": {
+        "file": "4k_venus_atmosphere.jpg",
+        "sha256": "a14aeba3c6ad7a56f989bb32008dec548077aeded420495b34df98f2dc14ba91"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -47,6 +55,10 @@
     "earth": {
       "file": "2k_earth_daymap.jpg",
       "sha256": "767ee1dc6eb3802699bfccf6f264880f8acd0b80de3191cd24984fe279b07b7c",
+      "hd": {
+        "file": "8k_earth_daymap.jpg",
+        "sha256": "88ab060b6e7d241cfc590c69f528fab2b3247b738d40124cb590999a6fe44abc"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -57,6 +69,10 @@
     "mars": {
       "file": "2k_mars.jpg",
       "sha256": "2d187f3e77a98eaa8cea5f4cc722f633c122ef170b9e94ace6b5fb6cbc3f8e01",
+      "hd": {
+        "file": "8k_mars.jpg",
+        "sha256": "4cc52149924abc6ae507d63032f994e1d42a55cb82c09e002d1a567ff66c23ee"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -67,6 +83,10 @@
     "jupiter": {
       "file": "2k_jupiter.jpg",
       "sha256": "b0f04d005350252636b0e3396fc592548cbd9e9126b269d32d5c6abd4b0e4f2b",
+      "hd": {
+        "file": "8k_jupiter.jpg",
+        "sha256": "0bd844bf20822c4e3e80882b077859833c0dac44c7e4e1e0cd63d1b1b6d43085"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -77,6 +97,10 @@
     "saturn": {
       "file": "2k_saturn.jpg",
       "sha256": "54a900ca9bf7ab62e70f862852759abdf342e6d6436a95a2fe9ebdb6bcd3bbac",
+      "hd": {
+        "file": "8k_saturn.jpg",
+        "sha256": "0d39a4a490c87c3edabe00a3881a29bb3418364178c79c534fe0986e97e09853"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -101,6 +125,62 @@
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
       "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "moon": {
+      "file": "2k_moon.jpg",
+      "sha256": "2764ba6535ea0481a062846ee033cc7a909dae05b31a8fd13f3e98f3a7fd92bd",
+      "hd": {
+        "file": "8k_moon.jpg",
+        "sha256": "d1875bcec83588ca25e4802e576f6bb9f88b39e1e403cb41ff55867419c54796"
+      },
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "phobos": {
+      "file": "2k_phobos.jpg",
+      "sha256": "78ba8b195548b2b5dd1820f6f147f4d506f5bd680fb7b9c3f8e95a1142c5af40",
+      "hd": {
+        "file": "hd_phobos.jpg",
+        "sha256": "34b8bf81686664cec90cfab9fed2a157996dbbef73bf6482d921c78c7b1f0f98"
+      },
+      "centre_longitude_deg": 0,
+      "key": "usgsphobosmosaic",
+      "licence": "domaine public",
+      "credit": "Mars Express HRSC Instrument Team / Europlanet / USGS",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "ceres": {
+      "file": "2k_ceres.jpg",
+      "sha256": "d6b54087e96b3981179c90045a76b25c1fb989579eab8327f5324f5580a20170",
+      "hd": {
+        "file": "hd_ceres.jpg",
+        "sha256": "eafe0713597ba9a290a87ba488ecdcf7fd90730159362f18f3a26916bc04ad43"
+      },
+      "centre_longitude_deg": 180,
+      "key": "usgsceresmosaic",
+      "licence": "accès libre, auteurs à citer",
+      "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA / USGS",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "vesta": {
+      "file": "2k_vesta.jpg",
+      "sha256": "9ee49e7686b5a03cc893dd56915be77134f38a258d5b1562af1a7f83a4f6f68e",
+      "hd": {
+        "file": "hd_vesta.jpg",
+        "sha256": "d0156d635e44cbe8663efcf5c948e8cf35428bc85ffc172c968f6316ff9895df"
+      },
+      "centre_longitude_deg": 0,
+      "key": "usgsvestamosaic",
+      "licence": "accès libre, auteurs à citer",
+      "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA / USGS",
       "status": "SOURCE À VÉRIFIER",
       "simplification": "texture_gaps_completed"
     }

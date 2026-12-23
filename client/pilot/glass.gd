@@ -51,8 +51,8 @@ func _draw() -> void:
 	for placed: Dictionary in scene.bodies:
 		var point := Vector3(placed.offset.x, 0.0, -placed.offset.y)
 		var mine: bool = placed.body == destination
-		var at := camera.unproject_position(point)
-		if camera.is_position_behind(point) or not margin.has_point(at):
+		var at := place(camera, point)
+		if not margin.has_point(at):
 			if mine:
 				_arrow(font, placed)
 			continue
@@ -66,6 +66,12 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
 		draw_string(font, at + Vector2(half + 8, 13), texts.text("client.mfd.unit.km",
 				{"v": _grouped(placed.distance / 1000.0)}), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, colour)
+
+
+## The place of a point on the screen, infinite when it is not ahead: a point in the plane of
+## the camera has none, and Godot reports an error when it is asked for it.
+static func place(view: Camera3D, point: Vector3) -> Vector2:
+	return Vector2.INF if view.is_position_behind(point) else view.unproject_position(point)
 
 
 ## An arrow on the side to turn to, with the name of the body and the angle.
