@@ -10,9 +10,13 @@ const SYSTEMS: Array[String] = ["propulsion", "turret", "radar"]
 
 var texts: RefCounted
 var combat: Combat
-## The turret has no such order: its mouse aims.
-var manned := false
+## At the turret the state is drawn straight on the view, and nothing can be given up: the mouse aims.
+var manned := false:
+	set(taken):
+		manned = taken
+		_dress()
 var surrender := Button.new()
+var _plate := StyleBoxFlat.new()
 var _title := Label.new()
 var _detail := Label.new()
 var _bars := HBoxContainer.new()
@@ -24,13 +28,11 @@ func _init(catalogue: RefCounted, fight: Combat) -> void:
 	texts = catalogue
 	combat = fight
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("10161ce0")
-	box.border_color = Color("2c3a45")
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(4)
-	box.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", box)
+	_plate.bg_color = Color("10161ce0")
+	_plate.border_color = Color("2c3a45")
+	_plate.set_border_width_all(1)
+	_plate.set_corner_radius_all(4)
+	_plate.set_content_margin_all(10)
 	var lines := VBoxContainer.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(lines)
@@ -48,7 +50,18 @@ func _init(catalogue: RefCounted, fight: Combat) -> void:
 	surrender.focus_mode = Control.FOCUS_NONE
 	surrender.pressed.connect(combat.surrender)
 	lines.add_child(surrender)
+	_dress()
 	hide()
+
+
+func _dress() -> void:
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new() if manned else _plate)
+	_title.add_theme_font_size_override("font_size", 15 if manned else 17)
+	for label: Label in [_title, _detail, _our_bar.get_meta("title"), _their_bar.get_meta("title")]:
+		label.add_theme_constant_override("outline_size", 5 if manned else 0)
+		label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.04, 0.75))
+	for bar: ProgressBar in [_our_bar, _their_bar]:
+		bar.custom_minimum_size = Vector2(150, 4) if manned else Vector2(170, 9)
 
 
 func _bar(title: String, colour: Color) -> ProgressBar:
@@ -67,6 +80,7 @@ func _bar(title: String, colour: Color) -> ProgressBar:
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = part[1]
 		bar.add_theme_stylebox_override(part[0], fill)
+	bar.set_meta("title", name_label)
 	column.add_child(bar)
 	_bars.add_child(column)
 	return bar

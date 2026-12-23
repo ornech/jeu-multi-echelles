@@ -33,8 +33,9 @@ L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni 
 ## 6. Poste du tireur
 Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 
-- La tourelle suit la souris à la vitesse de ses moteurs. L'azimut et le site affichés sont relatifs au vaisseau.
-- Le radar propose l'agresseur, puis les vaisseaux qu'il détecte. La cible choisie donne sa distance, sa vitesse d'approche, sa direction et le temps de vol du projectile. Contre l'agresseur, le viseur marque le point à viser.
+- La tourelle suit la souris à la vitesse de ses moteurs. L'azimut et le site sont relatifs au vaisseau : l'azimut se lit sur le pourtour du radar, le site sur l'échelle à sa droite.
+- Les instruments sont dessinés sur la vue, sans panneau qui la masque.
+- Le radar propose l'agresseur, puis les vaisseaux qu'il détecte. La cible choisie donne sa distance, sa vitesse d'approche et le temps de vol du projectile. Contre l'agresseur, le viseur marque le point à viser.
 - Le tir est libre hors attaque et reste sans effet sur les autres vaisseaux. Il est verrouillé à quai et impossible quand la tourelle est en panne.
 - Radar en panne : aucune cible, visée à l'œil.
 

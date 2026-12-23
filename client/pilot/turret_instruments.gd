@@ -1,17 +1,18 @@
 extends Control
-## The instruments of the gunner: where the turret points relative to the vessel (bearing dial and
-## elevation scale), the radar that selects a target, and what is known of the target selected. It
+## The instruments of the gunner, drawn straight on the view: the radar whose graduated rim gives the
+## bearing of the turret relative to the vessel, the elevation scale at its right, and at the other
+## side what is known of the target selected. Everything has a dark edge to be read on a lit planet. It
 ## holds the selection; the targets themselves are given each frame by the pilot view.
 
 
 
 const INK := Color("b9d3cd")
-const DIM := Color("6f8580")
+const DIM := Color("8fa6a0")
 const WARN := Color("e0705a")
-const PLATE := Color(0.05, 0.07, 0.08, 0.92)
-const SIDE := 168.0
-const EDGE := 16.0
-const BOTTOM := 40.0
+const SHADE := Color(0.02, 0.03, 0.04, 0.42)
+const RADIUS := 84.0
+const EDGE := 58.0
+const BOTTOM := 58.0
 const FONT_SIZE := 13
 const LINE := 18.0
 ## The scope is logarithmic: a kilometre at its centre, the reach of the radar at its rim.
@@ -29,6 +30,7 @@ var _targets: Array[Dictionary] = []
 var _radar_state := "unavailable"
 var _attacked_by := ""
 var _font := ThemeDB.fallback_font
+var _shadow := _soft_shadow()
 
 
 func _init() -> void:
@@ -99,39 +101,73 @@ static func angles(at: Vector3) -> Vector2:
 
 
 func _draw() -> void:
-	if combat == null or size.x < 4.0 * SIDE or size.y < 2.0 * SIDE:
+	if combat == null or size.x < 10.0 * RADIUS or size.y < 5.0 * RADIUS:
 		return
-	var top := size.y - SIDE - BOTTOM
-	_paint_bearing(Rect2(EDGE, top, SIDE, SIDE))
-	_paint_elevation(Rect2(EDGE + SIDE + 6.0, top, 76.0, SIDE))
-	_paint_target(Rect2(size.x - EDGE - SIDE - 6.0 - 216.0, top, 216.0, SIDE))
-	_paint_scope(Rect2(size.x - EDGE - SIDE, top, SIDE, SIDE))
+	var centre := Vector2(EDGE + RADIUS, size.y - BOTTOM - RADIUS)
+	var data := Vector2(size.x - EDGE, centre.y - RADIUS + 24.0)
+	_dim(centre + Vector2(40.0, 0.0), Vector2(260.0, 200.0))
+	if not target().is_empty():
+		_dim(data + Vector2(-80.0, 30.0), Vector2(210.0, 130.0))
+	_paint_radar(centre)
+	_paint_elevation(centre + Vector2(RADIUS + 62.0, 0.0))
+	_paint_target(data)
 	_paint_state()
 
 
-func _paint_bearing(box: Rect2) -> void:
-	draw_rect(box, PLATE)
-	var centre := box.get_center() + Vector2(0, 8)
-	var radius := 60.0
+## Shades the view behind the marks, fading out before any edge: they stay legible over a lit planet.
+func _dim(centre: Vector2, reach: Vector2) -> void:
+	draw_texture_rect(_shadow, Rect2(centre - reach, reach * 2.0), false)
+
+
+static func _soft_shadow() -> GradientTexture2D:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.0, 0.01, 0.02, 0.62))
+	fade.set_color(1, Color(0.0, 0.01, 0.02, 0.0))
+	fade.add_point(0.5, Color(0.0, 0.01, 0.02, 0.5))
+	var shadow := GradientTexture2D.new()
+	shadow.gradient = fade
+	shadow.fill = GradientTexture2D.FILL_RADIAL
+	shadow.fill_from = Vector2(0.5, 0.5)
+	shadow.fill_to = Vector2(1.0, 0.5)
+	shadow.width = 128
+	shadow.height = 128
+	return shadow
+
+
+## The radar, nose of the vessel up. Its rim and the line of sight stay when it is out of order.
+func _paint_radar(centre: Vector2) -> void:
+	_circle(centre, RADIUS, DIM, 1.2)
 	for degree in range(0, 360, 10):
 		var way := Vector2.UP.rotated(deg_to_rad(degree))
-		draw_line(centre + way * radius, centre + way * (radius - (9.0 if degree % 30 == 0 else 5.0)),
-				DIM, 1.0, true)
-	_paint_vessel(centre, 17.0)
-	var turned := rad_to_deg(combat.yaw)
-	_paint_ray(centre, combat.wanted_yaw, radius, Color(INK, 0.35))
-	_paint_ray(centre, combat.yaw, radius, INK if combat.turret_works() else WARN)
-	var chosen := target()
-	if not chosen.is_empty():
-		var way := Vector2.UP.rotated(deg_to_rad(angles(chosen.at).x))
-		draw_circle(centre + way * (radius + 5.0), 3.0, _colour(chosen))
-	_write(box.position + Vector2(8, 16), texts.text("client.turret.bearing",
-			{"v": "%+d" % roundi(wrapf(turned, -180.0, 180.0))}), INK)
-
-
-func _paint_ray(centre: Vector2, angle: float, radius: float, colour: Color) -> void:
-	var way := Vector2.UP.rotated(angle)
-	draw_line(centre + way * 6.0, centre + way * radius, colour, 1.8, true)
+		var major := degree % 30 == 0
+		_stroke(centre + way * RADIUS, centre + way * (RADIUS + (8.0 if major else 4.0)), DIM, 1.0)
+	_paint_vessel(centre, 9.0)
+	var colour := INK if combat.turret_works() else WARN
+	var wanted := Vector2.UP.rotated(combat.wanted_yaw)
+	_stroke(centre + wanted * (RADIUS - 8.0), centre + wanted * RADIUS, Color(INK, 0.5), 1.4)
+	var sight := Vector2.UP.rotated(combat.yaw)
+	_stroke(centre + sight * 13.0, centre + sight * RADIUS, colour, 1.6)
+	var across := sight.orthogonal() * 5.0
+	var tip := centre + sight * (RADIUS + 1.0)
+	draw_colored_polygon(PackedVector2Array([tip, tip + sight * 10.0 + across, tip + sight * 10.0 - across]),
+			colour)
+	_write(Vector2(centre.x, centre.y - RADIUS - 18.0), texts.text("client.turret.bearing",
+			{"v": "%+d" % roundi(wrapf(rad_to_deg(combat.yaw), -180.0, 180.0))}), colour, 0.5)
+	if not combat.radar_works():
+		return
+	for ring in SCOPE_RINGS_M:
+		draw_arc(centre, RADIUS * _reach(ring), 0.0, TAU, 48, Color(DIM, 0.4), 1.0, true)
+	# The field seen through the sight.
+	for side: float in [-0.5, 0.5]:
+		var way := sight.rotated(deg_to_rad(float(combat.settings.player.field_of_view)) * side)
+		draw_line(centre + way * 13.0, centre + way * RADIUS, Color(INK, 0.3), 1.0, true)
+	for one: Dictionary in _targets:
+		var way := Vector2.UP.rotated(deg_to_rad(angles(one.at).x))
+		var at := centre + way * RADIUS * _reach(one.at.length())
+		draw_circle(at, 4.6, SHADE)
+		draw_circle(at, 3.0, _colour(one))
+		if one.id == selected:
+			draw_rect(Rect2(at - Vector2(7, 7), Vector2(14, 14)), _colour(one), false, 1.4)
 
 
 ## The vessel seen from above, its nose up.
@@ -141,54 +177,30 @@ func _paint_vessel(centre: Vector2, half: float) -> void:
 			centre + Vector2(-half * 0.4, -half * 0.3), centre + Vector2(0, -half)]), DIM, 1.2, true)
 
 
-func _paint_elevation(box: Rect2) -> void:
-	draw_rect(box, PLATE)
-	var range_deg: Array = combat.settings.player.pitch_deg
-	var limits := Vector2(range_deg[0], range_deg[1])
-	var span := Rect2(box.position.x + 34.0, box.position.y + 28.0, 0.0, box.size.y - 40.0)
+## As tall as the radar, `middle` being the middle of its line.
+func _paint_elevation(middle: Vector2) -> void:
+	var limits := Vector2(combat.settings.player.pitch_deg[0], combat.settings.player.pitch_deg[1])
 	var height := func(degrees: float) -> float:
-		return remap(degrees, limits.x, limits.y, span.end.y, span.position.y)
-	draw_line(span.position, span.end, DIM, 1.0)
+		return remap(degrees, limits.x, limits.y, middle.y + RADIUS, middle.y - RADIUS)
+	_stroke(middle + Vector2(0, RADIUS), middle - Vector2(0, RADIUS), DIM, 1.2)
 	for degree in range(ceili(limits.x / 10.0) * 10, floori(limits.y) + 1, 10):
 		var y: float = height.call(degree)
 		var major := degree % 30 == 0
-		draw_line(Vector2(span.position.x, y), Vector2(span.position.x + (9.0 if major else 5.0), y),
-				DIM, 1.0)
+		_stroke(Vector2(middle.x - (8.0 if major else 4.0), y), Vector2(middle.x, y), DIM, 1.0)
 		if major:
-			_write(Vector2(box.position.x + 6.0, y + 4.0), str(degree), DIM, 11)
-	for mark: Array in [[combat.wanted_pitch, Color(INK, 0.35)],
-			[combat.pitch, INK if combat.turret_works() else WARN]]:
-		var tip := Vector2(span.position.x + 12.0, height.call(rad_to_deg(mark[0])))
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(11, -5), tip + Vector2(11, 5)]), mark[1])
+			_write(Vector2(middle.x - 12.0, y + 4.0), str(degree), DIM, 1.0, 11)
+	var colour := INK if combat.turret_works() else WARN
+	var wanted: float = height.call(rad_to_deg(combat.wanted_pitch))
+	_stroke(Vector2(middle.x, wanted), Vector2(middle.x + 8.0, wanted), Color(INK, 0.5), 1.4)
+	var tip := Vector2(middle.x + 1.0, height.call(rad_to_deg(combat.pitch)))
+	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(10, -5), tip + Vector2(10, 5)]), colour)
 	var chosen := target()
 	if not chosen.is_empty():
-		var up := clampf(angles(chosen.at).y, limits.x, limits.y)
-		draw_circle(Vector2(span.position.x + 32.0, height.call(up)), 3.0, _colour(chosen))
-	_write(box.position + Vector2(8, 16), texts.text("client.turret.elevation",
-			{"v": "%+d" % roundi(rad_to_deg(combat.pitch))}), INK)
-
-
-func _paint_scope(box: Rect2) -> void:
-	draw_rect(box, PLATE)
-	var centre := box.get_center() + Vector2(0, 8)
-	var radius := 68.0
-	draw_arc(centre, radius, 0.0, TAU, 64, DIM, 1.0, true)
-	_write(box.position + Vector2(8, 16), texts.text("client.turret.radar"), INK)
-	if not combat.radar_works():
-		return
-	for ring in SCOPE_RINGS_M:
-		draw_arc(centre, radius * _reach(ring), 0.0, TAU, 48, Color(DIM, 0.45), 1.0, true)
-	_paint_vessel(centre, 6.0)
-	# The field seen through the sight.
-	for side: float in [-0.5, 0.5]:
-		var way := Vector2.UP.rotated(combat.yaw + deg_to_rad(float(combat.settings.player.field_of_view)) * side)
-		draw_line(centre + way * 10.0, centre + way * radius, Color(INK, 0.3), 1.0, true)
-	for one: Dictionary in _targets:
-		var way := Vector2.UP.rotated(deg_to_rad(angles(one.at).x))
-		var at := centre + way * radius * _reach(one.at.length())
-		draw_circle(at, 2.6, _colour(one))
-		if one.id == selected:
-			draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), _colour(one), false, 1.2)
+		var at := Vector2(middle.x + 19.0, height.call(clampf(angles(chosen.at).y, limits.x, limits.y)))
+		draw_circle(at, 4.6, SHADE)
+		draw_circle(at, 3.0, _colour(chosen))
+	_write(Vector2(middle.x, middle.y - RADIUS - 18.0), texts.text("client.turret.elevation",
+			{"v": "%+d" % roundi(rad_to_deg(combat.pitch))}), colour, 0.5)
 
 
 ## How far from the centre of the scope a distance is, from 0 to 1.
@@ -197,33 +209,29 @@ static func _reach(distance_m: float) -> float:
 			/ log(SCOPE_FAR_M / SCOPE_NEAR_M), 0.12, 1.0)
 
 
-func _paint_target(box: Rect2) -> void:
-	draw_rect(box, PLATE)
-	var at := box.position + Vector2(10, 16)
-	_write(at, texts.text("client.turret.target"), INK)
+## What is known of the target selected, against the right edge.
+func _paint_target(at: Vector2) -> void:
 	var chosen := target()
 	if chosen.is_empty():
-		_write(at + Vector2(0, LINE * 1.4), texts.text(_no_target()), DIM)
+		_write(at, texts.text(_no_target()), DIM, 1.0)
 		return
 	var distance: float = chosen.at.length()
-	var to := angles(chosen.at)
 	var rows: Array[Array] = [
 		["client.turret.distance", _length(distance)],
 		["client.turret.closing", _speed(chosen.closing_m_s)],
-		["client.turret.towards", "%+d° / %+d°" % [roundi(to.x), roundi(to.y)]],
 	]
 	var reach: bool = distance <= float(combat.settings.range_m)
 	if reach:
 		rows.append(["client.turret.flight", texts.text("client.mfd.unit.s",
 				{"v": "%.1f" % (distance / float(combat.settings.bolt_m_s))})])
-	_write(at + Vector2(0, LINE * 1.4), texts.text("client.radar.label",
-			{"class": texts.text(chosen.vessel_class), "registration": chosen.id}), _colour(chosen))
+	_write(at, texts.text("client.radar.label",
+			{"class": texts.text(chosen.vessel_class), "registration": chosen.id}), _colour(chosen), 1.0, 15)
 	for index in rows.size():
-		var line := at + Vector2(0, LINE * (2.6 + index))
-		_write(line, texts.text(rows[index][0]), DIM)
-		_write(line + Vector2(92, 0), rows[index][1], INK)
+		var line := at + Vector2(0, LINE * (1.4 + index))
+		_write(line - Vector2(96, 0), texts.text(rows[index][0]), DIM, 1.0)
+		_write(line, rows[index][1], INK, 1.0)
 	if not reach:
-		_write(at + Vector2(0, LINE * (3.0 + rows.size())), texts.text("client.turret.out_of_range"), WARN)
+		_write(at + Vector2(0, LINE * (1.6 + rows.size())), texts.text("client.turret.out_of_range"), WARN, 1.0)
 
 
 func _no_target() -> String:
@@ -263,12 +271,23 @@ func _colour(one: Dictionary) -> Color:
 	return WARN if one.hostile else INK
 
 
-func _write(at: Vector2, text: String, colour: Color, font_size := FONT_SIZE) -> void:
-	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
+func _stroke(from: Vector2, to: Vector2, colour: Color, width: float) -> void:
+	draw_line(from, to, SHADE, width + 2.4, true)
+	draw_line(from, to, colour, width, true)
+
+
+func _circle(centre: Vector2, radius: float, colour: Color, width: float) -> void:
+	draw_arc(centre, radius, 0.0, TAU, 72, SHADE, width + 2.4, true)
+	draw_arc(centre, radius, 0.0, TAU, 72, colour, width, true)
+
+
+## Writes `text` with `share` of its width at the left of `at`: 0 starts there, 1 ends there.
+func _write(at: Vector2, text: String, colour: Color, share: float, font_size := FONT_SIZE) -> void:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var from := at - Vector2(width * share, 0.0)
+	draw_string_outline(_font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(SHADE, 0.75))
+	draw_string(_font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
 
 
 func _write_centred(y: float, text: String, colour: Color, font_size: int) -> void:
-	# Readable over a lit planet as well.
-	draw_string_outline(_font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size,
-			5, Color(PLATE, 0.8))
-	draw_string(_font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, colour)
+	_write(Vector2(size.x / 2.0, y), text, colour, 0.5, font_size)

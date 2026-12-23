@@ -1,12 +1,25 @@
 extends SubViewportContainer
-## What is close to our vessel, over the sky: the attacker, the projectiles and their flashes, in the
-## frame of the vessel, and the barrels of the turret when the player sits behind them.
+## What is close to our vessel, over the sky: the attacker, the projectiles and what they light
+## up, in the frame of the vessel, and the barrels and the canopy of the turret when the player sits
+## behind them.
 
 const Hull := preload("res://pilot/hull.gd")
-const FLASHES := 8
+const Impact := preload("res://pilot/impact.gd")
+const IMPACTS := 10
 const BOLTS := 48
 const STREAK_RADIUS_M := 0.05
 const TRACER_RAD := 0.0016
+## The light around a tracer, in widths of the tracer seen.
+const TRACER_HALO := 9.0
+## The canopy: how far it stands from the eye, and its bars, from one point to the next in halves of
+## the view at that distance.
+const CANOPY_M := 2.0
+const CANOPY := [
+	[Vector2(-0.90, 1.04), Vector2(-0.985, 0.62), Vector2(-0.985, -0.62), Vector2(-0.90, -1.04)],
+	[Vector2(0.90, 1.04), Vector2(0.985, 0.62), Vector2(0.985, -0.62), Vector2(0.90, -1.04)],
+	[Vector2(-1.04, 1.0), Vector2(1.04, 1.0)],
+	[Vector2(-1.04, -1.03), Vector2(1.04, -1.03)],
+]
 
 var viewport := SubViewport.new()
 var camera := Camera3D.new()
@@ -15,14 +28,17 @@ var _light := DirectionalLight3D.new()
 var _hull: Node3D
 var _hull_of := ""
 var _bolts: Array[MeshInstance3D] = []
-var _flashes: Array[MeshInstance3D] = []
-var _flash_left: Array[float] = []
-var _next_flash := 0
+var _halos: Array[MeshInstance3D] = []
+var _impacts: Array[Impact] = []
+var _next_impact := 0
 var _ours := Hull.glow(Color(1.0, 0.93, 0.78), 1.0)
 var _theirs := Hull.glow(Color(1.0, 0.5, 0.3), 1.0)
 ## The barrels follow the camera, which is the eye of the gunner: the left one, then the right one.
 var _barrels: Array[Node3D] = []
 var _muzzle_flash: MeshInstance3D
+var _muzzle_light := OmniLight3D.new()
+var _canopy := Node3D.new()
+var _steel := StandardMaterial3D.new()
 
 
 func _init(ambient: Color) -> void:
@@ -30,6 +46,10 @@ func _init(ambient: Color) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
+	# Lights are added to the sky behind, not laid over it.
+	var over := CanvasItemMaterial.new()
+	over.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	material = over
 	viewport.msaa_3d = Viewport.MSAA_2X
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(viewport)
@@ -46,17 +66,34 @@ func _init(ambient: Color) -> void:
 	var streak := CapsuleMesh.new()
 	streak.radius = STREAK_RADIUS_M
 	streak.height = 11.0
-	streak.radial_segments = 6
+	streak.radial_segments = 8
 	streak.rings = 1
+	for burning: StandardMaterial3D in [_ours, _theirs]:
+		# A tracer that has just left the barrel fades in: seen from so near it would be a bar.
+		burning.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		burning.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		burning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		burning.distance_fade_min_distance = 25.0
+		burning.distance_fade_max_distance = 140.0
 	for index in BOLTS:
 		_bolts.append(_hidden(streak, _ours))
-	var ball := SphereMesh.new()
-	ball.radial_segments = 12
-	ball.rings = 6
-	for index in FLASHES:
-		_flashes.append(_hidden(ball, Hull.glow(Color(1.0, 0.72, 0.35), 0.9)))
-		_flash_left.append(0.0)
-	_muzzle_flash = _hidden(_blast_mesh(), _blast_material())
+	var halo := Impact.halo_texture()
+	var light := QuadMesh.new()
+	light.size = Vector2.ONE
+	for index in BOLTS:
+		_halos.append(_hidden(light, Impact.glowing(halo)))
+	for index in IMPACTS:
+		_impacts.append(Impact.new(halo, 2.2))
+		viewport.add_child(_impacts[index])
+	_muzzle_flash = _hidden(light, Impact.glowing(halo))
+	_muzzle_light.light_color = Color(1.0, 0.76, 0.48)
+	_muzzle_light.omni_range = 11.0
+	camera.add_child(_muzzle_light)
+	_steel.albedo_color = Color(0.20, 0.22, 0.25)
+	_steel.metallic = 0.4
+	_steel.roughness = 0.5
+	camera.add_child(_canopy)
+	resized.connect(_build_canopy)
 	hide()
 
 
@@ -69,11 +106,37 @@ func _hidden(mesh: Mesh, material: Material) -> MeshInstance3D:
 	return instance
 
 
-## A bolt has struck a hull at `at`.
-func flash(at: Vector3) -> void:
-	_flashes[_next_flash].position = at
-	_flash_left[_next_flash] = 0.45
-	_next_flash = (_next_flash + 1) % FLASHES
+## A bolt has struck a hull at `at`: ours, or the attacker's, which carries the mark away.
+func strike(ours: bool, at: Vector3) -> void:
+	var impact := _impacts[_next_impact]
+	_next_impact = (_next_impact + 1) % IMPACTS
+	var on_hull := not ours and _hull != null
+	impact.reparent(_hull if on_hull else viewport as Node, false)
+	if on_hull:
+		var out := (_hull.basis.inverse() * -at).normalized()
+		impact.strike(_surface(_hull.transform.affine_inverse() * at, out), out)
+	else:
+		impact.strike(at, at)
+
+
+## The point of the hull of the attacker met when coming from `out` towards `at`, in its frame.
+func _surface(at: Vector3, out: Vector3) -> Vector3:
+	var from := at + out * 200.0
+	var met := at
+	var nearest := INF
+	for part: MeshInstance3D in _hull.find_children("*", "MeshInstance3D", true, false):
+		var place := part.transform
+		var above := part.get_parent()
+		while above != _hull:
+			place = (above as Node3D).transform * place
+			above = above.get_parent()
+		var inside := place.affine_inverse()
+		var hit := part.mesh.generate_triangle_mesh().intersect_ray(inside * from,
+				(inside.basis * -out).normalized()) if part.mesh != null else {}
+		if not hit.is_empty() and (place * (hit.position as Vector3)).distance_to(from) < nearest:
+			met = place * (hit.position as Vector3)
+			nearest = met.distance_to(from)
+	return met
 
 
 ## Shows `combat` seen by a camera turned by `look`, `sun` being the way the light goes, both in
@@ -85,7 +148,9 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 	if not visible:
 		return
 	camera.basis = look
-	camera.fov = field_of_view
+	if not is_equal_approx(camera.fov, field_of_view):
+		camera.fov = field_of_view
+		_build_canopy()
 	_light.basis = Basis.looking_at(sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.BACK)
 	if combat.showing():
 		_place_hull(combat, delta)
@@ -95,6 +160,7 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 	for index in BOLTS:
 		var shown: bool = index < combat.bolts.size()
 		_bolts[index].visible = shown
+		_halos[index].visible = shown
 		if shown:
 			var bolt: RefCounted = combat.bolts[index]
 			var way: Vector3 = bolt.velocity.normalized()
@@ -105,12 +171,10 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 			# The burning tracer is a point of light: it never looks thinner than TRACER_RAD.
 			var width := maxf(bolt.at.length() * TRACER_RAD / STREAK_RADIUS_M, 1.0)
 			_bolts[index].scale = Vector3(width, 1.0, width)
-	for index in FLASHES:
-		_flash_left[index] = maxf(_flash_left[index] - delta, 0.0)
-		var left := _flash_left[index] / 0.45
-		_flashes[index].visible = left > 0.0
-		_flashes[index].scale = Vector3.ONE * (2.0 + 9.0 * (1.0 - left))
-		(_flashes[index].material_override as StandardMaterial3D).albedo_color.a = 0.9 * left
+			_halos[index].position = bolt.at
+			_halos[index].scale = Vector3.ONE * width * STREAK_RADIUS_M * 2.0 * TRACER_HALO
+			(_halos[index].material_override as StandardMaterial3D).albedo_color = \
+					Color(1.0, 0.86, 0.62, 0.8) if bolt.ours else Color(1.0, 0.42, 0.24, 0.9)
 
 
 ## The barrel that has just fired slides back, a short flash at its mouth.
@@ -123,36 +187,37 @@ func _place_barrels(combat: Node) -> void:
 		_barrels[index].visible = combat.at_turret
 		_barrels[index].position.z = \
 				0.55 * combat.recoil * combat.recoil if side == combat.barrel else 0.0
-	_muzzle_flash.visible = combat.at_turret and combat.recoil > 0.86
-	_muzzle_flash.position = 			camera.basis * (combat.muzzle(combat.barrel) + Vector3(0, 0, -0.35))
+	_canopy.visible = combat.at_turret
+	var mouth: Vector3 = combat.muzzle(combat.barrel) + Vector3(0, 0, -0.35)
+	var burst := maxf(combat.recoil - 0.72, 0.0) / 0.28 if combat.at_turret else 0.0
+	_muzzle_flash.visible = burst > 0.0
+	_muzzle_flash.position = camera.basis * mouth
+	_muzzle_flash.scale = Vector3.ONE * (0.7 + 0.7 * burst)
+	(_muzzle_flash.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.84, 0.6, burst)
+	_muzzle_light.visible = burst > 0.0
+	_muzzle_light.position = mouth
+	_muzzle_light.light_energy = 3.0 * burst
 
 
-static func _blast_mesh() -> QuadMesh:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.9, 0.9)
-	return quad
-
-
-## The gas lit at the mouth: a faint light that fades to nothing at its edge.
-static func _blast_material() -> StandardMaterial3D:
-	var fade := Gradient.new()
-	fade.set_color(0, Color(1.0, 0.86, 0.66, 0.55))
-	fade.set_color(1, Color(1.0, 0.6, 0.35, 0.0))
-	fade.add_point(0.35, Color(1.0, 0.72, 0.46, 0.2))
-	var disc := GradientTexture2D.new()
-	disc.gradient = fade
-	disc.fill = GradientTexture2D.FILL_RADIAL
-	disc.fill_from = Vector2(0.5, 0.5)
-	disc.fill_to = Vector2(1.0, 0.5)
-	disc.width = 64
-	disc.height = 64
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.albedo_texture = disc
-	return material
+## The bars of the canopy stand at the edges of the view, whatever its shape.
+func _build_canopy() -> void:
+	for bar in _canopy.get_children():
+		bar.queue_free()
+	if minf(size.x, size.y) < 1.0:
+		return
+	var half := CANOPY_M * tan(deg_to_rad(camera.fov) / 2.0)
+	var reach := Vector2(half, half * size.y / size.x)
+	for line: Array in CANOPY:
+		for index in line.size() - 1:
+			var from := Vector3(line[index].x * reach.x, line[index].y * reach.y, -CANOPY_M)
+			var to := Vector3(line[index + 1].x * reach.x, line[index + 1].y * reach.y, -CANOPY_M)
+			var bar := BoxMesh.new()
+			bar.size = Vector3(0.05, 0.075, from.distance_to(to) + 0.03)
+			var instance := MeshInstance3D.new()
+			instance.mesh = bar
+			instance.material_override = _steel
+			instance.transform = Transform3D(Basis.looking_at(to - from, Vector3.BACK), (from + to) / 2.0)
+			_canopy.add_child(instance)
 
 
 ## A gun barrel whose mouth is at `mouth`: the tube, its sleeve and its muzzle brake.
@@ -183,6 +248,9 @@ func _place_hull(combat: Node, delta: float) -> void:
 	var of := str(combat.attack.get("vessel_class", ""))
 	if _hull == null or _hull_of != of:
 		if _hull != null:
+			for impact in _impacts:
+				impact.reparent(viewport, false)
+				impact.hide()
 			_hull.queue_free()
 		_hull = Hull.build(combat.their_size(), Color(0.62, 0.16, 0.12), hash(of))
 		_hull_of = of

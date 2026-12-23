@@ -12,7 +12,6 @@ signal target_nearest_asked
 const Combat := preload("res://pilot/combat.gd")
 const HUD := Color("b9d3cd")
 const HOSTILE := Color("e0705a")
-const FRAME := Color("161c23")
 const EDGE := 46.0
 
 var texts: RefCounted
@@ -125,16 +124,8 @@ func _paint_lead() -> void:
 		draw_line(ahead - side * 6.0, ahead + side * 6.0, HUD, 1.6, true)
 
 
-## The posts of the turret window, then the reticle.
+## The reticle of the turret.
 func _paint_turret() -> void:
-	var post := size.x * 0.075
-	for right: bool in [false, true]:
-		var edge := size.x if right else 0.0
-		var inward := -1.0 if right else 1.0
-		draw_colored_polygon(PackedVector2Array([Vector2(edge, 0), Vector2(edge + inward * post * 1.9, 0),
-				Vector2(edge + inward * post * 0.45, size.y * 0.5),
-				Vector2(edge + inward * post * 1.9, size.y), Vector2(edge, size.y)]), FRAME)
-	draw_rect(Rect2(0, size.y - 26.0, size.x, 26.0), FRAME)
 	var centre := size / 2.0
 	var colour := HUD if combat.can_fire() else HOSTILE
 	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:

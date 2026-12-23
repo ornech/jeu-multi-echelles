@@ -150,7 +150,7 @@ func watch_combat(fight: Combat) -> void:
 	settings.sound.merge(fight.settings.sound)
 	gunsight.combat = fight
 	instruments.combat = fight
-	fight.struck.connect(func(_ours: bool, at: Vector3) -> void: near_field.flash(at))
+	fight.struck.connect(near_field.strike)
 	encounter = EncounterPanel.new(texts, fight)
 	add_child(encounter)
 

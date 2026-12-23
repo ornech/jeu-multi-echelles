@@ -7000,6 +7000,42 @@ func test_turret_targets() -> bool:
 	return true
 
 
+## A hit is seen on the hull it reached, and the light outlives that hull.
+func test_turret_impacts() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(-6.0e7, 0), Time.get_ticks_msec())
+	view.man_turret(true)
+	view._process(0.016)
+	var near: Node = view.near_field
+	expect(near._canopy.visible and near._canopy.get_child_count() > 0, "the gunner sits in a canopy")
+	var bar: Node = near._canopy.get_child(0)
+	view._process(0.016)
+	expect(near._canopy.get_child(0) == bar, "the canopy is built once")
+	fight.take(_attacked_message(), 24.0)
+	view._process(0.016)
+	fight.struck.emit(true, Vector3(0.0, 0.0, -2.0))
+	expect(near._impacts[0].get_parent() == near.viewport, "a hit on us stays by us")
+	fight.struck.emit(false, fight.attacker)
+	var impact: Node3D = near._impacts[1]
+	expect(impact.visible and impact.get_parent() == near._hull, "a hit on them follows their hull")
+	expect(impact.position.length() < fight.their_size().length(), "it lies on the hull")
+	fight.attack["vessel_class"] = "hopper"
+	view._process(0.016)
+	expect(impact.get_parent() == near.viewport, "the light leaves a hull before it goes")
+	view.man_turret(false)
+	view._process(0.016)
+	expect(not near._canopy.visible, "the canopy stays at the turret")
+	view.free()
+	fight.free()
+	return true
+
+
 ## Every class an attacker or a first vessel may have gets a hull from its plan.
 func test_vessel_hulls() -> bool:
 	for vessel_class: String in ["nansen", "polo", "hopper"]:

@@ -3388,12 +3388,6 @@ msgstr "AZIMUT {v}°"
 msgid "client.turret.elevation"
 msgstr "SITE {v}°"
 
-msgid "client.turret.radar"
-msgstr "RADAR"
-
-msgid "client.turret.target"
-msgstr "CIBLE"
-
 msgid "client.turret.no_target"
 msgstr "Aucun contact"
 
@@ -3408,9 +3402,6 @@ msgstr "Distance"
 
 msgid "client.turret.closing"
 msgstr "Approche"
-
-msgid "client.turret.towards"
-msgstr "Direction"
 
 msgid "client.turret.flight"
 msgstr "Temps de vol"

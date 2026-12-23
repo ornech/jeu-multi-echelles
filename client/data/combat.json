@@ -17,7 +17,7 @@
   "attacker": {"interval_s": 1.2, "hit_chance": 0.4, "damage": 7},
   "crew": {"interval_s": 0.7, "spread_deg": 3.0, "damage": 5},
   "player": {
-    "interval_s": 0.5, "damage": 4.5, "spread_deg": 0.12, "recoil_s": 0.35, "muzzle_m": [1.15, -0.62, -6.5],
+    "interval_s": 0.5, "damage": 4.5, "spread_deg": 0.12, "recoil_s": 0.35, "muzzle_m": [0.8, -1.1, -6.5],
     "turn_deg_per_px": 0.08, "follow_per_s": 8, "traverse_deg_s": [50, 35], "ahead_deg": 30,
     "pitch_deg": [-25, 80], "field_of_view": 46
   },
