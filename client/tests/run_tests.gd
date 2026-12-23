@@ -186,8 +186,8 @@ func test_examples() -> bool:
 # scale, never a float (`specs/noyau/conservation.md`, 1).
 func test_credit_amounts() -> bool:
 	expect(Amounts.credit(1587, 3) == "₡1,587", "1587 -> %s" % Amounts.credit(1587, 3))
-	expect(Amounts.credit(150000, 3) == "₡150,000", "150000 -> %s" % Amounts.credit(150000, 3))
-	expect(Amounts.credit(10000000000, 3) == "₡10\u00A0000\u00A0000,000",
+	expect(Amounts.credit(150000, 3) == "₡150", "150000 -> %s" % Amounts.credit(150000, 3))
+	expect(Amounts.credit(10000000000, 3) == "₡10\u00A0000\u00A0000",
 		"grouping -> %s" % Amounts.credit(10000000000, 3))
 	expect(Amounts.credit(1500, 0) == "₡1\u00A0500", "scale 0 -> %s" % Amounts.credit(1500, 0))
 	return true
@@ -6328,18 +6328,18 @@ func test_datapad_pages() -> bool:
 			"balance": 150000, "available": 150000})
 	view.refresh()
 	text = _datapad_text(view)
-	expect(text.contains("Solde : ₡150,000") and not text.contains("Disponible")
+	expect(text.contains("Solde : ₡150") and not text.contains("Disponible")
 			and not text.contains(view.texts.text("client.datapad.credits.balance_unread")),
 			"balance shown, no spendable line when equal: %s" % text)
 	pad.ingest_balance({"type": "view", "view": "balance", "tick": 6, "payment_decimals": 3,
 			"balance": 150000, "available": 100000})
 	view.refresh()
 	text = _datapad_text(view)
-	expect(text.contains("Disponible : ₡100,000"), "spendable amount shown when it differs: %s" % text)
+	expect(text.contains("Disponible : ₡100"), "spendable amount shown when it differs: %s" % text)
 	pad.ingest_balance({"type": "refusal", "reason": "balance.no_account", "request": 3})
 	view.refresh()
 	text = _datapad_text(view)
-	expect(text.contains(view.texts.text("balance.no_account")) and text.contains("Solde : ₡150,000"),
+	expect(text.contains(view.texts.text("balance.no_account")) and text.contains("Solde : ₡150"),
 			"a refusal says why and keeps the last figures: %s" % text)
 	expect(view.find_child("tab_credits", true, false) != null
 			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")

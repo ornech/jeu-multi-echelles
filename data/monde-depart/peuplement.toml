@@ -32,8 +32,9 @@ pavillon = "libre"
 # Statut et état des membres d'équipage créés à la genèse (valeurs de `personnage.statut` et `personnage.etat`).
 statut_des_membres = "actif"
 etat_des_membres = "valide"
-# Solde initial du compte de chaque personnage joué, en millièmes de crédit : de quoi vivre à bord des stations et payer les premières cautions.
-solde_du_joueur = 5000000
+# Solde initial du compte de chaque personnage joué, en millièmes de crédit (500 crédits, JF, 2026-12-23) : cinquante
+# repas, et la caution d'une première livraison d'un conteneur entre la Terre et la Lune.
+solde_du_joueur = 500000
 statut = "DÉCISION DE CONCEPTION"
 source = "aucune"
 provisoire = "pavillon libre, réservoir plein et membres actifs et valides pour chaque vaisseau de départ"

@@ -1664,6 +1664,26 @@ fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
         .kernel
         .advance_port_police(1, loaded.time.k, loaded.time.region_tick_ms)
         .unwrap();
+    // The starting credits do not cover the bail: the station pays this character beforehand.
+    let price = loaded.kernel.police_bail_amount(station).unwrap();
+    loaded
+        .kernel
+        .inject_source_fact(
+            1,
+            kernel::Emitter::WorldEngine,
+            kernel::TypeRef {
+                name: "credit.bill.issued".into(),
+                version: 1,
+            },
+            [
+                ("debtor".into(), station.0 as i64),
+                ("creditor".into(), character.0 as i64),
+                ("amount".into(), 2 * price),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .unwrap();
     let mastered_at = police_master_player(&mut loaded.kernel, character, station, 1);
     loaded
         .kernel

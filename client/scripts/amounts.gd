@@ -17,13 +17,14 @@ static func credit(milliemes: int, decimals: int) -> String:
 	return sign + CREDIT_SIGN + _digits(absi(milliemes), decimals)
 
 
-## `value` written with exactly `decimals` decimals, thousands grouped.
+## `value` with its `decimals` decimals, thousands grouped. A whole amount shows none: after a grouped
+## number, ",000" reads as three more digits.
 static func _digits(value: int, decimals: int) -> String:
 	var scale := 1
 	for _i in decimals:
 		scale *= 10
 	var text := _grouped(value / scale)
-	if decimals > 0:
+	if value % scale != 0:
 		text += DECIMAL_SEPARATOR + str(value % scale).pad_zeros(decimals)
 	return text
 
