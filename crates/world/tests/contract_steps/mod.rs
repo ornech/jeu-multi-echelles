@@ -434,14 +434,21 @@ fn carrier_balance(world: &mut GenesisWorld, credits: i64) {
     let carrier = base().character;
     let current = balance(c.kernel(), carrier);
     let excess = current - credits * CREDIT;
-    assert!(excess >= 0, "the carrier holds less than {credits} credits");
-    if excess > 0 {
+    let carrier_id = i64::try_from(carrier.0).expect("an id");
+    let station = i64::try_from(DESTINATION.0).expect("an id");
+    // A bill moves the difference in either direction.
+    let (debtor, creditor) = if excess > 0 {
+        (carrier_id, station)
+    } else {
+        (station, carrier_id)
+    };
+    if excess != 0 {
         c.inject(
             "credit.bill.issued",
             &[
-                ("debtor", i64::try_from(carrier.0).expect("an id")),
-                ("creditor", i64::try_from(DESTINATION.0).expect("an id")),
-                ("amount", excess),
+                ("debtor", debtor),
+                ("creditor", creditor),
+                ("amount", excess.abs()),
             ],
         );
     }
