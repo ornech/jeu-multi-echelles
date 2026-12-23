@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.interception.ended.v1.schema.json",
+  "title": "vessel.interception.ended",
+  "description": "How an encounter with pirates ended and the systems it damaged.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "outcome",
+    "propulsion",
+    "turret",
+    "radar"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Intercepted vessel."
+    },
+    "outcome": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "1 repelled, 2 escaped, 3 surrendered, 4 defeated."
+    },
+    "propulsion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "1 when the propulsion is damaged."
+    },
+    "turret": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "1 when the turret is damaged."
+    },
+    "radar": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "1 when the radar is damaged."
+    }
+  }
+}

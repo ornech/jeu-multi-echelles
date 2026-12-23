@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.interception.drawn.v1.schema.json",
+  "title": "vessel.interception.drawn",
+  "description": "The draw of a watched vessel: with an attacker and a deadline when pirates close in.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Watched vessel."
+    },
+    "attacker": {
+      "type": "integer",
+      "description": "Attacking vessel, absent when nobody comes."
+    },
+    "until": {
+      "type": "integer",
+      "description": "Tick at which the vessel escapes, present with the attacker."
+    }
+  }
+}

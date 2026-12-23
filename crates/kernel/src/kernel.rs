@@ -29,6 +29,9 @@ use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError, FlightProgress, VesselState};
 use crate::industry::{Industry, IndustryError};
 use crate::intent::{self, CrewCommand, DepartureRefusal, Intent, IntentBody, IntentRejection};
+use crate::interception::{
+    Damage, InterceptionDue, InterceptionPolicy, InterceptionView, Interceptions, Outcome,
+};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
 use crate::ledger::LedgerRegistry;
@@ -393,7 +396,7 @@ impl Kernel {
         objects: Vec<FactPayload>,
         crew_max_hp: Option<core::num::NonZeroU32>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
-        self.import_zero_state_with_layouts(objects, crew_max_hp, None, Vec::new())
+        self.import_zero_state_with_layouts(objects, crew_max_hp, None, None, Vec::new())
     }
 
     /// Includes generated port capacities in the immutable zero state before tick 0 closes.
@@ -402,6 +405,7 @@ impl Kernel {
         objects: Vec<FactPayload>,
         crew_max_hp: Option<core::num::NonZeroU32>,
         needs: Option<crate::needs::NeedsPolicy>,
+        interception: Option<InterceptionPolicy>,
         layouts: Vec<(EntityId, String, String)>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
         if self.log.has_checkpoint() || !self.entities().known().is_empty() {
@@ -413,6 +417,7 @@ impl Kernel {
             .crew_health
             .set_max_hp(crew_max_hp.map(core::num::NonZeroU32::get));
         state.needs.set_policy(needs);
+        state.interceptions.set_policy(interception);
         for (index, object) in objects.into_iter().enumerate() {
             zero_state::check(&mut state, &object, &holding)
                 .map_err(|cause| ZeroStateError::Object { index, cause })?;
@@ -580,6 +585,7 @@ impl Kernel {
             || Rescue::is_component_type(&source.fact)
             || DeliveryContracts::is_component_type(&source.fact)
             || Quests::is_component_type(&source.fact)
+            || Interceptions::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -1576,6 +1582,11 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::InterceptionResolve { .. } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::interception::ENDED
+            ),
             IntentBody::NavReset => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared) if declared.fact.name == flight::ENGINE_CUT
@@ -1991,6 +2002,9 @@ impl Kernel {
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
             IntentBody::NavReset => return self.reset_nav(tick, intent),
+            IntentBody::InterceptionResolve { outcome, damage } => {
+                return self.resolve_interception(tick, intent, *outcome, *damage);
+            }
             IntentBody::JumpOrder {
                 destination,
                 overdrive_pct,
@@ -4174,6 +4188,7 @@ impl Kernel {
         let vessel = self
             .viewing_vessel(intent.character)
             .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        self.propulsion_works(vessel, tick)?;
         let mut named = self
             .docks()
             .into_iter()
@@ -4312,6 +4327,15 @@ impl Kernel {
         Ok(self.log.indexed(key))
     }
 
+    fn propulsion_works(&self, vessel: EntityId, tick: u64) -> Result<(), IntentRejection> {
+        match self.log.state().interceptions.damage(vessel, tick) {
+            Some((damage, _)) if damage.propulsion => Err(IntentRejection::Departure(
+                DepartureRefusal::PropulsionDamaged,
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// A clearance order (specs/noyau/saut-et-emergence.md, rule 1 bis): the vessel leaves its
     /// station towards the jump destination and stops at the clearance distance.
     fn order_clearance(
@@ -4329,6 +4353,7 @@ impl Kernel {
         let vessel = self
             .viewing_vessel(intent.character)
             .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        self.propulsion_works(vessel, tick)?;
         let mut named = self
             .docks()
             .into_iter()
@@ -4415,6 +4440,7 @@ impl Kernel {
         let vessel = self
             .viewing_vessel(intent.character)
             .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        self.propulsion_works(vessel, tick)?;
         let mut named = self
             .docks()
             .into_iter()
@@ -6800,7 +6826,11 @@ impl Kernel {
         let Some(vessel) = self.viewing_vessel(character) else {
             return RadarImage::Unavailable;
         };
-        if !state.flight.is_underway(vessel) {
+        let blind = state
+            .interceptions
+            .damage(vessel, self.now())
+            .is_some_and(|(damage, _)| damage.radar);
+        if blind || !state.flight.is_underway(vessel) {
             return RadarImage::Off;
         }
         let around = state.around_flight();
@@ -6817,6 +6847,32 @@ impl Kernel {
         RadarImage::On {
             blips: state.radar.image(vessel, from, others),
         }
+    }
+
+    /// Query: the encounter and the damage of the vessel `character` is aboard, if there is any
+    /// (specs/noyau/interception.md, section 4).
+    pub fn interception_of(&self, character: EntityId, tick: u64) -> Option<InterceptionView> {
+        let RoomOf::InRoom { vessel, .. } = self.room_of(character) else {
+            return None;
+        };
+        let state = self.log.state();
+        let encounter = state.interceptions.encounter(vessel);
+        let damage = state.interceptions.damage(vessel, tick);
+        if encounter.is_none() && damage.is_none() {
+            return None;
+        }
+        let attacker = encounter.and_then(|open| {
+            let class = state
+                .catalog
+                .vessel_class(state.cargo.class_of(open.attacker)?)?;
+            let registration = state.radar.registration_of(open.attacker)?;
+            Some((class.designation.clone(), registration.to_owned()))
+        });
+        Some(InterceptionView {
+            encounter,
+            attacker,
+            damage,
+        })
     }
 
     /// The vessel of a character standing in a room of the viewing genre of the radar
@@ -7265,6 +7321,7 @@ impl Kernel {
             && self.log.state().cargo_due(tick).is_none()
             && self.log.state().job_due(tick).is_none()
             && self.log.state().quest_due(tick).is_none()
+            && self.log.state().interception_due(tick).is_none()
             && !self.quests_missing()
         {
             return Ok(());
@@ -7303,6 +7360,14 @@ impl Kernel {
                 && self.first_other_due(tick).is_none_or(|other| at <= other)
             {
                 self.step_handling_order(&registry, tick)?;
+                continue;
+            }
+            if let Some(due) = self.log.state().interception_due(tick)
+                && self
+                    .first_other_due(tick)
+                    .is_none_or(|other| due.tick() <= other)
+            {
+                self.advance_interception(&registry, due)?;
                 continue;
             }
             if let Some(due) = self.log.state().quest_due(tick)
@@ -7612,6 +7677,115 @@ impl Kernel {
         )
     }
 
+    /// Writes what an encounter owes: the draw of a watched vessel, or the cargo given up by a
+    /// crew that did not answer.
+    fn advance_interception(
+        &mut self,
+        registry: &LedgerRegistry,
+        due: InterceptionDue,
+    ) -> Result<(), FactLogError> {
+        match due {
+            InterceptionDue::Draw { tick, vessel } => {
+                let state = self.log.state();
+                if let Some(fact) = state.interceptions.draw(
+                    self.log.seed(),
+                    vessel,
+                    tick,
+                    state.is_played_aboard(vessel, tick),
+                ) {
+                    self.record_component_and_apply(registry, fact)?;
+                }
+                Ok(())
+            }
+            InterceptionDue::Unanswered { tick, vessel } => {
+                let fact = Interceptions::ended(vessel, Outcome::Surrendered, Damage::default());
+                self.record_component_and_apply(
+                    registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("vessel:{}:interception", vessel.0),
+                        fact,
+                    },
+                )?;
+                self.plunder(tick, vessel)
+            }
+        }
+    }
+
+    /// The outcome of the encounter of the character's vessel, as its client played it.
+    fn resolve_interception(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        outcome: Outcome,
+        damage: Damage,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let none = IntentRejection::Interception("interception.none");
+        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
+            return Err(none);
+        };
+        if self.log.state().interceptions.encounter(vessel).is_none() {
+            return Err(none);
+        }
+        let ended = Interceptions::ended(vessel, outcome, damage);
+        self.log
+            .append_all(
+                tick,
+                Some(intent.character),
+                None,
+                Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+                vec![FactPayload::Declared(ended)],
+            )
+            .map_err(IntentRejection::Log)?;
+        if outcome == Outcome::Defeated
+            && let Ok(vessel_id) = i64::try_from(vessel.0)
+        {
+            let cut = DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: String::from(flight::ENGINE_CUT),
+                    version: 1,
+                },
+                fields: [(String::from("vessel_id"), vessel_id)]
+                    .into_iter()
+                    .collect(),
+            };
+            match self.record_source_by(tick, Emitter::WorldEngine, cut, None) {
+                // A vessel that already drifts has no engine to cut.
+                Ok(_) | Err(SubmitError::Flight(FlightError::NotFlying)) => {}
+                Err(SubmitError::Log(error)) => return Err(IntentRejection::Log(error)),
+                Err(_) => {
+                    return Err(IntentRejection::Departure(DepartureRefusal::Refused));
+                }
+            }
+        }
+        if outcome.is_looted() {
+            self.plunder(tick, vessel).map_err(IntentRejection::Log)?;
+        }
+        self.intent_fact(intent)
+    }
+
+    /// The attacker empties the holds of a vessel.
+    fn plunder(&mut self, tick: u64, vessel: EntityId) -> Result<(), FactLogError> {
+        let registry = self.catalog().ledger_registry();
+        for container in self.log.state().cargo.containers_of(vessel) {
+            let facts = self.log.state().cargo.plan_damage(container, 1000);
+            for (index, fact) in facts.into_iter().enumerate() {
+                self.record_component_and_apply(
+                    &registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("container:{}:plundered:{index}", container.0),
+                        fact,
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     /// An unsecured container of a departing vessel may lose a fraction of what it carries:
     /// one draw per container, keyed by the vessel, the container and the tick of departure.
     fn damage_unsecured(&mut self, tick: u64, vessel: EntityId) -> Result<(), FactLogError> {
@@ -7748,6 +7922,7 @@ impl Kernel {
             state.cargo_due(tick).map(|due| due.tick),
             state.job_due(tick),
             state.quest_due(tick).map(|due| due.tick()),
+            state.interception_due(tick).map(InterceptionDue::tick),
         ]
         .into_iter()
         .flatten()

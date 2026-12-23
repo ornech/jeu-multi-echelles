@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pirates-du-monde-de-depart",
+  "description": "Paramètres provisoires des interceptions de vaisseaux chargés par des pirates.",
+  "type": "object",
+  "properties": {
+    "type_d_organisation": {"type": "string", "minLength": 1, "description": "Type des organisations dont les vaisseaux attaquent."},
+    "classes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "description": "Classes de vaisseaux employées pour attaquer."},
+    "rencontres_pour_mille": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Chance de rencontre à chaque départ et à chaque arrivée d'un vaisseau chargé."},
+    "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la rencontre."},
+    "duree": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks à tenir pour échapper à l'attaquant."},
+    "delai_de_reponse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks laissés au client pour dire l'issue après la rencontre."},
+    "repit": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks sans nouvelle rencontre pour le même vaisseau."},
+    "reparation": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks de réparation des systèmes endommagés."},
+    "statut": {"const": "DÉCISION DE CONCEPTION"},
+    "source": {"type": "string", "minLength": 1},
+    "provisoire": {"const": true},
+    "remplace_par": {"type": "string", "minLength": 1}
+  },
+  "required": ["type_d_organisation", "classes", "rencontres_pour_mille", "delai", "duree", "delai_de_reponse", "repit", "reparation", "statut", "source", "provisoire", "remplace_par"],
+  "additionalProperties": false
+}

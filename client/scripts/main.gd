@@ -1037,6 +1037,7 @@ func _send_next_hit() -> void:
 			"meal_eat": answer = feed.meal_eat(bool(next[1]))
 			"rest_change": answer = feed.rest_change(bool(next[1]))
 			"recover": answer = feed.recover()
+			"interception": answer = feed.interception_resolve(str(next[1]), next[2])
 			"canteen_meal":
 				answer = feed.canteen_meal(int(next[1]))
 				if answer.get("outcome") == "accepted":

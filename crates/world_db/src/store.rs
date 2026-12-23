@@ -243,6 +243,7 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             origins: BTreeMap::new(),
             crew_max_hp: None,
             needs: None,
+            interception: None,
             // The name lists stay with the genesis sheets, outside the database.
             inhabitant_names: None,
         },

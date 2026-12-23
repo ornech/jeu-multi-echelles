@@ -132,6 +132,12 @@ pub enum IntentBody {
     QuestAccept {
         request: u64,
     },
+    /// How the encounter of the character's vessel with pirates ended
+    /// (`specs/noyau/interception.md`).
+    InterceptionResolve {
+        outcome: crate::interception::Outcome,
+        damage: crate::interception::Damage,
+    },
     /// Hands over the parcel of an accepted quest (QC-R11).
     QuestDeliver {
         request: u64,
@@ -356,6 +362,8 @@ pub enum DepartureRefusal {
     TooFast,
     /// A jump longer than the jump reserve holds.
     ReserveTooLow,
+    /// The crew has not repaired the propulsion yet.
+    PropulsionDamaged,
     Refused,
 }
 
@@ -373,6 +381,7 @@ impl DepartureRefusal {
             DepartureRefusal::TooClose => "departure.too_close",
             DepartureRefusal::TooFast => "departure.too_fast",
             DepartureRefusal::ReserveTooLow => "departure.reserve_too_low",
+            DepartureRefusal::PropulsionDamaged => "departure.propulsion_damaged",
             DepartureRefusal::Refused => "departure.refused",
         }
     }
@@ -406,6 +415,8 @@ pub enum IntentRejection {
     PersonalItem(&'static str),
     /// A quest step was refused (`specs/noyau/quete-du-colis-personnel.md`, QC-R8).
     Quest(&'static str),
+    /// No encounter to resolve (`specs/noyau/interception.md`).
+    Interception(&'static str),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -429,7 +440,7 @@ impl IntentRejection {
             IntentRejection::Basket(_) => "delivery_basket_revised",
             IntentRejection::SystemControl(reason) => reason,
             IntentRejection::PersonalItem(reason) => reason,
-            IntentRejection::Quest(reason) => reason,
+            IntentRejection::Quest(reason) | IntentRejection::Interception(reason) => reason,
             IntentRejection::Log(_) => "log.write_refused",
         }
     }

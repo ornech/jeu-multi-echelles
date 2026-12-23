@@ -1,0 +1,14 @@
+{
+  "type_d_organisation": "bande_pirate",
+  "classes": ["polo"],
+  "rencontres_pour_mille": 200,
+  "delai": 4,
+  "duree": 22,
+  "delai_de_reponse": 2,
+  "repit": 720,
+  "reparation": 120,
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé) ; valeurs choisies par Claude le 2026-12-23, à confirmer par JF",
+  "provisoire": true,
+  "remplace_par": "Déplacements réels des vaisseaux pirates et choix de leurs proies"
+}

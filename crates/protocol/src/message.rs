@@ -682,6 +682,10 @@ pub enum ServerMessage {
         /// accepted (specs/noyau/quete-du-colis-personnel.md, QC-R6, QC-R7, section 4).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         quests: Vec<AboardQuest>,
+        /// The attack the vessel undergoes and its damage (specs/noyau/interception.md,
+        /// section 4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        interception: Option<Interception>,
     },
     /// The bodies of the world and the pace of its time, sent once after the authentication
     /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
@@ -1375,4 +1379,35 @@ mod reason_list_tests {
         sorted.dedup();
         assert_eq!(sorted.len(), declared);
     }
+}
+
+/// What the people aboard know of the attack on their vessel. No entity identifier.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Interception {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack: Option<Attack>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damage: Option<SystemDamage>,
+}
+
+/// The attack under way, in world time.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Attack {
+    pub vessel_class: String,
+    pub registration: String,
+    pub since_ms: u64,
+    /// The moment the vessel is out of reach.
+    pub until_ms: u64,
+}
+
+/// The systems out of order until the crew has repaired them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SystemDamage {
+    pub propulsion: bool,
+    pub turret: bool,
+    pub radar: bool,
+    pub repaired_ms: u64,
 }

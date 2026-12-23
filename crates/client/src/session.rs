@@ -385,6 +385,25 @@ impl Session {
         .await
     }
 
+    /// How the encounter of the character's vessel ended, and the systems it damaged.
+    pub async fn interception_resolve(
+        &mut self,
+        outcome: &str,
+        damaged: &[String],
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.interception.resolve".into(),
+                type_version: 1,
+                payload: json!({"outcome": outcome, "damaged": damaged}),
+            },
+        }))
+        .await
+    }
+
     /// The character, down for long enough, stands up again.
     pub async fn recover(&mut self) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();

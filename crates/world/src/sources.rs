@@ -87,6 +87,8 @@ pub struct Sources {
     pub crew_max_hp: Option<NonZeroU32>,
     /// Hunger and tiredness of the played characters; `None`: they have none.
     pub needs: Option<kernel::NeedsPolicy>,
+    /// Pirates on the way of the loaded vessels; `None`: nobody attacks.
+    pub interception: Option<kernel::InterceptionPolicy>,
     /// The given and family names of the population, which materialized inhabitants are
     /// named from (QC-R4).
     pub inhabitant_names: Option<(Vec<String>, Vec<String>)>,
@@ -99,6 +101,10 @@ impl Sources {
     }
     pub fn with_needs(mut self, needs: kernel::NeedsPolicy) -> Self {
         self.needs = Some(needs);
+        self
+    }
+    pub fn with_interception(mut self, interception: kernel::InterceptionPolicy) -> Self {
+        self.interception = Some(interception);
         self
     }
     pub fn with_inhabitant_names(mut self, given: Vec<String>, family: Vec<String>) -> Self {
@@ -326,6 +332,7 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
         retention: read_retention(layout)?,
         crew_max_hp: None,
         needs: None,
+        interception: None,
         inhabitant_names: None,
         schemas,
     })

@@ -275,7 +275,7 @@ impl QuestWorld {
             .map(|station| (station, "test-layout".to_string(), LAYOUT.to_string()))
             .collect();
         kernel
-            .import_zero_state_with_layouts(self.objects(), NonZeroU32::new(1), None, layouts)
+            .import_zero_state_with_layouts(self.objects(), NonZeroU32::new(1), None, None, layouts)
             .expect("the zero state of the quest world");
         kernel
     }

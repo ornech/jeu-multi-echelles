@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/vessel.interception.resolve.v1.schema.json",
+  "title": "vessel.interception.resolve",
+  "description": "Issue d'une attaque, telle que le client du joueur l'a jouée.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "damaged"
+  ],
+  "properties": {
+    "outcome": {
+      "enum": [
+        "repelled",
+        "escaped",
+        "surrendered",
+        "defeated"
+      ]
+    },
+    "damaged": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "propulsion",
+          "turret",
+          "radar"
+        ]
+      }
+    }
+  }
+}

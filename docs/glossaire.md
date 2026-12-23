@@ -188,6 +188,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | alarme / précaution / information | `Warning` / `Caution` / `Advisory` |
 | réparation de fortune | `TemporaryRepair` |
 | compte rendu de départ | `DepartureReport` |
+| interception (attaque d'un vaisseau chargé par un vaisseau pirate) | `Interception` |
+| agresseur (vaisseau qui intercepte) | `Attacker` |
+| issue d'une interception : repoussée / échappée / cédée / perdue | `Repelled` / `Escaped` / `Surrendered` / `Defeated` |
 
 ## Installations de bord
 

@@ -2,10 +2,11 @@
 //! and as its history is computed (`specs/noyau/histoire-du-monde-de-depart.md`): developed
 //! from `data/monde-depart/` with the root of its game file, imported as the zero state.
 
+use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::path::Path;
 
-use kernel::{FactPayload, Kernel, KernelSnapshot};
+use kernel::{EntityId, FactPayload, Kernel, KernelSnapshot};
 use serde_json::{Value, json};
 
 use crate::{
@@ -77,6 +78,15 @@ pub fn load_files(
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
     let needs = needs_policy(&health["besoins"])
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
+    let pirates_file = data.join("data/monde-depart/pirates.json");
+    let pirates = read_json(&pirates_file).map_err(StartingError::World)?;
+    check_parameter(
+        &Layout::under(data),
+        "pirates.schema.json",
+        &pirates,
+        &pirates_file.display().to_string(),
+    )
+    .map_err(StartingError::World)?;
     let contracts = contracts
         .as_array()
         .cloned()
@@ -88,6 +98,9 @@ pub fn load_files(
         .with_crew_max_hp(crew_max_hp)
         .with_needs(needs)
         .with_inhabitant_names(given_names, family_names);
+    let interception = interception_policy(&pirates, &sources)
+        .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
+    sources = sources.with_interception(interception);
     add_personal_loadouts(&mut sources).map_err(StartingError::World)?;
     crate::validate(&sources).map_err(StartingError::World)?;
     let layouts =
@@ -114,7 +127,13 @@ pub fn load_files(
     let mut kernel = Kernel::from_genesis(REGION, definitions)
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::Genesis(error))))?;
     let zero_snapshot = kernel
-        .import_zero_state_with_layouts(objects.clone(), sources.crew_max_hp, sources.needs, placed)
+        .import_zero_state_with_layouts(
+            objects.clone(),
+            sources.crew_max_hp,
+            sources.needs,
+            sources.interception.clone(),
+            placed,
+        )
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::ZeroState(error))))?;
     crate::constraints::check(&sources)
         .map_err(|error| StartingError::World(sources.locate(error)))?;
@@ -315,6 +334,43 @@ fn add_police_officers(sources: &mut Sources, place: u64) -> Result<(), Starting
             }));
     }
     Ok(())
+}
+
+/// The encounters with pirates and the vessels that attack: those of the given classes that
+/// an organisation of the given type owns.
+fn interception_policy(row: &Value, sources: &Sources) -> Option<kernel::InterceptionPolicy> {
+    let ticks = |name: &str| u32::try_from(row[name].as_u64()?).ok();
+    let classes = row["classes"].as_array()?;
+    let bands: BTreeSet<u64> = sources
+        .world
+        .get("organisation")?
+        .rows
+        .iter()
+        .filter(|organisation| organisation["type"] == row["type_d_organisation"])
+        .filter_map(|organisation| organisation["id"].as_u64())
+        .collect();
+    let attackers: BTreeSet<EntityId> = sources
+        .world
+        .get("vaisseau")?
+        .rows
+        .iter()
+        .filter(|vessel| classes.contains(&vessel["etre_de_classe"]))
+        .filter(|vessel| {
+            vessel["posseder_par_organisation"]
+                .as_u64()
+                .is_some_and(|owner| bands.contains(&owner))
+        })
+        .filter_map(|vessel| vessel["id"].as_u64().map(EntityId))
+        .collect();
+    Some(kernel::InterceptionPolicy {
+        attackers: attackers.into_iter().collect(),
+        chance: ticks("rencontres_pour_mille")?,
+        delay: ticks("delai")?,
+        duration: ticks("duree")?,
+        grace: ticks("delai_de_reponse")?,
+        respite: ticks("repit")?,
+        repair: ticks("reparation")?,
+    })
 }
 
 fn needs_policy(row: &Value) -> Option<kernel::NeedsPolicy> {

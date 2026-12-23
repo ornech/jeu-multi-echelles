@@ -59,6 +59,8 @@ pub enum DrawType {
     Quest,
     /// Choice of the reward of a delivered quest (QC-R13).
     QuestReward,
+    /// Attack of a vessel by pirates, and which of them (`specs/noyau/interception.md`).
+    Interception,
 }
 
 impl DrawType {
@@ -74,6 +76,7 @@ impl DrawType {
             DrawType::DoorRepair => 7,
             DrawType::Quest => 8,
             DrawType::QuestReward => 9,
+            DrawType::Interception => 10,
         }
     }
 
@@ -89,6 +92,7 @@ impl DrawType {
             7 => Ok(DrawType::DoorRepair),
             8 => Ok(DrawType::Quest),
             9 => Ok(DrawType::QuestReward),
+            10 => Ok(DrawType::Interception),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }

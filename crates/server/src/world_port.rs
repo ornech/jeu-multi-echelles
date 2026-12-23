@@ -162,6 +162,13 @@ pub trait WorldPort: Send {
     fn needs_of(&self, _character: EntityId, _tick: u64) -> Option<kernel::NeedsView> {
         None
     }
+    fn interception_of(
+        &self,
+        _character: EntityId,
+        _tick: u64,
+    ) -> Option<kernel::InterceptionView> {
+        None
+    }
     fn present_characters(&self) -> Vec<EntityId> {
         Vec::new()
     }
@@ -600,6 +607,9 @@ impl WorldPort for Kernel {
         Kernel::crew_dead_at(self, character)
     }
 
+    fn interception_of(&self, character: EntityId, tick: u64) -> Option<kernel::InterceptionView> {
+        Kernel::interception_of(self, character, tick)
+    }
     fn needs_of(&self, character: EntityId, tick: u64) -> Option<kernel::NeedsView> {
         Kernel::needs_of(self, character, tick)
     }

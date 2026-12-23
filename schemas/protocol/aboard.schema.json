@@ -633,6 +633,35 @@
         }
       }
     },
+    "interception": {
+      "type": "object",
+      "description": "The attack the vessel undergoes and its systems out of order (specs/noyau/interception.md, section 4).",
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["vessel_class", "registration", "since_ms", "until_ms"],
+          "properties": {
+            "vessel_class": {"type": "string", "minLength": 1},
+            "registration": {"type": "string", "minLength": 1},
+            "since_ms": {"type": "integer", "minimum": 0},
+            "until_ms": {"type": "integer", "minimum": 0}
+          }
+        },
+        "damage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["propulsion", "turret", "radar", "repaired_ms"],
+          "properties": {
+            "propulsion": {"type": "boolean"},
+            "turret": {"type": "boolean"},
+            "radar": {"type": "boolean"},
+            "repaired_ms": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
     "quests": {
       "type": "array",
       "description": "Personal parcel requests perceived in the hall and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",

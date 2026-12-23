@@ -30,6 +30,7 @@ mod flight;
 mod incident;
 mod industry;
 mod intent;
+mod interception;
 mod journal;
 mod kernel;
 mod kernel_snapshot;
@@ -104,6 +105,9 @@ pub use incident::{
 };
 pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
+pub use interception::{
+    Damage, Encounter, InterceptionPolicy, InterceptionView, Interceptions, Outcome,
+};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};
 pub use kernel_snapshot::{

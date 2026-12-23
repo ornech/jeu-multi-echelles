@@ -1,0 +1,48 @@
+# Interception d'un vaisseau par des pirates
+
+Statut : proposée par Claude le 2026-12-23, d'après les réponses de JF du même jour (« pillé et endommagé », le conflit avant les améliorations). Décision : `docs/decisions/2026-12-23-conflit-spatial-et-petit-vaisseau.md`.
+
+## 1. Objet
+Donner un risque au transport de marchandises. Un vaisseau chargé peut être attaqué ; l'équipage fuit, cède sa cargaison ou se bat. Le noyau décide de l'attaque et de ses conséquences ; le client joue le combat et envoie seulement son issue (`docs/decisions/2026-12-17-roles-client-et-moteur.md`).
+
+## 2. Quand un vaisseau est attaqué
+- **Moments** : après le départ, pendant l'éloignement ; après l'émergence, pendant l'approche. Le trajet du vaisseau n'est pas modifié.
+- **Cible** : un vaisseau dont la soute contient de la marchandise et qui porte un personnage joué présent (session ouverte). Condition vérifiée au début de la fenêtre et de nouveau au moment de l'attaque.
+- **Tirage** : hasard à compteur, une seule fois par fenêtre, `rencontres_pour_mille`. L'agresseur est un vaisseau existant d'une bande pirate, d'une classe autorisée. Après une attaque, un répit protège le vaisseau.
+- `@simplification` : la position réelle de l'agresseur n'est pas prise en compte. Remplacée par les déplacements des vaisseaux pirates et le choix de leurs proies.
+
+## 3. Issues
+| Issue | Comment | Conséquence |
+|---|---|---|
+| repoussée | l'agresseur est touché assez de fois | cargaison gardée |
+| échappée | le vaisseau tient jusqu'à la fin de l'attaque | cargaison gardée |
+| cédée | l'équipage livre la cargaison, ou personne ne répond dans le délai | cargaison perdue, le vol continue |
+| perdue | le vaisseau ne peut plus se défendre | cargaison perdue, propulsion endommagée |
+
+- Toute issue peut endommager la propulsion, la tourelle ou le radar. Une défaite endommage toujours la propulsion.
+- Chaque personnage à bord peut donner l'issue ; la première réponse compte. Sans attaque en cours, elle est refusée.
+- Une déconnexion pendant l'attaque revient à céder la cargaison.
+- `@simplification` : la cargaison volée sort du monde comme une perte. Remplacée par sa revente par les pirates.
+
+## 4. Ce que sait l'équipage
+Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation.
+
+## 5. Systèmes endommagés
+L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni départ, ni dégagement, ni saut ; radar en panne, plus d'image ; tourelle en panne, plus de tir. Un vol déjà lancé va à son terme.
+
+## 6. Valeurs
+`data/monde-depart/pirates.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
+
+## 7. Garanties
+Tests `crates/server/tests/interception.rs`.
+
+- IN-T01 : un vaisseau chargé rencontre un pirate connu par sa classe et son immatriculation ; le même tirage donne le même pirate.
+- IN-T02 : soute vide, probabilité nulle ou joueur absent : aucune attaque.
+- IN-T03 : attaque repoussée ou échappée : cargaison gardée, une seule attaque.
+- IN-T04 : cargaison cédée, ou personne ne répond : cargaison perdue, vol poursuivi.
+- IN-T05 : défaite : cargaison perdue, propulsion en panne puis réparée.
+- IN-T06 : aucune réponse admise sans attaque.
+- IN-T07 : une attaque restaurée depuis un instantané continue à l'identique.
+
+## 8. Hors périmètre
+Blessés, prime, réputation, réparation par le joueur, combat entre joueurs.

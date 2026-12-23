@@ -536,6 +536,7 @@ fn faction_vendors_have_independent_persistent_health() {
             objects,
             source_world.sources.crew_max_hp,
             source_world.sources.needs,
+            source_world.sources.interception.clone(),
             layouts,
         )
         .unwrap();

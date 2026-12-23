@@ -133,6 +133,14 @@ func recover() -> Dictionary:
 	return _intent(PackedStringArray(["recover"]))
 
 
+## How the attack on the vessel ended, and the systems it put out of order.
+func interception_resolve(outcome: String, damaged: PackedStringArray) -> Dictionary:
+	var args := PackedStringArray(["interception-resolve", "--outcome", outcome])
+	for system in damaged:
+		args.append_array(["--damaged", system])
+	return _intent(args)
+
+
 func shop_item(module: int, offer: int) -> Dictionary:
 	return _intent(PackedStringArray(["shop-item", "--module", str(module), "--offer", str(offer)]))
 

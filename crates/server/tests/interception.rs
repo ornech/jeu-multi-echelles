@@ -1,0 +1,366 @@
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T07).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use kernel::{
+    Cargo, Damage, EntityId, FactPayload, Intent, IntentBody, Kernel, Outcome, PilotView, Rest,
+};
+use world::starting::StartingWorld;
+
+const DEPARTURE: u64 = 10;
+/// A container put aboard by the test: the vessel starts without any.
+const CONTAINER: EntityId = EntityId(990_000_000);
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn source() -> &'static StartingWorld {
+    static WORLD: OnceLock<StartingWorld> = OnceLock::new();
+    WORLD.get_or_init(|| world::starting::load(&root()).expect("the starting world loads"))
+}
+
+/// The declaration of a container in the hold of the player's vessel.
+fn container_aboard() -> FactPayload {
+    let source = source();
+    let player = source.kernel.controlled_character(&source.accounts[0]);
+    let own = source.kernel.vessel_view(player.unwrap()).unwrap().vessel;
+    let hold = source
+        .objects
+        .iter()
+        .find_map(|object| match object {
+            FactPayload::VesselRegistrationCompleted {
+                vessel, modules, ..
+            } if *vessel == own => modules.iter().find(|module| module.module == "hold"),
+            _ => None,
+        })
+        .expect("a hold aboard");
+    Cargo::declaration(CONTAINER.0 as i64, hold.installed_module.0 as i64)
+}
+
+/// The starting world with a given chance of an attack, in thousandths.
+fn world_with(chance: u32) -> Kernel {
+    let source = source();
+    let definitions = source
+        .kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .map(|fact| fact.payload())
+        .filter(|payload| {
+            payload.is_definition()
+                || matches!(
+                    payload,
+                    FactPayload::FactTypeDefined(_) | FactPayload::RuleDefined(_)
+                )
+        })
+        .cloned()
+        .collect();
+    let layouts = source
+        .layouts
+        .places()
+        .map(|place| {
+            let layout = source.layouts.layout(place).unwrap().unwrap();
+            (place, places::GENERATOR_VERSION.to_owned(), layout)
+        })
+        .collect();
+    let mut policy = source.sources.interception.clone().expect("the policy");
+    policy.chance = chance;
+    let mut objects = source.objects.clone();
+    objects.push(container_aboard());
+    let mut kernel = Kernel::from_genesis("r1", definitions).unwrap();
+    kernel
+        .import_zero_state_with_layouts(
+            objects,
+            source.sources.crew_max_hp,
+            source.sources.needs,
+            Some(policy),
+            layouts,
+        )
+        .unwrap();
+    kernel
+}
+
+struct Voyage {
+    kernel: Kernel,
+    player: EntityId,
+    vessel: EntityId,
+    intents: u32,
+}
+
+impl Voyage {
+    /// The player's vessel at its berth, the player on the bridge.
+    fn at_berth(chance: u32, loaded: bool) -> Self {
+        let kernel = world_with(chance);
+        let player = kernel
+            .controlled_character(&source().accounts[0])
+            .expect("the account controls a character");
+        let view = kernel.vessel_view(player).unwrap();
+        let mut voyage = Self {
+            vessel: view.vessel,
+            kernel,
+            player,
+            intents: 0,
+        };
+        for piece in view.plan.pieces {
+            let room = piece.piece.clone();
+            let _ = voyage.submit(0, IntentBody::RoomMove { room });
+            if voyage.kernel.pilot_view(player, 0) != PilotView::Unavailable {
+                break;
+            }
+        }
+        assert_ne!(voyage.kernel.pilot_view(player, 0), PilotView::Unavailable);
+        // What the server declares when the session of the player opens.
+        let rest = kernel::Rest::Awake;
+        voyage
+            .submit(1, IntentBody::Rest { rest })
+            .expect("present");
+        if loaded {
+            voyage.load();
+        }
+        voyage.kernel.advance_to(DEPARTURE).unwrap();
+        voyage
+    }
+
+    fn submit(&mut self, tick: u64, body: IntentBody) -> Result<(), String> {
+        self.intents += 1;
+        let intent = Intent {
+            intent_id: format!("interception-{}", self.intents),
+            character: self.player,
+            session_character: self.player,
+            body,
+        };
+        self.kernel
+            .submit_intent(tick, &intent)
+            .map(|_| ())
+            .map_err(|rejection| rejection.reason().to_owned())
+    }
+
+    fn cargo(&self) -> i64 {
+        let container = self.kernel.cargo_container(CONTAINER).unwrap();
+        container.lines.iter().map(|line| line.quantity).sum()
+    }
+
+    fn load(&mut self) {
+        let station = self.kernel.moored_at(self.vessel).unwrap();
+        let good = source()
+            .objects
+            .iter()
+            .find_map(|object| match object {
+                FactPayload::Declared(fact) if fact.fact.name == "market.line.declared" => {
+                    (fact.fields["station"] == station.0 as i64 && fact.fields["initial_stock"] > 1)
+                        .then(|| fact.fields["good"])
+                }
+                _ => None,
+            })
+            .expect("a good in stock");
+        let fields = BTreeMap::from([
+            ("container".to_owned(), CONTAINER.0 as i64),
+            ("station".to_owned(), station.0 as i64),
+            ("good".to_owned(), good),
+            ("quantity".to_owned(), 1),
+        ]);
+        let fact = kernel::TypeRef {
+            name: "cargo.container.loaded".to_owned(),
+            version: 1,
+        };
+        self.kernel
+            .inject_source_fact(1, kernel::Emitter::WorldEngine, fact, fields)
+            .expect("loaded");
+        assert!(self.cargo() > 0);
+    }
+
+    fn order_clearance(&mut self, tick: u64) -> Result<(), String> {
+        let berth = self.kernel.moored_at(self.vessel);
+        let destination = self
+            .kernel
+            .docks()
+            .into_iter()
+            .find(|(station, _, _)| Some(*station) != berth)
+            .unwrap()
+            .1
+            .to_string();
+        self.submit(
+            tick,
+            IntentBody::ClearanceOrder {
+                destination,
+                acceleration_mm_s2: 9_810,
+                distance_m: 100_000,
+            },
+        )
+    }
+
+    /// Leaves the berth and goes on until the attack; its tick is returned.
+    fn attacked() -> (Self, u64) {
+        let mut voyage = Self::at_berth(1000, true);
+        voyage.order_clearance(DEPARTURE).expect("cleared");
+        let since = (DEPARTURE..DEPARTURE + 30)
+            .find(|tick| {
+                voyage.kernel.advance_to(*tick).unwrap();
+                voyage
+                    .kernel
+                    .interception_of(voyage.player, *tick)
+                    .is_some()
+            })
+            .expect("an attack during the clearance");
+        (voyage, since)
+    }
+
+    fn resolve(&mut self, tick: u64, outcome: Outcome, damage: Damage) -> Result<(), String> {
+        self.submit(tick, IntentBody::InterceptionResolve { outcome, damage })
+    }
+
+    fn under_attack(&self, tick: u64) -> bool {
+        self.kernel
+            .interception_of(self.player, tick)
+            .is_some_and(|view| view.encounter.is_some())
+    }
+}
+
+/// IN-T01: a loaded vessel meets a pirate, known by its class and registration, always the same
+/// for the same root of chance.
+#[test]
+fn a_loaded_vessel_meets_a_pirate_during_its_clearance() {
+    let (first, since) = Voyage::attacked();
+    let view = first.kernel.interception_of(first.player, since).unwrap();
+    let encounter = view.encounter.unwrap();
+    let (class, registration) = view.attacker.unwrap();
+    assert!(!class.is_empty() && !registration.is_empty());
+    assert_ne!(encounter.attacker, first.vessel);
+    assert_eq!(encounter.since, since);
+    assert!(encounter.until > since);
+    let (second, _) = Voyage::attacked();
+    assert_eq!(
+        second.kernel.interception_of(second.player, since),
+        first.kernel.interception_of(first.player, since)
+    );
+}
+
+/// IN-T02: an empty hold, a chance of zero or an absent player attracts nobody.
+#[test]
+fn an_empty_hold_or_an_absent_player_attracts_nobody() {
+    for (chance, loaded, away) in [(1000, false, false), (0, true, false), (1000, true, true)] {
+        let mut voyage = Voyage::at_berth(chance, loaded);
+        voyage.order_clearance(DEPARTURE).unwrap();
+        if away {
+            voyage
+                .submit(DEPARTURE, IntentBody::Rest { rest: Rest::Away })
+                .unwrap();
+        }
+        for tick in DEPARTURE..DEPARTURE + 30 {
+            voyage.kernel.advance_to(tick).unwrap();
+            assert!(!voyage.under_attack(tick), "{chance} {loaded} {away}");
+        }
+    }
+}
+
+/// IN-T03: a crew that repels or escapes its attacker keeps its cargo, and meets it only once.
+#[test]
+fn a_repelled_or_escaped_attacker_takes_nothing() {
+    for outcome in [Outcome::Repelled, Outcome::Escaped] {
+        let (mut voyage, since) = Voyage::attacked();
+        let cargo = voyage.cargo();
+        voyage
+            .resolve(since + 1, outcome, Damage::default())
+            .unwrap();
+        assert!(!voyage.under_attack(since + 1));
+        assert_eq!(
+            voyage.resolve(since + 1, outcome, Damage::default()),
+            Err("interception.none".to_owned())
+        );
+        voyage.kernel.advance_to(since + 60).unwrap();
+        assert_eq!(voyage.cargo(), cargo);
+        assert!(!voyage.under_attack(since + 60));
+    }
+}
+
+/// IN-T04: a crew that yields, or that nobody defends, loses its cargo and flies on.
+#[test]
+fn a_surrender_or_no_answer_costs_the_cargo() {
+    let (mut yielding, since) = Voyage::attacked();
+    yielding
+        .resolve(since + 1, Outcome::Surrendered, Damage::default())
+        .unwrap();
+    assert_eq!(yielding.cargo(), 0);
+    assert!(
+        yielding
+            .kernel
+            .interception_of(yielding.player, since + 1)
+            .is_none()
+    );
+
+    let (mut silent, since) = Voyage::attacked();
+    let until = silent
+        .kernel
+        .interception_of(silent.player, since)
+        .unwrap()
+        .encounter
+        .unwrap()
+        .until;
+    silent.kernel.advance_to(until).unwrap();
+    assert!(silent.cargo() > 0);
+    silent.kernel.advance_to(until + 10).unwrap();
+    assert_eq!(silent.cargo(), 0);
+    assert!(!silent.under_attack(until + 10));
+}
+
+/// IN-T05: a defeat costs the cargo and the engines, which the crew repairs.
+#[test]
+fn a_defeated_vessel_drifts_until_its_engines_are_repaired() {
+    let (mut voyage, since) = Voyage::attacked();
+    let tick = since + 1;
+    let radar = Damage {
+        radar: true,
+        ..Damage::default()
+    };
+    voyage.resolve(tick, Outcome::Defeated, radar).unwrap();
+    assert_eq!(voyage.cargo(), 0);
+    let view = voyage.kernel.interception_of(voyage.player, tick).unwrap();
+    let (damage, repaired) = view.damage.unwrap();
+    assert!(damage.propulsion && damage.radar && !damage.turret);
+    assert_eq!(
+        voyage.order_clearance(tick),
+        Err("departure.propulsion_damaged".to_owned())
+    );
+    voyage.kernel.advance_to(repaired).unwrap();
+    assert!(
+        voyage
+            .kernel
+            .interception_of(voyage.player, repaired)
+            .is_none()
+    );
+    // Still on the flight it was attacked on: only that one holds it back now.
+    assert_eq!(
+        voyage.order_clearance(repaired),
+        Err("departure.in_flight".to_owned())
+    );
+}
+
+/// IN-T06: no answer without an attack.
+#[test]
+fn an_outcome_without_an_attack_is_refused() {
+    let mut voyage = Voyage::at_berth(0, false);
+    assert_eq!(
+        voyage.resolve(0, Outcome::Repelled, Damage::default()),
+        Err("interception.none".to_owned())
+    );
+}
+
+/// IN-T07: a world restored from its snapshot under attack goes on the same way.
+#[test]
+fn an_attack_survives_a_restart() {
+    let (mut voyage, since) = Voyage::attacked();
+    let snapshot = voyage.kernel.snapshot(since).unwrap();
+    let log = voyage.kernel.fact_log().clone();
+    let mut restored = Kernel::restore(&snapshot, log.clone(), log.head()).unwrap();
+    assert_eq!(
+        restored.interception_of(voyage.player, since),
+        voyage.kernel.interception_of(voyage.player, since)
+    );
+    restored.advance_to(since + 60).unwrap();
+    voyage.kernel.advance_to(since + 60).unwrap();
+    assert!(restored.fact_log().facts().len() > log.facts().len());
+    assert_eq!(restored.fact_log().head(), voyage.kernel.fact_log().head());
+}

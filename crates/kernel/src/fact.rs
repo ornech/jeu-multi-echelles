@@ -2294,7 +2294,8 @@ impl FactPayload {
                 || fact.fact.name == "character.uniform.taken"
                 || fact.fact.name == "character.outfit.changed"
                 || fact.fact.name == crate::quest::ACCEPTED
-                || fact.fact.name == crate::quest::DELIVERED)
+                || fact.fact.name == crate::quest::DELIVERED
+                || fact.fact.name == crate::interception::ENDED)
             || matches!(
                 self,
                 FactPayload::LogbookEntryRecorded { .. }

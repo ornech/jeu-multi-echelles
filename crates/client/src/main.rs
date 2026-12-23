@@ -188,6 +188,16 @@ enum Command {
         #[command(flatten)]
         link: Link,
     },
+    /// Tells how the encounter of the vessel with its attacker ended.
+    InterceptionResolve {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        outcome: String,
+        /// A damaged system; may be repeated.
+        #[arg(long)]
+        damaged: Vec<String>,
+    },
     /// Orders a paid meal in the current canteen module.
     CanteenMeal {
         #[command(flatten)]
@@ -1453,6 +1463,24 @@ async fn main() -> ExitCode {
                 Err(code) => return code,
             };
             match session.recover().await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::InterceptionResolve {
+            link,
+            outcome,
+            damaged,
+        } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.interception_resolve(&outcome, &damaged).await {
                 Ok(message) => line(&message),
                 Err(ClientError::Connection(detail)) => {
                     refusal("client.connection_failed", &[("detail", detail)])

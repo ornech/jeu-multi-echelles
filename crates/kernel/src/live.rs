@@ -24,6 +24,7 @@ use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError, VesselState};
 use crate::industry::{self, Industry, IndustryError};
+use crate::interception::{InterceptionDue, Interceptions};
 use crate::journal::{Hash, verify_chain_from};
 use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
@@ -136,6 +137,8 @@ pub(crate) struct LiveState {
     pub(crate) personal_items: PersonalItems,
     #[serde(skip_serializing_if = "Quests::is_unused")]
     pub(crate) quests: Quests,
+    #[serde(skip_serializing_if = "Interceptions::is_unused")]
+    pub(crate) interceptions: Interceptions,
     #[serde(skip_serializing_if = "Flight::is_unused")]
     pub(crate) flight: Flight,
     #[serde(skip_serializing_if = "Supply::is_unused")]
@@ -242,6 +245,13 @@ impl LiveState {
         };
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
+        }
+        self.interceptions.follow(fact);
+        if let Some(vessel) = self.interceptions.exposed(fact)
+            && self.cargo.load_of(vessel).is_ok_and(|load| load > 0)
+            && self.is_played_aboard(vessel, fact.tick())
+        {
+            self.interceptions.watch(vessel, fact.tick());
         }
         let around = supply::Around {
             entities: &self.entities,
@@ -394,6 +404,21 @@ impl LiveState {
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R3, QC-R15, QC-R16).
     pub(crate) fn quest_due(&self, tick: u64) -> Option<QuestDue> {
         self.quests.next_due(tick)
+    }
+
+    /// What the encounters owe the world at `tick` or before (`specs/noyau/interception.md`).
+    pub(crate) fn interception_due(&self, tick: u64) -> Option<InterceptionDue> {
+        self.interceptions.next_due(tick)
+    }
+
+    /// Whether a present player stands aboard `vessel`.
+    pub(crate) fn is_played_aboard(&self, vessel: EntityId, tick: u64) -> bool {
+        self.needs.present().any(|character| {
+            let room = self.presence.room_of(character, tick, &self.catalog, |aboard| {
+                self.cargo.class_of(aboard)
+            });
+            matches!(room, crate::presence::RoomOf::InRoom { vessel: aboard, .. } if aboard == vessel)
+        })
     }
 
     fn around_rescue(&self) -> rescue::Around<'_> {

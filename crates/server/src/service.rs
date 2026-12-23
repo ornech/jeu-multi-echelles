@@ -1310,6 +1310,32 @@ fn submit(
             }
         }
         "vessel.nav.reset" => kernel::IntentBody::NavReset,
+        "vessel.interception.resolve" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct ResolvePayload {
+                outcome: String,
+                damaged: Vec<String>,
+            }
+            let Ok(ResolvePayload { outcome, damaged }) =
+                serde_json::from_value(body.intent.payload.clone())
+            else {
+                return malformed();
+            };
+            let Some(outcome) = kernel::Outcome::from_name(&outcome) else {
+                return malformed();
+            };
+            let mut damage = kernel::Damage::default();
+            for system in &damaged {
+                match system.as_str() {
+                    "propulsion" => damage.propulsion = true,
+                    "turret" => damage.turret = true,
+                    "radar" => damage.radar = true,
+                    _ => return malformed(),
+                }
+            }
+            kernel::IntentBody::InterceptionResolve { outcome, damage }
+        }
         "vessel.clearance.order" => {
             match serde_json::from_value::<ClearancePayload>(body.intent.payload.clone()) {
                 Ok(ClearancePayload {

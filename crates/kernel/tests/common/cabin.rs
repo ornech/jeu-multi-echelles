@@ -268,6 +268,7 @@ fn kernel_with_items_at_port(
             objects,
             needs.and(std::num::NonZeroU32::new(3)),
             needs,
+            None,
             layouts,
         )
         .expect("test zero state imported");

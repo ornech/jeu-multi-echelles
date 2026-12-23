@@ -11,10 +11,11 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardAccess, AboardMarketLine, AboardState, AuthBody, CounterClerk, CrewWhereabouts,
-    DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello, Need, PilotContainer, PilotFlight,
-    PilotModule, PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed,
-    StationPasser, StationPolice, StationShot, StationTradeCounter, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, Attack, AuthBody, CounterClerk, CrewWhereabouts,
+    DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello, Interception, Need,
+    PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip, RadarState,
+    ServerMessage, Signed, StationPasser, StationPolice, StationShot, StationTradeCounter,
+    SystemDamage, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -1199,6 +1200,7 @@ impl Connection {
             handling: Vec::new(),
             speech: Vec::new(),
             quests: quests.clone(),
+            interception: None,
         };
         let Some(mut me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
@@ -1613,6 +1615,9 @@ impl Connection {
                 .collect(),
             speech,
             quests,
+            interception: port
+                .interception_of(character, tick)
+                .map(|view| interception(view, world.time.region_tick_ms)),
         })
     }
 
@@ -1821,6 +1826,27 @@ fn parse_frame(text: &str) -> Option<Frame> {
 
 fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
     body.versions == hello.versions && body.formats == hello.formats
+}
+
+/// The encounter and the damage in world time.
+fn interception(view: kernel::InterceptionView, tick_ms: u64) -> Interception {
+    let ms = |tick: u64| tick.saturating_mul(tick_ms);
+    Interception {
+        attack: view.encounter.zip(view.attacker).map(
+            |(encounter, (vessel_class, registration))| Attack {
+                vessel_class,
+                registration,
+                since_ms: ms(encounter.since),
+                until_ms: ms(encounter.until),
+            },
+        ),
+        damage: view.damage.map(|(damage, repaired)| SystemDamage {
+            propulsion: damage.propulsion,
+            turret: damage.turret,
+            radar: damage.radar,
+            repaired_ms: ms(repaired),
+        }),
+    }
 }
 
 fn need(band: kernel::NeedBand) -> Need {
