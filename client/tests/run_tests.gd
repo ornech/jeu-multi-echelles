@@ -4376,6 +4376,40 @@ func test_cut_flight_keeps_heading() -> bool:
 	return true
 
 
+# The windshield showed no ring round any body. The four that have some show them in the plane of
+# their equator, and the others none; the Cassini division is clearer than the rings beside it.
+func test_rings() -> bool:
+	const Rings := preload("res://pilot/rings.gd")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rings.json"))
+	var shown := Windshield.new(JSON.parse_string(
+			FileAccess.get_file_as_string("res://data/pilote.json")))
+	root.add_child(shown)
+	for key: String in ["body.saturn", "body.jupiter", "body.uranus", "body.neptune", "body.earth"]:
+		var sky := SkyState.new()
+		sky.take_sky({"time_rate": 24, "docks": [], "bodies": [{"body": key, "radius_m": 6.0e7,
+				"rotation_initial_ndeg": 0, "rotation_ndeg_per_day": 360000000000}]})
+		sky.take_pilot({"state": "on", "time_ms": 0, "frame": key, "x_m": 2.4e8, "y_m": 0.0,
+				"velocity_mm_s": [0, 0]}, 0)
+		shown.show_sky(sky, 0)
+		expect(shown.rings.has(key) == data.bodies.has(key), "rings of %s" % key)
+		expect(shown.rings.size() <= 1, "the rings of the body left are gone")
+	shown.queue_free()
+	var bands: Array = data.bodies["body.saturn"].bands
+	var profile: Image = Rings.profile(bands, data.grain_km, 1.0, 66900.0, 140430.0)
+	var stopped := func(km: float) -> float:
+		return profile.get_pixel(int((km - 66900.0) / 73530.0 * Rings.POINTS), 0).a
+	expect(stopped.call(112000.0) > 0.8 and stopped.call(120000.0) < 0.2
+			and stopped.call(128000.0) > 0.3 and stopped.call(138000.0) == 0.0,
+			"the B ring, the Cassini division, the A ring, then the gap before the F ring")
+	# The inclinations of the equators to the ecliptic, in degrees.
+	for one: Array in [["saturn", 28.05], ["jupiter", 2.2], ["uranus", 82.3], ["neptune", 28.0]]:
+		var pole: Array = data.bodies["body." + str(one[0])].pole
+		var up: Vector3 = Rings.tilt(float(pole[0]), float(pole[1])) * Vector3.UP
+		var lean := rad_to_deg(up.angle_to(Vector3.UP))
+		expect(absf(lean - float(one[1])) < 1.0, "%s leans by %s" % [one[0], lean])
+	return true
+
+
 # Regression: a base on the ground lay on the equator of the globe, Baikonur in the ocean. The point
 # of the map under the vessel is the base, at its longitude and at its latitude.
 func test_globe_under_base() -> bool:

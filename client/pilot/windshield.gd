@@ -4,6 +4,7 @@ extends SubViewportContainer
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
 const HdSurface := preload("res://pilot/hd_surface.gd")
+const Rings := preload("res://pilot/rings.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 ## How fast the camera gathers and loses its turn, in degrees a second squared.
 const TURN_GAIN_DEG_S2 := 20.0
@@ -20,12 +21,17 @@ var camera := Camera3D.new()
 var spheres: Dictionary = {}
 ## Body label key to the material of its atmosphere, for the bodies `pilote.json` gives one.
 var atmospheres: Dictionary = {}
+## Body label key to its rings, for the bodies `data/rings.json` gives some.
+var rings: Dictionary = {}
 ## The surfaces of the map (tools/system_map/textures.json), or empty without the file.
 var surfaces: Dictionary = {}
 ## The high-definition surface of the body nearby.
 var hd: HdSurface
 ## Body label key to its high-definition file, for the spheres shown that have one.
 var _hd_files: Dictionary = {}
+## `data/rings.json`.
+var _ringed: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://data/rings.json"))
 ## Body label key to the light surface of its sphere.
 var _light_surfaces: Dictionary = {}
 var _world := Node3D.new()
@@ -97,9 +103,13 @@ func facing(key: String, spin: float) -> float:
 
 
 ## The turn of the globe of `key`, `placed` in the scene (sky_state.gd): its meridians by its rotation,
-## then its latitude under the camera, about the axis level there from west to east.
+## then its latitude under the camera, about the axis level there from west to east; a body with rings
+## keeps its true pole, which no ground hides.
 func globe(key: String, placed: Dictionary) -> Basis:
 	var turned := Basis(Vector3.UP, facing(key, float(placed.spin)))
+	if _ringed.bodies.has(key):
+		var pole: Array = _ringed.bodies[key].pole
+		return Rings.tilt(float(pole[0]), float(pole[1])) * turned
 	var over := in_scene(-(placed.offset as Vector2))
 	if over.is_zero_approx():
 		return turned
@@ -115,7 +125,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	for placed: Dictionary in scene.bodies:
 		var sphere: MeshInstance3D = spheres.get(placed.body)
 		if sphere == null:
-			sphere = _sphere(placed.body)
+			sphere = _sphere(placed.body, float(sky.bodies[placed.body].radius_m))
 			spheres[placed.body] = sphere
 		sphere.position = in_scene(placed.offset)
 		sphere.basis = globe(placed.body, placed).scaled(Vector3.ONE * float(placed.radius))
@@ -126,6 +136,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 			spheres[key].queue_free()
 			spheres.erase(key)
 			atmospheres.erase(key)
+			rings.erase(key)
 			_hd_files.erase(key)
 			_light_surfaces.erase(key)
 	if hd.follow(distances, _hd_files):
@@ -135,6 +146,8 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	for key: String in atmospheres.keys():
 		var air: ShaderMaterial = atmospheres[key]
 		air.set_shader_parameter("sunward", _light.global_basis.z)
+	for key: String in rings:
+		rings[key].light((spheres[key].basis.inverse() * _light.global_basis.z).normalized())
 	_steer(scene.camera.aim, scene.down, float(now_ms - _shown_ms), sky.cuts != _cuts)
 	_shown_ms = now_ms
 	_cuts = sky.cuts
@@ -198,7 +211,7 @@ static func swung(left: float, rate: float, elapsed_ms: float, most: float) -> A
 	return [step, reached]
 
 
-func _sphere(key: String) -> MeshInstance3D:
+func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 	var sphere := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.0
@@ -223,6 +236,11 @@ func _sphere(key: String) -> MeshInstance3D:
 	var air: Dictionary = settings.get("atmospheres", {}).get(key, {})
 	if not air.is_empty():
 		sphere.add_child(_atmosphere(key, air))
+	if _ringed.bodies.has(key):
+		rings[key] = Rings.new(_ringed.bodies[key], _ringed.grain_km, radius_m,
+				Color(str(settings.get("ambient_light", "#141419"))))
+		material.next_pass = rings[key].shadow
+		sphere.add_child(rings[key])
 	return sphere
 
 

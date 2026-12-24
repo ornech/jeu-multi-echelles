@@ -1,0 +1,59 @@
+{
+  "_comment": "The rings the windshield shows round the bodies that have some, by label key (specs/noyau/vue-pilote.md, 3.5). Display only. 'pole': right ascension and declination of the pole of the body, in degrees (J2000), whose equator the rings lie in. 'bands': 'from_km' and 'to_km' from the centre, 'depth' the least and the greatest optical depth, between which it varies. 'grain_km': the widths of the variation. RÉEL: poles, radii and depths (docs/sources.bib: pdsringstables, nssdcrings, naifgenerickernels). DÉCISION DE CONCEPTION, provisional: 'colour'; the variation inside a band, drawn at random (ring_structure, to be replaced by a measured profile); 'gain', by how much the depth of rings too thin for the eye is raised, so that the player sees them (faint_rings_raised).",
+  "grain_km": [1500, 420, 90],
+  "bodies": {
+    "body.jupiter": {
+      "pole": [268.057, 64.495],
+      "gain": 4000,
+      "bands": [
+        {"name": "halo", "from_km": 100000, "to_km": 122400, "depth": [1e-06, 1e-06], "colour": "#8a7466"},
+        {"name": "main", "from_km": 122400, "to_km": 129100, "depth": [8e-06, 8e-06], "colour": "#8a7466"}
+      ]
+    },
+    "body.saturn": {
+      "pole": [40.589, 83.537],
+      "gain": 1,
+      "bands": [
+        {"name": "D", "from_km": 66900, "to_km": 74491, "depth": [0.0001, 0.001], "colour": "#8f8577"},
+        {"name": "C", "from_km": 74491, "to_km": 91975, "depth": [0.05, 0.35], "colour": "#8f8577"},
+        {"name": "B1", "from_km": 91975, "to_km": 99000, "depth": [1.1, 1.5], "colour": "#cdb894"},
+        {"name": "B2", "from_km": 99000, "to_km": 104000, "depth": [1.5, 4], "colour": "#d9c7a6"},
+        {"name": "B3", "from_km": 104000, "to_km": 110000, "depth": [1, 5], "colour": "#d9c7a6"},
+        {"name": "B4", "from_km": 110000, "to_km": 116500, "depth": [2, 3], "colour": "#d9c7a6"},
+        {"name": "B5", "from_km": 116500, "to_km": 117500, "depth": [0.5, 5], "colour": "#d9c7a6"},
+        {"name": "Cassini division", "from_km": 117930, "to_km": 122050, "depth": [0.02, 0.15], "colour": "#8f8577"},
+        {"name": "A inner", "from_km": 122050, "to_km": 133410, "depth": [0.4, 1.0], "colour": "#cbbb9f"},
+        {"name": "A outer", "from_km": 133735, "to_km": 136487, "depth": [0.4, 0.7], "colour": "#cbbb9f"},
+        {"name": "A edge", "from_km": 136522, "to_km": 136780, "depth": [0.4, 0.7], "colour": "#cbbb9f"},
+        {"name": "F", "from_km": 139930.0, "to_km": 140430.0, "depth": [0.1, 0.1], "colour": "#d9c7a6"}
+      ]
+    },
+    "body.uranus": {
+      "pole": [257.311, -15.175],
+      "gain": 4,
+      "bands": [
+        {"name": "zeta", "from_km": 37850, "to_km": 41350, "depth": [0.0045, 0.0045], "colour": "#6b6a6c"},
+        {"name": "6", "from_km": 41837.2, "to_km": 41838.8, "depth": [0.3, 0.3], "colour": "#6b6a6c"},
+        {"name": "5", "from_km": 42232.9, "to_km": 42235.1, "depth": [0.5, 0.5], "colour": "#6b6a6c"},
+        {"name": "4", "from_km": 42569.8, "to_km": 42572.2, "depth": [0.3, 0.3], "colour": "#6b6a6c"},
+        {"name": "alpha", "from_km": 44713.8, "to_km": 44722.2, "depth": [0.4, 0.4], "colour": "#6b6a6c"},
+        {"name": "beta", "from_km": 45656.3, "to_km": 45665.7, "depth": [0.3, 0.3], "colour": "#6b6a6c"},
+        {"name": "eta", "from_km": 47175.2, "to_km": 47176.8, "depth": [0.4, 0.4], "colour": "#6b6a6c"},
+        {"name": "gamma", "from_km": 47625.9, "to_km": 47628.1, "depth": [0.3, 0.3], "colour": "#6b6a6c"},
+        {"name": "delta", "from_km": 48297.7, "to_km": 48302.3, "depth": [0.5, 0.5], "colour": "#6b6a6c"},
+        {"name": "lambda", "from_km": 50022.8, "to_km": 50025.2, "depth": [0.1, 0.1], "colour": "#6b6a6c"},
+        {"name": "epsilon", "from_km": 51119.9, "to_km": 51178.1, "depth": [1.4, 1.4], "colour": "#6b6a6c"}
+      ]
+    },
+    "body.neptune": {
+      "pole": [299.36, 43.46],
+      "gain": 60,
+      "bands": [
+        {"name": "Galle", "from_km": 41000.0, "to_km": 43000.0, "depth": [0.0001, 0.0001], "colour": "#8a7466"},
+        {"name": "Le Verrier", "from_km": 53150.0, "to_km": 53250.0, "depth": [0.003, 0.003], "colour": "#8a7466"},
+        {"name": "Lassell", "from_km": 53200.0, "to_km": 57200.0, "depth": [0.0001, 0.0001], "colour": "#8a7466"},
+        {"name": "Adams", "from_km": 62925.5, "to_km": 62940.5, "depth": [0.05, 0.05], "colour": "#8a7466"}
+      ]
+    }
+  }
+}
