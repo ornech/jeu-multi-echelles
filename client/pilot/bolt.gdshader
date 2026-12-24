@@ -23,14 +23,6 @@ const float NEAREST_M = 1.0;
 varying vec2 at;
 varying flat float way_length;
 
-float hash(float n) {
-	return fract(sin(n * 127.1) * 43758.5453);
-}
-
-float noise(float x) {
-	return mix(hash(floor(x)), hash(floor(x) + 1.0), smoothstep(0.0, 1.0, fract(x)));
-}
-
 void vertex() {
 	vec3 from = (VIEW_MATRIX * vec4(tail, 1.0)).xyz;
 	vec3 to = (VIEW_MATRIX * vec4(head, 1.0)).xyz;
@@ -57,11 +49,8 @@ void vertex() {
 void fragment() {
 	// 0 at the end of the trail, 1 at the head.
 	float heat = way_length > 0.5 ? clamp(at.x / way_length, 0.0, 1.0) : 1.0;
-	float lumps = noise(heat * 26.0 + TIME * 60.0);
-	float loose = 1.0 - smoothstep(0.55, 0.95, heat);
-	float across = at.y + (noise(heat * 14.0 + TIME * 45.0) - 0.5) * 0.9 * loose;
-	float width = mix(END_WIDTH, 1.0, heat * heat) * mix(1.0, 0.55 + 0.75 * lumps, loose);
-	float apart = length(vec2(at.x - clamp(at.x, 0.0, way_length), across));
+	float width = mix(END_WIDTH, 1.0, heat * heat);
+	float apart = length(vec2(at.x - clamp(at.x, 0.0, way_length), at.y));
 	float matter = 1.0 - smoothstep(width * 0.55, width * 1.25, apart);
 	float glow = exp(-apart / (width * 1.7));
 	float to_head = length(vec2(at.x - way_length, at.y)) / REACH;
@@ -69,5 +58,10 @@ void fragment() {
 	vec3 trail = mix(cold, hot, smoothstep(0.1, 0.7, heat));
 	vec3 metal = mix(trail, vec3(1.0, 0.97, 0.88), smoothstep(0.35, 0.8, heat));
 	float fade = smoothstep(0.0, 0.35, heat);
-	ALBEDO = (metal * matter * 1.6 + trail * glow * 0.9) * fade * light + hot * halo * 0.75 * light;
+	vec3 shine = min((metal * matter * 1.6 + trail * glow * 0.9) * fade * light
+			+ hot * halo * 0.75 * light, vec3(1.0));
+	// The sky lies behind this view, hidden by its opacity: only what shines may be opaque.
+	float strongest = max(max(shine.r, shine.g), shine.b);
+	ALBEDO = shine / max(strongest, 0.0001);
+	ALPHA = pow(strongest, 1.0 / 2.2);
 }

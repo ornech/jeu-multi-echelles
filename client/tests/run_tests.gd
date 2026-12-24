@@ -1672,6 +1672,8 @@ func test_molten_bolt() -> bool:
 		var tail: Vector3 = molten.get_shader_parameter("tail")
 		expect(near._bolts[0].visible and tail.z < -5.9, "after %s s the trail starts at %s" % [step, tail])
 		expect(molten.get_shader_parameter("head") == bolt.at, "the bolt is not drawn where it is")
+	# The tests draw nothing: only the source tells that the quad does not hide the sky around a bolt.
+	expect(near.BOLT.code.contains("ALPHA = "), "the quad of a bolt is opaque over the sky")
 	expect(near._muzzle_light.omni_range < 4.0, "the flash lights the canopy")
 	near.free()
 	fight.free()
