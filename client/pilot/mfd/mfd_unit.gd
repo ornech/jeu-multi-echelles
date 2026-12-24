@@ -1,12 +1,15 @@
 extends Control
 ## One MFD (specs/noyau/mfd-pilote.md, 3.2), after the prototype (tools/deck/mfd/mfd_unit.gd): the
-## screen, six keys on each side, the page keys below and the key that enlarges it.
+## screen under its alert strip, six keys on each side, the page keys below and the key that enlarges it.
 
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
+const AlertStrip := preload("res://pilot/mfd/alert_strip.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 const KEY := Vector2(52, 44)
 const GAP := 5.0
 const BAR := 26.0
+## The share of the height the alert strip takes above the page.
+const STRIP := 0.085
 ## The room the page keys take at their usual size.
 const WIDE_BAR := 620.0
 
@@ -14,6 +17,7 @@ signal page_chosen(page: String)
 signal enlarge_asked
 
 var screen := MfdScreen.new()
+var strip: AlertStrip
 var keys: Array[Button] = []
 var _bar := HBoxContainer.new()
 
@@ -24,6 +28,9 @@ func _init(pages: Array, texts: RefCounted) -> void:
 	screen.clip_contents = true
 	screen.texts = texts
 	add_child(screen)
+	strip = AlertStrip.new(texts)
+	strip.font = screen.font
+	add_child(strip)
 	for slot in 12:
 		var key := PanelButton.make(self, "", press.bind(slot))
 		key.add_theme_font_size_override("font_size", 11)
@@ -41,8 +48,10 @@ func _init(pages: Array, texts: RefCounted) -> void:
 ## Puts the screen on `area`, its keys around it and its page keys below, closer together when
 ## their usual size does not hold in `room`.
 func place(area: Rect2, room: float, bar_gap := 8.0) -> void:
-	screen.position = area.position
-	screen.size = area.size
+	strip.position = area.position
+	strip.size = Vector2(area.size.x, roundf(area.size.y * STRIP))
+	screen.position = area.position + Vector2(0.0, strip.size.y)
+	screen.size = area.size - Vector2(0.0, strip.size.y)
 	var key := Vector2(KEY.x, minf(KEY.y, area.size.y / 6.0 - 4.0))
 	for slot in 12:
 		var step := area.size.y / 6.0

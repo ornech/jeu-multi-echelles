@@ -366,7 +366,7 @@ msgstr "Le flux du radar s'est arrêté."
 
 
 msgid "client.radar.scale"
-msgstr "Échelle : {km} km"
+msgstr "ÉCH {km} km"
 
 msgid "client.radar.ring"
 msgstr "{km} km"
@@ -1779,20 +1779,11 @@ msgstr "AVIS DE RECHERCHE : {authority}"
 msgid "client.mfd.comm.wanted_bail"
 msgstr "Caution {amount}, à payer au poste de police"
 
-msgid "client.mfd.alarm.off"
-msgstr "ALARME"
-
-msgid "client.mfd.alarm.lit"
-msgstr "ALARME · {text}"
-
 msgid "client.mfd.glass.turn"
 msgstr "{body} {angle}°"
 
 msgid "client.mfd.glass.turn_behind"
 msgstr "{body} derrière · {angle}°"
-
-msgid "client.mfd.dry"
-msgstr "PANNE SÈCHE"
 
 msgid "client.mfd.key.range"
 msgstr "PORTÉE\n{km}"
@@ -2239,10 +2230,10 @@ msgid "departure.out_of_reach"
 msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
 
 msgid "departure.target_not_adrift"
-msgstr "Ordre refusé : l'autre vaisseau est à quai ou en saut, on ne peut pas le rejoindre."
+msgstr "Ordre refusé : cible à quai ou en saut."
 
 msgid "departure.not_detected"
-msgstr "Ordre refusé : le radar ne détecte plus ce vaisseau, ou son transpondeur est coupé."
+msgstr "Ordre refusé : cible hors radar ou muette."
 
 msgid "departure.not_alongside"
 msgstr "Transfert refusé : les deux vaisseaux ne sont pas bord à bord."
@@ -3895,68 +3886,32 @@ msgstr "{v} m/s"
 msgid "client.turret.controls"
 msgstr "Souris : orienter   Clic gauche : tirer   Clic droit : accrocher ou relâcher la cible   Molette : cible suivante   Clic milieu : cible du viseur   R : portée du radar   Échap : quitter"
 
-msgid "client.combat.our_hull"
-msgstr "Notre coque"
-
-msgid "client.combat.their_hull"
-msgstr "Coque adverse"
-
-msgid "client.combat.surrender"
-msgstr "Se rendre et ouvrir la soute"
-
-msgid "client.combat.attacked_by"
-msgstr "DANGER : {class} {registration} à portée de tir"
-
-msgid "client.combat.coming"
-msgstr "ALERTE : {class} {registration} en route d'interception"
-
-msgid "client.combat.in_range"
-msgstr "À portée de tir dans {seconds} s. D'ici là, un saut permet de fuir"
-
-msgid "client.combat.converging"
-msgstr "VEILLE : {vessel} en route convergente"
-
-msgid "client.combat.passes"
-msgstr "Passera à {km} km dans {seconds} s"
-
 msgid "client.combat.detected"
-msgstr "Alerte radar : vaisseau hostile en approche, à portée dans {seconds} s. Rejoignez la tourelle ou le poste de pilotage"
-
-msgid "client.combat.hold_out"
-msgstr "Fuite possible dans {seconds} s"
-
-msgid "client.combat.warning"
-msgstr "Effet de surprise : riposte dans {seconds} s"
+msgstr "AGRESSEUR · TIR {seconds} s · SON [K]"
 
 msgid "client.combat.surprise"
-msgstr "Les pirates ne vous ont pas reconnu : tirez les premiers"
+msgstr "PIRATES · SURPRIS · RIPOSTE {seconds} s"
 
 msgid "client.combat.expected"
-msgstr "Les pirates vous ont vu venir : ils ouvrent le feu"
+msgstr "PIRATES · ALERTÉS"
 
 msgid "client.combat.outcome.fled"
-msgstr "Les pirates vous ont vu venir et ont pris la fuite. Coupez votre transpondeur pour les surprendre"
-
-msgid "client.radar.target"
-msgstr "CIBLE : {vessel} à {km} km"
-
-msgid "client.radar.band"
-msgstr "Signalé pirate : {band}"
+msgstr "PIRATES · EN FUITE · TRANSPONDEUR REPÉRÉ"
 
 msgid "client.radar.lost"
-msgstr "CIBLE : {registration} hors de vue"
+msgstr "PERDU"
 
 msgid "client.combat.outcome.repelled"
-msgstr "Agresseur repoussé"
+msgstr "COMBAT · GAGNÉ"
 
 msgid "client.combat.outcome.escaped"
-msgstr "Agresseur distancé"
+msgstr "COMBAT · DISTANCÉ"
 
 msgid "client.combat.outcome.surrendered"
-msgstr "Vous vous êtes rendus"
+msgstr "COMBAT · REDDITION"
 
 msgid "client.combat.outcome.defeated"
-msgstr "Vaisseau mis hors de combat et fouillé"
+msgstr "COMBAT · PERDU"
 
 msgid "client.pilot.kept_out_mute"
 msgstr "Dock refusé : transpondeur coupé. Rallumez-le sur la page COMM."
@@ -3964,50 +3919,38 @@ msgstr "Dock refusé : transpondeur coupé. Rallumez-le sur la page COMM."
 msgid "client.pilot.kept_out_navy"
 msgstr "Dock refusé : la marine de cet État vous cherche ici."
 
-msgid "client.combat.navy.surrender"
-msgstr "Se rendre et payer la caution"
-
-msgid "client.combat.navy.attacked_by"
-msgstr "Marine de {state} : {class} {registration}"
-
-msgid "client.combat.navy.warning"
-msgstr "Stoppez et payez. Ouverture du feu dans {seconds} s"
-
 msgid "client.combat.navy.began"
-msgstr "La marine de {state} vous somme de vous rendre : répondez depuis le poste de pilotage"
+msgstr "MARINE {state} · REDDITION EXIGÉE"
 
 msgid "client.combat.navy.outcome.repelled"
-msgstr "Marine repoussée : vous restez recherché"
+msgstr "COMBAT · GAGNÉ · STATUT RECHERCHÉ"
 
 msgid "client.combat.navy.outcome.escaped"
-msgstr "Marine distancée : vous restez recherché"
+msgstr "COMBAT · DISTANCÉ · STATUT RECHERCHÉ"
 
 msgid "client.combat.navy.outcome.surrendered"
-msgstr "Reddition acceptée"
+msgstr "COMBAT · REDDITION"
 
 msgid "client.combat.navy.outcome.defeated"
-msgstr "Vaisseau immobilisé et arraisonné"
+msgstr "COMBAT · PERDU"
 
 msgid "client.combat.damaged"
-msgstr "Hors service : {systems}"
-
-msgid "client.combat.repaired_in"
-msgstr "Réparé par l'équipage dans {seconds} s"
+msgstr "HORS SERVICE · {systems}"
 
 msgid "client.combat.system.propulsion"
-msgstr "propulsion"
+msgstr "PROPULSION"
 
 msgid "client.combat.system.turret"
-msgstr "tourelle"
+msgstr "TOURELLE"
 
 msgid "client.combat.system.radar"
-msgstr "radar"
+msgstr "RADAR"
 
 msgid "client.combat.began"
-msgstr "Attaque en cours : rejoignez la tourelle ou le poste de pilotage"
+msgstr "AGRESSEUR · À PORTÉE · SON [K]"
 
 msgid "client.combat.repaired"
-msgstr "Tous les systèmes sont réparés."
+msgstr "SYSTÈMES · OK"
 
 msgid "client.combat.aftermath.you"
 msgstr "vous"
@@ -4131,3 +4074,150 @@ msgstr "Le chantier travaille déjà sur ce vaisseau."
 
 msgid "departure.at_shipyard"
 msgstr "Ordre refusé : le chantier naval travaille encore sur le vaisseau."
+
+msgid "client.radar.contacts"
+msgstr "CONTACTS · km"
+
+msgid "client.radar.scale_auto"
+msgstr "ÉCH AUTO {km} km"
+
+msgid "client.mfd.key.range_auto"
+msgstr "PORTÉE\nAUTO"
+
+msgid "client.mfd.alarm"
+msgstr "ALARME"
+
+msgid "client.alert.yield"
+msgstr "SE RENDRE"
+
+msgid "client.alert.pay"
+msgstr "PAYER"
+
+msgid "client.alert.km"
+msgstr "{v} km"
+
+msgid "client.alert.km_s"
+msgstr "{v} km/s"
+
+msgid "client.alert.s"
+msgstr "{v} s"
+
+msgid "client.alert.kg"
+msgstr "{v} kg"
+
+msgid "client.alert.pct"
+msgstr "{v} %"
+
+msgid "client.alert.none"
+msgstr "—"
+
+msgid "client.alert.port"
+msgstr "ZONE DE PORT"
+
+msgid "client.alert.out"
+msgstr "H.S."
+
+msgid "client.alert.wanted"
+msgstr "RECHERCHÉ"
+
+msgid "client.alert.outcome.repelled"
+msgstr "GAGNÉ"
+
+msgid "client.alert.outcome.escaped"
+msgstr "DISTANCÉ"
+
+msgid "client.alert.outcome.surrendered"
+msgstr "REDDITION"
+
+msgid "client.alert.outcome.defeated"
+msgstr "PERDU"
+
+msgid "client.alert.name.0"
+msgstr "VEILLE"
+
+msgid "client.alert.name.1"
+msgstr "TRAFIC"
+
+msgid "client.alert.name.2"
+msgstr "ATTENTION"
+
+msgid "client.alert.name.3"
+msgstr "DANGER"
+
+msgid "client.alert.name.attacker"
+msgstr "AGRESSEUR"
+
+msgid "client.alert.name.navy"
+msgstr "MARINE"
+
+msgid "client.alert.name.distance"
+msgstr "DIST"
+
+msgid "client.alert.name.pass"
+msgstr "PASSE"
+
+msgid "client.alert.name.time"
+msgstr "T"
+
+msgid "client.alert.name.fire"
+msgstr "TIR"
+
+msgid "client.alert.name.reply"
+msgstr "RIPOSTE"
+
+msgid "client.alert.name.hull"
+msgstr "COQUE"
+
+msgid "client.alert.name.enemy"
+msgstr "ENNEMI"
+
+msgid "client.alert.name.flight"
+msgstr "FUITE"
+
+msgid "client.alert.name.fight"
+msgstr "COMBAT"
+
+msgid "client.alert.name.status"
+msgstr "STATUT"
+
+msgid "client.alert.name.fuel"
+msgstr "CARBURANT"
+
+msgid "client.alert.name.repair"
+msgstr "RÉPARATION"
+
+msgid "client.alert.name.sound"
+msgstr "SON"
+
+msgid "client.radar.name.target"
+msgstr "CIBLE"
+
+msgid "client.radar.name.state"
+msgstr "ÉTAT"
+
+msgid "client.radar.name.class"
+msgstr "CLASSE"
+
+msgid "client.radar.name.band"
+msgstr "PIRATES"
+
+msgid "client.radar.name.order"
+msgstr "ORDRE"
+
+msgid "client.radar.name.meeting"
+msgstr "RENDEZ-VOUS"
+
+msgid "client.radar.name.fuel"
+msgstr "CARBURANT"
+
+msgid "client.radar.name.distance"
+msgstr "DIST"
+
+msgid "client.radar.name.speed"
+msgstr "VIT"
+
+msgid "client.radar.name.pass"
+msgstr "PASSE"
+
+msgid "client.radar.name.time"
+msgstr "T"

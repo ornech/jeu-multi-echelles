@@ -1,18 +1,15 @@
 extends Control
 ## What is drawn over the windshield (specs/noyau/mfd-pilote.md, 3.7), after the prototype
 ## (tools/deck/cockpit/cockpit.gd): the boresight, a bracket on each body with its name and
-## distance, an arrow towards the destination body when it is out of the field, and the alarm
-## lamp, lit when the flight runs dry. The vessels the radar sees are lights in their true
+## distance, an arrow towards the destination body when it is out of the field.
+## It shows symbols only: alerts are told by the MFDs. The vessels the radar sees are lights in their true
 ## direction, the nearest ones in a frame with their registration, class and distance.
+
 
 const SkyState := preload("res://pilot/sky_state.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const HUD := Color("7ff0c8")
 const DRIVE := Color("bfe0ff")
-const LAMP := Color("ff4536")
-const LAMP_OFF := Color("21100f")
-const LAMP_TEXT_OFF := Color("5a3330")
-const HOUSING := Color("48545f")
 
 var texts: RefCounted
 var sky: SkyState
@@ -22,24 +19,15 @@ var scene: Dictionary = {}
 var radar: RadarPanel
 ## The "contacts" settings of pilote.json.
 var contact_settings: Dictionary = {}
-var _elapsed := 0.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _process(delta: float) -> void:
-	_elapsed += delta
+func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		queue_redraw()
-
-
-## Whether the alarm lamp is lit at the time shown.
-func alarm() -> bool:
-	var flight: Dictionary = sky.pilot.get("flight", {}) if sky != null else {}
-	return not flight.is_empty() and bool(flight.runs_dry) \
-			and sky.world_ms(Time.get_ticks_msec()) >= float(flight.end_ms)
 
 
 func _draw() -> void:
@@ -49,7 +37,6 @@ func _draw() -> void:
 	draw_arc(centre, 9.0, 0.0, TAU, 32, faint, 1.2, true)
 	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:
 		draw_line(centre + side * 14.0, centre + side * 30.0, faint, 1.2, true)
-	_paint_lamp(font)
 	if camera == null or scene.is_empty():
 		return
 	_paint_contacts(font)
@@ -127,7 +114,12 @@ func _paint_contacts(font: Font) -> void:
 	var margin := Rect2(Vector2.ZERO, size).grow(-20.0)
 	var framed := 0
 	var labels: Array[Rect2] = []
-	for contact: Dictionary in contacts(Time.get_ticks_msec()):
+	var seen := contacts(Time.get_ticks_msec())
+	# Those on a conflicting course are framed before the nearest ones.
+	var pressing := seen.filter(func(contact: Dictionary) -> bool:
+			return radar.level_of(contact.blip) > 0)
+	for contact: Dictionary in pressing + seen.filter(func(contact: Dictionary) -> bool:
+			return radar.level_of(contact.blip) == 0):
 		var at := place(camera, contact.way)
 		if not margin.has_point(at):
 			continue
@@ -138,9 +130,12 @@ func _paint_contacts(font: Font) -> void:
 		if framed >= int(contact_settings.framed):
 			continue
 		framed += 1
-		draw_polyline(PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0),
-				at + Vector2(0, 9), at + Vector2(-9, 0), at + Vector2(0, -9)]),
-				Color(HUD, 0.7), 1.2, true)
+		var danger := radar.level_of(contact.blip)
+		var colour := RadarPanel.level_colour(danger) if danger > 0 else HUD
+		var arm := 16.0 if danger > 0 else 9.0
+		draw_polyline(PackedVector2Array([at + Vector2(0, -arm), at + Vector2(arm, 0),
+				at + Vector2(0, arm), at + Vector2(-arm, 0), at + Vector2(0, -arm)]),
+				Color(colour, 0.7 if danger == 0 else 1.0), 1.2 if danger == 0 else 2.5, true)
 		var label: String = texts.text("client.radar.echo") \
 				if contact.blip.registration == "" else texts.text("client.radar.label", {
 				"class": texts.text(contact.blip.vessel_class),
@@ -148,12 +143,12 @@ func _paint_contacts(font: Font) -> void:
 		var box := free_box(Rect2(at + Vector2(24, -14), Vector2(font.get_string_size(label,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 30.0)), labels)
 		labels.append(box)
-		draw_line(at + Vector2(9, 0), box.position + Vector2(-4, 14), Color(HUD, 0.3), 1.0, true)
+		draw_line(at + Vector2(arm, 0), box.position + Vector2(-4, 14), Color(colour, 0.3), 1.0, true)
 		draw_string(font, box.position + Vector2(0, 12), label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(HUD, 0.8))
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(colour, 0.8 if danger == 0 else 1.0))
 		draw_string(font, box.position + Vector2(0, 26), texts.text("client.mfd.unit.km",
 				{"v": _grouped(contact.distance / 1000.0)}), HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-				Color(HUD, 0.6))
+				Color(colour, 0.6 if danger == 0 else 1.0))
 
 
 ## `box` moved down until it covers none of the `taken` ones.
@@ -183,19 +178,6 @@ func _arrow(font: Font, placed: Dictionary) -> void:
 	draw_string(font, tip + Vector2(-100, 34), texts.text("client.mfd.glass.turn" if angle <= 90
 			else "client.mfd.glass.turn_behind", {"body": texts.text(placed.body), "angle": angle}),
 			HORIZONTAL_ALIGNMENT_CENTER, 200, 13, HUD)
-
-
-## The only lamp: dark until the flight runs dry; then it flashes.
-func _paint_lamp(font: Font) -> void:
-	var lens := Rect2(size.x * 0.375, 8.0, size.x * 0.25, 28.0)
-	draw_rect(lens.grow(3.0), HOUSING, false, 2.0)
-	var lit := alarm()
-	var colour := LAMP if lit and fmod(_elapsed, 0.8) <= 0.4 else LAMP.darkened(0.65)
-	draw_rect(lens, colour if lit else LAMP_OFF)
-	var words: String = texts.text("client.mfd.alarm.lit", {"text": texts.text(
-			"client.mfd.dry")}) if lit else texts.text("client.mfd.alarm.off")
-	draw_string(font, Vector2(lens.position.x, lens.position.y + 19), words,
-			HORIZONTAL_ALIGNMENT_CENTER, lens.size.x, 14, Color("140a06") if lit else LAMP_TEXT_OFF)
 
 
 static func _grouped(value: float) -> String:

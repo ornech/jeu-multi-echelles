@@ -1,6 +1,6 @@
 extends Control
 ## The pilot view (specs/noyau/vue-pilote.md, section 3.5), opened by E at the console of the
-## bridge: the windshield above, with its symbols and alarm lamp, the two right MFDs below, laid out as in
+## bridge: the windshield above, with its symbols, the two right MFDs below, laid out as in
 ## the prototype (tools/deck/cockpit/cockpit.gd). The MFDs follow specs/noyau/mfd-pilote.md. It
 ## writes nothing in the world and sends no request: every value comes from the pushed messages.
 
@@ -33,6 +33,7 @@ const MfdUnit := preload("res://pilot/mfd/mfd_unit.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
+const Alarms := preload("res://pilot/alarms.gd")
 const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
@@ -41,7 +42,9 @@ const Combat := preload("res://pilot/combat.gd")
 const NearField := preload("res://pilot/near_field.gd")
 const Gunsight := preload("res://pilot/gunsight.gd")
 const TurretInstruments := preload("res://pilot/turret_instruments.gd")
-const EncounterPanel := preload("res://pilot/encounter_panel.gd")
+const Annunciator := preload("res://pilot/annunciator.gd")
+const AlertStrip := preload("res://pilot/mfd/alert_strip.gd")
+const AlarmLamp := preload("res://pilot/mfd/alarm_lamp.gd")
 
 ## The share of the height given to the windshield.
 const GLASS := 0.46
@@ -58,8 +61,10 @@ var hyperspace := Hyperspace.new()
 var glass := Glass.new()
 var units: Array[MfdUnit] = []
 var radar: RadarPanel
+## The proximity alarm, heard until the player silences it.
+var alarms := Alarms.new()
 var hint := Label.new()
-var _notice := Label.new()
+var _notice := ""
 ## The MFD shown enlarged, or -1.
 var zoomed := -1
 var _shade := ColorRect.new()
@@ -77,7 +82,10 @@ var combat: Combat
 var near_field: NearField
 var gunsight := Gunsight.new()
 var instruments := TurretInstruments.new()
-var encounter: EncounterPanel
+## What presses, shown by the strip of each MFD, by that of the gunner and by the lamp.
+var annunciator: Annunciator
+var gunner_strip: AlertStrip
+var lamp: AlarmLamp
 ## True at the gunner's post: the sky fills the view and turns with the turret.
 var manned := false
 ## Whether something over the view needs the mouse; the turret then lets it go.
@@ -118,7 +126,12 @@ func _init(catalogue: RefCounted) -> void:
 	gunsight.range_asked.connect(instruments.next_range)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
+	radar.join_pressed.connect(_join_from_radar)
+	radar.traffic_entered.connect(_tell_traffic)
+	alarms.hold_ms = int(float(radar.limits.hold_s) * 1000.0)
 	glass.radar = radar
+	annunciator = Annunciator.new(texts)
+	annunciator.radar = radar
 	glass.contact_settings = settings.contacts
 	_shade.color = Color(0, 0, 0, 0.72)
 	_shade.visible = false
@@ -138,14 +151,20 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.join_asked.connect(join_asked.emit)
 		unit.screen.fuel_gift_asked.connect(fuel_gift_asked.emit)
 		unit.screen.refuel_asked.connect(refuel_asked.emit)
+		unit.strip.silence_asked.connect(silence_alarm)
+		unit.strip.surrender_asked.connect(func() -> void: combat.surrender())
 		add_child(unit)
 		units.append(unit)
 		show_page(first, units.size() - 1)
 	hint.text = texts.text("client.aboard.close_screens")
 	hint.add_theme_color_override("font_color", Color("#7f9aab"))
 	add_child(hint)
-	_notice.add_theme_color_override("font_color", Color("#e8c070"))
-	add_child(_notice)
+	lamp = AlarmLamp.new(texts)
+	lamp.pressed.connect(silence_alarm)
+	add_child(lamp)
+	gunner_strip = AlertStrip.new(texts)
+	gunner_strip.bare = true
+	add_child(gunner_strip)
 	throttle_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	throttle_bar.add_theme_constant_override("separation", 8)
 	controls.add_theme_constant_override("separation", 24)
@@ -174,8 +193,7 @@ func watch_combat(fight: Combat) -> void:
 	gunsight.combat = fight
 	instruments.combat = fight
 	fight.struck.connect(near_field.strike)
-	encounter = EncounterPanel.new(texts, fight)
-	add_child(encounter)
+	annunciator.combat = fight
 
 
 ## Goes to the gunner's post, or back to the controls. The crew stops shooting while the player is
@@ -187,7 +205,6 @@ func man_turret(taken: bool) -> void:
 	combat.trigger = false
 	combat.release()
 	gunsight.manned = taken
-	encounter.manned = taken
 	if not taken:
 		_arm(false)
 	_lay_out()
@@ -216,9 +233,8 @@ func _lay_out() -> void:
 		part.position = upper.position
 		part.size = upper.size
 	hint.position = Vector2(12, 8)
-	_notice.position = Vector2(12, 34)
-	_notice.size.x = size.x * 0.34
-	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gunner_strip.position = Vector2(0.0, 14.0)
+	gunner_strip.size = Vector2(size.x, 40.0)
 	_shade.position = Vector2.ZERO
 	_shade.size = size
 	var lower := size.y - upper.end.y
@@ -238,6 +254,14 @@ func _lay_out() -> void:
 			var room := (size.x - controls_width - gap) / units.size()
 			var middle := room * (index + 0.5)
 			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side), room - 8.0)
+	# The lamp stands between the two MFDs, clear of their keys.
+	var middle_gap := maxf((size.x - controls_width - gap) / units.size() - side
+			- 2.0 * (MfdUnit.KEY.x + MfdUnit.GAP), 12.0)
+	lamp.size = Vector2(minf(middle_gap - 8.0, 84.0), 36.0)
+	lamp.position = Vector2((size.x - controls_width - gap) / 2.0 - lamp.size.x / 2.0,
+			upper.end.y + 18.0)
+	lamp.visible = not manned
+	gunner_strip.visible = manned
 	glass.visible = not manned
 	instruments.visible = manned
 	controls.visible = not manned
@@ -278,6 +302,7 @@ func show_page(page: String, index: int) -> void:
 	screen.refuel_armed = false
 	if page == MfdScreen.RADAR:
 		screen.radar = radar
+		radar.font = screen.font
 		screen.add_child(radar)
 		radar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_refresh_keys()
@@ -286,6 +311,11 @@ func show_page(page: String, index: int) -> void:
 func _refresh_keys() -> void:
 	for unit in units:
 		unit.refresh()
+
+
+## Whether a PLAN search takes the keys.
+func typing() -> bool:
+	return units.any(func(unit: MfdUnit) -> bool: return unit.screen.typing)
 
 
 ## A key of the keyboard: true when a PLAN search being typed took it (Escape and E included).
@@ -319,15 +349,15 @@ func _class_beside() -> String:
 	return ""
 
 
-## What the game has to tell, shown over the windshield until `clear_notice`.
+## What the game has to tell, shown on the strip of an MFD until `clear_notice`.
 func show_notice(text: String) -> void:
 	_notice_until_ms = 0
-	_notice.text = text
+	_notice = text
 
 
 func clear_notice(text: String) -> void:
-	if _notice.text == text:
-		_notice.text = ""
+	if _notice == text:
+		_notice = ""
 
 
 ## The answer to an order, shown on every PLAN, DATA and RADAR page, and on the lever for a jump.
@@ -484,6 +514,8 @@ func show_jump(phase: String, progress: float) -> void:
 
 func take_radar(message: Dictionary) -> bool:
 	sky.take_radar(message)
+	radar.time_rate = sky.time_rate
+	radar.quiet = _converging_place(Time.get_ticks_msec())
 	var taken: bool = radar.receive(message, Time.get_ticks_msec())
 	# A vessel that appears or is lost changes what the page can do.
 	for unit in units:
@@ -527,21 +559,114 @@ func _targets(now: int) -> Array[Dictionary]:
 	return found
 
 
-## Shows on the radar and on the glass who comes at the vessel: the attacker, or else the first
-## contact on a converging course. Nothing is told at a berth nor at the end of a flight, where
-## everyone converges.
+## The unit that shows RADAR, or null.
+func _radar_unit() -> MfdUnit:
+	for unit in units:
+		if unit.screen.radar != null:
+			return unit
+	return null
+
+
+## JOINDRE pressed on the page itself does what its key does.
+func _join_from_radar() -> void:
+	var unit := _radar_unit()
+	if unit != null:
+		unit.press(MfdScreen.JOIN_KEY)
+
+
+func _tell_traffic() -> void:
+	if visible and combat != null and combat.radar_works() and not combat.fighting() \
+			and alarms.sounding == 0:
+		_say("traffic")
+
+
+## Stops the alarm of the dangers of the moment; what tells them on the screens stays.
+func silence_alarm() -> void:
+	alarms.acknowledge()
+
+
+## Whether every course converges here by nature: at a berth, at the end of a flight, beside a
+## station. No alert is given there.
+func _converging_place(now: int) -> bool:
+	if not sky.on() or sky.moored():
+		return true
+	var near := _stations_near(now)
+	radar.take_stations(near)
+	var left := float(sky.pilot.get("flight", {}).get("arrival_ms", 0)) - sky.world_ms(now)
+	if left > 0.0 and left < float(radar.limits.within_s) * 1000.0 * sky.time_rate:
+		return true
+	var port_m := float(radar.limits.port_km) * 1000.0
+	for station: Dictionary in near:
+		if Vector2(station.at[0], station.at[1]).length() < port_m:
+			return true
+	return false
+
+
+## The stations in orbit within the farthest scale of the radar, each {name, at} from the vessel.
+func _stations_near(now: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var time := sky.world_ms(now)
+	var here := sky.vessel(now)
+	var farthest := float(radar.scales[-1]) * 1000.0
+	for dock: Dictionary in sky.docks:
+		if dock.get("latitude_ndeg") != null:
+			continue
+		var there := sky.from_frame(str(dock.body), time) - here
+		if there.length() <= farthest:
+			found.append({"name": str(dock.name), "at": [there.x, there.y]})
+	return found
+
+
+## Gives the alarm what comes at the vessel: the attacker, heard all over the vessel, or, from the
+## cockpit, the contacts on a conflicting course.
+func _follow_alarm(now: int) -> void:
+	var causes: Dictionary[String, int] = {}
+	if combat != null and combat.fighting():
+		causes[str(combat.attack.get("registration", ""))] = _threat_level()
+	elif visible:
+		for alert: Dictionary in radar.alerts:
+			causes[str(alert.blip.registration)] = int(alert.level)
+	alarms.take(causes, now)
+	sound.warn(alarms.sounding)
+
+
+## An attacker is a danger once it can fire.
+func _threat_level() -> int:
+	return Alarms.CAUTION if combat.approaching() or combat.warned() else Alarms.DANGER
+
+
+## Shows on the radar and on the glass who comes at the vessel: the attacker, or else the contacts
+## on a conflicting course.
 func _watch(now: int) -> void:
 	var threat := {}
 	if combat.fighting() and combat.radar_works():
 		var out := windshield.camera.basis * windshield.turn.inverse() * combat.attacker
 		threat = {"registration": str(combat.attack.get("registration", "")),
-				"vessel_class": str(combat.attack.get("vessel_class", "")), "at": [out.x, -out.z]}
+				"vessel_class": str(combat.attack.get("vessel_class", "")), "at": [out.x, -out.z],
+				"level": _threat_level()}
 	radar.threat = threat
-	var left := float(sky.pilot.get("flight", {}).get("arrival_ms", 0)) - sky.world_ms(now)
-	var ending: bool = left > 0.0 and left < radar.watch.within_s * 1000.0 * sky.time_rate
-	radar.converging = {} if not sky.on() or sky.moored() or ending or combat.fighting() \
-			or not combat.radar_works() else radar.first_converging(now)
-	encounter.converging = radar.converging
+	if combat.fighting() or not combat.radar_works():
+		radar.alerts.clear()
+	else:
+		radar.alerts = radar.conflicts(now)
+	var unit := _radar_unit()
+	radar.meeting = {} if unit == null else unit.screen.meeting()
+
+
+## Shows what presses on the strips and the lamp. The last MFD tells what the game has to tell; one
+## enlarged tells it only when no alert is on.
+func _tell_alerts(now: int) -> void:
+	var said := annunciator.read(sky.ran_dry(now))
+	var pressing: bool = said.level >= Alarms.CAUTION
+	var sounds := alarms.sounding >= Alarms.CAUTION
+	var yielding := annunciator.yielding()
+	for index in units.size():
+		var tells := not pressing if index == zoomed else index == units.size() - 1
+		units[index].strip.tell(said, sounds, _notice if tells else "", yielding)
+	if manned:
+		gunner_strip.tell(said if pressing or not said.idle else {"level": 0, "cells": []}, sounds,
+				"" if pressing else _notice)
+	lamp.level = said.level
 
 
 ## The world time left before the arrival, as NAV writes it; empty without a flight under way.
@@ -591,6 +716,9 @@ func _process(delta: float) -> void:
 		near_field.beside = _class_beside()
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)
+	_follow_alarm(now)
 	if _notice_until_ms > 0 and now > _notice_until_ms:
 		show_notice("")
+	if visible:
+		_tell_alerts(now)
 	_hear(now, delta)

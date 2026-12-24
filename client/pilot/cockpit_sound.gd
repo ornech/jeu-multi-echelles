@@ -2,12 +2,14 @@ extends Node
 ## The sounds heard from the pilot seat, each telling a state of the vessel: the engines at the
 ## strength they push with, the jump field while it bends the sky, the clamps taken or let go at a
 ## berth, one soft note for a refused order or a flight cut short, a higher one when the jump
-## becomes possible. In a fight: the shots of the turret, a dull blow for each hit taken, two soft
-## notes when an attack begins, a hum that dies away when a system fails. After it: two rising notes
+## becomes possible. In a fight: the shots of the turret, a dull blow for each hit taken, a hum that dies away when a system fails. After it: two rising notes
 ## for a repair or, higher, for a bounty paid, the same low note twice for people hurt, a breath of
-## air for the cargo gone. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
+## air for the cargo gone. Silence means the vessel coasts. The proximity alarm has a
+## sound for each level, told apart by its rhythm as by its pitch: one brief tick for traffic nearby,
+## two tones repeated slowly for a conflicting course, two high tones without a pause for a danger.
 
 const Synth := preload("res://audio/synth.gd")
+const Alarms := preload("res://pilot/alarms.gd")
 ## The recorded shot of the turret, present on some machines only: its licence keeps it out of the
 ## repository.
 const CANNON := "res://audio/local/cannon.wav"
@@ -18,6 +20,9 @@ var _engine: AudioStreamPlayer
 var _jump: AudioStreamPlayer
 var _once: Dictionary[String, AudioStreamPlayer] = {}
 var _levels := {"engine": 0.0, "jump": 0.0}
+## The alarms by level, and the one that sounds.
+var _alarms: Dictionary[int, AudioStreamPlayer] = {}
+var _alarm := 0
 ## The last sound played once.
 var _last := ""
 
@@ -36,12 +41,16 @@ func _ready() -> void:
 		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
 		"bolt": _player(_cannon(CANNON), 4),
 		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
-		"alert": _player(Synth.once(_alert(), 0.6)),
+		"traffic": _player(Synth.once(_beeps([1320.0], 0.05, 0.02), 0.7)),
 		"failure": _player(Synth.once(_dying(1.6), 0.6)),
 		"repaired": _player(Synth.once(_pair(262.0, 330.0), 0.6)),
 		"wounded": _player(Synth.once(_pair(196.0, 196.0), 0.6)),
 		"lost": _player(Synth.once(Synth.hiss(1.4), 0.6)),
 		"bounty": _player(Synth.once(_pair(392.0, 523.0), 0.6)),
+	}
+	_alarms = {
+		Alarms.CAUTION: _player(Synth.loop(_beeps([660.0, 495.0], 0.22, 1.9), 0.8, 0.0)),
+		Alarms.DANGER: _player(Synth.loop(_beeps([1046.0, 784.0], 0.11, 0.03), 0.9, 0.0)),
 	}
 
 
@@ -54,6 +63,20 @@ func follow(thrust: float, field: float, delta: float) -> void:
 	_fade(_jump, "jump", clampf(field, 0.0, 1.0), step)
 
 
+## Sounds the alarm of `level` without end; 0 stops it.
+func warn(level: int) -> void:
+	if level == _alarm:
+		return
+	_alarm = level
+	for of: int in _alarms:
+		if of == level:
+			_alarms[of].volume_db = float(_settings["caution_db" if of == Alarms.CAUTION
+					else "danger_db"])
+			_alarms[of].play()
+		else:
+			_alarms[of].stop()
+
+
 ## Plays one of the sounds of `_once`.
 func play(sound: String) -> void:
 	_last = sound
@@ -64,7 +87,7 @@ func play(sound: String) -> void:
 
 ## The levels of the loops, whether they play, and the last sound played once.
 func mix_state() -> Dictionary:
-	return {"engine": _levels.engine, "jump": _levels.jump, "last": _last,
+	return {"engine": _levels.engine, "jump": _levels.jump, "last": _last, "alarm": _alarm,
 			"engine_on": _engine.playing, "jump_on": _jump.playing}
 
 
@@ -115,9 +138,20 @@ static func _shot(seconds: float) -> PackedFloat32Array:
 	return out
 
 
-## An attack begins: two soft notes, the second lower.
-static func _alert() -> PackedFloat32Array:
-	return _pair(330.0, 247.0)
+## Clear tones of `length` seconds one after the other, then `pause` seconds of silence: the odd
+## harmonics make them carry over the engines.
+static func _beeps(tones: Array[float], length: float, pause: float) -> PackedFloat32Array:
+	var out := Synth.buffer(length * tones.size() + pause)
+	for i in out.size():
+		var t := float(i) / Synth.RATE
+		var which := int(t / length)
+		if which >= tones.size():
+			break
+		var inside := t - which * length
+		var edge := smoothstep(0.0, 0.006, inside) * smoothstep(length, length - 0.012, inside)
+		var turn := TAU * tones[which] * inside
+		out[i] = edge * (sin(turn) + sin(turn * 3.0) * 0.28 + sin(turn * 5.0) * 0.12)
+	return out
 
 
 ## Two soft notes, the second half a second after the first.

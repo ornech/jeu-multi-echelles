@@ -206,12 +206,30 @@ func _ground_latitude(name: String, key: String) -> float:
 	return 0.0
 
 
-## The position of a body from the root of the sky at `time_ms`, in metres: its orbit added to
-## those of the bodies it turns around, the orbit of a system included.
-func absolute(key: String, time_ms: float) -> Vector2:
+## The position of a body from the frame of the vessel at `time_ms`, in metres. The way common to
+## both is never added: it would drown a station in its rounding.
+func from_frame(key: String, time_ms: float) -> Vector2:
+	var frame := str(pilot.get("frame", ""))
+	var at := absolute(key, time_ms, frame)
+	return at if _turns_around(key, frame) else at - absolute(frame, time_ms)
+
+
+func _turns_around(key: String, centre: String) -> bool:
+	for depth in bodies.size():
+		if key == centre:
+			return true
+		var body: Dictionary = bodies.get(key, {})
+		key = str(body.get("centre", body.get("system_centre", "")))
+	return false
+
+
+## The position of a body from the root of the sky, or from `root` if it turns around it, at
+## `time_ms`, in metres: its orbit added to those of the bodies it turns around, the orbit of a
+## system included.
+func absolute(key: String, time_ms: float, root := "") -> Vector2:
 	var at := Vector2.ZERO
 	for depth in bodies.size():
-		if not bodies.has(key):
+		if key == root or not bodies.has(key):
 			break
 		var body: Dictionary = bodies[key]
 		var up := str(body.get("centre", body.get("system_centre", "")))
@@ -391,6 +409,12 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 			down = offset * ratio
 	return {"camera": eye, "bodies": placed, "down": down,
 			"light": absolute(_frame, time).normalized() if bodies.has(_frame) else Vector2.ZERO}
+
+
+## Whether the flight under way has run out of fuel at `now_ms`.
+func ran_dry(now_ms: int) -> bool:
+	var flight: Dictionary = pilot.get("flight", {})
+	return not flight.is_empty() and bool(flight.runs_dry) and world_ms(now_ms) >= float(flight.end_ms)
 
 
 ## Whether the vessel is at a berth.

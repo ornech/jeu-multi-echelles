@@ -1,13 +1,18 @@
 {
-  "_comment": "Display settings of the radar (specs/noyau/radar-mfd.md, 3.3; mfd-pilote.md, 3.6). 'start_labels': what the blips show at opening, 0 nothing, 1 registration, 2 and class, 3 and velocity vector. 'watch': a contact is told as converging when it will pass within miss_km of the vessel in less than within_s real seconds.",
-  "scales_km": [
-    100,
-    1000,
-    10000,
-    100000
-  ],
+  "_comment": "Display settings of the radar (specs/noyau/radar-mfd.md, 3.3 and 3.5; mfd-pilote.md, 3.6). 'start_labels': what the blips show at opening, 0 nothing, 1 registration, 2 and class, 3 and velocity vector. 'alerts': a contact is traffic within traffic_km; its course conflicts when it will pass within miss_km in less than within_s real seconds; it is a danger within danger_km or less than danger_s before it passes. Slower than slow_m_s beside the vessel, it is alongside and no conflict. No alert within port_km of a station.",
+  "scales_km": [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000],
   "start_km": 10000,
   "labelled": 20,
   "start_labels": 1,
-  "watch": {"miss_km": 500, "within_s": 60}
+  "alerts": {
+    "statut": "DÉCISION DE CONCEPTION",
+    "traffic_km": 1000,
+    "miss_km": 50,
+    "within_s": 60,
+    "danger_km": 50,
+    "danger_s": 10,
+    "slow_m_s": 10,
+    "port_km": 200,
+    "hold_s": 5
+  }
 }

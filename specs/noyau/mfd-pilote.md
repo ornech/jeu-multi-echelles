@@ -52,6 +52,7 @@ Un vaisseau dont la classe ne déclare pas une propriété de la convention du v
 Repris de `tools/deck/mfd/mfd_screen.gd` et `mfd_unit.gd` :
 
 - écran carré de 600 unités de dessin, mis à l'échelle ; fond noir ; police à chasse fixe ; couleurs d'Orbiter (vert, vert sombre, jaune, gris, rouge, ambre) ;
+- au-dessus de la page, la **bande d'état** : alertes en paramètres et valeurs (`radar-mfd.md`, 3.5) ; celle du dernier MFD porte aussi les messages du jeu (radio, amarrage) ;
 - en-tête : « PAGE : nom du vaisseau », et l'heure du monde affichée ;
 - six touches de chaque côté, dont les libellés et voyants suivent la page ;
 - touches LUM − et LUM + sur chaque page : luminosité de l'écran ;
@@ -143,9 +144,9 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 ### 3.8 RADAR et COMM
 
 - **RADAR** : le panneau de `radar-mfd.md`, dans l'écran, sans boutons propres ; deux touches latérales le règlent (consigne de JF du 2026-12-04) :
-  - **PORTÉE** : un appui passe à l'échelle suivante de `client/data/radar.json`, après la dernière revient à la première ; la touche affiche l'échelle en cours ;
+  - **PORTÉE** : un appui passe de l'échelle automatique aux échelles fixes de `client/data/radar.json`, puis revient à l'automatique ; la touche affiche l'échelle en cours ;
   - **ÉTIQ.** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe, ex. « Polo »), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04). Les 20 étiquettes au plus restent sur les plus proches.
-  - **VAISS ▲ / ▼** : choisit un vaisseau nommé, du plus proche au plus lointain, à toute échelle ; l'écran l'encadre et donne sa classe, son immatriculation, sa distance et, pour un pirate, sa bande ;
+  - **VAISS ▲ / ▼** : choisit un vaisseau nommé, les dangers d'abord puis du plus proche au plus lointain, à toute échelle ; l'écran l'encadre et donne sa classe, son immatriculation, sa distance et, pour un pirate, sa bande ;
   - **JOINDRE** : ordonne de rejoindre ce vaisseau (`rendez-vous.md`, 3.4 bis) ; l'accord ou la raison du refus s'affiche sur la page (choix de JF du 2026-12-24).
 - **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`.
 
@@ -153,7 +154,7 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 
 Reprise de `tools/deck/cockpit/cockpit.gd` :
 
-- **Lampe d'alarme**, au-dessus du pare-brise. Éteinte, sauf quand le vol reçu finit à sec (`runs_dry`) et que l'heure affichée a passé `end_ms`. Elle clignote alors : « ALARME · PANNE SÈCHE ».
+- **Lampe d'alarme** « ALARME », sur la planche de bord, entre les deux MFD. Elle s'allume aux niveaux 2 et 3 des alertes et quand le vol finit à sec (`runs_dry`) après `end_ms`. Un clic coupe le son ; la raison est écrite sur la bande d'état des MFD (`radar-mfd.md`, 3.5).
 - **Symboles sur le pare-brise** :
   - le réticule au centre ;
   - un cadre d'angles sur chaque astre visible, avec son nom et sa distance ; plus marqué pour l'astre de destination ;

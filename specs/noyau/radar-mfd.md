@@ -49,15 +49,18 @@ Choisir l'entrée `client.view.radar` (quatrième de la liste) lance l'agent en 
 
 ### 3.3 Panneau radar (RM2, RM4)
 
-Le panneau `radar` s'ajoute au registre des panneaux. Il dessine :
+La page RADAR dessine :
 
-- au centre, le vaisseau du personnage ;
-- des cercles de distance, au quart, à la moitié et à la totalité de l'échelle, avec leur valeur ;
-- chaque plot dont la distance est au plus l'échelle, à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ;
-- pour chacun des 20 plus proches à l'échelle, une étiquette : le libellé traduit de sa classe (clé `vessel_class`) et son immatriculation ;
+- au centre, le vaisseau du personnage ; des cercles au quart, à la moitié et à la totalité de l'échelle, avec leur valeur ;
+- chaque plot à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ; un plot connu hors échelle est un trait sur le bord du cercle, dans sa direction ;
+- pour chacun des 20 plus proches à l'échelle, une étiquette ; les stations en orbite, comme repères ;
+- à côté, la **liste** des contacts et leur distance, les plus dangereux d'abord, marqués « ! » ;
+- dessous, la **cible**, en paramètres et valeurs : CIBLE, CLASSE, DIST, VIT, PASSE (passage au plus près), T, RENDEZ-VOUS et CARBURANT estimés, bouton JOINDRE ;
 - l'état : `client.radar.off` (vaisseau amarré) ou `client.radar.unavailable` (hors de la passerelle), sans plot.
 
-Les échelles et le nombre d'étiquettes viennent d'un fichier du client, `client/data/radar.json` : échelles 100, 1 000, 10 000 et 100 000 km ; 20 étiquettes ; échelle de départ 10 000 km. Ce sont des réglages d'affichage, non des valeurs du monde. Deux boutons changent d'échelle.
+Un clic sur un plot, un trait du bord ou une ligne de la liste choisit la cible. L'échelle est **automatique** : elle montre l'agresseur ou le premier danger, la cible, sinon les trois contacts les plus proches. La touche PORTÉE passe aux échelles fixes, puis revient à l'automatique.
+
+Les échelles, le nombre d'étiquettes et les seuils des alertes sont dans `client/data/radar.json` : réglages d'affichage, non des valeurs du monde.
 
 ### 3.4 Mouvement : vecteurs et interpolation
 
@@ -66,7 +69,24 @@ Les plots de deux images successives se reconnaissent par leur immatriculation.
 - **Vecteur** : un trait du plot vers sa position plus le déplacement constaté entre les deux dernières images (déplacement relatif sur un tick). Un plot vu pour la première fois n'en a pas.
 - **Interpolation** : l'affichage a une image de retard. À l'arrivée de l'image *n*, chaque plot part de sa position dans l'image *n − 1* et rejoint celle de l'image *n* en ligne droite, sur la durée mesurée entre les arrivées des images *n − 1* et *n* (à la première, la période d'une seconde). Ainsi, à l'arrivée d'une image, aucun plot ne saute : l'écart affiché est nul, sous les 10 m demandés. Un plot nouveau apparaît à sa position ; un plot disparu s'efface.
 
-### 3.5 Coût
+### 3.5 Alertes de proximité (choix de JF du 2026-12-25)
+
+Le client prolonge la course de chaque plot connu d'après ses dernières images, poussée comprise, et calcule son passage au plus près. Une course est conflictuelle quand elle passe à moins de 50 km.
+
+| Niveau | Condition | Écran | Son |
+| --- | --- | --- | --- |
+| 1, trafic | à moins de 1 000 km, course non conflictuelle | plot vert, « TRAFIC » | un tic à l'entrée |
+| 2, attention | course conflictuelle, passage dans moins de 60 s | « ATTENTION », plot et trajectoire ambre | deux tons lents, répétés |
+| 3, danger | course conflictuelle, à moins de 50 km ou passage dans moins de 10 s | « DANGER » rouge clignotant, voyant ALARME | alarme rapide, continue |
+
+- Les durées sont en secondes réelles.
+- **Bande d'état** : chaque MFD en porte une, en haut, quelle que soit sa page. Elle ne montre qu'une chose, la plus pressante : combat, issue du combat, panne sèche, course conflictuelle, système hors service, trafic, sinon « VEILLE ». Elle n'écrit **jamais de phrase** : des paramètres et leur valeur (« DANGER MEC-0147 · DIST 6 177 km · PASSE 0 km · T 4 s »).
+- **Rien sur le pare-brise** : le HUD ne porte que des symboles, dont les repères colorés des vaisseaux. À la tourelle, sans MFD, les mêmes valeurs sont écrites en haut de la vue, sans fond.
+- **Acquittement** : la touche K, un clic sur le voyant ou sur la bande coupe le son ; l'écran reste. Un autre danger, ou le même qui s'aggrave, le relance.
+- Aucune alerte à quai, dans les 60 dernières secondes d'un vol ni à moins de 200 km d'une station, où toutes les courses convergent : la bande affiche « ZONE DE PORT ». Aucune non plus pour un contact à moins de 10 m/s, qui navigue de conserve, ni pour un vaisseau muet, dont la course n'est pas suivie.
+- Les vaisseaux ne se heurtent pas encore : hors attaque, le niveau 3 avertit seulement.
+
+### 3.6 Coût
 
 Le calcul d'une image affichée (positions interpolées, plots à l'échelle, choix des 20 étiquettes) se fait en moins de 16 ms pour 1 500 plots, mesure rapportée par le test (RF-T08). Le dessin ne refait pas ce calcul.
 
@@ -91,8 +111,11 @@ Mesure du 2026-12-04 (RF-T08, Godot sans affichage) : 4,9 ms pour 1 500 plots à
 | RF-T05 | 3.3 | Les états `off` et `unavailable` affichent leur texte et aucun plot. | négatif |
 | RF-T06 | 3.4 | Le vecteur d'un plot vaut le déplacement entre deux images ; un plot nouveau n'en a pas. | exemple |
 | RF-T07 | 3.4, RF-I3 | À l'arrivée d'une image, la position affichée de chaque plot ne change pas ; à mi-durée, elle est au milieu des deux images. | propriété |
-| RF-T08 | 3.5 | Le calcul d'une image affichée de 1 500 plots prend moins de 16 ms (mesure rapportée). | propriété |
+| RF-T08 | 3.6 | Le calcul d'une image affichée de 1 500 plots prend moins de 16 ms (mesure rapportée). | propriété |
 | RF-T09 | RF-I4 | Chaque identifiant de texte du panneau est traduit dans `client/locale/fr.po` ; le script du panneau ne contient aucun libellé de classe. | propriété |
+| RF-T10 | 3.5 | Une course qui passe à moins de 50 km dans moins de 60 s est au niveau 2, à moins de 10 s au niveau 3 ; une course lointaine, lente ou qui s'éloigne n'alerte pas ; près d'une station, rien n'alerte. | exemple |
+| RF-T11 | 3.5 | Acquittée, l'alarme se tait ; elle reprend si le danger s'aggrave ou si un autre survient. | exemple |
+| RF-T12 | 3.3 | Un clic sur un plot, sur le bord ou dans la liste choisit la cible, l'échelle automatique la suit, et JOINDRE envoie l'ordre. | exemple |
 
 ## 6. Cas limites
 

@@ -4,6 +4,7 @@ extends Control
 ## licence, (c) 2000-2026 Martin Schweiger). The keys on both sides of the screen set what the
 ## page shows. Every value of the world comes from the messages the sky state keeps.
 
+const Courses := preload("res://panels/courses.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
@@ -37,6 +38,8 @@ const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": Comm
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
+## The key that sends the order of the page: JOINDRE on RADAR.
+const JOIN_KEY := 8
 const LINE := 18.0
 const FONT_SIZE := 14
 const SMALL_SIZE := 11
@@ -200,15 +203,15 @@ func keys() -> Dictionary:
 						PlanPage.overdrive(self))}), null, _overdrive]
 		RADAR:
 			if radar != null:
-				found[0] = [t("key.range", {"km": int(radar.scales[radar.scale_index])}), null,
-						radar.next_scale]
+				found[0] = [t("key.range_auto") if radar.automatic else t("key.range",
+						{"km": int(radar.scales[radar.scale_index])}), null, radar.next_scale]
 				found[1] = [t("key.labels", {"shown": t("radar.labels.%d" % radar.labels)}), null,
 						radar.next_labels]
 				if not radar.targets().is_empty():
 					found[2] = [t("key.previous_vessel"), null, radar.choose.bind(-1)]
 					found[3] = [t("key.next_vessel"), null, radar.choose.bind(1)]
-				if not radar.target().is_empty() and PlanPage.acceleration(self) > 0:
-					found[8] = [t("key.join"), null, _join_target]
+				if not meeting().is_empty():
+					found[JOIN_KEY] = [t("key.join"), null, _join_target]
 	return found
 
 
@@ -284,6 +287,24 @@ func _link(by: int) -> void:
 func _join() -> void:
 	answer = {}
 	join_asked.emit(str(DataPage.chosen(self).registration), PlanPage.acceleration(self))
+
+
+## What it takes to join the vessel chosen on RADAR at the profile of PLAN, as things stand:
+## {duration_ms, fuel_kg, dry}; empty when it cannot be asked.
+func meeting() -> Dictionary:
+	var known: Dictionary = radar.target() if radar != null else {}
+	var thrust := PlanPage.acceleration(self)
+	if known.is_empty() or thrust <= 0:
+		return {}
+	var image_s: float = radar.duration_ms / 1000.0 * sky.time_rate
+	var velocity := [0.0, 0.0]
+	if not known.vector.is_empty():
+		velocity = [known.vector[0] / image_s, known.vector[1] / image_s]
+	var seconds := Courses.meeting_s(known.to, velocity, thrust / 1000.0)
+	var share := minf(thrust / maxf(float(vessel().get("max_acceleration_mm_s2", 0)), 1.0), 1.0)
+	var burned := ceilf(float(vessel().get("fuel_flow_g_s", 0)) / 1000.0 * share * seconds)
+	return {"duration_ms": seconds * 1000.0, "fuel_kg": burned,
+			"dry": burned > float(vessel().get("fuel_kg", 0))}
 
 
 func _join_target() -> void:

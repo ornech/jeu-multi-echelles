@@ -1,0 +1,103 @@
+extends RefCounted
+## What the alert strip of the MFDs shows (specs/noyau/radar-mfd.md, 3.5): one thing at a time, the
+## most pressing, as names of parameters and their values, never as a sentence.
+
+const RadarPanel := preload("res://panels/radar_panel.gd")
+const Combat := preload("res://pilot/combat.gd")
+const Alarms := preload("res://pilot/alarms.gd")
+const SYSTEMS: Array[String] = ["propulsion", "turret", "radar"]
+## An outcome that leaves the vessel wanted by the State whose navy it met.
+const WANTED: Array[String] = [Combat.REPELLED, Combat.ESCAPED]
+
+var texts: RefCounted
+var combat: Combat
+var radar: RadarPanel
+
+
+func _init(catalogue: RefCounted) -> void:
+	texts = catalogue
+
+
+## The level of alert, 0 to 3, the cells to show, each [name, value], and whether they only tell
+## that all is quiet. `dry`: the flight has run out of fuel.
+func read(dry := false) -> Dictionary:
+	if combat != null and combat.fighting():
+		return _said(Alarms.CAUTION if combat.approaching() or combat.warned() else Alarms.DANGER,
+				_fight())
+	if combat != null and combat.showing() and combat.outcome() != "":
+		return _said(0, _outcome())
+	if dry:
+		return _said(Alarms.DANGER, [_cell("fuel", _t("kg", "0"))])
+	if radar != null and not radar.alerts.is_empty():
+		var alert: Dictionary = radar.alerts[0]
+		return _said(alert.level, [_cell(str(int(alert.level)), alert.blip.registration),
+				_cell("distance", _km(alert.distance_m)), _cell("pass", _km(alert.miss_m)),
+				_cell("time", _s(alert.in_s))])
+	var broken := broken_systems()
+	if not broken.is_empty():
+		var cells := []
+		for system: String in broken:
+			cells.append([texts.text("client.combat.system." + system), _t("out")])
+		return _said(Alarms.CAUTION, cells + [_cell("repair", _s(combat.repaired_in_s))])
+	if radar != null and radar.state == "on":
+		if radar.quiet:
+			return _said(0, [_cell("0", _t("port"))], true)
+		var near := radar.traffic()
+		if not near.is_empty():
+			return _said(Alarms.TRAFFIC, [_cell("1", near.registration),
+					_cell("distance", _km(near.distance_m))])
+	return _said(0, [_cell("0", _t("none"))], true)
+
+
+## The words of the key that gives the cargo up, or pays the navy; empty without a fight.
+func yielding() -> String:
+	if combat == null or not combat.fighting():
+		return ""
+	return _t("yield" if combat.navy() == "" else "pay")
+
+
+## The systems out of order.
+func broken_systems() -> Array[String]:
+	return SYSTEMS.filter(func(system: String) -> bool:
+		return combat != null and combat.damage.get(system, false))
+
+
+func _fight() -> Array:
+	var who := _cell("attacker", str(combat.attack.get("registration", ""))) \
+			if combat.navy() == "" else _cell("navy", combat.navy())
+	var metres := _km(combat.attacker.length())
+	if combat.warned():
+		return [who, _cell("distance", metres), _cell("fire" if combat.navy() != "" else "reply",
+				_s(combat.warning_s))]
+	if combat.approaching():
+		return [who, _cell("distance", metres), _cell("fire", _s(combat.contact_s))]
+	return [who, _cell("hull", _t("pct", str(ceili(combat.our_hull)))),
+			_cell("enemy", _t("pct", str(ceili(combat.their_hull)))),
+			_cell("flight", _s(maxf(combat.left_s, 0.0)))]
+
+
+func _outcome() -> Array:
+	var cells := [_cell("fight", _t("outcome." + combat.outcome()))]
+	if combat.navy() != "" and combat.outcome() in WANTED:
+		cells.append(_cell("status", _t("wanted")))
+	return cells
+
+
+func _said(level: int, cells: Array, idle := false) -> Dictionary:
+	return {"level": level, "cells": cells, "idle": idle}
+
+
+func _cell(name: String, value: String) -> Array:
+	return [_t("name." + name), value]
+
+
+func _t(key: String, value := "") -> String:
+	return texts.text("client.alert." + key, {} if value == "" else {"v": value})
+
+
+func _km(metres: float) -> String:
+	return _t("km", RadarPanel.grouped(metres / 1000.0))
+
+
+func _s(seconds: float) -> String:
+	return _t("s", str(ceili(seconds)))

@@ -74,13 +74,7 @@ Choix de JF du 2026-12-24.
 ## 4. Ce que sait l'équipage
 Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début de l'attaque, l'heure où il sera à portée et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
 
-Le client affiche trois niveaux d'alerte, à la passerelle et à la tourelle, les deux derniers avec un son discret à leur apparition :
-
-- **veille** : un vaisseau se rapproche sur une trajectoire convergente ;
-- **alerte** : un agresseur arrive ; sa distance et le temps avant qu'il soit à portée sont affichés ;
-- **danger** : il est à portée.
-
-La veille ne dit pas les intentions du vaisseau. Radar en panne, elle disparaît.
+L'agresseur suit les niveaux d'alerte de proximité (`radar-mfd.md`, 3.5), avec le mot AGRESSEUR : « attention » pendant son approche, avec DIST et TIR (temps avant qu'il soit à portée), « danger » dès qu'il peut tirer, avec COQUE, ENNEMI et FUITE. La touche SE RENDRE (PAYER face à une marine) est sur la bande d'état des MFD. Son alarme s'entend dans tout le vaisseau, et radar en panne aussi.
 
 ## 5. Systèmes endommagés
 L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni départ, ni dégagement, ni saut ; radar en panne, plus d'image ; tourelle en panne, plus de tir. Un vol déjà lancé va à son terme.

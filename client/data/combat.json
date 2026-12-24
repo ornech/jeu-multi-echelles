@@ -26,6 +26,6 @@
   "radar_km": [3, 100, 1000, 10000, 100000],
   "radar_start_km": 10000,
   "relay": {"interval_s": 0.1, "silence_s": 2.0},
-  "sound": {"bolt_db": -11, "impact_db": -13, "alert_db": -17,
+  "sound": {"bolt_db": -11, "impact_db": -13,
     "failure_db": -15, "repaired_db": -18, "wounded_db": -17, "lost_db": -19, "bounty_db": -18}
 }

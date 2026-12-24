@@ -1550,7 +1550,12 @@ func test_radar_texts() -> bool:
 	var source := FileAccess.get_file_as_string("res://panels/radar_panel.gd")
 	var ids := RegEx.create_from_string("\"(client\\.[a-z_.]+)\"").search_all(source) \
 			.map(func(found: RegExMatch) -> String: return found.get_string(1))
-	expect(ids.size() >= 6, "the panel uses %s" % [ids])
+	expect(ids.size() >= 12, "the panel uses %s" % [ids])
+	# A key built from a prefix is checked with the names given to it.
+	ids = ids.filter(func(id: String) -> bool: return not id.ends_with("."))
+	for built: Array in [["_cell", "client.radar.name."], ["_unit", "client.alert."]]:
+		for found in RegEx.create_from_string(built[0] + "\\(\"([a-z_]+)\"").search_all(source):
+			ids.append(built[1] + found.get_string(1))
 	for id: String in ids + ["client.view.radar"]:
 		expect(not String(texts.translation.get_message(id)).is_empty(), "untranslated: " + id)
 	expect(not source.contains("vessel_class."), "the panel names a class key")
@@ -5029,16 +5034,17 @@ func test_mfd_radar_keys() -> bool:
 	view.show_page(MfdScreen.RADAR, 0)
 	var unit: Control = view.units[0]
 	var radar: RadarPanel = view.radar
-	var first := radar.scale_index
+	expect(radar.automatic and unit.keys[0].text == unit.screen.t("key.range_auto"),
+			"the scale does not start automatic: %s" % unit.keys[0].text)
 	var seen := []
 	for step in radar.scales.size():
+		unit.press(0)
 		seen.append(radar.scale_index)
-		unit.press(_key(unit, "key.range"))
-	seen.sort()
-	expect(seen == range(radar.scales.size()) and radar.scale_index == first,
-			"PORTÉE goes through %s" % [seen])
-	expect(unit.keys[0].text == unit.screen.t("key.range",
-			{"km": int(radar.scales[first])}), "PORTÉE shows %s" % unit.keys[0].text)
+		expect(not radar.automatic and unit.keys[0].text == unit.screen.t("key.range",
+				{"km": int(radar.scales[step])}), "PORTÉE shows %s" % unit.keys[0].text)
+	expect(seen == range(radar.scales.size()), "PORTÉE goes through %s" % [seen])
+	unit.press(0)
+	expect(radar.automatic, "PORTÉE does not come back to the automatic scale")
 	radar.set_scale_index(radar.scales.size() - 1)
 	radar.receive(_radar_message(1, [_blip(1000, 2000, "A")]), 0)
 	radar.receive(_radar_message(2, [_blip(1100, 1950, "A")]), 1000)
@@ -5073,7 +5079,7 @@ func test_radar_target_joined() -> bool:
 	expect(radar.chosen == "A", "the nearest is not chosen first: %s" % radar.chosen)
 	unit.press(3)
 	expect(radar.chosen == "B", "the next is %s" % radar.chosen)
-	var told := str(radar.target_lines())
+	var told := str(radar.target_cells())
 	expect("Kesh" in told and "5" in told, "the target is told as %s" % told)
 	var asked := []
 	unit.screen.join_asked.connect(func(registration: String, _acceleration: Variant) -> void:
@@ -5085,10 +5091,10 @@ func test_radar_target_joined() -> bool:
 	view.depart_result({"type": "intent.result", "outcome": "refused",
 			"reason": "departure.not_detected"})
 	expect(radar.answer.refused and view.texts.text("departure.not_detected")
-			in str(radar.target_lines()), "the refusal is hidden: %s" % [radar.target_lines()])
+			in str(radar.target_cells()), "the refusal is hidden: %s" % [radar.target_cells()])
 	view.take_radar(_radar_message(2, [_blip(2000, 0, "A")]))
 	expect(radar.target().is_empty() and _key(unit, "key.join") < 0, "a vessel lost is joined")
-	expect("B" in str(radar.target_lines()), "the loss of the target is hidden")
+	expect("B" in str(radar.target_cells()), "the loss of the target is hidden")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -5098,15 +5104,18 @@ func test_radar_target_joined() -> bool:
 func test_mfd_lamp() -> bool:
 	var arriving := _flight()
 	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, arriving))
-	expect(not view.glass.alarm(), "the lamp is lit on a flight that arrives")
+	view._tell_alerts(Time.get_ticks_msec())
+	expect(not view.lamp.lit(), "the lamp is lit on a flight that arrives")
 	var dry := _flight()
 	dry.runs_dry = true
 	dry.end_ms = 300000
 	view.take_pilot(_pilot_message(0, 0, dry), Time.get_ticks_msec())
-	expect(view.glass.alarm(), "the lamp is dark after a dry end")
+	view._tell_alerts(Time.get_ticks_msec())
+	expect(view.lamp.lit(), "the lamp is dark after a dry end")
 	dry.end_ms = 900000
 	view.take_pilot(_pilot_message(0, 0, dry), Time.get_ticks_msec())
-	expect(not view.glass.alarm(), "the lamp is lit before the dry end")
+	view._tell_alerts(Time.get_ticks_msec())
+	expect(not view.lamp.lit(), "the lamp is lit before the dry end")
 	view.free()
 	return true
 
@@ -7635,9 +7644,13 @@ func test_cockpit_sounds() -> bool:
 	fight.free()
 	root.add_child(alone)
 	print("cockpit sounds made in %d ms" % ((Time.get_ticks_usec() - before) / 1000))
-	for told: String in ["failure", "repaired", "wounded", "lost", "bounty"]:
+	for told: String in ["failure", "repaired", "wounded", "lost", "bounty", "traffic"]:
 		alone.play(told)
 		expect(alone.mix_state().last == told, "%s is not heard" % told)
+	for level: int in [2, 3, 0]:
+		alone.warn(level)
+		for of: int in alone._alarms:
+			expect(alone._alarms[of].playing == (of == level), "at %d, the alarm %d" % [level, of])
 	alone.free()
 	view.set_process(false)
 	view._process(5.0)
@@ -7680,7 +7693,7 @@ func test_cockpit_clamps_heard() -> bool:
 
 const Combat := preload("res://pilot/combat.gd")
 const Aftermath := preload("res://pilot/aftermath.gd")
-const EncounterPanel := preload("res://pilot/encounter_panel.gd")
+const Annunciator := preload("res://pilot/annunciator.gd")
 const Hull := preload("res://pilot/hull.gd")
 
 
@@ -7746,47 +7759,203 @@ func test_attacker_seen_coming() -> bool:
 	return true
 
 
-## The three levels of alert, on the panel of the encounter.
+## The three levels of alert: who conflicts, how pressing it is, and how the panel tells it.
 func test_alert_levels() -> bool:
 	var texts := Texts.new()
 	var radar := RadarPanel.new()
 	radar.texts = texts
+	radar.time_rate = 24.0
 	var ship := func(x: int, y: int, name: String) -> Dictionary:
 		return {"dx_m": x, "dy_m": y, "vessel_class": "vessel_class.polo", "registration": name}
-	# One comes straight at us, one passes far away, one goes with us, one is already alongside.
-	radar.receive(_radar_message(1, [ship.call(20000000, 0, "A"), ship.call(20000000, 9000000, "B"),
-			ship.call(0, 5000000, "C"), ship.call(1000, 0, "D")]), 1000)
-	expect(radar.first_converging(1000).is_empty(), "a first image tells no course")
-	radar.receive(_radar_message(2, [ship.call(19000000, 0, "A"), ship.call(19000000, 9000000, "B"),
-			ship.call(0, 5000000, "C"), ship.call(900, 0, "D")]), 3000)
-	radar.receive(_radar_message(3, [ship.call(18000000, 0, "A"), ship.call(18000000, 9000000, "B"),
-			ship.call(0, 5000000, "C"), ship.call(800, 0, "D")]), 5000)
-	var first := radar.first_converging(7000)
-	expect(not first.is_empty() and first.blip.registration == "A" and absf(first.in_s - 36.0) < 0.5
-			and first.distance_m < 1.0, "converging: %s" % [first])
+	# A comes straight at us, B passes far away, C goes with us, D is alongside, E passes at 60 km.
+	var image := func(tick: int, x: int, d: int) -> void:
+		radar.receive(_radar_message(tick, [ship.call(x, 0, "A"), ship.call(x, 9000000, "B"),
+				ship.call(0, 5000000, "C"), ship.call(d, 0, "D"), ship.call(x, 60000, "E")]),
+				tick * 2000 - 1000)
+	image.call(1, 20000000, 1000)
+	expect(radar.conflicts(1000).is_empty(), "a first image tells no course")
+	image.call(2, 19000000, 900)
+	image.call(3, 18000000, 800)
+	var found := radar.conflicts(7000)
+	expect(found.size() == 1 and found[0].blip.registration == "A" and found[0].level == 2
+			and absf(found[0].in_s - 36.0) < 0.5 and found[0].miss_m < 1000.0, "%s" % [found])
+	# Less than 10 s before it passes, it is a danger; once it leaves, no more.
+	image.call(4, 4000000, 700)
+	image.call(5, 3000000, 600)
+	image.call(6, 2000000, 500)
+	found = radar.conflicts(13000)
+	expect(found.size() == 1 and found[0].level == 3 and found[0].in_s < 10.0, "%s" % [found])
+	radar.quiet = true
+	expect(radar.conflicts(13000).is_empty(), "an alert near a station")
+	radar.quiet = false
+	image.call(7, -1000000, 500)
+	image.call(8, -2000000, 500)
+	expect(radar.conflicts(17000).is_empty(), "an alert for one that leaves")
+	var fight := Combat.new()
+	var told := Annunciator.new(texts)
+	told.combat = fight
+	told.radar = radar
+	radar.alerts.clear()
+	expect(told.read().level == 1 and told.read().cells[0] == ["TRAFIC", "D"], "near: %s" % [told.read()])
+	radar.quiet = true
+	expect(told.read().level == 0 and told.read().idle, "an alert without a cause")
+	radar.quiet = false
+	expect(told.read(true).cells == [["CARBURANT", "0 kg"]], "dry: %s" % [told.read(true)])
+	radar.alerts = [found[0].merged({"level": 2}, true)] as Array[Dictionary]
+	var said := told.read()
+	expect(said.level == 2 and said.cells[0] == ["ATTENTION", "A"] and said.cells.size() == 4,
+			"%s" % [said])
+	radar.alerts = [found[0]] as Array[Dictionary]
+	said = told.read()
+	expect(said.level == 3 and said.cells[0][0] == "DANGER", "%s" % [said])
 	var message := _attacked_message()
 	message.interception.attack.contact_ms = 1000000 + 24 * 60000
 	message.interception.attack.until_ms = 1000000 + 46 * 60000
-	var fight := Combat.new()
-	var panel := EncounterPanel.new(texts, fight)
-	var glass := Control.new()
-	root.add_child(glass)
-	glass.add_child(panel)
-	panel.refresh()
-	expect(not panel.visible, "an alert without a cause")
-	panel.converging = first
-	panel.refresh()
-	expect(panel.visible and panel._title.text.begins_with("VEILLE"), panel._title.text)
 	fight.take(message, 24.0)
-	panel.refresh()
-	expect(panel._title.text.begins_with("ALERTE") and "60" in panel._detail.text
-			and not panel._bars.visible, panel._title.text + panel._detail.text)
+	said = told.read()
+	expect(said.level == 2 and said.cells[0][0] == "AGRESSEUR" and said.cells[-1] == ["TIR", "60 s"],
+			"%s" % [said])
 	while fight.approaching():
 		fight.step(0.5)
-	panel.refresh()
-	expect(panel._title.text.begins_with("DANGER") and panel._bars.visible, panel._title.text)
-	glass.free()
+	said = told.read()
+	expect(said.level == 3 and said.cells[1] == ["COQUE", "100 %"], "%s" % [said])
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
 	fight.free()
+	radar.free()
+	return true
+
+
+## A contact under a steady thrust is seen where it will really pass, not on a straight line.
+func test_course_under_thrust() -> bool:
+	var radar := _radar_panel()
+	radar.time_rate = 24.0
+	# It turns away: x(k) = 1000 - 100 k + 5 k², in km; it never comes under 500 km.
+	for k in 3:
+		radar.receive(_radar_message(k + 1, [_blip(1000000.0 - 100000.0 * k + 5000.0 * k * k, 0.0,
+				"A")]), 1000 + k * 2500)
+	var passage := RadarPanel.Courses.closest(radar.blips[0], -1.0, 20.0)
+	expect(absf(passage.n - 8.0) < 0.1 and absf(passage.miss_m - 500000.0) < 100.0, "%s" % passage)
+	expect(radar.conflicts(6000).is_empty(), "a contact that turns away is an alert")
+	# From rest, the law of the flights: 2 √(d/a); going away makes it longer.
+	var still := RadarPanel.Courses.meeting_s([1.0e7, 0.0], [0.0, 0.0], 1.0)
+	expect(absf(still - 2.0 * sqrt(1.0e7)) < 1.0, "joined in %f s" % still)
+	expect(RadarPanel.Courses.meeting_s([1.0e7, 0.0], [500.0, 0.0], 1.0) > still, "no longer")
+	radar.free()
+	return true
+
+
+## The alarm sounds until it is silenced, and again for a danger that grows or for another one.
+func test_alarm_silenced() -> bool:
+	var alarms := PilotView.Alarms.new()
+	alarms.take({"A": 2}, 0)
+	expect(alarms.level == 2 and alarms.sounding == 2, "a conflict is not heard")
+	alarms.acknowledge()
+	alarms.take({"A": 2}, 100)
+	expect(alarms.level == 2 and alarms.sounding == 0, "it sounds once silenced")
+	alarms.take({"A": 3}, 200)
+	expect(alarms.sounding == 3, "it gets worse without a sound")
+	alarms.acknowledge()
+	alarms.take({"A": 3, "B": 2}, 300)
+	expect(alarms.level == 3 and alarms.sounding == 2, "another danger is not heard")
+	alarms.acknowledge()
+	alarms.take({}, 400)
+	alarms.take({"A": 3}, 500)
+	expect(alarms.sounding == 0, "one image missed starts it again")
+	alarms.take({}, 7000)
+	alarms.take({"A": 3}, 7100)
+	expect(alarms.sounding == 3, "a danger that comes back is not heard")
+	return true
+
+
+## The attacker makes the alarm sound from wherever the player is; the lamp shows and silences it.
+func test_attack_alarm() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var fight := _fight()
+	view.watch_combat(fight)
+	view.hide()
+	view._process(0.1)
+	expect(view.sound.mix_state().alarm == 3, "an attack is not heard out of the cockpit")
+	view.show()
+	view._process(0.1)
+	expect(view.lamp.lit() and view.radar.level() == 3, "the lamp is dark")
+	view.lamp.pressed.emit()
+	view._process(0.1)
+	expect(view.sound.mix_state().alarm == 0 and view.lamp.lit(), "the lamp does not silence it")
+	fight.surrender()
+	view._process(0.1)
+	expect(not view.lamp.lit(), "the lamp stays lit after the fight")
+	view.free()
+	fight.free()
+	return true
+
+
+## The RADAR page: a click chooses a contact on the circle or in the list; the scale follows it;
+## the button of the page joins it.
+func test_radar_page_clicked() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	view.set_process(false)
+	view.show_page(MfdScreen.RADAR, 0)
+	var radar: RadarPanel = view.radar
+	radar.set_process(false)
+	for tick: int in [1, 2]:
+		view.take_radar(_radar_message(tick, [_blip(2000, 0, "A"), _blip(0, 8000, "B"),
+				_blip(50000000 - tick * 1000000, 0, "FAR")]))
+	radar._follow_scale(Time.get_ticks_msec())
+	expect(radar.scale_index == radar.scales.size() - 2 + 1, "shows %d" % radar.scale_index)
+	radar.pick(radar.LIST.position + Vector2(20.0, radar.ROW * 0.5))
+	expect(radar.chosen == "A", "the first row chooses %s" % radar.chosen)
+	radar._follow_scale(Time.get_ticks_msec())
+	expect(radar.scale_index == 0, "the scale does not follow the choice: %d" % radar.scale_index)
+	radar.pick(radar.spot([0.0, 8000.0]) + Vector2(3.0, 2.0))
+	expect(radar.chosen == "B", "the click on the circle chooses %s" % radar.chosen)
+	radar.pick(radar.spot([5.0e7, 0.0]))
+	expect(radar.chosen == "FAR", "a contact on the rim is not chosen: %s" % radar.chosen)
+	var told := str(radar.target_cells())
+	expect("VIT" in told and "PASSE" in told, "the target is told as %s" % told)
+	var asked := []
+	view.join_asked.connect(func(who: String, _thrust: Variant) -> void: asked.append(who))
+	radar.pick(radar.JOIN.get_center())
+	expect(asked.is_empty(), "joined without an estimate")
+	radar.meeting = view.units[0].screen.meeting()
+	expect(radar.meeting.duration_ms > 0.0 and radar.meeting.fuel_kg > 0.0, str(radar.meeting))
+	radar.pick(radar.JOIN.get_center())
+	expect(asked == ["FAR"], "the button joins %s" % [asked])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## A station is a landmark where it is, even far from the root of the sky, and no alert is given
+## beside it.
+func test_stations_on_the_radar() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var now := Time.get_ticks_msec()
+	view.sky.docks = [{"name": "Quai d'essai", "body": _satellite()}]
+	var there := view.sky.from_frame(_satellite(), view.sky.world_ms(now))
+	expect(there.length() > 1.0e6, "the station is at the centre: %s" % there)
+	view.sky.pilot.x_m = there.x + 150000.0
+	view.sky.pilot.y_m = there.y
+	view.sky.pilot.erase("flight")
+	var near := view._stations_near(now)
+	expect(near.size() == 1 and absf(near[0].at[0] + 150000.0) < 100.0, "%s" % [near])
+	expect(view._converging_place(now), "an alert beside a station")
+	view.sky.pilot.x_m = there.x + 1500000.0
+	expect(not view._converging_place(now), "no alert far from a station")
+	view.free()
+	return true
+
+
+## Traffic is told once when it comes within its distance, not for what was already there.
+func test_traffic_told_once() -> bool:
+	var radar := _radar_panel()
+	var told := [0]
+	radar.traffic_entered.connect(func() -> void: told[0] += 1)
+	for step: Array in [[1, 500, 1500, 0], [2, 500, 1200, 0], [3, 500, 990, 1], [4, 500, 1050, 1],
+			[5, 500, 1300, 1], [6, 500, 900, 2]]:
+		radar.receive(_radar_message(step[0], [_blip(step[1] * 1000.0, 0, "A"),
+				_blip(0, step[2] * 1000.0, "B")]), step[0] * 1000)
+		expect(told[0] == step[3], "at %d km, told %d times" % [step[2], told[0]])
+	expect(radar.level() == 1, "traffic is at level %d" % radar.level())
 	radar.free()
 	return true
 
@@ -7893,19 +8062,15 @@ func test_pirates_surprised() -> bool:
 	var shots := [0, 0]
 	fight.fired.connect(func(ours: bool) -> void: shots[0 if ours else 1] += 1)
 	var texts := Texts.new()
-	var host := Control.new()
-	root.add_child(host)
-	var panel := EncounterPanel.new(texts, fight)
-	host.add_child(panel)
-	panel.refresh()
-	expect("10" in panel._detail.text, "the surprise is not told: %s" % panel._detail.text)
+	var told := Annunciator.new(texts)
+	told.combat = fight
+	expect(told.read().cells[-1] == ["RIPOSTE", "10 s"], "the surprise is told as %s" % [told.read()])
 	for i in 9 * 60:
 		fight.step(1.0 / 60.0)
 	expect(shots[0] > 0 and shots[1] == 0, "during the surprise: %s" % [shots])
 	for i in 15 * 60:
 		fight.step(1.0 / 60.0)
 	expect(shots[1] > 0, "the pirates never recover: %s" % [shots])
-	host.free()
 	fight.free()
 	fight = Combat.new()
 	message.interception.attack.fires_ms = message.interception.attack.since_ms
@@ -7942,14 +8107,22 @@ func test_turret_post() -> bool:
 	var closings := [0]
 	view.closed.connect(func() -> void: closings[0] += 1)
 	fight.take(_attacked_message(), 24.0)
-	view.encounter.refresh()
-	expect(view.encounter.visible and view.encounter.surrender.visible,
-			"the bridge shows the attack and may yield the cargo")
+	view._tell_alerts(0)
+	expect(view.units.all(func(unit: Variant) -> bool:
+			return unit.strip.level == 3 and unit.strip.surrender.visible),
+			"the MFDs show the attack and may yield the cargo")
+	view.show_notice("Kesh")
+	view._tell_alerts(0)
+	expect(view.units[0].strip.level == 3 and view.units[1].strip._notice.text == "Kesh",
+			"a notice hides the attack")
+	view.show_notice("")
 	view.man_turret(true)
-	view.encounter.refresh()
+	view._tell_alerts(0)
 	expect(view.windshield.size.y > cockpit_height, "the glass of the turret takes the full height")
 	expect(view.field_of_view() < 60.0, "the sight is narrower than the windshield")
-	expect(not view.encounter.surrender.visible, "nothing to click at the turret")
+	expect(view.gunner_strip.level == 3 and not view.gunner_strip.surrender.visible
+			and view.gunner_strip.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+			"nothing to click at the turret")
 	view.take_pilot({"state": "unavailable"}, 0)
 	expect(closings[0] == 0, "the gunner keeps the post without the pilot's instruments")
 	# The mark of a point aimed at is the middle of the glass, a point behind has none.
@@ -7969,8 +8142,8 @@ func test_turret_post() -> bool:
 	message.interception = {"damage": {"propulsion": true, "turret": true, "radar": false,
 		"repaired_ms": 1000000 + 24 * 60000}}
 	fight.take(message, 24.0)
-	expect(Array(view.encounter.broken_systems()) == ["propulsion", "tourelle"],
-			"broken: %s" % [view.encounter.broken_systems()])
+	expect(view.annunciator.read().cells == [["PROPULSION", "H.S."], ["TOURELLE", "H.S."],
+			["RÉPARATION", "60 s"]], "broken: %s" % [view.annunciator.read()])
 	expect(is_equal_approx(fight.repaired_in_s, 60.0), "repaired in %.1f s" % fight.repaired_in_s)
 	expect(not fight.turret_works(), "a broken turret does not fire")
 	view.free()
@@ -8078,14 +8251,11 @@ func test_navy_hail() -> bool:
 	var shots := [0, 0]
 	fight.fired.connect(func(ours: bool) -> void: shots[0 if ours else 1] += 1)
 	var texts := Texts.new()
-	var host := Control.new()
-	root.add_child(host)
-	var panel := EncounterPanel.new(texts, fight)
-	host.add_child(panel)
-	panel.refresh()
-	expect("Tharsis" in panel._title.text and "30" in panel._detail.text, "hail: %s / %s"
-			% [panel._title.text, panel._detail.text])
-	expect("caution" in panel.surrender.text, "the button says %s" % panel.surrender.text)
+	var hail := Annunciator.new(texts)
+	hail.combat = fight
+	var cells: Array = hail.read().cells
+	expect(cells[0] == ["MARINE", "Tharsis"] and cells[-1] == ["TIR", "30 s"], "hail: %s" % [cells])
+	expect(hail.yielding() == "PAYER", "the key says %s" % hail.yielding())
 	for i in 29 * 60:
 		fight.step(1.0 / 60.0)
 	expect(shots == [0, 0], "shots during the warning: %s" % [shots])
@@ -8100,7 +8270,6 @@ func test_navy_hail() -> bool:
 	for i in 20 * 60:
 		fight.step(1.0 / 60.0)
 	expect(shots[0] > 0 and shots[1] > 0, "a fight chosen is not fought: %s" % [shots])
-	host.free()
 	fight.free()
 	var bail := {"state": "Tharsis", "due": 2500000, "paid": 2500000, "decimals": 3}
 	var aftermath := {"ended_ms": 1, "outcome": "surrendered", "navy": "Tharsis", "bail": bail}
@@ -8214,10 +8383,10 @@ func test_arrival_told() -> bool:
 	var berthed: Dictionary = message.duplicate(true)
 	berthed.vessel.berth = "Quai Berceau"
 	view.take_pilot(berthed, Time.get_ticks_msec())
-	expect("Quai Berceau" in view._notice.text, "the arrival is not told: « %s »" % view._notice.text)
+	expect("Quai Berceau" in view._notice, "the arrival is not told: « %s »" % view._notice)
 	view._notice_until_ms = 1
 	view._process(0.016)
-	expect(view._notice.text.is_empty(), "the notice stays: « %s »" % view._notice.text)
+	expect(view._notice.is_empty(), "the notice stays: « %s »" % view._notice)
 	view.free()
 	return true
 

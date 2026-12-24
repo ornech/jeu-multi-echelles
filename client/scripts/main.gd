@@ -817,6 +817,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_sync_game_controls()
 			return
+		# The alarm is heard all over the vessel: its key works everywhere.
+		if event.physical_keycode == KEY_K and pilot != null and pilot.alarms.sounding > 0 \
+				and not pilot.typing() and not get_viewport().gui_get_focus_owner() is LineEdit:
+			pilot.silence_alarm()
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_TAB:
 			_toggle_datapad()
 			get_viewport().set_input_as_handled()
@@ -1502,20 +1508,19 @@ func _refresh_datapad() -> void:
 
 
 func _attack_began() -> void:
-	pilot.sound.play("alert")
 	if Combat.joined(combat.attack):
-		_announce(texts.text("client.combat.surprise" if combat.warned() else "client.combat.expected"))
+		_alert(texts.text("client.combat.surprise", {"seconds": ceili(combat.warning_s)})
+				if combat.warned() else texts.text("client.combat.expected"))
 		return
-	_announce(texts.text("client.combat.detected", {"seconds": ceili(combat.contact_s)})
+	_alert(texts.text("client.combat.detected", {"seconds": ceili(combat.contact_s)})
 			if combat.approaching() and combat.navy() == ""
 			else texts.text(combat.wording("began"), {"state": combat.navy()}))
 
 
 ## The attacker seen coming is now in range.
 func _attacker_reached() -> void:
-	pilot.sound.play("alert")
 	if combat.navy() == "":
-		_announce(texts.text("client.combat.began"))
+		_alert(texts.text("client.combat.began"))
 
 
 func _shot_heard(ours: bool) -> void:
@@ -1529,7 +1534,7 @@ func _impact_heard(ours: bool, _at: Vector3) -> void:
 
 
 func _attack_concluded(outcome: String) -> void:
-	_announce(texts.text(combat.wording("outcome." + outcome)))
+	_alert(texts.text(combat.wording("outcome." + outcome)))
 
 
 ## The fight is told to the players of the crew only.
@@ -1570,13 +1575,13 @@ func _attack_resolved(outcome: String, damaged: PackedStringArray) -> void:
 
 func _system_failed(system: String) -> void:
 	pilot.sound.play("failure")
-	_announce(texts.text("client.combat.damaged", {
+	_alert(texts.text("client.combat.damaged", {
 			"systems": texts.text("client.combat.system." + system)}))
 
 
 func _systems_repaired() -> void:
 	pilot.sound.play("repaired")
-	_announce(texts.text("client.combat.repaired"))
+	_alert(texts.text("client.combat.repaired"))
 
 
 ## What the attack cost and brought, as the server settled it; its sounds follow one another.
@@ -1604,9 +1609,14 @@ func _notify(notice: Dictionary) -> void:
 
 
 func _announce(text: String) -> void:
-	aboard.show_notification(text)
 	if pilot != null:
 		pilot.show_notice(text)
+	_alert(text)
+
+
+## Tells an alert out of the cockpit, whose strips show it by themselves.
+func _alert(text: String) -> void:
+	aboard.show_notification(text)
 	get_tree().create_timer(float(datapad.settings.notice_seconds)).timeout.connect(
 			_forget_announcement.bind(text))
 

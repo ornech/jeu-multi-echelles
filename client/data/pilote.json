@@ -23,7 +23,10 @@
     "clamp_db": -13.0,
     "release_db": -20.0,
     "notice_db": -19.0,
-    "ready_db": -21.0
+    "ready_db": -21.0,
+    "traffic_db": -16.0,
+    "caution_db": -11.0,
+    "danger_db": -7.0
   },
   "neutral": "#8c8c8c",
   "bounded_m": 1000,
