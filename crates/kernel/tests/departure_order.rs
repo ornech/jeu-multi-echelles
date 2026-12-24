@@ -974,6 +974,19 @@ fn od_t05_the_nav_reset_cuts_the_flight_and_a_new_order_resumes() {
         kernel.vessel_state(EntityId(VESSEL)),
         Ok(VesselState::Adrift)
     );
+    // Regression: the pilot was told of a vessel at rest once its engines were cut.
+    let seen = |time_ms| match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => *image,
+        other => panic!("no pilot view: {other:?}"),
+    };
+    let (cut, later) = (seen(ms(2)), seen(ms(2) + 10_000));
+    assert_ne!(cut.velocity_mm_s, (0, 0), "the vessel stopped at once");
+    assert_eq!(cut.velocity_mm_s, later.velocity_mm_s);
+    let moved = later.position.x_m - cut.position.x_m;
+    assert!(
+        (moved - cut.velocity_mm_s.0 / 100).abs() <= 1,
+        "moved {moved} m"
+    );
     let berth = dock_name(&kernel, B1).expect("the former berth");
     let fact = kernel
         .submit_intent(3, &order(&berth, LIMIT / 2, "order-2"))

@@ -31,6 +31,8 @@ var pilot: Dictionary = {}
 var last_flight: Dictionary = {}
 ## The last flight was stopped before its end: the vessel is not where its route led.
 var cut_short := false
+## The way the vessel looked when its flight was cut: with its engines stopped, it does not turn.
+var _held := Vector2.ZERO
 ## The `route` parameters of pilote.json, for the pages of the NAV; without them they show the
 ## trajectory of the kernel.
 var route_settings: Dictionary = {}
@@ -87,6 +89,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	var time := world_ms(now_ms)
 	var lag := time - float(message.get("time_ms", 0))
 	var before: Vector2 = shown(time, route_settings).position
+	var looked := aim(before, time, route_settings) if on() else Vector2.ZERO
 	var left := _frame
 	var jumped := _jumping(pilot) and not _jumping(message)
 	var anew := first or jumped or absf(lag) > SILENCE_MS * time_rate
@@ -105,6 +108,8 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 		cut_short = false
 	elif not last_flight.is_empty() \
 			and float(message.get("time_ms", 0)) < float(last_flight.get("arrival_ms", 0)):
+		if not cut_short:
+			_held = looked
 		cut_short = true
 	if anew or _frame != left:
 		cuts += 1
@@ -184,8 +189,8 @@ func absolute(key: String, time_ms: float) -> Vector2:
 
 
 ## The vessel at `now_ms`: along its flight while it lasts; otherwise from its last position,
-## turned around the central body at the angular speed of its last velocity, so a vessel moored or
-## holding in orbit stays on the orbit of its station instead of drifting off it in a straight line.
+## in a straight line when adrift, or turned around the central body at the angular speed of its last
+## velocity, so a vessel moored stays on the orbit of its station.
 func vessel(now_ms: int) -> Vector2:
 	return motion(world_ms(now_ms)).position
 
@@ -215,6 +220,10 @@ func motion(time_ms: float) -> Dictionary:
 	var velocity := Vector2(float(speed[0]), float(speed[1])) / 1000.0
 	var turn := 0.0 if at.length() < 1.0 else at.cross(velocity) / at.length_squared()
 	var angle := turn * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
+	if adrift():
+		# The kernel lets it drift in a straight line.
+		at += velocity * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
+		angle = 0.0
 	velocity = velocity.rotated(angle)
 	if adrift() and bodies.has(_frame) and not route_settings.is_empty():
 		var out := Route.out_of(bodies[_frame], at, route_settings)
@@ -252,7 +261,8 @@ func around() -> Array[String]:
 	return found
 
 
-## Where the camera looks, in the common plane: along the nose of the vessel shown in flight; at
+## Where the camera looks, in the common plane: along the nose of the vessel shown in flight; the way
+## it looked when its flight was cut, as long as it drifts; at
 ## rest off a berth after a flight, along the heading that flight ended on, so the end of a
 ## clearance does not turn the vessel; otherwise along the nose, then along the horizon, the way the
 ## place turns, at a berth its last route led to or within `near_radii` of the central body,
@@ -264,6 +274,8 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 	if (_flying(flight, time_ms) or shown_now.get("routed", false)) \
 			and not (shown_now.nose as Vector2).is_zero_approx():
 		return shown_now.nose
+	if cut_short and adrift() and not _held.is_zero_approx():
+		return _held
 	if not moored() and last_flight.has("departure_x_m"):
 		var heading := ended_heading(last_flight, route)
 		if not heading.is_zero_approx():

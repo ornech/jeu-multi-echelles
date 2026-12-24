@@ -107,6 +107,7 @@ L'échelle de la scène est réduite : chaque astre est placé dans sa direction
 Direction de la caméra (réponse de JF) :
 
 - en vol, vers le point d'arrivée ;
+- moteurs coupés en vol (RESET NAV, panne), dans la direction regardée au moment de la coupure : le vaisseau garde sa vitesse et son orientation ;
 - sinon, vers l'astre central.
 
 Près d'un astre, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.

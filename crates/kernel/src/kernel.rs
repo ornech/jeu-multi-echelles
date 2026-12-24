@@ -7494,7 +7494,10 @@ impl Kernel {
         PilotView::On(Box::new(PilotImage {
             frame,
             position,
-            velocity_mm_s: progress.map_or((0, 0), |p| p.velocity_mm_s),
+            velocity_mm_s: progress
+                .map(|p| p.velocity_mm_s)
+                .or_else(|| state.flight.drift_velocity(vessel))
+                .unwrap_or((0, 0)),
             flight: progress.map(|p| PilotFlight {
                 from: name(p.origin),
                 to: name(p.destination),

@@ -1483,6 +1483,12 @@ impl Flight {
         self.drifting(vessel).map(|drift| drift.from)
     }
 
+    /// The velocity a drifting vessel keeps, in millimetres a second.
+    pub(crate) fn drift_velocity(&self, vessel: EntityId) -> Option<(i64, i64)> {
+        self.drifting(vessel)
+            .map(|drift| (drift.velocity_x_mm_s, drift.velocity_y_mm_s))
+    }
+
     /// Whether a vessel is flying to join this one.
     fn awaited(&self, vessel: EntityId) -> bool {
         self.courses.values().any(|course| {

@@ -3875,6 +3875,7 @@ func test_pilot_axis() -> bool:
 	var speed := 7500000
 	var moored := _pilot_message(radius, 0)
 	moored.velocity_mm_s = [0, speed]
+	moored.vessel = {"berth": "A base"}
 	var quay := _sky(moored, 0)
 	for hours: int in [1, 5, 12]:
 		var orbiting: Dictionary = quay.motion(600000.0 + hours * 3600000.0)
@@ -4302,6 +4303,31 @@ func test_pilot_resumed_out_of_the_ground() -> bool:
 	drifting.vessel = {"berth": "A base"}
 	sky.take_pilot(drifting, 0)
 	expect(sky.shown(1000.0, route).position.length() < radius, "a berth is moved")
+	return true
+
+
+# Regression: after RESET NAV the vessel turned at once to the end of the flight it had left, and
+# circled the central body instead of drifting on.
+func test_cut_flight_keeps_heading() -> bool:
+	var flight := _flight()
+	flight.thrust_nm_s2 = [[1000000000, 0], [0, -1000000000]]
+	var sky := _sky(_pilot_message(30000000, -20000000, flight), 0)
+	var time := 3600000.0
+	var before: Dictionary = sky.motion(time)
+	var looked: Vector2 = sky.aim(before.position, time)
+	var cut := _pilot_message(before.position.x, before.position.y)
+	cut.time_ms = time
+	cut.velocity_mm_s = [before.velocity.x * 1000.0, before.velocity.y * 1000.0]
+	cut.vessel = {"berth": null}
+	sky.take_pilot(cut, roundi((time - sky.world_ms(0)) / sky.time_rate))
+	expect(sky.cut_short, "the flight is not cut")
+	for after: float in [0.0, 60000.0, 3600000.0]:
+		var now: Dictionary = sky.motion(time + after)
+		expect((now.velocity as Vector2).distance_to(before.velocity) < 1.0,
+				"velocity %s instead of %s" % [now.velocity, before.velocity])
+		var there: Vector2 = before.position + before.velocity * after / 1000.0
+		expect((now.position as Vector2).distance_to(there) < 100.0, "it does not drift straight on")
+		expect(sky.aim(now.position, time + after).dot(looked) > 0.9999, "the vessel turned")
 	return true
 
 
