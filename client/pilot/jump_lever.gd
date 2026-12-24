@@ -10,8 +10,10 @@ signal fire_asked(to: String, overdrive_pct: int)
 const READY := "ready"
 const NO_TARGET := "no_target"
 const TOO_CLOSE := "too_close"
-const UNDER_THRUST := "under_thrust"
-const TOO_FAST := "too_fast"
+## TIRER brakes the vessel first, then the jump starts by itself.
+const BRAKES_FIRST := "brakes_first"
+## That braking is under way.
+const BRAKING := "braking"
 const RESERVE_NEVER := "reserve_too_low"
 const CHARGING := "charging"
 
@@ -33,7 +35,8 @@ var _fire := Button.new()
 var _refusal := ""
 ## The vessel of the last pilot message, for the charge shown.
 var _vessel: Dictionary = {}
-var _flying := false
+## The flight under way, empty without one.
+var _flight: Dictionary = {}
 var _too_fast := false
 
 
@@ -63,7 +66,7 @@ func aim(to: String, distance: float, overdrive: int = 100) -> void:
 	distance_m = distance
 	overdrive_pct = overdrive
 	_refusal = ""
-	state = lamp(_vessel, _flying, target, _need(), _too_fast)
+	state = lamp(_vessel, _flight, target, _need(), _too_fast)
 	_show()
 
 
@@ -73,13 +76,14 @@ func clear() -> void:
 	aim("", 0.0)
 
 
-## The lamp from the vessel of the last pilot message: at a berth or flying its clearance, too
-## close; drifting above the entry speed, too fast; a reserve below the distance, charging, or never enough; otherwise ready.
-func follow(vessel: Dictionary, flying: bool, too_fast := false) -> void:
+## The lamp from the vessel of the last pilot message and its flight under way: at a berth or
+## flying its clearance, too close; a reserve below the distance, charging, or never enough; above
+## the entry speed, braking first; otherwise ready. TIRER cuts the engines, so thrust blocks nothing.
+func follow(vessel: Dictionary, flight: Dictionary, too_fast := false) -> void:
 	_vessel = vessel
-	_flying = flying
+	_flight = flight
 	_too_fast = too_fast
-	state = lamp(vessel, flying, target, _need(), too_fast)
+	state = lamp(vessel, flight, target, _need(), too_fast)
 	_show()
 
 
@@ -99,22 +103,22 @@ func result(answer: Dictionary) -> void:
 
 
 ## The state of the lamp, from the values the server pushed and the reserve the jump burns.
-static func lamp(vessel: Dictionary, flying: bool, to: String, distance: float,
+static func lamp(vessel: Dictionary, flight: Dictionary, to: String, distance: float,
 		too_fast := false) -> String:
 	if to.is_empty():
 		return NO_TARGET
 	var berth: Variant = vessel.get("berth")
 	if berth != null and not str(berth).is_empty():
 		return TOO_CLOSE
-	if flying:
-		return UNDER_THRUST
-	if too_fast:
-		return TOO_FAST
+	if bool(flight.get("braking", false)):
+		return BRAKING
+	if bool(flight.get("clearance", false)):
+		return TOO_CLOSE
 	if float(vessel.get("jump_reserve_capacity_m", 0)) < distance:
 		return RESERVE_NEVER
 	if float(vessel.get("jump_reserve_m", 0)) < distance:
 		return CHARGING
-	return READY
+	return BRAKES_FIRST if too_fast else READY
 
 
 ## The share of the reserve charged, in percent.
@@ -155,6 +159,8 @@ func _show() -> void:
 	elif state == READY:
 		_lamp.text = texts.text("client.pilot.jump.ready")
 		colour = Color("#50d070")
+	elif state == BRAKES_FIRST or state == BRAKING:
+		_lamp.text = texts.text("client.pilot.jump." + state)
 	elif state == CHARGING:
 		_lamp.text = texts.text("client.pilot.jump.charging", {"n": charge(_vessel)})
 	else:

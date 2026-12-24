@@ -24,6 +24,14 @@ const FAR_BODY: &str = "test_far_centre";
 /// The stations of the flight tests, each with docks; the vessel moored at B1 on dock 1, its crew
 /// member in a room of `starting` genre, the pilot view seen from rooms of the first genre.
 fn world_starting_in(starting: usize) -> Kernel {
+    world_filled(starting, TANK)
+}
+
+fn world_with_fuel(tank: i64) -> Kernel {
+    world_filled(0, tank)
+}
+
+fn world_filled(starting: usize, tank: i64) -> Kernel {
     let mut kernel = Kernel::new("r1");
     common::record_catalog(&mut kernel, 0);
     let mut facts = catalogue_facts(SETUP);
@@ -103,7 +111,7 @@ fn world_starting_in(starting: usize) -> Kernel {
             },
         ],
     );
-    fill(&mut kernel, 0, VESSEL, TANK).expect("filled");
+    fill(&mut kernel, 0, VESSEL, tank).expect("filled");
     kernel
 }
 
@@ -461,7 +469,7 @@ fn se_t01b_a_jump_to_a_full_station_emerges_holding() {
 }
 
 /// SE-2: the refusals write nothing: a jump from the berth is too close, a jump during the
-/// clearance finds the vessel in flight, a clearance needs a berth.
+/// clearance too, a clearance needs a berth.
 #[test]
 fn se_t02_refusals_write_nothing() {
     let refused = |refusal| Err(IntentRejection::Departure(refusal));
@@ -490,7 +498,7 @@ fn se_t02_refusals_write_nothing() {
     let len = kernel.fact_log().len();
     assert_eq!(
         kernel.submit_intent(2, &jump(&to, "z")).map(drop),
-        refused(DepartureRefusal::InFlight)
+        refused(DepartureRefusal::TooClose)
     );
     assert_eq!(
         kernel.submit_intent(2, &clearance(&to, "z")).map(drop),
@@ -522,6 +530,148 @@ fn se_t03_replay_is_reproducible() {
     let before = kernel.vessel_state(EntityId(VESSEL));
     kernel.rebuild_live_state();
     assert_eq!(kernel.vessel_state(EntityId(VESSEL)), before);
+}
+
+/// Flies towards `to` at full thrust until the vessel goes at `speed_mm_s` relative to the
+/// place it left; gives the tick reached.
+fn launched_at(kernel: &mut Kernel, to: &str, speed_mm_s: i64) -> u64 {
+    kernel
+        .submit_intent(1, &order(to, LIMIT, "leave"))
+        .expect("an accepted departure");
+    let flight = flight_view(kernel, ms(2)).expect("a flight under way");
+    let ticks = u64::try_from(speed_mm_s * 1_000 / LIMIT / 60_000).unwrap() + 2;
+    assert!(ms(ticks) < flight.switch_at_ms, "too short a flight");
+    kernel.advance_to(ticks).expect("advanced");
+    ticks
+}
+
+fn fuel(kernel: &Kernel, tick: u64) -> i64 {
+    kernel
+        .fuel_on_board(EntityId(VESSEL), ms(tick))
+        .expect("a tank")
+}
+
+/// SE-13: a jump order in flight, under the entry speed, cuts the thrust and jumps at once.
+#[test]
+fn se_t13_a_jump_order_cuts_the_engines() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = launched_at(&mut kernel, &to, 5_000_000);
+    let before = fuel(&kernel, tick);
+    kernel
+        .submit_intent(tick, &jump(&to, "j"))
+        .expect("an accepted jump");
+    assert_eq!(written(&kernel, "vessel.jump.started"), 1);
+    assert_eq!(written(&kernel, "vessel.jump.programmed"), 0);
+    assert_eq!(fuel(&kernel, tick), before, "the flight burned its fuel");
+    kernel.check_live_state().expect("same state while jumping");
+    kernel.advance_to(tick + 5_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 0);
+    assert_eq!(kernel.moored_at(EntityId(VESSEL)), Some(id(P1)));
+}
+
+/// SE-14: above the entry speed, the vessel brakes first, and the engine writes the jump by
+/// itself at the end of the braking, with the overdrive ordered.
+#[test]
+fn se_t14_a_vessel_too_fast_brakes_then_jumps() {
+    let run = |drifting: bool, overdrive_pct: i64| {
+        let mut kernel = world();
+        let to = elsewhere(&kernel);
+        let mut tick = launched_at(&mut kernel, &to, 14_000_000);
+        if drifting {
+            kernel.submit_intent(tick, &reset("cut")).expect("cut");
+            tick += 30;
+            kernel.advance_to(tick).expect("advanced");
+        }
+        let before = fuel(&kernel, tick);
+        let (full, _) = reserve(&kernel, ms(tick));
+        let fact = kernel
+            .submit_intent(tick, &overdriven(&to, "j", overdrive_pct))
+            .expect("an accepted jump")
+            .clone();
+        assert_eq!(fact.payload().fact_type(), "vessel.jump.programmed");
+        assert_eq!(written(&kernel, "vessel.jump.started"), 0);
+        kernel.check_live_state().expect("same state while braking");
+        let flight = flight_view(&kernel, ms(tick)).expect("a braking under way");
+        assert!(flight.clearance && flight.braking && !flight.runs_dry);
+        // From about 14 km/s to 9.9 km/s at full thrust, straight.
+        let least = 4_100_000 * 1_000 / LIMIT;
+        let lasted = flight.arrival_ms - flight.departure_ms;
+        assert!(
+            (least..least + least / 5).contains(&lasted),
+            "{lasted} ms, at least {least}"
+        );
+        let end = u64::try_from(flight.arrival_ms / 60_000).unwrap() + 1;
+        kernel.advance_to(end).expect("advanced");
+        assert_eq!(written(&kernel, "vessel.jump.started"), 1);
+        assert_eq!(written(&kernel, "vessel.clearance.completed"), 0);
+        assert!(fuel(&kernel, end) < before, "braking burns fuel");
+        let (started, emerges) = jump_window(&kernel, ms(end)).expect("a jump under way");
+        assert_eq!(started, ms(end));
+        assert!(emerges > started);
+        let (left, _) = reserve(&kernel, ms(end));
+        kernel.check_live_state().expect("same state while jumping");
+        kernel.advance_to(end + 5_000).expect("advanced");
+        assert_eq!(kernel.moored_at(EntityId(VESSEL)), Some(id(P1)));
+        full - left
+    };
+    for drifting in [false, true] {
+        let (once, twice) = (run(drifting, 100), run(drifting, 200));
+        assert!(
+            once > 0 && (twice - 2 * once).abs() <= 2,
+            "the overdrive is lost: {twice} against {once}"
+        );
+    }
+}
+
+/// SE-15: RESET NAV during the braking cancels the jump.
+#[test]
+fn se_t15_a_nav_reset_cancels_the_braking() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = launched_at(&mut kernel, &to, 14_000_000);
+    kernel
+        .submit_intent(tick, &jump(&to, "j"))
+        .expect("braking");
+    kernel.advance_to(tick + 2).expect("advanced");
+    kernel.submit_intent(tick + 2, &reset("cut")).expect("cut");
+    kernel.advance_to(tick + 5_000).expect("advanced");
+    assert_eq!(written(&kernel, "vessel.jump.started"), 0);
+    assert_eq!(
+        kernel.vessel_state(EntityId(VESSEL)),
+        Ok(VesselState::Adrift)
+    );
+}
+
+/// SE-16: without the fuel to brake, the jump is refused at the order and nothing is written.
+#[test]
+fn se_t16_a_jump_without_the_fuel_to_brake_is_refused() {
+    let mut kernel = world_with_fuel(TANK / 15);
+    let to = elsewhere(&kernel);
+    let flight = {
+        kernel
+            .submit_intent(1, &order(&to, LIMIT, "leave"))
+            .expect("an accepted departure");
+        flight_view(&kernel, ms(2)).expect("a flight under way")
+    };
+    assert!(flight.runs_dry);
+    let tick = u64::try_from(flight.end_ms / 60_000).unwrap() - 1;
+    kernel.advance_to(tick).expect("advanced");
+    let len = kernel.fact_log().len();
+    assert_eq!(
+        kernel.submit_intent(tick, &jump(&to, "j")).map(drop),
+        Err(IntentRejection::Departure(DepartureRefusal::FuelTooLow))
+    );
+    assert_eq!(kernel.fact_log().len(), len);
+}
+
+fn reset(id: &str) -> Intent {
+    Intent {
+        intent_id: id.to_string(),
+        character: CREW,
+        session_character: CREW,
+        body: IntentBody::NavReset,
+    }
 }
 
 /// SE-7: the jump spends its distance from the reserve, which refills in an hour.

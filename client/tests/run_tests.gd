@@ -5607,13 +5607,13 @@ func test_plan_page() -> bool:
 	view.sky.stopped = true
 	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY,
 			"CIBLE gives %s, %s" % [view.jump_lever.target, view.jump_lever.state])
-	# RESET NAV at full speed: the lamp says it before TIRER is refused.
+	# At full speed the lamp says that TIRER brakes first.
 	var fast := drifting.duplicate(true)
 	fast.velocity_mm_s = [30000000, 0]
 	view.take_pilot(fast, Time.get_ticks_msec())
 	view._follow_lever(Time.get_ticks_msec())
-	expect(view.jump_lever.state == JumpLever.TOO_FAST
-			and view.jump_lever._lamp.text == view.texts.text("client.pilot.jump.too_fast"),
+	expect(view.jump_lever.state == JumpLever.BRAKES_FIRST
+			and view.jump_lever._lamp.text == view.texts.text("client.pilot.jump.brakes_first"),
 			"at 30 km/s the lever shows %s" % view.jump_lever._lamp.text)
 	view.take_pilot(drifting, Time.get_ticks_msec())
 	view._follow_lever(Time.get_ticks_msec())
@@ -5658,17 +5658,25 @@ func test_plan_page() -> bool:
 ## after the clearance, never from a berth (non-regression: « déjà en vol » on the SAUT key).
 func test_jump_lever() -> bool:
 	var full := {"berth": null, "jump_reserve_m": 4e11, "jump_reserve_capacity_m": 6e11}
-	expect(JumpLever.lamp(full, false, "", 0.0) == JumpLever.NO_TARGET, "no target")
-	expect(JumpLever.lamp({"berth": "Quai Berceau"}, false, "Quai Lointain", 1.0)
+	expect(JumpLever.lamp(full, {}, "", 0.0) == JumpLever.NO_TARGET, "no target")
+	expect(JumpLever.lamp({"berth": "Quai Berceau"}, {}, "Quai Lointain", 1.0)
 			== JumpLever.TOO_CLOSE, "a berth is not too close")
-	expect(JumpLever.lamp(full, true, "Quai Lointain", 1.0) == JumpLever.UNDER_THRUST,
-			"a vessel under thrust is told to wait for its engines")
-	expect(JumpLever.lamp(full, false, "Quai Lointain", 1.0, true) == JumpLever.TOO_FAST,
-			"a vessel drifting too fast is told ready")
-	expect(JumpLever.lamp(full, false, "Quai Lointain", 5e11) == JumpLever.CHARGING, "not charging")
-	expect(JumpLever.lamp(full, false, "Quai Lointain", 7e11) == JumpLever.RESERVE_NEVER,
+	# Non-regression: engines running or a high speed locked the jump; TIRER cuts and brakes.
+	var flight := {"to": "Quai Berceau"}
+	expect(JumpLever.lamp(full, flight, "Quai Lointain", 1.0) == JumpLever.READY,
+			"the engines running lock the jump")
+	expect(JumpLever.lamp(full, flight, "Quai Lointain", 1.0, true) == JumpLever.BRAKES_FIRST,
+			"a vessel too fast is not told it brakes first")
+	expect(JumpLever.lamp(full, flight, "Quai Lointain", 5e11, true) == JumpLever.CHARGING,
+			"the braking hides the charge")
+	expect(JumpLever.lamp(full, {"clearance": true}, "Quai Lointain", 1.0) == JumpLever.TOO_CLOSE,
+			"a clearance under way is told ready")
+	expect(JumpLever.lamp(full, {"clearance": true, "braking": true}, "Quai Lointain", 1.0, true)
+			== JumpLever.BRAKING, "the braking under way is not told")
+	expect(JumpLever.lamp(full, {}, "Quai Lointain", 5e11) == JumpLever.CHARGING, "not charging")
+	expect(JumpLever.lamp(full, {}, "Quai Lointain", 7e11) == JumpLever.RESERVE_NEVER,
 			"a jump beyond the capacity is only charging")
-	expect(JumpLever.lamp(full, false, "Quai Lointain", 3e11) == JumpLever.READY, "not ready")
+	expect(JumpLever.lamp(full, {}, "Quai Lointain", 3e11) == JumpLever.READY, "not ready")
 	expect(JumpLever.charge(full) == 66, "charge %d" % JumpLever.charge(full))
 	var lever := JumpLever.new(Texts.new())
 	root.add_child(lever)
@@ -5677,7 +5685,7 @@ func test_jump_lever() -> bool:
 	lever._fired()
 	expect(fired.is_empty(), "TIRER fired without a target")
 	lever.aim("Quai Lointain", 3e11)
-	lever.follow(full, false)
+	lever.follow(full, {})
 	lever._fired()
 	expect(fired.is_empty(), "TIRER fired unarmed")
 	lever._arm.button_pressed = true
@@ -5790,6 +5798,21 @@ func test_mfd_prog_clearance_and_jump() -> bool:
 			screen.t("prog.no_time")]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
 	expect(not drawn.has(screen.t("prog.arrival")), "a clearance shows an arrival")
+	view.free()
+	# The braking before a jump: no inversion, and the jump has a time.
+	flight.braking = true
+	view = await _prog(_pilot_message(0, 0, flight))
+	screen = view.units[0].screen
+	drawn = Array(screen.drawn)
+	for expected: String in [screen.t("prog.braking"), screen.t("prog.jump"),
+			screen.clock(float(flight.arrival_ms))]:
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	for unexpected: String in [screen.t("prog.inversion"), screen.t("prog.clearance_end"),
+			screen.t("prog.no_time")]:
+		expect(not drawn.has(unexpected), "a braking shows %s" % unexpected)
+	expect(Flight.next_point(view.sky, flight, float(flight.departure_ms)).point == "jump",
+			"the next point of a braking is not the jump")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	var jumping := _pilot_message(0, 0)
 	jumping.vessel.jump = {"started_ms": 0, "emerges_ms": 1200000, "to": "Station lointaine"}

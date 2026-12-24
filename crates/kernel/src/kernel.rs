@@ -331,6 +331,8 @@ fn jump_refusal(error: &FlightError) -> DepartureRefusal {
         FlightError::TooClose => DepartureRefusal::TooClose,
         FlightError::TooFast => DepartureRefusal::TooFast,
         FlightError::ReserveTooLow => DepartureRefusal::ReserveTooLow,
+        FlightError::FuelTooLow => DepartureRefusal::FuelTooLow,
+        FlightError::Awaited => DepartureRefusal::Awaited,
         FlightError::NotAdrift => DepartureRefusal::InFlight,
         FlightError::NotMoored => DepartureRefusal::SamePlace,
         FlightError::Space(SpaceError::DifferentCenter) => DepartureRefusal::OutOfReach,
@@ -1740,7 +1742,8 @@ impl Kernel {
                 overdrive_pct,
             } => match fact.payload() {
                 FactPayload::Declared(declared) => {
-                    declared.fact.name == flight::JUMP_STARTED
+                    [flight::JUMP_STARTED, flight::JUMP_PROGRAMMED]
+                        .contains(&declared.fact.name.as_str())
                         && declared.fields.get("overdrive_pct").copied() == Some(*overdrive_pct)
                         && declared
                             .fields
@@ -5661,7 +5664,8 @@ impl Kernel {
     }
 
     /// A jump order (specs/noyau/saut-et-emergence.md): the vessel the character is at the
-    /// console of leaves for the destination and emerges near it.
+    /// console of leaves for the destination and emerges near it. Too fast, it brakes first and
+    /// the engine writes the jump at the end of the braking (rule 2).
     fn order_jump(
         &mut self,
         tick: u64,
@@ -5687,19 +5691,29 @@ impl Kernel {
         };
         let state = self.log.state();
         let around = state.around_flight();
-        let (emerges_at, _) = state
+        let planned = state
             .flight
-            .plan_jump(vessel, station, overdrive_pct, &around, tick)
-            .map_err(|error| refused(jump_refusal(&error)))?;
+            .plan_jump(vessel, station, overdrive_pct, &around, tick);
         let entity = |id: u64| i64::try_from(id).map_err(|_| refused(DepartureRefusal::Refused));
+        let (name, own) = match planned {
+            Ok((emerges_at, _)) => (flight::JUMP_STARTED, ("emerges_at", entity(emerges_at)?)),
+            Err(FlightError::TooFast) => {
+                let acceleration = state
+                    .flight
+                    .acceleration_cap(vessel, &state.cargo)
+                    .map_err(|_| refused(DepartureRefusal::Refused))?;
+                (flight::JUMP_PROGRAMMED, ("acceleration", acceleration))
+            }
+            Err(error) => return Err(refused(jump_refusal(&error))),
+        };
         let jump = DeclaredFact {
             fact: crate::rule::TypeRef {
-                name: String::from(flight::JUMP_STARTED),
+                name: String::from(name),
                 version: 1,
             },
             fields: [
                 (String::from("destination"), entity(station.0)?),
-                (String::from("emerges_at"), entity(emerges_at)?),
+                (String::from(own.0), own.1),
                 (String::from("overdrive_pct"), overdrive_pct),
                 (String::from("vessel_id"), entity(vessel.0)?),
             ]
@@ -5710,6 +5724,7 @@ impl Kernel {
         self.record_source_by(tick, Emitter::IntentValidator, jump, Some(by))
             .map_err(|error| match error {
                 SubmitError::Log(error) => IntentRejection::Log(error),
+                SubmitError::Flight(error) => refused(jump_refusal(&error)),
                 _ => refused(DepartureRefusal::Refused),
             })?;
         let key = self
@@ -8318,6 +8333,7 @@ impl Kernel {
                 departure_fuel: p.departure_fuel,
                 end_fuel: p.end_fuel,
                 clearance: p.clearance,
+                braking: p.braking,
             }),
             vessel: self.pilot_vessel(vessel, time_ms),
         }))

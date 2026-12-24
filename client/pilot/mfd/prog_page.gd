@@ -35,11 +35,12 @@ static func paint(screen: Control) -> void:
 
 
 ## The stages of a flight, in order: {name, at} with `at` in ms, or -1 for a stage that has no time
-## (the jump after a clearance depends on the pilot), and `warn` for the end of thrust of a flight
+## (the jump after a clearance depends on the pilot; the one after a braking starts by itself), and `warn` for the end of thrust of a flight
 ## that runs dry (3.2).
 static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictionary]:
 	var stages: Array[Dictionary] = [
-		{"name": screen.t("prog.departure"), "at": float(flight.get("departure_ms", 0))},
+		{"name": screen.t("prog.braking" if bool(flight.get("braking", false))
+				else "prog.departure"), "at": float(flight.get("departure_ms", 0))},
 	]
 	if flight.has("turn"):
 		stages.append({"name": screen.t("prog.turn_end"), "at": float(flight.turn.end_ms)})
@@ -50,6 +51,9 @@ static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictiona
 		if switch_at < end:
 			stages.append({"name": screen.t("prog.inversion"), "at": switch_at})
 		stages.append({"name": screen.t("prog.thrust_end"), "at": end, "warn": true})
+		return stages
+	if bool(flight.get("braking", false)):
+		stages.append({"name": screen.t("prog.jump"), "at": arrival})
 		return stages
 	stages.append({"name": screen.t("prog.inversion"), "at": switch_at})
 	if bool(flight.get("clearance", false)):

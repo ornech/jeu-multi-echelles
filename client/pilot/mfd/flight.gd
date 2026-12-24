@@ -165,7 +165,7 @@ static func turn_end(flight: Dictionary) -> float:
 
 
 ## The next point of the flight at `time_ms` (specs/noyau/mfd-nav.md, 3.2): {"point", "time_ms",
-## "distance", "speed"}, the point being clearance_end, turn_end, switch, arrival or drift; distance and
+## "distance", "speed"}, the point being jump, clearance_end, turn_end, switch, arrival or drift; distance and
 ## speed are relative to the destination.
 static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
 	var end := float(flight.get("end_ms", flight.arrival_ms))
@@ -175,7 +175,7 @@ static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dic
 	var at := float(flight.arrival_ms)
 	var point := "arrival"
 	if bool(flight.get("clearance", false)):
-		point = "clearance_end"
+		point = "jump" if bool(flight.get("braking", false)) else "clearance_end"
 	elif time_ms < turn_end(flight):
 		point = "turn_end"
 		at = turn_end(flight)

@@ -25,7 +25,7 @@ const CURVE_STEPS := 128
 
 
 ## The kind of route `flight` is shown on around `frame`: "approach" after a jump, "clearance"
-## before one, "hop" between two places of the body, "" for the trajectory of the kernel.
+## before one ("" for the braking of a vessel already launched), "hop" between two places of the body, "" for the trajectory of the kernel.
 static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings: Dictionary) -> String:
 	if settings.is_empty() or flight.is_empty() or not bodies.has(frame) \
 			or bool(flight.get("runs_dry", false)):
@@ -33,7 +33,7 @@ static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var ground := float(bodies[frame].radius_m) * 0.99
 	var leaves: bool = _departure(flight).length() >= ground and flight.get("from_body") == frame
 	if bool(flight.get("clearance", false)):
-		return "clearance" if leaves else ""
+		return "clearance" if leaves and not bool(flight.get("braking", false)) else ""
 	# Without a body of arrival, the flight joins a vessel: its way counts only where it meets the
 	# ground.
 	if flight.get("to_body") == null:

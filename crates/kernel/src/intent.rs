@@ -490,6 +490,8 @@ pub enum DepartureRefusal {
     TooFast,
     /// A jump longer than the jump reserve holds.
     ReserveTooLow,
+    /// A jump whose braking needs more fuel than the tank holds.
+    FuelTooLow,
     /// The crew has not repaired the propulsion yet.
     PropulsionDamaged,
     /// The shipyard still works on the vessel.
@@ -520,6 +522,7 @@ impl DepartureRefusal {
             DepartureRefusal::TooClose => "departure.too_close",
             DepartureRefusal::TooFast => "departure.too_fast",
             DepartureRefusal::ReserveTooLow => "departure.reserve_too_low",
+            DepartureRefusal::FuelTooLow => "departure.fuel_too_low",
             DepartureRefusal::PropulsionDamaged => "departure.propulsion_damaged",
             DepartureRefusal::AtShipyard => "departure.at_shipyard",
             DepartureRefusal::Refused => "departure.refused",

@@ -1136,6 +1136,9 @@ pub struct PilotFlight {
     /// A clearance before a jump: `to` is the station of the jump, the arrival the drift point.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub clearance: bool,
+    /// A clearance that brakes a vessel already launched: the jump starts at its arrival.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub braking: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

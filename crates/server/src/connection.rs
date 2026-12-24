@@ -1041,6 +1041,7 @@ impl Connection {
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
                     clearance: f.clearance,
+                    braking: f.braking,
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {
@@ -1185,6 +1186,7 @@ impl Connection {
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
                     clearance: f.clearance,
+                    braking: f.braking,
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {

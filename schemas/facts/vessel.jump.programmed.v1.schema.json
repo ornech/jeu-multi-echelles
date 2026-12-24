@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.jump.programmed.v1.schema.json",
+  "title": "vessel.jump.programmed",
+  "description": "A vessel too fast to enter a jump brakes, then jumps on its own once slow enough (specs/noyau/saut-et-emergence.md, rule 2).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "acceleration",
+    "overdrive_pct"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the establishment the vessel will jump to."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration of the braking, in mm/s^2."
+    },
+    "overdrive_pct": {
+      "type": "integer",
+      "description": "Overdrive of the jump, in percent."
+    }
+  }
+}

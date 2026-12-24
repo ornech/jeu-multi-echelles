@@ -1389,6 +1389,9 @@ msgstr "PROCHAIN POINT : {name} · {distance} · dans {span} · visée {speed}"
 msgid "client.mfd.nav.next_drift"
 msgstr "PROCHAIN POINT : dérive, carburant épuisé"
 
+msgid "client.mfd.nav.point.jump"
+msgstr "saut"
+
 msgid "client.mfd.nav.point.clearance_end"
 msgstr "fin du dégagement"
 
@@ -1839,6 +1842,9 @@ msgstr "Arrivée"
 msgid "client.mfd.prog.clearance_end"
 msgstr "Fin du dégagement"
 
+msgid "client.mfd.prog.braking"
+msgstr "Freinage"
+
 msgid "client.mfd.prog.jump"
 msgstr "Saut"
 
@@ -2265,6 +2271,9 @@ msgstr "Saut refusé : trop près de la station."
 msgid "departure.too_fast"
 msgstr "Saut refusé : vitesse trop élevée."
 
+msgid "departure.fuel_too_low"
+msgstr "Saut refusé : carburant insuffisant pour freiner."
+
 msgid "departure.reserve_too_low"
 msgstr "Saut refusé : réserve de saut insuffisante."
 
@@ -2292,11 +2301,11 @@ msgstr "CHARGE {n} %"
 msgid "client.pilot.jump.too_close"
 msgstr "TROP PRÈS"
 
-msgid "client.pilot.jump.under_thrust"
-msgstr "MOTEURS EN MARCHE"
+msgid "client.pilot.jump.brakes_first"
+msgstr "FREINAGE PUIS SAUT"
 
-msgid "client.pilot.jump.too_fast"
-msgstr "TROP VITE"
+msgid "client.pilot.jump.braking"
+msgstr "FREINAGE EN COURS"
 
 msgid "client.pilot.jump.reserve_too_low"
 msgstr "RÉSERVE INSUFFISANTE"

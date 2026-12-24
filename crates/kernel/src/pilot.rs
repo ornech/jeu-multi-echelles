@@ -132,4 +132,6 @@ pub struct PilotFlight {
     /// A clearance before a jump: `to` is the station of the jump, `arrival` the drift point
     /// (specs/noyau/mfd-nav.md, section 3.5).
     pub clearance: bool,
+    /// A clearance that brakes a vessel already launched: the jump starts at its end.
+    pub braking: bool,
 }
