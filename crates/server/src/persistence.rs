@@ -44,7 +44,8 @@ pub struct Save {
     pub zero_hash: String,
     pub tick: u64,
     pub users: Vec<Seat>,
-    pub written: std::time::SystemTime,
+    /// The date of its file, in seconds of the Unix time.
+    pub written_s: u64,
 }
 
 pub struct Store {
@@ -350,16 +351,19 @@ fn replace_run(root: &Path, old: &SavedRun, next: &SavedRun) -> Result<(), Strin
 }
 
 fn describe(path: &Path) -> Result<Save, String> {
-    let written = fs::metadata(path)
+    let written_s = fs::metadata(path)
         .and_then(|data| data.modified())
-        .map_err(|_| "world.persistence_io")?;
+        .map_err(|_| "world.persistence_io")?
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     let saved = read_run(path)?;
     Ok(Save {
         run: saved.run,
         tick: saved.tick(),
         zero_hash: saved.zero_hash,
         users: saved.users,
-        written,
+        written_s,
     })
 }
 

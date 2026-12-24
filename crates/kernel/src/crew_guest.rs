@@ -5,6 +5,7 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 use serde::Serialize;
 
+use crate::cargo::VESSEL_FIELD;
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::intent::{Intent, IntentBody};
 use crate::rule::{DeclaredFact, TypeRef};
@@ -61,7 +62,7 @@ fn told(name: &str, guest: EntityId, vessel: EntityId, other: (&str, i64)) -> Fa
         },
         fields: [
             ("guest".into(), id(guest)),
-            ("vessel".into(), id(vessel)),
+            (VESSEL_FIELD.into(), id(vessel)),
             (other.0.into(), other.1),
         ]
         .into_iter()
@@ -173,7 +174,7 @@ impl Guests {
             let value = told.fields.get(field).copied()?;
             u64::try_from(value).ok().map(EntityId)
         };
-        let (Some(guest), Some(vessel)) = (entity("guest"), entity("vessel")) else {
+        let (Some(guest), Some(vessel)) = (entity("guest"), entity(VESSEL_FIELD)) else {
             return;
         };
         match told.fact.name.as_str() {

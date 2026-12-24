@@ -10,10 +10,11 @@ use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::clock::{Clock, MonotonicClock};
 use crate::identity::Identity;
 use crate::persistence::{Save, Store};
 use crate::starting;
@@ -236,15 +237,10 @@ impl Manager {
     fn told(&mut self, save: &Save) -> Result<Value, String> {
         let time = world::read_time(&world::Layout::under(&self.places.data))
             .map_err(|_| "world.time_unreadable".to_owned())?;
-        let written = save
-            .written
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
         Ok(json!({
             "run": save.run,
             "world_ms": save.tick.saturating_mul(time.region_tick_ms),
-            "written": written,
+            "written": save.written_s,
             "users": save.users,
             "fits": self.fits(save),
         }))
@@ -323,8 +319,8 @@ impl Manager {
             .args(["-INT", &child.id().to_string()])
             .status()
             .map_err(|_| "manager.io")?;
-        let asked = Instant::now();
-        while asked.elapsed() < STOP_WAIT {
+        let clock = MonotonicClock::new();
+        while Duration::from_millis(clock.now_ms()) < STOP_WAIT {
             if !matches!(child.try_wait(), Ok(None)) {
                 return Ok(json!({}));
             }
