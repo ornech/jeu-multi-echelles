@@ -1,7 +1,7 @@
 # Décision : une marine par État
 
 - **Date** : 2026-12-24
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-24)
 - **Modifie** : `2026-12-02-population-etats-et-attitudes-de-depart.md`, P2 et P3 (quatre marines ; les quatre nouvelles s'ajoutent au nombre d'organisations)
 - **Origine** : « oui » de JF du 2026-12-24 à l'ajout d'une marine aux quatre États qui n'en avaient pas ; effectifs et noms proposés par Claude
 
