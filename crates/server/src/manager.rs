@@ -106,9 +106,11 @@ impl Manager {
                 text("account"),
                 text("vessel"),
                 body["alone"] == true,
-                text("public_key"),
             )
             .map(|()| json!({})),
+            ("POST", "/user/invite") => {
+                users::invite_again(&self.places.state, text("account")).map(|()| json!({}))
+            }
             ("POST", "/user/remove") => {
                 users::remove(&self.places.state, text("account")).map(|()| json!({}))
             }
@@ -165,12 +167,34 @@ impl Manager {
             "status": status,
             "network": running && self.network,
             "failure": failure,
-            "users": users::planned(&self.places.state)?,
+            "users": self.told_users(accounts.first())?,
             // The account of the game file is that of this machine.
             "local_account": accounts.first(),
+            // The invitations name this machine by its network, or by itself when it is closed.
             "address": format!("{}:{}", local_address(), self.places.port),
-            "certificate": Identity::kept(&self.identity())?.certificate_text(),
+            "own_address": format!("127.0.0.1:{}", self.places.port),
         }))
+    }
+
+    /// The users with what each one's invitation holds after the address: `certificate#code`;
+    /// none for that of this machine, that the server knows by itself.
+    fn told_users(&self, local: Option<&String>) -> Result<Vec<Value>, String> {
+        let certificate = Identity::kept(&self.identity())?.certificate_text();
+        Ok(users::invited(&self.places.state)?
+            .into_iter()
+            .map(|seat| {
+                let code = seat.invitation.unwrap_or_default();
+                let guest = local != Some(&seat.account);
+                json!({
+                    "account": seat.account,
+                    "vessel": seat.vessel,
+                    "establishment": seat.establishment,
+                    "moored": seat.moored,
+                    "alone": seat.alone,
+                    "invitation": guest.then(|| format!("{certificate}#{code}")),
+                })
+            })
+            .collect())
     }
 
     fn identity(&self) -> PathBuf {

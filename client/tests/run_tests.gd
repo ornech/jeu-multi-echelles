@@ -141,8 +141,8 @@ fi
 	return true
 
 
-## The server of another player: its invitation gives the address and the certificate, and the
-## screen shows the key to send in return.
+## The server of another player: its invitation gives the address, the certificate and the code
+## that lets the player in. No key is ever shown.
 func test_invited_connection() -> bool:
 	var main := Main.new()
 	main.connection_config_path = folder.get_current_dir().path_join("invited.cfg")
@@ -151,26 +151,24 @@ func test_invited_connection() -> bool:
 	var form: ConnectionForm = main.connection_form
 	var trace := folder.get_current_dir().path_join("invited_arguments")
 	form.fields["agent"].text = _stub("invited_position", """#!/bin/sh
-if [ "$1" = "identity" ]; then
-  printf '{"type":"identity","public_key":"clef-de-test"}'
-else
-  printf '%%s ' "$@" > '%s'
-  printf '{"type":"refusal","reason":"auth.unknown_device"}'
-fi
+printf '%%s ' "$@" > '%s'
+printf '{"type":"refusal","reason":"auth.unknown_device"}'
 """ % trace)
 	form._elsewhere.button_pressed = true
 	expect(form.invited and form.fields["invitation"].is_visible_in_tree()
-			and form.fields["key"].text == "clef-de-test",
-			"the invitation and the key are not shown: %s" % form.fields["key"].text)
-	for wrong: String in ["", "10.0.0.2:8443", "10.0.0.2#MAA", "10.0.0.2:8443#pas une clé", "a:1#AAAA"]:
+			and not form.fields.has("key"), "the invitation alone is not asked for")
+	var code := "AbCdEfGhIjKlMnOpQrSt-_"
+	for wrong: String in ["", "10.0.0.2:8443", "10.0.0.2#MAA", "10.0.0.2:8443#pas une clé#" + code,
+			"a:1#AAAA#" + code, "10.0.0.2:8443#MIIB-_8", "10.0.0.2:8443#MIIB-_8#" + code.left(9)]:
 		form.fields["invitation"].text = wrong
 		form.connect_button.pressed.emit()
 		expect(main.refusal == "client.connection_invitation_unreadable",
 				"« %s » is taken for an invitation: %s" % [wrong, main.refusal])
-	form.fields["invitation"].text = " 10.0.0.2:8443#MIIB-_ 8 "
+	form.fields["invitation"].text = " 10.0.0.2:8443#MIIB-_ 8#%s\n" % code
 	form.connect_button.pressed.emit()
 	var sent := FileAccess.get_file_as_string(trace)
 	expect(main.refusal == "auth.unknown_device" and sent.contains("--server 10.0.0.2:8443")
+			and sent.contains("--invitation " + code)
 			and sent.contains("--trust " + ProjectSettings.globalize_path(form.INVITED_CERTIFICATE)),
 			"the agent is not sent to the invited server: %s" % sent)
 	expect(FileAccess.get_file_as_bytes(form.INVITED_CERTIFICATE).hex_encode() == "308201fbff",

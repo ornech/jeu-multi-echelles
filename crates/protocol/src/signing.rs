@@ -1,6 +1,7 @@
 //! Canonical form (JCS, RFC 8785) of the signed object, and Ed25519 signature over it with a
 //! domain-separation prefix (specs/noyau/squelette-protocole.md, section 4).
 
+use aws_lc_rs::digest;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
@@ -10,6 +11,9 @@ use crate::message::Signed;
 
 /// Domain-separation prefix: a signature made for this protocol is valid for no other use of the key.
 pub const DOMAIN_PREFIX: &[u8] = b"sillage/1/frame\n";
+
+/// Separates the key an invitation gives from any other digest of its code.
+const INVITATION_PREFIX: &[u8] = b"sillage/1/invitation\n";
 
 /// Why a verification or a decoding failed. No text: the server maps these to reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +74,21 @@ pub fn device_key(encoded: &str) -> Result<VerifyingKey, Error> {
         .map_err(|_| Error::BadEncoding)?;
     let bytes: [u8; 32] = raw.try_into().map_err(|_| Error::BadEncoding)?;
     VerifyingKey::from_bytes(&bytes).map_err(|_| Error::BadKey)
+}
+
+/// The key an invitation code gives: the server and the player's machine each compute it, so the
+/// invitation alone lets its player in, from any machine
+/// (docs/decisions/2026-12-24-cle-tiree-de-l-invitation.md).
+pub fn invitation_key(code: &str) -> SigningKey {
+    let seed = digest::digest(
+        &digest::SHA256,
+        &[INVITATION_PREFIX, code.as_bytes()].concat(),
+    );
+    SigningKey::from_bytes(
+        seed.as_ref()
+            .try_into()
+            .expect("a SHA-256 digest is 32 bytes"),
+    )
 }
 
 /// Base64url form of a public key, as carried by `hello` and `auth.response`.

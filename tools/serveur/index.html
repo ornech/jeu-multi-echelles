@@ -56,10 +56,8 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
     <label class="case"><input type="checkbox" id="reseau"> Ouvrir aux autres machines</label>
   </div>
   <div id="invitation" hidden>
-    <p class="doux">Invitation à envoyer aux autres joueurs, à coller dans l’écran de connexion. Par Internet, remplace l’adresse par celle de ta connexion et ouvre le port sur ta box.</p>
-    <div class="grille"><label>Adresse <input id="adresse"></label></div>
-    <label>Invitation <textarea id="texte-invitation" rows="4" readonly></textarea></label>
-    <div class="rangee"><button id="copier">Copier l’invitation</button></div>
+    <div class="grille"><label>Adresse mise dans les invitations <input id="adresse"></label></div>
+    <p class="doux">Par Internet, remplace cette adresse par celle de ta connexion et ouvre le port sur ta box.</p>
   </div>
 </section>
 
@@ -75,7 +73,8 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
 
 <section>
   <h2>Utilisateurs</h2>
-  <p class="doux">Chacun commande le vaisseau choisi. Un nouvel utilisateur ou un autre vaisseau prend effet à la prochaine nouvelle partie ; une nouvelle clé, au prochain lancement.</p>
+  <p class="doux">Ajoute un joueur, commence une nouvelle partie, puis envoie-lui son invitation : il la colle dans son écran de connexion, et c’est tout. Elle sert autant de fois qu’il veut, sur n’importe quel ordinateur : qui l’a joue à sa place. Un nouveau joueur ou un autre vaisseau attend toujours la prochaine nouvelle partie.</p>
+  <p id="portee" class="doux"></p>
   <div id="utilisateurs" class="defile"></div>
   <h2 id="titre-fiche">Ajouter un utilisateur</h2>
   <form id="fiche">
@@ -86,7 +85,6 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
       <label>Vaisseau <select id="vaisseau" required></select></label>
     </div>
     <label class="case"><input type="checkbox" id="seul"> Partir seul à bord : les places restent libres pour inviter d’autres joueurs</label>
-    <label>Clé de sa machine (affichée dans son écran de connexion) <input id="cle" autocomplete="off" spellcheck="false"></label>
     <div class="rangee">
       <button class="principal" id="enregistrer">Enregistrer</button>
       <button type="button" id="annuler" hidden>Annuler</button>
@@ -106,8 +104,6 @@ const REFUS = {
   "manager.not_running": "Le serveur n’est pas lancé.",
   "manager.stop_pending": "Le serveur enregistre encore le monde. Attends quelques instants.",
   "users.account_malformed": "Donne un nom de 40 caractères au plus.",
-  "users.key_malformed": "Cette clé n’est pas valable. Recopie celle de l’écran de connexion.",
-  "users.key_taken": "Cette clé est déjà celle d’un autre utilisateur.",
   "users.unknown": "Cet utilisateur n’existe plus.",
   "genesis.unknown_vessel": "Ce vaisseau est déjà pris.",
   "genesis.duplicate_account": "Ce nom est déjà pris.",
@@ -158,11 +154,19 @@ async function lireEtat() {
   $("etat").textContent = ETATS[etat.status] + (etat.status === "running" ? (etat.network ? ", ouvert aux autres machines" : ", pour cette machine seulement") : "")
     + (etat.failure ? `. Dernier lancement : ${refus(etat.failure)}` : "");
   if (["running", "starting"].includes(etat.status)) $("reseau").checked = etat.network;
-  $("invitation").hidden = !etat.network;
   if (!$("adresse").value) $("adresse").value = etat.address;
-  inviter(); utilisateurs(); boutons();
+  portee(); utilisateurs(); boutons();
 }
-function inviter() { $("texte-invitation").value = `${$("adresse").value.trim()}#${etat.certificate}`; }
+function portee() {
+  const ouvert = $("reseau").checked;
+  $("invitation").hidden = !ouvert;
+  $("portee").textContent = ouvert ? "" : "Le serveur est réservé à cette machine : les invitations ne servent que dans une autre fenêtre du jeu, ici. Pour un joueur sur une autre machine, coche « Ouvrir aux autres machines » avant de lancer.";
+}
+async function inviter(u) {
+  const ligne = `${$("reseau").checked ? $("adresse").value.trim() : etat.own_address}#${u.invitation}`;
+  try { await navigator.clipboard.writeText(ligne); avis(`Invitation de ${u.account} copiée : elle lui est personnelle.`); }
+  catch { prompt(`Invitation de ${u.account}, à copier avec Ctrl+C`, ligne); }
+}
 function moment(p) {
   const m = Math.floor(p.world_ms / 60000), d = Math.floor(m / 1440);
   const h = String(Math.floor(m / 60) % 24).padStart(2, "0"), n = String(m % 60).padStart(2, "0");
@@ -208,31 +212,35 @@ async function lirePartie() {
     note.textContent = `${perdues} sauvegarde${n ? "s" : ""} d’une version précédente du monde, qui ne ${n ? "peuvent" : "peut"} plus être reprise${n ? "s" : ""}.`;
     zone.append(note);
   }
-  boutons();
+  utilisateurs(); boutons();
 }
 const nomDeClasse = (c) => c.charAt(0).toUpperCase() + c.slice(1);
 function utilisateurs() {
-  const local = etat.local_account;
+  if (!etat) return;
+  const local = etat.local_account, partis = partie && partie.current ? partie.current.users.map((u) => u.account) : null;
   const lignes = etat.users.map((u) => {
     const v = vaisseaux.find((x) => x.vessel === u.vessel);
     return [
       u.account === local ? `${u.account} (cette machine)` : u.account,
       (v ? nomDeClasse(v.class) + " " : "") + u.vessel + (u.alone ? ", seul à bord" : ""),
       u.establishment + (u.moored ? ", à quai" : ", en attente au large"),
-      u.public_key ? "Connue" : u.account === local ? "Cette machine" : "À renseigner",
-      [bouton("Modifier", () => modifier(u)), " ", bouton("Retirer", () => {
+      partis && !partis.includes(u.account) ? "Attend la prochaine nouvelle partie" : "Dans la partie",
+      [...(u.account === local ? [] : [bouton("Copier l’invitation", () => inviter(u), "principal"), " ", bouton("Nouvelle invitation", () => {
+        if (confirm(`Donner une nouvelle invitation à ${u.account} ? Au prochain lancement, l’ancienne ne servira plus.`))
+          agir("Invitation…", "/user/invite", { account: u.account }, "Nouvelle invitation prête, valable au prochain lancement.");
+      }), " "]), bouton("Modifier", () => modifier(u)), " ", bouton("Retirer", () => {
         if (confirm(`Retirer ${u.account} ?`)) agir("Retrait…", "/user/remove", { account: u.account }, "Utilisateur retiré.");
       })],
     ];
   });
   if (!etat.users.some((u) => u.account === local))
-    lignes.unshift([`${local} (cette machine)`, "Vaisseau du monde de départ", "", "Cette machine",
+    lignes.unshift([`${local} (cette machine)`, "Vaisseau du monde de départ", "", "Dans la partie",
       [bouton("Choisir un vaisseau", () => modifier({ account: local }))]]);
   // Redrawn only when it changes: a button keeps the focus.
-  const dessin = JSON.stringify([etat.users, vaisseaux.length]);
+  const dessin = JSON.stringify([etat.users, vaisseaux.length, partis]);
   if (utilisateurs.dessin === dessin) return;
   utilisateurs.dessin = dessin;
-  $("utilisateurs").replaceChildren(tableau(["Nom", "Vaisseau", "Départ", "Clé", ""], lignes));
+  $("utilisateurs").replaceChildren(tableau(["Nom", "Vaisseau", "Départ", "État", ""], lignes));
 }
 function options(liste, valeurs, choisie) {
   liste.replaceChildren(...valeurs.map(([valeur, texte]) => new Option(texte, valeur, false, valeur === choisie)));
@@ -255,7 +263,7 @@ function modifier(u) {
   enEdition = u.account;
   $("titre-fiche").textContent = `Modifier ${u.account}`;
   $("nom").value = u.account; $("nom").readOnly = true;
-  $("cle").value = u.public_key || ""; $("seul").checked = Boolean(u.alone);
+  $("seul").checked = Boolean(u.alone);
   $("annuler").hidden = false;
   choix(vaisseaux.find((v) => v.vessel === u.vessel));
   $("titre-fiche").scrollIntoView({ block: "nearest" });
@@ -263,7 +271,7 @@ function modifier(u) {
 function vider() {
   enEdition = null;
   $("titre-fiche").textContent = "Ajouter un utilisateur";
-  $("nom").value = ""; $("nom").readOnly = false; $("cle").value = ""; $("seul").checked = false;
+  $("nom").value = ""; $("nom").readOnly = false; $("seul").checked = false;
   $("annuler").hidden = true;
   choix();
 }
@@ -274,19 +282,14 @@ $("nouvelle").onclick = () => {
   if (confirm("Commencer une nouvelle partie ? La partie en cours rejoint les sauvegardes."))
     agir("Création du monde…", "/reset", {}, "Nouvelle partie prête. Tu peux lancer le serveur.");
 };
-$("adresse").oninput = inviter;
-$("copier").onclick = async () => {
-  $("texte-invitation").select();
-  try { await navigator.clipboard.writeText($("texte-invitation").value); avis("Invitation copiée."); }
-  catch { avis("Invitation sélectionnée : copie-la avec Ctrl+C."); }
-};
+$("reseau").onchange = portee;
 $("type").onchange = () => choix();
 $("lieu").onchange = () => choix();
 $("annuler").onclick = vider;
 $("fiche").onsubmit = async (e) => {
   e.preventDefault();
   if (!enEdition && etat.users.some((u) => u.account === $("nom").value.trim())) { avis(REFUS["genesis.duplicate_account"], true); return; }
-  if (await agir("Enregistrement…", "/user", { account: $("nom").value, vessel: $("vaisseau").value, alone: $("seul").checked, public_key: $("cle").value }, "Utilisateur enregistré.")) vider();
+  if (await agir("Enregistrement…", "/user", { account: $("nom").value, vessel: $("vaisseau").value, alone: $("seul").checked }, "Utilisateur enregistré.")) vider();
 };
 (async () => {
   await lireEtat();

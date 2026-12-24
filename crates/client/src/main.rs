@@ -1,6 +1,6 @@
 //! Command line of the skeleton client. Every text shown comes from the catalogue (A12).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -9,7 +9,7 @@ use client::session::{ClientError, DoorReport, Session};
 use client::{key, params};
 use po_catalog::{Catalog, Rendered};
 use protocol::message::{ServerMessage, SignalBody};
-use protocol::signing::encode_device_key;
+use protocol::signing::{encode_device_key, invitation_key};
 use rustls::pki_types::CertificateDer;
 
 #[derive(Parser)]
@@ -18,6 +18,10 @@ struct Cli {
     /// created at first use.
     #[arg(long)]
     key: Option<PathBuf>,
+    /// Code of the invitation to another player's server: it gives the key by itself, on any
+    /// machine.
+    #[arg(long, conflicts_with = "key")]
+    invitation: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -37,20 +41,16 @@ struct Link {
 enum KeyChoice {
     Given(PathBuf),
     Local(PathBuf),
+    Invited(String),
 }
 
 impl KeyChoice {
-    fn of(given: Option<PathBuf>) -> Result<Self, key::KeyError> {
-        Ok(match given {
-            Some(path) => KeyChoice::Given(path),
-            None => KeyChoice::Local(key::local_folder()?.join("device.key")),
+    fn of(given: Option<PathBuf>, invitation: Option<String>) -> Result<Self, key::KeyError> {
+        Ok(match (given, invitation) {
+            (Some(path), _) => KeyChoice::Given(path),
+            (None, Some(code)) => KeyChoice::Invited(code),
+            (None, None) => KeyChoice::Local(key::local_folder()?.join("device.key")),
         })
-    }
-
-    fn path(&self) -> &Path {
-        match self {
-            KeyChoice::Given(path) | KeyChoice::Local(path) => path,
-        }
     }
 
     /// A given key is only loaded; the local one is created when absent.
@@ -58,6 +58,15 @@ impl KeyChoice {
         match self {
             KeyChoice::Given(path) => key::load(path),
             KeyChoice::Local(path) => key::local(path),
+            KeyChoice::Invited(code) => Ok(invitation_key(code)),
+        }
+    }
+
+    /// Creates the key file of the device; an invitation needs none.
+    fn generate(&self) -> Result<ed25519_dalek::SigningKey, key::KeyError> {
+        match self {
+            KeyChoice::Given(path) | KeyChoice::Local(path) => key::generate(path),
+            KeyChoice::Invited(code) => Ok(invitation_key(code)),
         }
     }
 }
@@ -75,9 +84,6 @@ impl Link {
 enum Command {
     /// Creates the device key and prints the public key to enrol on the server.
     Keygen,
-    /// Writes the public key of this device as one JSON line; the local key is made when absent
-    /// (the connection screen of the Godot client).
-    Identity,
     /// Where am I.
     Where(#[command(flatten)] Link),
     /// Adds a claim to a logbook.
@@ -1493,29 +1499,18 @@ async fn agent_session(key: &KeyChoice, link: &Link) -> Result<Session, ExitCode
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     let catalog = Catalog::french();
-    let key = match KeyChoice::of(cli.key) {
+    let key = match KeyChoice::of(cli.key, cli.invitation) {
         Ok(key) => key,
         Err(e) => return refusal(e.message_id(), &[]),
     };
     match cli.command {
-        Command::Keygen => match key::generate(key.path()) {
+        Command::Keygen => match key.generate() {
             Ok(k) => {
                 let public = encode_device_key(&k.verifying_key());
                 show(catalog.render("client.key.public", &[("public", public)]));
                 ExitCode::SUCCESS
             }
             Err(e) => fail(&catalog, e.message_id(), &[]),
-        },
-        Command::Identity => match key.load() {
-            Ok(k) => {
-                let public_key = encode_device_key(&k.verifying_key());
-                println!(
-                    "{}",
-                    serde_json::json!({"type": "identity", "public_key": public_key})
-                );
-                ExitCode::SUCCESS
-            }
-            Err(e) => refusal(e.message_id(), &[]),
         },
         Command::Where(link) => match open(&catalog, &key, &link).await {
             Ok(mut s) => finish(&catalog, s.position().await),

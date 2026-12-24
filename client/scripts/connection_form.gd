@@ -43,6 +43,11 @@ func server() -> String:
 	return fields["server"].text.strip_edges()
 
 
+## The code of the invitation, that lets this player in.
+func invitation_code() -> String:
+	return read_invitation(fields["invitation"].text).get("code", "")
+
+
 func agent() -> String:
 	return fields["agent"].text.strip_edges()
 
@@ -81,13 +86,15 @@ func save_choice() -> void:
 		push_warning("Could not save the connection configuration: %s" % error_string(result))
 
 
-## The address and certificate of an invitation, `host:port#certificate`; nothing when it is not
-## one. Mail and chat may have cut it in lines.
+## The address, certificate and personal code of an invitation, `host:port#certificate#code`;
+## nothing when it is not one. Mail and chat may have cut it in lines.
 static func read_invitation(text: String) -> Dictionary:
 	var joined := "".join(text.split("\n")).replace(" ", "").replace("\r", "").replace("\t", "")
 	var parts := joined.split("#")
-	if parts.size() != 2 or not parts[0].contains(":") or parts[0].begins_with(":") \
+	if parts.size() != 3 or not parts[0].contains(":") or parts[0].begins_with(":") \
 			or not parts[0].get_slice(":", parts[0].get_slice_count(":") - 1).is_valid_int():
+		return {}
+	if RegEx.create_from_string("^[A-Za-z0-9_-]{22}$").search(parts[2]) == null:
 		return {}
 	var encoded := parts[1].replace("-", "+").replace("_", "/")
 	var alphabet := RegEx.create_from_string("^[A-Za-z0-9+/]+$")
@@ -98,7 +105,7 @@ static func read_invitation(text: String) -> Dictionary:
 	var certificate := Marshalls.base64_to_raw(encoded)
 	if certificate.is_empty() or certificate[0] != DER_SEQUENCE:
 		return {}
-	return {"server": parts[0], "certificate": certificate}
+	return {"server": parts[0], "certificate": certificate, "code": parts[2]}
 
 
 func _build() -> void:
@@ -129,19 +136,6 @@ func _build() -> void:
 	_invitation.add_theme_constant_override("separation", 13)
 	form.add_child(_invitation)
 	_field(_invitation, "invitation")
-	_field(_invitation, "key")
-	fields["key"].editable = false
-	fields["key"].add_theme_color_override("font_uneditable_color", Color("#e6eef5"))
-	fields["key"].add_theme_stylebox_override(
-			"read_only", _style(Color("#15212e"), Color("#354c60"), 8))
-	var copy := Button.new()
-	copy.text = _texts.text("client.connection_copy_key")
-	for style: String in ["normal", "hover", "pressed"]:
-		copy.add_theme_stylebox_override(style, _style(
-				Color("#22364a"), Color("#70d7bd" if style == "hover" else "#436077"), 8))
-	copy.pressed.connect(
-			func() -> void: DisplayServer.clipboard_set(fields["key"].text))
-	_invitation.add_child(copy)
 	var options := CheckButton.new()
 	options.text = _texts.text("client.connection_advanced")
 	form.add_child(options)
@@ -182,7 +176,7 @@ func _choice() -> HBoxContainer:
 	return row
 
 
-## Shows what the choice asks for: nothing for this machine, the invitation and the key otherwise.
+## Shows what the choice asks for: nothing for this machine, the invitation otherwise.
 func _choose(elsewhere: bool) -> void:
 	invited = elsewhere
 	_elsewhere.set_pressed_no_signal(elsewhere)
@@ -190,20 +184,6 @@ func _choose(elsewhere: bool) -> void:
 	_invitation.visible = elsewhere
 	_help.text = _texts.text(
 			"client.connection_help_elsewhere" if elsewhere else "client.connection_help")
-	if elsewhere and fields["key"].text.is_empty():
-		fields["key"].text = _own_key()
-
-
-## The public key of this machine, that the agent makes at its first use.
-func _own_key() -> String:
-	var output := []
-	if not FileAccess.file_exists(agent()) \
-			or OS.execute(agent(), ["identity"], output) != 0 or output.is_empty():
-		return ""
-	var json := JSON.new()
-	if json.parse(str(output[0]).strip_edges()) != OK or not json.data is Dictionary:
-		return ""
-	return str(json.data.get("public_key", ""))
 
 
 func _load_choice() -> void:

@@ -3,7 +3,7 @@
 - Statut : validée sur ordre de JF du 2026-12-04 (« Je clique sur connecter et c'est déjà configuré » ; moyens laissés à Claude)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
-- Décisions servies : `docs/decisions/2026-11-20-authentification.md` (acceptée : la clé privée est créée par le client et ne quitte pas l'appareil) ; `docs/decisions/2026-11-29-connexion-du-client-godot.md`
+- Décisions servies : `docs/decisions/2026-11-20-authentification.md` (acceptée : la clé de la machine locale est créée par le client) ; `docs/decisions/2026-12-24-cle-tiree-de-l-invitation.md` (proposée : la clé d'un joueur invité vient de son invitation) ; `docs/decisions/2026-11-29-connexion-du-client-godot.md`
 - Modifie : `specs/noyau/client-connexion.md` (3.1, 3.2) ; `specs/noyau/serveur-sur-le-monde-de-depart.md` (commande `server run`)
 - Source des règles : aucune ; outillage de connexion, aucune règle ni valeur du monde
 
@@ -18,7 +18,7 @@ Hors périmètre : la connexion à un serveur distant (elle garde les options ex
 | Exigence | Renvoi |
 | --- | --- |
 | un clic suffit, rien à configurer | ordre de JF du 2026-12-04 |
-| la clé privée est créée par le client et ne le quitte pas | `2026-11-20-authentification.md`, point 1 |
+| la clé de la machine locale est créée par le client et ne le quitte pas | `2026-11-20-authentification.md`, point 1 |
 | aucune donnée du monde dans le code : le compte vient de `partie.toml` | `CLAUDE.md` |
 
 ## 3. Comportement
@@ -37,6 +37,8 @@ Un dossier fixe, `~/.sillage/`, réunit trois fichiers :
 
 `--key` et `--trust` deviennent facultatifs ; absents, ils valent `~/.sillage/device.key` et `~/.sillage/cert.der`. Quand la clé par défaut n'existe pas, l'agent la crée avec `device.pub`, puis se connecte. Une clé donnée explicitement et absente reste un refus local (`client.key.io`), comme avant.
 
+`--invitation <code>` remplace `--key` pour jouer chez un autre joueur : l'agent calcule la clé à partir du code, sans rien écrire. Le serveur calcule la même et inscrit sa partie publique au lancement. Deux fenêtres d'une même machine peuvent donc jouer deux joueurs.
+
 ### 3.3 Serveur local
 
 `server run --local` :
@@ -50,11 +52,11 @@ Sans `--local`, `server run` garde son comportement (fichier d'enrôlement oblig
 
 ### 3.4 Fenêtre de connexion Godot
 
-La fenêtre montre le titre et le bouton « Se connecter ». Les champs clé et certificat disparaissent. Les réglages avancés gardent l'adresse du serveur (127.0.0.1:8443 par défaut) et le chemin de l'agent. Le client Godot ne passe `--key` et `--trust` à l'agent que s'ils ont été donnés en arguments de lancement (`-- --key …`). Le fichier de configuration ne garde que l'adresse et l'agent.
+La fenêtre montre le titre et le bouton « Se connecter ». Les champs clé et certificat disparaissent. Les réglages avancés gardent l'adresse du serveur (127.0.0.1:8443 par défaut) et le chemin de l'agent. Le client Godot ne passe `--key` et `--trust` à l'agent que s'ils ont été donnés en arguments de lancement (`-- --key …`). Pour le serveur d'un autre joueur, un seul champ : l'invitation (`docs/decisions/2026-12-24-equipage-de-joueurs.md`). Aucune clé n'est jamais montrée. Le fichier de configuration garde l'adresse, l'agent et l'invitation.
 
 ## 4. Invariants
 
-- **CL-I1.** Aucune clé privée n'est écrite par le serveur ni envoyée par le réseau.
+- **CL-I1.** Aucune clé privée ni aucun code d'invitation n'est envoyé par la connexion au jeu. Le serveur n'écrit aucune clé privée ; il garde le code des invitations, dont la clé se calcule.
 - **CL-I2.** Le mode local n'écoute que sur une adresse de bouclage.
 - **CL-I3.** Une clé donnée explicitement n'est jamais créée à la place de l'utilisateur.
 - **CL-I4.** Le serveur n'écrit le certificat qu'une fois son adresse d'écoute obtenue : un second serveur qui ne peut pas écouter laisse en place celui du serveur déjà lancé (défaut constaté le 2026-12-04, corrigé le même jour).

@@ -138,6 +138,15 @@ async fn start_with_local(
     if let Some(public_key) = local {
         enrolments = enrolments.with_local_device(public_key, "compte-test".to_owned());
     }
+    start_enrolled(enrolments, world, time, clock).await
+}
+
+async fn start_enrolled(
+    enrolments: Enrollments,
+    world: Box<dyn WorldPort>,
+    time: WorldTime,
+    clock: Arc<dyn Clock>,
+) -> Running {
     let server = Server::with_world(enrolments, clock, Box::new(SystemEntropy), world, time);
     let cert = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
     let config = protocol::server_config(
@@ -1985,23 +1994,47 @@ async fn mq_t07_the_order_agent_writes_the_result_of_the_order() {
     assert_eq!(refused["reason"], "crew.asleep", "{refused}");
 }
 
-/// The connection screen shows this key: `identity` makes the local key at its first call, and
-/// gives the same one afterwards.
-#[test]
-fn identity_gives_the_public_key_of_the_device() {
-    let home = agent_dir("identity-home");
-    let ask = || {
-        let output = Command::new(env!("CARGO_BIN_EXE_client"))
-            .env("HOME", &home)
-            .arg("identity")
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
-    };
-    let first = ask();
-    let written = std::fs::read_to_string(home.join(".sillage/device.pub")).unwrap();
-    assert_eq!(first["public_key"], written.as_str());
-    assert_eq!(first["type"], "identity");
-    assert_eq!(ask(), first);
+/// The invitation alone lets a player in, from any machine and as often as wanted.
+#[tokio::test]
+async fn an_invitation_lets_its_player_in_without_any_key_to_copy() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let layout = world::Layout::under(&root);
+    let time = WorldTime::from(world::read_time(&layout).unwrap());
+    let kernel = world::load("r1", &layout).unwrap();
+    let key = encode_device_key(&protocol::signing::invitation_key("code").verifying_key());
+    let line = json!({ "account": "compte-test", "public_key": key }).to_string();
+    let run = start_enrolled(
+        Enrollments::parse(&line, |_| true).unwrap(),
+        Box::new(kernel),
+        time,
+        Arc::new(MonotonicClock::new()),
+    )
+    .await;
+    let home = agent_dir("invited-home");
+    let other = agent_dir("invited-other-home");
+    for dir in [&home, &other] {
+        std::fs::create_dir_all(dir.join(".sillage")).unwrap();
+        std::fs::write(dir.join(".sillage/cert.der"), run.cert.as_ref()).unwrap();
+    }
+    for (home, code, allowed) in [
+        (&home, "wrong", false),
+        (&home, "code", true),
+        (&home, "code", true),
+        (&other, "code", true),
+    ] {
+        let (h, addr) = (home.clone(), run.addr.clone());
+        let output = tokio::task::spawn_blocking(move || {
+            run_local_agent(&h, &addr, &["--invitation", code])
+        })
+        .await
+        .unwrap();
+        let line: serde_json::Value =
+            serde_json::from_str(String::from_utf8(output.stdout).unwrap().trim()).unwrap();
+        if allowed {
+            assert_eq!(line["view"], "position", "{line}");
+        } else {
+            assert_eq!(line["reason"], "auth.unknown_device", "{line}");
+        }
+    }
+    assert!(!home.join(".sillage/device.key").exists());
 }

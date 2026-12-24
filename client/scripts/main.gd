@@ -145,6 +145,7 @@ func _connect_to_server() -> void:
 	feed.server = connection_form.server()
 	feed.agent = connection_form.agent()
 	feed.trust = _launch_trust
+	feed.invitation = connection_form.invitation_code() if connection_form.invited else ""
 	if feed.server.is_empty():
 		_refuse_connection("client.connection_invitation_unreadable" if connection_form.invited
 				else "client.connection_address_required")

@@ -12,6 +12,8 @@ const UNREADABLE := "client.feed_unreadable"
 var agent := ""
 var key := ""
 var trust := ""
+## The code of the invitation to another player's server, that gives the agent its key.
+var invitation := ""
 var server := ""
 var logbook := ""
 
@@ -41,10 +43,12 @@ func configured() -> bool:
 	return not agent.is_empty()
 
 
-## The key and certificate arguments, only when they were given.
+## The key, or the code of the invitation that stands for it, only when given.
 func _identity() -> PackedStringArray:
 	var arguments := PackedStringArray()
-	if not key.is_empty():
+	if not invitation.is_empty():
+		arguments.append_array(["--invitation", invitation])
+	elif not key.is_empty():
 		arguments.append_array(["--key", key])
 	return arguments
 

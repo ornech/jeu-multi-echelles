@@ -192,16 +192,10 @@ msgid "client.connection_elsewhere"
 msgstr "Serveur d’un autre joueur"
 
 msgid "client.connection_help_elsewhere"
-msgstr "Envoie ta clé au joueur qui tient le serveur. Il t’inscrit, choisit ton vaisseau et t’envoie une invitation : colle-la ici."
+msgstr "Colle l’invitation envoyée par le joueur qui tient le serveur, puis connecte-toi. Elle est à toi seul : ne la partage pas."
 
 msgid "client.connection_invitation"
 msgstr "Invitation reçue"
-
-msgid "client.connection_key"
-msgstr "Ta clé, à envoyer"
-
-msgid "client.connection_copy_key"
-msgstr "Copier ma clé"
 
 msgid "client.connection_invitation_unreadable"
 msgstr "Invitation incomplète. Recopie-la en entier, de l’adresse au dernier caractère."
@@ -262,7 +256,7 @@ msgid "client.certificate_unreadable"
 msgstr "Certificat du serveur illisible : {path}"
 
 msgid "auth.unknown_device"
-msgstr "Le serveur ne connaît pas cette machine. Le joueur qui le tient doit enregistrer ta clé, puis relancer le serveur."
+msgstr "Le serveur ne te connaît pas. Le joueur qui le tient doit commencer une nouvelle partie après t’avoir ajouté, ou t’envoyer une nouvelle invitation."
 
 msgid "auth.bad_proof"
 msgstr "La signature de l'appareil est invalide."

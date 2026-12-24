@@ -22,7 +22,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md, 2026-11-25-acceleration-des-vaisseaux.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée, modifiée par 2026-11-25-acceleration-des-vaisseaux.md (accélération de référence) |
 | 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md, 2026-11-25-decisions-pnj-par-regle.md, 2026-11-27-faits-conserves-et-acces-du-joueur.md |
-| 2026-11-20-authentification.md | Authentification et sessions | acceptée |
+| 2026-11-20-authentification.md | Authentification et sessions | acceptée, modifiée par 2026-12-24-cle-tiree-de-l-invitation.md |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
 | 2026-11-20-recrutement-autoselection.md | Recrutement par autosélection, matérialisation des PNJ | acceptée |
@@ -216,4 +216,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-24-ameliorations-de-vaisseau.md | Améliorations de vaisseau posées par le chantier naval | proposée |
 | 2026-12-24-virage-d-approche.md | Virage d'approche, fonction de la distance d'arrêt qui manque, à la reprise d'un trajet trop rapide | proposée |
 | 2026-12-24-ravitaillement-en-vol.md | Ravitaillement en vol demandé par DATA LINK, facturé au carburant livré | proposée |
+| 2026-12-24-cle-tiree-de-l-invitation.md | Clé d'un joueur invité tirée de son invitation | proposée |
 | 2026-12-24-equipage-de-joueurs.md | Équipage de joueurs sur invitation, gestion du serveur, utilisateurs et écran de connexion | proposée |

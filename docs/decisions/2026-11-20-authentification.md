@@ -1,7 +1,7 @@
 # Décision : authentification et sessions
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée (implémentation en phase 5)
+- **Statut** : acceptée (implémentation en phase 5), modifiée par `2026-12-24-cle-tiree-de-l-invitation.md` (point 1)
 - **Concerne** : `2026-11-20-format-des-faits.md` (intentions) ; `2026-11-20-transmission-journal.md` ; `2026-11-20-liberte-d-action.md` (frontière de sécurité)
 
 ## Décision
