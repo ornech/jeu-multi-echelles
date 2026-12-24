@@ -1323,6 +1323,12 @@ msgstr "Surface générique, inventée"
 msgid "simplification.texture_gaps_completed"
 msgstr "Zones non cartographiées complétées par invention"
 
+msgid "simplification.static_clouds"
+msgstr "Nuages immobiles"
+
+msgid "simplification.present_city_lights"
+msgstr "Lumières des villes d'aujourd'hui"
+
 msgid "simplification.unknown_orientation"
 msgstr "Orientation inconnue : l'astre ne tourne pas"
 

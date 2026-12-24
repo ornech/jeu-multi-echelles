@@ -75,6 +75,8 @@ Second fournisseur, pour les petits corps : l'USGS Astrogeology Science Center, 
 - une seule est en mémoire à la fois, celle du corps le plus proche en rayons ;
 - si le fichier manque, l'image ordinaire reste.
 
+**Nuages et lumières** (demande de JF du 2026-12-24) : une entrée peut nommer de même, sous `clouds` et `lights`, une carte des nuages et une carte des lumières nocturnes, de même longitude au centre. Seule la vue pilote les utilise ; un fichier absent ne montre rien. Celles de la Terre viennent du premier fournisseur, réduites de 8 192 à 4 096 pixels. Simplifications : nuages immobiles (`static_clouds`, remplacée par le temps qu'il fait) et villes d'aujourd'hui (`present_city_lights`, remplacée par les établissements du monde).
+
 ### 3.4 Surfaces génériques
 
 Un outil, `build_generic_textures.py` (Python, bibliothèque standard), à placer dans `tools/`, produit les images, conservées dans le dépôt avec le projet de la carte : cratères et variations de teinte, calculés sur la sphère (sans couture ni pincement aux pôles). Quatre familles, trois variantes chacune, 1 024 × 512 pixels.
@@ -89,6 +91,8 @@ Un outil, `build_generic_textures.py` (Python, bibliothèque standard), à place
 La catégorie l'emporte sur le type. La variante et un décalage de longitude se déduisent de l'empreinte SHA-256 de l'identifiant : un corps garde la même surface d'un lancement à l'autre.
 
 Statut CHOIX FICTIF ; simplification `generic_surface`, remplacée par la carte mesurée du corps. Familles, teintes et densité de cratères sont des réglages d'affichage.
+
+**Grain des sols** (vue pilote seule, demande de JF du 2026-12-24) : de près, là où la carte devient floue, le sol montre un relief et des teintes calculés par `tools/build_ground_detail.py` : cratères sur les corps nus et sur Mars, sol érodé sur la Terre. Il s'efface avec la distance, et les planètes gazeuses n'en ont pas. Réglages : `grounds` de `client/data/pilote.json`. Statut CHOIX FICTIF, même simplification `generic_surface`.
 
 ### 3.5 Dessin
 

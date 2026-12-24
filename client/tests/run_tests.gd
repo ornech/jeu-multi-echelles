@@ -5786,6 +5786,31 @@ func test_pilot_surfaces() -> bool:
 	return true
 
 
+# carte-textures.md, 3.4: a body seen from near shows the grain of its ground under its map, a planet
+# of gas none; the Earth shows its clouds and its lights when their files are there.
+func test_pilot_grounds() -> bool:
+	var shown := Windshield.new(JSON.parse_string(FileAccess.get_file_as_string(
+			"res://data/pilote.json")))
+	root.add_child(shown)
+	var widest := {}
+	for key: String in ["body.earth", "body.moon", "body.pallas", "body.jupiter"]:
+		var ball := shown._sphere(key, 1.0e6)
+		var ground: ShaderMaterial = ball.mesh.material
+		var relief: Variant = ground.get_shader_parameter("relief")
+		expect((relief != null and float(relief) > 0.0) == (key != "body.jupiter"),
+				"%s: relief %s" % [key, relief])
+		widest[key] = ground.get_shader_parameter("widest")
+		for layer: Array in [["clouds", "cloudy"], ["lights", "inhabited"]]:
+			expect((ground.get_shader_parameter(layer[1]) == true)
+					== (shown.layer_of(key, layer[0]) != null), "%s of %s" % [layer[0], key])
+			expect(shown.surfaces.bodies.get(key.trim_prefix("body."), {}).has(layer[0])
+					== (key == "body.earth"), "the catalogue gives %s to %s" % [layer[0], key])
+	expect(widest["body.pallas"] < widest["body.moon"],
+			"the grain does not begin under what the map shows")
+	shown.queue_free()
+	return true
+
+
 # carte-textures.md, 3.3: the high-definition surface of the body nearby is read in the background
 # while the light one stays, then shown, and let go far away; one body at a time.
 func test_pilot_hd_surface() -> bool:

@@ -21,6 +21,8 @@
   "simplifications": {
     "generic_surface": "carte mesurée du corps",
     "texture_gaps_completed": "mosaïques de mesure",
+    "static_clouds": "temps qu'il fait, calculé par le monde",
+    "present_city_lights": "établissements du monde",
     "unknown_orientation": "pôle et méridien publiés"
   },
   "bodies": {
@@ -58,6 +60,14 @@
       "hd": {
         "file": "8k_earth_daymap.jpg",
         "sha256": "88ab060b6e7d241cfc590c69f528fab2b3247b738d40124cb590999a6fe44abc"
+      },
+      "clouds": {
+        "file": "4k_earth_clouds.jpg",
+        "sha256": "9feb886176b1360b45ec04880c63c955f7e63794cbf00379574a7da03cea7c96"
+      },
+      "lights": {
+        "file": "4k_earth_lights.jpg",
+        "sha256": "64996a8362b427cbf27bd21d92747d8796dfa0a6b9865430949af0fe21d9d9fc"
       },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",

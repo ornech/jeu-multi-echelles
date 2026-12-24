@@ -4,6 +4,14 @@ extends SubViewportContainer
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
 const HdSurface := preload("res://pilot/hd_surface.gd")
+const GROUNDS := {
+	"craters": preload("res://pilot/ground_craters.png"),
+	"worn": preload("res://pilot/ground_worn.png"),
+}
+## Tiles of the widest grain of the ground to a radius of the body, under what its real map shows, or
+## under what a generic surface does.
+const WIDEST := 60.0
+const WIDEST_GENERIC := 9.0
 const Rings := preload("res://pilot/rings.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 ## How fast the camera gathers and loses its turn, in degrees a second squared.
@@ -146,8 +154,11 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	for key: String in atmospheres.keys():
 		var air: ShaderMaterial = atmospheres[key]
 		air.set_shader_parameter("sunward", _light.global_basis.z)
-	for key: String in rings:
-		rings[key].light((spheres[key].basis.inverse() * _light.global_basis.z).normalized())
+	for key: String in spheres:
+		var sunward: Vector3 = (spheres[key].basis.inverse() * _light.global_basis.z).normalized()
+		spheres[key].mesh.material.set_shader_parameter("sunward", sunward)
+		if rings.has(key):
+			rings[key].light(sunward)
 	_steer(scene.camera.aim, scene.down, float(now_ms - _shown_ms), sky.cuts != _cuts)
 	_shown_ms = now_ms
 	_cuts = sky.cuts
@@ -218,18 +229,29 @@ func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 	mesh.height = 2.0
 	mesh.radial_segments = 256
 	mesh.rings = 128
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(settings.colours.get(key, settings.neutral))
-	# From a low orbit the ground is seen at a grazing angle.
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://pilot/ground.gdshader")
+	material.set_shader_parameter("colour", Color(settings.colours.get(key, settings.neutral)))
+	var ground: Dictionary = settings.grounds.get(key, settings.grounds[""])
+	if not ground.is_empty():
+		material.set_shader_parameter("detail", GROUNDS[ground.detail])
+		material.set_shader_parameter("relief", float(ground.relief))
+		var known: bool = surfaces.get("bodies", {}).has(key.trim_prefix("body."))
+		material.set_shader_parameter("widest", WIDEST if known else WIDEST_GENERIC)
+		material.set_shader_parameter("water", bool(ground.get("water", false)))
 	var surface := surface_of(key)
 	if surface != null:
-		material.albedo_texture = surface
-		material.albedo_color = Color.WHITE
+		material.set_shader_parameter("map", surface)
+		material.set_shader_parameter("mapped", true)
 		_light_surfaces[key] = surface
 		var file := hd_file(key)
 		if file != "":
 			_hd_files[key] = file
+	for layer: Array in [["clouds", "cloudy"], ["lights", "inhabited"]]:
+		var over := layer_of(key, layer[0])
+		if over != null:
+			material.set_shader_parameter(layer[0], over)
+			material.set_shader_parameter(layer[1], true)
 	mesh.material = material
 	sphere.mesh = mesh
 	_world.add_child(sphere)
@@ -247,9 +269,9 @@ func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 ## Gives each sphere the surface held for it: the high-definition one, or its light one.
 func _dress() -> void:
 	for key: String in _light_surfaces:
-		var material: StandardMaterial3D = spheres[key].mesh.material
-		material.albedo_texture = hd.texture if hd.key == key and hd.texture != null \
-				else _light_surfaces[key]
+		var material: ShaderMaterial = spheres[key].mesh.material
+		material.set_shader_parameter("map", hd.texture if hd.key == key and hd.texture != null
+				else _light_surfaces[key])
 
 
 ## The atmosphere of a body, as `pilote.json` sets it: a shell `thickness_radii` above its surface,
@@ -294,8 +316,23 @@ func surface_of(key: String) -> Texture2D:
 		var variant := absi(key.hash()) % int(generic.variants)
 		path = folder.path_join(generic.directory).path_join(
 				"%s_%d.png" % [settings.generic_family, variant])
-	var image := Image.load_from_file(path.simplify_path()) if FileAccess.file_exists(
-			path.simplify_path()) else null
+	return _read(path)
+
+
+## What the catalogue of the map lays over a body, "clouds" or "lights": null without it.
+func layer_of(key: String, layer: String) -> Texture2D:
+	if surfaces.is_empty():
+		return null
+	var entry: Dictionary = surfaces.bodies.get(key.trim_prefix("body."), {})
+	if not entry.has(layer):
+		return null
+	return _read(_root().path_join(str(settings.textures).get_base_dir()).path_join(
+			surfaces.directory).path_join(entry[layer].file))
+
+
+static func _read(path: String) -> Texture2D:
+	var file := path.simplify_path()
+	var image := Image.load_from_file(file) if FileAccess.file_exists(file) else null
 	if image == null:
 		return null
 	image.generate_mipmaps()
