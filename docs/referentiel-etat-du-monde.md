@@ -137,7 +137,7 @@ cohésion sociale et état démographique.
 
 ## 6. Politique
 
-Le monde de départ décrit huit États, leurs administrations, quatre marines,
+Le monde de départ décrit huit États, leurs administrations, huit marines,
 des organisations, des sièges et des statuts. Les règles d'engagement sont
 déjà des données. Les statuts détaillés et les procédures de décision restent
 incomplets.

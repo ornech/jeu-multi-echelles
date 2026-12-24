@@ -9,6 +9,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Validé par JF le 2026-12-03 (« je valide les scénarios de la genèse ») : ne se modifie plus sans son accord.
   Modifié avec l'accord de JF le 2026-12-10 : 118 vaisseaux à quai (vaisseau du joueur, lieux.toml du 2026-12-06).
+  Modifié avec l'accord de JF le 2026-12-24 : 8 marines, une par État.
 
   Règle: La genèse est reproductible et vérifiable (GE-T01, GE-T08)
 
@@ -46,7 +47,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
     Exemple: États, organisations et habitants
       Étant donné les fichiers de départ et la racine de hasard "r1"
       Quand le monde de départ est créé
-      Alors l'état zéro contient 8 États, 4 marines et 2339 organisations engendrées
+      Alors l'état zéro contient 8 États, 8 marines et 2339 organisations engendrées
       Et les personnages et les effectifs agrégés totalisent 300000 habitants
       Et aucun habitant n'est à la fois personnage et compté dans un effectif agrégé
 

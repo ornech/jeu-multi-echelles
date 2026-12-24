@@ -1359,12 +1359,17 @@ fn profiles(world: &GenesisWorld) -> BTreeMap<i64, (i64, BTreeSet<String>)> {
         })
         .collect();
     let navy_trades = trades(&states, "marine_metiers");
-    let navies: BTreeMap<&str, i64> = tables(&states, "etat")
+    let navies: BTreeMap<&str, _> = tables(&states, "etat")
         .into_iter()
         .filter_map(|s| {
-            s.get("marine")
-                .and_then(toml::Value::as_str)
-                .map(|m| (m, s["marine_membres"].as_integer().expect("members")))
+            s.get("marine").and_then(toml::Value::as_str).map(|m| {
+                let trades = match s.contains_key("marine_metiers") {
+                    true => trades(s, "marine_metiers"),
+                    false => navy_trades.clone(),
+                };
+                let members = s["marine_membres"].as_integer().expect("members");
+                (m, (members, trades))
+            })
         })
         .collect();
     world
@@ -1374,7 +1379,7 @@ fn profiles(world: &GenesisWorld) -> BTreeMap<i64, (i64, BTreeSet<String>)> {
             let name = o["nom"].as_str().expect("a name");
             let kind = o["type"].as_str().expect("a type");
             let profile = match navies.get(name) {
-                Some(members) => Some((*members, navy_trades.clone())),
+                Some(navy) => Some(navy.clone()),
                 None => by_type.get(kind).cloned(),
             };
             profile.map(|p| (int(&o["id"]), p))

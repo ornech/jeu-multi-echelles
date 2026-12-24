@@ -8,7 +8,7 @@
 
 ## 1. Objet
 
-Fixer, comme données de départ, les 8 États, leurs 4 marines et les attitudes initiales entre organisations ; prévoir un chemin unique pour les corriger (par exemple un droit de douane). Aucun code, aucune valeur du monde dans le noyau : tout entre dans le journal (FactLog) par des faits. Format retenu par JF : fichiers TOML versionnés, traduits en faits par le chargeur.
+Fixer, comme données de départ, les 8 États, leurs marines et les attitudes initiales entre organisations ; prévoir un chemin unique pour les corriger (par exemple un droit de douane). Aucun code, aucune valeur du monde dans le noyau : tout entre dans le journal (FactLog) par des faits. Format retenu par JF : fichiers TOML versionnés, traduits en faits par le chargeur.
 
 ## 2. Les 8 États
 
@@ -16,14 +16,14 @@ Fixer, comme données de départ, les 8 États, leurs 4 marines et les attitudes
 | --- | --- | --- | --- |
 | Lune | République de Tycho | 50 000 | Garde de Tycho |
 | Lune | Union de Mare Serenitatis | 35 000 | Flotte sérénienne |
-| Lune | Autorité de Shackleton | 20 000 | aucune |
+| Lune | Autorité de Shackleton | 20 000 | Garde de Shackleton |
 | Mars | Fédération de Tharsis | 55 000 | Marine tharsienne |
 | Mars | Commune de Hellas | 35 000 | Garde d'Hellas |
-| Orbite terrestre | Consortium de Kourou | 25 000 | aucune |
-| Orbite terrestre | Ligue de Lagrange | 15 000 | aucune |
-| Ceinture | Protectorat de Cérès | 12 000 | aucune |
+| Orbite terrestre | Consortium de Kourou | 25 000 | Garde orbitale de Kourou |
+| Orbite terrestre | Ligue de Lagrange | 15 000 | Flotte de Lagrange |
+| Ceinture | Protectorat de Cérès | 12 000 | Garde de Cérès |
 
-Les 28 000 autres habitants de la ceinture n'ont pas d'État. Les marines ont 1 500 membres et 6 vaisseaux chacune (24 au total). Chaque État a une administration principale ; 4 administrations régionales s'ajoutent, rattachées aux deux plus grands États de la Lune et de Mars. Les autres organisations sont rattachées à l'État de leur siège ; pirates et syndicats criminels n'en ont aucun.
+Les 28 000 autres habitants de la ceinture n'ont pas d'État. Les marines de Tycho, Mare Serenitatis, Tharsis et Hellas ont 1 500 membres et 6 vaisseaux chacune. Celles des quatre petits États, ajoutées par JF le 2026-12-24, ont 3 % des habitants de leur État : Kourou 750 membres et 4 vaisseaux, Shackleton 600 et 3, Lagrange 450 et 2, Cérès 360 et 2 (35 vaisseaux au total ; `docs/decisions/2026-12-24-une-marine-par-etat.md`). Chaque État a une administration principale ; 4 administrations régionales s'ajoutent, rattachées aux deux plus grands États de la Lune et de Mars. Les autres organisations sont rattachées à l'État de leur siège ; pirates et syndicats criminels n'en ont aucun.
 
 ### Capitales et sièges
 

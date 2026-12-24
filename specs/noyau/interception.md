@@ -100,7 +100,7 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T21 : un vaisseau muet n'est qu'un écho ; rallumer près du lieu le nomme à la marine.
 - IN-T22 : un lieu sous un État laisse attendre un vaisseau muet, puis la personne recherchée jusqu'à la fin du contrôle.
 - IN-T23 : un lieu sans État accueille un vaisseau muet.
-- IN-T24 : chaque marine déclarée a sa flotte ; un vaisseau muet est trouvé moins souvent.
+- IN-T24 : chaque État a une marine et sa flotte ; un vaisseau muet est trouvé moins souvent.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

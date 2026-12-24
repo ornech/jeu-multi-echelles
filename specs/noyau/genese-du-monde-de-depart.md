@@ -10,7 +10,7 @@
 
 ## 1. Objet
 
-Faire exister le monde de départ (300 000 habitants, 2 355 organisations, leurs vaisseaux et leurs équipages) dans le noyau au tick 0, sans fait de création, puis le laisser évoluer par des faits. Le monde de départ remplace progressivement le monde de référence.
+Faire exister le monde de départ (300 000 habitants, 2 359 organisations, leurs vaisseaux et leurs équipages) dans le noyau au tick 0, sans fait de création, puis le laisser évoluer par des faits. Le monde de départ remplace progressivement le monde de référence.
 
 Hors périmètre : la préhistoire par graines (elle vient quand la genèse fonctionne, point 6 de la décision) ; le passage d'un effectif agrégé à un personnage individualisé en cours de partie ; le stockage durable de l'état zéro hors des fichiers de départ ; les comportements des organisations (attitudes et règles d'engagement sont posées, pas encore appliquées).
 
@@ -90,7 +90,7 @@ Le chemin actuel du monde de référence (tables → faits de création → `Ker
 | --- | --- |
 | GE-T01 | Les mêmes fichiers et la même racine donnent le même état zéro, donc la même empreinte au point de contrôle du tick 0. |
 | GE-T02 | Le FactLog après la genèse contient les faits de définition du catalogue puis un seul `region.checkpointed`, et aucun fait de création d'objet du monde de départ. |
-| GE-T03 | L'état zéro contient 8 États, 4 marines, 2 339 organisations engendrées, les vaisseaux annoncés et 300 000 habitants (personnages et effectifs agrégés), sans double compte. |
+| GE-T03 | L'état zéro contient 8 États, 8 marines, 2 339 organisations engendrées, les vaisseaux annoncés et 300 000 habitants (personnages et effectifs agrégés), sans double compte. |
 | GE-T04 | Chaque vaisseau a une classe et un préréglage du catalogue, une immatriculation unique et son réservoir plein ; 117 sont à quai, au plus un par dock, les autres en attente près de l'établissement de leur propriétaire. |
 | GE-T05 | Chaque vaisseau a un équipage entre le minimum et le maximum de sa classe, 25 000 au total ; un équipage indépendant a six membres ; chaque personnage a un métier du profil de son organisation, un nom sans chiffre, et est à bord de son vaisseau. |
 | GE-T06 | Un contrôle violé (section 5) refuse tout l'import avec son motif ; le noyau reste vide. |

@@ -1,7 +1,8 @@
 # Les 8 États et leurs marines (specs/noyau/etats-marines-et-attitudes-de-depart.md, section 2).
 # Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
 # `capitale` : établissement de lieux.toml où siège l'État.
-# Effectifs par marine ; les membres d'équipage sont tirés de `marine_metiers`.
+# Effectifs par marine ; les membres d'équipage sont tirés de `marine_metiers`, celui de l'État s'il en
+# déclare un. Les marines des quatre petits États (JF, 2026-12-24) comptent 3 % de leurs habitants.
 # `marine_immatriculation` : préfixe des immatriculations des vaisseaux de la marine.
 famille_etat = "etat_administration"
 famille_marine = "armee_ordre"
@@ -52,6 +53,11 @@ id = "shackleton"
 nom = "Autorité de Shackleton"
 capitale = "shackleton"
 habitants = 20000
+marine = "Garde de Shackleton"
+marine_membres = 600
+marine_metiers = { membre_equipage = 240, technicien_a_terre = 160, logisticien = 80, soignant_soutien = 60, commandement_administration = 60 }
+marine_vaisseaux = 3
+marine_immatriculation = "MSHA"
 
 [[etat]]
 id = "tharsis"
@@ -78,18 +84,33 @@ id = "kourou"
 nom = "Consortium de Kourou"
 capitale = "kourou"
 habitants = 25000
+marine = "Garde orbitale de Kourou"
+marine_membres = 750
+marine_metiers = { membre_equipage = 300, technicien_a_terre = 200, logisticien = 100, soignant_soutien = 75, commandement_administration = 75 }
+marine_vaisseaux = 4
+marine_immatriculation = "MKOU"
 
 [[etat]]
 id = "lagrange"
 nom = "Ligue de Lagrange"
 capitale = "lagrange"
 habitants = 15000
+marine = "Flotte de Lagrange"
+marine_membres = 450
+marine_metiers = { membre_equipage = 180, technicien_a_terre = 120, logisticien = 60, soignant_soutien = 45, commandement_administration = 45 }
+marine_vaisseaux = 2
+marine_immatriculation = "MLAG"
 
 [[etat]]
 id = "ceres"
 nom = "Protectorat de Cérès"
 capitale = "ceres"
 habitants = 12000
+marine = "Garde de Cérès"
+marine_membres = 360
+marine_metiers = { membre_equipage = 144, technicien_a_terre = 96, logisticien = 48, soignant_soutien = 36, commandement_administration = 36 }
+marine_vaisseaux = 2
+marine_immatriculation = "MCER"
 
 # Conseils : gouvernement local des établissements de la ceinture sans État, un par astre, au pouvoir
 # dans ses stations et son habitat (lieux.toml, champ `conseil`) ; siège dans l'habitat

@@ -22,7 +22,7 @@ Dossier `data/monde-depart/`, un fichier par sujet, chacun lisible d'un coup d'�
 | `attitudes.toml` | attitudes de départ (§4 de la spécification des États) | ~15 lignes |
 | `noms-pnj.toml` | listes modifiables de prénoms et de noms des personnages (`pnj-du-monde-de-depart.md`) | deux listes |
 
-Les 2 351 organisations ne sont **pas listées** : elles sont engendrées par `peuplement.toml`, de façon déterministe (hasard à compteur : racine, type, rang), nom compris. Seuls les 8 États et les 4 marines sont nommés à la main.
+Les 2 351 organisations ne sont **pas listées** : elles sont engendrées par `peuplement.toml`, de façon déterministe (hasard à compteur : racine, type, rang), nom compris. Seuls les 8 États et leurs 8 marines sont nommés à la main.
 
 Chaque bloc déclare le statut de ses valeurs (`CHOIX FICTIF`) et sa source (`aucune`), comme les tables actuelles.
 

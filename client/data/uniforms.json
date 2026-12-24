@@ -13,7 +13,11 @@
     "Garde de Tycho": "marine-tycho",
     "Flotte sérénienne": "marine-serenitatis",
     "Marine tharsienne": "marine-tharsis",
-    "Garde d'Hellas": "marine-hellas"
+    "Garde d'Hellas": "marine-hellas",
+    "Garde de Shackleton": "marine-shackleton",
+    "Garde orbitale de Kourou": "marine-kourou",
+    "Flotte de Lagrange": "marine-lagrange",
+    "Garde de Cérès": "marine-ceres"
   },
   "types": {
     "equipage_independant": "equipage",
@@ -37,6 +41,10 @@
     "marine-serenitatis": {"suit": "#244e4c", "accent": "#9bd2c0", "badge": "#f0eee3", "emblem": "crescent"},
     "marine-tharsis": {"suit": "#61332f", "accent": "#cf8b71", "badge": "#f4bd6d", "emblem": "triangle"},
     "marine-hellas": {"suit": "#5c473b", "accent": "#c7ae83", "badge": "#f2dba1", "emblem": "circle"},
+    "marine-shackleton": {"suit": "#474d58", "accent": "#bccbd2", "badge": "#f6f3dc", "emblem": "diamond"},
+    "marine-kourou": {"suit": "#24364c", "accent": "#9fb0c8", "badge": "#e4b868", "emblem": "bar"},
+    "marine-lagrange": {"suit": "#393b57", "accent": "#aaa5d4", "badge": "#ecdfa0", "emblem": "diamond"},
+    "marine-ceres": {"suit": "#4b432f", "accent": "#b9a878", "badge": "#f3e4ac", "emblem": "circle"},
     "equipage": {"suit": "#6e8795", "accent": "#c2d2d8", "badge": "#e8b66b", "emblem": "bar"},
     "station": {"suit": "#395b72", "accent": "#a6c3d0", "badge": "#e6b66e", "emblem": "bar"},
     "pirate": {"suit": "#382e36", "accent": "#a36962", "badge": "#e88d56", "emblem": "slash"},

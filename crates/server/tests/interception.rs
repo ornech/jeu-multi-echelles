@@ -791,10 +791,6 @@ fn patrolled(policy: &mut InterceptionPolicy) {
     let navy = policy.navy.as_mut().expect("navies");
     navy.seen = 1000;
     navy.silent = 0;
-    // The State of the start has no navy of its own.
-    let fleet = navy.fleets.values().next().unwrap().clone();
-    let state = policy.territories[&moored().1].state.expect("a State");
-    navy.fleets.insert(state, fleet);
 }
 
 impl Voyage {
@@ -1009,7 +1005,7 @@ fn a_council_takes_a_mute_vessel() {
     assert!(docked);
 }
 
-/// IN-T24: every State with a navy has its fleet, and a mute vessel is found less often.
+/// IN-T24: every State has a navy with its fleet, and a mute vessel is found less often.
 #[test]
 fn every_navy_serves_its_state() {
     let policy = source().sources.interception.as_ref().unwrap();
@@ -1017,6 +1013,9 @@ fn every_navy_serves_its_state() {
     let navies = source().sources.world["organisation"].rows.iter();
     let count = navies.filter(|row| row["type"] == "marine").count();
     assert_eq!(navy.fleets.len(), count);
+    let states = source().sources.world["organisation"].rows.iter();
+    let states = states.filter(|row| row["type"] == "etat").count();
+    assert_eq!(count, states);
     assert!(navy.fleets.values().all(|fleet| !fleet.is_empty()));
     let states: Vec<_> = policy
         .territories

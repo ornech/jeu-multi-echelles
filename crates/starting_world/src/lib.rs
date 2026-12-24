@@ -1012,8 +1012,11 @@ fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
             Some(Value::String(name)) => {
                 let navy_id = format!("marine-{id}");
                 let members = number(t, "marine_membres")?;
+                // A navy of another size than the common profile declares its own.
+                let own = t.contains_key("marine_metiers");
+                let profile = if own { t } else { &file };
                 Some(Navy {
-                    professions: check_professions(&file, "marine_metiers", members, &navy_id)?,
+                    professions: check_professions(profile, "marine_metiers", members, &navy_id)?,
                     id: navy_id,
                     name: name.clone(),
                     members,
