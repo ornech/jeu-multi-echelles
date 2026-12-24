@@ -38,6 +38,11 @@
     "fuel_margin": {
       "type": "integer",
       "description": "Fuel added to what a vessel needs to fly back, per mille."
+    },
+    "refuelling_duration": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "How long the rescuer stays alongside to fill a tank, in milliseconds of world time."
     }
   }
 }

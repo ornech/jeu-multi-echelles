@@ -1,11 +1,16 @@
 extends RefCounted
 ## DATA LINK: the vessels of the other players within reach, how far they are and what they do. A
 ## vessel adrift can be joined; alongside, each can give the other fuel
-## (docs/decisions/2026-12-24-equipage-de-joueurs.md).
+## (docs/decisions/2026-12-24-equipage-de-joueurs.md). Below, the tanker that can be called in
+## flight: what it brings, when and for how much, then its approach and the filling
+## (specs/noyau/service-de-depannage.md, section 3.11).
 
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const NavPage := preload("res://pilot/mfd/nav_page.gd")
+const Amounts := preload("res://scripts/amounts.gd")
 const TOP := 96.0
+## Where the tanker is written, below the list.
+const REFUEL_TOP := 400.0
 
 
 static func paint(screen: Control) -> void:
@@ -27,7 +32,32 @@ static func paint(screen: Control) -> void:
 		y += screen.LINE * 2.0 + 8.0
 	if can_give(screen):
 		screen.text(8, y + 16, screen.t("data.gift", {"v": gift_kg(screen)}), screen.GREEN)
+	_paint_refuel(screen)
 	PlanPage.paint_answer(screen)
+
+
+static func _paint_refuel(screen: Control) -> void:
+	var tanker := refuel(screen)
+	screen.text(8, REFUEL_TOP, screen.t("data.refuel.title"), screen.GREEN)
+	var y: float = REFUEL_TOP + screen.LINE * 1.5
+	if tanker.is_empty():
+		screen.text(8, y, screen.t("data.refuel.none"), screen.GREY_DIM)
+		return
+	var left: String = screen.span(maxf(float(tanker.get("ends_ms", 0)) - screen.time_ms(), 0.0)) \
+			if tanker.has("ends_ms") else screen.t("data.refuel.unknown")
+	screen.text(8, y, screen.t("data.refuel." + str(tanker.status),
+			{"name": tanker.get("name", ""), "time": left}), screen.GREEN)
+	if tanker.status != "offered":
+		return
+	screen.text(8, y + screen.LINE, screen.t("data.refuel.price", {"v": int(tanker.fuel_kg),
+			"price": Amounts.credit(int(tanker.price), int(tanker.price_decimals))}), screen.GREEN)
+	if screen.refuel_armed:
+		screen.text(8, y + screen.LINE * 2.5, screen.t("data.refuel.warning"), screen.YELLOW)
+
+
+## The tanker that can come, comes or is alongside; empty when none can.
+static func refuel(screen: Control) -> Dictionary:
+	return screen.vessel().get("refuel", {})
 
 
 static func found(screen: Control) -> Array:

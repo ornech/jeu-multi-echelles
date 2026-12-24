@@ -23,7 +23,7 @@ use crate::trajectory::{Motion, Trajectory, TurnEnd};
 
 mod mission;
 
-pub(crate) use mission::{Answer, Order, Pair};
+pub(crate) use mission::{Answer, Approach, Order, Pair};
 
 const TANK_FILLED: &str = "vessel.tank.filled";
 pub(crate) const REFUEL_COMPLETED: &str = "vessel.refuel.completed";

@@ -45,14 +45,17 @@ pub(crate) fn services(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
                 number(&row, "acceleration")?,
                 number(&row, "prix_du_carburant")?,
                 number(&row, "marge_de_carburant")?,
+                number(&row, "duree_du_plein")?,
             ])
         })
         .collect::<Result<Vec<_>, LoadError>>()?;
     services.sort_unstable();
     Ok(services
         .into_iter()
-        .map(|[vessel, base, acceleration, price, margin]| {
-            Rescue::declaration(vessel, base, acceleration, price, margin)
+        .map(|[vessel, base, acceleration, price, margin, duration]| {
+            // Without a duration, a tank is filled at once.
+            let duration = Some(duration).filter(|ms| *ms > 0);
+            Rescue::declaration(vessel, base, acceleration, price, margin, duration)
         })
         .collect())
 }

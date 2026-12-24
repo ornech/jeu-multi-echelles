@@ -137,6 +137,7 @@ INTEGER_ATTRIBUTES = {
     ("DÉPANNER", "accélération"),
     ("DÉPANNER", "prix du carburant"),
     ("DÉPANNER", "marge de carburant"),
+    ("DÉPANNER", "durée du plein"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
@@ -475,7 +476,8 @@ CONSTRAINTS = {
         bound("greater_than", "duree_par_caisson", 0),
     ],
     "service_de_depannage": [
-        *required("acceleration", "prix_du_carburant", "marge_de_carburant"),
+        *required("acceleration", "prix_du_carburant", "marge_de_carburant",
+                  "duree_du_plein"),
         SOURCED,
         columns_rule("unique", "vaisseau"),
         bound("greater_than", "acceleration", 0),

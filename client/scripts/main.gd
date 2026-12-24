@@ -274,6 +274,7 @@ func _enter_aboard() -> void:
 	pilot.nav_reset_asked.connect(_nav_reset)
 	pilot.join_asked.connect(_join_vessel)
 	pilot.fuel_gift_asked.connect(_give_fuel)
+	pilot.refuel_asked.connect(_request_refuel)
 	pilot.propulsion_set_asked.connect(_propulsion_set)
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
@@ -1217,6 +1218,15 @@ func _give_fuel(registration: String, quantity_kg: int) -> void:
 	_depart_thread = Thread.new()
 	_depart_thread.start(func() -> void:
 		_depart_done.call_deferred(feed.fuel_give(registration, quantity_kg)))
+
+
+## Calls a tanker, off the main thread; the answer goes to the pages.
+func _request_refuel() -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.refuel_request()))
 
 
 ## Sends the jump order, off the main thread; the answer goes to the PLAN pages as a departure's.

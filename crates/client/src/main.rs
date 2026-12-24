@@ -430,6 +430,11 @@ enum Command {
         #[arg(long)]
         quantity: i64,
     },
+    /// Calls a tanker to the vessel in flight, and writes the result as one JSON line.
+    RefuelRequest {
+        #[command(flatten)]
+        link: Link,
+    },
     /// Orders the vessel of the character to clear its station towards the station of a later
     /// jump, and writes the result as one JSON line (specs/noyau/saut-et-emergence.md, rule 1 bis).
     Clearance {
@@ -910,6 +915,7 @@ enum PlayerStep {
     Dismiss(u64),
     Join(String, i64),
     Give(String, i64),
+    Refuel,
 }
 
 async fn player_agent(key: &KeyChoice, link: &Link, step: PlayerStep) -> ExitCode {
@@ -928,6 +934,7 @@ async fn player_agent(key: &KeyChoice, link: &Link, step: PlayerStep) -> ExitCod
         PlayerStep::Give(registration, quantity) => {
             session.fuel_give(&registration, quantity).await
         }
+        PlayerStep::Refuel => session.refuel_request().await,
     };
     match answer {
         Ok(message) => line(&message),
@@ -1865,6 +1872,7 @@ async fn main() -> ExitCode {
             registration,
             quantity,
         } => player_agent(&key, &link, PlayerStep::Give(registration, quantity)).await,
+        Command::RefuelRequest { link } => player_agent(&key, &link, PlayerStep::Refuel).await,
         Command::Clearance {
             link,
             to,

@@ -8,6 +8,7 @@
 - Remplace, pour un porteur, la simplification `no_rescue` de `specs/noyau/service-de-ravitaillement.md`
 - Source des règles : `aucune` ; statut DÉCISION DE CONCEPTION
 - Code : fait le 2026-11-29 (DE-T01 à T11, scénarios DE-S1 à S5, marqués validés par JF)
+- Mise à jour du 2026-12-24 : plein demandé en vol par un joueur (section 3.11), `docs/decisions/2026-12-24-ravitaillement-en-vol.md` (proposée)
 
 ## 1. Objet
 
@@ -43,6 +44,7 @@ Fichier `data/monde-reference/service_de_depannage.json`, une ligne par service 
 | `acceleration` | accélération de vol voulue, mm/s², entier positif |
 | `prix_du_carburant` | millièmes de crédit par kilogramme, entier positif ou nul |
 | `marge_de_carburant` | pour mille ajoutés au carburant nécessaire au retour, entier positif ou nul |
+| `duree_du_plein` | millisecondes passées à couple pour un plein demandé (section 3.11), facultatif ; absent, le plein est immédiat |
 | `statut`, `source` | des valeurs de la ligne |
 
 Vue 17, « dépannage », du modèle de données : association DÉPANNER entre un vaisseau et sa base.
@@ -70,8 +72,9 @@ Genre `world`, émetteur : moteur du monde, version 1. Aucune règle n'émet ces
 | Type | Champs | Origine |
 | --- | --- | --- |
 | `rescue.response.defined` (définition) | code de la nature, réponse (1 transfert, 2 remorquage), motif de création | amorçage |
-| `rescue.service.declared` | vaisseau, base, accélération, prix, marge | amorçage, scénario |
-| `rescue.mission.started` | dépanneur, vaisseau secouru, réponse | composant |
+| `rescue.service.declared` | vaisseau, base, accélération, prix, marge, durée du plein (facultative) | amorçage, scénario |
+| `rescue.mission.started` | dépanneur, vaisseau secouru, réponse (3 : plein demandé) | composant |
+| `vessel.refuel.requested` | vaisseau | intention d'un joueur |
 
 Les valeurs 1 et 2 sont une convention entre le chargeur et le noyau. Une nature sans réponse ne reçoit pas de définition.
 
@@ -83,6 +86,7 @@ Un appel est **en attente** quand toutes ces conditions tiennent :
 
 - sa nature a une réponse ;
 - le vaisseau qui appelle n'est pas un dépanneur ;
+- aucun joueur ne le commande : il demande lui-même du carburant (section 3.11) ;
 - aucune mission ne le vise ;
 - il est **en vol** ou **à la dérive**.
 
@@ -126,7 +130,7 @@ Un appel levé ou changé en cours de mission ne change pas la mission.
 
 ### 3.7 Facture
 
-Montant = (carburant brûlé par le dépanneur à l'aller + carburant de son retour + carburant transféré) × prix du service.
+Pour un appel de détresse, montant = (carburant brûlé par le dépanneur à l'aller + carburant de son retour + carburant transféré) × prix du service.
 
 Le carburant du retour est celui que le vol du dépanneur brûle, fixé à son départ : la facture peut précéder l'arrivée du dépanneur.
 
@@ -158,6 +162,37 @@ Un fait refusé ne change ni l'état ni le FactLog ; à l'amorçage, il annule l
 
 Services, propriétaires des vaisseaux, réponses et missions en cours font partie de l'état et de l'instantané. Le composant n'ajoute aucune requête.
 
+### 3.11 Plein demandé en vol
+
+Le capitaine d'un vaisseau en vol ou à la dérive, au poste de pilotage, demande un ravitailleur par DATA LINK. Le ravitailleur est un dépanneur : même service, même choix (section 3.4), une mission à la fois.
+
+**Offre.** Tant qu'un dépanneur libre peut servir le vaisseau, le pilote voit l'heure d'arrivée, la quantité et le prix, calculés à l'instant affiché. Quantité : la place libre du réservoir, dans la limite de ce que le dépanneur peut donner en gardant de quoi rentrer, marge comprise.
+
+**Demande.** Refusée dans ces cas, sans fait écrit :
+
+| Code | Cas |
+| --- | --- |
+| `departure.not_at_console` | le personnage n'est pas au poste de pilotage |
+| `departure.refuelling` | un plein est déjà demandé ou en cours |
+| `departure.not_in_flight` | le vaisseau n'est ni en vol ni à la dérive |
+| `departure.full_tank` | le réservoir est plein, carburant déjà brûlé par le vol en cours déduit |
+| `departure.no_tanker` | aucun dépanneur libre et capable autour du même corps central |
+
+**Déroulement.**
+
+| Moment | Faits écrits par le composant |
+| --- | --- |
+| départ | `rescue.mission.started` ; coupure du vaisseau s'il est en vol ; rendez-vous du dépanneur |
+| fin du rendez-vous | aucun : le dépanneur reste à couple pendant la durée du plein |
+| fin du plein | transfert ; reprise du dépanneur vers sa base ; levée d'un éventuel appel pour panne sèche ; facture |
+| retour du dépanneur | plein complet du dépanneur |
+
+De la demande à la fin du plein, le vaisseau dérive et tout départ est refusé (`departure.refuelling`). Le vaisseau ravitaillé reste ensuite où il est : son pilote reprend sa route.
+
+**Facture.** Montant = carburant transféré × prix du service ; le trajet reste à la charge du transporteur. Une somme supérieure au solde devient une dette, comme pour toute facture (`specs/noyau/credits-et-achats.md`).
+
+Un dépanneur ne prend aucun contrat de fret.
+
 ## 4. Simplifications
 
 | Identifiant | Simplification (provisoire) | Remplacée par |
@@ -168,6 +203,7 @@ Services, propriétaires des vaisseaux, réponses et missions en cours font part
 | `free_rescuer_refuel` | le dépanneur fait le plein sans prix ni durée | le carburant comme bien du marché |
 | `no_repair` | un vaisseau remorqué repart sans réparation | la réparation |
 | `unbilled_without_account` | un propriétaire sans caisse n'est pas facturé | les caisses de tous les propriétaires |
+| `no_refuel_cancellation` | un plein demandé ne s'annule pas | l'annulation d'une mission |
 | `unrescued_rescuer` | personne ne secourt un dépanneur | plusieurs sociétés de dépannage |
 
 S'ajoutent celles des appels, du rendez-vous, du remorquage et des factures.
@@ -196,6 +232,8 @@ S'ajoutent celles des appels, du rendez-vous, du remorquage et des factures.
 | DE-T08 | 3.7 | Après suppression des anciens faits, les factures restent lisibles. | exemple |
 | DE-T09 | DE-I6 | Les empreintes de référence existantes sont inchangées. | porte |
 | DE-T10 | 3.1 | Le chargeur refuse un service sans statut, de valeur négative ou de référence inconnue, et une réponse hors des trois valeurs. | négatif |
+| DE-T12 | 3.11 | Un ravitailleur vient, reste à couple, remplit le réservoir et reçoit le prix annoncé ; le rejeu donne le même état. | exemple |
+| DE-T13 | 3.11 | Deux demandes au même tick, moteurs allumés, obtiennent deux ravitailleurs, coupent la propulsion et retiennent les vaisseaux jusqu'au plein. | exemple |
 | DE-T11 | DE-I7 | La garde des identifiants de catalogue ne trouve dans le noyau aucun identifiant de donnée. | négatif |
 
 ## 7. Scénarios d'acceptation

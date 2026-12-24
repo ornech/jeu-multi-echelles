@@ -276,6 +276,11 @@ func fuel_give(registration: String, quantity_kg: int) -> Dictionary:
 			"--quantity", str(quantity_kg)]))
 
 
+## Calls a tanker to the vessel in flight. Blocks: call it off the main thread.
+func refuel_request() -> Dictionary:
+	return _intent(PackedStringArray(["refuel-request"]))
+
+
 ## Orders the clearance towards the station of a later jump (specs/noyau/saut-et-emergence.md,
 ## rule 1 bis): the result of the intent, or a refusal. Blocks: call it off the main thread.
 func clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> Dictionary:

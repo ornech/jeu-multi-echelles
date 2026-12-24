@@ -905,3 +905,44 @@ fn the_carriers_of_the_world_have_an_account_and_empty_containers() {
     }
     assert!(equipped > 0, "a carrier is moored");
 }
+
+/// Each tanker waits at its base, is of one of the classes of the file, serves only once, and
+/// belongs to an organization that has an account.
+#[test]
+fn the_tankers_wait_moored_at_their_base() {
+    let file = data("ravitaillement.toml");
+    let written = tables(&file, "depannage");
+    let rows = rows();
+    let services = &rows["service_de_depannage"];
+    assert!(!written.is_empty());
+    assert_eq!(services.len(), written.len());
+    let vessels = by_id(&rows["vaisseau"]);
+    let crews = by_id(&rows["equipage"]);
+    let mut seen: BTreeSet<i64> = rows["service_de_ravitaillement"]
+        .iter()
+        .map(|row| row["vaisseau"].as_i64().expect("a vessel"))
+        .collect();
+    for (service, written) in services.iter().zip(written) {
+        let id = service["vaisseau"].as_i64().expect("a vessel");
+        assert!(seen.insert(id), "one service only");
+        let vessel = vessels[&id];
+        let class = vessel["etre_de_classe"].as_str().expect("a class");
+        assert!(list(written, "classes").iter().any(|name| name == class));
+        assert_eq!(vessel["amarrer"], service["base"]);
+        let owner = owning_organization(vessel, &crews);
+        assert!(
+            rows["caisse_d_organisation"]
+                .iter()
+                .any(|row| row["organisation"] == owner)
+        );
+    }
+}
+
+#[test]
+fn a_tanker_of_a_class_unknown_to_the_catalogue_is_refused() {
+    let mut data = sources();
+    data.supply = data
+        .supply
+        .replacen("classes = [", "classes = [\"inconnue\", ", 1);
+    assert_eq!(reason(&data), "genesis.unknown_class");
+}

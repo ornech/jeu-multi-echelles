@@ -97,7 +97,12 @@ fn de_t10_a_service_without_status_is_refused() {
 /// DE-T10: a negative value.
 #[test]
 fn de_t10_a_negative_value_is_refused() {
-    for column in ["acceleration", "prix_du_carburant", "marge_de_carburant"] {
+    for column in [
+        "acceleration",
+        "prix_du_carburant",
+        "marge_de_carburant",
+        "duree_du_plein",
+    ] {
         let mut s = sources();
         service(&mut s)[column] = json!(-1);
         assert_refused_at(&s, Cause::SchemaViolation, SERVICES, column);

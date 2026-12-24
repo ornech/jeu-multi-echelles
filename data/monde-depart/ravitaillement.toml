@@ -15,6 +15,92 @@ duree_par_caisson = 900000
 statut = "DÉCISION DE CONCEPTION"
 source = "aucune"
 
+# Ravitailleurs (specs/noyau/service-de-depannage.md) : ils répondent aux appels de détresse et aux
+# demandes de carburant en vol, autour du corps central de leur base. Chacun est tiré au hasard à
+# compteur parmi les vaisseaux de ces classes à quai à l'établissement. Prix en millièmes de crédit
+# par kilogramme : livré pour une demande, livré ou brûlé en route pour un appel de détresse.
+# Durée du plein en temps du monde.
+
+[[depannage]]
+etablissement = "Station capitale de Kourou"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Station capitale de Kourou"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Colonie de Serenitatis"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Ville de Hellas"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Colonie d'Occator"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Station de Vesta L1"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Station de Pallas L1"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[depannage]]
+etablissement = "Station de Hygie L1"
+classes = ["polo", "gagarine", "pallas", "hellas"]
+acceleration = 9810
+prix_du_carburant = 100
+marge_de_carburant = 100
+duree_du_plein = 1800000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
 # Destination du contrat de livraison de départ (contrat_de_livraison.json) : cette station ne
 # consomme pas de sucre, il lui faut une ligne pour le recevoir.
 [[marche]]

@@ -87,10 +87,14 @@ pub fn distress_types() -> Vec<FactTypeDefinition> {
 /// The fact types of the rescue services, which a world with one adds to those of the flights,
 /// of the calls and of the credits.
 pub fn rescue_types() -> Vec<FactTypeDefinition> {
-    ["rescue.service.declared", "rescue.mission.started"]
-        .iter()
-        .map(|name| fact_type(name))
-        .collect()
+    [
+        "rescue.service.declared",
+        "rescue.mission.started",
+        "vessel.refuel.requested",
+    ]
+    .iter()
+    .map(|name| fact_type(name))
+    .collect()
 }
 
 /// The fact types of the supply services, which a world with one adds to those of the cargo,

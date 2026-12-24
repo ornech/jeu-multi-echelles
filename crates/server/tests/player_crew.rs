@@ -51,6 +51,9 @@ fn sources() -> Sources {
 
 struct Quay {
     server: Arc<Server>,
+    clock: Arc<ManualClock>,
+    /// Real time of a tick, in ms.
+    step: u64,
     captain: Client,
     guest: Client,
     requests: u64,
@@ -184,6 +187,8 @@ fn met() -> Quay {
     let (captain, guest) = (open(&server, 1), open(&server, 2));
     Quay {
         server,
+        clock,
+        step,
         captain,
         guest,
         requests: 0,
@@ -340,4 +345,53 @@ fn two_vessels_know_each_other_and_talk_by_radio() {
     ] {
         assert_eq!(quay.submit(true, kind, payload), Err(reason.into()));
     }
+}
+
+#[test]
+fn a_vessel_in_flight_sees_the_tanker_it_calls() {
+    let mut quay = met();
+    let away = json!({"module": 0, "x_mm": 0, "y_mm": 0, "armed": false, "present": false});
+    quay.submit(true, "station.presence.report", away).unwrap();
+    let schema: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("schemas/protocol/pilot.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let schema = jsonschema::draft202012::new(&schema["properties"]["vessel"]).unwrap();
+    // What the console of the guest says of its vessel, hence of the tanker.
+    let console = |quay: &Quay| {
+        let tick = quay.server.current_tick().unwrap();
+        let Some(ServerMessage::Systems {
+            vessel: Some(own), ..
+        }) = quay.guest.conn.systems(tick)
+        else {
+            panic!("aboard")
+        };
+        assert!(schema.is_valid(&serde_json::to_value(&own).unwrap()));
+        own
+    };
+    let refuel = |quay: &Quay| console(quay).refuel;
+    let request = |quay: &mut Quay| quay.submit(true, "vessel.refuel.request", json!({}));
+    assert!(refuel(&quay).is_none(), "moored");
+    assert_eq!(request(&mut quay), Err("departure.not_in_flight".into()));
+
+    let Some(ServerMessage::Sky { docks, .. }) = quay.guest.conn.sky() else {
+        panic!("a sky")
+    };
+    let acceleration = console(&quay).max_acceleration_mm_s2;
+    let left = docks.into_iter().any(|dock| {
+        let order = json!({"destination": dock.name, "acceleration_mm_s2": acceleration});
+        quay.submit(true, "vessel.departure.order", order).is_ok()
+    });
+    assert!(left, "no port within reach");
+    quay.clock.advance(60 * quay.step);
+    while !quay.server.advance_step().unwrap().caught_up {}
+    quay.submit(true, "vessel.nav.reset", json!({})).unwrap();
+    let offer = refuel(&quay).expect("a tanker is free");
+    assert_eq!(offer.status, "offered");
+    assert!(offer.fuel_kg > Some(0) && offer.price > Some(0) && offer.price_decimals.is_some());
+    request(&mut quay).unwrap();
+    assert_eq!(request(&mut quay), Err("departure.refuelling".into()));
+    let coming = refuel(&quay).expect("on its way");
+    assert_eq!(coming.status, "coming");
+    assert!(coming.name.is_some() && coming.price.is_none());
 }

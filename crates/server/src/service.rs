@@ -1420,6 +1420,7 @@ fn submit(
             }
         }
         "vessel.nav.reset" => kernel::IntentBody::NavReset,
+        "vessel.refuel.request" => kernel::IntentBody::RefuelRequest,
         "vessel.join" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

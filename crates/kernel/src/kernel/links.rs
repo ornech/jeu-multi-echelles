@@ -10,8 +10,12 @@ use crate::Emitter;
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::flight::{self, FlightError, VesselState};
 use crate::intent::{DepartureRefusal, Intent, IntentBody, IntentRejection};
+use crate::rescue::{REFUEL_REQUESTED, Refuelling};
 use crate::rule::DeclaredFact;
 use crate::space::SpaceError;
+use crate::time::TickDuration;
+
+const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
 /// How a linked vessel stands towards the one of the reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +54,24 @@ pub struct VesselLink {
     pub room: i64,
 }
 
+/// The refuelling in flight of a vessel (`specs/noyau/service-de-depannage.md`, section 3.11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RefuelView {
+    /// What it would be, asked now: the price is in thousandths of credit.
+    Offered {
+        arrives_ms: i64,
+        fuel: i64,
+        price: i64,
+    },
+    /// The tanker is on its way.
+    Coming {
+        name: String,
+        arrives_ms: Option<i64>,
+    },
+    /// It is alongside and fills the tank until then.
+    Filling { name: String, until_ms: i64 },
+}
+
 fn refused(refusal: DepartureRefusal) -> IntentRejection {
     IntentRejection::Departure(refusal)
 }
@@ -58,7 +80,7 @@ fn field(id: EntityId) -> Result<i64, IntentRejection> {
     i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused))
 }
 
-fn declared(name: &str, fields: [(&str, i64); 3]) -> DeclaredFact {
+fn declared<const N: usize>(name: &str, fields: [(&str, i64); N]) -> DeclaredFact {
     DeclaredFact {
         fact: crate::rule::TypeRef {
             name: name.to_string(),
@@ -249,6 +271,62 @@ impl Kernel {
         self.intent_fact(intent)
     }
 
+    /// The captain asks for a tanker (`specs/noyau/service-de-depannage.md`, section 3.11).
+    pub(super) fn request_refuel(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        let state = self.log.state();
+        if state.rescue.refuelling(vessel).is_some() {
+            return Err(refused(DepartureRefusal::Refuelling));
+        }
+        if state.flight.joinable(vessel).is_none() {
+            return Err(refused(DepartureRefusal::NotInFlight));
+        }
+        if state.flight.is_full(vessel, tick, &state.around_flight()) {
+            return Err(refused(DepartureRefusal::FullTank));
+        }
+        if state.refuel_quote(vessel, tick).is_none() {
+            return Err(refused(DepartureRefusal::NoTanker));
+        }
+        let asked = declared(REFUEL_REQUESTED, [("vessel_id", field(vessel)?)]);
+        self.record_between(tick, intent, asked)?;
+        self.intent_fact(intent)
+    }
+
+    /// The refuelling under way of a vessel, or the one it may ask for.
+    pub(super) fn refuel_of(&self, vessel: EntityId, time_ms: i64) -> Option<RefuelView> {
+        let state = self.log.state();
+        let named = |rescuer| state.entities.name_of(rescuer).map(String::from);
+        match state.rescue.refuelling(vessel) {
+            Some(Refuelling::Coming { rescuer }) => Some(RefuelView::Coming {
+                name: named(rescuer)?,
+                arrives_ms: state.flight.arrives_ms(rescuer),
+            }),
+            Some(Refuelling::Filling { rescuer, until }) => Some(RefuelView::Filling {
+                name: named(rescuer)?,
+                until_ms: i64::try_from(until).ok()?.checked_mul(TICK_MS)?,
+            }),
+            None => {
+                let tick = u64::try_from(time_ms.div_euclid(TICK_MS)).ok()?;
+                state
+                    .refuel_quote(vessel, tick)
+                    .map(|quote| RefuelView::Offered {
+                        arrives_ms: quote.arrives_ms,
+                        fuel: quote.fuel,
+                        price: quote.price,
+                    })
+            }
+        }
+    }
+
     fn record_between(
         &mut self,
         tick: u64,
@@ -302,6 +380,7 @@ impl Kernel {
                     && registered("receiver", registration)
                     && value("quantity") == Some(*quantity)
             }
+            IntentBody::RefuelRequest => fact.fact.name == REFUEL_REQUESTED,
             _ => false,
         }
     }

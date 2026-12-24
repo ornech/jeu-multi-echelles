@@ -7,7 +7,7 @@ mod doors;
 mod links;
 
 pub use crew_guests::{InvitationView, PortPlayer};
-pub use links::{LinkStatus, VesselLink};
+pub use links::{LinkStatus, RefuelView, VesselLink};
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
@@ -1693,9 +1693,9 @@ impl Kernel {
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::interception::ENDED
             ),
-            body @ (IntentBody::VesselJoin { .. } | IntentBody::FuelGive { .. }) => {
-                self.records_between(fact.payload(), body)
-            }
+            body @ (IntentBody::VesselJoin { .. }
+            | IntentBody::FuelGive { .. }
+            | IntentBody::RefuelRequest) => self.records_between(fact.payload(), body),
             IntentBody::NavReset => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared) if declared.fact.name == flight::ENGINE_CUT
@@ -2143,6 +2143,7 @@ impl Kernel {
                 registration,
                 acceleration_mm_s2,
             } => return self.order_join(tick, intent, registration, *acceleration_mm_s2),
+            IntentBody::RefuelRequest => return self.request_refuel(tick, intent),
             IntentBody::FuelGive {
                 registration,
                 quantity,
@@ -4810,6 +4811,10 @@ impl Kernel {
         let state = self.log.state();
         if state.shipyard.fitting_until(vessel, tick).is_some() {
             return Err(IntentRejection::Departure(DepartureRefusal::AtShipyard));
+        }
+        // The tanker would find nobody where it goes.
+        if state.rescue.refuelling(vessel).is_some() {
+            return Err(IntentRejection::Departure(DepartureRefusal::Refuelling));
         }
         match state.interceptions.damage(vessel, tick) {
             Some((damage, _)) if damage.propulsion => Err(IntentRejection::Departure(
@@ -7603,6 +7608,7 @@ impl Kernel {
                 }),
             propulsion,
             links: self.links_of(vessel, time_ms),
+            refuel: self.refuel_of(vessel, time_ms),
         })
     }
 
@@ -8649,6 +8655,7 @@ impl Kernel {
             if *kind != EntityKind::Vessel
                 || engaged.contains(vessel)
                 || state.supply.serves(*vessel)
+                || state.rescue.serves(*vessel)
                 || state.guests.awaited(*vessel)
             {
                 continue;

@@ -10,6 +10,8 @@ pub(crate) enum Answer {
     /// It gives it the fuel to fly back.
     Transfer,
     Tow,
+    /// It fills its tank and leaves it there: a player asked for it.
+    Refuel,
 }
 
 /// What a rescue service asks of its flights.
@@ -19,6 +21,8 @@ pub(crate) struct Order {
     pub acceleration_mm_s2: i64,
     /// Added to the fuel a vessel needs to fly back, per mille.
     pub margin: i64,
+    /// Time a rescuer stays alongside to fill a tank, in ticks.
+    pub refuelling_ticks: u64,
 }
 
 /// The two vessels of a mission.
@@ -33,6 +37,8 @@ pub(crate) struct Pair {
 pub(crate) struct Approach {
     pub acceleration_mm_s2: i64,
     pub end_ms: i64,
+    /// Fuel the rescuer gives once there.
+    pub transfer: i64,
 }
 
 /// How the two vessels of a mission fly back.
@@ -59,8 +65,37 @@ impl Flight {
         }
     }
 
+    /// What a vessel in space holds at `tick`, and the drift cutting its thrust would leave it
+    /// on: the tank recorded in flight is still that of the departure.
+    fn once_cut(&self, vessel: EntityId, tick: u64) -> Option<(i64, Drift)> {
+        match self.courses.get(&vessel)? {
+            Course::Adrift(drift) => Some((self.tank(vessel), *drift)),
+            Course::Flying(_) => {
+                let (burned, drift) = self.if_cut(vessel, tick).ok()?;
+                Some((self.tank(vessel) - burned, drift))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether a vessel in space has no room for fuel at `tick`.
+    pub(crate) fn is_full(&self, vessel: EntityId, tick: u64, around: &Around) -> bool {
+        let used = self
+            .once_cut(vessel, tick)
+            .map(|(held, _)| self.tank(vessel) - held);
+        matches!((self.room(vessel, around), used), (Ok(room), Some(used)) if room + used == 0)
+    }
+
     pub(crate) fn is_alongside(&self, vessel: EntityId, target: EntityId) -> bool {
         self.alongside(vessel, target).is_ok()
+    }
+
+    /// When the flight of a vessel ends, as fixed at its departure.
+    pub(crate) fn arrives_ms(&self, vessel: EntityId) -> Option<i64> {
+        match self.courses.get(&vessel)? {
+            Course::Flying(trip) => Some(trip.end_ms),
+            _ => None,
+        }
     }
 
     /// What the flight of a vessel burns, as fixed at its departure.
@@ -92,15 +127,7 @@ impl Flight {
         around: &Around,
     ) -> Option<Approach> {
         let Pair { rescuer, target } = pair;
-        // A vessel in flight is joined where cutting its thrust now would leave it.
-        let (held, drift) = match self.courses.get(&target)? {
-            Course::Adrift(drift) => (self.tank(target), *drift),
-            Course::Flying(_) => {
-                let (burned, drift) = self.if_cut(target, tick).ok()?;
-                (self.tank(target) - burned, drift)
-            }
-            _ => return None,
-        };
+        let (held, drift) = self.once_cut(target, tick)?;
         let origin = around.entities.moored_at(rescuer)?;
         let fuel = self.tank(rescuer);
         let burn = self.leg(rescuer, order.acceleration_mm_s2, around).ok()?;
@@ -117,19 +144,24 @@ impl Flight {
             .filter(|leg| leg.fuel > 0)
             .and_then(|leg| Self::interception_trip((origin, None), drift, leg, around).ok())
             .filter(|trip| !trip.runs_dry)?;
-        let left = fuel - trip.burned(trip.end_ms).ok()?;
+        let out = trip.burned(trip.end_ms).ok()?;
+        let left = fuel - out;
+        let leaves_at = match answer {
+            Answer::Refuel => trip
+                .reached_after(tick)?
+                .checked_add(order.refuelling_ticks)?,
+            Answer::Transfer | Answer::Tow => trip.reached_after(tick)?,
+        };
         // The target keeps what it holds: only its drift matters from the arrival on.
-        self.way_back(
-            pair,
-            answer,
-            order,
-            (drift, left, held),
-            trip.reached_after(tick)?,
-            around,
-        )?;
+        let back = self.way_back(pair, answer, order, (drift, left, held), leaves_at, around)?;
+        // A tanker does not come for nothing.
+        if answer == Answer::Refuel && back.transfer == 0 {
+            return None;
+        }
         Some(Approach {
             acceleration_mm_s2,
             end_ms: trip.end_ms,
+            transfer: back.transfer,
         })
     }
 
@@ -173,6 +205,13 @@ impl Flight {
             let trip = Self::departure_trip(drift, leg, around).ok()?;
             Some((acceleration, trip))
         };
+        // The fuel of a flight with the margin of the service, rounded up.
+        let with_margin = |flown| {
+            let needed = i128::try_from(flown)
+                .ok()?
+                .checked_mul(i128::from(order.margin) + 1_000)?;
+            i64::try_from((needed + 999) / 1_000).ok()
+        };
         let transfer = match answer {
             Answer::Transfer => {
                 let capacity = self.room(target, around).ok()? + self.tank(target);
@@ -185,10 +224,7 @@ impl Flight {
                     // A tank that never runs dry, to read the whole consumption.
                     let (_, trip) = home(target, on_board.max(1))?;
                     let flown = trip.burn().kilograms(trip.trajectory.duration_ms);
-                    let needed = i128::try_from(flown)
-                        .ok()?
-                        .checked_mul(i128::from(order.margin) + 1_000)?;
-                    let needed = i64::try_from((needed + 999) / 1_000).ok()?;
+                    let needed = with_margin(flown)?;
                     if needed <= on_board {
                         break;
                     }
@@ -197,13 +233,25 @@ impl Flight {
                 on_board - held
             }
             Answer::Tow => 0,
+            Answer::Refuel => {
+                let room = self.room(target, around).ok()? + self.tank(target) - held;
+                // What the rescuer flies home with, were it to give nothing: it needs less once
+                // lighter.
+                let (_, trip) = home(rescuer, rescuer_fuel.max(1))?;
+                let flown = trip.burn().kilograms(trip.trajectory.duration_ms);
+                let kept = with_margin(flown)?;
+                room.min(rescuer_fuel.checked_sub(kept)?).max(0)
+            }
         };
         let left = rescuer_fuel - transfer;
         if left < 1 {
             return None;
         }
         let (rescuer_mm_s2, trip) = home(rescuer, left)?;
-        (!trip.runs_dry).then_some(Return {
+        if trip.runs_dry {
+            return None;
+        }
+        Some(Return {
             transfer,
             rescuer_mm_s2,
         })

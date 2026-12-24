@@ -24,6 +24,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "duree_du_plein": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1
@@ -60,6 +64,10 @@
     {
       "kind": "required",
       "column": "marge_de_carburant"
+    },
+    {
+      "kind": "required",
+      "column": "duree_du_plein"
     },
     {
       "kind": "sourced",

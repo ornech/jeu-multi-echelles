@@ -36,7 +36,7 @@
 - DÉCLARER_CLASSE (_#id classe de vaisseau_, _#id propriété_, valeur, statut, source, provisoire, remplacé par)
 - DÉCLARER_MODULE (_#id module_, _#id propriété_, valeur, statut, source, provisoire, remplacé par)
 - DÉCLARER_SYSTÈME (_#id système embarqué_, _#id propriété_, valeur, statut, source, provisoire, remplacé par)
-- DÉPANNER (_#id vaisseau_, _#id lieu base_, accélération, prix du carburant, marge de carburant, statut, source)
+- DÉPANNER (_#id vaisseau_, _#id lieu base_, accélération, prix du carburant, marge de carburant, durée du plein, statut, source)
 - DESSERVIR (_#id vaisseau_, _#id lieu 1_, _#id lieu 2_, accélération, durée par caisson, statut, source)
 - DOTATION_DE_DÉPART (_id dotation de départ_, quantité, statut, source, #id objet!)
 - EMPORTER_MODULE (_#id préréglage_, _#id module_)

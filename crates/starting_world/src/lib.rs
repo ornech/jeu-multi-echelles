@@ -2171,5 +2171,60 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 .push(json!({ "id": new_id(), "ranger": hold }));
         }
     }
+    // The vessels that answer the calls of the others: drawn, as the supply carriers, among
+    // those of its classes moored at the establishment, whose owner has an account to be paid on.
+    let paid: BTreeSet<u64> = rows
+        .get("caisse_d_organisation")
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row["organisation"].as_u64())
+        .collect();
+    let mut taken: BTreeSet<u64> = rows
+        .get("service_de_ravitaillement")
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row["vaisseau"].as_u64())
+        .collect();
+    let number = |id: usize| u64::try_from(id).unwrap_or(u64::MAX);
+    for (rank, tanker) in (0_u64..).zip(&supply.tankers) {
+        let place = place_of(&tanker.place)?;
+        if let Some(unknown) = tanker
+            .classes
+            .iter()
+            .find(|name| !classes.iter().any(|class| class.id == **name))
+        {
+            return refuse("genesis.unknown_class", unknown.clone());
+        }
+        let candidates: Vec<u64> = vessels
+            .iter()
+            .enumerate()
+            .filter(|(at, v)| {
+                v.place == place
+                    && v.dock.is_some()
+                    && tanker.classes.contains(&classes[v.class].id)
+                    && !controlled.contains(at)
+                    && paid.contains(&number(fleets[v.fleet].owner))
+            })
+            .map(|(at, _)| number(vessel_ids[at]))
+            .filter(|id| !taken.contains(id))
+            .collect();
+        let count = u64::try_from(candidates.len()).unwrap_or(u64::MAX);
+        if count == 0 {
+            return refuse("genesis.no_carrier_available", tanker.place.clone());
+        }
+        let vessel =
+            candidates[usize::try_from(draw(root, "depannage", rank, 0) % count).unwrap_or(0)];
+        taken.insert(vessel);
+        rows.entry("service_de_depannage").or_default().push(json!({
+            "vaisseau": vessel,
+            "base": place_ids[place],
+            "acceleration": tanker.acceleration,
+            "prix_du_carburant": tanker.fuel_price,
+            "marge_de_carburant": tanker.margin,
+            "duree_du_plein": tanker.duration,
+            "statut": tanker.status,
+            "source": tanker.source,
+        }));
+    }
     Ok(rows)
 }

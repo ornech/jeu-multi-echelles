@@ -881,6 +881,30 @@ pub struct PilotVessel {
     /// The vessels of the other players the data link reaches, nearest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<VesselLink>,
+    /// The fuel a tanker can bring, or brings (specs/noyau/service-de-depannage.md, 3.11).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refuel: Option<Refuel>,
+}
+
+/// In flight: what a request for fuel would give, then the tanker on its way or alongside.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Refuel {
+    /// `offered`, `coming` or `filling`.
+    pub status: String,
+    /// The tanker; absent from an offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// When it arrives, or when the tank is filled; absent until its route is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends_ms: Option<i64>,
+    /// Of an offer: what it gives, its price and how many decimals the price displays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fuel_kg: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_decimals: Option<i64>,
 }
 
 /// The vessel of another player, as the data link knows it.

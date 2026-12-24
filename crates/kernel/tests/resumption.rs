@@ -805,8 +805,14 @@ fn check_fleet(kernel: &Kernel, tick: u64, cuts: &[i64]) -> Tally {
             },
             RENDEZVOUS => {
                 let target = field("target");
-                assert!(matches!(place, Place::Berth(_)) && held > 0, "{place:?}");
+                assert!(
+                    matches!(place, Place::Berth(_) | Place::Adrift | Place::Alongside(_))
+                        && held > 0,
+                    "{place:?}"
+                );
+                assert!(!awaited(&fleet, vessel), "an awaited vessel leaves");
                 assert_eq!(fleet[&target].0, Place::Adrift);
+                cast_off(&mut fleet, &[vessel]);
                 fleet.get_mut(&vessel).unwrap().0 = Place::Flying {
                     since,
                     toward: target,
@@ -831,7 +837,11 @@ fn check_fleet(kernel: &Kernel, tick: u64, cuts: &[i64]) -> Tally {
             }
             TRANSFERRED => {
                 let (receiver, quantity) = (field("receiver"), field("quantity"));
-                assert_eq!(place, Place::Alongside(receiver));
+                assert!(
+                    place == Place::Alongside(receiver)
+                        || fleet[&receiver].0 == Place::Alongside(vessel),
+                    "{place:?}"
+                );
                 assert!(quantity > 0);
                 fleet.get_mut(&vessel).unwrap().1 -= quantity;
                 fleet.get_mut(&receiver).unwrap().1 += quantity;

@@ -18,6 +18,8 @@ signal nav_reset_asked
 ## JOINDRE and DONNER on DATA: the vessel of another player, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
+## RAVIT confirmed on DATA: a tanker is called to the vessel in flight.
+signal refuel_asked
 
 const SETTINGS := "res://data/pilote.json"
 const WorldStore := preload("res://scripts/world_store.gd")
@@ -120,6 +122,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.nav_reset_asked.connect(_reset_nav)
 		unit.screen.join_asked.connect(join_asked.emit)
 		unit.screen.fuel_gift_asked.connect(fuel_gift_asked.emit)
+		unit.screen.refuel_asked.connect(refuel_asked.emit)
 		add_child(unit)
 		units.append(unit)
 		show_page(first, units.size() - 1)
@@ -250,6 +253,7 @@ func show_page(page: String, index: int) -> void:
 			holder.page = "nav"
 	screen.page = page
 	screen.typing = false
+	screen.refuel_armed = false
 	if page == MfdScreen.RADAR:
 		screen.radar = radar
 		screen.add_child(radar)

@@ -39,7 +39,7 @@ use crate::quest::{QuestDue, Quests};
 use crate::radar::Radar;
 use crate::relation::Relations;
 use crate::reputation::Reputation;
-use crate::rescue::{self, Rescue, RescueError};
+use crate::rescue::{self, RefuelQuote, Rescue, RescueError};
 use crate::retention::Retention;
 use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
 use crate::shipyard::Shipyard;
@@ -314,6 +314,7 @@ impl LiveState {
             supply: &self.supply,
             distress: &self.distress,
             flight: &self.flight,
+            presence: &self.presence,
             flying: flight::Around {
                 entities: &self.entities,
                 catalog: &self.catalog,
@@ -431,6 +432,12 @@ impl LiveState {
         self.rescue.next_due(tick, &self.around_rescue(), accepts)
     }
 
+    /// What filling the tank of a vessel in flight would be, asked at `tick`.
+    pub(crate) fn refuel_quote(&self, vessel: EntityId, tick: u64) -> Option<RefuelQuote> {
+        self.rescue
+            .refuel_quote(vessel, tick, &self.around_rescue())
+    }
+
     /// The next autonomous delivery contract expiration at `tick` or before.
     pub(crate) fn delivery_due(&self, tick: u64) -> Option<ComponentFact> {
         self.delivery.next_due(tick)
@@ -465,6 +472,7 @@ impl LiveState {
             supply: &self.supply,
             distress: &self.distress,
             flight: &self.flight,
+            presence: &self.presence,
             flying: self.around_flight(),
         }
     }
@@ -572,6 +580,7 @@ impl LiveState {
             .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
             .filter(|vessel| {
                 !self.supply.serves(*vessel)
+                    && !self.rescue.serves(*vessel)
                     && matches!(
                         self.flight.state(*vessel, &around),
                         Ok(VesselState::Moored { station }) if station == offer_station

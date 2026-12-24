@@ -328,6 +328,11 @@ impl Session {
         self.submit_kind("vessel.join", payload).await
     }
 
+    /// Calls a tanker to the vessel in flight.
+    pub async fn refuel_request(&mut self) -> Result<ServerMessage, ClientError> {
+        self.submit_kind("vessel.refuel.request", json!({})).await
+    }
+
     /// Gives fuel to the vessel of another player, alongside.
     pub async fn fuel_give(
         &mut self,

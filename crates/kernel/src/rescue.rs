@@ -11,18 +11,27 @@ use crate::creation::{Entities, EntityKind};
 use crate::credit::{self, Credit};
 use crate::distress::{self, Distress};
 use crate::fact::{EntityId, Fact, FactPayload};
-use crate::flight::{self, Answer, Flight, Order, Pair};
+use crate::flight::{self, Answer, Approach, Flight, Order, Pair};
 use crate::market::{ComponentFact, as_pairs};
+use crate::presence::Presence;
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::space::Space;
 use crate::supply::Supply;
+use crate::time::TickDuration;
 
 const SERVICE_DECLARED: &str = "rescue.service.declared";
 const MISSION_STARTED: &str = "rescue.mission.started";
+/// A player asks for the tank of its vessel to be filled in flight.
+pub(crate) const REFUEL_REQUESTED: &str = "vessel.refuel.requested";
 const VERSION: u32 = 1;
 /// How the facts and the data name the two responses: a convention between them.
 const TRANSFER: i64 = 1;
 const TOW: i64 = 2;
+/// What a mission answers to a player who asked for fuel: no distress nature calls for it.
+const REFUEL: i64 = 3;
+/// The time a rescuer stays alongside to fill a tank: optional in the declaration.
+const REFUELLING_DURATION: &str = "refuelling_duration";
+const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
 /// Why a response, a service or a mission fact was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +85,9 @@ struct Service {
     fuel_price: i64,
     /// Per mille.
     margin: i64,
+    /// How long it stays alongside to fill a tank; at once without a duration.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refuelling_ms: Option<i64>,
 }
 
 impl Service {
@@ -84,6 +96,11 @@ impl Service {
             base: self.base,
             acceleration_mm_s2: self.acceleration_mm_s2,
             margin: self.margin,
+            // The first tick at which the time is over.
+            refuelling_ticks: self.refuelling_ms.map_or(0, |ms| {
+                u64::try_from(ms.max(0).div_euclid(TICK_MS) + i64::from(ms.rem_euclid(TICK_MS) > 0))
+                    .unwrap_or(0)
+            }),
         }
     }
 }
@@ -133,6 +150,33 @@ struct Mission {
     delivered: i64,
 }
 
+impl Mission {
+    /// Whether what happens to the vessel helped still matters: one whose tank is filled goes
+    /// where its pilot wants.
+    fn concerns(&self, vessel: EntityId) -> bool {
+        self.target == vessel
+            && !(self.answer == Answer::Refuel && matches!(self.stage, Stage::Returning { .. }))
+    }
+}
+
+/// How far the refuelling a player asked for has got.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Refuelling {
+    /// The rescuer is to leave, or on its way.
+    Coming { rescuer: EntityId },
+    /// It is alongside until this tick, and fills the tank.
+    Filling { rescuer: EntityId, until: u64 },
+}
+
+/// What filling a tank in flight would be, asked now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RefuelQuote {
+    pub arrives_ms: i64,
+    pub fuel: i64,
+    /// Thousandths of credit, for the fuel given.
+    pub price: i64,
+}
+
 /// What the component reads outside itself.
 pub(crate) struct Around<'a> {
     pub(crate) entities: &'a Entities,
@@ -141,6 +185,7 @@ pub(crate) struct Around<'a> {
     pub(crate) supply: &'a Supply,
     pub(crate) distress: &'a Distress,
     pub(crate) flight: &'a Flight,
+    pub(crate) presence: &'a Presence,
     pub(crate) flying: flight::Around<'a>,
 }
 
@@ -162,6 +207,12 @@ pub struct Rescue {
     missions: BTreeMap<EntityId, Mission>,
     /// The calls waiting are to be examined.
     review: Option<Moment>,
+    /// The vessels of players that ask for fuel and have no mission yet.
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    requests: BTreeMap<EntityId, Moment>,
     /// What the last look saw: the calling vessels that can be joined, and whether each is in
     /// flight; the rescuers that are free.
     #[serde(serialize_with = "as_pairs")]
@@ -190,6 +241,14 @@ fn answer(value: i64) -> Option<Answer> {
         TRANSFER => Some(Answer::Transfer),
         TOW => Some(Answer::Tow),
         _ => None,
+    }
+}
+
+/// The answer of a mission, as its fact names it.
+fn mission_answer(value: i64) -> Option<Answer> {
+    match value {
+        REFUEL => Some(Answer::Refuel),
+        _ => answer(value),
     }
 }
 
@@ -227,6 +286,7 @@ impl Rescue {
         acceleration: i64,
         fuel_price: i64,
         margin: i64,
+        refuelling_ms: Option<i64>,
     ) -> FactPayload {
         let fields = [
             ("vessel_id", vessel),
@@ -234,22 +294,23 @@ impl Rescue {
             ("acceleration", acceleration),
             ("fuel_price", fuel_price),
             ("fuel_margin", margin),
-        ];
+        ]
+        .into_iter()
+        .chain(refuelling_ms.map(|duration| (REFUELLING_DURATION, duration)));
         FactPayload::Declared(DeclaredFact {
             fact: TypeRef {
                 name: SERVICE_DECLARED.into(),
                 version: VERSION,
             },
             fields: fields
-                .into_iter()
                 .map(|(name, value)| (String::from(name), value))
                 .collect(),
         })
     }
 
     /// The fact types of the component, which a world with a rescue service must define.
-    pub fn fact_types() -> [TypeRef; 2] {
-        [SERVICE_DECLARED, MISSION_STARTED].map(|name| TypeRef {
+    pub fn fact_types() -> [TypeRef; 3] {
+        [SERVICE_DECLARED, MISSION_STARTED, REFUEL_REQUESTED].map(|name| TypeRef {
             name: name.into(),
             version: VERSION,
         })
@@ -268,15 +329,72 @@ impl Rescue {
         fact.name == MISSION_STARTED
     }
 
-    /// A world without response nor service holds nothing to hash: its snapshot does not
-    /// change (DE-I6).
     /// Owner (character or organisation) of a registered vessel.
     pub(crate) fn owner_of(&self, vessel: EntityId) -> Option<EntityId> {
         self.owners.get(&vessel).copied()
     }
 
+    /// A world without response nor service holds nothing to hash: its snapshot does not
+    /// change (DE-I6).
     pub(crate) fn is_unused(&self) -> bool {
         self.services.is_empty() && self.responses.is_empty()
+    }
+
+    /// Whether a vessel is a rescuer: it waits for calls and carries no freight.
+    pub(crate) fn serves(&self, vessel: EntityId) -> bool {
+        self.services.contains_key(&vessel)
+    }
+
+    /// The refuelling under way of a vessel that asked for it, until its tank is filled.
+    pub(crate) fn refuelling(&self, vessel: EntityId) -> Option<Refuelling> {
+        self.missions
+            .iter()
+            .filter(|(_, mission)| mission.answer == Answer::Refuel && mission.concerns(vessel))
+            .map(|(&rescuer, mission)| match &mission.stage {
+                Stage::OnSite(at) => Refuelling::Filling {
+                    rescuer,
+                    until: at.tick,
+                },
+                _ => Refuelling::Coming { rescuer },
+            })
+            .next()
+    }
+
+    /// What filling the tank of a vessel in flight would be, asked at `tick`; none without a
+    /// rescuer able to do it.
+    pub(crate) fn refuel_quote(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        around: &Around,
+    ) -> Option<RefuelQuote> {
+        if !self.may_be_helped(vessel) {
+            return None;
+        }
+        // Those a request of the same tick is about to take are no longer free.
+        let mut taken = BTreeSet::new();
+        for &asking in self.requests.keys() {
+            if let Some((rescuer, ..)) = self.closest(asking, Answer::Refuel, tick, around, |id| {
+                taken.contains(&id)
+            }) {
+                taken.insert(rescuer);
+            }
+        }
+        let (_, service, approach) = self.closest(vessel, Answer::Refuel, tick, around, |id| {
+            taken.contains(&id)
+        })?;
+        Some(RefuelQuote {
+            arrives_ms: approach.end_ms,
+            fuel: approach.transfer,
+            price: approach.transfer.checked_mul(service.fuel_price)?,
+        })
+    }
+
+    /// Neither a rescuer, nor a vessel a mission or a request already concerns.
+    fn may_be_helped(&self, vessel: EntityId) -> bool {
+        !self.serves(vessel)
+            && !self.requests.contains_key(&vessel)
+            && self.missions.values().all(|m| !m.concerns(vessel))
     }
 
     /// Whether a response not yet recorded is accepted.
@@ -298,6 +416,15 @@ impl Rescue {
 
     /// Whether the declaration of a service not yet recorded is accepted.
     pub(crate) fn check(&self, fact: &DeclaredFact, around: &Around) -> Result<(), RescueError> {
+        if fact.fact.name == REFUEL_REQUESTED {
+            return field(fact, "vessel_id")
+                .map(entity)?
+                .filter(|&vessel| {
+                    self.may_be_helped(vessel) && around.flight.joinable(vessel).is_some()
+                })
+                .map(drop)
+                .ok_or(RescueError::UnknownVessel);
+        }
         if !Self::is_declaration(&fact.fact) {
             return Ok(());
         }
@@ -326,6 +453,10 @@ impl Rescue {
         if field(fact, "acceleration")? <= 0
             || field(fact, "fuel_price")? < 0
             || field(fact, "fuel_margin")? < 0
+            || fact
+                .fields
+                .get(REFUELLING_DURATION)
+                .is_some_and(|ms| *ms < 0)
         {
             return Err(RescueError::BadValue);
         }
@@ -415,6 +546,7 @@ impl Rescue {
         if self.review.as_ref().is_some_and(over) {
             self.review = None;
         }
+        self.requests.retain(|_, at| !over(at));
         // A mission whose next flight could not be written ends there.
         self.missions.retain(|_, mission| {
             !matches!(&mission.stage, Stage::Leaving(at) | Stage::OnSite(at) if over(at))
@@ -457,6 +589,7 @@ impl Rescue {
                     acceleration_mm_s2: acceleration,
                     fuel_price: price,
                     margin,
+                    refuelling_ms: read(REFUELLING_DURATION),
                 };
                 self.services.insert(vessel, service);
             }
@@ -464,7 +597,7 @@ impl Rescue {
                 let (Some(rescuer), Some(target), Some(answer)) = (
                     named("vessel_id"),
                     named("target"),
-                    read("response").and_then(answer),
+                    read("response").and_then(mission_answer),
                 ) else {
                     return;
                 };
@@ -475,7 +608,13 @@ impl Rescue {
                     burned: [0; 2],
                     delivered: 0,
                 };
+                self.requests.remove(&target);
                 self.missions.insert(rescuer, mission);
+            }
+            REFUEL_REQUESTED => {
+                if let Some(vessel) = named("vessel_id") {
+                    self.requests.insert(vessel, now());
+                }
             }
             distress::DECLARED => self.review = Some(now()),
             credit::BILL_ISSUED => {
@@ -508,8 +647,16 @@ impl Rescue {
         // A fact no cause carries was injected: with a vessel run dry, it ends the mission.
         if fact.causation().is_none() || name == flight::FLIGHT_EXHAUSTED {
             let before = self.missions.len();
-            self.missions
-                .retain(|&rescuer, mission| !involved(rescuer) && !involved(mission.target));
+            self.missions.retain(|&rescuer, mission| {
+                let helped = involved(mission.target) && mission.concerns(mission.target);
+                // The other players may join or fuel a vessel that waits for a tanker.
+                let harmless = mission.answer == Answer::Refuel
+                    && matches!(
+                        name,
+                        flight::FUEL_TRANSFERRED | flight::RENDEZVOUS_PROGRAMMED
+                    );
+                !involved(rescuer) && (!helped || harmless)
+            });
             if self.missions.len() < before {
                 self.review = Some(now);
             }
@@ -520,7 +667,7 @@ impl Rescue {
         };
         for (&rescuer, mission) in &mut self.missions {
             let of_rescuer = vessel == rescuer;
-            if !of_rescuer && vessel != mission.target {
+            if !of_rescuer && !mission.concerns(vessel) {
                 continue;
             }
             let flown = || around.flight.planned_burn(rescuer).unwrap_or(0);
@@ -530,13 +677,32 @@ impl Rescue {
                 }
                 (Stage::Outbound, flight::RENDEZVOUS_COMPLETED) if of_rescuer => {
                     mission.burned[0] = field(declared, "burned").unwrap_or(0);
-                    mission.stage = Stage::OnSite(now.clone());
+                    // A tank takes time to fill: the rescuer stays alongside meanwhile.
+                    let stay = match mission.answer {
+                        Answer::Refuel => self
+                            .services
+                            .get(&rescuer)
+                            .map_or(0, |service| service.order().refuelling_ticks),
+                        Answer::Transfer | Answer::Tow => 0,
+                    };
+                    mission.stage = Stage::OnSite(Moment {
+                        tick: now.tick.saturating_add(stay),
+                        cause: now.cause.clone(),
+                    });
                 }
                 (Stage::OnSite(_), flight::FUEL_TRANSFERRED) => {
                     mission.delivered = field(declared, "quantity").unwrap_or(0);
                 }
                 (Stage::OnSite(_), flight::RESUMPTION_PROGRAMMED) if of_rescuer => {
                     mission.burned[1] = flown();
+                    if mission.answer == Answer::Refuel {
+                        // The vessel helped stays where it is; what its owner owes is due now.
+                        mission.stage = Stage::Returning {
+                            target: Berth::Docked(now.clone()),
+                            rescuer: Berth::Away,
+                            billed: false,
+                        };
+                    }
                 }
                 (Stage::OnSite(_), flight::RESUMPTION_PROGRAMMED | flight::TOW_PROGRAMMED) => {
                     if name == flight::TOW_PROGRAMMED {
@@ -630,15 +796,21 @@ impl Rescue {
                             ("acceleration", back.rescuer_mm_s2),
                         ],
                     ),
-                    Answer::Transfer if back.transfer > 0 => (
-                        flight::FUEL_TRANSFERRED,
-                        &[
-                            ("vessel_id", id),
-                            ("receiver", other),
-                            ("quantity", back.transfer),
-                        ],
-                    ),
-                    Answer::Transfer => (
+                    // One transfer only: lighter, the rescuer could always give a little more.
+                    Answer::Transfer | Answer::Refuel
+                        if back.transfer > 0
+                            && (mission.answer == Answer::Transfer || mission.delivered == 0) =>
+                    {
+                        (
+                            flight::FUEL_TRANSFERRED,
+                            &[
+                                ("vessel_id", id),
+                                ("receiver", other),
+                                ("quantity", back.transfer),
+                            ],
+                        )
+                    }
+                    Answer::Transfer | Answer::Refuel => (
                         flight::RESUMPTION_PROGRAMMED,
                         &[
                             ("vessel_id", id),
@@ -655,7 +827,16 @@ impl Rescue {
                 billed,
             } => {
                 let lift = home.docked().and_then(|at| {
-                    if around.distress.calls().any(|call| call.vessel == target) {
+                    // Fuel answers only the calls for fuel.
+                    let answered = |nature| {
+                        mission.answer != Answer::Refuel
+                            || self.responses.get(&nature) == Some(&Answer::Transfer)
+                    };
+                    if around
+                        .distress
+                        .calls()
+                        .any(|call| call.vessel == target && answered(call.nature))
+                    {
                         let fields = [("vessel_id", other)];
                         return Some(component_fact(at, distress::CANCELLED, &fields));
                     }
@@ -710,9 +891,12 @@ impl Rescue {
         let debtor = *self.owners.get(&mission.target)?;
         let creditor = *self.owners.get(&rescuer)?;
         around.credit.balance(debtor)?;
-        let fuel = mission.burned[0]
-            .checked_add(mission.burned[1])?
-            .checked_add(mission.delivered)?;
+        // A call for help pays the trip of the rescuer; a fuel request, only what it receives.
+        let trip = match mission.answer {
+            Answer::Refuel => 0,
+            _ => mission.burned[0].checked_add(mission.burned[1])?,
+        };
+        let fuel = trip.checked_add(mission.delivered)?;
         let amount = fuel.checked_mul(self.services.get(&rescuer)?.fuel_price)?;
         (debtor != creditor && amount > 0).then_some((debtor, creditor, amount))
     }
@@ -736,8 +920,13 @@ impl Rescue {
             .as_ref()
             .filter(|at| at.tick <= tick)
             .and_then(|at| self.assignment(at, around));
-        // At one tick, a mission under way before a new one.
-        [missions, review]
+        let request = self
+            .requests
+            .iter()
+            .filter(|(_, at)| at.tick <= tick)
+            .find_map(|(&vessel, at)| self.start(vessel, Answer::Refuel, at, around));
+        // At one tick, a mission under way before a new one, and a request before the calls.
+        [missions, request, review]
             .into_iter()
             .flatten()
             .min_by_key(|step| step.tick)
@@ -750,39 +939,64 @@ impl Rescue {
             .distress
             .calls()
             .filter(|call| !self.services.contains_key(&call.vessel))
-            .filter(|call| self.missions.values().all(|m| m.target != call.vessel))
+            .filter(|call| self.missions.values().all(|m| !m.concerns(call.vessel)))
+            // A player asks for help itself: nobody flies its vessel home for it.
+            .filter(|call| {
+                !around
+                    .presence
+                    .commanded_vessels()
+                    .any(|v| v == call.vessel)
+            })
             .filter(|call| around.flight.joinable(call.vessel).is_some())
             .filter_map(|call| Some((call, *self.responses.get(&call.nature)?)))
             .collect();
         waiting.sort_by_key(|(call, _)| (call.since_ms, call.vessel));
-        waiting.into_iter().find_map(|(call, answer)| {
-            let (_, rescuer) = self
-                .free_rescuers(around)
-                .filter_map(|(rescuer, service)| {
-                    let pair = Pair {
-                        rescuer,
-                        target: call.vessel,
-                    };
-                    let approach = around.flight.mission(
-                        pair,
-                        answer,
-                        service.order(),
-                        at.tick,
-                        &around.flying,
-                    )?;
-                    Some((approach.end_ms, rescuer))
-                })
-                .min()?;
-            let response = match answer {
-                Answer::Transfer => TRANSFER,
-                Answer::Tow => TOW,
-            };
-            let fields = [
-                ("vessel_id", integer(rescuer)),
-                ("target", integer(call.vessel)),
-                ("response", response),
-            ];
-            Some(component_fact(at, MISSION_STARTED, &fields))
-        })
+        waiting
+            .into_iter()
+            .find_map(|(call, answer)| self.start(call.vessel, answer, at, around))
+    }
+
+    /// The mission of the free rescuer that would join a vessel first.
+    fn start(
+        &self,
+        target: EntityId,
+        answer: Answer,
+        at: &Moment,
+        around: &Around,
+    ) -> Option<ComponentFact> {
+        let (rescuer, ..) = self.closest(target, answer, at.tick, around, |_| false)?;
+        let response = match answer {
+            Answer::Transfer => TRANSFER,
+            Answer::Tow => TOW,
+            Answer::Refuel => REFUEL,
+        };
+        let fields = [
+            ("vessel_id", integer(rescuer)),
+            ("target", integer(target)),
+            ("response", response),
+        ];
+        Some(component_fact(at, MISSION_STARTED, &fields))
+    }
+
+    /// The free and able rescuer whose rendezvous with a vessel would end first.
+    fn closest(
+        &self,
+        target: EntityId,
+        answer: Answer,
+        tick: u64,
+        around: &Around,
+        taken: impl Fn(EntityId) -> bool,
+    ) -> Option<(EntityId, Service, Approach)> {
+        self.free_rescuers(around)
+            .filter(|&(rescuer, _)| !taken(rescuer))
+            .filter_map(|(rescuer, service)| {
+                let pair = Pair { rescuer, target };
+                let approach =
+                    around
+                        .flight
+                        .mission(pair, answer, service.order(), tick, &around.flying)?;
+                Some((rescuer, service, approach))
+            })
+            .min_by_key(|(rescuer, _, approach)| (approach.end_ms, *rescuer))
     }
 }

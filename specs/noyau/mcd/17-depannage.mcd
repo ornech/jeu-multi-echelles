@@ -4,9 +4,9 @@
 % Composant : specs/noyau/service-de-depannage.md.
 % Contraintes et notes :
 %  - au plus un service par vaisseau : l'unicité du vaisseau dans DÉPANNER la garantit, la table portant le nom « service_de_depannage » ;
-%  - accélération de vol voulue en mm/s², entier positif ; prix du carburant en millièmes de crédit par kilogramme et marge de carburant en pour mille, entiers positifs ou nuls ;
+%  - accélération de vol voulue en mm/s², entier positif ; prix du carburant en millièmes de crédit par kilogramme et marge de carburant en pour mille, durée du plein en millisecondes de temps du monde, entiers positifs ou nuls ;
 %  - statut obligatoire, source « aucune » admise.
 
-DÉPANNER, 0N VAISSEAU, 0N [base] LIEU: accélération, prix du carburant, marge de carburant, statut, source
+DÉPANNER, 0N VAISSEAU, 0N [base] LIEU: accélération, prix du carburant, marge de carburant, durée du plein, statut, source
 VAISSEAU: id vaisseau
 LIEU: id lieu

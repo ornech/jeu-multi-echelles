@@ -17,6 +17,19 @@ pub(crate) struct Service {
     pub source: String,
 }
 
+/// Where a vessel waits for the calls of the others, its class and the values of its service.
+pub(crate) struct Tanker {
+    pub place: String,
+    /// The classes it may be drawn among.
+    pub classes: Vec<String>,
+    pub acceleration: i64,
+    pub fuel_price: i64,
+    pub margin: i64,
+    pub duration: i64,
+    pub status: String,
+    pub source: String,
+}
+
 /// The account of an establishment.
 pub(crate) struct Account {
     pub place: String,
@@ -27,6 +40,7 @@ pub(crate) struct Account {
 
 pub(crate) struct Supply {
     pub services: Vec<Service>,
+    pub tankers: Vec<Tanker>,
     /// The establishment of each market line, and the other columns of the line as written.
     pub markets: Vec<(String, Table)>,
     pub accounts: Vec<Account>,
@@ -49,6 +63,16 @@ fn text(t: &Table, key: &str, what: &str) -> Result<String, LoadError> {
         Some(Value::String(s)) => Ok(s.clone()),
         _ => malformed(format!("{what}: {key}")),
     }
+}
+
+fn texts(t: &Table, key: &str, what: &str) -> Result<Vec<String>, LoadError> {
+    let items = t.get(key).and_then(Value::as_array);
+    items
+        .and_then(|items| {
+            let texts = items.iter().map(|item| item.as_str().map(str::to_owned));
+            texts.collect::<Option<Vec<_>>>()
+        })
+        .map_or_else(|| malformed(format!("{what}: {key}")), Ok)
 }
 
 fn number(t: &Table, key: &str, what: &str) -> Result<i64, LoadError> {
@@ -78,7 +102,14 @@ pub(crate) fn read(text_of_file: &str) -> Result<Supply, LoadError> {
     };
     only(
         &file,
-        &["provisoire", "remplace_par", "service", "marche", "caisse"],
+        &[
+            "provisoire",
+            "remplace_par",
+            "service",
+            "depannage",
+            "marche",
+            "caisse",
+        ],
         "ravitaillement",
     )?;
     let mut services = Vec::new();
@@ -107,6 +138,34 @@ pub(crate) fn read(text_of_file: &str) -> Result<Supply, LoadError> {
             source: text(t, "source", what)?,
         });
     }
+    let mut tankers = Vec::new();
+    for t in items(&file, "depannage")? {
+        let what = "depannage";
+        only(
+            t,
+            &[
+                "etablissement",
+                "classes",
+                "acceleration",
+                "prix_du_carburant",
+                "marge_de_carburant",
+                "duree_du_plein",
+                "statut",
+                "source",
+            ],
+            what,
+        )?;
+        tankers.push(Tanker {
+            place: text(t, "etablissement", what)?,
+            classes: texts(t, "classes", what)?,
+            acceleration: number(t, "acceleration", what)?,
+            fuel_price: number(t, "prix_du_carburant", what)?,
+            margin: number(t, "marge_de_carburant", what)?,
+            duration: number(t, "duree_du_plein", what)?,
+            status: text(t, "statut", what)?,
+            source: text(t, "source", what)?,
+        });
+    }
     let mut markets = Vec::new();
     for t in items(&file, "marche")? {
         let place = text(t, "etablissement", "marche")?;
@@ -131,6 +190,7 @@ pub(crate) fn read(text_of_file: &str) -> Result<Supply, LoadError> {
     }
     Ok(Supply {
         services,
+        tankers,
         markets,
         accounts,
     })

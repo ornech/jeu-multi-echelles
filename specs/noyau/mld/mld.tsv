@@ -250,6 +250,7 @@ DÉPANNER	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DÉPANNER		base
 DÉPANNER	accélération			association_attribute	False			DÉPANNER		
 DÉPANNER	prix du carburant			association_attribute	False			DÉPANNER		
 DÉPANNER	marge de carburant			association_attribute	False			DÉPANNER		
+DÉPANNER	durée du plein			association_attribute	False			DÉPANNER		
 DÉPANNER	statut			association_attribute	False			DÉPANNER		
 DÉPANNER	source			association_attribute	False			DÉPANNER		
 DESSERVIR	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	DESSERVIR		

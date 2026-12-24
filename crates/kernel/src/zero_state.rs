@@ -18,6 +18,7 @@ use crate::live::{CreditRefusal, LiveState};
 use crate::market::{Market, MarketError};
 use crate::personal_items::{PersonalItemError, from_zero_state_payload};
 use crate::population::PopulationError;
+use crate::rescue::{Rescue, RescueError};
 use crate::rule::DeclaredFact;
 use crate::space::SpaceError;
 use crate::supply::{Supply, SupplyError};
@@ -63,12 +64,13 @@ pub enum ZeroObjectError {
     Cargo(CargoError),
     Credit(CreditError),
     Supply(SupplyError),
+    Rescue(RescueError),
     PersonalItem(PersonalItemError),
 }
 
 /// Whether `payload` describes an object a zero state holds in the form of a declared fact:
-/// a tank filling or a holding, a market line, an account, a container or a supply service
-/// (`specs/noyau/ravitaillement-du-monde-de-depart.md`, section 4).
+/// a tank filling or a holding, a market line, an account, a container, a supply or a
+/// rescue service (`specs/noyau/ravitaillement-du-monde-de-depart.md`, section 4).
 pub fn is_zero_state_declaration(payload: &FactPayload) -> bool {
     matches!(payload, FactPayload::PersonalItemInstanceDeclared { .. })
         || Flight::is_zero_state_object(payload)
@@ -81,9 +83,10 @@ fn is_declared_object(fact: &DeclaredFact) -> bool {
         || Credit::is_declaration(&fact.fact)
         || Cargo::is_declaration(&fact.fact)
         || Supply::is_declaration(&fact.fact)
+        || Rescue::is_declaration(&fact.fact)
 }
 
-/// The checks of a market line, an account, a container or a supply service, as at the
+/// The checks of a market line, an account, a container or a service, as at the
 /// genesis of the reference world: a line names a created place and a defined good.
 fn check_declared(state: &LiveState, fact: &DeclaredFact) -> Result<(), ZeroObjectError> {
     if Market::is_declaration(&fact.fact) {
@@ -108,7 +111,8 @@ fn check_declared(state: &LiveState, fact: &DeclaredFact) -> Result<(), ZeroObje
         CreditRefusal::Credit(error) => ZeroObjectError::Credit(error),
         CreditRefusal::Cargo(error) => ZeroObjectError::Cargo(error),
     })?;
-    state.check_supply(fact).map_err(ZeroObjectError::Supply)
+    state.check_supply(fact).map_err(ZeroObjectError::Supply)?;
+    state.check_rescue(fact).map_err(ZeroObjectError::Rescue)
 }
 
 /// The vessels `objects` describe as holding: they occupy no dock.

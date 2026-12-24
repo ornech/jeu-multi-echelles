@@ -10,7 +10,7 @@
 
 Donner au monde de départ une première activité autonome : un cargo qui fait la navette entre la Station capitale de Kourou et la Colonie de Tycho, achète et livre des marchandises, sans joueur. Le service, les marchés et les caisses sont ceux du monde de référence, transposés ; le composant du service ne change pas.
 
-Hors périmètre : les autres stations, marchés et services du monde de référence (dépannage, relais) ; la consommation par habitant des catégories du monde de départ ; le passage des tests du monde de référence sur le monde de départ ; l'avance du monde par le serveur (brique 1 de l'étape suivante).
+Hors périmètre : les autres stations, marchés et services du monde de référence (relais) ; la consommation par habitant des catégories du monde de départ ; le passage des tests du monde de référence sur le monde de départ ; l'avance du monde par le serveur (brique 1 de l'étape suivante).
 
 ## 2. Données
 
@@ -24,6 +24,8 @@ Nouveau fichier `data/monde-depart/ravitaillement.toml`, lu par `starting_world`
 | `classe` | `polo` | la Navette (`light_freighter`) |
 | `acceleration` | 9 810 mm/s² | `service_de_ravitaillement.json` |
 | `duree_par_caisson` | 900 000 ms | idem |
+
+**Dépannage** (tables `[[depannage]]`, 2026-12-24) : un dépanneur par table, avec son établissement (la base), les classes parmi lesquelles il est tiré, puis `acceleration`, `prix_du_carburant`, `marge_de_carburant` et `duree_du_plein` (`specs/noyau/service-de-depannage.md`, sections 3.1 et 3.11). Valeurs CHOIX FICTIF.
 
 **Marchés** : les lignes de marché de Kourou et de Tycho viennent de la cartographie économique T0 (`economie-quantification-t0.json`), aux prix de la grille du commerce validée par JF le 2026-12-22 ; le fichier du ravitaillement n'ajoute que les lignes que la cartographie ne porte pas. (Mise à jour du 2026-12-23 : les trois lignes par établissement de la version initiale sont remplacées.)
 
@@ -50,7 +52,7 @@ Exclure les vaisseaux d'un personnage contrôlé garantit que le joueur reste à
 
 ## 4. Import dans le noyau
 
-`world` lit ces lignes avec ses lecteurs actuels (marché, crédit, cargaison, ravitaillement). L'état zéro admet désormais les objets qu'elles décrivent, après ceux qu'ils citent, contrôlés comme les faits correspondants du monde de référence : lignes de marché, ouvertures de caisse, caissons, services de ravitaillement. Aucun fait n'est inscrit pour eux (`2026-12-03-etat-zero-du-monde.md`, point 1). Les soldes initiaux des caisses sont la monnaie de départ : la conservation se vérifie à partir d'eux.
+`world` lit ces lignes avec ses lecteurs actuels (marché, crédit, cargaison, ravitaillement). L'état zéro admet désormais les objets qu'elles décrivent, après ceux qu'ils citent, contrôlés comme les faits correspondants du monde de référence : lignes de marché, ouvertures de caisse, caissons, services de ravitaillement, services de dépannage. Aucun fait n'est inscrit pour eux (`2026-12-03-etat-zero-du-monde.md`, point 1). Les soldes initiaux des caisses sont la monnaie de départ : la conservation se vérifie à partir d'eux.
 
 ## 5. Refus
 

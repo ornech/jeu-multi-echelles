@@ -215,6 +215,8 @@ pub enum IntentBody {
         registration: String,
         acceleration_mm_s2: i64,
     },
+    /// `vessel.refuel.request` v1: the captain asks for a tanker to come and fill the tank.
+    RefuelRequest,
     /// `vessel.fuel.give` v1: the pilot gives fuel to the vessel alongside.
     FuelGive {
         registration: String,
@@ -354,6 +356,7 @@ impl IntentBody {
                 | IntentBody::NavReset
                 | IntentBody::VesselJoin { .. }
                 | IntentBody::FuelGive { .. }
+                | IntentBody::RefuelRequest
                 | IntentBody::DeliveryContractAccept { .. }
                 | IntentBody::BasketSubmit { .. }
                 | IntentBody::DeliveryDocumentsPresent { .. }
@@ -446,6 +449,12 @@ pub enum DepartureRefusal {
     /// More fuel than the giver holds or than the receiver can take.
     BadQuantity,
     EmptyTank,
+    /// Fuel asked for a tank that is full.
+    FullTank,
+    /// No free tanker can come and go home from there.
+    NoTanker,
+    /// A tanker is on its way or alongside: the vessel waits for it.
+    Refuelling,
     /// The cargo ramp is not closed.
     RampOpen,
     /// Another player of this vessel still walks in the station.
@@ -479,6 +488,9 @@ impl DepartureRefusal {
             DepartureRefusal::Awaited => "departure.awaited",
             DepartureRefusal::BadQuantity => "departure.bad_quantity",
             DepartureRefusal::EmptyTank => "departure.empty_tank",
+            DepartureRefusal::FullTank => "departure.full_tank",
+            DepartureRefusal::NoTanker => "departure.no_tanker",
+            DepartureRefusal::Refuelling => "departure.refuelling",
             DepartureRefusal::RampOpen => "departure.ramp_open",
             DepartureRefusal::PlayerAshore => "departure.player_ashore",
             DepartureRefusal::BadAcceleration => "departure.bad_acceleration",

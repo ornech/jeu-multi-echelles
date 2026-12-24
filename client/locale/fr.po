@@ -1701,6 +1701,36 @@ msgstr "QUANT."
 msgid "client.mfd.key.give_fuel"
 msgstr "DONNER\nCARB."
 
+msgid "client.mfd.key.refuel"
+msgstr "RAVIT."
+
+msgid "client.mfd.key.confirm"
+msgstr "CONFIR-\nMER"
+
+msgid "client.mfd.data.refuel.title"
+msgstr "RAVITAILLEMENT EN VOL"
+
+msgid "client.mfd.data.refuel.none"
+msgstr "AUCUN RAVITAILLEUR (à quai, réservoir plein ou aucun libre)"
+
+msgid "client.mfd.data.refuel.offered"
+msgstr "Ravitailleur libre, arrivée {time} après l'appel"
+
+msgid "client.mfd.data.refuel.price"
+msgstr "{v} kg pour {price}"
+
+msgid "client.mfd.data.refuel.warning"
+msgstr "Vos moteurs seront coupés jusqu'à la fin du plein. Pas d'annulation."
+
+msgid "client.mfd.data.refuel.coming"
+msgstr "{name} en approche, arrivée dans {time}"
+
+msgid "client.mfd.data.refuel.filling"
+msgstr "{name} bord à bord, plein terminé dans {time}"
+
+msgid "client.mfd.data.refuel.unknown"
+msgstr "—"
+
 msgid "client.mfd.comm.title"
 msgstr "COMMUNICATIONS"
 
@@ -2180,6 +2210,15 @@ msgstr "Ordre refusé : l'autre vaisseau doit couper ses moteurs en vol (RESET N
 
 msgid "departure.not_alongside"
 msgstr "Transfert refusé : les deux vaisseaux ne sont pas bord à bord."
+
+msgid "departure.full_tank"
+msgstr "Demande refusée : le réservoir est plein."
+
+msgid "departure.no_tanker"
+msgstr "Demande refusée : aucun ravitailleur ne peut vous rejoindre."
+
+msgid "departure.refuelling"
+msgstr "Ordre refusé : un ravitailleur vient vers vous ou fait le plein."
 
 msgid "departure.awaited"
 msgstr "Ordre refusé : un vaisseau est en route pour vous rejoindre."

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/rescue.mission.started.v1.schema.json",
   "title": "rescue.mission.started",
-  "description": "A free rescuer starts to answer the call of a vessel.",
+  "description": "A free rescuer starts to answer the call of a vessel, or the request of a player for fuel.",
   "x-kinds": [
     "world"
   ],
@@ -27,7 +27,7 @@
     },
     "response": {
       "type": "integer",
-      "description": "1 to give fuel, 2 to tow."
+      "description": "1 to give fuel, 2 to tow, 3 to fill the tank a player asked to be filled."
     }
   }
 }

@@ -26,6 +26,8 @@ signal nav_reset_asked
 ## JOINDRE and DONNER pressed on DATA: the vessel of another player, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
+## RAVIT confirmed on DATA: a tanker is called to the vessel in flight.
+signal refuel_asked
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
 const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
@@ -81,6 +83,8 @@ var answer: Dictionary = {}
 ## What DATA has chosen: the registration of a vessel and the rank of the share of fuel to give.
 var linked := ""
 var gift_at := 0
+## RAVIT pressed once: the second press orders.
+var refuel_armed := false
 var font: Font
 ## The texts of the last image, in the order drawn.
 var drawn := PackedStringArray()
@@ -169,6 +173,8 @@ func keys() -> Dictionary:
 			elif DataPage.can_give(self):
 				found[7] = [t("key.quantity"), null, _more_fuel]
 				found[8] = [t("key.give_fuel"), null, _give_fuel]
+			if DataPage.refuel(self).get("status") == "offered":
+				found[10] = [t("key.confirm" if refuel_armed else "key.refuel"), refuel_armed, _refuel]
 		"plan":
 			found[0] = [t("key.search"), typing, _type]
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]
@@ -278,6 +284,14 @@ func _more_fuel() -> void:
 func _give_fuel() -> void:
 	answer = {}
 	fuel_gift_asked.emit(str(DataPage.chosen(self).registration), DataPage.gift_kg(self))
+
+
+## The first press shows what is about to be ordered, the second orders it.
+func _refuel() -> void:
+	answer = {}
+	refuel_armed = not refuel_armed
+	if not refuel_armed:
+		refuel_asked.emit()
 
 
 func _depart() -> void:

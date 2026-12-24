@@ -1392,6 +1392,7 @@ create table monde."service_de_depannage" (
   "acceleration" bigint not null check ("acceleration" >= 0),
   "prix_du_carburant" bigint not null check ("prix_du_carburant" >= 0),
   "marge_de_carburant" bigint not null check ("marge_de_carburant" >= 0),
+  "duree_du_plein" bigint not null check ("duree_du_plein" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   primary key ("vaisseau", "base"),

@@ -116,7 +116,7 @@ pub use interception::{
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{
     GenesisError, Injection, IntentStatus, InvitationView, Kernel, LinkStatus, Policies,
-    PortPlayer, Reactions, SubmitError, VesselLink,
+    PortPlayer, Reactions, RefuelView, SubmitError, VesselLink,
 };
 pub use kernel_snapshot::{
     Deletion, KernelSnapshot, RetentionError, UnstoredFacts, VerifiedSnapshot,

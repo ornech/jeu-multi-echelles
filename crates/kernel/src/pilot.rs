@@ -62,6 +62,8 @@ pub struct PilotVessel {
     pub propulsion: Vec<PropulsionEngineView>,
     /// The vessels of the other players around the same central body, nearest first.
     pub links: Vec<crate::kernel::VesselLink>,
+    /// The tanker the vessel may ask for in flight, or the one that comes.
+    pub refuel: Option<crate::kernel::RefuelView>,
 }
 
 /// A jump under way: when it started and when the vessel emerges, world milliseconds, and the

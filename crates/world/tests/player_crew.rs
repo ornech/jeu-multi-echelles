@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use kernel::{
     EntityId, Intent, IntentBody, IntentRejection, IntentStatus, Kernel, KernelSnapshot,
-    LinkStatus, PilotVessel, PilotView, VesselLink, VesselState,
+    LinkStatus, PilotVessel, PilotView, RefuelView, VesselLink, VesselState,
 };
 use starting_world::Sources;
 
@@ -398,17 +398,7 @@ impl Crew {
 
     /// `who` leaves for another port of the same central body, then cuts its thrust.
     fn drifts(&mut self, who: EntityId, tick: u64, until: u64) {
-        let acceleration = self.console(who, tick).max_acceleration.unwrap();
-        let docks: Vec<String> = self.kernel.docks().iter().map(|d| d.1.clone()).collect();
-        let left = docks.into_iter().enumerate().any(|(rank, destination)| {
-            let body = IntentBody::DepartureOrder {
-                destination,
-                acceleration_mm_s2: acceleration,
-            };
-            self.submit_at(tick, who, &format!("leave-{}-{tick}-{rank}", who.0), body)
-                .is_ok()
-        });
-        assert!(left, "no port within reach");
+        self.departs(who, tick).expect("a port within reach");
         self.kernel.advance_to(until).unwrap();
         self.submit_at(
             until,
@@ -516,5 +506,135 @@ fn a_vessel_adrift_joins_another_and_each_goes_its_way() {
     crew.drifts(captain, met, met + 25);
     assert_eq!(crew.link(guest, met + 25).status, LinkStatus::Adrift);
     assert!(crew.link(guest, met + 25).distance_m > 0);
+    crew.kernel.check_live_state().unwrap();
+}
+
+impl Crew {
+    /// `who` leaves for another port of the same central body; the first the vessel can reach.
+    fn departs(&mut self, who: EntityId, tick: u64) -> Result<(), &'static str> {
+        let acceleration = self.console(who, tick).max_acceleration.unwrap();
+        let docks: Vec<String> = self.kernel.docks().iter().map(|d| d.1.clone()).collect();
+        let mut answer = Err("no port");
+        for (rank, destination) in docks.into_iter().enumerate() {
+            let body = IntentBody::DepartureOrder {
+                destination,
+                acceleration_mm_s2: acceleration,
+            };
+            answer = self.submit_at(tick, who, &format!("leave-{}-{tick}-{rank}", who.0), body);
+            if answer.is_ok() {
+                break;
+            }
+        }
+        answer
+    }
+}
+
+/// The tanker the world sends to `who`, and what is on offer or under way.
+fn refuel(crew: &Crew, who: EntityId, tick: u64) -> Option<RefuelView> {
+    crew.console(who, tick).refuel
+}
+
+#[test]
+fn a_tanker_comes_fills_the_tank_and_is_paid() {
+    let mut crew = at_the_consoles();
+    let captain = crew.captain;
+    assert!(refuel(&crew, captain, 2).is_none(), "moored");
+    assert_eq!(
+        crew.submit(captain, "moored", IntentBody::RefuelRequest),
+        Err("departure.not_in_flight")
+    );
+    crew.drifts(captain, 3, 60);
+    let Some(RefuelView::Offered {
+        arrives_ms,
+        fuel,
+        price,
+    }) = refuel(&crew, captain, 60)
+    else {
+        panic!("a tanker is free: {:?}", refuel(&crew, captain, 60));
+    };
+    assert!(fuel > 0 && price > 0 && arrives_ms > crew.time_ms(60));
+    let account = crew.kernel.credit_balance(captain);
+    let before = crew.console(captain, 60).fuel;
+    crew.submit_at(60, captain, "refuel", IntentBody::RefuelRequest)
+        .unwrap();
+    assert_eq!(
+        crew.submit_at(60, captain, "again", IntentBody::RefuelRequest),
+        Err("departure.refuelling")
+    );
+    let step = |crew: &mut Crew, from: u64, done: &dyn Fn(&Option<RefuelView>) -> bool| {
+        (from..from + 5_000)
+            .find(|&tick| {
+                crew.kernel.advance_to(tick).unwrap();
+                done(&refuel(crew, captain, tick))
+            })
+            .expect("the tanker does its work")
+    };
+    let coming = step(&mut crew, 61, &|view| {
+        matches!(
+            view,
+            Some(RefuelView::Coming {
+                arrives_ms: Some(_),
+                ..
+            })
+        )
+    });
+    let filling = step(&mut crew, coming, &|view| {
+        matches!(view, Some(RefuelView::Filling { .. }))
+    });
+    let filled = step(&mut crew, filling, &|view| {
+        !matches!(view, Some(RefuelView::Filling { .. }))
+    });
+    assert_eq!(crew.console(captain, filled).fuel, before + fuel);
+    let paid = account.unwrap() - crew.kernel.credit_balance(captain).unwrap();
+    assert_eq!(paid, price);
+    crew.kernel.check_live_state().unwrap();
+    // The vessel is free to go again.
+    crew.drifts(captain, filled, filled + 25);
+
+    let log = crew.kernel.fact_log().clone();
+    let head = log.head();
+    let restored = Kernel::restore(&crew.start, log, head).expect("replayed");
+    let now = crew.time_ms(filled + 25);
+    assert_eq!(
+        restored.pilot_view(captain, now),
+        crew.kernel.pilot_view(captain, now)
+    );
+}
+
+/// Both players ask while their engines push: each gets its own tanker, drifts until it is
+/// served, and is refused a departure meanwhile.
+#[test]
+fn a_request_cuts_the_engines_and_holds_the_vessel() {
+    let mut crew = at_the_consoles();
+    let players = [crew.captain, crew.guest];
+    for who in players {
+        crew.departs(who, 3).unwrap();
+    }
+    crew.kernel.advance_to(60).unwrap();
+    for who in players {
+        assert!(matches!(
+            refuel(&crew, who, 60),
+            Some(RefuelView::Offered { .. })
+        ));
+        let id = format!("refuel-{}", who.0);
+        crew.submit_at(60, who, &id, IntentBody::RefuelRequest)
+            .unwrap();
+        assert_eq!(crew.departs(who, 60), Err("departure.refuelling"));
+    }
+    crew.kernel.advance_to(62).unwrap();
+    for who in players {
+        assert_eq!(crew.link(who, 62).status, LinkStatus::Adrift);
+    }
+    let tankers = players.map(|who| match refuel(&crew, who, 62) {
+        Some(RefuelView::Coming { name, .. }) => name,
+        other => panic!("{other:?}"),
+    });
+    assert_ne!(tankers[0], tankers[1]);
+    let before = players.map(|who| crew.console(who, 62).fuel);
+    crew.kernel.advance_to(4_000).unwrap();
+    for (who, before) in players.into_iter().zip(before) {
+        assert!(crew.console(who, 4_000).fuel > before);
+        crew.departs(who, 4_000).expect("free to go");
+    }
     crew.kernel.check_live_state().unwrap();
 }

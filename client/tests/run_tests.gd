@@ -4716,6 +4716,29 @@ func test_mfd_data() -> bool:
 		"reason": "departure.target_not_adrift"})
 	await _redrawn(view)
 	expect(view.texts.text("departure.target_not_adrift") in screen.drawn, "the refusal is not shown")
+	# A tanker: nothing is ordered before the second press, then its approach and the filling.
+	expect(screen.drawn.has(screen.t("data.refuel.none")), "no tanker: %s" % [screen.drawn])
+	var calls := [0]
+	view.refuel_asked.connect(func() -> void: calls[0] += 1)
+	message.vessel.refuel = {"status": "offered", "ends_ms": int(screen.time_ms()) + 5160000,
+			"fuel_kg": 4159, "price": 415900, "price_decimals": 3}
+	view.take_pilot(message, Time.get_ticks_msec())
+	await _redrawn(view)
+	expect(Array(screen.drawn).any(func(line: String) -> bool:
+			return line.contains("4159") and line.contains("415,900")), "the price: %s" % [screen.drawn])
+	data.press(_whole_key(data, "key.refuel"))
+	await _redrawn(view)
+	expect(calls[0] == 0 and screen.drawn.has(screen.t("data.refuel.warning")), "ordered unwarned")
+	data.press(_whole_key(data, "key.confirm"))
+	expect(calls[0] == 1, "the tanker is not called: %s" % [calls])
+	for state: String in ["coming", "filling"]:
+		message.vessel.refuel = {"status": state, "name": "Citerne"}
+		view.take_pilot(message, Time.get_ticks_msec())
+		data.refresh()
+		await _redrawn(view)
+		expect(screen.drawn.has(screen.t("data.refuel." + state, {"name": "Citerne",
+				"time": screen.t("data.refuel.unknown")})), "%s: %s" % [state, screen.drawn])
+		expect(not screen.keys().has(10), "a second tanker can be called")
 	# Under way, the vessel joins nobody.
 	message.flight = _flight()
 	view.take_pilot(message, Time.get_ticks_msec())

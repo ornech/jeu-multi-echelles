@@ -265,6 +265,44 @@
             }
           }
         },
+        "refuel": {
+          "description": "In flight, the fuel a tanker can bring, or brings (specs/noyau/service-de-depannage.md, section 3.11); absent when no tanker can.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "offered",
+                "coming",
+                "filling"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "description": "The tanker; absent from an offer."
+            },
+            "ends_ms": {
+              "type": "integer",
+              "description": "When it arrives, or when the tank is filled, in world milliseconds; absent until its route is known."
+            },
+            "fuel_kg": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "price": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "In the indivisible unit of the accounts."
+            },
+            "price_decimals": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "links": {
           "description": "The vessels of the other players the data link reaches, nearest first (docs/decisions/2026-12-24-equipage-de-joueurs.md); absent when there is none.",
           "type": "array",

@@ -122,6 +122,8 @@ Le carburant affiché est toujours celui du noyau.
 
 Première version jouable (2026-12-24, `docs/decisions/2026-12-24-equipage-de-joueurs.md`) : `DATA` liste les vaisseaux de joueurs à portée, permet d'en rejoindre un à la dérive et de lui donner du carburant à couple. Le défi et le transpondeur ci-dessous restent à construire.
 
+En vol, `DATA` montre aussi le ravitailleur disponible : heure d'arrivée, quantité et prix. La touche RAVIT. puis CONFIRMER l'appelle ; la page suit ensuite sa venue et le plein (`specs/noyau/service-de-depannage.md`, section 3.11).
+
 `DATA` ne présente plus la fiche technique du vaisseau. Elle sert à la liaison de données :
 
 - cibles limitées aux stations et vaisseaux détectés à portée ;

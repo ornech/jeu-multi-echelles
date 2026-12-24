@@ -5,6 +5,7 @@
     "acceleration": 9810,
     "prix_du_carburant": 10000,
     "marge_de_carburant": 100,
+    "duree_du_plein": 0,
     "statut": "CHOIX FICTIF",
     "source": "aucune"
   }

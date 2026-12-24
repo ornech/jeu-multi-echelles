@@ -986,6 +986,7 @@ impl Connection {
         let time_ms = tick
             .checked_mul(world.time.region_tick_ms)
             .and_then(|ms| i64::try_from(ms).ok())?;
+        let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
         let unavailable = ServerMessage::Pilot {
             tick,
             state: PilotState::Unavailable,
@@ -1037,6 +1038,7 @@ impl Connection {
             }),
             vessel: image.vessel.map(|v| PilotVessel {
                 links: v.links.into_iter().map(vessel_link).collect(),
+                refuel: v.refuel.map(|view| refuel(view, decimals)),
                 name: v.name,
                 class: v.class,
                 fuel_kg: v.fuel,
@@ -1111,6 +1113,7 @@ impl Connection {
         let time_ms = tick
             .checked_mul(world.time.region_tick_ms)
             .and_then(|ms| i64::try_from(ms).ok())?;
+        let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
         let (radar, blips) = match port.radar(character, time_ms) {
             kernel::RadarImage::On { blips } => (
                 RadarState::On,
@@ -1179,6 +1182,7 @@ impl Connection {
             }),
             vessel: image.vessel.map(|v| PilotVessel {
                 links: v.links.into_iter().map(vessel_link).collect(),
+                refuel: v.refuel.map(|view| refuel(view, decimals)),
                 name: v.name,
                 class: v.class,
                 fuel_kg: v.fuel,
@@ -2081,6 +2085,27 @@ fn pilot_turn(turn: kernel::TurnEnd) -> protocol::message::PilotTurn {
         y_m: turn.position.y_m,
         velocity_um_s: turn.velocity_um_s.into(),
         thrust_nm_s2: turn.thrust_nm_s2.into(),
+    }
+}
+
+fn refuel(view: kernel::RefuelView, decimals: i64) -> protocol::message::Refuel {
+    use kernel::RefuelView::{Coming, Filling, Offered};
+    let (status, name, ends_ms, offer) = match view {
+        Offered {
+            arrives_ms,
+            fuel,
+            price,
+        } => ("offered", None, Some(arrives_ms), Some((fuel, price))),
+        Coming { name, arrives_ms } => ("coming", Some(name), arrives_ms, None),
+        Filling { name, until_ms } => ("filling", Some(name), Some(until_ms), None),
+    };
+    protocol::message::Refuel {
+        status: status.into(),
+        name,
+        ends_ms,
+        fuel_kg: offer.map(|(fuel, _)| fuel),
+        price: offer.map(|(_, price)| price),
+        price_decimals: offer.map(|_| decimals),
     }
 }
 
