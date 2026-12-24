@@ -30,7 +30,7 @@ pub(crate) const INSPECTION_REQUESTED: &str = "delivery.inspection.requested";
 const INSPECTION_COMPLETED: &str = "delivery.inspection.completed";
 pub(crate) const CARGO_SEIZED: &str = "delivery.cargo.seized";
 pub(crate) const CONTRACT_COMPLETED: &str = "delivery.contract.completed";
-const CONTRACT_FAILED: &str = "delivery.contract.failed";
+pub(crate) const CONTRACT_FAILED: &str = "delivery.contract.failed";
 pub(crate) const CONTRACT_EXPIRED: &str = "delivery.contract.expired";
 pub(crate) const TERMS_DEFINED: &str = "delivery.terms.defined";
 pub(crate) const DEPOSIT_RATE_DEFINED: &str = "organization.deposit_rate.defined";
@@ -94,12 +94,14 @@ pub enum DeliveryError {
     AccountMissing,
     InsufficientQuantity,
     InsufficientDeposit,
+    /// The client keeps the contract for carriers it trusts more.
+    ReputationInsufficient,
     Overflow,
 }
 
 impl DeliveryError {
     /// Every code below, for the clients that must translate them all (A12).
-    pub const ALL: [DeliveryError; 22] = [
+    pub const ALL: [DeliveryError; 23] = [
         Self::ContractExists,
         Self::UnknownContract,
         Self::ContractUnavailable,
@@ -121,6 +123,7 @@ impl DeliveryError {
         Self::AccountMissing,
         Self::InsufficientQuantity,
         Self::InsufficientDeposit,
+        Self::ReputationInsufficient,
         Self::Overflow,
     ];
 
@@ -147,6 +150,7 @@ impl DeliveryError {
             Self::AccountMissing => "delivery_account_missing",
             Self::InsufficientQuantity => "delivery_insufficient_quantity",
             Self::InsufficientDeposit => "delivery_insufficient_deposit",
+            Self::ReputationInsufficient => "delivery_reputation_insufficient",
             Self::Overflow => "depassement",
         }
     }

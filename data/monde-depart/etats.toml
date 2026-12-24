@@ -18,6 +18,15 @@ marine_classes = ["cassini", "jackson", "terechkova", "copernic"]
 plafond = { classes = ["copernic", "terechkova"], vaisseaux = 6 }
 reservees_aux_etats = ["copernic"]
 
+# Trésor de départ de chaque État, en millièmes de crédit par habitant ; il paie les primes
+# (docs/decisions/2026-12-23-conflit-spatial-et-petit-vaisseau.md, section 3).
+[tresor]
+par_habitant = 1000
+statut = "CHOIX FICTIF"
+source = "aucune"
+provisoire = "flat_state_treasury"
+remplace_par = "Impôts et dépenses des États"
+
 [[etat]]
 id = "tycho"
 nom = "République de Tycho"

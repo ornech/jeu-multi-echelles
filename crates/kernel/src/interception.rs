@@ -19,6 +19,10 @@ use crate::rule::{DeclaredFact, TypeRef};
 pub(crate) const DRAWN: &str = "vessel.interception.drawn";
 /// How an encounter ended, and the systems it damaged.
 pub(crate) const ENDED: &str = "vessel.interception.ended";
+/// What the State in control of the place owed for a repelled attacker, and what it paid.
+pub(crate) const BOUNTY: &str = "vessel.interception.bounty.settled";
+/// Someone aboard hurt by the hits the vessel took.
+pub(crate) const WOUNDED: &str = "vessel.interception.crew.wounded";
 const VERSION: u32 = 1;
 
 /// The rules of the encounters, from the data of the starting world. Durations in ticks.
@@ -42,6 +46,11 @@ pub struct InterceptionPolicy {
     pub respite: u32,
     /// What the crew takes to repair the damage.
     pub repair: u32,
+    /// Paid by the State in control of the place for a repelled attacker, in thousandths of a
+    /// credit.
+    pub bounty: i64,
+    /// Chance of a wound for each person aboard and each damaged system, out of a thousand.
+    pub wounded: u32,
 }
 
 /// A vessel that may attack, and the band that owns it.
@@ -66,6 +75,8 @@ pub struct Territory {
     pub chance: u32,
     /// The bands seated there: they hunt around it and spare their own.
     pub bands: Vec<EntityId>,
+    /// The State in control of the place, which pays the bounties; nobody pays without one.
+    pub state: Option<EntityId>,
 }
 
 /// The draw a watched vessel awaits, and the place it leaves or reaches.
@@ -76,7 +87,7 @@ struct Watch {
 }
 
 /// How an encounter ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum Outcome {
     /// The gunner drove the attacker off.
     Repelled,
@@ -97,6 +108,26 @@ impl Outcome {
             "defeated" => Self::Defeated,
             _ => return None,
         })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Repelled => "repelled",
+            Self::Escaped => "escaped",
+            Self::Surrendered => "surrendered",
+            Self::Defeated => "defeated",
+        }
+    }
+
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
+        [
+            Self::Repelled,
+            Self::Escaped,
+            Self::Surrendered,
+            Self::Defeated,
+        ]
+        .into_iter()
+        .find(|outcome| outcome.code() as i64 == code)
     }
 
     fn code(self) -> u64 {
@@ -130,6 +161,14 @@ impl Damage {
         self == Self::default()
     }
 
+    /// The number of damaged systems.
+    fn count(self) -> u32 {
+        [self.propulsion, self.turret, self.radar]
+            .into_iter()
+            .map(u32::from)
+            .sum()
+    }
+
     fn with(self, other: Self) -> Self {
         Self {
             propulsion: self.propulsion || other.propulsion,
@@ -143,6 +182,8 @@ impl Damage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Encounter {
     pub attacker: EntityId,
+    /// The place the vessel was leaving or reaching.
+    pub place: EntityId,
     pub since: u64,
     /// The tick at which the vessel has escaped.
     pub until: u64,
@@ -156,6 +197,41 @@ pub struct InterceptionView {
     pub attacker: Option<(String, String)>,
     /// The damage not repaired yet, with the tick it will be.
     pub damage: Option<(Damage, u64)>,
+    pub aftermath: Option<AftermathView>,
+}
+
+/// What the last encounter of a vessel cost and brought.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Aftermath {
+    pub(crate) ended: u64,
+    pub(crate) outcome: Outcome,
+    pub(crate) bounty: Option<Bounty>,
+    pub(crate) wounded: Vec<EntityId>,
+    /// The quantity taken of each good.
+    #[serde(serialize_with = "crate::market::as_pairs")]
+    pub(crate) lost: BTreeMap<i64, i64>,
+}
+
+/// A bounty owed by a State; `paid` is lower when its treasury ran short.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Bounty {
+    pub(crate) state: EntityId,
+    pub(crate) due: i64,
+    pub(crate) paid: i64,
+}
+
+/// The aftermath as the people aboard know it, with names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AftermathView {
+    pub ended: u64,
+    pub outcome: Outcome,
+    /// The State that pays, what it owed and what it paid.
+    pub bounty: Option<(String, i64, i64)>,
+    pub wounded: Vec<String>,
+    /// Whether the character who asks is among the wounded.
+    pub self_wounded: bool,
+    /// The quantity taken of each good.
+    pub lost: Vec<(i64, i64)>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -177,6 +253,9 @@ pub struct Interceptions {
     last: BTreeMap<EntityId, u64>,
     #[serde(serialize_with = "crate::market::as_pairs")]
     repairs: BTreeMap<EntityId, Repair>,
+    /// The last encounter that ended, by vessel.
+    #[serde(serialize_with = "crate::market::as_pairs")]
+    aftermaths: BTreeMap<EntityId, Aftermath>,
 }
 
 /// What the world owes the encounters at a tick.
@@ -210,15 +289,15 @@ impl Interceptions {
         self.policy = policy;
     }
 
-    pub fn fact_types() -> [TypeRef; 2] {
-        [DRAWN, ENDED].map(|name| TypeRef {
+    pub fn fact_types() -> [TypeRef; 4] {
+        [DRAWN, ENDED, BOUNTY, WOUNDED].map(|name| TypeRef {
             name: name.into(),
             version: VERSION,
         })
     }
 
     pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
-        [DRAWN, ENDED].contains(&fact.name.as_str())
+        [DRAWN, ENDED, BOUNTY, WOUNDED].contains(&fact.name.as_str())
     }
 
     pub(crate) fn encounter(&self, vessel: EntityId) -> Option<Encounter> {
@@ -229,6 +308,78 @@ impl Interceptions {
     pub(crate) fn damage(&self, vessel: EntityId, tick: u64) -> Option<(Damage, u64)> {
         let repair = self.repairs.get(&vessel)?;
         (tick < repair.done).then_some((repair.damage, repair.done))
+    }
+
+    /// The aftermath of the last encounter of a vessel, known as long as the repairs take.
+    pub(crate) fn aftermath(&self, vessel: EntityId, tick: u64) -> Option<&Aftermath> {
+        let kept = u64::from(self.policy.as_ref()?.repair);
+        self.aftermaths
+            .get(&vessel)
+            .filter(|aftermath| tick < aftermath.ended + kept)
+    }
+
+    /// Who pays a bounty for the attacker of a vessel, and how much.
+    pub(crate) fn bounty(&self, vessel: EntityId) -> Option<(EntityId, i64)> {
+        let policy = self.policy.as_ref()?;
+        let place = self.open.get(&vessel)?.place;
+        let state = policy.territories.get(&place)?.state?;
+        (policy.bounty > 0).then_some((state, policy.bounty))
+    }
+
+    pub(crate) fn bounty_settled(
+        vessel: EntityId,
+        character: EntityId,
+        bounty: Bounty,
+    ) -> DeclaredFact {
+        declared(
+            BOUNTY,
+            [
+                ("vessel_id", vessel.0),
+                ("character", character.0),
+                ("organization", bounty.state.0),
+                ("due", bounty.due.unsigned_abs()),
+                ("paid", bounty.paid.unsigned_abs()),
+            ],
+        )
+    }
+
+    /// The wound of a person aboard, when the damaged systems hurt them.
+    pub(crate) fn wound(
+        &self,
+        seed: u64,
+        vessel: EntityId,
+        person: EntityId,
+        tick: u64,
+        damage: Damage,
+    ) -> Option<DeclaredFact> {
+        let chance = self.policy.as_ref()?.wounded.saturating_mul(damage.count());
+        let key = rng::DrawKey {
+            seed,
+            entity: person,
+            context: rng::Context::new(rng::ContextKind::Region, vessel.0).ok()?,
+            local_tick: tick,
+            draw_type: rng::DrawType::Wound,
+        };
+        (rng::bounded(&key, 0, 1000).ok()? < u64::from(chance)).then(|| {
+            declared(
+                WOUNDED,
+                [
+                    ("vessel_id", vessel.0),
+                    ("character", person.0),
+                    ("hp_loss", 1),
+                ],
+            )
+        })
+    }
+
+    /// Goods destroyed aboard a vessel that has just been looted went with the attacker.
+    pub(crate) fn follow_loss(&mut self, vessel: EntityId, good: i64, quantity: i64, tick: u64) {
+        if let Some(aftermath) = self.aftermaths.get_mut(&vessel)
+            && aftermath.ended == tick
+            && aftermath.outcome.is_looted()
+        {
+            *aftermath.lost.entry(good).or_default() += quantity;
+        }
     }
 
     /// The first thing due by `tick`.
@@ -332,15 +483,14 @@ impl Interceptions {
             .map(|attacker| attacker.vessel)
     }
 
-    /// The end of an encounter. A disabled vessel has always lost its propulsion.
+    /// The end of an encounter.
     pub(crate) fn ended(vessel: EntityId, outcome: Outcome, damage: Damage) -> DeclaredFact {
-        let propulsion = damage.propulsion || outcome == Outcome::Defeated;
         declared(
             ENDED,
             [
                 ("vessel_id", vessel.0),
                 ("outcome", outcome.code()),
-                ("propulsion", propulsion.into()),
+                ("propulsion", damage.propulsion.into()),
                 ("turret", damage.turret.into()),
                 ("radar", damage.radar.into()),
             ],
@@ -399,15 +549,18 @@ impl Interceptions {
                 let Some(vessel) = entity(declared, "vessel_id") else {
                     return;
                 };
-                self.watched.remove(&vessel);
-                if let (Some(attacker), Some(until)) =
-                    (entity(declared, "attacker"), entity(declared, "until"))
-                {
+                let watch = self.watched.remove(&vessel);
+                if let (Some(watch), Some(attacker), Some(until)) = (
+                    watch,
+                    entity(declared, "attacker"),
+                    entity(declared, "until"),
+                ) {
                     self.last.insert(vessel, tick);
                     self.open.insert(
                         vessel,
                         Encounter {
                             attacker,
+                            place: watch.place,
                             since: tick,
                             until: until.0,
                         },
@@ -419,6 +572,22 @@ impl Interceptions {
                     return;
                 };
                 self.open.remove(&vessel);
+                if let Some(outcome) = declared
+                    .fields
+                    .get("outcome")
+                    .and_then(|code| Outcome::from_code(*code))
+                {
+                    self.aftermaths.insert(
+                        vessel,
+                        Aftermath {
+                            ended: tick,
+                            outcome,
+                            bounty: None,
+                            wounded: Vec::new(),
+                            lost: BTreeMap::new(),
+                        },
+                    );
+                }
                 let hit = |system: &str| declared.fields.get(system) == Some(&1);
                 let fresh = Damage {
                     propulsion: hit("propulsion"),
@@ -433,6 +602,26 @@ impl Interceptions {
                     .damage(vessel, tick)
                     .map_or(fresh, |(earlier, _)| fresh.with(earlier));
                 self.repairs.insert(vessel, Repair { damage, done });
+            }
+            BOUNTY => {
+                let amount = |name: &str| declared.fields.get(name).copied();
+                if let (Some(vessel), Some(state), Some(due), Some(paid)) = (
+                    entity(declared, "vessel_id"),
+                    entity(declared, "organization"),
+                    amount("due"),
+                    amount("paid"),
+                ) && let Some(aftermath) = self.aftermaths.get_mut(&vessel)
+                {
+                    aftermath.bounty = Some(Bounty { state, due, paid });
+                }
+            }
+            WOUNDED => {
+                if let (Some(vessel), Some(person)) =
+                    (entity(declared, "vessel_id"), entity(declared, "character"))
+                    && let Some(aftermath) = self.aftermaths.get_mut(&vessel)
+                {
+                    aftermath.wounded.push(person);
+                }
             }
             _ => {}
         }

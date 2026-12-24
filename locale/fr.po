@@ -1002,6 +1002,9 @@ msgstr "La quantité demandée est inférieure au minimum du contrat et ne corre
 msgid "delivery_insufficient_deposit"
 msgstr "Votre solde disponible ne couvre pas la caution exigée."
 
+msgid "delivery_reputation_insufficient"
+msgstr "Ce client réserve ce contrat à des transporteurs mieux connus."
+
 msgid "police.handcuffed"
 msgstr "Vous êtes menotté. Déplacements et actions sont bloqués."
 

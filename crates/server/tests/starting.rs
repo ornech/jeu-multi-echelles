@@ -537,13 +537,7 @@ fn faction_vendors_have_independent_persistent_health() {
         })
         .collect();
     let snapshot = kernel
-        .import_zero_state_with_layouts(
-            objects,
-            source_world.sources.crew_max_hp,
-            source_world.sources.needs,
-            source_world.sources.interception.clone(),
-            layouts,
-        )
+        .import_zero_state_with_layouts(objects, source_world.sources.policies(), layouts)
         .unwrap();
     let represented = kernel.trade_factions_at(station, 1);
     assert!(!represented.is_empty());

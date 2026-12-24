@@ -120,7 +120,7 @@ func keys() -> Dictionary:
 		found[0] = [t("client.terminal.key.up"), null]
 		found[1] = [t("client.terminal.key.down"), null]
 	var row := current()
-	if page == "offers" and not row.is_empty():
+	if page == "offers" and not row.is_empty() and not row.get("reserved", false):
 		var taken := basket.has(int(row.contract))
 		found[6] = [t("client.terminal.key.take"), taken]
 		if taken:
@@ -383,6 +383,8 @@ func _paint_offers() -> void:
 	_list(rows, func(row: Dictionary, y: float, ink: Color) -> void:
 		if basket.has(int(row.contract)):
 			_screen.draw_rect(Rect2(11, y - 13, 10, 10), GOOD)
+		if row.get("reserved", false):
+			ink = DIM
 		_say(26, y, _fit(t(str(row.good_designation)), 11), ink)
 		_right(250, y, str(remainder(row)), ink)
 		_say(262, y, _fit(str(row.destination_name), 10), ink)
@@ -405,7 +407,11 @@ func _paint_offers() -> void:
 		for part: String in _wrap(line, 52):
 			_say(14, y, part, INK)
 			y += ROW - 2
-	if basket.has(int(row.contract)):
+	if row.get("reserved", false):
+		for part: String in _wrap(t("delivery_reputation_insufficient"), 52):
+			_say(14, y + 8, part, BAD)
+			y += ROW - 2
+	elif basket.has(int(row.contract)):
 		_say(14, y + 8, t("client.terminal.detail.taken", {"quantity": int(basket[int(row.contract)]),
 				"remainder": remainder(row), "unit": t(str(row.unit))}), GOOD)
 

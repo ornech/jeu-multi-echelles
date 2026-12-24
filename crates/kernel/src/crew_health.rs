@@ -62,12 +62,14 @@ impl CrewHealth {
             return;
         };
         self.follow_recovery(hit);
-        if hit.fact.name != "character.projectile.hit" {
-            return;
-        }
+        let target = match hit.fact.name.as_str() {
+            "character.projectile.hit" => "target",
+            crate::interception::WOUNDED => "character",
+            _ => return,
+        };
         let Some(target) = hit
             .fields
-            .get("target")
+            .get(target)
             .and_then(|id| u64::try_from(*id).ok())
             .map(EntityId)
         else {

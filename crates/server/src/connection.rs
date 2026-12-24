@@ -11,11 +11,11 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardAccess, AboardMarketLine, AboardState, Attack, AuthBody, CounterClerk, CrewWhereabouts,
-    DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello, Interception, Need,
-    PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip, RadarState,
-    ServerMessage, Signed, StationPasser, StationPolice, StationShot, StationTradeCounter,
-    SystemDamage, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, Aftermath, Attack, AuthBody, CounterClerk,
+    CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello, Interception,
+    LostGoods, Need, PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip,
+    RadarState, ServerMessage, SettledBounty, Signed, StationPasser, StationPolice, StationShot,
+    StationTradeCounter, SystemDamage, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -1658,7 +1658,7 @@ impl Connection {
             quests,
             interception: port
                 .interception_of(character, tick)
-                .map(|view| interception(view, world.time.region_tick_ms)),
+                .map(|view| interception(&**port, view, world.time.region_tick_ms)),
         })
     }
 
@@ -1869,8 +1869,12 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
     body.versions == hello.versions && body.formats == hello.formats
 }
 
-/// The encounter and the damage in world time.
-fn interception(view: kernel::InterceptionView, tick_ms: u64) -> Interception {
+/// The encounter, the damage and what the last attack left, in world time.
+fn interception(
+    port: &dyn WorldPort,
+    view: kernel::InterceptionView,
+    tick_ms: u64,
+) -> Interception {
     let ms = |tick: u64| tick.saturating_mul(tick_ms);
     Interception {
         attack: view.encounter.zip(view.attacker).map(
@@ -1886,6 +1890,27 @@ fn interception(view: kernel::InterceptionView, tick_ms: u64) -> Interception {
             turret: damage.turret,
             radar: damage.radar,
             repaired_ms: ms(repaired),
+        }),
+        aftermath: view.aftermath.map(|aftermath| Aftermath {
+            ended_ms: ms(aftermath.ended),
+            outcome: aftermath.outcome.name().into(),
+            bounty: aftermath.bounty.map(|(state, due, paid)| SettledBounty {
+                state,
+                due,
+                paid,
+                decimals: port.credit_unit().map_or(0, |(_, decimals)| decimals),
+            }),
+            wounded: aftermath.wounded,
+            self_wounded: aftermath.self_wounded,
+            lost: aftermath
+                .lost
+                .into_iter()
+                .map(|(good, quantity)| LostGoods {
+                    good_designation: port.good_designation(good).unwrap_or_default(),
+                    unit: port.good_unit(good).unwrap_or_default(),
+                    quantity,
+                })
+                .collect(),
         }),
     }
 }

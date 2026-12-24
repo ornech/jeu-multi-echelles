@@ -266,9 +266,11 @@ fn kernel_with_items_at_port(
     let snapshot = kernel
         .import_zero_state_with_layouts(
             objects,
-            needs.and(std::num::NonZeroU32::new(3)),
-            needs,
-            None,
+            kernel::Policies {
+                crew_max_hp: needs.and(std::num::NonZeroU32::new(3)),
+                needs,
+                ..Default::default()
+            },
             layouts,
         )
         .expect("test zero state imported");

@@ -40,11 +40,13 @@
     "delai_de_reponse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks laissés au client pour dire l'issue après la rencontre."},
     "repit": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks sans nouvelle rencontre pour le même vaisseau."},
     "reparation": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks de réparation des systèmes endommagés."},
+    "prime_credits": {"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Prime versée par l'État qui contrôle le lieu pour un agresseur repoussé ou détruit, en crédits ; rien là où aucun État ne contrôle."},
+    "blesses_pour_mille": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Chance de blessure de chaque personne à bord pour chaque système endommagé."},
     "statut": {"const": "DÉCISION DE CONCEPTION"},
     "source": {"type": "string", "minLength": 1},
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["type_d_organisation", "classes", "dangers", "proies", "delai", "duree", "delai_de_reponse", "repit", "reparation", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["type_d_organisation", "classes", "dangers", "proies", "delai", "duree", "delai_de_reponse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

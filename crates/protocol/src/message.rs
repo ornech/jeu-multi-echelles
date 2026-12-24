@@ -555,6 +555,9 @@ pub struct DeliveryContract {
     /// Distance in metres from the origin to the destination at the view's tick.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distance: Option<i64>,
+    /// The client keeps this open offer for people it trusts more than the reader.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reserved: bool,
     /// Quantity unloaded at the destination so far (absent when nothing was received).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub received: Option<i64>,
@@ -1418,6 +1421,44 @@ pub struct Interception {
     pub attack: Option<Attack>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub damage: Option<SystemDamage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aftermath: Option<Aftermath>,
+}
+
+/// What the last attack left behind, told for as long as its repair lasts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Aftermath {
+    pub ended_ms: u64,
+    pub outcome: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounty: Option<SettledBounty>,
+    /// Names of the people hurt, the reader left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wounded: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_wounded: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lost: Vec<LostGoods>,
+}
+
+/// The bounty of the State that controls the place: `paid` falls short of `due` when its treasury does.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettledBounty {
+    pub state: String,
+    pub due: i64,
+    pub paid: i64,
+    pub decimals: i64,
+}
+
+/// Goods given up or destroyed, under the catalogue keys the client translates (A12).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LostGoods {
+    pub good_designation: String,
+    pub unit: String,
+    pub quantity: i64,
 }
 
 /// The attack under way, in world time.

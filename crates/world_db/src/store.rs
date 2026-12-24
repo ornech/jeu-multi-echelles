@@ -244,6 +244,7 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             crew_max_hp: None,
             needs: None,
             interception: None,
+            reputation: None,
             // The name lists stay with the genesis sheets, outside the database.
             inhabitant_names: None,
         },

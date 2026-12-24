@@ -30,7 +30,8 @@ use crate::flight::{self, Flight, FlightError, FlightProgress, VesselState};
 use crate::industry::{Industry, IndustryError};
 use crate::intent::{self, CrewCommand, DepartureRefusal, Intent, IntentBody, IntentRejection};
 use crate::interception::{
-    Damage, InterceptionDue, InterceptionPolicy, InterceptionView, Interceptions, Outcome,
+    AftermathView, Damage, InterceptionDue, InterceptionPolicy, InterceptionView, Interceptions,
+    Outcome,
 };
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
@@ -350,6 +351,16 @@ fn shipyard_refusal(refusal: CounterRefusal) -> IntentRejection {
     }
 }
 
+/// The rules of the characters and of the conflict a zero state comes with; each is absent from
+/// a world that does without it.
+#[derive(Clone, Debug, Default)]
+pub struct Policies {
+    pub crew_max_hp: Option<core::num::NonZeroU32>,
+    pub needs: Option<crate::needs::NeedsPolicy>,
+    pub interception: Option<InterceptionPolicy>,
+    pub reputation: Option<crate::reputation::ReputationPolicy>,
+}
+
 impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
@@ -407,16 +418,18 @@ impl Kernel {
         objects: Vec<FactPayload>,
         crew_max_hp: Option<core::num::NonZeroU32>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
-        self.import_zero_state_with_layouts(objects, crew_max_hp, None, None, Vec::new())
+        let policies = Policies {
+            crew_max_hp,
+            ..Policies::default()
+        };
+        self.import_zero_state_with_layouts(objects, policies, Vec::new())
     }
 
     /// Includes generated port capacities in the immutable zero state before tick 0 closes.
     pub fn import_zero_state_with_layouts(
         &mut self,
         objects: Vec<FactPayload>,
-        crew_max_hp: Option<core::num::NonZeroU32>,
-        needs: Option<crate::needs::NeedsPolicy>,
-        interception: Option<InterceptionPolicy>,
+        policies: Policies,
         layouts: Vec<(EntityId, String, String)>,
     ) -> Result<KernelSnapshot, ZeroStateError> {
         if self.log.has_checkpoint() || !self.entities().known().is_empty() {
@@ -426,9 +439,10 @@ impl Kernel {
         let mut state = self.log.state().clone();
         state
             .crew_health
-            .set_max_hp(crew_max_hp.map(core::num::NonZeroU32::get));
-        state.needs.set_policy(needs);
-        state.interceptions.set_policy(interception);
+            .set_max_hp(policies.crew_max_hp.map(core::num::NonZeroU32::get));
+        state.needs.set_policy(policies.needs);
+        state.interceptions.set_policy(policies.interception);
+        state.reputation.set_policy(policies.reputation);
         for (index, object) in objects.into_iter().enumerate() {
             zero_state::check(&mut state, &object, &holding)
                 .map_err(|cause| ZeroStateError::Object { index, cause })?;
@@ -1251,6 +1265,20 @@ impl Kernel {
             .filter(|contract| at_counter || contract.accepted_by == Some(character))
             .copied()
             .collect())
+    }
+
+    /// Whether the client of an open contract keeps it for carriers it trusts more than
+    /// `character`.
+    pub fn is_contract_reserved(&self, character: EntityId, contract: EntityId) -> bool {
+        let state = self.log.state();
+        state.delivery.contract(contract).is_some_and(|item| {
+            item.status == ContractStatus::Available
+                && state.reputation.refuses(
+                    character,
+                    state.delivery.issuer_of(contract),
+                    item.payment,
+                )
+        })
     }
 
     /// The counter of a station, where its offers are taken and its terminal stands.
@@ -4826,6 +4854,11 @@ impl Kernel {
                 DeliveryError::ContractUnavailable,
             ));
         }
+        if self.is_contract_reserved(intent.character, contract) {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ReputationInsufficient,
+            ));
+        }
         if let Some(container) = container
             && self.log.state().cargo.carrier_of(container) != Some(vessel)
         {
@@ -5629,7 +5662,8 @@ impl Kernel {
                 match offer {
                     Some(item)
                         if item.status == ContractStatus::Available
-                            && item.offer_station == station => {}
+                            && item.offer_station == station
+                            && !self.is_contract_reserved(character, line.contract) => {}
                     _ => return LineVerdict::Unavailable,
                 }
                 if let Some(container) = line.container
@@ -7123,7 +7157,8 @@ impl Kernel {
         let state = self.log.state();
         let encounter = state.interceptions.encounter(vessel);
         let damage = state.interceptions.damage(vessel, tick);
-        if encounter.is_none() && damage.is_none() {
+        let aftermath = state.interceptions.aftermath(vessel, tick);
+        if encounter.is_none() && damage.is_none() && aftermath.is_none() {
             return None;
         }
         let attacker = encounter.and_then(|open| {
@@ -7137,6 +7172,24 @@ impl Kernel {
             encounter,
             attacker,
             damage,
+            aftermath: aftermath.map(|known| {
+                let name = |id: EntityId| state.entities.name_of(id).map(ToString::to_string);
+                AftermathView {
+                    ended: known.ended,
+                    outcome: known.outcome,
+                    bounty: known.bounty.and_then(|bounty| {
+                        let state = state.population.organization_name(bounty.state)?;
+                        Some((state.to_string(), bounty.due, bounty.paid))
+                    }),
+                    wounded: known.wounded.iter().copied().filter_map(name).collect(),
+                    self_wounded: known.wounded.contains(&character),
+                    lost: known
+                        .lost
+                        .iter()
+                        .map(|(good, lost)| (*good, *lost))
+                        .collect(),
+                }
+            }),
         })
     }
 
@@ -8028,16 +8081,32 @@ impl Kernel {
         if self.log.state().interceptions.encounter(vessel).is_none() {
             return Err(none);
         }
-        let ended = Interceptions::ended(vessel, outcome, damage);
-        self.log
+        let damage = Damage {
+            // A disabled vessel has always lost its propulsion.
+            propulsion: damage.propulsion || outcome == Outcome::Defeated,
+            ..damage
+        };
+        let mut facts = vec![Interceptions::ended(vessel, outcome, damage)];
+        if outcome == Outcome::Repelled {
+            facts.extend(self.bounty_facts(vessel, intent.character));
+        }
+        facts.extend(self.wounds(tick, vessel, intent.character, damage));
+        let first = self.log.len();
+        let recorded = self
+            .log
             .append_all(
                 tick,
                 Some(intent.character),
                 None,
                 Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
-                vec![FactPayload::Declared(ended)],
+                facts.into_iter().map(FactPayload::Declared).collect(),
             )
             .map_err(IntentRejection::Log)?;
+        let registry = self.catalog().ledger_registry();
+        for (position, fact) in (first..).zip(recorded) {
+            self.apply_rules(&registry, position, fact)
+                .map_err(IntentRejection::Log)?;
+        }
         if outcome == Outcome::Defeated
             && let Ok(vessel_id) = i64::try_from(vessel.0)
         {
@@ -8063,6 +8132,67 @@ impl Kernel {
             self.plunder(tick, vessel).map_err(IntentRejection::Log)?;
         }
         self.intent_fact(intent)
+    }
+
+    /// What the State in control of the place owes the character who repelled an attacker, and
+    /// the bill that pays as much of it as its treasury holds.
+    fn bounty_facts(&self, vessel: EntityId, character: EntityId) -> Vec<DeclaredFact> {
+        let Some((state, due)) = self.log.state().interceptions.bounty(vessel) else {
+            return Vec::new();
+        };
+        let paid = self.credit_available(state).unwrap_or(0).clamp(0, due);
+        let bill = (|| {
+            let bill = DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::credit::BILL_ISSUED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("debtor".into(), i64::try_from(state.0).ok()?),
+                    ("creditor".into(), i64::try_from(character.0).ok()?),
+                    ("amount".into(), paid),
+                ]
+                .into_iter()
+                .collect(),
+            };
+            self.log.state().credit.check_bill(&bill).ok()?;
+            Some(bill)
+        })();
+        let paid = if bill.is_some() { paid } else { 0 };
+        let bounty = crate::interception::Bounty { state, due, paid };
+        let mut facts = vec![Interceptions::bounty_settled(vessel, character, bounty)];
+        facts.extend(bill);
+        facts
+    }
+
+    /// The people aboard hurt by the damage; none of them loses its last point.
+    fn wounds(
+        &self,
+        tick: u64,
+        vessel: EntityId,
+        character: EntityId,
+        damage: Damage,
+    ) -> Vec<DeclaredFact> {
+        let state = self.log.state();
+        let mut aboard: BTreeSet<EntityId> = self
+            .entities()
+            .crew_of(vessel)
+            .map(|(member, _)| *member)
+            .chain(state.needs.present())
+            .collect();
+        aboard.insert(character);
+        aboard
+            .into_iter()
+            .filter(|person| {
+                matches!(self.room_of(*person), RoomOf::InRoom { vessel: at, .. } if at == vessel)
+                    && state.crew_health.hp(*person).is_some_and(|hp| hp > 1)
+            })
+            .filter_map(|person| {
+                state
+                    .interceptions
+                    .wound(self.log.seed(), vessel, person, tick, damage)
+            })
+            .collect()
     }
 
     /// The attacker empties the holds of a vessel.

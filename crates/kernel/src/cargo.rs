@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 
 mod handling;
 pub use handling::Task as HandlingTask;
-pub(crate) use handling::{CLOSED as RAMP_CLOSED, DEPARTURE_REQUESTED, RAMP_MOVED, VESSEL_FIELD};
+pub(crate) use handling::{
+    CLOSED as RAMP_CLOSED, CONTAINER_DAMAGED, DEPARTURE_REQUESTED, RAMP_MOVED, VESSEL_FIELD,
+};
 
 use crate::catalog::Catalog;
 use crate::creation::Entities;
@@ -1013,6 +1015,13 @@ impl Cargo {
     }
 
     /// The containers of all the holds of a vessel, by ascending identifier.
+    /// Whether a container holds goods.
+    pub(crate) fn is_laden(&self, container: EntityId) -> bool {
+        self.containers
+            .get(&container)
+            .is_some_and(|container| container.lines.iter().any(|line| line.quantity > 0))
+    }
+
     pub(crate) fn containers_of(&self, vessel: EntityId) -> BTreeSet<EntityId> {
         self.vessels
             .get(&vessel)

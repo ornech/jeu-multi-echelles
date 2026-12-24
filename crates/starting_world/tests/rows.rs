@@ -832,6 +832,13 @@ fn the_carriers_of_the_world_have_an_account_and_empty_containers() {
         })
         .collect();
     assert!(!balances.is_empty());
+    // The States hold their treasury besides.
+    let states = data("etats.toml");
+    let per_inhabitant = int(states["tresor"].as_table().expect("tresor"), "par_habitant");
+    let treasuries = tables(&states, "etat")
+        .into_iter()
+        .map(|state| int(state, "habitants") * per_inhabitant);
+    let balances: Vec<i64> = balances.into_iter().chain(treasuries).collect();
     let sorted = |mut values: Vec<i64>| {
         values.sort_unstable();
         values

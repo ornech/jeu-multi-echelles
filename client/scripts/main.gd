@@ -17,6 +17,9 @@ const AboardView := preload("res://deck/aboard_view.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const Combat := preload("res://pilot/combat.gd")
+const Aftermath := preload("res://pilot/aftermath.gd")
+## Between two sounds of the consequences of an attack.
+const SOUND_GAP_S := 1.5
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const PersonalStoragePanel := preload("res://panels/personal_storage_panel.gd")
 
@@ -325,6 +328,9 @@ func _enter_aboard() -> void:
 	combat.fired.connect(_shot_heard)
 	combat.struck.connect(_impact_heard)
 	combat.resolved.connect(_attack_resolved)
+	combat.failed.connect(_system_failed)
+	combat.repaired.connect(_systems_repaired)
+	combat.settled.connect(_attack_settled)
 	pilot.watch_combat(combat)
 	pilot.closed.connect(close_pilot)
 	pilot.depart_asked.connect(_depart)
@@ -1496,6 +1502,30 @@ func _attack_resolved(outcome: String, damaged: PackedStringArray) -> void:
 	_announce(texts.text("client.combat.outcome." + outcome))
 	_hit_queue.append(["interception", outcome, damaged])
 	_send_next_hit()
+
+
+func _system_failed(system: String) -> void:
+	pilot.sound.play("failure")
+	_announce(texts.text("client.combat.damaged", {
+			"systems": texts.text("client.combat.system." + system)}))
+
+
+func _systems_repaired() -> void:
+	pilot.sound.play("repaired")
+	_announce(texts.text("client.combat.repaired"))
+
+
+## What the attack cost and brought, as the server settled it; its sounds follow one another.
+func _attack_settled(aftermath: Dictionary) -> void:
+	var told := Aftermath.lines(aftermath, texts)
+	if told.is_empty():
+		return
+	_announce(" ".join(told.values()))
+	var wait := 0.0
+	for sound: String in told:
+		get_tree().create_timer(wait).timeout.connect(
+				func() -> void: if pilot != null: pilot.sound.play(sound))
+		wait += SOUND_GAP_S
 
 
 func _notify(notice: Dictionary) -> void:

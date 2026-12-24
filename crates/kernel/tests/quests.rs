@@ -275,7 +275,14 @@ impl QuestWorld {
             .map(|station| (station, "test-layout".to_string(), LAYOUT.to_string()))
             .collect();
         kernel
-            .import_zero_state_with_layouts(self.objects(), NonZeroU32::new(1), None, None, layouts)
+            .import_zero_state_with_layouts(
+                self.objects(),
+                kernel::Policies {
+                    crew_max_hp: NonZeroU32::new(1),
+                    ..Default::default()
+                },
+                layouts,
+            )
             .expect("the zero state of the quest world");
         kernel
     }

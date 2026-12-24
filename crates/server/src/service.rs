@@ -676,7 +676,9 @@ pub(crate) fn handle(
                             ),
                             contracts: contracts
                                 .into_iter()
-                                .map(|contract| delivery_contract(&**port, contract, tick, time_ms))
+                                .map(|contract| {
+                                    delivery_contract(&**port, character, contract, tick, time_ms)
+                                })
                                 .collect(),
                         },
                     }
@@ -897,6 +899,7 @@ pub(crate) fn perceived_quests(
 /// One line of the offers view (R7), its terms computed at the snapshot's tick.
 fn delivery_contract(
     port: &dyn WorldPort,
+    character: EntityId,
     contract: kernel::DeliveryContract,
     tick: u64,
     time_ms: i64,
@@ -908,6 +911,7 @@ fn delivery_contract(
         .flatten();
     DeliveryContract {
         issuer: port.delivery_issuer(contract.contract).map(|id| id.0),
+        reserved: port.is_contract_reserved(character, contract.contract),
         received: (received > 0).then_some(received),
         due_at,
         origin: contract.offer_station.0,

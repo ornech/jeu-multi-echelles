@@ -1647,6 +1647,9 @@ msgstr "nombre maximal d'objets défini"
 msgid "fact.definition.personal_item_offer"
 msgstr "objet vendu en boutique défini"
 
+msgid "fact.definition.vessel_offer"
+msgstr "vaisseau en vente au chantier naval défini"
+
 msgid "fact.npc.individual.materialized"
 msgstr "habitant matérialisé"
 

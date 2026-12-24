@@ -38,6 +38,7 @@ use crate::presence::Presence;
 use crate::quest::{QuestDue, Quests};
 use crate::radar::Radar;
 use crate::relation::Relations;
+use crate::reputation::Reputation;
 use crate::rescue::{self, Rescue, RescueError};
 use crate::retention::Retention;
 use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
@@ -142,6 +143,8 @@ pub(crate) struct LiveState {
     pub(crate) quests: Quests,
     #[serde(skip_serializing_if = "Interceptions::is_unused")]
     pub(crate) interceptions: Interceptions,
+    #[serde(skip_serializing_if = "Reputation::is_unused")]
+    pub(crate) reputation: Reputation,
     #[serde(skip_serializing_if = "Flight::is_unused")]
     pub(crate) flight: Flight,
     #[serde(skip_serializing_if = "Supply::is_unused")]
@@ -259,6 +262,21 @@ impl LiveState {
             self.entities.set_berth(vessel, berth);
         }
         self.interceptions.follow(fact);
+        self.reputation.follow(fact, &self.delivery, &self.cargo);
+        if let FactPayload::Declared(lost) = fact.payload()
+            && lost.fact.name == crate::cargo::CONTAINER_DAMAGED
+            && let (Some(container), Some(good), Some(quantity)) = (
+                lost.fields.get("container"),
+                lost.fields.get("good"),
+                lost.fields.get("quantity"),
+            )
+            && let Some(vessel) = u64::try_from(*container)
+                .ok()
+                .and_then(|container| self.cargo.carrier_of(EntityId(container)))
+        {
+            self.interceptions
+                .follow_loss(vessel, *good, *quantity, fact.tick());
+        }
         if let Some((vessel, place)) = exposed
             && self.cargo.load_of(vessel).is_ok_and(|load| load > 0)
             && self.is_played_aboard(vessel, fact.tick())

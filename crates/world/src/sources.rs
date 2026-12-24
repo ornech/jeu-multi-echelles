@@ -89,6 +89,8 @@ pub struct Sources {
     pub needs: Option<kernel::NeedsPolicy>,
     /// Pirates on the way of the loaded vessels; `None`: nobody attacks.
     pub interception: Option<kernel::InterceptionPolicy>,
+    /// What the deeds of a carrier change in its clients' eyes; `None`: nothing.
+    pub reputation: Option<kernel::ReputationPolicy>,
     /// The given and family names of the population, which materialized inhabitants are
     /// named from (QC-R4).
     pub inhabitant_names: Option<(Vec<String>, Vec<String>)>,
@@ -106,6 +108,19 @@ impl Sources {
     pub fn with_interception(mut self, interception: kernel::InterceptionPolicy) -> Self {
         self.interception = Some(interception);
         self
+    }
+    pub fn with_reputation(mut self, reputation: kernel::ReputationPolicy) -> Self {
+        self.reputation = Some(reputation);
+        self
+    }
+    /// What the zero state of these sources comes with.
+    pub fn policies(&self) -> kernel::Policies {
+        kernel::Policies {
+            crew_max_hp: self.crew_max_hp,
+            needs: self.needs,
+            interception: self.interception.clone(),
+            reputation: self.reputation.clone(),
+        }
     }
     pub fn with_inhabitant_names(mut self, given: Vec<String>, family: Vec<String>) -> Self {
         self.inhabitant_names = Some((given, family));
@@ -333,6 +348,7 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
         crew_max_hp: None,
         needs: None,
         interception: None,
+        reputation: None,
         inhabitant_names: None,
         schemas,
     })

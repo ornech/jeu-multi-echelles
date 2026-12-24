@@ -169,6 +169,9 @@ pub trait WorldPort: Send {
     ) -> Option<kernel::InterceptionView> {
         None
     }
+    fn is_contract_reserved(&self, _character: EntityId, _contract: EntityId) -> bool {
+        false
+    }
     fn present_characters(&self) -> Vec<EntityId> {
         Vec::new()
     }
@@ -623,6 +626,9 @@ impl WorldPort for Kernel {
 
     fn interception_of(&self, character: EntityId, tick: u64) -> Option<kernel::InterceptionView> {
         Kernel::interception_of(self, character, tick)
+    }
+    fn is_contract_reserved(&self, character: EntityId, contract: EntityId) -> bool {
+        Kernel::is_contract_reserved(self, character, contract)
     }
     fn needs_of(&self, character: EntityId, tick: u64) -> Option<kernel::NeedsView> {
         Kernel::needs_of(self, character, tick)

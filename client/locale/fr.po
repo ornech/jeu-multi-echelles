@@ -2391,6 +2391,9 @@ msgstr "La quantité demandée est inférieure au minimum du contrat et ne corre
 msgid "delivery_insufficient_deposit"
 msgstr "Votre solde disponible ne couvre pas la caution exigée."
 
+msgid "delivery_reputation_insufficient"
+msgstr "Ce client réserve ce contrat à des transporteurs mieux connus."
+
 msgid "view.market_prices.empty"
 msgstr "Aucun prix relevé."
 
@@ -3549,3 +3552,27 @@ msgstr "radar"
 
 msgid "client.combat.began"
 msgstr "Attaque en cours : rejoignez la tourelle ou le poste de pilotage"
+
+msgid "client.combat.repaired"
+msgstr "Tous les systèmes sont réparés."
+
+msgid "client.combat.aftermath.you"
+msgstr "vous"
+
+msgid "client.combat.aftermath.wounded"
+msgstr "Blessés à bord : {names}."
+
+msgid "client.combat.aftermath.goods"
+msgstr "{good} ({quantity} {unit})"
+
+msgid "client.combat.aftermath.lost"
+msgstr "Cargaison perdue : {goods}."
+
+msgid "client.combat.aftermath.bounty_paid"
+msgstr "Prime versée par {state} : {paid}."
+
+msgid "client.combat.aftermath.bounty_short"
+msgstr "Prime versée par {state} : {paid} sur {due}, son trésor est à sec."
+
+msgid "client.combat.aftermath.bounty_unpaid"
+msgstr "{state} doit une prime de {due} mais son trésor est vide : rien n'est versé."

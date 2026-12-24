@@ -1,12 +1,12 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T11).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T17).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use kernel::{
-    Cargo, Damage, EntityId, FactPayload, Intent, IntentBody, InterceptionPolicy, Kernel, Outcome,
-    PilotView, Rest,
+    AftermathView, Cargo, Damage, EntityId, FactPayload, Intent, IntentBody, InterceptionPolicy,
+    Kernel, Outcome, PilotView, Policies, Rest, Tier,
 };
 use world::starting::StartingWorld;
 
@@ -63,6 +63,11 @@ fn moored() -> (EntityId, EntityId, EntityId) {
 
 /// The starting world with its interception policy changed by a test.
 fn world_with(change: impl Fn(&mut InterceptionPolicy)) -> Kernel {
+    world_under(|policies| change(policies.interception.as_mut().expect("the policy")))
+}
+
+/// The same with any of its policies changed.
+fn world_under(change: impl Fn(&mut Policies)) -> Kernel {
     let source = source();
     let definitions = source
         .kernel
@@ -87,19 +92,13 @@ fn world_with(change: impl Fn(&mut InterceptionPolicy)) -> Kernel {
             (place, places::GENERATOR_VERSION.to_owned(), layout)
         })
         .collect();
-    let mut policy = source.sources.interception.clone().expect("the policy");
-    change(&mut policy);
+    let mut policies = source.sources.policies();
+    change(&mut policies);
     let mut objects = source.objects.clone();
     objects.push(container_aboard());
     let mut kernel = Kernel::from_genesis("r1", definitions).unwrap();
     kernel
-        .import_zero_state_with_layouts(
-            objects,
-            source.sources.crew_max_hp,
-            source.sources.needs,
-            Some(policy),
-            layouts,
-        )
+        .import_zero_state_with_layouts(objects, policies, layouts)
         .unwrap();
     kernel
 }
@@ -119,7 +118,11 @@ impl Voyage {
 
     /// The same in a world with another interception policy.
     fn under(change: impl Fn(&mut InterceptionPolicy), loaded: bool) -> Self {
-        let kernel = world_with(change);
+        Self::aboard(world_with(change), loaded)
+    }
+
+    /// The same in a world already made.
+    fn aboard(kernel: Kernel, loaded: bool) -> Self {
         let player = kernel
             .controlled_character(&source().accounts[0])
             .expect("the account controls a character");
@@ -235,6 +238,32 @@ impl Voyage {
         })
     }
 
+    /// The same under other policies.
+    fn attacked_under(change: impl Fn(&mut Policies)) -> (Self, u64) {
+        let kernel = world_under(|policies| {
+            everywhere(1000)(policies.interception.as_mut().unwrap());
+            change(policies);
+        });
+        let mut voyage = Self::aboard(kernel, true);
+        voyage.order_clearance(DEPARTURE).expect("cleared");
+        let since = voyage.attack_within(DEPARTURE, 30).expect("an attack");
+        (voyage, since)
+    }
+
+    fn aftermath(&self, tick: u64) -> Option<AftermathView> {
+        self.kernel.interception_of(self.player, tick)?.aftermath
+    }
+
+    fn balance(&self, holder: EntityId) -> i64 {
+        self.kernel.credit_balance(holder).unwrap_or(0)
+    }
+
+    /// The State that controls the place the vessel left.
+    fn payer(&self) -> EntityId {
+        let policy = source().sources.interception.as_ref().unwrap();
+        policy.territories[&moored().1].state.expect("a State")
+    }
+
     fn resolve(&mut self, tick: u64, outcome: Outcome, damage: Damage) -> Result<(), String> {
         self.submit(tick, IntentBody::InterceptionResolve { outcome, damage })
     }
@@ -311,12 +340,16 @@ fn a_surrender_or_no_answer_costs_the_cargo() {
         .resolve(since + 1, Outcome::Surrendered, Damage::default())
         .unwrap();
     assert_eq!(yielding.cargo(), 0);
-    assert!(
-        yielding
-            .kernel
-            .interception_of(yielding.player, since + 1)
-            .is_none()
-    );
+    let view = yielding
+        .kernel
+        .interception_of(yielding.player, since + 1)
+        .unwrap();
+    assert!(view.encounter.is_none() && view.damage.is_none());
+    let aftermath = view.aftermath.unwrap();
+    assert_eq!(aftermath.ended, since + 1);
+    assert_eq!(aftermath.outcome, Outcome::Surrendered);
+    assert_eq!(aftermath.lost.iter().map(|(_, lost)| lost).sum::<i64>(), 1);
+    assert_eq!(aftermath.bounty, None);
 
     let (mut silent, since) = Voyage::attacked();
     let until = silent
@@ -527,4 +560,158 @@ fn a_small_class_is_attacked_less_often() {
     assert!(attacked(None));
     assert!(attacked(Some(100)));
     assert!(!attacked(Some(0)));
+}
+
+const ALL: Damage = Damage {
+    propulsion: true,
+    turret: true,
+    radar: true,
+};
+
+/// IN-T13: the State that controls the place pays the bounty of an attacker driven off, out of its
+/// own treasury.
+#[test]
+fn the_state_of_the_place_pays_the_bounty() {
+    let due = source().sources.interception.as_ref().unwrap().bounty;
+    assert!(due > 0);
+    let (mut voyage, since) = Voyage::attacked();
+    let (player, state) = (voyage.player, voyage.payer());
+    let before = (voyage.balance(player), voyage.balance(state));
+    voyage
+        .resolve(since + 1, Outcome::Repelled, Damage::default())
+        .unwrap();
+    assert_eq!(voyage.balance(player), before.0 + due);
+    assert_eq!(voyage.balance(state), before.1 - due);
+    let (name, owed, paid) = voyage.aftermath(since + 1).unwrap().bounty.unwrap();
+    assert!(!name.is_empty());
+    assert_eq!((owed, paid), (due, due));
+
+    // Fleeing earns nothing.
+    let (mut voyage, since) = Voyage::attacked();
+    voyage
+        .resolve(since + 1, Outcome::Escaped, Damage::default())
+        .unwrap();
+    assert_eq!(voyage.balance(player), before.0);
+    assert_eq!(voyage.aftermath(since + 1).unwrap().bounty, None);
+}
+
+/// IN-T14: a treasury pays what it holds and no more; without a State there is no bounty.
+#[test]
+fn a_treasury_pays_no_more_than_it_holds() {
+    let (mut voyage, since) = Voyage::attacked_under(|policies| {
+        policies.interception.as_mut().unwrap().bounty = i64::MAX;
+    });
+    let (player, state) = (voyage.player, voyage.payer());
+    let before = (voyage.balance(player), voyage.balance(state));
+    voyage
+        .resolve(since + 1, Outcome::Repelled, Damage::default())
+        .unwrap();
+    assert_eq!(voyage.balance(state), 0);
+    assert_eq!(voyage.balance(player), before.0 + before.1);
+    let (_, due, paid) = voyage.aftermath(since + 1).unwrap().bounty.unwrap();
+    assert_eq!((due, paid), (i64::MAX, before.1));
+
+    let (mut voyage, since) = Voyage::attacked_under(|policies| {
+        let policy = policies.interception.as_mut().unwrap();
+        for territory in policy.territories.values_mut() {
+            territory.state = None;
+        }
+    });
+    voyage
+        .resolve(since + 1, Outcome::Repelled, Damage::default())
+        .unwrap();
+    assert_eq!(voyage.balance(player), before.0);
+    assert_eq!(voyage.aftermath(since + 1).unwrap().bounty, None);
+}
+
+/// IN-T15: a broken system hurts the people aboard, the same ones for the same root of chance, and
+/// never kills them; an intact vessel hurts nobody.
+#[test]
+fn a_broken_system_hurts_the_people_aboard() {
+    let hurt = |wounded: u32, damage: Damage| {
+        let (mut voyage, since) = Voyage::attacked_under(|policies| {
+            policies.interception.as_mut().unwrap().wounded = wounded;
+        });
+        let before = voyage.kernel.crew_hp(voyage.player).unwrap();
+        voyage.resolve(since + 1, Outcome::Escaped, damage).unwrap();
+        let after = voyage.kernel.crew_hp(voyage.player).unwrap();
+        (before, after, voyage.aftermath(since + 1).unwrap())
+    };
+    let (before, after, aftermath) = hurt(1000, ALL);
+    assert!(after >= 1 && after < before);
+    assert!(aftermath.self_wounded);
+    let (before, after, aftermath) = hurt(1000, Damage::default());
+    assert_eq!(before, after);
+    assert!(!aftermath.self_wounded && aftermath.wounded.is_empty());
+    assert_eq!(hurt(400, ALL), hurt(400, ALL));
+}
+
+/// IN-T16: what the attack left is told for as long as its repair lasts, across a restart.
+#[test]
+fn the_aftermath_is_told_for_a_while() {
+    let (mut voyage, since) = Voyage::attacked();
+    let tick = since + 1;
+    voyage.resolve(tick, Outcome::Defeated, ALL).unwrap();
+    let view = voyage.kernel.interception_of(voyage.player, tick).unwrap();
+    let snapshot = voyage.kernel.snapshot(tick).unwrap();
+    let log = voyage.kernel.fact_log().clone();
+    let restored = Kernel::restore(&snapshot, log.clone(), log.head()).unwrap();
+    assert_eq!(
+        restored.interception_of(voyage.player, tick),
+        Some(view.clone())
+    );
+    let (_, repaired) = view.damage.unwrap();
+    voyage.kernel.advance_to(repaired).unwrap();
+    assert_eq!(voyage.aftermath(repaired), None);
+}
+
+/// IN-T17: an attacker driven off opens the contracts kept for better known carriers.
+#[test]
+fn a_repelled_attacker_opens_reserved_contracts() {
+    let reserved = |outcome: Option<Outcome>| {
+        let (mut voyage, since) = Voyage::attacked_under(|policies| {
+            policies.reputation.as_mut().unwrap().tiers = vec![Tier {
+                payment: 0,
+                points: 1,
+            }];
+        });
+        if let Some(outcome) = outcome {
+            voyage
+                .resolve(since + 1, outcome, Damage::default())
+                .unwrap();
+        }
+        let docks = voyage.kernel.docks();
+        let mut offers = docks
+            .iter()
+            .flat_map(|(place, _, _)| voyage.kernel.local_delivery_contracts(*place))
+            .filter(|offer| offer.status == kernel::ContractStatus::Available)
+            .peekable();
+        assert!(offers.peek().is_some());
+        offers.any(|offer| {
+            voyage
+                .kernel
+                .is_contract_reserved(voyage.player, offer.contract)
+        })
+    };
+    assert!(reserved(None));
+    assert!(reserved(Some(Outcome::Escaped)));
+    assert!(!reserved(Some(Outcome::Repelled)));
+}
+
+/// With the rules of the starting world, nothing published at the start is kept from a newcomer,
+/// and no rule touches the modest contracts.
+#[test]
+fn a_newcomer_finds_the_first_contracts_open() {
+    let policy = source().sources.policies().reputation.unwrap();
+    assert!(policy.tiers.iter().all(|tier| tier.payment > 0));
+    let kernel = &source().kernel;
+    let player = kernel.controlled_character(&source().accounts[0]).unwrap();
+    let docks = kernel.docks();
+    let mut offers = docks
+        .iter()
+        .flat_map(|(place, _, _)| kernel.local_delivery_contracts(*place))
+        .filter(|offer| offer.status == kernel::ContractStatus::Available)
+        .peekable();
+    assert!(offers.peek().is_some());
+    assert!(offers.all(|offer| !kernel.is_contract_reserved(player, offer.contract)));
 }

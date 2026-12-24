@@ -53,6 +53,7 @@ mod regimes;
 mod registry;
 mod relation;
 mod replay;
+mod reputation;
 mod rescue;
 mod retention;
 mod rng;
@@ -107,11 +108,11 @@ pub use incident::{
 pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use interception::{
-    Attacker, Damage, Encounter, InterceptionPolicy, InterceptionView, Interceptions, Outcome,
-    Territory,
+    AftermathView, Attacker, Damage, Encounter, InterceptionPolicy, InterceptionView,
+    Interceptions, Outcome, Territory,
 };
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
-pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};
+pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Policies, Reactions, SubmitError};
 pub use kernel_snapshot::{
     Deletion, KernelSnapshot, RetentionError, UnstoredFacts, VerifiedSnapshot,
 };
@@ -149,6 +150,7 @@ pub use regimes::{
 pub use registry::ParamKind;
 pub use relation::{RelationError, RelationManifestationView, RelationView, Relations};
 pub use replay::Replay;
+pub use reputation::{Deed, ReputationPolicy, Tier};
 pub use rescue::{Rescue, RescueError};
 pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,

@@ -16,6 +16,12 @@ signal began
 signal fired(ours: bool)
 signal struck(ours: bool, at: Vector3)
 signal resolved(outcome: String, damaged: PackedStringArray)
+## A system fails under the hits, during the fight.
+signal failed(system: String)
+## The crew has put every system back in order.
+signal repaired
+## The server has drawn the consequences of an attack: bounty, wounded, goods lost.
+signal settled(aftermath: Dictionary)
 
 ## A bolt in flight.
 class Bolt:
@@ -63,6 +69,8 @@ var _their_size := Vector3(9, 14, 18)
 var _crew_gunner := false
 var _armed := true
 var _outcome := ""
+## The end of the last attack already told, in world time; unknown before the first message.
+var _settled_ms := -1.0
 var _elapsed := 0.0
 var _since_outcome := 0.0
 var _phases := Vector4.ZERO
@@ -84,7 +92,12 @@ func take(message: Dictionary, time_rate: float) -> void:
 	var state: Dictionary = message.get("interception", {})
 	var world_ms := float(message.get("world_time_ms", 0))
 	var world_ms_per_s := maxf(time_rate, 0.001) * 1000.0
+	# Leaving the vessel hides its damage without repairing it.
+	var mended := not damage.is_empty() and world_ms >= float(damage.repaired_ms)
 	damage = state.get("damage", {})
+	if mended and damage.is_empty():
+		repaired.emit()
+	_take_aftermath(state.get("aftermath", {}))
 	repaired_in_s = maxf((float(damage.get("repaired_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
 	our_class = str(message.get("vessel_class", ""))
 	_armed = Hull.armed(our_class)
@@ -107,6 +120,14 @@ func take(message: Dictionary, time_rate: float) -> void:
 	left_s = (float(received.until_ms) - world_ms) / world_ms_per_s
 	if anew:
 		began.emit()
+
+
+## Tells the end of an attack once. One that ended before the connection is not told again.
+func _take_aftermath(aftermath: Dictionary) -> void:
+	var ended_ms := float(aftermath.get("ended_ms", 0))
+	if _settled_ms >= 0.0 and ended_ms > _settled_ms:
+		settled.emit(aftermath)
+	_settled_ms = maxf(_settled_ms, ended_ms)
 
 
 func _begin(received: Dictionary) -> void:
@@ -369,8 +390,12 @@ func _strike_attacker(at: Vector3) -> void:
 
 
 func _strike_us(at: Vector3) -> void:
+	var worked := {"turret": _armed and turret_works(), "radar": radar_works()}
 	our_hull = maxf(our_hull - float(settings.attacker.damage), 0.0)
 	struck.emit(true, at)
+	for system: String in worked:
+		if worked[system] and not _works(system, float(settings[system + "_below"])):
+			failed.emit(system)
 	if our_hull <= 0.0:
 		_end(DEFEATED)
 

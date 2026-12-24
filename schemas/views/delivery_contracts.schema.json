@@ -37,6 +37,7 @@
           "status": {"type": "string", "minLength": 1},
           "vessel": {"type": "integer", "minimum": 0},
           "container": {"type": "integer", "minimum": 0},
+          "reserved": {"type": "boolean", "description": "The client keeps this open offer for people it trusts more than the reader; absent when it does not."},
           "received": {"type": "integer", "minimum": 1, "description": "Quantity unloaded at the destination so far; absent when nothing was received."},
           "due_at": {"type": "integer", "minimum": 0, "description": "Tick by which an accepted contract must be delivered."}
         }

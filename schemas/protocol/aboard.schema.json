@@ -659,6 +659,42 @@
             "radar": {"type": "boolean"},
             "repaired_ms": {"type": "integer", "minimum": 0}
           }
+        },
+        "aftermath": {
+          "type": "object",
+          "description": "What the last attack left behind, told for as long as its repair lasts.",
+          "additionalProperties": false,
+          "required": ["ended_ms", "outcome"],
+          "properties": {
+            "ended_ms": {"type": "integer", "minimum": 0},
+            "outcome": {"type": "string", "minLength": 1},
+            "bounty": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["state", "due", "paid", "decimals"],
+              "properties": {
+                "state": {"type": "string"},
+                "due": {"type": "integer", "minimum": 0},
+                "paid": {"type": "integer", "minimum": 0},
+                "decimals": {"type": "integer", "minimum": 0}
+              }
+            },
+            "wounded": {"type": "array", "items": {"type": "string"}},
+            "self_wounded": {"type": "boolean"},
+            "lost": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["good_designation", "unit", "quantity"],
+                "properties": {
+                  "good_designation": {"type": "string"},
+                  "unit": {"type": "string"},
+                  "quantity": {"type": "integer", "minimum": 1}
+                }
+              }
+            }
+          }
         }
       }
     },

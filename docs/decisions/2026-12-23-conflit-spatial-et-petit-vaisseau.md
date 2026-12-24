@@ -29,4 +29,9 @@
 ## 3. Conséquences
 - Une déconnexion pendant l'attaque coûte la cargaison.
 - L'issue vient du client, sans contrôle de vraisemblance par le serveur, comme les autres états résultants.
-- Restent à décider par JF, plus tard : prime versée pour un agresseur repoussé (et qui la paie), effet sur la réputation.
+- Choix de JF du 2026-12-24 :
+  - l'État qui contrôle le lieu paie la prime ; pas de prime sans État, et un trésor vide ne paie plus ;
+  - la prime est la même pour un agresseur repoussé ou détruit ;
+  - la réputation joue d'abord sur les contrats proposés ; des contrats modestes restent toujours ouverts ;
+  - au chantier naval, l'ancien vaisseau est repris à la moitié du prix de sa propre classe.
+- Valeurs proposées par Claude, à confirmer par JF : montant de la prime, trésor de départ des États, risque de blessure, points et paliers de réputation.

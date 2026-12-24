@@ -9,6 +9,7 @@ const PanelHost := preload("res://scripts/panel_host.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
 const Texts := preload("res://scripts/texts.gd")
+const CommercialTerminal := preload("res://scripts/commercial_terminal.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
@@ -6778,9 +6779,14 @@ func test_counter_label_upright() -> bool:
 func test_cockpit_sounds() -> bool:
 	var view: PilotView = await _drawn_pilot(_pilot_message(200000000, 0))
 	var before := Time.get_ticks_usec()
-	var alone := CockpitSound.new(view.settings.sound)
+	var fight := Combat.new()
+	var alone := CockpitSound.new(view.settings.sound.merged(fight.settings.sound))
+	fight.free()
 	root.add_child(alone)
 	print("cockpit sounds made in %d ms" % ((Time.get_ticks_usec() - before) / 1000))
+	for told: String in ["failure", "repaired", "wounded", "lost", "bounty"]:
+		alone.play(told)
+		expect(alone.mix_state().last == told, "%s is not heard" % told)
 	alone.free()
 	view.set_process(false)
 	view._process(5.0)
@@ -6822,6 +6828,7 @@ func test_cockpit_clamps_heard() -> bool:
 
 
 const Combat := preload("res://pilot/combat.gd")
+const Aftermath := preload("res://pilot/aftermath.gd")
 const Hull := preload("res://pilot/hull.gd")
 
 
@@ -6993,6 +7000,78 @@ func test_turret_fires_at_will() -> bool:
 	fight.step(1.0)
 	expect(shots[0] == 0 and not fight.can_fire(), "the turret is locked at the berth")
 	fight.free()
+	return true
+
+
+## A system that fails under the hits is told once; its repair too, but not a mere absence.
+func test_systems_told() -> bool:
+	var fight := _fight()
+	var failed := []
+	var repaired := [0]
+	fight.failed.connect(func(system: String) -> void: failed.append(system))
+	fight.repaired.connect(func() -> void: repaired[0] += 1)
+	while fight.our_hull > 0.0:
+		fight._strike_us(Vector3.ZERO)
+	expect(failed.count("turret") == 1 and failed.count("radar") == 1, "failures: %s" % [failed])
+	var message := _attacked_message()
+	message.interception = {"damage": {"propulsion": true, "turret": false, "radar": false,
+			"repaired_ms": 2000000}}
+	fight.take(message, 24.0)
+	fight.take({"state": "station", "world_time_ms": 1500000}, 24.0)
+	expect(repaired[0] == 0, "leaving the vessel repairs nothing")
+	fight.take(message, 24.0)
+	message.world_time_ms = 2000000
+	message.interception = {}
+	fight.take(message, 24.0)
+	fight.take(message, 24.0)
+	expect(repaired[0] == 1, "the repair is told %d times" % repaired[0])
+	fight.free()
+	return true
+
+
+## The consequences settled by the server are told once, in words and by the sound of each; those
+## of an attack that ended before the connection stay quiet.
+func test_attack_aftermath() -> bool:
+	var fight := Combat.new()
+	var told := []
+	fight.settled.connect(func(aftermath: Dictionary) -> void: told.append(aftermath))
+	var message := _attacked_message()
+	message.interception = {"aftermath": {"ended_ms": 900000, "outcome": "surrendered"}}
+	fight.take(message, 24.0)
+	expect(told.is_empty(), "an old attack is told again")
+	var aftermath := {"ended_ms": 1100000, "outcome": "repelled", "self_wounded": true,
+			"wounded": ["Ana Ruiz"], "lost": [{"good_designation": "good.sugar",
+			"unit": "unit.kilogram", "quantity": 20}],
+			"bounty": {"state": "Tharsis", "due": 400000, "paid": 400000, "decimals": 3}}
+	message.interception = {"aftermath": aftermath}
+	fight.take(message, 24.0)
+	fight.take(message, 24.0)
+	expect(told.size() == 1, "told %d times" % told.size())
+	fight.free()
+	var texts := Texts.new()
+	var lines := Aftermath.lines(aftermath, texts)
+	expect(lines.keys() == ["wounded", "lost", "bounty"], "sounds: %s" % [lines.keys()])
+	expect("Ana Ruiz" in lines.wounded and "20" in lines.lost, "words: %s" % [lines])
+	expect("Tharsis" in lines.bounty and "400" in lines.bounty, "bounty: %s" % lines.bounty)
+	aftermath.bounty.paid = 0
+	lines = Aftermath.lines(aftermath, texts)
+	expect(lines.has("notice") and "vide" in lines.notice, "an empty treasury is hidden")
+	expect(Aftermath.lines({"ended_ms": 1, "outcome": "escaped"}, texts).is_empty(),
+			"nothing happened, nothing to tell")
+	return true
+
+
+## A contract kept for better known carriers shows but cannot be taken.
+func test_reserved_contract() -> bool:
+	var terminal := CommercialTerminal.new()
+	terminal.texts = Texts.new()
+	terminal.contracts = {"station": 1, "contracts": [{"contract": 7, "origin": 1,
+			"status": "available", "quantity": 10, "reserved": true}]}
+	terminal.page = "offers"
+	expect(not terminal.keys().has(6), "a reserved contract can be taken")
+	terminal.contracts.contracts[0].erase("reserved")
+	expect(terminal.keys().has(6), "an open contract cannot be taken")
+	terminal.free()
 	return true
 
 

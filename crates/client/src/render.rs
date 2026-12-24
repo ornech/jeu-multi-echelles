@@ -394,6 +394,7 @@ mod tests {
                     terms: None,
                     acceptance_deadline: None,
                     distance: None,
+                    reserved: false,
                     received: None,
                     due_at: None,
                 }],

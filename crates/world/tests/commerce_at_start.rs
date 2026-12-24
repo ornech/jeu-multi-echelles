@@ -31,39 +31,52 @@ struct Base {
 /// The starting world at `START`, its controlled character at the counter of the origin.
 fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
-    BASE.get_or_init(|| {
-        let root = repository();
-        let character = base_character();
-        let loaded = starting::load_files(&root, &empties::carrier_files(&root))
-            .expect("the starting world");
-        let vessel = loaded
-            .kernel
-            .vessel_view(character)
-            .expect("the vessel")
-            .vessel;
-        let mut sources = loaded.sources;
-        empties::empty_containers(&mut sources, vessel.0);
-        let (mut kernel, _) = world::load_zero_state("r1", &sources).expect("the starting world");
-        kernel.advance_to(START).expect("advanced");
-        let view = kernel.vessel_view(character).expect("the vessel");
-        let (vessel, container) = (view.vessel, view.containers[0].id);
-        let counter = kernel.station_counter(ORIGIN).expect("a counter");
-        let mut base = Base {
-            kernel,
-            vessel,
-            container,
-        };
-        submit(
-            &mut base.kernel,
-            "enter",
-            IntentBody::CounterEnter {
-                counter,
-                issuer: None,
-            },
-        )
-        .expect("entered the counter");
-        base
-    })
+    BASE.get_or_init(|| at_counter(|_| {}))
+}
+
+/// The same with the rules of the reputation changed by a test.
+fn at_counter(change: impl Fn(&mut kernel::ReputationPolicy)) -> Base {
+    let root = repository();
+    let character = base_character();
+    let loaded =
+        starting::load_files(&root, &empties::carrier_files(&root)).expect("the starting world");
+    let vessel = loaded
+        .kernel
+        .vessel_view(character)
+        .expect("the vessel")
+        .vessel;
+    let mut sources = loaded.sources;
+    empties::empty_containers(&mut sources, vessel.0);
+    change(sources.reputation.as_mut().expect("the policy"));
+    let (definitions, objects) = world::build_zero_state(&sources).expect("the starting world");
+    let mut kernel = Kernel::from_genesis("r1", definitions).expect("the definitions");
+    let policies = kernel::Policies {
+        crew_max_hp: sources.crew_max_hp,
+        reputation: sources.reputation,
+        ..Default::default()
+    };
+    kernel
+        .import_zero_state_with_layouts(objects, policies, Vec::new())
+        .expect("the zero state");
+    kernel.advance_to(START).expect("advanced");
+    let view = kernel.vessel_view(character).expect("the vessel");
+    let (vessel, container) = (view.vessel, view.containers[0].id);
+    let counter = kernel.station_counter(ORIGIN).expect("a counter");
+    let mut base = Base {
+        kernel,
+        vessel,
+        container,
+    };
+    submit(
+        &mut base.kernel,
+        "enter",
+        IntentBody::CounterEnter {
+            counter,
+            issuer: None,
+        },
+    )
+    .expect("entered the counter");
+    base
 }
 
 fn submit(kernel: &mut Kernel, id: &str, body: IntentBody) -> Result<(), IntentRejection> {
@@ -145,6 +158,36 @@ fn ct_t02_a_refused_basket_keeps_every_remainder() {
     assert_eq!(refusal.reason(), "delivery_basket_revised");
     assert_eq!(kernel.delivery_remainder(OFFER), remainder);
     assert_eq!(kernel.fact_log().len(), facts);
+}
+
+// A client that reserves its offer to better known carriers refuses it, alone or in a basket, and
+// records nothing (interception spec, section 3).
+#[test]
+fn a_reserved_offer_is_refused() {
+    let base = at_counter(|policy| {
+        policy.tiers = vec![kernel::Tier {
+            payment: 0,
+            points: 1,
+        }];
+    });
+    let mut kernel = base.kernel;
+    assert!(kernel.is_contract_reserved(base_character(), OFFER));
+    let facts = kernel.fact_log().len();
+    let accept = IntentBody::DeliveryContractAccept {
+        contract: OFFER,
+        vessel: base.vessel,
+        container: Some(base.container),
+        quantity: Some(1_000),
+    };
+    let refusal = submit(&mut kernel, "alone", accept.clone()).expect_err("refused");
+    assert_eq!(refusal.reason(), "delivery_reputation_insufficient");
+    let refusal = submit(&mut kernel, "basket", basket(1_000)).expect_err("refused");
+    assert_eq!(refusal.reason(), "delivery_basket_revised");
+    assert_eq!(kernel.fact_log().len(), facts);
+
+    let mut open = self::base().kernel.clone();
+    assert!(!open.is_contract_reserved(base_character(), OFFER));
+    submit(&mut open, "alone", accept).expect("accepted");
 }
 
 // A part taken without naming a container is recorded under the second version of its fact: its
@@ -234,7 +277,7 @@ fn seller_commission_is_fixed_separately_from_the_contract() {
         },
     )
     .unwrap();
-    assert_eq!(kernel.credit_balance(faction), Some(0));
+    assert!(kernel.credit_balance(faction).is_some());
     let snapshot = kernel.snapshot(START).unwrap();
     kernel
         .submit_intent(

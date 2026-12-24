@@ -21,5 +21,6 @@
     "turn_deg_per_px": 0.08, "follow_per_s": 8, "traverse_deg_s": [50, 35], "ahead_deg": 30,
     "pitch_deg": [-25, 80], "field_of_view": 46
   },
-  "sound": {"bolt_db": -11, "impact_db": -13, "alert_db": -17}
+  "sound": {"bolt_db": -11, "impact_db": -13, "alert_db": -17,
+    "failure_db": -15, "repaired_db": -18, "wounded_db": -17, "lost_db": -19, "bounty_db": -18}
 }

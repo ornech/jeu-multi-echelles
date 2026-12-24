@@ -1151,3 +1151,9 @@ Un **objet réparable** (`repairable object`) est un meuble dont la scène autor
 | fatigue (du personnage joué) | `Tiredness` |
 | hors de combat (à 0 point de vie) | `Down` |
 | se relever (après avoir été hors de combat) | `Recover` |
+| prime (versée pour un agresseur repoussé) | `Bounty` |
+| trésor (compte de départ d'un État) | `Treasury` |
+| blessure (reçue à bord pendant une attaque) | `Wound` |
+| suites d'une attaque (prime, blessés, cargaison perdue) | `Aftermath` |
+| réputation (d'un transporteur auprès des clients) | `Reputation` |
+| contrat réservé (à des transporteurs mieux connus) | `Reserved` |

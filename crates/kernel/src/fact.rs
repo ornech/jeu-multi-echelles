@@ -2319,7 +2319,12 @@ impl FactPayload {
                 || fact.fact.name == "character.outfit.changed"
                 || fact.fact.name == crate::quest::ACCEPTED
                 || fact.fact.name == crate::quest::DELIVERED
-                || fact.fact.name == crate::interception::ENDED)
+                || [
+                    crate::interception::ENDED,
+                    crate::interception::BOUNTY,
+                    crate::interception::WOUNDED,
+                ]
+                .contains(&fact.fact.name.as_str()))
             || matches!(
                 self,
                 FactPayload::LogbookEntryRecorded { .. }

@@ -733,6 +733,8 @@ struct State {
     zone: String,
     capital: usize,
     navy: Option<Navy>,
+    /// What its account holds at the start, in thousandths of a credit.
+    treasury: i64,
 }
 
 /// The local government of establishments without a state.
@@ -941,6 +943,14 @@ fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
         },
         _ => return refuse("genesis.missing_field", "plafond"),
     };
+    let Some(Value::Table(treasury)) = file.get("tresor") else {
+        return refuse("genesis.missing_field", "tresor");
+    };
+    check_simplification(
+        treasury,
+        &["statut", "source", "provisoire", "remplace_par"],
+    )?;
+    let per_inhabitant: i64 = number(treasury, "par_habitant")?;
     let mut states = Vec::new();
     for t in tables(&file, "etat")? {
         let id = text(t, "id")?.to_string();
@@ -963,15 +973,20 @@ fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
             }
             _ => None,
         };
+        let population: i64 = number(t, "habitants")?;
+        let Some(treasury) = population.checked_mul(per_inhabitant) else {
+            return refuse("genesis.missing_field", format!("{id}: tresor"));
+        };
         states.push((
             State {
+                treasury,
                 id,
                 name: text(t, "nom")?.to_string(),
                 zone: places.establishments[capital].zone.clone(),
                 capital,
                 navy,
             },
-            number(t, "habitants")?,
+            population,
         ));
     }
     for e in &places.establishments {
@@ -2081,6 +2096,25 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 "organisation": id,
                 "unite": credit_unit,
                 "solde_initial": balance,
+                "statut": "CHOIX FICTIF",
+                "source": "aucune",
+            }));
+    }
+    // The States pay from their treasury.
+    for state in states {
+        let Some((_, id)) = owners
+            .iter()
+            .zip(&owner_ids)
+            .find(|(owner, _)| owner.id == state.id)
+        else {
+            continue;
+        };
+        rows.entry("caisse_d_organisation")
+            .or_default()
+            .push(json!({
+                "organisation": id,
+                "unite": credit_unit,
+                "solde_initial": state.treasury,
                 "statut": "CHOIX FICTIF",
                 "source": "aucune",
             }));

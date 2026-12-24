@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.interception.bounty.settled.v1.schema.json",
+  "title": "vessel.interception.bounty.settled",
+  "description": "What the State in control of the place owed for a repelled attacker, and what its treasury paid.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "character",
+    "organization",
+    "due",
+    "paid"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Vessel that repelled the attacker."
+    },
+    "character": {
+      "type": "integer",
+      "description": "Character who receives the bounty."
+    },
+    "organization": {
+      "type": "integer",
+      "description": "State that pays."
+    },
+    "due": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bounty, in thousandths of a credit."
+    },
+    "paid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Part of it the treasury held; 0 when it was empty."
+    }
+  }
+}

@@ -3,7 +3,9 @@ extends Node
 ## strength they push with, the jump field while it bends the sky, the clamps taken or let go at a
 ## berth, one soft note for a refused order or a flight cut short, a higher one when the jump
 ## becomes possible. In a fight: the shots of the turret, a dull blow for each hit taken, two soft
-## notes when an attack begins. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
+## notes when an attack begins, a hum that dies away when a system fails. After it: two rising notes
+## for a repair or, higher, for a bounty paid, the same low note twice for people hurt, a breath of
+## air for the cargo gone. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
 
 const Synth := preload("res://audio/synth.gd")
 
@@ -32,6 +34,11 @@ func _ready() -> void:
 		"bolt": _player(Synth.once(_shot(0.8), 0.85), 4),
 		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
 		"alert": _player(Synth.once(_alert(), 0.6)),
+		"failure": _player(Synth.once(_dying(1.6), 0.6)),
+		"repaired": _player(Synth.once(_pair(262.0, 330.0), 0.6)),
+		"wounded": _player(Synth.once(_pair(196.0, 196.0), 0.6)),
+		"lost": _player(Synth.once(Synth.hiss(1.4), 0.6)),
+		"bounty": _player(Synth.once(_pair(392.0, 523.0), 0.6)),
 	}
 
 
@@ -98,11 +105,26 @@ static func _shot(seconds: float) -> PackedFloat32Array:
 
 ## An attack begins: two soft notes, the second lower.
 static func _alert() -> PackedFloat32Array:
-	var out := _note(330.0, 1.8)
-	var second := _note(247.0, 1.3)
+	return _pair(330.0, 247.0)
+
+
+## Two soft notes, the second half a second after the first.
+static func _pair(first: float, then: float) -> PackedFloat32Array:
+	var out := _note(first, 1.8)
+	var second := _note(then, 1.3)
 	var from := out.size() - second.size()
 	for i in second.size():
 		out[from + i] += second[i]
+	return out
+
+
+## A system fails: the low hum of its supply dies away, on a steady pitch.
+static func _dying(seconds: float) -> PackedFloat32Array:
+	var out := Synth.buffer(seconds)
+	for i in out.size():
+		var t := float(i) / Synth.RATE
+		out[i] = smoothstep(0.0, 0.05, t) * exp(-t * 2.6) * smoothstep(seconds, seconds - 0.2, t) \
+				* (sin(TAU * 98.0 * t) + sin(TAU * 196.0 * t) * 0.35 + sin(TAU * 294.0 * t) * 0.12)
 	return out
 
 

@@ -152,7 +152,9 @@ func _offers() -> void:
 	for contract: Dictionary in _contracts.get("contracts", []):
 		if contract.get("status") != "available":
 			continue
-		_label(_describe(contract))
+		var reserved: bool = contract.get("reserved", false)
+		_label(_describe(contract) + ("\n" + texts.text("delivery_reputation_insufficient")
+				if reserved else ""))
 		shown += 1
 	if shown == 0:
 		_label(texts.text("client.counter.offers.none"))

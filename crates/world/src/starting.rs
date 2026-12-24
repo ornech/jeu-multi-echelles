@@ -102,7 +102,20 @@ pub fn load_files(
     let bases = settlements(files).map_err(StartingError::Genesis)?;
     let interception = interception_policy(&pirates, &sources, &bases)
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
-    sources = sources.with_interception(interception);
+    let reputation_file = data.join("data/monde-depart/reputation.json");
+    let reputation = read_json(&reputation_file).map_err(StartingError::World)?;
+    check_parameter(
+        &Layout::under(data),
+        "reputation.schema.json",
+        &reputation,
+        &reputation_file.display().to_string(),
+    )
+    .map_err(StartingError::World)?;
+    let reputation = reputation_policy(&reputation)
+        .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
+    sources = sources
+        .with_interception(interception)
+        .with_reputation(reputation);
     add_personal_loadouts(&mut sources).map_err(StartingError::World)?;
     crate::validate(&sources).map_err(StartingError::World)?;
     let layouts =
@@ -129,13 +142,7 @@ pub fn load_files(
     let mut kernel = Kernel::from_genesis(REGION, definitions)
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::Genesis(error))))?;
     let zero_snapshot = kernel
-        .import_zero_state_with_layouts(
-            objects.clone(),
-            sources.crew_max_hp,
-            sources.needs,
-            sources.interception.clone(),
-            placed,
-        )
+        .import_zero_state_with_layouts(objects.clone(), sources.policies(), placed)
         .map_err(|error| StartingError::World(LoadError::new(crate::Cause::ZeroState(error))))?;
     crate::constraints::check(&sources)
         .map_err(|error| StartingError::World(sources.locate(error)))?;
@@ -369,6 +376,13 @@ fn interception_policy(
         })
         .filter(|(_, owner)| bands.contains_key(owner))
         .collect();
+    let organisations: BTreeMap<&str, u64> = sources
+        .world
+        .get("organisation")?
+        .rows
+        .iter()
+        .filter_map(|row| Some((row["nom"].as_str()?, row["id"].as_u64()?)))
+        .collect();
     let dangers = row["dangers"].as_array()?;
     let mut territories = BTreeMap::new();
     for place in &sources.world.get("lieu")?.rows {
@@ -376,6 +390,13 @@ fn interception_policy(
             continue;
         };
         let settlement = settlements.iter().find(|settlement| settlement.id == id)?;
+        let state = settlement
+            .under_state
+            .then(|| {
+                let power = place["organisation_au_pouvoir"].as_str()?;
+                organisations.get(power).copied().map(EntityId)
+            })
+            .flatten();
         let place = place["id"].as_u64()?;
         let danger = dangers.iter().find(|danger| applies(danger, settlement))?;
         let seated = bands.iter().filter(|(_, seat)| **seat == Some(place));
@@ -384,6 +405,7 @@ fn interception_policy(
             kernel::Territory {
                 chance: u32::try_from(danger["rencontres_pour_mille"].as_u64()?).ok()?,
                 bands: seated.map(|(band, _)| EntityId(*band)).collect(),
+                state,
             },
         );
     }
@@ -406,6 +428,36 @@ fn interception_policy(
         grace: ticks("delai_de_reponse")?,
         respite: ticks("repit")?,
         repair: ticks("reparation")?,
+        bounty: thousandths(&row["prime_credits"])?,
+        wounded: ticks("blesses_pour_mille")?,
+    })
+}
+
+/// An amount given in whole credits, in thousandths of a credit.
+fn thousandths(credits: &Value) -> Option<i64> {
+    credits.as_i64()?.checked_mul(1000)
+}
+
+fn reputation_policy(row: &Value) -> Option<kernel::ReputationPolicy> {
+    let deed = |name: &str| {
+        Some(kernel::Deed {
+            everywhere: row[name]["partout"].as_i64()?,
+            client: row[name]["client"].as_i64()?,
+        })
+    };
+    let tiers = row["paliers"].as_array()?.iter().map(|tier| {
+        Some(kernel::Tier {
+            payment: thousandths(&tier["paiement_credits"])?,
+            points: tier["points"].as_i64()?,
+        })
+    });
+    Some(kernel::ReputationPolicy {
+        delivered: deed("livraison")?,
+        defaulted: deed("defaut")?,
+        repelled: deed("pirate_repousse")?,
+        surrendered: deed("cargaison_cedee")?,
+        limit: row["borne"].as_i64()?,
+        tiers: tiers.collect::<Option<_>>()?,
     })
 }
 

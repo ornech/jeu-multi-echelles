@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reputation-du-monde-de-depart",
+  "description": "Points de réputation d'un transporteur selon ses actes, et contrats que les clients réservent aux mieux considérés.",
+  "type": "object",
+  "$defs": {
+    "acte": {
+      "type": "object",
+      "properties": {
+        "partout": {"type": "integer", "minimum": -1000, "maximum": 1000, "description": "Points auprès de tous les clients."},
+        "client": {"type": "integer", "minimum": -1000, "maximum": 1000, "description": "Points auprès du client du contrat concerné."}
+      },
+      "required": ["partout", "client"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "livraison": {"$ref": "#/$defs/acte"},
+    "defaut": {"$ref": "#/$defs/acte"},
+    "pirate_repousse": {"$ref": "#/$defs/acte"},
+    "cargaison_cedee": {"$ref": "#/$defs/acte"},
+    "borne": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Aucun compte ne dépasse ce nombre de points, en bien comme en mal."},
+    "paliers": {
+      "type": "array",
+      "description": "Contrats réservés : à partir de ce paiement, il faut au moins ce nombre de points.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "paiement_credits": {"type": "integer", "minimum": 1, "maximum": 1000000000, "description": "Paiement de l'offre entière, en crédits."},
+          "points": {"type": "integer", "minimum": -1000, "maximum": 1000}
+        },
+        "required": ["paiement_credits", "points"],
+        "additionalProperties": false
+      }
+    },
+    "statut": {"const": "DÉCISION DE CONCEPTION"},
+    "source": {"type": "string", "minLength": 1},
+    "provisoire": {"const": true},
+    "remplace_par": {"type": "string", "minLength": 1}
+  },
+  "required": ["livraison", "defaut", "pirate_repousse", "cargaison_cedee", "borne", "paliers", "statut", "source", "provisoire", "remplace_par"],
+  "additionalProperties": false
+}

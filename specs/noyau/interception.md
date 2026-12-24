@@ -27,8 +27,22 @@ Donner un risque au transport de marchandises. Un vaisseau chargé peut être at
 - Une déconnexion pendant l'attaque revient à céder la cargaison.
 - `@simplification` : la cargaison volée sort du monde comme une perte. Remplacée par sa revente par les pirates.
 
+### Prime
+- Un agresseur repoussé ou détruit rapporte une prime d'un montant unique à celui qui donne l'issue.
+- L'État qui contrôle le lieu quitté ou rejoint la paie sur son compte. Sans État, pas de prime.
+- Un trésor insuffisant verse ce qu'il contient ; le joueur voit la somme due et la somme versée.
+
+### Blessés
+Chaque système endommagé peut blesser chaque personne à bord, par tirage. La blessure retire des points de vie comme un coup reçu, jamais le dernier.
+
+### Réputation
+- Des points cachés, partout et par client, suivent les livraisons, les défauts, les agresseurs repoussés et les cargaisons cédées. Une cargaison prise après une défaite n'en coûte pas.
+- Au-dessus d'un certain paiement, un client réserve son contrat aux transporteurs qui ont assez de points : l'offre reste visible, marquée comme réservée, et le noyau refuse son acceptation (`delivery_reputation_insufficient`).
+- Sous le premier palier, tout contrat reste ouvert.
+- `@simplification` : tous les clients connaissent aussitôt les faits. Remplacée par le jugement des organisations d'après les faits qu'elles connaissent.
+
 ## 4. Ce que sait l'équipage
-Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation.
+Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
 
 ## 5. Systèmes endommagés
 L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni départ, ni dégagement, ni saut ; radar en panne, plus d'image ; tourelle en panne, plus de tir. Un vol déjà lancé va à son terme.
@@ -45,7 +59,7 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 - Radar en panne : aucune cible, visée à l'œil.
 
 ## 7. Valeurs
-`data/monde-depart/pirates.json` et `client/data/combat.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
+`data/monde-depart/pirates.json`, `data/monde-depart/reputation.json`, le trésor des États dans `data/monde-depart/etats.toml` et `client/data/combat.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
 
 ## 8. Garanties
 Tests `crates/server/tests/interception.rs`.
@@ -62,6 +76,11 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T10 : une arrivée dépend du lieu rejoint, pas du lieu quitté.
 - IN-T11 : chaque établissement a son danger ; ceinture et relais sont plus dangereux que les capitales, la ceinture sans État plus que celle d'un État.
 - IN-T12 : une classe déclarée dans `proies` ne court que sa part du danger ; celle du vaisseau de départ est inférieure à 100 %.
+- IN-T13 : la prime passe du compte de l'État à celui du joueur ; une fuite ne rapporte rien.
+- IN-T14 : un trésor ne verse pas plus qu'il ne contient ; sans État, pas de prime.
+- IN-T15 : un système endommagé blesse sans tuer, toujours les mêmes personnes pour le même tirage.
+- IN-T16 : les suites de l'attaque restent connues le temps d'une réparation, même après un redémarrage.
+- IN-T17 : un agresseur repoussé ouvre des contrats réservés.
 
 ## 9. Hors périmètre
-Attaque des établissements eux-mêmes, blessés, prime, réputation, réparation par le joueur, combat entre joueurs.
+Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

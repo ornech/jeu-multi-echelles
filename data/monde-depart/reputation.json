@@ -1,0 +1,15 @@
+{
+  "livraison": {"partout": 1, "client": 1},
+  "defaut": {"partout": -1, "client": -2},
+  "pirate_repousse": {"partout": 2, "client": 0},
+  "cargaison_cedee": {"partout": 0, "client": -1},
+  "borne": 10,
+  "paliers": [
+    {"paiement_credits": 2000, "points": -2},
+    {"paiement_credits": 4000, "points": 3}
+  ],
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "JF, 2026-12-24 (la réputation joue d'abord sur les contrats proposés ; des contrats modestes restent toujours ouverts) ; valeurs choisies par Claude le 2026-12-24, à confirmer par JF",
+  "provisoire": true,
+  "remplace_par": "Jugement des organisations d'après les faits qu'elles connaissent"
+}

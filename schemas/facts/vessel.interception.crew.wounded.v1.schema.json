@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.interception.crew.wounded.v1.schema.json",
+  "title": "vessel.interception.crew.wounded",
+  "description": "A person aboard hurt by the hits the vessel took.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "character",
+    "hp_loss"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Vessel hit."
+    },
+    "character": {
+      "type": "integer",
+      "description": "Wounded person."
+    },
+    "hp_loss": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Points of health lost."
+    }
+  }
+}
