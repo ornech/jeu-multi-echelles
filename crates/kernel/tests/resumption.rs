@@ -402,12 +402,9 @@ fn rt_t03_each_refusal_changes_nothing() {
 
     // Both alongside AUBE, which is adrift.
     for (giver, receiver) in [(aube, secours), (secours, other), (secours, moored)] {
-        // Fuel goes both ways between two vessels alongside, whichever joined the other.
-        if giver != aube {
-            assert_refused(&mut kernel, 1_000, "flight_not_alongside", |k| {
-                transfer(k, 1_000, giver, receiver, 1)
-            });
-        }
+        assert_refused(&mut kernel, 1_000, "flight_not_alongside", |k| {
+            transfer(k, 1_000, giver, receiver, 1)
+        });
         assert_refused(&mut kernel, 1_000, "flight_not_alongside", |k| {
             tow(k, 1_000, giver, receiver, B1, 7_000)
         });
@@ -837,11 +834,7 @@ fn check_fleet(kernel: &Kernel, tick: u64, cuts: &[i64]) -> Tally {
             }
             TRANSFERRED => {
                 let (receiver, quantity) = (field("receiver"), field("quantity"));
-                assert!(
-                    place == Place::Alongside(receiver)
-                        || fleet[&receiver].0 == Place::Alongside(vessel),
-                    "{place:?}"
-                );
+                assert_eq!(place, Place::Alongside(receiver));
                 assert!(quantity > 0);
                 fleet.get_mut(&vessel).unwrap().1 -= quantity;
                 fleet.get_mut(&receiver).unwrap().1 += quantity;

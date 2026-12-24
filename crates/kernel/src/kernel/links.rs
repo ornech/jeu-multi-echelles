@@ -27,7 +27,10 @@ pub enum LinkStatus {
     Underway,
     /// On its way to the vessel of the reader.
     Joining,
+    /// The reader joined it, and can give it fuel.
     Alongside,
+    /// Held together too, but the reader did not join it.
+    Joined,
 }
 
 impl LinkStatus {
@@ -38,6 +41,7 @@ impl LinkStatus {
             LinkStatus::Underway => "underway",
             LinkStatus::Joining => "joining",
             LinkStatus::Alongside => "alongside",
+            LinkStatus::Joined => "joined",
         }
     }
 }
@@ -131,8 +135,11 @@ impl Kernel {
             Ok(VesselState::Alongside { target }) => target,
             _ => vessel,
         };
-        if joined(own) == joined(other) {
+        if joined(own) == other {
             return LinkStatus::Alongside;
+        }
+        if joined(own) == joined(other) {
+            return LinkStatus::Joined;
         }
         match self.vessel_state(other) {
             Ok(VesselState::Moored { .. } | VesselState::Holding { .. }) => LinkStatus::InPort,
@@ -250,7 +257,7 @@ impl Kernel {
         self.intent_fact(intent)
     }
 
-    /// The pilot gives fuel to the vessel alongside; it is a gift, no bill follows.
+    /// The pilot gives fuel to the vessel it joined; it is a gift, no bill follows.
     pub(super) fn give_fuel(
         &mut self,
         tick: u64,

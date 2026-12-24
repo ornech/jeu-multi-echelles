@@ -25,7 +25,7 @@
 ### Deux vaisseaux de joueurs
 - Deux vaisseaux de joueurs en vol autour du même corps central sont à portée de radio : la page DATA les montre l'un à l'autre, et ce qu'un joueur dit s'entend dans l'autre vaisseau.
 - Pour rejoindre un vaisseau, il faut qu'il ait coupé ses moteurs. Le capitaine qui rejoint part d'un quai ou de sa dérive, et finit à couple.
-- À couple, chaque capitaine peut donner du carburant à l'autre. C'est un don, sans paiement.
+- À couple, le capitaine qui a rejoint l'autre peut lui donner du carburant, pas l'inverse (règle RT existante, `reprise_et_remorquage.feature`). C'est un don, sans paiement.
 - Un dépanneur déjà en route n'est pas rappelé quand un ami fait le plein à sa place : il vient et se fait payer (simplification provisoire : l'annulation de l'appel la remplacera).
 - On ne passe pas à pied d'un vaisseau à l'autre à couple (simplification provisoire).
 

@@ -1680,6 +1680,9 @@ msgstr "VOUS REJOINT"
 msgid "client.mfd.data.status.alongside"
 msgstr "BORD À BORD"
 
+msgid "client.mfd.data.status.joined"
+msgstr "BORD À BORD, VOUS A REJOINT"
+
 msgid "client.mfd.key.previous_vessel"
 msgstr "VAISS\n▲"
 

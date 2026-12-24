@@ -1,6 +1,6 @@
 extends RefCounted
 ## DATA LINK: the vessels of the other players within reach, how far they are and what they do. A
-## vessel adrift can be joined; alongside, each can give the other fuel
+## vessel adrift can be joined; once alongside, the one that joined can give the other fuel
 ## (docs/decisions/2026-12-24-equipage-de-joueurs.md). Below, the tanker that can be called in
 ## flight: what it brings, when and for how much, then its approach and the filling
 ## (specs/noyau/service-de-depannage.md, section 3.11).

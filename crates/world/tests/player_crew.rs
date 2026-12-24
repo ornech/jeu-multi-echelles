@@ -452,9 +452,10 @@ fn a_player_joins_another_adrift_and_gives_it_fuel() {
     ));
     assert_eq!(crew.link(guest, 61).status, LinkStatus::Joining);
     let met = crew.alongside(captain, 61);
-    assert_eq!(crew.link(guest, met).status, LinkStatus::Alongside);
+    assert_eq!(crew.link(captain, met).status, LinkStatus::Alongside);
+    assert_eq!(crew.link(guest, met).status, LinkStatus::Joined);
 
-    // Fuel goes from either to the other, and nothing is lost.
+    // Fuel goes from the one that joined to the other, and nothing is lost.
     let tanks = |crew: &Crew| {
         (
             crew.console(captain, met).fuel,
@@ -469,8 +470,10 @@ fn a_player_joins_another_adrift_and_gives_it_fuel() {
     crew.submit_at(met, captain, "give", gift).unwrap();
     assert_eq!(tanks(&crew), (before.0 - given, before.1 + given));
     let back = crew.gift(guest, met, given);
-    crew.submit_at(met, guest, "back", back).unwrap();
-    assert_eq!(tanks(&crew), before);
+    assert_eq!(
+        crew.submit_at(met, guest, "back", back),
+        Err("departure.not_alongside")
+    );
     assert_eq!(crew.kernel.credit_balance(guest), account, "it is a gift");
     let too_much = crew.gift(captain, met, before.0 + 1);
     assert_eq!(

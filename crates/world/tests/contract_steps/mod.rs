@@ -54,6 +54,10 @@ fn idle_carriers(sources: &mut world::Sources, kept: Option<u64>) {
                 .as_u64()
                 .is_none_or(|organization| !owners.contains(&organization))
         });
+    // A tanker is paid on such an account.
+    if let Some(services) = sources.world.get_mut("service_de_depannage") {
+        services.rows.clear();
+    }
 }
 
 fn base() -> &'static Base {

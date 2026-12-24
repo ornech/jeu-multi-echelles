@@ -1602,9 +1602,7 @@ impl Flight {
     ) -> Result<(EntityId, EntityId, i64), FlightError> {
         let giver = Self::vessel(field(fact, "vessel_id")?, around)?;
         let receiver = Self::vessel(field(fact, "receiver")?, around)?;
-        // Whichever of the two joined the other.
-        self.alongside(giver, receiver)
-            .or_else(|_| self.alongside(receiver, giver))?;
+        self.alongside(giver, receiver)?;
         let quantity = field(fact, "quantity")?;
         if quantity < 1 || quantity > self.tank(giver) || quantity > self.room(receiver, around)? {
             return Err(FlightError::BadQuantity);
