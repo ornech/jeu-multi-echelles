@@ -797,7 +797,7 @@ func _sync_game_controls() -> void:
 ## the focus and the key would never reach `_unhandled_input`).
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and aboard != null:
-		if talk_line.visible:
+		if talk_line != null and talk_line.visible:
 			if event.keycode == KEY_ESCAPE:
 				talk_line.close()
 				get_viewport().set_input_as_handled()
