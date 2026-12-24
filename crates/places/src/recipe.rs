@@ -60,6 +60,10 @@ pub struct Recipe {
     pub(crate) police_repeat_fine_credits: u64,
     pub(crate) police_violence_fine_credits: u64,
     pub(crate) police_expulsion_world_ms: u64,
+    pub(crate) police_inhabitants_per_officer: u64,
+    pub(crate) police_relief_world_ms: u64,
+    /// The officers and the warnings of each reinforcement, in order.
+    pub(crate) police_reinforcements: Vec<(u64, u64)>,
     pub(crate) canteen_price_credits: u64,
     pub(crate) clinic_price_credits: u64,
     pub(crate) maintenance_hp: u64,
@@ -304,6 +308,27 @@ impl Recipe {
                 &file["police_expulsion_monde_ms"],
                 "police_expulsion_monde_ms",
             )?,
+            police_inhabitants_per_officer: positive(
+                &file["police_habitants_par_agent"],
+                "police_habitants_par_agent",
+            )?,
+            police_relief_world_ms: positive(
+                &file["police_releve_monde_ms"],
+                "police_releve_monde_ms",
+            )?,
+            police_reinforcements: file["police_renforts"]
+                .as_array()
+                .ok_or_else(|| invalid("police_renforts"))?
+                .iter()
+                .map(|wave| {
+                    Ok((
+                        positive(&wave["agents"], "police_renforts")?,
+                        wave["sommations"]
+                            .as_u64()
+                            .ok_or_else(|| invalid("police_renforts"))?,
+                    ))
+                })
+                .collect::<Result<_, _>>()?,
             repair_min_real_ms: positive(
                 &file["maintenance_reparation_min_reelle_ms"],
                 "maintenance_reparation_min_reelle_ms",

@@ -750,6 +750,9 @@ pub enum ServerMessage {
         /// The world time, in milliseconds, until which the port is closed to the character.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         port_closed_until_ms: Option<u64>,
+        /// The authorities that want the character.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        wanted: Vec<WantedNotice>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         trade_counters: Vec<StationTradeCounter>,
         /// Doors out of order in the place or the vessel the character is in.
@@ -1389,6 +1392,12 @@ pub struct StationShot {
 #[serde(deny_unknown_fields)]
 pub struct StationPolice {
     pub room: String,
+    /// The reinforcements called so far.
+    #[serde(default)]
+    pub wave: u32,
+    /// The officers stop a wanted person.
+    #[serde(default)]
+    pub wanted: bool,
     pub warnings: u32,
     pub observed: Option<u32>,
     pub addressed_to_me: bool,
@@ -1422,6 +1431,17 @@ pub struct StationPolice {
     pub fine: Option<i64>,
     #[serde(default)]
     pub owed: i64,
+}
+
+/// An authority wants the character until the bail is paid.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WantedNotice {
+    pub authority: String,
+    pub bail: i64,
+    pub decimals: u32,
+    /// The character is at a place of this authority, whose counters are closed to it.
+    pub here: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

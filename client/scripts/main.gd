@@ -234,6 +234,7 @@ func _enter_aboard() -> void:
 	aboard.vessel_command_requested.connect(_command_vessel)
 	aboard.equipment_order_requested.connect(_order_equipment)
 	aboard.quests_received.connect(_quests_received)
+	aboard.wanted_received.connect(func(list: Array) -> void: datapad.wanted = list)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)

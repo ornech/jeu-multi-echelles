@@ -1085,7 +1085,7 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
     kernel
         .submit_intent(8, &intent(shooter, "rearm", presence(true)))
         .unwrap();
-    let mastered_at = police_master_player(&mut kernel, shooter, station, 8);
+    let mastered_at = police_master_player(&mut kernel, shooter, station, 1, 8);
     kernel.submit_intent(mastered_at, &contact).unwrap();
     assert!(matches!(
         kernel.intent_status(&contact),
@@ -1658,6 +1658,7 @@ fn police_master_player(
     kernel: &mut Kernel,
     character: EntityId,
     station: EntityId,
+    officer: u64,
     start: u64,
 ) -> u64 {
     let layout: serde_json::Value =
@@ -1676,7 +1677,7 @@ fn police_master_player(
                     session_character: character,
                     body: IntentBody::Contact {
                         kind: 2,
-                        target: 1,
+                        target: officer,
                         aux: 0,
                         station: true,
                         room: format!("port_{module}_room"),
@@ -1704,7 +1705,7 @@ fn police_master_player(
                 intent_id: format!("premature-cuff-{hit}"),
                 character,
                 session_character: character,
-                body: IntentBody::StationPoliceContact { officer: 1 },
+                body: IntentBody::StationPoliceContact { officer },
             };
             assert_eq!(
                 kernel.submit_intent(tick, &premature).unwrap_err().reason(),
@@ -1793,7 +1794,7 @@ fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
             .collect(),
         )
         .unwrap();
-    let mastered_at = police_master_player(&mut loaded.kernel, character, station, 1);
+    let mastered_at = police_master_player(&mut loaded.kernel, character, station, 1, 1);
     loaded
         .kernel
         .submit_intent(
@@ -2285,7 +2286,7 @@ fn the_police_reminds_then_fines_then_expels() {
         kernel.police_gravity(station),
         Some(kernel::Gravity::Serious)
     );
-    let mastered = police_master_player(&mut kernel, character, station, 41);
+    let mastered = police_master_player(&mut kernel, character, station, 1, 41);
     let held = kernel.credit_available(character).unwrap();
     act(&mut kernel, mastered, "cuff", contact).unwrap();
     let fine = 1_000 * scale;
@@ -2323,6 +2324,323 @@ fn the_police_reminds_then_fines_then_expels() {
         replayed.port_closed_until(station, character),
         Some(until),
         "a replay keeps the expulsion"
+    );
+}
+
+#[test]
+fn the_police_sends_reinforcements_then_wants_the_killer() {
+    let loaded = crewed_world().unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let station = kernel
+        .moored_at(kernel.vessel_view(character).unwrap().vessel)
+        .unwrap();
+    let inhabitants = |kernel: &Kernel| -> i64 {
+        kernel
+            .population()
+            .cohorts()
+            .filter(|(_, cohort)| cohort.station == station)
+            .map(|(_, cohort)| cohort.headcount)
+            .sum()
+    };
+    let layout: serde_json::Value =
+        serde_json::from_str(kernel.place_layout(station).unwrap().1).unwrap();
+    let share = layout["police_inhabitants_per_officer"].as_i64().unwrap();
+    let people = inhabitants(&kernel);
+    let strength = usize::try_from(people / share).unwrap().max(2);
+    let scale = 10_i64.pow(u32::try_from(kernel.credit_unit().unwrap().1).unwrap());
+    let act = |kernel: &mut Kernel, tick: u64, name: &str, body: IntentBody| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("{name}-{tick}"),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .map(|_| ())
+            .map_err(|refusal| refusal.reason())
+    };
+    let presence = |armed, present| IntentBody::StationPresence {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed,
+        present,
+    };
+    let living = |kernel: &Kernel| -> Vec<u64> {
+        kernel
+            .police_seen(station)
+            .into_iter()
+            .filter(|(_, id, _)| kernel.crew_hp(*id) != Some(0))
+            .map(|(handle, _, _)| handle)
+            .collect()
+    };
+
+    let mut tick = 1;
+    let mut waves = Vec::new();
+    let mut killed = 0;
+    loop {
+        let officers = living(&kernel);
+        waves.push(officers.len());
+        for handle in &officers {
+            while living(&kernel).contains(handle) {
+                act(
+                    &mut kernel,
+                    tick,
+                    &format!("draw-{handle}"),
+                    presence(true, true),
+                )
+                .unwrap();
+                act(
+                    &mut kernel,
+                    tick,
+                    &format!("shot-{handle}"),
+                    IntentBody::StationShotFired {
+                        module: 0,
+                        x_mm: 1000,
+                        y_mm: 1000,
+                    },
+                )
+                .unwrap();
+                let hit = IntentBody::StationCharacterHit { handle: *handle };
+                act(&mut kernel, tick, &format!("hit-{handle}"), hit).unwrap();
+                tick += 1;
+            }
+            killed += 1;
+        }
+        assert!(
+            living(&kernel).is_empty(),
+            "{:?}",
+            kernel.police_seen(station)
+        );
+        kernel.advance_port_police(tick, 24, 60_000).unwrap();
+        kernel.advance_port_police(tick + 2, 24, 60_000).unwrap();
+        tick += 3;
+        if living(&kernel).is_empty() {
+            break;
+        }
+    }
+    assert_eq!(killed, strength, "{waves:?}");
+
+    // Nobody left: the counters close and the authority wants the killer, one bail per death.
+    let bail = 2_500 * scale * i64::try_from(killed).unwrap();
+    assert!(kernel.port_police(station).unwrap().closed);
+    assert_eq!(kernel.wanted_at(station, character), Some(bail));
+    assert_eq!(
+        act(&mut kernel, tick, "terminal", IntentBody::TerminalOpen),
+        Err("police.wanted")
+    );
+
+    // A day later two inhabitants took the post, and they go and stop the killer.
+    act(&mut kernel, tick, "holster", presence(false, true)).unwrap();
+    let day = 24 * 60;
+    kernel.advance_port_police(tick + 10, 24, 60_000).unwrap();
+    assert!(living(&kernel).is_empty());
+    let relief = tick + day;
+    kernel.advance_to(relief).unwrap();
+    kernel.advance_port_police(relief, 24, 60_000).unwrap();
+    assert_eq!(living(&kernel).len(), 2);
+    let police = kernel.port_police(station).unwrap();
+    assert!(!police.closed && police.wanted, "{police:?}");
+    assert_eq!(kernel.police_gravity(station), Some(kernel::Gravity::Fatal));
+    assert_eq!(kernel.police_bail_amount(station), Some(bail));
+
+    let log = kernel.fact_log().clone();
+    let head = log.head();
+    let replayed = Kernel::restore(&loaded.zero_snapshot, log, head).unwrap();
+    assert_eq!(replayed.police_seen(station), kernel.police_seen(station));
+    assert_eq!(replayed.wanted_at(station, character), Some(bail));
+
+    // The notice holds in the places of the same authority only.
+    let authority = kernel.police_authority(station);
+    let places: Vec<EntityId> = kernel
+        .population()
+        .cohorts()
+        .map(|(_, cohort)| cohort.station)
+        .collect();
+    assert!(
+        places
+            .iter()
+            .any(|place| kernel.police_authority(*place) != authority)
+    );
+    for place in places {
+        let same = kernel.police_authority(place) == authority;
+        assert_eq!(kernel.wanted_at(place, character), same.then_some(bail));
+    }
+
+    // Beyond the means of the killer, the bail becomes a debt and settles the notice.
+    let officer = living(&kernel)[0];
+    let mastered = police_master_player(&mut kernel, character, station, officer, relief + 1);
+    act(
+        &mut kernel,
+        mastered,
+        "cuff",
+        IntentBody::StationPoliceContact { officer },
+    )
+    .unwrap();
+    let wake = kernel
+        .contact_states(character, mastered)
+        .into_iter()
+        .find(|state| state.kind == 8 && state.target == character.0)
+        .unwrap()
+        .until;
+    let post = kernel.port_police(station).unwrap().escort_post.unwrap();
+    let arrival = IntentBody::StationPoliceEscort {
+        module: post,
+        x_mm: 1000,
+        y_mm: 1000,
+        arrived: true,
+    };
+    act(&mut kernel, wake, "arrive", arrival).unwrap();
+    act(&mut kernel, wake, "bail", IntentBody::StationPoliceBail).unwrap();
+    assert!(kernel.fines_owed(character) > 0);
+    assert_eq!(kernel.wanted_at(station, character), None);
+    assert!(kernel.wanted_notices(character).is_empty());
+    walk_to_vessel(&mut kernel, character, station, wake);
+    assert!(kernel.port_closed_until(station, character).is_some());
+}
+
+#[test]
+fn reinforcements_warn_once_then_fire_until_the_weapon_is_put_away() {
+    let mut kernel = crewed_world().unwrap().kernel;
+    let character = controlled(&kernel);
+    let station = kernel
+        .moored_at(kernel.vessel_view(character).unwrap().vessel)
+        .unwrap();
+    let act = |kernel: &mut Kernel, tick: u64, name: &str, body: IntentBody| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("{name}-{tick}"),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .unwrap();
+    };
+    let presence = |armed| IntentBody::StationPresence {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed,
+        present: true,
+    };
+    let mut tick = 1;
+    for (handle, id, _) in kernel.police_seen(station) {
+        while kernel.crew_hp(id) != Some(0) {
+            act(&mut kernel, tick, "draw", presence(true));
+            act(
+                &mut kernel,
+                tick,
+                "shot",
+                IntentBody::StationShotFired {
+                    module: 0,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                },
+            );
+            act(
+                &mut kernel,
+                tick,
+                "hit",
+                IntentBody::StationCharacterHit { handle },
+            );
+            tick += 1;
+        }
+    }
+    let hp = kernel.crew_hp(character).unwrap();
+    let mut seen = Vec::new();
+    while kernel.port_police(station).unwrap().wave_shots < 2 {
+        kernel.advance_port_police(tick, 24, 60_000).unwrap();
+        let police = kernel.port_police(station).unwrap();
+        seen.push((police.wave, police.warnings, police.wave_shots));
+        tick += 1;
+        assert!(tick < 100, "{seen:?}");
+    }
+    assert!(seen.contains(&(1, 1, 0)), "{seen:?}");
+    assert!(
+        seen.iter()
+            .all(|(wave, warnings, _)| *wave == 0 || *warnings <= 1)
+    );
+    assert!(kernel.crew_hp(character).unwrap() < hp);
+
+    act(&mut kernel, tick, "holster", presence(false));
+    let hp = kernel.crew_hp(character);
+    kernel.advance_port_police(tick + 20, 24, 60_000).unwrap();
+    assert_eq!(kernel.crew_hp(character), hp);
+    assert_eq!(kernel.port_police(station).unwrap().wave, 1);
+}
+
+#[test]
+fn fleeing_after_defying_the_police_brings_the_fine_and_the_expulsion() {
+    let mut kernel = crewed_world().unwrap().kernel;
+    let character = controlled(&kernel);
+    let station = kernel
+        .moored_at(kernel.vessel_view(character).unwrap().vessel)
+        .unwrap();
+    let act = |kernel: &mut Kernel, tick: u64, name: &str, body: IntentBody| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("{name}-{tick}"),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .map(|_| ())
+            .map_err(|refusal| refusal.reason())
+    };
+    let presence = |armed, present| IntentBody::StationPresence {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed,
+        present,
+    };
+    act(&mut kernel, 1, "draw", presence(true, true)).unwrap();
+    act(
+        &mut kernel,
+        1,
+        "shot",
+        IntentBody::StationShotFired {
+            module: 0,
+            x_mm: 1000,
+            y_mm: 1000,
+        },
+    )
+    .unwrap();
+    let mut tick = 1;
+    while !kernel.port_police(station).unwrap().fired {
+        tick += 1;
+        assert!(tick < 100, "the police fires on a weapon kept out");
+        kernel.advance_port_police(tick, 24, 60_000).unwrap();
+    }
+    assert_eq!(
+        kernel.police_gravity(station),
+        Some(kernel::Gravity::Serious)
+    );
+    let scale = 10_i64.pow(u32::try_from(kernel.credit_unit().unwrap().1).unwrap());
+    let before = kernel.credit_balance(character).unwrap() - kernel.fines_owed(character);
+    act(&mut kernel, tick, "leave", presence(false, false)).unwrap();
+    let left = tick + 20;
+    kernel.advance_port_police(left, 24, 60_000).unwrap();
+    let after = kernel.credit_balance(character).unwrap() - kernel.fines_owed(character);
+    assert_eq!(before - after, 1_000 * scale);
+    assert_eq!(kernel.wanted_at(station, character), None);
+    assert_eq!(
+        kernel.port_closed_until(station, character),
+        Some(left + 24 * 60)
+    );
+    assert_eq!(
+        act(&mut kernel, left + 1, "back", presence(false, true)),
+        Err("police.expelled")
     );
 }
 

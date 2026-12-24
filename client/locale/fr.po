@@ -1755,6 +1755,12 @@ msgstr "OFF · STBY · ON · IDENT"
 msgid "client.mfd.comm.messages"
 msgstr "MESSAGES"
 
+msgid "client.mfd.comm.wanted"
+msgstr "AVIS DE RECHERCHE : {authority}"
+
+msgid "client.mfd.comm.wanted_bail"
+msgstr "Caution {amount}, à payer au poste de police"
+
 msgid "client.mfd.comm.waiting_server"
 msgstr "CANAL NON DISPONIBLE"
 
@@ -2830,6 +2836,9 @@ msgstr "Solde : {amount}"
 msgid "client.datapad.credits.available"
 msgstr "Disponible : {amount}"
 
+msgid "client.datapad.credits.wanted"
+msgstr "Recherché : {authority}. Caution : {amount}"
+
 msgid "client.datapad.credits.fines"
 msgstr "Amendes à payer : {amount}"
 
@@ -3084,6 +3093,24 @@ msgstr "Nous vous avions prévenu : amende de {amount}."
 
 msgid "client.police.owed"
 msgstr "Il vous reste {amount} à payer : cette dette sera prélevée dès que vous en aurez les moyens."
+
+msgid "client.police.reinforcements"
+msgstr "Des renforts de police arrivent : une seule sommation, puis ils tirent tant que vous gardez l'arme en main. Rangez-la pour être arrêté sans autre blessure."
+
+msgid "client.police.intervention"
+msgstr "Le groupe d'intervention arrive : il tire sans sommation sur une personne armée. Rangez votre arme pour être arrêté vivant."
+
+msgid "client.police.wanted"
+msgstr "Vous êtes recherché : {authority}. Ses comptoirs vous sont fermés et sa police vous arrêtera. Caution : {amount}."
+
+msgid "client.police.wanted_here"
+msgstr "Recherché ici : comptoirs fermés. Laissez-vous arrêter et payez la caution de {amount} pour y mettre fin."
+
+msgid "client.police.wanted_arrest"
+msgstr "Police ! Vous êtes recherché. Rangez votre arme et ne bougez plus."
+
+msgid "police.wanted"
+msgstr "Service refusé : vous êtes recherché ici. Laissez-vous arrêter et payez la caution."
 
 msgid "client.police.expulsion"
 msgstr "Amende de {amount}. Suivez-nous à votre vaisseau : vous quittez le port."

@@ -62,7 +62,7 @@ La réponse suit ce que les tirs ont fait, pas le seul fait d'avoir tiré.
 | 1 | tir sans victime, arme rangée | rappel à la loi : ni menottes, ni amende |
 | 2 | nouveau tir sans victime, au cours de l'intervention ou plus tard dans le même port | amende de 300 crédits, sans menottes |
 | 3 | personne blessée, ou arme encore sortie après les sommations | menottes, amende de 1 000 crédits, expulsion |
-| 4 | mort d'une personne, ou policier touché | arrestation et caution de 2 500 crédits, comme décrit ci-dessous |
+| 4 | mort d'une personne, ou policier touché | arrestation et caution de 2 500 crédits par mort, comme décrit ci-dessous |
 
 Une amende prend aussitôt ce que le personnage possède ; le reste est une dette envers le port, prélevée en une fois dès que le solde disponible la couvre. L'expulsion reconduit le personnage à pied jusqu'au quai, ascenseur compris ; le port lui est ensuite fermé 24 heures du monde (une heure réelle). Depuis son vaisseau, il peut toujours faire le plein et partir ; une livraison dans ce port attend.
 
@@ -74,6 +74,30 @@ Montants et durée : CHOIX FICTIF de JF, dans la recette des ports (`data/lieux/
 | IP-T11 | Le tir sans victime suivant est puni de l'amende de récidive, sans menottes. |
 | IP-T12 | L'arme gardée sortie après les sommations, ou une personne blessée, entraîne menottes, amende et reconduite au quai ; le port refuse ensuite la présence du personnage jusqu'au terme, puis l'accepte. |
 | IP-T13 | Ce qui manque pour une amende ou une caution devient une dette ; elle est prélevée entière dès que le solde la couvre ; le rejeu donne le même état. |
+
+## Renforts, relève et avis de recherche — choix de JF du 24 décembre 2026
+
+La police d'un lieu dépend de sa population : un agent pour 1 000 habitants, deux au moins. Ses agents sont des habitants, tirés de la population du lieu au moment où ils interviennent. Quand plus aucun agent n'est debout face au tireur, la vague suivante arrive après le même délai que la patrouille.
+
+| Vague | Effectif | Conduite envers une personne armée |
+| --- | --- | --- |
+| patrouille | 2 | trois sommations, puis un tir |
+| renforts | 4 | une sommation, puis des tirs répétés |
+| groupe d'intervention, autant de fois que l'effectif le permet | 8 | des tirs répétés, sans sommation |
+
+Ranger son arme arrête les tirs à chaque vague et permet une arrestation. L'arrivée des renforts et leur conduite sont annoncées au joueur.
+
+Quand l'effectif est épuisé, ou quand le tireur s'enfuit après une mort, l'autorité du lieu (son État ou son conseil, à défaut le lieu) le déclare recherché : dans tous ses lieux, les comptoirs et les services lui sont refusés, sauf le carburant, et la police vient l'arrêter dès qu'il entre dans le port. La caution est de 2 500 crédits par personne tuée ; la payer, ou la devoir, met fin à l'avis. Fuir après des faits de degré 3 entraîne l'amende et l'expulsion par contumace. Les agents morts sont remplacés 24 heures du monde plus tard.
+
+Effectifs, délais et montants : CHOIX FICTIF de JF, dans la recette des ports. L'interception en vol par la marine n'est pas décrite ici.
+
+| Repère | Garantie |
+| --- | --- |
+| IP-T14 | Les vagues se suivent jusqu'à l'effectif que donne la population, jamais au-delà ; chaque agent est une personne de cette population. |
+| IP-T15 | Les renforts font une seule sommation, puis tirent jusqu'à ce que l'arme soit rangée ; aucun tir ne suit. |
+| IP-T16 | Effectif épuisé : l'avis de recherche vaut dans les lieux de la même autorité et nulle part ailleurs ; les services y sont refusés. |
+| IP-T17 | La relève arrive au terme prévu et va arrêter la personne recherchée ; la caution payée ou due met fin à l'avis ; le rejeu donne le même état. |
+| IP-T18 | Fuir après avoir gardé son arme sortie entraîne l'amende et l'expulsion, sans avis de recherche. |
 
 ## Escorte et caution — demandes validées par JF le 15 décembre 2026
 

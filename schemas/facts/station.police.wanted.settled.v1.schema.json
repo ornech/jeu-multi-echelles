@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.wanted.settled.v1.schema.json",
+  "title": "station.police.wanted.settled",
+  "description": "The notice of an authority falls: its bail is paid, or owed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "target",
+    "authority"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "authority": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ]
+}

@@ -216,6 +216,15 @@ pub trait WorldPort: Send {
     fn port_closed_until(&self, _station: EntityId, _character: EntityId) -> Option<u64> {
         None
     }
+    fn police_seen(&self, _station: EntityId) -> Vec<(u64, EntityId, String)> {
+        Vec::new()
+    }
+    fn wanted_notices(&self, _character: EntityId) -> Vec<(EntityId, String, i64)> {
+        Vec::new()
+    }
+    fn police_authority(&self, station: EntityId) -> EntityId {
+        station
+    }
     fn fines_owed(&self, _character: EntityId) -> i64 {
         0
     }
@@ -740,6 +749,15 @@ impl WorldPort for Kernel {
     }
     fn port_closed_until(&self, station: EntityId, character: EntityId) -> Option<u64> {
         Kernel::port_closed_until(self, station, character)
+    }
+    fn police_seen(&self, station: EntityId) -> Vec<(u64, EntityId, String)> {
+        Kernel::police_seen(self, station)
+    }
+    fn wanted_notices(&self, character: EntityId) -> Vec<(EntityId, String, i64)> {
+        Kernel::wanted_notices(self, character)
+    }
+    fn police_authority(&self, station: EntityId) -> EntityId {
+        Kernel::police_authority(self, station)
     }
     fn fines_owed(&self, character: EntityId) -> i64 {
         Kernel::fines_owed(self, character)

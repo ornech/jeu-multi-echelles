@@ -38,6 +38,8 @@ var available := 0
 var balance_decimals := 0
 ## Unpaid fines, taken by the server as soon as the credits suffice.
 var fines := 0
+## The authorities that want the character, as the aboard image gives them.
+var wanted: Array = []
 var balance_refusal := ""
 var _baseline := false
 ## Accepted personal parcel requests, as the aboard image gives them (quete-du-colis-personnel.md,

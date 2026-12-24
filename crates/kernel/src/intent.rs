@@ -345,6 +345,23 @@ pub enum IntentBody {
 }
 
 impl IntentBody {
+    /// Whether the intent asks a counter or a service of the port, all closed to a person
+    /// wanted there. Fuel stays: a vessel can always leave.
+    pub(crate) fn is_port_service(&self) -> bool {
+        matches!(
+            self,
+            IntentBody::CanteenMealOrder { .. }
+                | IntentBody::ClinicCareOrder { .. }
+                | IntentBody::ShopItemOrder { .. }
+                | IntentBody::VesselOrder { .. }
+                | IntentBody::EquipmentOrder { .. }
+                | IntentBody::QuestAccept { .. }
+                | IntentBody::CounterEnter { .. }
+                | IntentBody::TerminalOpen
+                | IntentBody::DeliveryContractAccept { .. }
+        )
+    }
+
     /// Whether only the one who commands the vessel decides this: its flight, its money, its
     /// contracts and its systems.
     pub(crate) fn is_for_the_captain(&self) -> bool {

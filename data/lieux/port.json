@@ -44,6 +44,18 @@
   "police_amende_recidive_credits": 300,
   "police_amende_violence_credits": 1000,
   "police_expulsion_monde_ms": 86400000,
+  "police_habitants_par_agent": 1000,
+  "police_releve_monde_ms": 86400000,
+  "police_renforts": [
+    {
+      "agents": 4,
+      "sommations": 1
+    },
+    {
+      "agents": 8,
+      "sommations": 0
+    }
+  ],
   "guichet": "guichet",
   "grands_ports": {
     "capitale": [

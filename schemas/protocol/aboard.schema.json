@@ -247,6 +247,37 @@
       "minimum": 0,
       "description": "World time, in milliseconds, until which the port of the station is closed to the character."
     },
+    "wanted": {
+      "type": "array",
+      "description": "The authorities that want the character until the bail is paid.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "authority",
+          "bail",
+          "decimals",
+          "here"
+        ],
+        "properties": {
+          "authority": {
+            "type": "string"
+          },
+          "bail": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "here": {
+            "type": "boolean",
+            "description": "The character is at a place of this authority: its counters are closed to it."
+          }
+        }
+      }
+    },
     "port_police": {
       "type": "object",
       "additionalProperties": false,
@@ -285,6 +316,15 @@
         "alert_tick": {
           "type": "integer",
           "minimum": 0
+        },
+        "wave": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Reinforcements called so far; 0 for the patrol of the port."
+        },
+        "wanted": {
+          "type": "boolean",
+          "description": "The officers stop a wanted person."
         },
         "arrest": {
           "type": "boolean",

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.deployed.v1.schema.json",
+  "title": "station.police.deployed",
+  "description": "An officer comes to the port of a station.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "officer",
+    "wave",
+    "drawn"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "officer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "wave": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Rank of the reinforcements during an incident; 0 for the relief of the patrol."
+    },
+    "drawn": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "1 when the officer was just drawn from the inhabitants."
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}

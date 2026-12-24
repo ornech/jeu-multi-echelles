@@ -1995,6 +1995,13 @@ impl Kernel {
         {
             return Err(IntentRejection::Projectile("police.handcuffed"));
         }
+        if intent.body.is_port_service()
+            && self
+                .delivery_station_for_character(intent.character)
+                .is_ok_and(|station| self.wanted_at(station, intent.character).is_some())
+        {
+            return Err(IntentRejection::Projectile("police.wanted"));
+        }
         if intent.body.is_for_the_captain() && self.is_crew_guest(intent.character) {
             return Err(IntentRejection::Crew(
                 crate::intent::CrewRefusal::CaptainOnly,
@@ -2705,6 +2712,10 @@ impl Kernel {
 
     fn station_character_target(&self, station: EntityId, handle: u64) -> Option<EntityId> {
         let index = usize::try_from(handle.checked_sub(1)?).ok()?;
+        if let Some(drawn) = index.checked_sub(DRAWN_OFFICER_HANDLES) {
+            let officers = self.log.state().port_incidents.officers_of(station);
+            return officers.get(drawn).copied();
+        }
         self.station_people(station).get(index).copied()
     }
 
@@ -2725,6 +2736,136 @@ impl Kernel {
             .iter()
             .map(|(id, _)| *id)
             .chain(inhabitants)
+            .chain(
+                self.log
+                    .state()
+                    .port_incidents
+                    .officers_of(station)
+                    .iter()
+                    .copied(),
+            )
+            .collect()
+    }
+
+    /// The officers of a station with their handles: those of the starting world, then those
+    /// drawn from its inhabitants, whose handles never move when a quest inhabitant leaves.
+    fn police_officers(&self, station: EntityId) -> Vec<(u64, EntityId)> {
+        let own = self
+            .characters_at(station)
+            .into_iter()
+            .map(|(id, _)| id)
+            .enumerate();
+        let drawn = self
+            .log
+            .state()
+            .port_incidents
+            .officers_of(station)
+            .iter()
+            .enumerate()
+            .map(|(index, id)| (DRAWN_OFFICER_HANDLES + index, *id));
+        own.chain(drawn)
+            .map(|(index, id)| (index as u64 + 1, id))
+            .collect()
+    }
+
+    /// The living officers who answer in the port: the reinforcements called for the open
+    /// incident, or the two of the patrol.
+    fn police_on_duty(&self, station: EntityId) -> Vec<(u64, EntityId)> {
+        let incidents = &self.log.state().port_incidents;
+        let open = incidents.police_at(station).filter(|police| !police.closed);
+        let deployed = incidents.deployed_at(station);
+        let mut officers = self.police_officers(station);
+        if open.is_some_and(|police| police.wave > 0) {
+            officers.retain(|(_, id)| deployed.contains(id));
+        } else {
+            // Whoever dies during the incident is not replaced by an officer off duty.
+            officers.retain(|(_, id)| {
+                self.crew_dead_at(*id)
+                    .is_none_or(|death| open.is_some_and(|police| death >= police.alert_tick))
+            });
+            officers.truncate(PATROL);
+        }
+        officers.retain(|(_, id)| self.crew_hp(*id) != Some(0));
+        officers
+    }
+
+    /// The officers seen in the port, with handle and name: those on duty and the dead.
+    pub fn police_seen(&self, station: EntityId) -> Vec<(u64, EntityId, String)> {
+        let on_duty = self.police_on_duty(station);
+        self.police_officers(station)
+            .into_iter()
+            .filter(|(handle, id)| {
+                self.crew_hp(*id) == Some(0) || on_duty.iter().any(|(duty, _)| duty == handle)
+            })
+            .map(|(handle, id)| {
+                let name = self.entities().name_of(id).map(ToString::to_string);
+                let name = name.or_else(|| self.log.state().quests.inhabitant_name(id));
+                (handle, id, name.unwrap_or_default())
+            })
+            .collect()
+    }
+
+    /// How many officers a station can still send: one per given number of inhabitants, less
+    /// those lost since the last relief.
+    fn police_strength(&self, tick: u64, station: EntityId) -> usize {
+        let layout = self.place_plan(station);
+        let share = layout.and_then(|layout| layout["police_inhabitants_per_officer"].as_u64());
+        let inhabitants: u64 = self
+            .log
+            .state()
+            .population
+            .cohorts()
+            .filter(|(_, cohort)| cohort.station == station)
+            .filter_map(|(_, cohort)| u64::try_from(cohort.headcount).ok())
+            .sum();
+        let whole = share
+            .filter(|share| *share > 0)
+            .map_or(0, |share| inhabitants / share);
+        let whole = usize::try_from(whole).unwrap_or(usize::MAX).max(PATROL);
+        whole.saturating_sub(self.police_losses(tick, station))
+    }
+
+    /// The officers of a station who died and are not relieved yet.
+    fn police_losses(&self, tick: u64, station: EntityId) -> usize {
+        let relief = self
+            .place_plan(station)
+            .and_then(|layout| layout["police_relief_world_ms"].as_u64())
+            .map_or(u64::MAX, |relief| relief / WORLD_TICK_MS);
+        self.police_officers(station)
+            .into_iter()
+            .filter_map(|(_, id)| self.crew_dead_at(id))
+            .filter(|death| tick < death.saturating_add(relief))
+            .count()
+    }
+
+    /// The authority whose officers guard a station: every place under it shares its notices.
+    pub fn police_authority(&self, station: EntityId) -> EntityId {
+        self.station_organization(station).unwrap_or(station)
+    }
+
+    /// The bail the authority of the station wants from the character.
+    pub fn wanted_at(&self, station: EntityId, character: EntityId) -> Option<i64> {
+        self.log
+            .state()
+            .port_incidents
+            .wanted_by(self.police_authority(station), character)
+    }
+
+    /// The authorities that want the character, with their name and the bail.
+    pub fn wanted_notices(&self, character: EntityId) -> Vec<(EntityId, String, i64)> {
+        let state = self.log.state();
+        state
+            .port_incidents
+            .wanted()
+            .filter(|(_, target, _)| *target == character)
+            .map(|(authority, _, bail)| {
+                let name = state
+                    .population
+                    .organization_name(authority)
+                    .or_else(|| self.entities().name_of(authority))
+                    .unwrap_or_default();
+                (authority, name.to_string(), bail)
+            })
             .collect()
     }
 
@@ -2965,37 +3106,37 @@ impl Kernel {
     pub fn police_gravity(&self, station: EntityId) -> Option<Gravity> {
         let incidents = &self.log.state().port_incidents;
         let police = incidents.police_at(station)?;
-        let officers = self.characters_at(station);
+        let officers = self.police_officers(station);
         let gravity = incidents
             .struck_at(station)
             .map(|struck| {
-                let dead = match struck {
-                    Struck::Character(target) => {
-                        self.crew_hp(target) == Some(0)
-                            || officers.iter().any(|(officer, _)| *officer == target)
-                    }
-                    Struck::Clerk { counter, issuer } => {
-                        issuer
-                            .and_then(|issuer| self.faction_clerk(counter, issuer))
-                            .map(|state| state.0)
-                            .or_else(|| self.clerk_hp(counter))
-                            == Some(0)
-                    }
-                };
-                if dead {
+                let officer = matches!(struck, Struck::Character(target)
+                    if officers.iter().any(|(_, officer)| *officer == target));
+                if officer || self.is_struck_dead(struck) {
                     Gravity::Fatal
                 } else {
                     Gravity::Serious
                 }
             })
             .max();
-        Some(if police.killed {
+        Some(if police.killed > 0 || police.wanted {
             Gravity::Fatal
         } else if police.fired {
             gravity.unwrap_or(Gravity::Serious).max(Gravity::Serious)
         } else {
             gravity.unwrap_or(Gravity::Harmless)
         })
+    }
+
+    fn is_struck_dead(&self, struck: Struck) -> bool {
+        let hp = match struck {
+            Struck::Character(target) => self.crew_hp(target),
+            Struck::Clerk { counter, issuer } => issuer
+                .and_then(|issuer| self.faction_clerk(counter, issuer))
+                .map(|state| state.0)
+                .or_else(|| self.clerk_hp(counter)),
+        };
+        hp == Some(0)
     }
 
     /// The tick until which the port of `station` is closed to the character.
@@ -3098,9 +3239,19 @@ impl Kernel {
                     .port_incidents
                     .police_at(incident.station)
                     .unwrap_or(incident);
-                let due = incident
-                    .alert_tick
-                    .saturating_add(u64::from(current.warnings).saturating_mul(interval));
+                // Reinforcements first walk to their target.
+                let acts = u64::from(current.warnings) + u64::from(current.wave_shots);
+                let due = current.wave_tick.map_or_else(
+                    || {
+                        incident
+                            .alert_tick
+                            .saturating_add(acts.saturating_mul(interval))
+                    },
+                    |came| came.saturating_add((acts + 1).saturating_mul(interval)),
+                );
+                let warning_count = self
+                    .police_reinforcement(incident.station, current.wave)
+                    .map_or(warning_count, |(_, warnings)| warnings);
                 // No warning is due to someone who put the weapon away before the officers came.
                 let threatened = current.target.is_some_and(|target| {
                     let incidents = &self.log.state().port_incidents;
@@ -3136,6 +3287,18 @@ impl Kernel {
                 if self.settle_harmless_shots(tick, &current)? {
                     break;
                 }
+                if self.police_on_duty(incident.station).is_empty()
+                    && current.target.is_some_and(|target| {
+                        self.port_presence(target)
+                            .is_some_and(|p| p.station == incident.station && p.present)
+                            && self.crew_hp(target) != Some(0)
+                    })
+                {
+                    if self.reinforce(tick, &current, ticks(arrival_ms))? {
+                        continue;
+                    }
+                    break;
+                }
                 if tick < due {
                     break;
                 }
@@ -3146,11 +3309,7 @@ impl Kernel {
                 let visible = presence.is_some_and(|p| p.station == incident.station && p.present)
                     && self.crew_hp(character) != Some(0);
                 if !visible {
-                    self.append_police_event(
-                        tick,
-                        "station.police.cleared",
-                        &[("station", station_id)],
-                    )?;
+                    self.lose_target(tick, &current, character)?;
                     break;
                 }
                 // Officers can master the shooter regardless of weapon state.
@@ -3166,15 +3325,13 @@ impl Kernel {
                 {
                     break;
                 }
-                let Some(officer) = self
-                    .characters_at(incident.station)
-                    .into_iter()
-                    .map(|(id, _)| id)
-                    .find(|id| self.crew_hp(*id) != Some(0))
+                let Some((_, officer)) = self.police_on_duty(incident.station).into_iter().next()
                 else {
                     break;
                 };
-                if current.fired {
+                // The patrol fires once and closes in; reinforcements fire until the weapon is
+                // put away.
+                if current.fired && current.wave == 0 {
                     break;
                 }
                 if current.warnings < warning_count {
@@ -3221,7 +3378,274 @@ impl Kernel {
                 )?;
             }
         }
+        self.relieve_officers(tick)?;
+        self.stop_wanted(tick)
+    }
+
+    /// The size and the warnings of the given reinforcements of a station; the last ones
+    /// described stand for all those after them.
+    fn police_reinforcement(&self, station: EntityId, wave: u32) -> Option<(usize, u32)> {
+        let layout = self.place_plan(station)?;
+        let waves = layout["police_reinforcements"].as_array()?;
+        let last = waves.len().checked_sub(1)?;
+        let index = usize::try_from(wave.checked_sub(1)?).ok()?;
+        let wave = &waves[index.min(last)];
+        Some((
+            usize::try_from(wave["officers"].as_u64()?).ok()?,
+            u32::try_from(wave["warnings"].as_u64()?).ok()?,
+        ))
+    }
+
+    /// Sends the next reinforcements once no officer is left standing in front of the target.
+    /// A station without any left barricades itself and has the target wanted.
+    fn reinforce(
+        &mut self,
+        tick: u64,
+        incident: &PortPolice,
+        delay: u64,
+    ) -> Result<bool, FactLogError> {
+        let station = incident.station;
+        let last_loss = self
+            .police_officers(station)
+            .into_iter()
+            .filter_map(|(_, id)| self.crew_dead_at(id))
+            .max()
+            .unwrap_or(0)
+            .max(incident.alert_tick);
+        if tick < last_loss.saturating_add(delay) {
+            return Ok(false);
+        }
+        let wave = incident.wave + 1;
+        let size = self
+            .police_reinforcement(station, wave)
+            .map_or(0, |(officers, _)| officers)
+            .min(self.police_strength(tick, station));
+        let mut sent: Vec<(EntityId, bool)> = self
+            .police_officers(station)
+            .into_iter()
+            .map(|(_, id)| (id, false))
+            .filter(|(id, _)| self.crew_hp(*id) != Some(0))
+            .take(size)
+            .collect();
+        let missing = size - sent.len();
+        sent.extend(
+            self.draw_officers(tick, station, missing)?
+                .into_iter()
+                .map(|officer| (officer, true)),
+        );
+        if sent.is_empty() {
+            if let Some(target) = incident.target {
+                self.lose_target(tick, incident, target)?;
+            }
+            return Ok(false);
+        }
+        for (officer, drawn) in sent {
+            self.deploy_officer(tick, station, officer, wave, drawn)?;
+        }
+        Ok(true)
+    }
+
+    fn deploy_officer(
+        &mut self,
+        tick: u64,
+        station: EntityId,
+        officer: EntityId,
+        wave: u32,
+        drawn: bool,
+    ) -> Result<(), FactLogError> {
+        self.append_police_event(
+            tick,
+            "station.police.deployed",
+            &[
+                ("station", i64::try_from(station.0).unwrap_or(i64::MAX)),
+                ("officer", i64::try_from(officer.0).unwrap_or(i64::MAX)),
+                ("wave", i64::from(wave)),
+                ("drawn", i64::from(drawn)),
+            ],
+        )
+    }
+
+    /// Takes new officers out of the most numerous cohort of the station.
+    fn draw_officers(
+        &mut self,
+        tick: u64,
+        station: EntityId,
+        count: usize,
+    ) -> Result<Vec<EntityId>, FactLogError> {
+        let first = self.log.state().port_incidents.officers_drawn() as u64;
+        let Ok(context) =
+            crate::rng::Context::new(crate::rng::ContextKind::Region, station.0 & ((1 << 56) - 1))
+        else {
+            return Ok(Vec::new());
+        };
+        let mut drawn = Vec::new();
+        for index in 0..count as u64 {
+            let cohort = self
+                .log
+                .state()
+                .population
+                .cohorts()
+                .filter(|(_, cohort)| cohort.station == station && cohort.headcount > 0)
+                .max_by_key(|(id, cohort)| (cohort.headcount, core::cmp::Reverse(*id)))
+                .map(|(id, _)| id);
+            let Some(cohort) = cohort else {
+                break;
+            };
+            let officer = DRAWN_OFFICERS | (first + index);
+            let key = crate::rng::DrawKey {
+                seed: self.log.seed(),
+                entity: EntityId(officer),
+                context,
+                local_tick: tick,
+                draw_type: crate::rng::DrawType::Quest,
+            };
+            let name_seed = crate::rng::draw(&key, 0).map_or(officer, |raw| raw >> 1);
+            let id = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
+            self.append_police_event(
+                tick,
+                crate::quest::MATERIALIZED,
+                &[
+                    ("individual", id(officer)),
+                    ("cohort", id(cohort.0)),
+                    ("station", id(station.0)),
+                    ("name_seed", id(name_seed)),
+                ],
+            )?;
+            drawn.push(EntityId(officer));
+        }
+        Ok(drawn)
+    }
+
+    /// Ends the incident of a target the officers cannot reach any more. Flight saves nobody:
+    /// the fine is due and the port closed all the same, and after a death the target is
+    /// wanted in every place of the same authority until the bail is paid.
+    fn lose_target(
+        &mut self,
+        tick: u64,
+        incident: &PortPolice,
+        target: EntityId,
+    ) -> Result<(), FactLogError> {
+        let station = incident.station;
+        let gravity = self
+            .police_gravity(station)
+            .filter(|_| self.crew_hp(target) != Some(0));
+        if gravity == Some(Gravity::Serious) {
+            let mut facts = Vec::new();
+            if incident.sanction.is_none() {
+                let amount = self
+                    .police_amount(station, "police_violence_fine_credits")
+                    .unwrap_or(0);
+                facts = self.fine(station, target, amount);
+            }
+            facts.push(self.expulsion(tick, station, target));
+            return self.append_with_rules(tick, None, None, facts);
+        }
+        if gravity == Some(Gravity::Fatal)
+            && let Some(amount) = self.police_bail_amount(station)
+            && self.wanted_at(station, target) != Some(amount)
+        {
+            let authority = self.police_authority(station);
+            let notice = police_fact(
+                "station.police.wanted.issued",
+                station,
+                target,
+                &[
+                    ("authority", i64::try_from(authority.0).unwrap_or(i64::MAX)),
+                    ("amount", amount),
+                ],
+            );
+            self.append_with_rules(tick, None, None, vec![FactPayload::Declared(notice)])?;
+        }
+        self.append_police_event(
+            tick,
+            "station.police.cleared",
+            &[("station", i64::try_from(station.0).unwrap_or(i64::MAX))],
+        )
+    }
+
+    /// The port of the station closes to the character for the time the place defines.
+    fn expulsion(&self, tick: u64, station: EntityId, target: EntityId) -> FactPayload {
+        let closed_ticks = self
+            .place_plan(station)
+            .and_then(|layout| layout["police_expulsion_world_ms"].as_u64())
+            .unwrap_or(0)
+            / WORLD_TICK_MS;
+        let until = i64::try_from(tick.saturating_add(closed_ticks)).unwrap_or(i64::MAX);
+        FactPayload::Declared(police_fact(
+            "station.police.expelled",
+            station,
+            target,
+            &[("until", until)],
+        ))
+    }
+
+    /// New officers take the post of the dead, the time given by the place after each loss.
+    fn relieve_officers(&mut self, tick: u64) -> Result<(), FactLogError> {
+        let stations: Vec<EntityId> = self
+            .log
+            .state()
+            .port_incidents
+            .police_incidents()
+            .filter(|incident| incident.closed)
+            .map(|incident| incident.station)
+            .collect();
+        for station in stations {
+            let present = self.police_on_duty(station).len() + self.police_losses(tick, station);
+            let missing = PATROL.saturating_sub(present);
+            for officer in self.draw_officers(tick, station, missing)? {
+                self.deploy_officer(tick, station, officer, 0, true)?;
+            }
+        }
         Ok(())
+    }
+
+    /// The officers of a port go and stop the wanted persons who walk in it.
+    fn stop_wanted(&mut self, tick: u64) -> Result<(), FactLogError> {
+        let wanted: Vec<EntityId> = self
+            .log
+            .state()
+            .port_incidents
+            .wanted()
+            .map(|(_, target, _)| target)
+            .collect();
+        for target in wanted {
+            let Some(presence) = self.port_presence(target).filter(|p| p.present) else {
+                continue;
+            };
+            let station = presence.station;
+            if self.crew_hp(target) == Some(0)
+                || self.wanted_at(station, target).is_none()
+                || self.docked_station_of(target) != Some(station)
+                || self
+                    .port_police(station)
+                    .is_some_and(|police| !police.closed)
+                || self.port_police_policy(station).is_none()
+                || (self.police_on_duty(station).is_empty()
+                    && self.police_strength(tick, station) == 0)
+            {
+                continue;
+            }
+            let spotted = police_fact(
+                "station.police.wanted.spotted",
+                station,
+                target,
+                &[("module", i64::from(presence.module))],
+            );
+            self.append_with_rules(tick, None, None, vec![FactPayload::Declared(spotted)])?;
+        }
+        Ok(())
+    }
+
+    /// The notice of the station's authority falls once its bail is paid, or owed.
+    fn settled_notice(&self, station: EntityId, target: EntityId) -> Option<FactPayload> {
+        self.wanted_at(station, target)?;
+        let authority = self.police_authority(station);
+        Some(FactPayload::Declared(police_fact(
+            "station.police.wanted.settled",
+            station,
+            target,
+            &[("authority", i64::try_from(authority.0).unwrap_or(i64::MAX))],
+        )))
     }
 
     /// Once the officers are there and the weapon is put away, shots without a victim end with
@@ -3472,8 +3896,28 @@ impl Kernel {
         reception_post
     }
 
+    /// What the target of the incident pays to go free: one bail per person killed, and what
+    /// the authority of the station already wanted.
     pub fn police_bail_amount(&self, station: EntityId) -> Option<i64> {
-        self.police_amount(station, "police_bail_credits")
+        let bail = self.police_amount(station, "police_bail_credits")?;
+        let incidents = &self.log.state().port_incidents;
+        let Some(police) = incidents.police_at(station).filter(|police| !police.closed) else {
+            return Some(bail);
+        };
+        let struck = incidents
+            .struck_at(station)
+            .filter(|struck| self.is_struck_dead(*struck))
+            .count();
+        let killed = i64::from(police.killed) + i64::try_from(struck).unwrap_or(i64::MAX);
+        let wanted = police
+            .target
+            .and_then(|target| self.wanted_at(station, target));
+        // A shot at an officer is worth one bail, even without a death.
+        let counted = if police.wanted { killed } else { killed.max(1) };
+        Some(
+            bail.saturating_mul(counted)
+                .saturating_add(wanted.unwrap_or(0)),
+        )
     }
 
     /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
@@ -3546,15 +3990,7 @@ impl Kernel {
             ],
         ))];
         if arrived && police.escort_post.is_none() {
-            let closed_ticks =
-                layout["police_expulsion_world_ms"].as_u64().unwrap_or(0) / WORLD_TICK_MS;
-            let until = i64::try_from(tick.saturating_add(closed_ticks)).unwrap_or(i64::MAX);
-            facts.push(FactPayload::Declared(police_fact(
-                "station.police.expelled",
-                station,
-                intent.character,
-                &[("until", until)],
-            )));
+            facts.push(self.expulsion(tick, station, intent.character));
         }
         self.append_with_rules(
             tick,
@@ -4235,7 +4671,8 @@ impl Kernel {
             .ok_or(IntentRejection::Projectile("police.bail_unavailable"))?;
         // Whoever cannot pay the whole gives what it holds, owes the rest and is walked to its
         // vessel: nobody stays locked up for want of money.
-        let facts = if self
+        let settled = self.settled_notice(station, intent.character);
+        let mut facts = if self
             .credit_available(intent.character)
             .is_none_or(|available| available < amount)
         {
@@ -4255,8 +4692,9 @@ impl Kernel {
             );
             // The release identifies retries; the existing bill primitive transfers the credits
             // without creating money.
-            [release, bill].map(FactPayload::Declared).into()
+            Vec::from([release, bill].map(FactPayload::Declared))
         };
+        facts.extend(settled);
         self.append_with_rules(
             tick,
             Some(intent.character),
@@ -10643,6 +11081,15 @@ impl Kernel {
 
 /// World time of a tick, in milliseconds.
 const WORLD_TICK_MS: u64 = TickDuration::REGION_DEFAULT_MS;
+
+/// The officers who walk in a port as long as nothing happens.
+const PATROL: usize = 2;
+
+/// Identifiers of the officers drawn from the inhabitants, below those of the quests.
+const DRAWN_OFFICERS: u64 = 1 << 49;
+
+/// Handles of these officers in their station, above those of its other characters.
+const DRAWN_OFFICER_HANDLES: usize = 1_000;
 
 /// A fact of the port police about a character.
 fn police_fact(

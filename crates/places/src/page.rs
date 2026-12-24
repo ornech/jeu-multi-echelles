@@ -270,6 +270,14 @@ fn layout_entry(
         "police_repeat_fine_credits": recipe.of(&base.kind).police_repeat_fine_credits,
         "police_violence_fine_credits": recipe.of(&base.kind).police_violence_fine_credits,
         "police_expulsion_world_ms": recipe.of(&base.kind).police_expulsion_world_ms,
+        "police_inhabitants_per_officer": recipe.of(&base.kind).police_inhabitants_per_officer,
+        "police_relief_world_ms": recipe.of(&base.kind).police_relief_world_ms,
+        "police_reinforcements": recipe
+            .of(&base.kind)
+            .police_reinforcements
+            .iter()
+            .map(|(officers, warnings)| json!({"officers": officers, "warnings": warnings}))
+            .collect::<Vec<_>>(),
         "canteen_price_credits": recipe.of(&base.kind).canteen_price_credits,
         "clinic_price_credits": recipe.of(&base.kind).clinic_price_credits,
         "maintenance_hp": recipe.of(&base.kind).maintenance_hp,

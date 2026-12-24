@@ -1029,6 +1029,9 @@ msgstr "E : payer la caution ({amount}), ou ce que vous avez, et sortir du poste
 msgid "police.no_local_post"
 msgstr "Aucun poste de police accessible à cet étage."
 
+msgid "police.wanted"
+msgstr "Service refusé : vous êtes recherché ici. Laissez-vous arrêter et payez la caution."
+
 msgid "police.expelled"
 msgstr "Ce port vous est fermé : vous en avez été expulsé."
 

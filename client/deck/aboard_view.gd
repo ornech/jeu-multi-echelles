@@ -56,6 +56,8 @@ signal personal_item_transfer_requested(item: int, target: String, to: int)
 signal quest_requested(kind: String, handle: int)
 ## The quests of each aboard image, for the Datapad.
 signal quests_received(quests: Array)
+## The authorities that want the character, for the Datapad.
+signal wanted_received(wanted: Array)
 ## The character finished what the galley served: a coffee, or else a meal.
 signal meal_eaten(coffee: bool)
 signal rest_changed(asleep: bool)
@@ -171,6 +173,8 @@ var left_room := ""
 var notice := ""
 ## The parcel requests the server lets the character perceive, with their handles.
 var quests: Array = []
+## The authorities that want the character, with the bail each asks for.
+var wanted: Array = []
 ## Requests refused by the player: the refusal stays in the client (QC-R8).
 var _refused_quests := {}
 ## No walking while the screens of the console are open.
@@ -414,6 +418,7 @@ var _port_closed_ms := 0.0
 ## What the officers decided, kept on screen for a while.
 var _police_verdict := ""
 var _police_verdict_left := 0.0
+var _wanted_read := false
 var _bail_pending := false
 var _police_deployment: PoliceDeployment
 var _port_dock_markings: Array = []
@@ -582,6 +587,8 @@ func receive(message: Dictionary) -> void:
 	TraceLog.tick = int(message.get("tick", TraceLog.tick))
 	quests = message.get("quests", [])
 	quests_received.emit(quests)
+	_receive_wanted(message.get("wanted", []))
+	wanted_received.emit(wanted)
 	_trace_connection("view.receive tick=%s state=%s room=%s shown=%s pending=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),
 		message.get("me", {}).get("room", "?"), shown_room, pending])
@@ -4508,6 +4515,37 @@ func _follow_police_target(delta: float) -> void:
 				rooms[name] = room
 
 
+## A new notice is told once; the counters it closes stay named in the band.
+func _receive_wanted(list: Array) -> void:
+	var known := wanted.map(func(entry: Dictionary) -> String: return str(entry.authority))
+	wanted = list
+	if not _wanted_read:
+		_wanted_read = true
+		return
+	for entry: Dictionary in wanted:
+		if not known.has(str(entry.authority)):
+			_police_verdict = texts.text("client.police.wanted", _wanted_values(entry))
+			_police_verdict_left = 20.0
+
+
+func _wanted_values(entry: Dictionary) -> Dictionary:
+	return {"authority": str(entry.authority),
+		"amount": Amounts.credit(int(entry.bail), int(entry.decimals))}
+
+
+## The reinforcements are announced before they reach the target.
+func _announce_wave() -> void:
+	var wave := int(_police_status.get("wave", 0))
+	if wave <= int(_police_seen.get("wave", 0)):
+		return
+	_police_seen["wave"] = wave
+	_police_seen["warnings"] = 0
+	if bool(_police_status.get("addressed_to_me", false)):
+		_police_verdict = texts.text("client.police.reinforcements" if wave == 1 \
+				else "client.police.intervention")
+		_police_verdict_left = 10.0
+
+
 func _show_police_events(now: int) -> void:
 	if _police_status.is_empty():
 		return
@@ -4530,14 +4568,20 @@ func _show_police_events(now: int) -> void:
 					else "client.police.reminder" if int(_police_status.fine) == 0 \
 					else "client.police.fined")
 		return
-	if leader.is_empty():
-		return
 	if int(_police_seen.get("alert", -1)) != alert:
 		_police_seen = {"alert": alert, "warnings": 0, "shots": 0, "unarmed": false, "cuffed": false}
+	_announce_wave()
+	if leader.is_empty():
+		return
+	if bool(_police_status.get("wanted", false)) and not _police_seen.has("wanted"):
+		_police_seen["wanted"] = true
+		_police_say(leader, "client.police.wanted_arrest")
 	var warnings := int(_police_status.get("warnings", 0))
 	var unarmed := not bool(_police_status.get("target_pose", {}).get("armed", true))
 	if warnings > int(_police_seen.warnings) and warnings in [1, 2, 3]:
-		_police_say(leader, "client.police.warning_%d" % warnings)
+		# Reinforcements warn only once.
+		_police_say(leader, "client.police.warning_%d" % (3 if int(_police_seen.get("wave", 0)) > 0 \
+				else warnings))
 		_police_seen.warnings = warnings
 	if unarmed and not bool(_police_seen.unarmed):
 		_police_say(leader, "client.police.arrest_order" \
@@ -6886,6 +6930,10 @@ func _show_state() -> void:
 		lines.append(_police_verdict)
 	elif _port_closed_ms > 0.0 and docked:
 		lines.append(texts.text("client.police.port_closed", {"left": _hours(_port_closed_ms)}))
+	else:
+		for entry: Dictionary in wanted:
+			if bool(entry.get("here", false)):
+				lines.append(texts.text("client.police.wanted_here", _wanted_values(entry)))
 	if dead:
 		lines.append(texts.text("client.aboard.dead"))
 	elif cuffed:

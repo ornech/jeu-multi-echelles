@@ -310,6 +310,9 @@ func _logbook() -> void:
 ## (due, paid, lost). A balance never read stays absent, not zero (datapad.md, R4 and R11); a
 ## refused reading says why and keeps the last figures; no total, the client computes none.
 func _credits() -> void:
+	for entry: Dictionary in model.wanted:
+		_line(texts.text("client.datapad.credits.wanted", {"authority": str(entry.authority),
+				"amount": Amounts.credit(int(entry.bail), int(entry.decimals))}), BAD)
 	if model.balance_read:
 		var scale := model.balance_decimals
 		_line(texts.text("client.datapad.credits.balance",

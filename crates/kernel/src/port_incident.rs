@@ -1,6 +1,7 @@
 //! Anonymous port casualties and observed gunfire, derived from world facts.
 
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::vec::Vec;
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
 use crate::fact::{EntityId, Fact, FactPayload};
@@ -59,15 +60,27 @@ pub struct PortPolice {
     pub escort_post: Option<u32>,
     #[serde(skip_serializing_if = "is_false")]
     pub detained: bool,
-    /// The target killed an anonymous passer.
-    #[serde(skip_serializing_if = "is_false")]
-    pub killed: bool,
+    /// How many anonymous passers the target killed.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub killed: u32,
     /// The target fired again after the officers came.
     #[serde(skip_serializing_if = "is_false")]
     pub persisted: bool,
     /// What the officers decided about the target.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sanction: Option<PortSanction>,
+    /// The reinforcements called so far; the officers of the port are the wave zero.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub wave: u32,
+    /// When the current reinforcements came.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wave_tick: Option<u64>,
+    /// The shots of the current reinforcements.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub wave_shots: u32,
+    /// The officers stopped a wanted person, who did nothing new.
+    #[serde(skip_serializing_if = "is_false")]
+    pub wanted: bool,
 }
 
 /// A fine and what the offender could not pay at once; an amount of zero is a reminder of
@@ -121,6 +134,12 @@ pub(crate) struct PortIncidents {
     bans: BTreeMap<(EntityId, EntityId), u64>,
     /// What a character still owes a station for its fines.
     fines: BTreeMap<(EntityId, EntityId), i64>,
+    /// The officers drawn from the inhabitants of a station, in the order they came.
+    officers: BTreeMap<EntityId, Vec<EntityId>>,
+    /// The officers of the current reinforcements of a station.
+    deployed: BTreeMap<EntityId, Vec<EntityId>>,
+    /// The bail each authority wants from a character.
+    wanted: BTreeMap<(EntityId, EntityId), i64>,
 }
 
 impl Serialize for PortIncidents {
@@ -130,25 +149,16 @@ impl Serialize for PortIncidents {
             self.known.is_empty(),
             self.bans.is_empty(),
             self.fines.is_empty(),
+            self.officers.is_empty(),
+            self.deployed.is_empty(),
+            self.wanted.is_empty(),
         ];
         let added = added.into_iter().filter(|empty| !empty).count();
         let mut state = serializer.serialize_struct("PortIncidents", 4 + added)?;
-        state.serialize_field(
-            "shots",
-            &self.shots.values().collect::<alloc::vec::Vec<_>>(),
-        )?;
-        state.serialize_field(
-            "victims",
-            &self.victims.values().collect::<alloc::vec::Vec<_>>(),
-        )?;
-        state.serialize_field(
-            "presences",
-            &self.presences.values().collect::<alloc::vec::Vec<_>>(),
-        )?;
-        state.serialize_field(
-            "police",
-            &self.police.values().collect::<alloc::vec::Vec<_>>(),
-        )?;
+        state.serialize_field("shots", &self.shots.values().collect::<Vec<_>>())?;
+        state.serialize_field("victims", &self.victims.values().collect::<Vec<_>>())?;
+        state.serialize_field("presences", &self.presences.values().collect::<Vec<_>>())?;
+        state.serialize_field("police", &self.police.values().collect::<Vec<_>>())?;
         // A world without sanctions keeps the hash it had before them.
         if !self.struck.is_empty() {
             state.serialize_field("struck", &self.struck)?;
@@ -157,10 +167,19 @@ impl Serialize for PortIncidents {
             state.serialize_field("known", &self.known)?;
         }
         if !self.bans.is_empty() {
-            state.serialize_field("bans", &self.bans.iter().collect::<alloc::vec::Vec<_>>())?;
+            state.serialize_field("bans", &self.bans.iter().collect::<Vec<_>>())?;
         }
         if !self.fines.is_empty() {
-            state.serialize_field("fines", &self.fines.iter().collect::<alloc::vec::Vec<_>>())?;
+            state.serialize_field("fines", &self.fines.iter().collect::<Vec<_>>())?;
+        }
+        if !self.officers.is_empty() {
+            state.serialize_field("officers", &self.officers)?;
+        }
+        if !self.deployed.is_empty() {
+            state.serialize_field("deployed", &self.deployed)?;
+        }
+        if !self.wanted.is_empty() {
+            state.serialize_field("wanted", &self.wanted.iter().collect::<Vec<_>>())?;
         }
         state.end()
     }
@@ -233,6 +252,33 @@ impl PortIncidents {
             .map(|((station, character), owed)| (*station, *character, *owed))
     }
 
+    /// The officers drawn from the inhabitants of the station, dead or alive.
+    pub(crate) fn officers_of(&self, station: EntityId) -> &[EntityId] {
+        self.officers.get(&station).map_or(&[], |officers| officers)
+    }
+
+    /// How many officers were drawn from the inhabitants, in every station.
+    pub(crate) fn officers_drawn(&self) -> usize {
+        self.officers.values().map(Vec::len).sum()
+    }
+
+    /// The officers of the current reinforcements of the station.
+    pub(crate) fn deployed_at(&self, station: EntityId) -> &[EntityId] {
+        self.deployed.get(&station).map_or(&[], |officers| officers)
+    }
+
+    /// The bail the authority wants from the character.
+    pub(crate) fn wanted_by(&self, authority: EntityId, character: EntityId) -> Option<i64> {
+        self.wanted.get(&(authority, character)).copied()
+    }
+
+    /// The wanted characters, as (authority, character, bail).
+    pub(crate) fn wanted(&self) -> impl Iterator<Item = (EntityId, EntityId, i64)> + '_ {
+        self.wanted
+            .iter()
+            .map(|((authority, character), bail)| (*authority, *character, *bail))
+    }
+
     /// Records that `attacker` hit somebody in the port of `station`, when the officers are
     /// already after this shooter.
     fn strike(&mut self, station: EntityId, attacker: EntityId, struck: Struck) {
@@ -257,6 +303,38 @@ impl PortIncidents {
             self.known.insert((station, target));
         }
         self.struck.retain(|(place, _)| *place != station);
+        self.deployed.remove(&station);
+    }
+
+    /// Opens the incident of a station about `target`.
+    fn open(&mut self, station: EntityId, module: u32, target: EntityId, tick: u64, wanted: bool) {
+        self.police.insert(
+            station,
+            PortPolice {
+                station,
+                module,
+                alert_tick: tick,
+                // Nothing to look for when the officers stop somebody they were after.
+                observed: wanted.then_some(0),
+                warnings: 0,
+                target: Some(target),
+                fired: false,
+                closed: false,
+                shots: 0,
+                shot_tick: None,
+                firing_officer: None,
+                cuffed: false,
+                escort_post: None,
+                detained: false,
+                killed: 0,
+                persisted: false,
+                sanction: None,
+                wave: 0,
+                wave_tick: None,
+                wave_shots: 0,
+                wanted,
+            },
+        );
     }
 
     pub(crate) fn follow(&mut self, fact: &Fact) {
@@ -334,28 +412,7 @@ impl PortIncidents {
                         },
                     );
                     if self.police.get(&station).is_none_or(|police| police.closed) {
-                        self.police.insert(
-                            station,
-                            PortPolice {
-                                station,
-                                module,
-                                alert_tick: fact.tick(),
-                                observed: None,
-                                warnings: 0,
-                                target: Some(shooter),
-                                fired: false,
-                                closed: false,
-                                shots: 0,
-                                shot_tick: None,
-                                firing_officer: None,
-                                cuffed: false,
-                                escort_post: None,
-                                detained: false,
-                                killed: false,
-                                persisted: false,
-                                sanction: None,
-                            },
-                        );
+                        self.open(station, module, shooter, fact.tick(), false);
                     } else if let Some(police) = self.police.get_mut(&station)
                         && police.target == Some(shooter)
                         && police.observed.is_some()
@@ -386,6 +443,9 @@ impl PortIncidents {
                 {
                     police.fired = true;
                     police.shots = police.shots.saturating_add(1);
+                    if police.wave > 0 {
+                        police.wave_shots = police.wave_shots.saturating_add(1);
+                    }
                     police.shot_tick = Some(fact.tick());
                     police.firing_officer = id("officer");
                 }
@@ -437,6 +497,49 @@ impl PortIncidents {
                         .is_some_and(|police| police.target == Some(target))
                 {
                     self.close(station);
+                }
+            }
+            "station.police.deployed" => {
+                if let (Some(station), Some(officer), Some(wave)) = (
+                    id("station"),
+                    id("officer"),
+                    field("wave").and_then(|wave| u32::try_from(wave).ok()),
+                ) {
+                    if field("drawn") == Some(1) {
+                        self.officers.entry(station).or_default().push(officer);
+                    }
+                    if wave > 0
+                        && let Some(police) = self.police.get_mut(&station)
+                    {
+                        let deployed = self.deployed.entry(station).or_default();
+                        if police.wave != wave {
+                            police.wave = wave;
+                            police.wave_tick = Some(fact.tick());
+                            police.wave_shots = 0;
+                            police.warnings = 0;
+                            deployed.clear();
+                        }
+                        deployed.push(officer);
+                    }
+                }
+            }
+            "station.police.wanted.spotted" => {
+                if let (Some(station), Some(target), Some(module)) =
+                    (id("station"), id("target"), module())
+                {
+                    self.open(station, module, target, fact.tick(), true);
+                }
+            }
+            "station.police.wanted.issued" => {
+                if let (Some(authority), Some(target), Some(amount)) =
+                    (id("authority"), id("target"), field("amount"))
+                {
+                    self.wanted.insert((authority, target), amount);
+                }
+            }
+            "station.police.wanted.settled" => {
+                if let (Some(authority), Some(target)) = (id("authority"), id("target")) {
+                    self.wanted.remove(&(authority, target));
                 }
             }
             "station.police.cleared" => {
@@ -526,7 +629,7 @@ impl PortIncidents {
                         && !police.closed
                         && police.target == id("attacker")
                     {
-                        police.killed = true;
+                        police.killed = police.killed.saturating_add(1);
                     }
                 }
             }

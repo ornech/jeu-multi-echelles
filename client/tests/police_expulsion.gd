@@ -107,6 +107,53 @@ func _run() -> void:
 		view.advance(0.05, outward)
 	check(view.plan.piece_at(view.position_m).get("local_only", false),
 		"the port opens again after the delay")
+
+	_reinforcements(view, message, room)
 	view.free()
 	print("police expulsion: %d failure(s)" % failures)
 	quit(1 if failures else 0)
+
+
+## Patrol dead: the reinforcements are announced, warn anew, then the authority wants the
+## character, whose notice stays readable.
+func _reinforcements(view: Aboard, message: Dictionary, room: String) -> void:
+	view._place_in(room)
+	view._police_verdict_left = 0.0
+	message.port_police = {"room": room, "alert_tick": 40, "warnings": 3, "shots": 0,
+		"wave": 0, "closed": false, "fired": false, "addressed_to_me": true, "cuffed": false,
+		"escort_post": null, "detained": false, "arrest": true, "fine": null, "owed": 0,
+		"bail_decimals": 3, "target_pose": {"room": room, "x_mm": 0, "y_mm": 0, "armed": true}}
+	view.receive(message)
+	for officer: Dictionary in message.station_npcs:
+		officer.hp = 0
+	var patrol: Array = message.station_npcs.map(func(officer: Dictionary) -> String:
+		return str(officer.name))
+	for index in 4:
+		var officer: Dictionary = message.station_npcs[0].duplicate(true)
+		officer.merge({"handle": 1001 + index, "name": "Renfort %d" % index, "hp": 3}, true)
+		message.station_npcs.append(officer)
+	message.port_police.merge({"wave": 1, "warnings": 0}, true)
+	view.receive(message)
+	view.advance(0.05, Vector2.ZERO)
+	view._show_state()
+	check(view._place.text.contains(view.texts.text("client.police.reinforcements")),
+		"the reinforcements are announced")
+	check(view._station_npc_handles.size() == patrol.size() + 4, "every officer has a place")
+	message.port_police.warnings = 1
+	view.receive(message)
+	var said: Array = view.bubbles.values().map(func(bubble: Object) -> String:
+		return str(bubble.text))
+	check(said.has(view.texts.text("client.police.warning_3")), "their only warning is the last")
+
+	message.port_police.merge({"closed": true}, true)
+	message["wanted"] = [{"authority": "Tycho", "bail": 15000000, "decimals": 3, "here": true}]
+	view.receive(message)
+	view._show_state()
+	check(view._place.text.contains("Tycho"), "the notice names the authority")
+	view._police_verdict_left = 0.0
+	view._show_state()
+	check(view._place.text.contains("15"), "the bail stays readable")
+	message.erase("wanted")
+	view.receive(message)
+	view._show_state()
+	check(not view._place.text.contains("15"), "a settled notice disappears")

@@ -16,7 +16,7 @@ use protocol::message::{
     Interception, LostGoods, Need, PilotContainer, PilotFlight, PilotModule, PilotState,
     PilotVessel, PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty,
     SignalBody, Signed, StationPasser, StationPolice, StationShot, StationTradeCounter,
-    SystemDamage, Whereabouts, reason,
+    SystemDamage, WantedNotice, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::{broadcast, watch};
@@ -1280,6 +1280,7 @@ impl Connection {
             port_shot: None,
             port_police: None,
             port_closed_until_ms: None,
+            wanted: Vec::new(),
             trade_counters: Vec::new(),
             doors: Vec::new(),
             contacts: Vec::new(),
@@ -1441,7 +1442,25 @@ impl Connection {
                     .map(|id| format!("port_{id}_room"));
                 let mut officers = Vec::new();
                 if let Some(police_room) = police_room {
-                    for (index, (id, name)) in port.characters_at(station).into_iter().enumerate() {
+                    let place_affiliation = port
+                        .characters_at(station)
+                        .into_iter()
+                        .find_map(|(id, _)| port.initial_affiliation_display_of(id));
+                    let seen = port.police_seen(station);
+                    let corpse_seen = |id: kernel::EntityId| {
+                        port.crew_dead_at(id).is_some_and(|death| {
+                            tick < death.saturating_add(
+                                120_000u64.div_ceil(world.time.region_tick_ms.max(1)),
+                            )
+                        })
+                    };
+                    // One of them keeps to the public hall, the others to the post; a dead
+                    // officer leaves the hall to the next one when the body is removed.
+                    let in_hall = seen
+                        .iter()
+                        .find(|(_, id, _)| port.crew_hp(*id) != Some(0) || corpse_seen(*id))
+                        .map(|(handle, _, _)| *handle);
+                    for (handle, id, name) in seen {
                         let incident_room = port
                             .port_police(station)
                             .filter(|incident| !incident.closed)
@@ -1456,21 +1475,20 @@ impl Connection {
                             });
                         let room = if let Some(module) = incident_room {
                             format!("port_{module}_room")
-                        } else if index == 0 {
+                        } else if in_hall == Some(handle) {
                             format!("port_{}_room", port.port_public_hall(station))
                         } else {
                             police_room.clone()
                         };
                         let hp = port.crew_hp(id).unwrap_or(3);
-                        let corpse_visible = port.crew_dead_at(id).is_some_and(|death| {
-                            tick < death.saturating_add(
-                                120_000u64.div_ceil(world.time.region_tick_ms.max(1)),
-                            )
-                        });
-                        let (affiliation, affiliation_type) =
-                            port.initial_affiliation_display_of(id).unwrap_or_default();
+                        let corpse_visible = corpse_seen(id);
+                        // An officer drawn from the inhabitants wears the uniform of the place.
+                        let (affiliation, affiliation_type) = port
+                            .initial_affiliation_display_of(id)
+                            .or_else(|| place_affiliation.clone())
+                            .unwrap_or_default();
                         officers.push(protocol::message::StationNpc {
-                            handle: (index + 1) as u64,
+                            handle,
                             name,
                             room,
                             hp,
@@ -1558,10 +1576,10 @@ impl Connection {
                         shots: incident.shots,
                         shot_tick: incident.shot_tick,
                         firing_officer: incident.firing_officer.and_then(|officer| {
-                            port.characters_at(station)
-                                .iter()
-                                .position(|(id, _)| *id == officer)
-                                .map(|i| (i + 1) as u64)
+                            port.police_seen(station)
+                                .into_iter()
+                                .find(|(_, id, _)| *id == officer)
+                                .map(|(handle, _, _)| handle)
                         }),
                         target_pose: incident
                             .target
@@ -1576,6 +1594,8 @@ impl Connection {
                         cuffed: incident.cuffed,
                         escort_post: incident.escort_post.map(|post| format!("port_{post}_room")),
                         detained: incident.detained,
+                        wave: incident.wave,
+                        wanted: incident.wanted,
                         bail_amount: port.police_bail_amount(station),
                         bail_decimals: port
                             .credit_unit()
@@ -1588,6 +1608,23 @@ impl Connection {
                 }
                 _ => None,
             },
+            wanted: port
+                .wanted_notices(character)
+                .into_iter()
+                .map(|(authority, name, bail)| WantedNotice {
+                    authority: name,
+                    bail,
+                    decimals: port
+                        .credit_unit()
+                        .and_then(|(_, decimals)| u32::try_from(decimals).ok())
+                        .unwrap_or(0),
+                    here: matches!(
+                        port.vessel_state(character),
+                        Some(kernel::VesselState::Moored { station })
+                            if port.police_authority(station) == authority
+                    ),
+                })
+                .collect(),
             port_closed_until_ms: match port.vessel_state(character) {
                 Some(kernel::VesselState::Moored { station }) => port
                     .port_closed_until(station, character)

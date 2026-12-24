@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.wanted.issued.v1.schema.json",
+  "title": "station.police.wanted.issued",
+  "description": "The authority of a station wants a character who escaped its officers after a death.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "target",
+    "authority",
+    "amount"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "authority": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The organization in power, or the station without one."
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Whole bail, in thousandths of a credit."
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}
