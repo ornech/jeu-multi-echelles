@@ -2,6 +2,9 @@ extends Node
 ## The fight between our vessel and the one that attacks it, computed here and nowhere else: the
 ## kernel says that an attack runs and until when, this node plays it and announces how it ended.
 ## Frame: the eye of the player at the origin, our nose towards -Z, in metres. No display.
+## With several players aboard, the captain's game leads the fight and tells it to the others; a
+## gunner's game computes its own shots and tells the hits. Without word from the captain's game,
+## the others lead.
 
 const Hull := preload("res://pilot/hull.gd")
 const SETTINGS := "res://data/combat.json"
@@ -16,6 +19,10 @@ signal began
 signal fired(ours: bool)
 signal struck(ours: bool, at: Vector3)
 signal resolved(outcome: String, damaged: PackedStringArray)
+## The fight is over for those aboard, whichever game led it.
+signal concluded(outcome: String)
+## Something the games of the other players aboard have to know.
+signal told(payload: Dictionary)
 ## A system fails under the hits, during the fight.
 signal failed(system: String)
 ## The crew has put every system back in order.
@@ -31,6 +38,8 @@ class Bolt:
 	var life: float
 	## Seconds before it strikes our hull; below 0 for one that misses.
 	var strikes_in := -1.0
+	## Fired in the game of another player, which alone draws the consequences.
+	var elsewhere := false
 
 var settings: Dictionary
 var rng := RandomNumberGenerator.new()
@@ -46,6 +55,8 @@ var left_s := 0.0
 ## Whether the player sits at the turret, and whether they hold the trigger.
 var at_turret := false
 var trigger := false
+## Whether another player commands the vessel, whose game leads the fight.
+var following := false
 ## The class of our vessel, as last received.
 var our_class := ""
 ## The weapon is locked while the vessel is at its berth.
@@ -79,6 +90,10 @@ var _broken_off := 0.0
 var _taken_since := 0.0
 var _their_wait := 0.0
 var _our_wait := 0.0
+## Seconds since the leading game told the fight, and since another player last held the turret.
+var _leader_silence := INF
+var _gunner_silence := INF
+var _telling_in := 0.0
 
 
 func _init() -> void:
@@ -140,6 +155,7 @@ func _begin(received: Dictionary) -> void:
 	_taken_since = 0.0
 	our_hull = 100.0
 	their_hull = 100.0
+	_leader_silence = 0.0
 	_their_wait = float(settings.arrival_s)
 	_our_wait = float(settings.arrival_s) * 0.8
 	_phases = Vector4(rng.randf(), rng.randf(), rng.randf(), rng.randf()) * TAU
@@ -179,6 +195,66 @@ func turret_works() -> bool:
 
 func radar_works() -> bool:
 	return _works("radar", float(settings.radar_below))
+
+
+## Whether this game decides what happens in the fight.
+func leads() -> bool:
+	return not following or _leader_silence > float(settings.relay.silence_s)
+
+
+## Tells the other games where the fight stands: its state from the game that leads it, the
+## presence of the gunner from another.
+func _tell(delta: float) -> void:
+	_telling_in -= delta
+	if _telling_in > 0.0 or not fighting():
+		return
+	_telling_in = float(settings.relay.interval_s)
+	if leads():
+		told.emit({"what": "state", "at": _listed(attacker), "velocity": _listed(attacker_velocity),
+				"our_hull": our_hull, "their_hull": their_hull})
+	elif at_turret:
+		told.emit({"what": "gunner"})
+
+
+## What the game of another player aboard tells.
+func hear(payload: Dictionary) -> void:
+	match str(payload.get("what", "")):
+		"state":
+			if not following or not fighting():
+				return
+			_leader_silence = 0.0
+			attacker = _vector(payload.get("at"))
+			attacker_velocity = _vector(payload.get("velocity"))
+			their_hull = float(payload.get("their_hull", their_hull))
+			_lower_hull(float(payload.get("our_hull", our_hull)))
+		"gunner":
+			_gunner_silence = 0.0
+		"bolt":
+			var bolt := Bolt.new()
+			bolt.ours = bool(payload.get("ours", false))
+			bolt.at = _vector(payload.get("at"))
+			bolt.velocity = _vector(payload.get("velocity"))
+			bolt.life = float(payload.get("life", 0.0))
+			bolt.strikes_in = float(payload.get("strikes_in", -1.0))
+			bolt.elsewhere = true
+			bolts.append(bolt)
+			fired.emit(bolt.ours)
+		"hit":
+			if fighting() and leads():
+				_damage_attacker(float(settings.player.damage))
+		"end":
+			if following and fighting():
+				_leave(str(payload.get("outcome", "")))
+				concluded.emit(_outcome)
+
+
+func _listed(vector: Vector3) -> Array:
+	return [snappedf(vector.x, 0.01), snappedf(vector.y, 0.01), snappedf(vector.z, 0.01)]
+
+
+func _vector(listed: Variant) -> Vector3:
+	return Vector3(listed[0], listed[1], listed[2]) if listed is Array and listed.size() == 3 \
+			else Vector3.ZERO
 
 
 ## The hull counts during an attack only: afterwards the damage received tells what is broken, and
@@ -241,6 +317,8 @@ func step(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	recoil = maxf(recoil - delta / float(settings.player.recoil_s), 0.0)
+	_leader_silence += delta
+	_gunner_silence += delta
 	_traverse(delta)
 	var before := attacker
 	if showing():
@@ -248,11 +326,13 @@ func step(delta: float) -> void:
 	_fly(before, delta)
 	if fighting():
 		left_s -= delta
-		if left_s <= 0.0:
-			_end(ESCAPED)
-		else:
-			_attacker_fires(delta)
+		if leads():
+			if left_s <= 0.0:
+				_end(ESCAPED)
+			else:
+				_attacker_fires(delta)
 	_we_fire(delta)
+	_tell(delta)
 
 
 func _move_attacker(delta: float) -> void:
@@ -261,6 +341,9 @@ func _move_attacker(delta: float) -> void:
 	_away = move_toward(_away, 1.0 if _broken_off > 0.0 else 0.0, delta * 0.7)
 	if not fighting():
 		_since_outcome += delta
+	if not leads():
+		attacker += attacker_velocity * delta
+		return
 	var before := attacker
 	attacker = _path()
 	attacker_velocity = attacker_velocity.lerp((attacker - before) / delta, minf(delta * 8.0, 1.0))
@@ -303,6 +386,7 @@ func _attacker_fires(delta: float) -> void:
 	if hits:
 		bolt.strikes_in = attacker.distance_to(target) / float(settings.bolt_m_s)
 	fired.emit(false)
+	_tell_bolt(bolt)
 
 
 ## The player shoots whenever they hold the trigger, the crew at an attacker only.
@@ -319,7 +403,8 @@ func _we_fire(delta: float) -> void:
 		spread = float(settings.player.spread_deg)
 		_our_wait = float(settings.player.interval_s)
 	else:
-		if not _crew_gunner or not fighting():
+		if not _crew_gunner or not fighting() or not leads() \
+				or _gunner_silence < float(settings.relay.silence_s):
 			return
 		wanted = lead().normalized()
 		spread = float(settings.crew.spread_deg)
@@ -334,6 +419,12 @@ func _we_fire(delta: float) -> void:
 	var bolt := _shoot(true, Basis.looking_at(direction) * muzzle(barrel), direction * converge)
 	bolt.life = float(settings.range_m) / float(settings.bolt_m_s)
 	fired.emit(true)
+	_tell_bolt(bolt)
+
+
+func _tell_bolt(bolt: Bolt) -> void:
+	told.emit({"what": "bolt", "ours": bolt.ours, "at": _listed(bolt.at),
+			"velocity": _listed(bolt.velocity), "life": bolt.life, "strikes_in": bolt.strikes_in})
 
 
 ## The mouth of the barrel on that side, in the frame of the turret.
@@ -364,7 +455,7 @@ func _fly(before: Vector3, delta: float) -> void:
 			var share := clampf(-apart.dot(closing) / maxf(closing.length_squared(), 0.0001), 0.0, 1.0)
 			if fighting() and (apart + closing * share).length() <= reach:
 				gone = true
-				_strike_attacker(before + (attacker - before) * share)
+				_strike_attacker(before + (attacker - before) * share, bolt.elsewhere)
 		elif bolt.strikes_in >= 0.0:
 			bolt.strikes_in -= delta
 			if bolt.strikes_in < 0.0:
@@ -377,12 +468,20 @@ func _fly(before: Vector3, delta: float) -> void:
 			bolts.erase(bolt)
 
 
-func _strike_attacker(at: Vector3) -> void:
-	var dealt := float((settings.player if at_turret else settings.crew).damage) \
-			* (100.0 + float(attack.get("cannon_power", 0))) / 100.0
+func _strike_attacker(at: Vector3, elsewhere := false) -> void:
+	struck.emit(false, at)
+	if elsewhere:
+		return
+	if leads():
+		_damage_attacker(float((settings.player if at_turret else settings.crew).damage))
+	else:
+		told.emit({"what": "hit"})
+
+
+func _damage_attacker(damage_dealt: float) -> void:
+	var dealt := damage_dealt * (100.0 + float(attack.get("cannon_power", 0))) / 100.0
 	their_hull = maxf(their_hull - dealt, 0.0)
 	_taken_since += dealt
-	struck.emit(false, at)
 	if their_hull <= 0.0:
 		_end(REPELLED)
 	elif _taken_since >= float(settings.break_off_damage):
@@ -391,15 +490,22 @@ func _strike_attacker(at: Vector3) -> void:
 
 
 func _strike_us(at: Vector3) -> void:
-	var worked := {"turret": _armed and turret_works(), "radar": radar_works()}
-	our_hull = maxf(our_hull - float(settings.attacker.damage)
-			* (100.0 - float(attack.get("armor", 0))) / 100.0, 0.0)
 	struck.emit(true, at)
+	if not leads():
+		return
+	_lower_hull(maxf(our_hull - float(settings.attacker.damage)
+			* (100.0 - float(attack.get("armor", 0))) / 100.0, 0.0))
+	if our_hull <= 0.0:
+		_end(DEFEATED)
+
+
+## Brings our hull to `left` and tells the systems which fail there.
+func _lower_hull(left: float) -> void:
+	var worked := {"turret": _armed and turret_works(), "radar": radar_works()}
+	our_hull = left
 	for system: String in worked:
 		if worked[system] and not _works(system, float(settings[system + "_below"])):
 			failed.emit(system)
-	if our_hull <= 0.0:
-		_end(DEFEATED)
 
 
 func _end(ending: String) -> void:
@@ -411,6 +517,8 @@ func _end(ending: String) -> void:
 	if our_hull < float(settings.radar_below):
 		damaged.append("radar")
 	_leave(ending)
+	told.emit({"what": "end", "outcome": ending})
+	concluded.emit(ending)
 	resolved.emit(ending, damaged)
 
 

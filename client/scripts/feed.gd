@@ -197,6 +197,25 @@ func station_presence(module: int, x_mm: int, y_mm: int, armed: bool,
 			"--armed", str(armed).to_lower(), "--present", str(present).to_lower()]))
 
 
+func crew_invite(player: String) -> Dictionary:
+	return _intent(PackedStringArray(["crew-invite", "--name", player]))
+
+
+func crew_answer(accepted: bool) -> Dictionary:
+	var args := PackedStringArray(["crew-answer"])
+	if accepted:
+		args.append("--accepted")
+	return _intent(args)
+
+
+func crew_leave() -> Dictionary:
+	return _intent(PackedStringArray(["crew-leave"]))
+
+
+func crew_dismiss(member: int) -> Dictionary:
+	return _intent(PackedStringArray(["crew-dismiss", "--member", str(member)]))
+
+
 func station_passer_hit(slot: int, x_mm: int, y_mm: int) -> Dictionary:
 	return _intent(PackedStringArray(["station-passer-hit", "--slot", str(slot),
 			"--x-mm", str(x_mm), "--y-mm", str(y_mm)]))

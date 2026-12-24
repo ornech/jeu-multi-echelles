@@ -3232,6 +3232,33 @@ msgstr "mains prises par le conteneur"
 msgid "client.actions.no_floor"
 msgstr "pas encore arrivé dans cette pièce"
 
+msgid "client.actions.crew_accept"
+msgstr "E : entrer dans l'équipage de {captain} ({vessel})"
+
+msgid "client.actions.crew_decline"
+msgstr "E : décliner l'invitation de {captain}"
+
+msgid "client.actions.crew_invite"
+msgstr "E : proposer à {name} d'entrer dans l'équipage"
+
+msgid "client.actions.crew_dismiss"
+msgstr "E : mettre fin à l'engagement de {name}"
+
+msgid "client.actions.crew_leave"
+msgstr "E : quitter l'équipage"
+
+msgid "client.crew.invited"
+msgstr "{captain} vous propose d'entrer dans l'équipage du {vessel}."
+
+msgid "client.crew.invitation_sent"
+msgstr "Proposition transmise."
+
+msgid "client.talk.hint"
+msgstr "Parler aux joueurs à portée (Entrée : dire, Échap : fermer)"
+
+msgid "client.talk.heard"
+msgstr "{name} : {words}"
+
 msgid "client.band.health"
 msgstr "Santé"
 

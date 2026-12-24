@@ -60,6 +60,10 @@ signal quests_received(quests: Array)
 signal meal_eaten(coffee: bool)
 signal rest_changed(asleep: bool)
 signal recovery_requested
+## What this game tells those of the players at hand.
+signal told(kind: String, payload: Dictionary)
+## The player asks for `action` (invite, answer, leave, dismiss) with its argument, null without.
+signal crew_requested(action: String, argument: Variant)
 
 const PoliceEscort := preload("res://deck/police_escort.gd")
 const NeedsView := preload("res://deck/needs_view.gd")
@@ -93,6 +97,7 @@ const Crowd := preload("res://deck/crowd.gd")
 const Places := preload("res://deck/places.gd")
 const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
+const OtherPlayers := preload("res://deck/other_players.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
 const ProjectileVisual := preload("res://deck/projectile_visual.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
@@ -182,6 +187,9 @@ var _leaving_requesters: Array[Dictionary] = []
 const REQUESTER_NOTICE_M := 3.0
 ## A person is named when the character is this near, or the mouse this near.
 const NAME_REACH_M := 3.0
+## Seconds between two words on the place of the character, when it moves and when it does not.
+const TELL_MOVE_S := 0.2
+const TELL_STILL_S := 2.0
 const NAME_POINTED_M := 0.5
 ## Distance in metres under which a requester can be answered: in contact, like a counter.
 const REQUESTER_REACH_M := 1.0
@@ -217,6 +225,12 @@ var _crew_handles := {}
 var _station_npc_handles := {}
 var _port_passers: PortPassers
 var _last_port_presence := {}
+## The other players at hand, as last received, and their characters on the deck.
+var players := {}
+var other_players: OtherPlayers
+var _own_bubble: Bubble
+var _told_place := {}
+var _told_since := INF
 var cargo := []
 ## The contract containers the station has put on its drop zone for the character (R17): drawn
 ## at the foot of the cargo ramp, as many as received.
@@ -722,6 +736,7 @@ func receive(message: Dictionary) -> void:
 	_crew_entries.clear()
 	_crew_handles.clear()
 	_station_npc_handles.clear()
+	_take_players(message)
 	cargo = message.get("cargo", [])
 	handling = message.get("handling", [])
 	_keep_presumed_placement()
@@ -760,7 +775,9 @@ func receive(message: Dictionary) -> void:
 
 func _show_aboard_people(message: Dictionary) -> void:
 	_station_npc_handles.clear()
-	var visible_people: Array = message.get("crew", []).duplicate(true)
+	var played: Array = players.get("crew", [])
+	var visible_people: Array = message.get("crew", []).filter(func(member: Dictionary) -> bool:
+		return not played.has(member.get("handle"))).duplicate(true)
 	for npc: Dictionary in message.get("station_npcs", []):
 		var person: Dictionary = npc.duplicate(true)
 		person["activity"] = "station_guard"
@@ -772,6 +789,143 @@ func _show_aboard_people(message: Dictionary) -> void:
 		_port_passers.sync(message.get("passers", []), message.get("port_shot", {}),
 				int(message.get("tick", -1)))
 		_port_passers.set_contacts(_contacts, _contact_tick, knocked_out)
+
+
+## Whether the game of another player may hear this one.
+func has_players_at_hand() -> bool:
+	return not players.get("crew", []).is_empty() or not players.get("port", []).is_empty()
+
+
+## Whether a menu of the deck takes the keys.
+func menu_open() -> bool:
+	return _radial_open or not order_menu.is_empty()
+
+
+## Whether the vessel is commanded by another player.
+func is_guest() -> bool:
+	return bool(players.get("guest", false))
+
+
+## The players at hand: those of the crew stand in their room, those of the port where they were
+## last seen, until their own games tell better.
+func _take_players(message: Dictionary) -> void:
+	var invited: bool = not players.get("invitation", {}).is_empty()
+	players = message.get("players", {})
+	var known := {}
+	for person: Dictionary in players.get("port", []):
+		known[str(person.name)] = Vector2.INF if _port_passers == null else \
+				_port_passers.point_from_local("port_%d_room" % int(person.module),
+						int(person.x_mm), int(person.y_mm))
+	for member: Dictionary in message.get("crew", []):
+		if players.get("crew", []).has(member.get("handle")):
+			var room := str(member.get("room", ""))
+			known[str(member.name)] = Vector2.INF if plan.piece_named(room).is_empty() \
+					else plan.centre_of(room)
+	if other_players != null:
+		other_players.sync(known)
+	var invitation: Dictionary = players.get("invitation", {})
+	if not invitation.is_empty() and not invited:
+		notice = texts.text("client.crew.invited", {
+				"captain": invitation.captain, "vessel": invitation.vessel})
+
+
+## What the game of another player tells.
+func hear(message: Dictionary) -> void:
+	if other_players == null or state != "aboard":
+		return
+	var name := str(message.get("from", ""))
+	var payload: Dictionary = message.get("payload", {})
+	match str(message.get("kind", "")):
+		"move":
+			other_players.place(name, _point_told(payload), payload)
+		"say":
+			other_players.say(name, str(payload.get("text", "")))
+
+
+## A place told relative to its room, on this deck: the rooms of a port stand elsewhere on the
+## deck of another vessel.
+func _point_told(told_place: Dictionary) -> Vector2:
+	var room := str(told_place.get("room", ""))
+	var x := int(told_place.get("x", 0))
+	var y := int(told_place.get("y", 0))
+	if room.begins_with("port_"):
+		return Vector2.INF if _port_passers == null else _port_passers.point_from_local(room, x, y)
+	var piece := plan.piece_named(room)
+	return Vector2.INF if piece.is_empty() else piece.rect.position + Vector2(x, y) / 1000.0
+
+
+## Tells the players at hand where the character stands and how it looks.
+func _tell_place(delta: float) -> void:
+	_told_since += delta
+	if not has_players_at_hand() or _told_since < TELL_MOVE_S:
+		return
+	var room := "" if outside else shown_room
+	var local := Vector2i.ZERO
+	if room.begins_with("port_"):
+		local = _port_passers.local_from_point(room, position_m) if _port_passers != null \
+				else Vector2i(-1, -1)
+		if local.x < 0:
+			room = ""
+	elif not room.is_empty():
+		local = Vector2i(((position_m - plan.piece_named(room).rect.position) * 1000.0).round())
+	var place := {"room": room, "x": local.x, "y": local.y, "armed": pistol_drawn,
+			"seated": sitting, "down": knocked_out or dead, "uniform": wardrobe.worn_uniform,
+			"uniform_type": wardrobe.worn_type}
+	if place == _told_place and _told_since < TELL_STILL_S:
+		return
+	_told_place = place
+	_told_since = 0.0
+	told.emit("move", place)
+
+
+## The player speaks to those at hand.
+func say(words: String) -> void:
+	told.emit("say", {"text": words})
+	if _world == null:
+		return
+	if _own_bubble == null:
+		_own_bubble = Bubble.new(_settings.bubble)
+		_world.add_child(_own_bubble)
+	_own_bubble.text = words
+	_own_bubble.left = Bubble.seconds_for(words, _settings.bubble)
+
+
+func _follow_own_bubble(delta: float) -> void:
+	if _own_bubble == null:
+		return
+	_own_bubble.position = position_m * PX - Vector2(0, float(_settings.bubble.lift))
+	_own_bubble.left -= delta
+	if _own_bubble.left <= 0.0:
+		_own_bubble.queue_free()
+		_own_bubble = null
+
+
+## What the character can do about its crew: answer an invitation, invite the player beside it or
+## dismiss them, leave the vessel of another.
+func _crew_actions() -> Array:
+	var actions: Array = []
+	var invitation: Dictionary = players.get("invitation", {})
+	if not invitation.is_empty():
+		for accepted: bool in [true, false]:
+			actions.append({"action": "crew_accept" if accepted else "crew_decline",
+					"captain": invitation.captain, "vessel": invitation.vessel,
+					"distance": NAME_REACH_M, "priority": 70})
+	if is_guest():
+		if docked:
+			actions.append({"action": "crew_leave", "passive": true, "distance": 1.0e6,
+					"priority": 0})
+		return actions
+	var beside := "" if other_players == null else other_players.nearest(position_m, NAME_REACH_M)
+	if beside.is_empty() or not docked:
+		return actions
+	var member := int(_crew_handles.get(beside, 0))
+	var action := {"action": "crew_dismiss" if member > 0 else "crew_invite", "name": beside,
+			"member": member, "point": other_players.position_of(beside),
+			"distance": position_m.distance_to(other_players.position_of(beside)), "priority": 20}
+	if member > 0:
+		action["passive"] = true
+	actions.append(action)
+	return actions
 
 
 ## A carried container that no view shows any more (set down by an answer that came late, taken
@@ -1754,6 +1908,7 @@ func _personal_actions() -> Array:
 	var actions: Array = []
 	if plan == null or state != "aboard" or frozen or knocked_out or sitting or outside:
 		return actions
+	actions.append_array(_crew_actions())
 	var busy := carrying_container >= 0
 	var corpse := _corpse_near()
 	if not corpse.is_empty():
@@ -2367,6 +2522,10 @@ func _process(delta: float) -> void:
 		heading = _input_heading()
 	advance(delta, heading)
 	_sync_port_presence()
+	if plan != null and state == "aboard":
+		_tell_place(delta)
+		other_players.advance(delta)
+		_follow_own_bubble(delta)
 	_check_police_contact(delta)
 	_advance_shot(delta)
 	_age_bubbles(delta)
@@ -3505,7 +3664,8 @@ func _corpse_near() -> String:
 ## false for the world's interactions, which the caller dispatches.
 func _run_personal_action(action: Dictionary) -> bool:
 	var kind := str(action.get("action", ""))
-	if not kind in ["take_uniform", "take_item", "drop_item", "give_item", "wear"] \
+	if not kind in ["take_uniform", "take_item", "drop_item", "give_item", "wear",
+			"crew_accept", "crew_decline", "crew_invite", "crew_dismiss", "crew_leave"] \
 			and not action.has("refused"):
 		return false
 	_selected_action = ""
@@ -3513,6 +3673,14 @@ func _run_personal_action(action: Dictionary) -> bool:
 		notice = texts.text(str(action.refused))
 	else:
 		match kind:
+			"crew_accept", "crew_decline":
+				crew_requested.emit("answer", kind == "crew_accept")
+			"crew_invite":
+				crew_requested.emit("invite", str(action.name))
+			"crew_dismiss":
+				crew_requested.emit("dismiss", int(action.member))
+			"crew_leave":
+				crew_requested.emit("leave", null)
 			"take_uniform":
 				_loot_uniform_near()
 			"take_item":
@@ -4689,6 +4857,9 @@ func _restore_player_display(saved: Dictionary) -> void:
 
 
 func _clear_world() -> void:
+	other_players = null
+	_own_bubble = null
+	_told_place = {}
 	_dining_seat.clear()
 	_lying.clear()
 	_needs.lying = false
@@ -5034,6 +5205,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 		_world.add_child(halo)
 	DeckLights.light_rooms(_world, plan, _settings.get("default", {}).get("light", "#ffffff"), layout)
 	_remove_open_deck_lights()
+	other_players = OtherPlayers.new(PX, SPEED, _settings.bubble)
+	_world.add_child(other_players)
 	avatar = _add_avatar(Color("a7b1bb"))
 	avatar.wear_uniform(wardrobe.worn_uniform, wardrobe.worn_type)
 	avatar.accent = Color("c8893b")
@@ -6658,6 +6831,14 @@ func _interaction_line(interaction: Dictionary) -> String:
 		"give_item":
 			return texts.text("client.actions.give", {
 					"item": texts.text(interaction.designation), "name": interaction.name})
+		"crew_accept", "crew_decline":
+			return texts.text("client.actions." + str(interaction.action), {
+					"captain": interaction.captain, "vessel": interaction.vessel})
+		"crew_invite", "crew_dismiss":
+			return texts.text("client.actions." + str(interaction.action),
+					{"name": interaction.name})
+		"crew_leave":
+			return texts.text("client.actions.crew_leave")
 		"wear":
 			if int(interaction.uniform) == 0:
 				return texts.text("client.actions.civilian")

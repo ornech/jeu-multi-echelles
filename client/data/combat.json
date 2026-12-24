@@ -1,5 +1,5 @@
 {
-  "_comment": "The fight around an attacked vessel, computed by the client; the kernel only receives its outcome. Lengths in metres, times in real seconds, hulls out of 100. attacker: class-independent pilot; hit_chance is that of one bolt at a vessel of reference_m, in proportion to the length of ours. crew: a member of the crew at the turret when the player is elsewhere, spread_deg the error of the aim on each axis. player: the gunner's post, turn_deg_per_px the mouse; the turret follows it at follow_per_s of the gap, no faster than traverse_deg_s (azimuth, elevation), the order staying within ahead_deg; muzzle_m the mouth of the right barrel, eye_m the height of the eye above the deck. A projectile is spent beyond range_m; without an attacker the barrels converge at converge_m. The radar fails below radar_below of our hull, the turret below turret_below. levels in dB.",
+  "_comment": "The fight around an attacked vessel, computed by the client; the kernel only receives its outcome. Lengths in metres, times in real seconds, hulls out of 100. attacker: class-independent pilot; hit_chance is that of one bolt at a vessel of reference_m, in proportion to the length of ours. crew: a member of the crew at the turret when the player is elsewhere, spread_deg the error of the aim on each axis. player: the gunner's post, turn_deg_per_px the mouse; the turret follows it at follow_per_s of the gap, no faster than traverse_deg_s (azimuth, elevation), the order staying within ahead_deg; muzzle_m the mouth of the right barrel, eye_m the height of the eye above the deck. A projectile is spent beyond range_m; without an attacker the barrels converge at converge_m. The radar fails below radar_below of our hull, the turret below turret_below. relay: with several players aboard, the leading game tells the fight every interval_s, and is taken to be gone after silence_s without a word. levels in dB.",
   "statut": "DÉCISION DE CONCEPTION",
   "bolt_m_s": 900,
   "range_m": 3000,
@@ -21,6 +21,7 @@
     "turn_deg_per_px": 0.08, "follow_per_s": 8, "traverse_deg_s": [50, 35], "ahead_deg": 30,
     "pitch_deg": [-25, 80], "field_of_view": 46
   },
+  "relay": {"interval_s": 0.1, "silence_s": 2.0},
   "sound": {"bolt_db": -11, "impact_db": -13, "alert_db": -17,
     "failure_db": -15, "repaired_db": -18, "wounded_db": -17, "lost_db": -19, "bounty_db": -18}
 }

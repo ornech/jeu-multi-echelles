@@ -7351,3 +7351,106 @@ func test_vessel_hulls() -> bool:
 		expect(hull.get_child_count() > 0, "%s has a hull" % vessel_class)
 		hull.free()
 	return true
+
+
+## The words of a game as they come out of the wire, whose numbers are all floating.
+func _wired(payload: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(payload))
+
+
+## The captain's game leads the fight, the guest's follows it: the guest's hits count there, both
+## see the same end, and only the captain's game reports it.
+func test_fight_between_players() -> bool:
+	var captain := _fight([{"hp": 100}])
+	var guest := Combat.new()
+	guest.following = true
+	guest.take(_attacked_message(), 24.0)
+	captain.told.connect(func(payload: Dictionary) -> void: guest.hear(_wired(payload)))
+	guest.told.connect(func(payload: Dictionary) -> void: captain.hear(_wired(payload)))
+	var ends := []
+	guest.concluded.connect(func(outcome: String) -> void: ends.append(outcome))
+	guest.resolved.connect(func(_outcome: String, _damaged: Array) -> void: ends.append("reported"))
+	captain.fired.connect(func(ours: bool) -> void:
+		if ours and captain._gunner_silence > 1.0 and captain.fighting():
+			ends.append("crew fired"))
+	guest.at_turret = true
+	var outcomes := _fought(captain, func() -> void:
+		var local: Vector3 = guest.aim().inverse() * guest.lead()
+		guest.turn(Vector2(local.x, -local.y) / local.length() * 300.0)
+		guest.trigger = true
+		guest.step(1.0 / 60.0))
+	expect(outcomes.size() == 1 and outcomes[0][0] == "repelled", "the guest repels: %s" % [outcomes])
+	expect(ends == ["repelled"], "the guest only follows: %s" % [ends])
+	captain.free()
+	guest.free()
+	# Without the captain's game, the guest's leads the fight to its end.
+	guest = Combat.new()
+	guest.rng.seed = 5
+	guest.following = true
+	guest.take(_attacked_message(), 24.0)
+	expect(_fought(guest).size() == 1, "left alone, the guest's game ends the fight")
+	guest.free()
+	return true
+
+
+## The other players stand where their games tell, walk there, speak, and go with the server's list.
+func test_other_players() -> bool:
+	var others := preload("res://deck/other_players.gd").new(32.0, 2.8, _bubble_look())
+	root.add_child(others)
+	others.sync({"Ada": Vector2(2, 2)})
+	others.advance(0.016)
+	expect(others.position_of("Ada").is_equal_approx(Vector2(2, 2)), "stands where the server says")
+	others.place("Ada", Vector2(3, 2), {"armed": true})
+	others.advance(0.1)
+	var at: Vector2 = others.position_of("Ada")
+	expect(at.x > 2.0 and at.x < 3.0, "walks to its place: %s" % at)
+	others.sync({"Ada": Vector2(9, 9)})
+	for i in 60:
+		others.advance(0.016)
+	expect(others.position_of("Ada").is_equal_approx(Vector2(3, 2)), "its own game prevails")
+	expect(others.say("Ada", "Bonjour") and others.nearest(Vector2(3, 3), 2.0) == "Ada", "speaks")
+	others.place("Ada", Vector2.INF, {})
+	others.advance(0.016)
+	expect(not others.in_sight("Ada") and others.nearest(Vector2(3, 3), 99.0) == "", "out of sight")
+	others.advance(6.0)
+	others.sync({})
+	expect(others._people.is_empty(), "gone once unnamed and silent")
+	others.free()
+	return true
+
+
+func _bubble_look() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS)).bubble
+
+
+## What a player can ask of its crew, from the players the server names.
+func test_crew_of_players() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message["players"] = {"guest": false, "invitation": {"captain": "Ada", "vessel": "Lovelace"}}
+	view.receive(message)
+	expect("Ada" in view.notice, "the invitation is announced: %s" % view.notice)
+	var asked := []
+	view.crew_requested.connect(func(action: String, argument: Variant) -> void:
+		asked.append([action, argument]))
+	expect(_choose_action(view, func(a: Dictionary) -> bool: return a.action == "crew_accept"),
+			"the invitation can be accepted")
+	_press_key(view, KEY_E)
+	expect(asked == [["answer", true]], "accepted: %s" % [asked])
+	message["players"] = {"guest": true, "crew": [message.crew[0].handle]}
+	view.receive(message)
+	expect(not view.crew_avatars.has(str(message.crew[0].name)), "a player is not part of the crowd")
+	expect(view.actions_near().any(func(a: Dictionary) -> bool: return a.action == "crew_leave"),
+			"a guest can leave")
+	var words := []
+	view.told.connect(func(kind: String, payload: Dictionary) -> void: words.append([kind, payload]))
+	view._tell_place(1.0)
+	view._tell_place(0.3)
+	expect(words.size() == 1 and words[0][0] == "move", "a still character is told once: %s" % [words])
+	var place: Vector2 = view._point_told(_wired(words[0][1]))
+	expect(place.distance_to(view.position_m) < 0.002, "the place told is the same on another deck")
+	view.hear({"from": str(message.crew[0].name), "kind": "move", "payload": _wired(words[0][1])})
+	view.other_players.advance(0.016)
+	expect(view.other_players.in_sight(str(message.crew[0].name)), "the other player is drawn")
+	view.free()
+	return true

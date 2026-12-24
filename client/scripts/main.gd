@@ -12,6 +12,7 @@ const WatchFace := preload("res://panels/watch_face.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 const PortInformationScene := preload("res://scripts/port_information.tscn")
 const Texts := preload("res://scripts/texts.gd")
+const TalkLine := preload("res://panels/talk_line.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
@@ -44,6 +45,7 @@ var pilot: PilotView
 var combat: Combat
 ## A single MFD page on a specialized post, over the aboard view.
 var mfd_view: Control
+var talk_line: TalkLine
 ## The loading gauge, until every awaited type of data has come (3.6); null once it has.
 var loading: Control
 var gauge: ProgressBar
@@ -117,6 +119,7 @@ func _ready() -> void:
 	follow_feed.sky.connect(_sky_message)
 	follow_feed.pilot.connect(_pilot_message)
 	follow_feed.systems.connect(_systems_message)
+	follow_feed.heard.connect(_heard)
 	follow_feed.ended.connect(_feed_ended)
 	if arguments.is_empty():
 		arguments = OS.get_cmdline_user_args()
@@ -293,6 +296,8 @@ func _enter_aboard() -> void:
 	aboard.canteen_meal_requested.connect(_order_canteen_meal)
 	aboard.meal_eaten.connect(_order_need.bind("meal_eat"))
 	aboard.rest_changed.connect(_order_need.bind("rest_change"))
+	aboard.told.connect(follow_feed.tell)
+	aboard.crew_requested.connect(_ask_crew)
 	aboard.recovery_requested.connect(_order_need.bind(true, "recover"))
 	aboard.clinic_care_requested.connect(_order_clinic_care)
 	aboard.shop_item_requested.connect(_order_shop_item)
@@ -329,6 +334,8 @@ func _enter_aboard() -> void:
 	combat.fired.connect(_shot_heard)
 	combat.struck.connect(_impact_heard)
 	combat.resolved.connect(_attack_resolved)
+	combat.concluded.connect(_attack_concluded)
+	combat.told.connect(_tell_crew)
 	combat.failed.connect(_system_failed)
 	combat.repaired.connect(_systems_repaired)
 	combat.settled.connect(_attack_settled)
@@ -348,6 +355,15 @@ func _enter_aboard() -> void:
 	mfd_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mfd_view.closed.connect(_close_mfd)
 	mfd_view.hide()
+	talk_line = TalkLine.new()
+	talk_line.texts = texts
+	add_child(talk_line)
+	talk_line.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	talk_line.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	talk_line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	talk_line.position.y -= 120
+	talk_line.said.connect(aboard.say)
+	talk_line.closed.connect(_sync_game_controls)
 	awaited = pilot.settings.loading
 	_build_loading()
 	for path: String in [Texts.PATH, AboardView.SETTINGS, PilotView.SETTINGS, RadarPanel.SETTINGS]:
@@ -840,7 +856,8 @@ func _sync_game_controls() -> void:
 		or (datapad_view != null and datapad_view.visible) \
 		or (counter_desk != null and counter_desk.visible) \
 		or (port_information != null and port_information.visible) \
-		or (personal_storage_panel != null and personal_storage_panel.visible)
+		or (personal_storage_panel != null and personal_storage_panel.visible) \
+		or (talk_line != null and talk_line.visible)
 	if pilot != null:
 		pilot.covered = loading != null or (datapad_view != null and datapad_view.visible)
 	if not aboard.frozen:
@@ -853,6 +870,16 @@ func _sync_game_controls() -> void:
 ## the focus and the key would never reach `_unhandled_input`).
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and aboard != null:
+		if talk_line.visible:
+			if event.keycode == KEY_ESCAPE:
+				talk_line.close()
+				get_viewport().set_input_as_handled()
+			return
+		if event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _can_talk():
+			talk_line.open()
+			get_viewport().set_input_as_handled()
+			_sync_game_controls()
+			return
 		if event.keycode == KEY_TAB:
 			_toggle_datapad()
 			get_viewport().set_input_as_handled()
@@ -877,6 +904,13 @@ func _input(event: InputEvent) -> void:
 		_sync_game_controls()
 		if not aboard.frozen:
 			aboard.handle_game_input(event)
+
+
+## Enter opens the talk line unless a menu or a screen already takes that key.
+func _can_talk() -> bool:
+	return aboard.has_players_at_hand() and not aboard.menu_open() and loading == null \
+			and (not aboard.frozen or pilot.visible) \
+			and not (mfd_view.visible or datapad_view != null)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1084,6 +1118,10 @@ func _send_next_hit() -> void:
 			"meal_eat": answer = feed.meal_eat(bool(next[1]))
 			"rest_change": answer = feed.rest_change(bool(next[1]))
 			"recover": answer = feed.recover()
+			"crew_invite": answer = feed.crew_invite(str(next[1]))
+			"crew_answer": answer = feed.crew_answer(bool(next[1]))
+			"crew_leave": answer = feed.crew_leave()
+			"crew_dismiss": answer = feed.crew_dismiss(int(next[1]))
 			"interception": answer = feed.interception_resolve(str(next[1]), next[2])
 			"canteen_meal":
 				answer = feed.canteen_meal(int(next[1]))
@@ -1162,6 +1200,11 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 	if aboard != null and (kind in ["take", "station_take", "wear", "quest_accept", "quest_deliver"] or kind.begins_with("station_")) \
 			and answer.get("outcome") != "accepted":
 		aboard.show_action_refusal(answer)
+	if aboard != null and kind.begins_with("crew_"):
+		if answer.get("outcome") != "accepted":
+			aboard.show_action_refusal(answer)
+		elif kind == "crew_invite":
+			_announce(texts.text("client.crew.invitation_sent"))
 	if aboard != null and kind in ["meal_eat", "rest_change", "recover"] \
 			and answer.get("outcome") != "accepted":
 		aboard.need_refused(kind, answer)
@@ -1290,6 +1333,7 @@ func _aboard_message(message: Dictionary) -> void:
 		_follow_retry.stop()
 		aboard.receive(message)
 		watch_face.receive(message)
+		combat.following = aboard.is_guest()
 		combat.take(message, pilot.sky.time_rate)
 		if port_information != null:
 			if message.get("state", "") == "aboard":
@@ -1509,9 +1553,38 @@ func _impact_heard(ours: bool, _at: Vector3) -> void:
 		pilot.sound.play("impact")
 
 
+func _attack_concluded(outcome: String) -> void:
+	_announce(texts.text("client.combat.outcome." + outcome))
+
+
+## The fight is told to the players of the crew only.
+func _tell_crew(payload: Dictionary) -> void:
+	if not aboard.players.get("crew", []).is_empty():
+		follow_feed.tell("combat", payload)
+
+
+## What the game of another player tells: its part of the fight, or its character's doings. What
+## is said out of the character's sight is written on the status line.
+func _heard(message: Dictionary) -> void:
+	if aboard == null:
+		return
+	var payload: Dictionary = message.get("payload", {})
+	if message.get("kind") == "combat":
+		combat.hear(payload)
+		return
+	aboard.hear(message)
+	var name := str(message.get("from", ""))
+	if message.get("kind") == "say" and (pilot.visible or not aboard.other_players.in_sight(name)):
+		_announce(texts.text("client.talk.heard", {"name": name, "words": str(payload.get("text", ""))}))
+
+
+func _ask_crew(action: String, argument: Variant) -> void:
+	_hit_queue.append(["crew_" + action, argument])
+	_send_next_hit()
+
+
 ## The end of the fight as played here goes to the server, which draws the consequences.
 func _attack_resolved(outcome: String, damaged: PackedStringArray) -> void:
-	_announce(texts.text("client.combat.outcome." + outcome))
 	_hit_queue.append(["interception", outcome, damaged])
 	_send_next_hit()
 

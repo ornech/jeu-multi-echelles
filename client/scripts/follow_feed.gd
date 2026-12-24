@@ -11,6 +11,8 @@ signal sky(message: Dictionary)
 signal pilot(message: Dictionary)
 signal systems(message: Dictionary)
 signal port_layout(message: Dictionary)
+## What the game of another player at hand tells: `from`, `kind`, `payload`.
+signal heard(message: Dictionary)
 signal ended
 
 ## Lines skipped: unreadable, or of another type.
@@ -19,6 +21,7 @@ var _pid := -1
 var _thread: Thread
 var _stopping := false
 var _generation := 0
+var _stdio: FileAccess
 
 
 ## Starts `agent` with `arguments`; false if it cannot be launched.
@@ -34,8 +37,17 @@ func start(agent: String, arguments: PackedStringArray) -> bool:
 	_generation += 1
 	_trace("follow %s" % String(" ").join(arguments))
 	_thread = Thread.new()
-	_thread.start(_read.bind(process["stdio"], _generation))
+	_stdio = process["stdio"]
+	_thread.start(_read.bind(_stdio, _generation))
 	return true
+
+
+## Tells the games of the players at hand something; lost when the agent does not run.
+func tell(kind: String, payload: Dictionary) -> void:
+	if _thread == null or _stopping:
+		return
+	_stdio.store_line(JSON.stringify({"kind": kind, "payload": payload}))
+	_stdio.flush()
 
 
 func running() -> bool:
@@ -88,6 +100,8 @@ func _take(line: String, generation: int) -> void:
 		systems.emit(json.data)
 	elif kind == "port_layout":
 		port_layout.emit(json.data)
+	elif kind == "signal":
+		heard.emit(json.data)
 	else:
 		skipped += 1
 		printerr("follow feed: line skipped")
