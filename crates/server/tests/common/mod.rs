@@ -377,6 +377,14 @@ impl WorldPort for Probe {
         Some(self.kernel.lock().unwrap().quests().clone())
     }
 
+    fn quest_terms(
+        &self,
+        character: EntityId,
+        request: EntityId,
+    ) -> server::world_port::QuestTerms {
+        WorldPort::quest_terms(&*self.kernel.lock().unwrap(), character, request)
+    }
+
     fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
         self.kernel
             .lock()

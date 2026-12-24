@@ -1163,8 +1163,19 @@ pub enum FactPayload {
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R1).
     QuestTemplateDefined {
         template: u64,
-        parcel_type: ItemTypeId,
+        /// The parcel to carry; absent when the requester asks for an item instead.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parcel_type: Option<ItemTypeId>,
+        /// What the recipient sends back to the requester.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_type: Option<ItemTypeId>,
+        /// The items a requester may ask for.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        wanted: Vec<ItemTypeId>,
         rewards: Vec<ItemTypeId>,
+        /// The sums a requester may give instead of an item, in credits.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sums: Vec<u64>,
         period_ticks: u64,
         max_offers: u32,
         validity_ticks: u64,
@@ -1830,8 +1841,19 @@ enum FactPayloadByType {
     #[serde(rename = "definition.quest_template")]
     QuestTemplateDefined {
         template: u64,
-        parcel_type: ItemTypeId,
+        /// The parcel to carry; absent when the requester asks for an item instead.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parcel_type: Option<ItemTypeId>,
+        /// What the recipient sends back to the requester.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_type: Option<ItemTypeId>,
+        /// The items a requester may ask for.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        wanted: Vec<ItemTypeId>,
         rewards: Vec<ItemTypeId>,
+        /// The sums a requester may give instead of an item, in credits.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sums: Vec<u64>,
         period_ticks: u64,
         max_offers: u32,
         validity_ticks: u64,
@@ -2338,6 +2360,7 @@ impl FactPayload {
                 || fact.fact.name == "character.uniform.taken"
                 || fact.fact.name == "character.outfit.changed"
                 || fact.fact.name == crate::quest::ACCEPTED
+                || fact.fact.name == crate::quest::REPLY_ENTRUSTED
                 || fact.fact.name == crate::quest::DELIVERED
                 || [
                     crate::interception::ENDED,

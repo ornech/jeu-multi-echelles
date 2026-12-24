@@ -868,7 +868,7 @@
     },
     "quests": {
       "type": "array",
-      "description": "Personal parcel requests perceived in the hall and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",
+      "description": "Requests of inhabitants perceived in the hall (a parcel to carry, with or without a reply to bring back, or an item to find) and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -879,6 +879,8 @@
           "requester",
           "recipient",
           "recipient_station",
+          "requester_station",
+          "ready",
           "delay_ms",
           "here"
         ],
@@ -890,7 +892,8 @@
           "stage": {
             "enum": [
               "offered",
-              "accepted"
+              "accepted",
+              "answered"
             ]
           },
           "text": {
@@ -905,6 +908,26 @@
           },
           "recipient_station": {
             "type": "string"
+          },
+          "requester_station": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string",
+            "description": "Designation key of the item asked for; absent when there is a parcel to carry."
+          },
+          "reward": {
+            "type": "string",
+            "description": "Designation key of the item given in return."
+          },
+          "reward_credits": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Sum given in return, in whole credits, when it is no item."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Whether the character carries what it has to hand over next."
           },
           "delay_ms": {
             "type": "integer",

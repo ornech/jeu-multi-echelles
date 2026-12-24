@@ -20,6 +20,16 @@ pub enum PortStatus {
     Different,
 }
 
+/// What a request of an inhabitant asks for and gives, for one character.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct QuestTerms {
+    /// The item type asked for; none when there is a parcel to carry.
+    pub wanted: Option<kernel::ItemTypeId>,
+    pub reward: Option<kernel::QuestReward>,
+    /// Whether the character carries what it has to hand over next.
+    pub ready: bool,
+}
+
 /// The world the server talks to. `Send` because the server is shared between tasks.
 pub trait WorldPort: Send {
     fn fact_log(&self) -> Option<&kernel::FactLog> {
@@ -309,6 +319,10 @@ pub trait WorldPort: Send {
     }
     fn quests(&self) -> Option<kernel::Quests> {
         None
+    }
+    /// What a request asks for and gives, for the character.
+    fn quest_terms(&self, _character: EntityId, _request: EntityId) -> QuestTerms {
+        QuestTerms::default()
     }
     fn in_station_port(&self, _character: EntityId, _station: EntityId) -> bool {
         false
@@ -889,6 +903,13 @@ impl WorldPort for Kernel {
     fn quests(&self) -> Option<kernel::Quests> {
         let quests = Kernel::quests(self);
         quests.requests().next().map(|_| quests.clone())
+    }
+    fn quest_terms(&self, character: EntityId, request: EntityId) -> QuestTerms {
+        QuestTerms {
+            wanted: self.quest_wanted(request),
+            reward: self.quest_reward(request),
+            ready: self.quest_item(character, request).is_some(),
+        }
     }
     fn in_station_port(&self, character: EntityId, station: EntityId) -> bool {
         Kernel::in_station_port(self, character, station)

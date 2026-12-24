@@ -691,42 +691,53 @@ fn a_sourced_value_without_status_or_source_is_refused() {
     }
 }
 
-// QC-R1: the quest template of the catalogue reaches the kernel with its parcel, rewards,
-// durations and text keys.
+// QC-R1: the quest templates of the catalogue reach the kernel with their parcel and reply or
+// their items asked for, their rewards, durations and text keys.
 #[test]
-fn the_quest_template_becomes_a_definition_fact() {
+fn the_quest_templates_become_definition_facts() {
     let facts = build_facts(&sources()).unwrap();
-    let templates: Vec<_> = facts
+    let templates: Vec<Value> = facts
         .iter()
-        .filter_map(|f| match f {
-            FactPayload::QuestTemplateDefined {
-                template,
-                parcel_type,
-                rewards,
-                period_ticks,
-                max_offers,
-                validity_ticks,
-                delay_ticks,
-                texts,
-            } => Some((
-                *template,
-                parcel_type.0,
-                rewards.iter().map(|r| r.0).collect::<Vec<_>>(),
-                (*period_ticks, *max_offers, *validity_ticks, *delay_ticks),
-                texts.clone(),
-            )),
-            _ => None,
-        })
+        .filter(|f| matches!(f, FactPayload::QuestTemplateDefined { .. }))
+        .map(|f| serde_json::to_value(f).unwrap())
         .collect();
-    assert_eq!(templates.len(), 1);
-    let (template, parcel, rewards, durations, texts) = &templates[0];
-    assert_eq!(*template, 1);
-    assert_eq!(*parcel, 3);
-    assert_eq!(rewards, &[4, 5, 6, 8, 11, 12, 13, 14]);
-    assert_eq!(*durations, (60, 3, 7200, 28_800));
-    assert_eq!(texts["offered"], "quest.personal_parcel.offered");
-    assert_eq!(texts.len(), 6);
-    Kernel::from_genesis("r1", facts).expect("the kernel admits the template");
+    assert_eq!(templates.len(), 3);
+    let texts = |key: &str, steps: &[&str]| {
+        let texts = steps
+            .iter()
+            .map(|s| (s.to_string(), json!(format!("{key}.{s}"))));
+        Value::Object(texts.collect())
+    };
+    let steps = [
+        "offered",
+        "accepted",
+        "delivered",
+        "refused",
+        "expired",
+        "failed",
+        "answered",
+    ];
+    assert_eq!(
+        templates[0],
+        json!({
+            "template": 1, "parcel_type": 3, "rewards": [4, 5, 6, 8, 11, 12, 13, 14],
+            "period_ticks": 60, "max_offers": 3, "validity_ticks": 7200, "delay_ticks": 28_800,
+            "texts": texts("quest.personal_parcel", &steps[..6]),
+        })
+    );
+    assert_eq!(templates[1]["parcel_type"], Value::Null);
+    assert_eq!(templates[1]["wanted"], json!([8, 11, 14, 16, 17]));
+    assert_eq!(templates[1]["sums"], json!([150, 200, 250, 300]));
+    assert_eq!(
+        templates[1]["texts"],
+        texts("quest.requested_item", &steps[..6])
+    );
+    assert_eq!(templates[2]["reply_type"], 3);
+    assert_eq!(
+        templates[2]["texts"],
+        texts("quest.parcel_and_reply", &steps)
+    );
+    Kernel::from_genesis("r1", facts).expect("the kernel admits the templates");
 }
 
 // The mine definitions of the catalogue reach the kernel and give a spec.

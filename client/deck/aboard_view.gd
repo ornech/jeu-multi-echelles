@@ -75,7 +75,7 @@ const PlayerBand := preload("res://deck/player_band.gd")
 const ActionPrompt := preload("res://deck/action_prompt.gd")
 const ActionIcons := preload("res://deck/action_icons.gd")
 const Amounts := preload("res://scripts/amounts.gd")
-const DAY_MS := 86_400_000
+const QuestTexts := preload("res://scripts/quest_texts.gd")
 const TraceLog := preload("res://scripts/trace_log.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const PortPlan := preload("res://deck/port_plan.gd")
@@ -1049,9 +1049,9 @@ func current_quest() -> Dictionary:
 	return nearest
 
 
-## An offer is made here by its requester; an accepted request is handed over here to its recipient.
+## An offer is made here by its requester; what an accepted request asks for is handed over here.
 static func _quest_met_here(quest: Dictionary) -> bool:
-	return quest.get("stage") in ["offered", "accepted"] and bool(quest.get("here", false))
+	return quest.get("stage") in ["offered", "accepted", "answered"] and bool(quest.get("here", false))
 
 
 ## An offer the player turned down here; an accepted request is never refused.
@@ -1059,21 +1059,24 @@ func _quest_refused(quest: Dictionary) -> bool:
 	return quest.get("stage") == "offered" and _refused_quests.has(_quest_id(quest))
 
 
-## The person of a request in the port: its requester while offered, its recipient once accepted.
+## The person of a request in the port: its requester, or the recipient of its parcel. A requester who
+## asked for an item stays where it is until the item comes; one who waits for a reply is met anew.
 static func _quest_person_id(quest: Dictionary) -> String:
 	var id := _quest_id(quest)
-	return id if quest.get("stage") == "offered" else "recipient|" + id
+	if quest.get("stage") == "answered":
+		return "return|" + id
+	return "recipient|" + id if QuestTexts.meets_recipient(quest) else id
 
 
 ## QC-R7: each offer open here has its own requester, standing still with a parcel in hand,
-## watching the room; it turns to the player who comes near. Each waits in its own public room,
-## a bar or the canteen first, drawn from its offer, never an airlock nor a closed room. The recipient
+## or empty-handed when it asks for an item, watching the room; it turns to the player who comes near.
+## Each waits in its own public room, a bar or the canteen first, drawn from its offer, never an airlock nor a closed room. The recipient
 ## of an accepted request waits the same way at its station (QC-R11), empty-handed.
 func _sync_quest_requesters() -> void:
 	var open := {}
 	for quest: Dictionary in quests:
 		if _quest_met_here(quest):
-			open[_quest_person_id(quest)] = quest.get("stage") == "offered"
+			open[_quest_person_id(quest)] = quest.get("stage") == "offered" and not quest.has("item")
 	if not docked or _port_passers == null:
 		open.clear()
 		for leaving: Dictionary in _leaving_requesters:
@@ -1184,7 +1187,6 @@ func _speak_as_requesters(delta: float) -> void:
 		var requester: Avatar = quest_requesters.get(id)
 		if requester == null:
 			continue
-		var offered: bool = quest.stage == "offered"
 		var distance := position_m.distance_to(requester.position / PX)
 		var phase := ""
 		if requester.visible and not _quest_refused(quest) and distance < REQUESTER_NOTICE_M:
@@ -1201,16 +1203,8 @@ func _speak_as_requesters(delta: float) -> void:
 			bubble.z_index = 14
 			_world.add_child(bubble)
 			quest_bubbles[id] = bubble
-		var said := texts.text("client.aboard.quest_hail") if offered \
-				else texts.text("client.aboard.quest_recipient_hail", quest)
-		if answered == quest and offered:
-			var params := quest.duplicate()
-			params["days"] = int(quest.get("delay_ms", 0)) / DAY_MS
-			said = "%s\n%s" % [texts.text(str(quest.text), params),
-					texts.text("client.aboard.quest_choice")]
-		elif answered == quest:
-			said = "%s\n%s" % [texts.text("client.aboard.quest_recipient_greeting", quest),
-					texts.text("client.aboard.quest_deliver", quest)]
+		var said := QuestTexts.contact(texts, quest) if answered == quest \
+				else QuestTexts.hail(texts, quest)
 		if bubble.text != said:
 			bubble.text = said
 		bubble.position = requester.position - Vector2(0, float(_settings.bubble.lift))
@@ -1225,13 +1219,13 @@ func _speak_as_requesters(delta: float) -> void:
 		bubble.visible = bubble.left > 0.0
 
 
-## Y accepts an offer or hands over the parcel, N refuses an offer.
+## Y accepts an offer or hands over what is carried for it, N refuses an offer.
 func _quest_key(event: InputEventKey) -> bool:
 	var quest := current_quest()
 	if quest.is_empty():
 		return false
 	var key := _event_key(event)
-	if key == KEY_Y:
+	if key == KEY_Y and (quest.stage == "offered" or QuestTexts.ready(quest)):
 		quest_requested.emit("quest_accept" if quest.stage == "offered" else "quest_deliver",
 				int(quest.handle))
 		return true

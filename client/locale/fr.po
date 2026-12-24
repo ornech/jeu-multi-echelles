@@ -3190,8 +3190,53 @@ msgstr "{requester} : « Pourriez-vous porter un colis à {recipient}, à {recip
 msgid "quest.personal_parcel.accepted"
 msgstr "Colis de {requester} pour {recipient}, à {recipient_station}."
 
+msgid "quest.requested_item.offered"
+msgstr "{requester} : « Il me manque quelque chose : {item}. Vous pourriez m'en trouver un exemplaire d'ici {days} jours ? »"
+
+msgid "quest.requested_item.accepted"
+msgstr "À trouver pour {requester}, à {requester_station} : {item}."
+
+msgid "quest.parcel_and_reply.offered"
+msgstr "{requester} : « Pourriez-vous porter un colis à {recipient}, à {recipient_station}, et me rapporter sa réponse ? Il me la faudrait d'ici {days} jours. »"
+
+msgid "quest.parcel_and_reply.accepted"
+msgstr "Colis de {requester} pour {recipient}, à {recipient_station}, puis réponse à rapporter à {requester_station}."
+
+msgid "quest.parcel_and_reply.answered"
+msgstr "Réponse de {recipient} à rapporter à {requester}, à {requester_station}."
+
+msgid "quest.unknown_request"
+msgstr "Cette demande n'existe plus."
+
+msgid "quest.not_open"
+msgstr "Cette demande n'est plus ouverte."
+
+msgid "quest.not_in_hall"
+msgstr "Vous n'êtes pas dans le port de cette personne."
+
+msgid "quest.requester_absent"
+msgstr "La personne qui vous sollicitait n'est plus là."
+
+msgid "quest.not_accepted"
+msgstr "Vous n'avez pas pris cet engagement."
+
+msgid "quest.overdue"
+msgstr "Il est trop tard : le délai est dépassé."
+
+msgid "quest.recipient_absent"
+msgstr "La personne à voir n'est plus là."
+
+msgid "quest.parcel_not_carried"
+msgstr "Vous n'avez pas sur vous ce qu'il faut remettre."
+
+msgid "quest.no_reward"
+msgstr "La récompense promise ne peut pas être versée pour l'instant."
+
 msgid "client.aboard.quest_hail"
 msgstr "Excusez-moi… Vous auriez un instant ?"
+
+msgid "client.aboard.quest_reward"
+msgstr "En échange : {reward}."
 
 msgid "client.aboard.quest_choice"
 msgstr "Y : accepter · N : refuser"
@@ -3199,11 +3244,35 @@ msgstr "Y : accepter · N : refuser"
 msgid "client.aboard.quest_recipient_hail"
 msgstr "Vous me cherchez ? Je suis {recipient}."
 
-msgid "client.aboard.quest_recipient_greeting"
+msgid "client.aboard.quest_requester_hail"
+msgstr "Ah, vous revoilà !"
+
+msgid "client.aboard.quest_parcel_greeting"
 msgstr "Un colis de {requester} ? Je l'attendais."
 
-msgid "client.aboard.quest_deliver"
+msgid "client.aboard.quest_parcel_deliver"
 msgstr "Y : remettre le colis à {recipient}"
+
+msgid "client.aboard.quest_parcel_missing"
+msgstr "Un colis de {requester} ? Vous ne l'avez pas sur vous."
+
+msgid "client.aboard.quest_item_greeting"
+msgstr "{item} : exactement ce que je cherchais !"
+
+msgid "client.aboard.quest_item_deliver"
+msgstr "Y : donner l'objet à {requester}"
+
+msgid "client.aboard.quest_item_missing"
+msgstr "Je cherche toujours ceci : {item}."
+
+msgid "client.aboard.quest_answer_greeting"
+msgstr "Vous avez la réponse de {recipient} ?"
+
+msgid "client.aboard.quest_answer_deliver"
+msgstr "Y : remettre la réponse à {requester}"
+
+msgid "client.aboard.quest_answer_missing"
+msgstr "La réponse de {recipient} ? Vous ne l'avez pas sur vous."
 
 msgid "client.datapad.page.quests"
 msgstr "Engagements"
@@ -3212,16 +3281,22 @@ msgid "client.datapad.quests.empty"
 msgstr "Aucun engagement."
 
 msgid "client.datapad.quests.row"
-msgstr "Colis de {requester} pour {recipient}, à {recipient_station} — échéance {due}"
+msgstr "{said} Échéance {due}."
 
 msgid "client.datapad.quests.row_here"
-msgstr "Colis de {requester} pour {recipient}, à {recipient_station} (vous y êtes amarré) — échéance {due}"
+msgstr "{said} Vous y êtes amarré. Échéance {due}."
 
 msgid "client.datapad.notice.quest_accepted"
-msgstr "Engagement pris : colis pour {recipient}, à {recipient_station}."
+msgstr "Engagement pris. {said}"
+
+msgid "client.datapad.quests.reward"
+msgstr "En échange : {reward}."
+
+msgid "client.datapad.notice.quest_answered"
+msgstr "Une réponse vous est confiée. {said}"
 
 msgid "client.datapad.notice.quest_ended"
-msgstr "Engagement terminé : colis pour {recipient}."
+msgstr "Engagement terminé. {said}"
 
 msgid "item.pistol"
 msgstr "Pistolet"

@@ -1262,7 +1262,7 @@ impl Connection {
         };
         let port = world.port.lock().expect("world lock");
         let character = port.controlled_character(&open.account)?;
-        let quests: Vec<_> = crate::service::perceived_quests(&**port, character)
+        let quests: Vec<_> = crate::service::perceived_quests(&**port, &world.items, character)
             .into_iter()
             .map(|(_, quest)| quest)
             .collect();

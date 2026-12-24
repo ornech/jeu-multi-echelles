@@ -836,18 +836,20 @@ fn crew_member(port: &dyn WorldPort, character: EntityId, number: u64) -> Option
 /// The request a quest intent names by its handle in the message `aboard`.
 fn quest_request(port: &dyn WorldPort, character: EntityId, body: &SubmitBody) -> Option<u64> {
     let QuestPayload { quest } = serde_json::from_value(body.intent.payload.clone()).ok()?;
-    perceived_quests(port, character)
+    // The handle depends on the requests only, not on how the items look.
+    perceived_quests(port, &world::item_looks::ItemLooks::default(), character)
         .into_iter()
         .find(|(_, perceived)| perceived.handle == quest)
         .map(|(id, _)| id.0)
 }
 
-/// The personal parcel requests the character perceives, sorted by request, as the message
+/// The requests of the inhabitants the character perceives, sorted by request, as the message
 /// `aboard` lists them: the open requests of the hall the character stands in (QC-R6) and the
 /// quests it accepted (`specs/noyau/quete-du-colis-personnel.md`, section 4). Their rank from 1
 /// is the handle the client names a request with.
 pub(crate) fn perceived_quests(
     port: &dyn WorldPort,
+    items: &world::item_looks::ItemLooks,
     character: EntityId,
 ) -> Vec<(EntityId, protocol::message::AboardQuest)> {
     let Some(quests) = port.quests() else {
@@ -858,18 +860,31 @@ pub(crate) fn perceived_quests(
         .requests()
         .filter_map(|(id, request)| {
             let template = quests.template(request.template)?;
-            let (stage, due, here) = match (request.stage, request.accepted) {
+            let (stage, due) = match (request.stage, request.accepted) {
                 (kernel::QuestStage::Offered, _)
                     if port.in_station_port(character, request.station) =>
                 {
-                    ("offered", None, true)
+                    ("offered", None)
                 }
                 (kernel::QuestStage::Accepted, Some((holder, due))) if holder == character => {
-                    let here = port.in_station_port(character, request.recipient_station)
-                        && port.crew_dead_at(request.recipient).is_none();
-                    ("accepted", Some(due), here)
+                    ("accepted", Some(due))
+                }
+                (kernel::QuestStage::Answered, Some((holder, due))) if holder == character => {
+                    ("answered", Some(due))
                 }
                 _ => return None,
+            };
+            let (person, station) = request.meeting();
+            let here = due.is_none()
+                || (port.in_station_port(character, station)
+                    && port.crew_dead_at(person).is_none());
+            let place = |station| port.place_name(station).unwrap_or_default();
+            let terms = port.quest_terms(character, id);
+            let designation = |item: kernel::ItemTypeId| items.of(item.0).designation;
+            let (reward, reward_credits) = match terms.reward {
+                Some(kernel::QuestReward::Item(item)) => (Some(designation(item)), None),
+                Some(kernel::QuestReward::Sum(credits)) => (None, Some(credits)),
+                None => (None, None),
             };
             Some((
                 id,
@@ -879,9 +894,12 @@ pub(crate) fn perceived_quests(
                     text: template.texts.get(stage).cloned().unwrap_or_default(),
                     requester: name(request.requester),
                     recipient: name(request.recipient),
-                    recipient_station: port
-                        .place_name(request.recipient_station)
-                        .unwrap_or_default(),
+                    recipient_station: place(request.recipient_station),
+                    requester_station: place(request.station),
+                    item: terms.wanted.map(designation),
+                    reward,
+                    reward_credits,
+                    ready: terms.ready,
                     delay_ms: template
                         .delay_ticks
                         .saturating_mul(kernel::TickDuration::REGION_DEFAULT_MS),

@@ -33,7 +33,7 @@ CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
 CRAN_DE_PROPULSION: clé de cran, ordre, consigne normalisée
 DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source
 ENTRÉE: id entrée, catégorie, contenu, tick
-GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, récompenses, statut, source, provisoire, remplacé par
+GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, récompenses, sommes, statut, source, provisoire, remplacé par
 GENRE_RÉSERVÉ: id genre réservé, statut, source
 GROUPE_DE_PROPULSION: id groupe de propulsion, désignation
 GROUPE_PROPULSION_INSTALLÉ: id groupe installé
@@ -187,6 +187,7 @@ PROCESSUS, 11 INTRANT_INDUSTRIEL, 0N PROCESSUS_INDUSTRIEL
 PRÊTER_ALLÉGEANCE_PERSONNAGE, 01 PERSONNAGE, 0N ORGANISATION
 PRÊTER_ALLÉGEANCE_ÉQUIPAGE, 01 ÉQUIPAGE, 0N ORGANISATION
 RANGER, 11 CAISSON, 0N MODULE_INSTALLÉ
+RAPPORTER_COLIS, 01 GABARIT_DE_QUÊTE, 0N OBJET
 RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION
 RELIER, 0N INTERFACE, 0N INTERFACE
 REMPLIR_AU_DÉPART, 0N VAISSEAU, 0N UNITÉ: quantité, statut, source
@@ -203,7 +204,7 @@ SIÉGER, 01 ORGANISATION, 0N LIEU
 STOCKER_JOURS, 11 MODÈLE_DE_MINE, 0N VALEUR_SOURCÉE
 SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
-TRANSPORTER_COLIS, 11 GABARIT_DE_QUÊTE, 0N OBJET
+TRANSPORTER_COLIS, 01 GABARIT_DE_QUÊTE, 0N OBJET
 TROUVER_OBJET, 11 OBJET_TROUVABLE, 0N OBJET
 UTILISER_GROUPE_DE_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N GROUPE_DE_PROPULSION
 UTILISER_SYSTÈME_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N SYSTÈME

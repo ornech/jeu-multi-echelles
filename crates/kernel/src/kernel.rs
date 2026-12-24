@@ -55,7 +55,7 @@ use crate::protocol::ParamSource;
 use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
 };
-use crate::quest::{QuestDue, QuestRequest, QuestStage, Quests};
+use crate::quest::{QuestDue, QuestRequest, QuestReward, QuestStage, Quests};
 use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
@@ -1639,7 +1639,8 @@ impl Kernel {
                             == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::QuestDeliver { request } => matches!(fact.payload(),
                 FactPayload::Declared(delivered)
-                    if delivered.fact.name == crate::quest::DELIVERED
+                    if [crate::quest::DELIVERED, crate::quest::REPLY_ENTRUSTED]
+                        .contains(&delivered.fact.name.as_str())
                         && delivered.fields.get("request") == i64::try_from(*request).ok().as_ref()
                         && delivered.fields.get("character")
                             == i64::try_from(intent.character.0).ok().as_ref()),
@@ -2919,19 +2920,25 @@ impl Kernel {
             return Err(IntentRejection::Quest("quest.requester_absent"));
         }
         let hands = crate::personal_items::ItemLocation::Carried(intent.character);
-        if !self.personal_items().has_room(&hands) {
+        if parcel_type.is_some() && !self.personal_items().has_room(&hands) {
             return Err(IntentRejection::PersonalItem("personal_item.hands_full"));
         }
+        let parcel = parcel_type.map(|kind| {
+            [
+                ("parcel", QuestRequest::parcel(EntityId(request))),
+                ("parcel_type", kind.0),
+            ]
+        });
         let payload = FactPayload::Declared(crate::quest::declared(
             crate::quest::ACCEPTED,
             [
                 ("request", request),
                 ("character", intent.character.0),
-                ("parcel", QuestRequest::parcel(EntityId(request))),
-                ("parcel_type", parcel_type.0),
                 ("requester", requester.0),
                 ("due", tick.saturating_add(delay)),
-            ],
+            ]
+            .into_iter()
+            .chain(parcel.into_iter().flatten()),
         ));
         debug_assert!(payload.is_emitted_by_intent_validator());
         self.log
@@ -2944,7 +2951,54 @@ impl Kernel {
             .map_err(IntentRejection::Log)
     }
 
-    /// Hands the parcel of an accepted quest over to its recipient
+    /// What a quest gives once done, known as soon as it is offered.
+    pub fn quest_reward(&self, request: EntityId) -> Option<QuestReward> {
+        self.log.state().quests.reward(self.log.seed(), request)
+    }
+
+    /// The item type the requester of a quest asks for, if it does not entrust a parcel.
+    pub fn quest_wanted(&self, request: EntityId) -> Option<crate::ItemTypeId> {
+        self.log
+            .state()
+            .quests
+            .wanted_type(self.log.seed(), request)
+    }
+
+    /// The item the character has to hand over to go on with a quest, among those it carries:
+    /// the parcel, then its reply, or any item of the type asked for.
+    pub fn quest_item(&self, character: EntityId, request: EntityId) -> Option<crate::ItemId> {
+        let quests = &self.log.state().quests;
+        let stage = quests.request(request)?.stage;
+        let carried = crate::personal_items::ItemLocation::Carried(character);
+        if let Some(wanted) = self.quest_wanted(request) {
+            return self
+                .personal_items()
+                .instances()
+                .find(|item| item.item_type == wanted && item.location == carried)
+                .map(|item| item.id);
+        }
+        let expected = match stage {
+            QuestStage::Accepted => QuestRequest::parcel(request),
+            QuestStage::Answered => QuestRequest::reply(request),
+            _ => return None,
+        };
+        self.personal_items()
+            .instance(crate::ItemId(expected))
+            .filter(|item| item.location == carried)
+            .map(|item| item.id)
+    }
+
+    /// `credits` whole credits, at the scale of the unit of the accounts.
+    fn credit_amount(&self, credits: u64) -> Option<i64> {
+        let decimals = u32::try_from(self.credit_unit()?.1).ok()?;
+        i64::try_from(credits)
+            .ok()?
+            .checked_mul(10_i64.checked_pow(decimals)?)
+            .filter(|amount| *amount > 0)
+    }
+
+    /// Hands over what an accepted quest asks for: the parcel to its recipient, who may send a
+    /// reply back, the reply or the item asked for to the requester
     /// (`specs/noyau/quete-du-colis-personnel.md`, QC-R11 to QC-R14).
     fn deliver_quest(
         &mut self,
@@ -2962,7 +3016,8 @@ impl Kernel {
             .quests
             .request(id)
             .ok_or(IntentRejection::Quest("quest.unknown_request"))?;
-        let Some((character, due)) = item.accepted.filter(|_| item.stage == QuestStage::Accepted)
+        let Some((character, due)) = (item.accepted)
+            .filter(|_| matches!(item.stage, QuestStage::Accepted | QuestStage::Answered))
         else {
             return Err(IntentRejection::Quest("quest.not_accepted"));
         };
@@ -2972,49 +3027,85 @@ impl Kernel {
         if tick >= due {
             return Err(IntentRejection::Quest("quest.overdue"));
         }
-        let (recipient, station) = (item.recipient, item.recipient_station);
+        let (stage, template) = (item.stage, item.template);
+        let (recipient, station) = item.meeting();
         if !self.in_station_port(intent.character, station) {
             return Err(IntentRejection::Quest("quest.not_in_hall"));
         }
         if self.crew_dead_at(recipient).is_some() {
             return Err(IntentRejection::Quest("quest.recipient_absent"));
         }
-        let parcel = QuestRequest::parcel(id);
-        let carried = self
-            .personal_items()
-            .instance(crate::personal_items::ItemId(parcel))
-            .is_some_and(|item| {
-                item.location == crate::personal_items::ItemLocation::Carried(intent.character)
-            });
-        if !carried {
-            return Err(IntentRejection::Quest("quest.parcel_not_carried"));
-        }
-        let reward_type = self
-            .log
-            .state()
-            .quests
-            .reward_type(self.log.seed(), id)
-            .ok_or(IntentRejection::Quest("quest.no_reward"))?;
-        let payload = FactPayload::Declared(crate::quest::declared(
-            crate::quest::DELIVERED,
-            [
-                ("request", request),
-                ("character", intent.character.0),
-                ("parcel", parcel),
-                ("recipient", recipient.0),
-                ("reward", QuestRequest::reward(id)),
-                ("reward_type", reward_type.0),
-            ],
-        ));
-        debug_assert!(payload.is_emitted_by_intent_validator());
-        self.log
-            .append_produced_by(
-                tick,
-                Some(intent.character),
-                intent.intent_id.clone(),
-                payload,
+        let handed = self
+            .quest_item(intent.character, id)
+            .ok_or(IntentRejection::Quest("quest.parcel_not_carried"))?;
+        let quests = &self.log.state().quests;
+        let given = [
+            ("request", request),
+            ("character", intent.character.0),
+            ("parcel", handed.0),
+            ("recipient", recipient.0),
+        ];
+        let reply = (quests.template(template))
+            .and_then(|template| template.reply_type)
+            .filter(|_| stage == QuestStage::Accepted);
+        let mut bill = None;
+        let fact = if let Some(reply) = reply {
+            let entrusted = [("reply", QuestRequest::reply(id)), ("reply_type", reply.0)];
+            crate::quest::declared(
+                crate::quest::REPLY_ENTRUSTED,
+                given.into_iter().chain(entrusted),
             )
-            .map_err(IntentRejection::Log)
+        } else {
+            let reward = self
+                .quest_reward(id)
+                .ok_or(IntentRejection::Quest("quest.no_reward"))?;
+            let gained = match reward {
+                QuestReward::Item(kind) => [
+                    ("reward", QuestRequest::reward(id)),
+                    ("reward_type", kind.0),
+                ]
+                .to_vec(),
+                QuestReward::Sum(credits) => {
+                    let amount = self
+                        .credit_amount(credits)
+                        .ok_or(IntentRejection::Quest("quest.no_reward"))?;
+                    // The inhabitants hold no account of their own: the station keeps their
+                    // money, and owes the character what it cannot pay at once.
+                    let sum = crate::rule::DeclaredFact {
+                        fact: crate::rule::TypeRef {
+                            name: crate::credit::BILL_ISSUED.into(),
+                            version: 1,
+                        },
+                        fields: [
+                            ("debtor".into(), station.0 as i64),
+                            ("creditor".into(), intent.character.0 as i64),
+                            ("amount".into(), amount),
+                        ]
+                        .into_iter()
+                        .collect(),
+                    };
+                    self.log
+                        .state()
+                        .credit
+                        .check_bill(&sum)
+                        .map_err(|_| IntentRejection::Quest("quest.no_reward"))?;
+                    bill = Some(FactPayload::Declared(sum));
+                    [("amount", amount.unsigned_abs())].to_vec()
+                }
+            };
+            crate::quest::declared(crate::quest::DELIVERED, given.into_iter().chain(gained))
+        };
+        let payload = FactPayload::Declared(fact);
+        debug_assert!(payload.is_emitted_by_intent_validator());
+        let facts = core::iter::once(payload).chain(bill).collect();
+        self.append_with_rules(
+            tick,
+            Some(intent.character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            facts,
+        )
+        .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
     }
 
     fn docked_station_of(&self, character: EntityId) -> Option<EntityId> {
@@ -4069,12 +4160,9 @@ impl Kernel {
         (receipt, details): (&str, &[(&str, i64)]),
         delivered: Vec<FactPayload>,
     ) -> Result<(), CounterRefusal> {
-        let price = self
-            .credit_unit()
-            .and_then(|(_, decimals)| u32::try_from(decimals).ok())
-            .and_then(|decimals| 10_i64.checked_pow(decimals))
-            .and_then(|scale| price_credits.checked_mul(scale))
-            .filter(|amount| *amount > 0)
+        let price = u64::try_from(price_credits)
+            .ok()
+            .and_then(|credits| self.credit_amount(credits))
             .ok_or(CounterRefusal::Unavailable)?;
         let available = self.credit_available(intent.character).unwrap_or(0).max(0);
         if available < price && !within_means {
@@ -10443,11 +10531,11 @@ impl Kernel {
         Ok(())
     }
 
-    /// Whether a station has no open request of a template already drawn (QC-R3).
+    /// Whether a station has no open request of a template whose offers are replaced (QC-R3).
     fn quests_missing(&self) -> bool {
         let quests = &self.log.state().quests;
         let stations = Quests::stations(self.population());
-        quests.drawn_periods().iter().any(|(template, _)| {
+        quests.refilled_periods().iter().any(|(template, _)| {
             stations
                 .iter()
                 .any(|station| quests.open_count(*template, *station) == 0)
@@ -10464,7 +10552,7 @@ impl Kernel {
     ) -> Result<bool, FactLogError> {
         let seed = self.log.seed();
         let mut published = false;
-        for (template, period) in self.log.state().quests.drawn_periods() {
+        for (template, period) in self.log.state().quests.refilled_periods() {
             for station in Quests::stations(self.population()) {
                 if self.log.state().quests.open_count(template, station) > 0 {
                     continue;

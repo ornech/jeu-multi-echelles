@@ -1329,26 +1329,41 @@ pub struct PlayerInPort {
     pub armed: bool,
 }
 
-/// A personal parcel request, offered in the hall or accepted by the character.
+/// A request of an inhabitant, offered in the hall or accepted by the character: a parcel to
+/// carry, with or without a reply to bring back, or an item to find.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AboardQuest {
     /// Rank in the list, beginning at one; never an entity identifier.
     pub handle: u64,
-    /// `offered` or `accepted`.
+    /// `offered`, `accepted`, or `answered` once the recipient has entrusted its reply.
     pub stage: String,
     /// Text key of the stage, parameterized by the names, the station and the delay.
     pub text: String,
     pub requester: String,
+    /// The requester itself when it asks for an item.
     pub recipient: String,
     pub recipient_station: String,
+    /// The station to bring the item or the reply back to, where the requester stands.
+    pub requester_station: String,
+    /// Designation key of the item asked for; absent when there is a parcel to carry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    /// Designation key of the item given in return.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reward: Option<String>,
+    /// The sum given in return, in whole credits, when it is no item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reward_credits: Option<u64>,
+    /// Whether the character carries what it has to hand over next.
+    pub ready: bool,
     /// Delivery delay once accepted, in world milliseconds.
     pub delay_ms: u64,
     /// Delivery deadline of an accepted quest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due: Option<u64>,
-    /// Whether the person to see (requester, or recipient once accepted) stands in the hall
-    /// the character is in.
+    /// Whether the person to see next (the requester of an offer, of an item or of a reply, the
+    /// recipient of a parcel) stands in the hall the character is in.
     pub here: bool,
 }
 

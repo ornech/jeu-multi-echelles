@@ -6676,6 +6676,7 @@ func test_aboard_orders() -> bool:
 
 const DatapadModel := preload("res://scripts/datapad.gd")
 const DatapadPanel := preload("res://deck/datapad_view.gd")
+const QuestTexts := preload("res://scripts/quest_texts.gd")
 
 
 func _datapad_view_of(tick: int, received: int, status: String, due_at := 0) -> Dictionary:
@@ -7160,7 +7161,7 @@ func test_quest_recipient() -> bool:
 	view._process(1.0 / 30.0)
 	expect(view.current_quest() == accepted, "the recipient in contact does not take the parcel")
 	expect(said != null and said.visible
-			and said.text.ends_with(view.texts.text("client.aboard.quest_deliver", accepted)),
+			and said.text.ends_with(view.texts.text("client.aboard.quest_parcel_deliver", accepted)),
 			"the recipient in contact does not ask for its parcel")
 	message["quests"] = []
 	view.receive(message)
@@ -7168,6 +7169,71 @@ func test_quest_recipient() -> bool:
 			"the recipient does not walk away once served")
 	view.free()
 	return true
+
+
+## An item asked for is awaited by its requester, a reply too: each says what is missing, and takes
+## it only once the player carries it.
+func test_quest_item_and_reply() -> bool:
+	var item := {"handle": 1, "stage": "offered", "text": "quest.requested_item.offered",
+		"requester": "Ada", "requester_station": "quest-test", "recipient": "Ada",
+		"recipient_station": "quest-test", "item": "item.flask", "reward_credits": 150,
+		"ready": false, "delay_ms": 3 * 86_400_000, "here": true}
+	var reply := {"handle": 1, "stage": "answered", "text": "quest.parcel_and_reply.answered",
+		"requester": "Cleo", "requester_station": "quest-test", "recipient": "Ben",
+		"recipient_station": "Luna", "reward_credits": 300, "ready": false,
+		"delay_ms": 4 * 86_400_000, "here": true}
+	var view := _new_aboard()
+	view.take_port_layout({"dock": 1, "layout": _quest_port_layout()})
+	view.dock_name = "quest-test"
+	var asked: Array = []
+	view.quest_requested.connect(func(kind: String, handle: int) -> void: asked.append([kind, handle]))
+	var key := InputEventKey.new()
+	key.keycode = KEY_Y
+	key.pressed = true
+	var message := _polo_message()
+	message["quests"] = [item]
+	view.receive(message)
+	var requester: Avatar = view.quest_requesters.get(AboardView._quest_person_id(item))
+	expect(requester != null, "nobody asks for the item")
+	expect(_quest_said(view, item).contains("150"), "the offer hides its reward: %s"
+			% _quest_said(view, item))
+	expect(view._quest_key(key) and asked == [["quest_accept", 1]], "an item asked is not accepted")
+	item = item.merged({"stage": "accepted", "text": "quest.requested_item.accepted"}, true)
+	for quest: Dictionary in [item, reply]:
+		message["quests"] = [quest]
+		view.receive(message)
+		if quest == item:
+			expect(view.quest_requesters.get(AboardView._quest_person_id(quest)) == requester,
+					"the requester of the item walks away while it waits")
+		var kind := "item" if quest == item else "answer"
+		var params := QuestTexts.params(view.texts, quest)
+		expect(_quest_said(view, quest) == view.texts.text(
+				"client.aboard.quest_%s_missing" % kind, params), "%s: nothing said missing" % kind)
+		asked.clear()
+		expect(not view._quest_key(key) and asked.is_empty(), "%s: handed over without it" % kind)
+		var carried := quest.merged({"ready": true}, true)
+		message["quests"] = [carried]
+		view.receive(message)
+		expect(_quest_said(view, carried).ends_with(view.texts.text(
+				"client.aboard.quest_%s_deliver" % kind, params)), "%s: not asked for" % kind)
+		expect(view._quest_key(key) and asked == [["quest_deliver", 1]], "%s: not taken" % kind)
+	view.free()
+	var pad := DatapadModel.new()
+	pad.ingest_quests([reply.merged({"stage": "accepted"}, true)])
+	var news := pad.ingest_quests([reply])
+	expect(news.size() == 1 and news[0].kind == "quest_answered" and pad.quests == [reply],
+			"the reply entrusted is silent: %s" % [news])
+	return true
+
+
+## What the person of `quest` says to the player in contact with it.
+func _quest_said(view: AboardView, quest: Dictionary) -> String:
+	var person: Avatar = view.quest_requesters.get(AboardView._quest_person_id(quest))
+	if person == null:
+		return ""
+	view.position_m = person.position / AboardView.PX + Vector2(0.8, 0)
+	view._process(1.0 / 30.0)
+	return str(view.quest_bubbles[AboardView._quest_person_id(quest)].text)
 
 
 func test_datapad_pages() -> bool:
@@ -7223,14 +7289,16 @@ func test_datapad_pages() -> bool:
 	expect(view.find_child("tab_credits", true, false) != null
 			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")
 	# Engagements: the due tick as a whole number, and the delivery port said when berthed there.
-	pad.ingest_quests([{"stage": "accepted", "requester": "A", "recipient": "B",
-			"recipient_station": "Habitat de Pallas", "due": 28846.0, "here": true}])
+	pad.ingest_quests([{"stage": "accepted", "text": "quest.personal_parcel.accepted",
+			"requester": "A", "recipient": "B", "recipient_station": "Habitat de Pallas",
+			"reward_credits": 150, "due": 28846.0, "here": true}])
 	view.show_page("quests")
 	text = _datapad_text(view)
-	expect(text.contains("Habitat de Pallas (vous y êtes amarré)") and text.contains("28846")
+	expect(text.contains("Habitat de Pallas. Vous y êtes amarré") and text.contains("150") and text.contains("28846")
 			and not text.contains("28846.0"), "the engagement does not say the port is here: %s" % text)
-	pad.ingest_quests([{"stage": "accepted", "requester": "A", "recipient": "B",
-			"recipient_station": "Habitat de Pallas", "due": 28846, "here": false}])
+	pad.ingest_quests([{"stage": "accepted", "text": "quest.personal_parcel.accepted",
+			"requester": "A", "recipient": "B", "recipient_station": "Habitat de Pallas",
+			"due": 28846, "here": false}])
 	view.refresh()
 	expect(not _datapad_text(view).contains("amarré"), "an engagement away says it is here")
 	# Logbook: empty before any reading, then the entries as the panel words them; a refused

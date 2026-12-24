@@ -201,7 +201,9 @@ BOOLEAN_ATTRIBUTES = {
 LIST_ATTRIBUTES = {
     ("OBJET", "fonctions"): {"type": "object", "minProperties": 1, "maxProperties": 1,
                              "additionalProperties": {"type": "object"}},
+    ("GABARIT_DE_QUÊTE", "objets demandés"): {"type": "string", "minLength": 1},
     ("GABARIT_DE_QUÊTE", "récompenses"): {"type": "string", "minLength": 1},
+    ("GABARIT_DE_QUÊTE", "sommes"): {"type": "integer", "minimum": 1},
 }
 # Associations écrites dans les données sous le nom de l'organisation visée, sans clé étrangère : le noyau refuse un nom
 # non déclaré (specs/noyau/cohortes.md, sections 3.1 et 3.4). (table, association) -> colonne.
@@ -331,7 +333,8 @@ CONSTRAINTS = {
     "moteur_de_propulsion": required("designation"),
     "offrir": [*required("emplacements"), bound("greater_than", "emplacements", 0)],
     "gabarit_de_quete": [
-        *required("cle_de_texte", "periode_de_declenchement", "offres_maximales", "duree_de_validite", "delai_de_livraison", "transporter_colis", "recompenses"),
+        *required("cle_de_texte", "periode_de_declenchement", "offres_maximales", "duree_de_validite", "delai_de_livraison"),
+        columns_rule("exactly_one", "transporter_colis", "objets_demandes"),
         bound("greater_than", "periode_de_declenchement", 0),
         bound("greater_than", "offres_maximales", 0),
         bound("greater_than", "duree_de_validite", 0),

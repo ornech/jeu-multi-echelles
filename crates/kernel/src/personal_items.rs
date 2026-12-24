@@ -551,33 +551,42 @@ impl PersonalItems {
                     );
                 }
             }
-            FactPayload::Declared(declared) if declared.fact.name == "quest.parcel.delivered" => {
-                // The delivery (QC-R12): the parcel goes to the recipient, the reward to the
-                // character.
+            FactPayload::Declared(declared)
+                if ["quest.parcel.delivered", "quest.reply.entrusted"]
+                    .contains(&declared.fact.name.as_str()) =>
+            {
+                // The delivery (QC-R12): the parcel, or the item asked for, goes to the
+                // recipient; the reward to the character, unless it is a sum. A reply is
+                // carried by the character for the recipient who sends it.
                 let id = |field: &str| {
                     declared
                         .fields
                         .get(field)
                         .and_then(|value| u64::try_from(*value).ok())
                 };
-                if let (Some(parcel), Some(recipient), Some(character), Some(reward), Some(kind)) = (
-                    id("parcel"),
-                    id("recipient"),
-                    id("character"),
-                    id("reward"),
-                    id("reward_type"),
-                ) {
-                    if let Some(instance) = self.instances.get_mut(&ItemId(parcel)) {
-                        instance.owner = EntityId(recipient);
-                        instance.location = ItemLocation::Carried(EntityId(recipient));
-                    }
-                    let item = ItemId(reward);
+                let (Some(parcel), Some(recipient), Some(character)) =
+                    (id("parcel"), id("recipient"), id("character"))
+                else {
+                    return;
+                };
+                if let Some(instance) = self.instances.get_mut(&ItemId(parcel)) {
+                    instance.owner = EntityId(recipient);
+                    instance.location = ItemLocation::Carried(EntityId(recipient));
+                }
+                let received = (id("reward").zip(id("reward_type")))
+                    .map(|(item, kind)| (item, kind, character))
+                    .or_else(|| {
+                        (id("reply").zip(id("reply_type")))
+                            .map(|(item, kind)| (item, kind, recipient))
+                    });
+                if let Some((item, kind, owner)) = received {
+                    let item = ItemId(item);
                     self.instances.insert(
                         item,
                         PersonalItemInstance {
                             id: item,
                             item_type: ItemTypeId(kind),
-                            owner: EntityId(character),
+                            owner: EntityId(owner),
                             location: ItemLocation::Carried(EntityId(character)),
                             quantity: 1,
                         },

@@ -660,14 +660,18 @@ create table monde."gabarit_de_quete" (
   "offres_maximales" bigint not null check ("offres_maximales" >= 0),
   "duree_de_validite" bigint not null check ("duree_de_validite" >= 0),
   "delai_de_livraison" bigint not null check ("delai_de_livraison" >= 0),
-  "recompenses" jsonb not null,
+  "objets_demandes" jsonb,
+  "recompenses" jsonb,
+  "sommes" jsonb,
   "statut" text check (length("statut") > 0),
   "source" text check (length("source") > 0),
   "provisoire" text check (length("provisoire") > 0),
   "remplace_par" text check (length("remplace_par") > 0),
-  "transporter_colis" text not null check (length("transporter_colis") > 0),
+  "rapporter_colis" text check (length("rapporter_colis") > 0),
+  "transporter_colis" text check (length("transporter_colis") > 0),
   primary key ("id"),
   unique ("rang"),
+  check (num_nonnulls("transporter_colis", "objets_demandes") = 1),
   check ("periode_de_declenchement" > 0),
   check ("offres_maximales" > 0),
   check ("duree_de_validite" > 0),
@@ -1720,6 +1724,9 @@ alter table monde."etre_envers" add foreign key ("de")
 
 alter table monde."etre_envers" add foreign key ("envers")
   references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."gabarit_de_quete" add foreign key ("rapporter_colis")
+  references monde."objet" ("id") deferrable initially deferred;
 
 alter table monde."gabarit_de_quete" add foreign key ("transporter_colis")
   references monde."objet" ("id") deferrable initially deferred;

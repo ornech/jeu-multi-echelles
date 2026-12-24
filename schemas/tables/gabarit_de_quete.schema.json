@@ -28,11 +28,25 @@
       "type": "integer",
       "minimum": 0
     },
+    "objets_demandes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "recompenses": {
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
+      }
+    },
+    "sommes": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
       }
     },
     "statut": {
@@ -51,14 +65,31 @@
       "type": "string",
       "minLength": 1
     },
+    "rapporter_colis": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "transporter_colis": {
-      "type": "string",
-      "minLength": 1
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
-    "id",
-    "transporter_colis"
+    "id"
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
@@ -66,6 +97,7 @@
     "id"
   ],
   "x-references": {
+    "rapporter_colis": "objet",
     "transporter_colis": "objet"
   },
   "x-unique": [],
@@ -91,12 +123,11 @@
       "column": "delai_de_livraison"
     },
     {
-      "kind": "required",
-      "column": "transporter_colis"
-    },
-    {
-      "kind": "required",
-      "column": "recompenses"
+      "kind": "exactly_one",
+      "columns": [
+        "transporter_colis",
+        "objets_demandes"
+      ]
     },
     {
       "kind": "greater_than",

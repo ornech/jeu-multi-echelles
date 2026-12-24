@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use common::crews::world;
 use common::{ACCOUNT, Probe, open, send, world_rig_timed};
-use kernel::{EntityId, Intent, Kernel};
+use kernel::{EntityId, Intent, Kernel, QuestReward};
 use protocol::message::{IntentBody, Outcome, ServerMessage, Signed, SubmitBody};
 use server::advance::period_ms;
 
@@ -95,8 +95,18 @@ fn the_hall_request_is_perceived_and_accepted_by_its_handle() {
     let first = offered[0];
     assert_eq!(first.handle, 1);
     assert!(first.here && first.due.is_none());
-    assert!(!first.requester.is_empty() && !first.recipient.is_empty());
-    assert!(!first.recipient_station.is_empty() && first.delay_ms > 0);
+    for offer in &offered {
+        assert!(!offer.requester.is_empty() && !offer.requester_station.is_empty());
+        assert!(offer.delay_ms > 0);
+        // A request is for an item to find or for a parcel to carry to someone.
+        // The requester itself awaits the item.
+        if offer.item.is_some() {
+            assert_eq!(offer.recipient_station, offer.requester_station);
+        }
+        assert!(!offer.recipient.is_empty() && !offer.recipient_station.is_empty());
+        // The reward is announced: an item or a sum.
+        assert_ne!(offer.reward.is_some(), offer.reward_credits.is_some());
+    }
     assert!(first.text.ends_with(".offered"), "{}", first.text);
 
     let unknown = send(&mut client, &quest("quest.accept", 1, 99));
@@ -118,4 +128,26 @@ fn the_hall_request_is_perceived_and_accepted_by_its_handle() {
     assert_eq!(mine.len(), 1, "the accepted quest is listed");
     assert!(mine[0].due.is_some());
     assert_eq!(mine[0].recipient, first.recipient);
+}
+
+// A sum promised is paid by the station of the requester: each station that makes requests has the
+// account to pay it.
+#[test]
+fn every_requesting_station_can_pay_the_sums_it_promises() {
+    let mut kernel = world().kernel.clone();
+    let period = kernel
+        .quests()
+        .templates()
+        .map(|template| template.period_ticks)
+        .max()
+        .expect("the catalogue holds quest templates");
+    kernel.advance_to(period).expect("the world advances");
+    let mut sums = 0;
+    for (id, request) in kernel.quests().requests() {
+        if matches!(kernel.quest_reward(id), Some(QuestReward::Sum(_))) {
+            sums += 1;
+            assert!(kernel.credit_balance(request.station).is_some());
+        }
+    }
+    assert!(sums > 0, "some requests promise a sum");
 }

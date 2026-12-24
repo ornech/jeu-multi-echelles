@@ -384,14 +384,14 @@ enum Command {
         #[arg(long)]
         item: Option<u64>,
     },
-    /// Accepts a perceived parcel request by its handle (specs/noyau/quete-du-colis-personnel.md).
+    /// Accepts a perceived request of an inhabitant by its handle (specs/noyau/quete-du-colis-personnel.md).
     QuestAccept {
         #[command(flatten)]
         link: Link,
         #[arg(long)]
         quest: u64,
     },
-    /// Hands over the parcel of an accepted request by its handle.
+    /// Hands over what an accepted request asks for (parcel, item or reply) by its handle.
     QuestDeliver {
         #[command(flatten)]
         link: Link,

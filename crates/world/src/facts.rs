@@ -819,7 +819,8 @@ fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     Ok(out)
 }
 
-/// The steps of a quest, each with the text key `<template key>.<step>` (QC-R1).
+/// The steps of a quest, each with the text key `<template key>.<step>` (QC-R1); a quest with a
+/// reply to bring back adds `answered`.
 const QUEST_STEPS: [&str; 6] = [
     "offered",
     "accepted",
@@ -979,28 +980,37 @@ fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, Load
         let id = r.text("id")?;
         let template: u64 = id.parse().map_err(|_| r.bad("id"))?;
         let key = r.text("cle_de_texte")?;
-        let rewards = r.row["recompenses"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-            .iter()
-            .map(|reward| {
-                let reward = reward.as_str().ok_or_else(|| r.bad("recompenses"))?;
-                item_type_code(c, &r, reward, "recompenses").map(ItemTypeId)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if rewards.is_empty() {
-            return Err(r.bad("id"));
-        }
+        let item = |code: &str, column| item_type_code(c, &r, code, column).map(ItemTypeId);
+        let items = |column: &'static str| {
+            (r.row
+                .get(column)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten())
+            .map(|code| item(code.as_str().ok_or_else(|| r.bad(column))?, column))
+            .collect::<Result<Vec<_>, _>>()
+        };
+        let one = |column: &'static str| {
+            (r.row.get(column).and_then(Value::as_str))
+                .map(|code| item(code, column))
+                .transpose()
+        };
+        let reply_type = one("rapporter_colis")?;
+        let sums = (r
+            .row
+            .get("sommes")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten())
+        .map(|sum| sum.as_u64().ok_or_else(|| r.bad("sommes")))
+        .collect::<Result<Vec<_>, _>>()?;
         out.push(FactPayload::QuestTemplateDefined {
             template,
-            parcel_type: ItemTypeId(item_type_code(
-                c,
-                &r,
-                &r.text("transporter_colis")?,
-                "transporter_colis",
-            )?),
-            rewards,
+            parcel_type: one("transporter_colis")?,
+            reply_type,
+            wanted: items("objets_demandes")?,
+            rewards: items("recompenses")?,
+            sums,
             period_ticks: r.number("periode_de_declenchement")?,
             max_offers: u32::try_from(r.number("offres_maximales")?)
                 .map_err(|_| r.bad("offres_maximales"))?,
@@ -1008,6 +1018,7 @@ fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, Load
             delay_ticks: r.number("delai_de_livraison")?,
             texts: QUEST_STEPS
                 .iter()
+                .chain(reply_type.map(|_| &"answered"))
                 .map(|step| (step.to_string(), format!("{key}.{step}")))
                 .collect(),
         });

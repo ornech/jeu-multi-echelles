@@ -1,4 +1,5 @@
-//! Small quests: the personal parcel (`specs/noyau/quete-du-colis-personnel.md`).
+//! Small quests: the personal parcel (`specs/noyau/quete-du-colis-personnel.md`), the parcel
+//! whose recipient sends something back, and the item an inhabitant asks for.
 //!
 //! A template is a definition fact; the world draws, at each period and for each eligible
 //! station, whether a request is published. A published request materializes a requester
@@ -22,15 +23,20 @@ pub(crate) const PERIOD_DRAWN: &str = "quest.period.drawn";
 pub(crate) const MATERIALIZED: &str = "npc.individual.materialized";
 pub(crate) const PUBLISHED: &str = "quest.request.published";
 pub(crate) const ACCEPTED: &str = "quest.request.accepted";
+/// The recipient took the parcel and entrusted what it sends back to the requester.
+pub(crate) const REPLY_ENTRUSTED: &str = "quest.reply.entrusted";
 pub(crate) const DELIVERED: &str = "quest.parcel.delivered";
 pub(crate) const EXPIRED: &str = "quest.request.expired";
 pub(crate) const FAILED: &str = "quest.request.failed";
 
 const VERSION: u32 = 1;
 
+/// The stages between the acceptance and the end.
+const UNDER_WAY: [QuestStage; 2] = [QuestStage::Accepted, QuestStage::Answered];
+
 /// Identifiers of the quests: a space of their own, apart from the identifiers the data
 /// give and from the legacy uniforms (`1 << 63`). Each request takes eight: the request,
-/// its requester, its recipient, its parcel and its reward. Kept under 2^53: clients read
+/// its requester, its recipient, its parcel, its reward and its reply. Kept under 2^53: clients read
 /// JSON numbers as doubles, and a parcel id rounded there names no item.
 pub(crate) const SPACE: u64 = 1 << 50;
 const SLOT: u64 = 8;
@@ -45,10 +51,15 @@ pub(crate) const STEPS: [&str; 6] = [
     "failed",
 ];
 
+/// The step of a template whose recipient sends something back.
+pub(crate) const ANSWERED: &str = "answered";
+
 /// Why a template definition is refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuestError {
     DuplicateTemplate,
+    /// Neither a parcel to carry nor an item to find, or both.
+    NoTask,
     NoReward,
     UnknownItemType,
     BadPeriod,
@@ -61,6 +72,7 @@ impl QuestError {
     pub fn code(self) -> &'static str {
         match self {
             Self::DuplicateTemplate => "quest_template_duplicate",
+            Self::NoTask => "quest_template_without_task",
             Self::NoReward => "quest_template_without_reward",
             Self::UnknownItemType => "quest_template_unknown_item_type",
             Self::BadPeriod => "quest_template_bad_period",
@@ -73,8 +85,18 @@ impl QuestError {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct QuestTemplate {
-    pub parcel_type: ItemTypeId,
+    /// The parcel to carry; absent when the requester asks for an item instead.
+    pub parcel_type: Option<ItemTypeId>,
+    /// What the recipient sends back to the requester.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply_type: Option<ItemTypeId>,
+    /// The items a requester may ask for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wanted: Vec<ItemTypeId>,
     pub rewards: Vec<ItemTypeId>,
+    /// The sums a requester may give instead of an item, in credits.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sums: Vec<u64>,
     pub period_ticks: u64,
     pub max_offers: u32,
     pub validity_ticks: u64,
@@ -90,9 +112,19 @@ pub struct QuestTemplate {
 pub enum QuestStage {
     Offered,
     Accepted,
+    /// The recipient has the parcel; the character brings its reply back to the requester.
+    Answered,
     Delivered,
     Expired,
     Failed,
+}
+
+/// What a requester gives for a quest fulfilled, known from the offer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuestReward {
+    Item(ItemTypeId),
+    /// In credits.
+    Sum(u64),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -115,6 +147,18 @@ impl QuestRequest {
 
     pub fn reward(id: EntityId) -> u64 {
         id.0 + 4
+    }
+
+    pub fn reply(id: EntityId) -> u64 {
+        id.0 + 5
+    }
+
+    /// Who the character has to see to go on with the quest, and at which station.
+    pub fn meeting(&self) -> (EntityId, EntityId) {
+        match self.stage {
+            QuestStage::Offered | QuestStage::Answered => (self.requester, self.station),
+            _ => (self.recipient, self.recipient_station),
+        }
     }
 }
 
@@ -172,12 +216,13 @@ impl Quests {
     }
 
     /// The fact types of the component, which a world with quest templates must define.
-    pub fn fact_types() -> [TypeRef; 7] {
+    pub fn fact_types() -> [TypeRef; 8] {
         [
             PERIOD_DRAWN,
             MATERIALIZED,
             PUBLISHED,
             ACCEPTED,
+            REPLY_ENTRUSTED,
             DELIVERED,
             EXPIRED,
             FAILED,
@@ -215,7 +260,12 @@ impl Quests {
     pub fn inhabitants(&self) -> impl Iterator<Item = (EntityId, EntityId)> + '_ {
         self.requests
             .values()
-            .filter(|request| matches!(request.stage, QuestStage::Offered | QuestStage::Accepted))
+            .filter(|request| {
+                matches!(
+                    request.stage,
+                    QuestStage::Offered | QuestStage::Accepted | QuestStage::Answered
+                )
+            })
             .flat_map(|request| {
                 [
                     (request.requester, request.station),
@@ -233,7 +283,10 @@ impl Quests {
         let FactPayload::QuestTemplateDefined {
             template,
             parcel_type,
+            reply_type,
+            wanted,
             rewards,
+            sums,
             period_ticks,
             max_offers,
             texts,
@@ -245,10 +298,21 @@ impl Quests {
         if self.templates.contains_key(template) {
             return Err(QuestError::DuplicateTemplate);
         }
-        if rewards.is_empty() {
+        // Either a parcel to carry, whatever comes back, or an item to find.
+        if parcel_type.is_some() != wanted.is_empty()
+            || (reply_type.is_some() && parcel_type.is_none())
+        {
+            return Err(QuestError::NoTask);
+        }
+        if (rewards.is_empty() && sums.is_empty()) || sums.contains(&0) {
             return Err(QuestError::NoReward);
         }
-        if !type_exists(*parcel_type) || !rewards.iter().all(|reward| type_exists(*reward)) {
+        let mut items = parcel_type
+            .iter()
+            .chain(reply_type)
+            .chain(wanted)
+            .chain(rewards);
+        if !items.all(|item| type_exists(*item)) {
             return Err(QuestError::UnknownItemType);
         }
         if *period_ticks == 0 {
@@ -257,7 +321,8 @@ impl Quests {
         if *max_offers == 0 {
             return Err(QuestError::BadOfferCount);
         }
-        if !STEPS.iter().all(|step| texts.contains_key(*step)) {
+        let answered = reply_type.map(|_| &ANSWERED);
+        if !(STEPS.iter().chain(answered)).all(|step| texts.contains_key(*step)) {
             return Err(QuestError::MissingText);
         }
         Ok(())
@@ -269,7 +334,10 @@ impl Quests {
             FactPayload::QuestTemplateDefined {
                 template,
                 parcel_type,
+                reply_type,
+                wanted,
                 rewards,
+                sums,
                 period_ticks,
                 max_offers,
                 validity_ticks,
@@ -278,7 +346,10 @@ impl Quests {
             } => {
                 self.templates.entry(*template).or_insert(QuestTemplate {
                     parcel_type: *parcel_type,
+                    reply_type: *reply_type,
+                    wanted: wanted.clone(),
                     rewards: rewards.clone(),
+                    sums: sums.clone(),
                     period_ticks: *period_ticks,
                     max_offers: *max_offers,
                     validity_ticks: *validity_ticks,
@@ -355,16 +426,17 @@ impl Quests {
                     item.accepted = Some((EntityId(character), due));
                 }
             }
-            DELIVERED => self.close(request, QuestStage::Accepted, QuestStage::Delivered),
-            EXPIRED => self.close(request, QuestStage::Offered, QuestStage::Expired),
-            FAILED => self.close(request, QuestStage::Accepted, QuestStage::Failed),
+            REPLY_ENTRUSTED => self.close(request, &[QuestStage::Accepted], QuestStage::Answered),
+            DELIVERED => self.close(request, &UNDER_WAY, QuestStage::Delivered),
+            EXPIRED => self.close(request, &[QuestStage::Offered], QuestStage::Expired),
+            FAILED => self.close(request, &UNDER_WAY, QuestStage::Failed),
             _ => {}
         }
     }
 
-    fn close(&mut self, request: Option<EntityId>, from: QuestStage, to: QuestStage) {
+    fn close(&mut self, request: Option<EntityId>, from: &[QuestStage], to: QuestStage) {
         if let Some(item) = request.and_then(|id| self.requests.get_mut(&id))
-            && item.stage == from
+            && from.contains(&item.stage)
         {
             item.stage = to;
         }
@@ -378,7 +450,9 @@ impl Quests {
             .iter()
             .filter_map(|(id, request)| match (request.stage, request.accepted) {
                 (QuestStage::Offered, _) => Some((request.valid_until, *id, EXPIRED)),
-                (QuestStage::Accepted, Some((_, due))) => Some((due, *id, FAILED)),
+                (QuestStage::Accepted | QuestStage::Answered, Some((_, due))) => {
+                    Some((due, *id, FAILED))
+                }
                 _ => None,
             })
             .filter(|(at, ..)| *at <= tick)
@@ -433,10 +507,17 @@ impl Quests {
             .collect()
     }
 
-    /// The last period drawn of each template.
-    pub(crate) fn drawn_periods(&self) -> Vec<(u64, u64)> {
+    /// The last period drawn of each template whose offers taken are replaced at once: those
+    /// that take the character away. An item asked for may be sold next to the requester: the
+    /// next request waits for the next draw, so that a hall is no endless source of rewards.
+    pub(crate) fn refilled_periods(&self) -> Vec<(u64, u64)> {
         self.drawn
             .iter()
+            .filter(|(template, _)| {
+                self.templates
+                    .get(template)
+                    .is_some_and(|template| template.wanted.is_empty())
+            })
             .map(|(template, period)| (*template, *period))
             .collect()
     }
@@ -474,7 +555,8 @@ impl Quests {
 
     /// The facts that publish a request of `template` at `station` for the period, while the
     /// station has fewer open offers than its target (QC-R3, QC-R4): the materialization of
-    /// the requester, that of the recipient, then the publication.
+    /// the requester, that of the recipient, then the publication. An item asked for goes to the
+    /// requester itself: nobody else is materialized.
     pub(crate) fn publication(
         &self,
         seed: u64,
@@ -483,7 +565,7 @@ impl Quests {
         period: u64,
         station: EntityId,
         population: &Population,
-    ) -> Option<[ComponentFact; 3]> {
+    ) -> Option<Vec<ComponentFact>> {
         let definition = self.templates.get(&template)?;
         let open = self.open_count(template, station);
         if u64::try_from(open).ok()? >= Self::offer_target(seed, definition, period, station)? {
@@ -510,12 +592,16 @@ impl Quests {
             items.get(usize::try_from(at).ok()?).copied()
         };
         let requester_cohort = pick(&peopled(station), 1)?;
-        let others: Vec<EntityId> = Self::stations(population)
-            .into_iter()
-            .filter(|other| *other != station)
-            .collect();
-        let recipient_station = pick(&others, 2)?;
-        let recipient_cohort = pick(&peopled(recipient_station), 3)?;
+        let addressee = if definition.parcel_type.is_some() {
+            let others: Vec<EntityId> = Self::stations(population)
+                .into_iter()
+                .filter(|other| *other != station)
+                .collect();
+            let at = pick(&others, 2)?;
+            Some((at, pick(&peopled(at), 3)?))
+        } else {
+            None
+        };
         let name_seed = |index: u64| rng::draw(&key, index).ok().map(|raw| raw >> 1);
         let cause = format!("quest_template:{template}");
         let materialize =
@@ -532,40 +618,67 @@ impl Quests {
                     ],
                 ),
             };
-        Some([
-            materialize(request + 1, requester_cohort, station, name_seed(4)?),
-            materialize(
-                request + 2,
-                recipient_cohort,
-                recipient_station,
-                name_seed(5)?,
+        let mut facts = Vec::from([materialize(
+            request + 1,
+            requester_cohort,
+            station,
+            name_seed(4)?,
+        )]);
+        let (recipient, recipient_station) = match addressee {
+            Some((at, cohort)) => {
+                facts.push(materialize(request + 2, cohort, at, name_seed(5)?));
+                (request + 2, at)
+            }
+            None => (request + 1, station),
+        };
+        facts.push(ComponentFact {
+            tick,
+            cause: cause.clone(),
+            fact: declared(
+                PUBLISHED,
+                [
+                    ("request", request),
+                    ("template", template),
+                    ("requester", request + 1),
+                    ("recipient", recipient),
+                    ("station", station.0),
+                    ("recipient_station", recipient_station.0),
+                    (
+                        "valid_until",
+                        tick.saturating_add(definition.validity_ticks),
+                    ),
+                ],
             ),
-            ComponentFact {
-                tick,
-                cause: cause.clone(),
-                fact: declared(
-                    PUBLISHED,
-                    [
-                        ("request", request),
-                        ("template", template),
-                        ("requester", request + 1),
-                        ("recipient", request + 2),
-                        ("station", station.0),
-                        ("recipient_station", recipient_station.0),
-                        (
-                            "valid_until",
-                            tick.saturating_add(definition.validity_ticks),
-                        ),
-                    ],
-                ),
-            },
-        ])
+        });
+        Some(facts)
     }
 
-    /// The reward a delivery gives, among those of the template (QC-R13).
-    pub(crate) fn reward_type(&self, seed: u64, request: EntityId) -> Option<ItemTypeId> {
+    /// The reward a quest gives, among the items and the sums of the template (QC-R13).
+    pub(crate) fn reward(&self, seed: u64, request: EntityId) -> Option<QuestReward> {
         let item = self.requests.get(&request)?;
-        let rewards = &self.templates.get(&item.template)?.rewards;
+        let template = self.templates.get(&item.template)?;
+        let choices: Vec<QuestReward> = (template.rewards.iter().copied().map(QuestReward::Item))
+            .chain(template.sums.iter().copied().map(QuestReward::Sum))
+            .collect();
+        Self::drawn_for(seed, request, item, 0, &choices)
+    }
+
+    /// The item the requester asks for, when the template carries no parcel.
+    pub(crate) fn wanted_type(&self, seed: u64, request: EntityId) -> Option<ItemTypeId> {
+        let item = self.requests.get(&request)?;
+        let wanted = &self.templates.get(&item.template)?.wanted;
+        Self::drawn_for(seed, request, item, 1, wanted)
+    }
+
+    /// One of `choices`, always the same for a request.
+    fn drawn_for<T: Copy>(
+        seed: u64,
+        request: EntityId,
+        item: &QuestRequest,
+        index: u64,
+        choices: &[T],
+    ) -> Option<T> {
+        let bound = u64::try_from(choices.len()).ok().filter(|n| *n > 0)?;
         let key = DrawKey {
             seed,
             entity: request,
@@ -573,8 +686,8 @@ impl Quests {
             local_tick: item.valid_until,
             draw_type: DrawType::QuestReward,
         };
-        let at = rng::bounded(&key, 0, u64::try_from(rewards.len()).ok()?).ok()?;
-        rewards.get(usize::try_from(at).ok()?).copied()
+        let at = rng::bounded(&key, index, bound).ok()?;
+        choices.get(usize::try_from(at).ok()?).copied()
     }
 }
 
@@ -609,6 +722,7 @@ mod tests {
             last.0,
             QuestRequest::parcel(last),
             QuestRequest::reward(last),
+            QuestRequest::reply(last),
         ] {
             assert!(id < 1 << 53, "{id} does not round-trip through a double");
             assert_eq!(id as f64 as u64, id);
@@ -618,8 +732,11 @@ mod tests {
     #[test]
     fn a_station_targets_between_one_offer_and_the_template_maximum() {
         let template = QuestTemplate {
-            parcel_type: ItemTypeId(1),
+            parcel_type: Some(ItemTypeId(1)),
+            reply_type: None,
+            wanted: Vec::new(),
             rewards: Vec::from([ItemTypeId(2)]),
+            sums: Vec::new(),
             period_ticks: 60,
             max_offers: 3,
             validity_ticks: 1,

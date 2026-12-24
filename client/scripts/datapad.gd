@@ -58,9 +58,9 @@ func pages() -> Array:
 
 
 ## Reads the quests of one aboard image. Returns the notifications of the change: an engagement
-## taken, an engagement ended (delivered or failed); none at the first reading.
+## taken, a reply to bring back, an engagement ended (delivered or failed); none at the first reading.
 func ingest_quests(list: Array) -> Array:
-	var accepted := list.filter(func(quest: Dictionary) -> bool: return quest.get("stage") == "accepted")
+	var accepted := list.filter(func(quest: Dictionary) -> bool: return quest.get("stage") != "offered")
 	var fresh: Array = []
 	if _quests_read:
 		var before := {}
@@ -71,6 +71,8 @@ func ingest_quests(list: Array) -> Array:
 			now[_quest_key(quest)] = quest
 			if not before.has(_quest_key(quest)):
 				fresh.append({"kind": "quest_accepted", "params": quest})
+			elif quest.get("stage") != before[_quest_key(quest)].get("stage"):
+				fresh.append({"kind": "quest_answered", "params": quest})
 		for key: String in before:
 			if not now.has(key):
 				fresh.append({"kind": "quest_ended", "params": before[key]})

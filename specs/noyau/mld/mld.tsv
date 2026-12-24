@@ -300,12 +300,15 @@ GABARIT_DE_QUÊTE	période de déclenchement			normal_attribute	False
 GABARIT_DE_QUÊTE	offres maximales			normal_attribute	False					
 GABARIT_DE_QUÊTE	durée de validité			normal_attribute	False					
 GABARIT_DE_QUÊTE	délai de livraison			normal_attribute	False					
+GABARIT_DE_QUÊTE	objets demandés			normal_attribute	False					
 GABARIT_DE_QUÊTE	récompenses			normal_attribute	False					
+GABARIT_DE_QUÊTE	sommes			normal_attribute	False					
 GABARIT_DE_QUÊTE	statut			normal_attribute	False					
 GABARIT_DE_QUÊTE	source			normal_attribute	False					
 GABARIT_DE_QUÊTE	provisoire			normal_attribute	False					
 GABARIT_DE_QUÊTE	remplacé par			normal_attribute	False					
-GABARIT_DE_QUÊTE	id objet	!		foreign_key	False	OBJET	OBJET	TRANSPORTER_COLIS		
+GABARIT_DE_QUÊTE	id objet	?		foreign_key	False	OBJET	OBJET	RAPPORTER_COLIS		
+GABARIT_DE_QUÊTE	id objet	?		foreign_key	False	OBJET	OBJET	TRANSPORTER_COLIS		
 GENRE_RÉSERVÉ	id genre réservé	!		primary_key	True					
 GENRE_RÉSERVÉ	statut			normal_attribute	False					
 GENRE_RÉSERVÉ	source			normal_attribute	False					

@@ -7,6 +7,7 @@ extends PanelContainer
 
 const Datapad := preload("res://scripts/datapad.gd")
 const Amounts := preload("res://scripts/amounts.gd")
+const QuestTexts := preload("res://scripts/quest_texts.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 
 const BACK := Color("#120d07")
@@ -226,17 +227,19 @@ func _contracts(rows: Array, empty_key: String) -> void:
 		_card(row)
 
 
-## The engagements taken: to whom, where, by when.
+## The engagements taken: what for, whom to see, where, by when, and what comes in return.
 func _quests() -> void:
 	if model.quests.is_empty():
 		_line(texts.text("client.datapad.quests.empty"), DIM)
 		return
 	for quest: Dictionary in model.quests:
-		var row := quest.duplicate()
+		var row := QuestTexts.params(texts, quest)
 		row.due = int(quest.get("due", 0))
 		var key := "client.datapad.quests.row_here" if bool(quest.get("here", false)) \
 				else "client.datapad.quests.row"
 		_line(texts.text(key, row), INK)
+		if quest.has("reward") or quest.has("reward_credits"):
+			_line(texts.text("client.datapad.quests.reward", row), DIM)
 
 
 ## One contract: what is carried, where, the due tick, the payment, the state.

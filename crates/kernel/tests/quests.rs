@@ -146,7 +146,10 @@ impl QuestWorld {
         });
         facts.push(FactPayload::QuestTemplateDefined {
             template: TEMPLATE,
-            parcel_type: ItemTypeId(PARCEL_TYPE),
+            parcel_type: Some(ItemTypeId(PARCEL_TYPE)),
+            reply_type: None,
+            wanted: Vec::new(),
+            sums: Vec::new(),
             rewards: self
                 .items
                 .values()

@@ -92,6 +92,7 @@ var _cargo_queue: Array = []
 const Datapad := preload("res://scripts/datapad.gd")
 const DatapadView := preload("res://deck/datapad_view.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
+const QuestTexts := preload("res://scripts/quest_texts.gd")
 var datapad := Datapad.new()
 var datapad_view: DatapadView
 var _datapad_thread: Thread
@@ -1578,7 +1579,10 @@ func _attack_settled(aftermath: Dictionary) -> void:
 
 
 func _notify(notice: Dictionary) -> void:
-	_announce(texts.text("client.datapad.notice." + str(notice.kind), notice.get("params", {})))
+	var params: Dictionary = notice.get("params", {})
+	if str(notice.kind).begins_with("quest_"):
+		params = QuestTexts.params(texts, params)
+	_announce(texts.text("client.datapad.notice." + str(notice.kind), params))
 
 
 func _announce(text: String) -> void:

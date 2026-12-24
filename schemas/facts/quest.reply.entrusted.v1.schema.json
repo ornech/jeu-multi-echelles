@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.reply.entrusted.v1.schema.json",
+  "title": "quest.reply.entrusted",
+  "description": "The parcel passed to the recipient, who entrusted the character with a reply for the requester, owned by the recipient and carried by the character (QC-R12).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "character",
+    "parcel",
+    "recipient",
+    "reply",
+    "reply_type"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parcel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "recipient": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reply": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reply_type": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

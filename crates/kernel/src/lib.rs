@@ -147,7 +147,7 @@ pub use query::{
     VesselMarketLineView, VesselModuleView, VesselOfferView, VesselPlanView, VesselPropertyView,
     VesselSystemView, VesselView,
 };
-pub use quest::{QuestError, QuestRequest, QuestStage, QuestTemplate, Quests};
+pub use quest::{QuestError, QuestRequest, QuestReward, QuestStage, QuestTemplate, Quests};
 pub use radar::{Blip, RadarImage};
 pub use regimes::{
     Accumulation, AccumulationError, DECAY_TABLE, DECAY_VALUE_MAX, DecayError, DecayState,
