@@ -40,7 +40,7 @@ func _test_arrest(armed: bool) -> void:
 	view.crowd = Crowd.new(view._composite_grid, settings.walk, [])
 	view.position_m = Vector2(5, 5)
 	view.shown_room = "port_0_room"
-	view._police_status = {"addressed_to_me": true, "closed": false,
+	view._police_status = {"addressed_to_me": true, "closed": false, "arrest": true,
 		"target_pose": {"armed": armed}}
 	view.pistol_drawn = armed
 	view._station_npc_handles = {"officer": 1}

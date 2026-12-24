@@ -740,6 +740,7 @@ pub(crate) fn handle(
                             .map_or(0, |(_designation, decimals)| decimals),
                         balance,
                         available,
+                        fines: port.fines_owed(character),
                     },
                 }
             }

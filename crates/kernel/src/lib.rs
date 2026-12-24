@@ -134,7 +134,7 @@ pub use pilot::{
     PropulsionEngineView, PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
-pub use port_incident::{PortPolice, PortPresence, PortShot, PortVictim};
+pub use port_incident::{Gravity, PortPolice, PortPresence, PortSanction, PortShot, PortVictim};
 pub use presence::{MoveRefusal, RoomOf, route};
 pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
 pub use protocol::ParamSource;

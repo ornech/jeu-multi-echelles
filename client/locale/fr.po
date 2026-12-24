@@ -2830,6 +2830,9 @@ msgstr "Solde : {amount}"
 msgid "client.datapad.credits.available"
 msgstr "Disponible : {amount}"
 
+msgid "client.datapad.credits.fines"
+msgstr "Amendes à payer : {amount}"
+
 msgid "client.datapad.credits.balance_unread"
 msgstr "Solde : non lu"
 
@@ -3070,6 +3073,33 @@ msgstr "Dernière sommation ! Rangez votre arme ou nous ouvrons le feu !"
 msgid "client.police.arrest_order"
 msgstr "Restez immobile. Nous allons vous menotter."
 
+msgid "client.police.weapon_away"
+msgstr "Bien. Gardez votre arme rangée et attendez-nous."
+
+msgid "client.police.reminder"
+msgstr "Rappel à la loi : tirer dans le port est interdit. La prochaine fois, ce sera une amende."
+
+msgid "client.police.fined"
+msgstr "Nous vous avions prévenu : amende de {amount}."
+
+msgid "client.police.owed"
+msgstr "Il vous reste {amount} à payer : cette dette sera prélevée dès que vous en aurez les moyens."
+
+msgid "client.police.expulsion"
+msgstr "Amende de {amount}. Suivez-nous à votre vaisseau : vous quittez le port."
+
+msgid "client.police.expelled"
+msgstr "Vous êtes expulsé du port pour {left}. Votre vaisseau peut faire le plein et partir."
+
+msgid "client.police.port_closed"
+msgstr "Ce port vous est fermé encore {left} (temps du monde)."
+
+msgid "client.police.escorting_out"
+msgstr "Les policiers vous reconduisent à votre vaisseau."
+
+msgid "police.expelled"
+msgstr "Ce port vous est fermé : vous en avez été expulsé."
+
 msgid "client.police.cuffed"
 msgstr "Vous êtes menotté. Suivez-nous au poste."
 
@@ -3089,7 +3119,7 @@ msgid "client.police.escorting"
 msgstr "Les policiers vous escortent au poste."
 
 msgid "client.police.bail_hint"
-msgstr "E : payer la caution ({amount}) et sortir du poste"
+msgstr "E : payer la caution ({amount}), ou ce que vous avez, et sortir du poste"
 
 msgid "police.no_local_post"
 msgstr "Aucun poste de police accessible à cet étage."
@@ -3107,7 +3137,7 @@ msgid "police.bail_insufficient_funds"
 msgstr "Fonds insuffisants pour payer la caution. Vous restez sous garde."
 
 msgid "client.police.detained"
-msgstr "Vous êtes au poste. Le paiement de la caution permettra votre libération."
+msgstr "Vous êtes au poste. Payez la caution : si vous n'avez pas assez, le reste devient une dette et vous serez expulsé."
 
 msgid "quest.personal_parcel.offered"
 msgstr "{requester} : « Pourriez-vous porter un colis à {recipient}, à {recipient_station} ? Il devrait arriver d'ici {days} jours. »"

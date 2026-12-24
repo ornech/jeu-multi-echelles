@@ -1,6 +1,6 @@
 //! Anonymous port casualties and observed gunfire, derived from world facts.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
 use crate::fact::{EntityId, Fact, FactPayload};
@@ -59,6 +59,45 @@ pub struct PortPolice {
     pub escort_post: Option<u32>,
     #[serde(skip_serializing_if = "is_false")]
     pub detained: bool,
+    /// The target killed an anonymous passer.
+    #[serde(skip_serializing_if = "is_false")]
+    pub killed: bool,
+    /// The target fired again after the officers came.
+    #[serde(skip_serializing_if = "is_false")]
+    pub persisted: bool,
+    /// What the officers decided about the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sanction: Option<PortSanction>,
+}
+
+/// A fine and what the offender could not pay at once; an amount of zero is a reminder of
+/// the law.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct PortSanction {
+    pub amount: i64,
+    pub owed: i64,
+}
+
+/// Somebody hit by a shot of the target of an incident.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub(crate) enum Struck {
+    Character(EntityId),
+    Clerk {
+        counter: EntityId,
+        issuer: Option<EntityId>,
+    },
+}
+
+/// How serious the acts of the target are: it decides what the officers do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Gravity {
+    /// Shots without a victim: a reminder of the law, then a fine.
+    Harmless,
+    /// Somebody wounded, or a weapon kept out after the warnings: handcuffs, a fine and
+    /// expulsion.
+    Serious,
+    /// Somebody dead, or an officer shot at: arrest and bail.
+    Fatal,
 }
 
 fn is_zero(value: &u32) -> bool {
@@ -74,11 +113,26 @@ pub(crate) struct PortIncidents {
     victims: BTreeMap<(EntityId, u32), PortVictim>,
     presences: BTreeMap<EntityId, PortPresence>,
     police: BTreeMap<EntityId, PortPolice>,
+    /// Who the target of the open incident of a station hit, in its port.
+    struck: BTreeSet<(EntityId, Struck)>,
+    /// The characters the officers of a station already dealt with.
+    known: BTreeSet<(EntityId, EntityId)>,
+    /// The tick until which the port of a station is closed to a character.
+    bans: BTreeMap<(EntityId, EntityId), u64>,
+    /// What a character still owes a station for its fines.
+    fines: BTreeMap<(EntityId, EntityId), i64>,
 }
 
 impl Serialize for PortIncidents {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("PortIncidents", 4)?;
+        let added = [
+            self.struck.is_empty(),
+            self.known.is_empty(),
+            self.bans.is_empty(),
+            self.fines.is_empty(),
+        ];
+        let added = added.into_iter().filter(|empty| !empty).count();
+        let mut state = serializer.serialize_struct("PortIncidents", 4 + added)?;
         state.serialize_field(
             "shots",
             &self.shots.values().collect::<alloc::vec::Vec<_>>(),
@@ -95,6 +149,19 @@ impl Serialize for PortIncidents {
             "police",
             &self.police.values().collect::<alloc::vec::Vec<_>>(),
         )?;
+        // A world without sanctions keeps the hash it had before them.
+        if !self.struck.is_empty() {
+            state.serialize_field("struck", &self.struck)?;
+        }
+        if !self.known.is_empty() {
+            state.serialize_field("known", &self.known)?;
+        }
+        if !self.bans.is_empty() {
+            state.serialize_field("bans", &self.bans.iter().collect::<alloc::vec::Vec<_>>())?;
+        }
+        if !self.fines.is_empty() {
+            state.serialize_field("fines", &self.fines.iter().collect::<alloc::vec::Vec<_>>())?;
+        }
         state.end()
     }
 }
@@ -141,6 +208,55 @@ impl PortIncidents {
 
     pub(crate) fn police_incidents(&self) -> impl Iterator<Item = PortPolice> + '_ {
         self.police.values().copied()
+    }
+
+    pub(crate) fn struck_at(&self, station: EntityId) -> impl Iterator<Item = Struck> + '_ {
+        self.struck
+            .iter()
+            .filter(move |(place, _)| *place == station)
+            .map(|(_, struck)| *struck)
+    }
+
+    /// Whether the officers of the station already dealt with the character.
+    pub(crate) fn is_known(&self, station: EntityId, character: EntityId) -> bool {
+        self.known.contains(&(station, character))
+    }
+
+    pub(crate) fn banned_until(&self, station: EntityId, character: EntityId) -> Option<u64> {
+        self.bans.get(&(station, character)).copied()
+    }
+
+    /// The unpaid fines, as (station, character, amount).
+    pub(crate) fn fines(&self) -> impl Iterator<Item = (EntityId, EntityId, i64)> + '_ {
+        self.fines
+            .iter()
+            .map(|((station, character), owed)| (*station, *character, *owed))
+    }
+
+    /// Records that `attacker` hit somebody in the port of `station`, when the officers are
+    /// already after this shooter.
+    fn strike(&mut self, station: EntityId, attacker: EntityId, struck: Struck) {
+        if self
+            .police
+            .get(&station)
+            .is_some_and(|police| !police.closed && police.target == Some(attacker))
+        {
+            self.struck.insert((station, struck));
+        }
+    }
+
+    /// Closes the incident of a station: its target is known there from now on.
+    fn close(&mut self, station: EntityId) {
+        let Some(police) = self.police.get_mut(&station) else {
+            return;
+        };
+        police.closed = true;
+        police.cuffed = false;
+        police.detained = false;
+        if let Some(target) = police.target {
+            self.known.insert((station, target));
+        }
+        self.struck.retain(|(place, _)| *place != station);
     }
 
     pub(crate) fn follow(&mut self, fact: &Fact) {
@@ -235,8 +351,16 @@ impl PortIncidents {
                                 cuffed: false,
                                 escort_post: None,
                                 detained: false,
+                                killed: false,
+                                persisted: false,
+                                sanction: None,
                             },
                         );
+                    } else if let Some(police) = self.police.get_mut(&station)
+                        && police.target == Some(shooter)
+                        && police.observed.is_some()
+                    {
+                        police.persisted = true;
                     }
                 }
             }
@@ -307,19 +431,76 @@ impl PortIncidents {
             }
             "station.police.bail.paid" => {
                 if let (Some(station), Some(target)) = (id("station"), id("target"))
-                    && let Some(police) = self.police.get_mut(&station)
-                    && police.target == Some(target)
+                    && self
+                        .police
+                        .get(&station)
+                        .is_some_and(|police| police.target == Some(target))
                 {
-                    police.cuffed = false;
-                    police.detained = false;
-                    police.closed = true;
+                    self.close(station);
                 }
             }
             "station.police.cleared" => {
-                if let Some(station) = id("station")
+                if let Some(station) = id("station") {
+                    self.close(station);
+                }
+            }
+            "station.police.sanctioned" => {
+                if let (Some(station), Some(target), Some(amount), Some(owed)) =
+                    (id("station"), id("target"), field("amount"), field("owed"))
                     && let Some(police) = self.police.get_mut(&station)
+                    && police.target == Some(target)
                 {
-                    police.closed = true;
+                    police.sanction = Some(PortSanction { amount, owed });
+                    if police.cuffed {
+                        // No longer held at the post: the officers walk it to its vessel.
+                        police.detained = false;
+                        police.escort_post = None;
+                    } else {
+                        self.close(station);
+                    }
+                    if owed > 0 {
+                        let due = self.fines.entry((station, target)).or_default();
+                        *due = due.saturating_add(owed);
+                    }
+                }
+            }
+            "station.police.expelled" => {
+                if let (Some(station), Some(target), Some(until)) = (
+                    id("station"),
+                    id("target"),
+                    field("until").and_then(|until| u64::try_from(until).ok()),
+                ) {
+                    self.close(station);
+                    self.bans.insert((station, target), until);
+                    if let Some(presence) = self.presences.get_mut(&target) {
+                        presence.present = false;
+                    }
+                }
+            }
+            "station.police.fine.collected" => {
+                if let (Some(station), Some(target), Some(amount)) =
+                    (id("station"), id("target"), field("amount"))
+                    && let Some(due) = self.fines.get_mut(&(station, target))
+                {
+                    *due = due.saturating_sub(amount);
+                    if *due <= 0 {
+                        self.fines.remove(&(station, target));
+                    }
+                }
+            }
+            "character.projectile.hit" => {
+                if let (Some(attacker), Some(target), Some(place)) =
+                    (id("attacker"), id("target"), id("place"))
+                {
+                    self.strike(place, attacker, Struck::Character(target));
+                }
+            }
+            crate::commerce::CLERK_HIT => {
+                if let (Some(attacker), Some(counter), Some(station)) =
+                    (id("attacker"), id("counter"), id("station"))
+                {
+                    let issuer = id("issuer");
+                    self.strike(station, attacker, Struck::Clerk { counter, issuer });
                 }
             }
             "station.passer.killed" => {
@@ -341,6 +522,12 @@ impl PortIncidents {
                             dead_at: fact.tick(),
                         },
                     );
+                    if let Some(police) = self.police.get_mut(&station)
+                        && !police.closed
+                        && police.target == id("attacker")
+                    {
+                        police.killed = true;
+                    }
                 }
             }
             _ => {}

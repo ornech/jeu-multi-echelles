@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.sanctioned.v1.schema.json",
+  "title": "station.police.sanctioned",
+  "description": "The port police reminds an offender of the law or fines it; what it cannot pay is owed to the station.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "target",
+    "amount",
+    "owed"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fine, in thousandths of a credit; zero for a reminder of the law."
+    },
+    "owed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Part of the fine still unpaid."
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ]
+}

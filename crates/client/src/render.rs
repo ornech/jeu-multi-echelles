@@ -419,6 +419,7 @@ mod tests {
                 payment_decimals: 3,
                 balance: 150_000,
                 available: 100_000,
+                fines: 0,
             },
         };
         let rendered = render(&Catalog::french(), &message);

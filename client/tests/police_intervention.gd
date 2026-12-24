@@ -37,7 +37,7 @@ func _run() -> void:
 	view.position_m = view._public_port_position(room, view.plan.centre_of(room))
 	view.shown_room = room
 	var local := view._port_passers.local_from_point(room, view.position_m)
-	message.port_police = {"room": room, "alert_tick": 1, "warnings": 1, "shots": 0,
+	message.port_police = {"room": room, "alert_tick": 1, "warnings": 1, "arrest": true, "shots": 0,
 		"closed": false, "fired": false, "addressed_to_me": true,
 		"target_pose": {"room": room, "x_mm": local.x, "y_mm": local.y, "armed": true}}
 	message.port_shot = {"room": room, "tick": 1, "x_mm": local.x, "y_mm": local.y}

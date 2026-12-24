@@ -317,6 +317,9 @@ func _credits() -> void:
 		if model.available != model.balance:
 			_line(texts.text("client.datapad.credits.available",
 					{"amount": Amounts.credit(model.available, scale)}))
+		if model.fines > 0:
+			_line(texts.text("client.datapad.credits.fines",
+					{"amount": Amounts.credit(model.fines, scale)}), BAD)
 	else:
 		_line(texts.text("client.datapad.credits.balance_unread"), DIM)
 	if not model.balance_refusal.is_empty():

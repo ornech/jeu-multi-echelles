@@ -50,13 +50,35 @@ Dans un port avec police, un joueur tire dans le hall et tue un passant. Les aut
 | IP-T05 | Aucun policier n'est mobilisé dans un lieu qui n'en possède pas. |
 | IP-T06 | Après un tir perçu, les passants vivants quittent la pièce par une issue praticable en s'éloignant de sa provenance ; ils ne poursuivent pas leur promenade près du tireur. |
 | IP-T07 | Si toutes les issues de la pièce sont bloquées, les passants prennent couvert du côté opposé au tir sans franchir les murs. |
-| IP-T08 | Une position annoncée hors du plan ou atteinte sans passage praticable est refusée ; un joueur parti de la scène ou ayant rangé l’arme n’est pas touché au terme des sommations ; le tireur désarmé présent reste ciblé pour menottage. |
+| IP-T08 | Une position annoncée hors du plan ou atteinte sans passage praticable est refusée ; un joueur parti de la scène ou ayant rangé l’arme n’est pas touché au terme des sommations ; le tireur désarmé présent reste ciblé ; il n’est menotté que si la gravité le demande (IP-T10 à IP-T12). |
 | IP-T09 | Les tirs policiers acceptés réduisent les points de vie du joueur ; à zéro, il perd le contrôle et ne revient pas vivant par reconnexion. |
+
+## Réponse graduée — choix de JF du 24 décembre 2026
+
+La réponse suit ce que les tirs ont fait, pas le seul fait d'avoir tiré.
+
+| Degré | Situation | Réponse |
+| --- | --- | --- |
+| 1 | tir sans victime, arme rangée | rappel à la loi : ni menottes, ni amende |
+| 2 | nouveau tir sans victime, au cours de l'intervention ou plus tard dans le même port | amende de 300 crédits, sans menottes |
+| 3 | personne blessée, ou arme encore sortie après les sommations | menottes, amende de 1 000 crédits, expulsion |
+| 4 | mort d'une personne, ou policier touché | arrestation et caution de 2 500 crédits, comme décrit ci-dessous |
+
+Une amende prend aussitôt ce que le personnage possède ; le reste est une dette envers le port, prélevée en une fois dès que le solde disponible la couvre. L'expulsion reconduit le personnage à pied jusqu'au quai, ascenseur compris ; le port lui est ensuite fermé 24 heures du monde (une heure réelle). Depuis son vaisseau, il peut toujours faire le plein et partir ; une livraison dans ce port attend.
+
+Montants et durée : CHOIX FICTIF de JF, dans la recette des ports (`data/lieux/port.json`). Un port se souvient sans limite de temps de qui il a déjà réprimandé.
+
+| Repère | Garantie |
+| --- | --- |
+| IP-T10 | Un premier tir sans victime, arme rangée, se clôt par un rappel à la loi : ni menottes, ni débit. |
+| IP-T11 | Le tir sans victime suivant est puni de l'amende de récidive, sans menottes. |
+| IP-T12 | L'arme gardée sortie après les sommations, ou une personne blessée, entraîne menottes, amende et reconduite au quai ; le port refuse ensuite la présence du personnage jusqu'au terme, puis l'accepte. |
+| IP-T13 | Ce qui manque pour une amende ou une caution devient une dette ; elle est prélevée entière dès que le solde la couvre ; le rejeu donne le même état. |
 
 ## Escorte et caution — demandes validées par JF le 15 décembre 2026
 
 Après menottage, les deux agents existants escortent à pied le tireur désarmé vers le poste local du même niveau physique. Les portes restent utilisées ; aucun déplacement entre niveaux ni téléportation. Le personnage ne commande plus sa marche ni son arme. Les observations provisoires de progression sont contrôlées par le serveur (cible, station, coordonnées dans le plan, passages physiques adjacents, poste assigné). La position sous escorte et l’arrivée au poste sont des faits persistants : une reconnexion reprend cette situation.
 
-Au poste seulement, le joueur peut payer une caution de **2 500 crédits**, choix fictif provisoire fixé par JF. Le prix appartient à la recette des ports et utilise l’unité monétaire du monde. Le serveur vérifie les fonds disponibles ; un refus ne prélève rien et laisse le personnage sous garde. Le paiement transfère cette somme du compte personnel au compte existant du port, libère le personnage et clôt l’intervention ; aucune monnaie n’est créée ni détruite. Répéter une requête acceptée ne débite pas une seconde fois. Aucun remboursement de caution n’est prévu dans cet incrément.
+Au poste seulement, le joueur peut payer une caution de **2 500 crédits**, choix fictif provisoire fixé par JF. Le prix appartient à la recette des ports et utilise l’unité monétaire du monde. Sans fonds suffisants, le port prend ce que le personnage possède, le reste devient une dette et le personnage est expulsé (voir « Réponse graduée »). Le paiement transfère cette somme du compte personnel au compte existant du port, libère le personnage et clôt l’intervention ; aucune monnaie n’est créée ni détruite. Répéter une requête acceptée ne débite pas une seconde fois. Aucun remboursement de caution n’est prévu dans cet incrément.
 
-Contrôles : trajet par portes jusqu’au poste ; commande manuelle bloquée pendant l’escorte ; restauration après reconnexion ; refus avant arrivée ou sans fonds ; débit et crédit égaux au tarif ; libération et reprise du contrôle ; absence de double paiement.
+Contrôles : trajet par portes jusqu’au poste ; commande manuelle bloquée pendant l’escorte ; restauration après reconnexion ; refus avant arrivée ; débit et crédit égaux au tarif ; libération et reprise du contrôle ; absence de double paiement.

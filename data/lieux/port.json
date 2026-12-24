@@ -41,6 +41,9 @@
   "police_intervalle_sommation_reelle_ms": 5000,
   "police_sommations": 3,
   "police_caution_credits": 2500,
+  "police_amende_recidive_credits": 300,
+  "police_amende_violence_credits": 1000,
+  "police_expulsion_monde_ms": 86400000,
   "guichet": "guichet",
   "grands_ports": {
     "capitale": [

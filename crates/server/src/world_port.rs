@@ -210,6 +210,15 @@ pub trait WorldPort: Send {
     fn port_police(&self, _station: EntityId) -> Option<kernel::PortPolice> {
         None
     }
+    fn police_gravity(&self, _station: EntityId) -> Option<kernel::Gravity> {
+        None
+    }
+    fn port_closed_until(&self, _station: EntityId, _character: EntityId) -> Option<u64> {
+        None
+    }
+    fn fines_owed(&self, _character: EntityId) -> i64 {
+        0
+    }
     fn port_presence(&self, _character: EntityId) -> Option<kernel::PortPresence> {
         None
     }
@@ -725,6 +734,15 @@ impl WorldPort for Kernel {
     }
     fn port_police(&self, station: EntityId) -> Option<kernel::PortPolice> {
         Kernel::port_police(self, station)
+    }
+    fn police_gravity(&self, station: EntityId) -> Option<kernel::Gravity> {
+        Kernel::police_gravity(self, station)
+    }
+    fn port_closed_until(&self, station: EntityId, character: EntityId) -> Option<u64> {
+        Kernel::port_closed_until(self, station, character)
+    }
+    fn fines_owed(&self, character: EntityId) -> i64 {
+        Kernel::fines_owed(self, character)
     }
     fn port_presence(&self, character: EntityId) -> Option<kernel::PortPresence> {
         self.port_presence(character)

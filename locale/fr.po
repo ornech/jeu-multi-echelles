@@ -1024,10 +1024,13 @@ msgid "client.police.escorting"
 msgstr "Les policiers vous escortent au poste."
 
 msgid "client.police.bail_hint"
-msgstr "E : payer la caution ({amount}) et sortir du poste"
+msgstr "E : payer la caution ({amount}), ou ce que vous avez, et sortir du poste"
 
 msgid "police.no_local_post"
 msgstr "Aucun poste de police accessible à cet étage."
+
+msgid "police.expelled"
+msgstr "Ce port vous est fermé : vous en avez été expulsé."
 
 msgid "police.no_escort"
 msgstr "Aucune escorte en cours."

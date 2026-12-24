@@ -1279,6 +1279,7 @@ impl Connection {
             passers: Vec::new(),
             port_shot: None,
             port_police: None,
+            port_closed_until_ms: None,
             trade_counters: Vec::new(),
             doors: Vec::new(),
             contacts: Vec::new(),
@@ -1580,8 +1581,18 @@ impl Connection {
                             .credit_unit()
                             .and_then(|(_, decimals)| u32::try_from(decimals).ok())
                             .unwrap_or(0),
+                        arrest: port.police_gravity(station) > Some(kernel::Gravity::Harmless),
+                        fine: incident.sanction.map(|sanction| sanction.amount),
+                        owed: incident.sanction.map_or(0, |sanction| sanction.owed),
                     })
                 }
+                _ => None,
+            },
+            port_closed_until_ms: match port.vessel_state(character) {
+                Some(kernel::VesselState::Moored { station }) => port
+                    .port_closed_until(station, character)
+                    .filter(|until| *until > tick)
+                    .map(|until| until.saturating_mul(world.time.region_tick_ms)),
                 _ => None,
             },
             doors: [true, false]

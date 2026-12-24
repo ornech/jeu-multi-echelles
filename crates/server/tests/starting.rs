@@ -861,6 +861,8 @@ fn stowing_the_weapon_stops_fire_but_keeps_the_shooter_targeted() {
             ),
         )
         .unwrap();
+    // A death: putting the weapon away stops the fire, not the arrest.
+    kill_a_passer(&mut kernel, character, station, 1);
     kernel.advance_port_police(1, 24, 60_000).unwrap();
     kernel
         .submit_intent(
@@ -1032,6 +1034,7 @@ fn police_targets_the_shooter_then_persists_cuffs_and_rejects_actions_after_reco
             ),
         )
         .unwrap();
+    kill_a_passer(&mut kernel, shooter, station, 1);
     kernel.advance_port_police(1, 24, 60_000).unwrap();
     assert_eq!(kernel.port_police(station).unwrap().target, Some(shooter));
     let contact = intent(
@@ -1630,6 +1633,26 @@ fn sm_t05_the_server_refuses_the_database() {
     );
 }
 
+/// The last shot at the station kills one of its anonymous passers.
+fn kill_a_passer(kernel: &mut Kernel, character: EntityId, station: EntityId, tick: u64) {
+    let (slot, _) = kernel.port_passer_slots(station)[0];
+    kernel
+        .submit_intent(
+            tick,
+            &Intent {
+                intent_id: format!("{}:kill-{tick}", character.0),
+                character,
+                session_character: character,
+                body: IntentBody::StationPasserHit {
+                    slot,
+                    x_mm: 1000,
+                    y_mm: 1000,
+                },
+            },
+        )
+        .unwrap();
+}
+
 /// Apply the existing melee primitive until the configured knockout threshold.
 fn police_master_player(
     kernel: &mut Kernel,
@@ -1742,6 +1765,9 @@ fn cuffed_port_world() -> (StartingWorld, EntityId, EntityId, u64) {
                 },
             )
             .unwrap();
+        if name == "shot" {
+            kill_a_passer(&mut loaded.kernel, character, station, 1);
+        }
     }
     loaded
         .kernel
@@ -2032,7 +2058,7 @@ fn police_escort_and_bail_persist_conserve_credits_and_release_only_once() {
 }
 
 #[test]
-fn police_bail_without_available_funds_does_not_debit_or_release() {
+fn police_bail_without_available_funds_becomes_a_debt_and_an_expulsion() {
     let (mut loaded, character, station, wake) = cuffed_port_world();
     let post = loaded
         .kernel
@@ -2077,32 +2103,226 @@ fn police_bail_without_available_funds_does_not_debit_or_release() {
             .collect(),
         )
         .unwrap();
-    let before = loaded.kernel.credit_balance(character);
-    let port_before = loaded.kernel.credit_balance(station);
-    let head = loaded.kernel.fact_log().head();
-    assert_eq!(
-        loaded
-            .kernel
+    let held = loaded.kernel.credit_available(character).unwrap();
+    assert!(held > 0 && held < price);
+    let pay = |name: &str, body| Intent {
+        intent_id: name.into(),
+        character,
+        session_character: character,
+        body,
+    };
+    let kernel = &mut loaded.kernel;
+    let bail = pay("poor-bail", IntentBody::StationPoliceBail);
+    kernel.submit_intent(wake, &bail).unwrap();
+    assert!(matches!(
+        kernel.intent_status(&bail),
+        kernel::IntentStatus::Same(_)
+    ));
+    assert_eq!(kernel.credit_available(character), Some(0));
+    assert_eq!(kernel.fines_owed(character), price - held);
+    let police = kernel.port_police(station).unwrap();
+    assert!(police.cuffed && !police.detained && police.escort_post.is_none());
+    walk_to_vessel(kernel, character, station, wake);
+    assert!(!kernel.character_cuffed(character));
+    assert!(kernel.port_closed_until(station, character).is_some());
+
+    // The debt is taken whole, as soon as the character can pay it.
+    let owed = price - held;
+    kernel.advance_port_police(wake, 24, 60_000).unwrap();
+    assert_eq!(kernel.fines_owed(character), owed);
+    let bill = kernel::TypeRef {
+        name: "credit.bill.issued".into(),
+        version: 1,
+    };
+    let fields = [
+        ("debtor".into(), i64::try_from(station.0).unwrap()),
+        ("creditor".into(), i64::try_from(character.0).unwrap()),
+        ("amount".into(), owed + 1),
+    ];
+    let engine = kernel::Emitter::WorldEngine;
+    let fields = fields.into_iter().collect();
+    kernel
+        .inject_source_fact(wake, engine, bill, fields)
+        .unwrap();
+    kernel.advance_port_police(wake, 24, 60_000).unwrap();
+    assert_eq!(kernel.fines_owed(character), 0);
+    assert_eq!(kernel.credit_available(character), Some(1));
+}
+
+/// The officers walk the character to a dock, one module at a time.
+fn walk_to_vessel(kernel: &mut Kernel, character: EntityId, station: EntityId, tick: u64) {
+    let layout: serde_json::Value =
+        serde_json::from_str(kernel.place_layout(station).unwrap().1).unwrap();
+    let modules = layout["modules"].as_array().unwrap();
+    let find = |id: u64| {
+        modules
+            .iter()
+            .find(|module| module["id"].as_u64() == Some(id))
+            .unwrap()
+    };
+    let start = u64::from(kernel.port_presence(character).unwrap().module);
+    let mut pending = std::collections::VecDeque::from([vec![start]]);
+    let mut seen = vec![start];
+    let path = loop {
+        let path = pending.pop_front().expect("a way to a dock");
+        let last = *path.last().unwrap();
+        if find(last)["role"] == "berth" {
+            break path;
+        }
+        let mut next: Vec<u64> = find(last)["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|joint| joint["peer"].as_u64())
+            .collect();
+        if let Some(pair) = layout["lift"].as_array() {
+            let pair: Vec<u64> = pair.iter().filter_map(|id| id.as_u64()).collect();
+            if pair.contains(&last) {
+                next.extend(pair);
+            }
+        }
+        for id in next {
+            if !seen.contains(&id) {
+                seen.push(id);
+                pending.push_back([path.clone(), vec![id]].concat());
+            }
+        }
+    };
+    for (rank, module) in path.iter().enumerate() {
+        kernel
             .submit_intent(
-                wake,
+                tick,
                 &Intent {
-                    intent_id: "poor-bail".into(),
+                    intent_id: format!("{}:walk-{tick}-{rank}", character.0),
                     character,
                     session_character: character,
-                    body: IntentBody::StationPoliceBail,
-                }
+                    body: IntentBody::StationPoliceEscort {
+                        module: u32::try_from(*module).unwrap(),
+                        x_mm: 1000,
+                        y_mm: 1000,
+                        arrived: rank + 1 == path.len(),
+                    },
+                },
             )
-            .unwrap_err()
-            .reason(),
-        "police.bail_insufficient_funds"
-    );
-    assert!(loaded.kernel.character_cuffed(character));
-    assert_eq!(loaded.kernel.credit_balance(character), before);
-    assert_eq!(loaded.kernel.credit_balance(station), port_before);
+            .unwrap();
+    }
+}
+
+/// IP-T10 to IP-T13: what the officers do follows what the shots did.
+#[test]
+fn the_police_reminds_then_fines_then_expels() {
+    let loaded = crewed_world().unwrap();
+    let mut kernel = loaded.kernel;
+    let character = controlled(&kernel);
+    let station = kernel
+        .moored_at(kernel.vessel_view(character).unwrap().vessel)
+        .unwrap();
+    let scale = 10_i64.pow(u32::try_from(kernel.credit_unit().unwrap().1).unwrap());
+    let act = |kernel: &mut Kernel, tick: u64, name: &str, body: IntentBody| {
+        kernel
+            .submit_intent(
+                tick,
+                &Intent {
+                    intent_id: format!("{name}-{tick}"),
+                    character,
+                    session_character: character,
+                    body,
+                },
+            )
+            .map(|_| ())
+            .map_err(|refusal| refusal.reason())
+    };
+    let presence = |armed, present| IntentBody::StationPresence {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed,
+        present,
+    };
+    let shot = || IntentBody::StationShotFired {
+        module: 0,
+        x_mm: 1000,
+        y_mm: 1000,
+    };
+    let before = kernel.credit_balance(character).unwrap();
+
+    // A shot in a wall, the weapon put away: a reminder of the law, nothing to pay.
+    act(&mut kernel, 1, "draw", presence(true, true)).unwrap();
+    act(&mut kernel, 1, "shot", shot()).unwrap();
+    act(&mut kernel, 2, "holster", presence(false, true)).unwrap();
+    kernel.advance_port_police(2, 24, 60_000).unwrap();
+    assert!(!kernel.port_police(station).unwrap().closed);
+    let contact = IntentBody::StationPoliceContact { officer: 1 };
     assert_eq!(
-        loaded.kernel.fact_log().head(),
-        head,
-        "refusal has no monetary or release fact"
+        kernel.police_gravity(station),
+        Some(kernel::Gravity::Harmless)
+    );
+    kernel.advance_port_police(6, 24, 60_000).unwrap();
+    let police = kernel.port_police(station).unwrap();
+    assert!(police.closed && !police.cuffed, "{police:?}");
+    let sanction = |amount, owed| Some(kernel::PortSanction { amount, owed });
+    assert_eq!(police.sanction, sanction(0, 0));
+    assert_eq!(kernel.credit_balance(character), Some(before));
+
+    // Again: a fine, still without handcuffs.
+    act(&mut kernel, 10, "draw", presence(true, true)).unwrap();
+    act(&mut kernel, 10, "shot", shot()).unwrap();
+    act(&mut kernel, 11, "holster", presence(false, true)).unwrap();
+    kernel.advance_port_police(15, 24, 60_000).unwrap();
+    let police = kernel.port_police(station).unwrap();
+    let fine = 300 * scale;
+    let paid = fine.min(before);
+    assert!(police.closed && !police.cuffed, "{police:?}");
+    assert_eq!(police.sanction, sanction(fine, fine - paid));
+    assert_eq!(kernel.credit_balance(character), Some(before - paid));
+
+    // The weapon kept out after the warnings: handcuffs, a heavier fine and expulsion.
+    act(&mut kernel, 20, "draw", presence(true, true)).unwrap();
+    act(&mut kernel, 20, "shot", shot()).unwrap();
+    kernel.advance_port_police(40, 24, 60_000).unwrap();
+    assert!(kernel.port_police(station).unwrap().fired);
+    assert_eq!(
+        kernel.police_gravity(station),
+        Some(kernel::Gravity::Serious)
+    );
+    let mastered = police_master_player(&mut kernel, character, station, 41);
+    let held = kernel.credit_available(character).unwrap();
+    act(&mut kernel, mastered, "cuff", contact).unwrap();
+    let fine = 1_000 * scale;
+    let owed = fine - fine.min(held);
+    let police = kernel.port_police(station).unwrap();
+    assert!(police.cuffed && police.escort_post.is_none());
+    assert_eq!(police.sanction, sanction(fine, owed));
+    assert_eq!(
+        kernel.credit_available(character),
+        Some(held - (fine - owed))
+    );
+    assert_eq!(kernel.fines_owed(character), owed);
+    let wake = kernel
+        .contact_states(character, mastered)
+        .into_iter()
+        .find(|state| state.kind == 8 && state.target == character.0)
+        .unwrap()
+        .until;
+    walk_to_vessel(&mut kernel, character, station, wake);
+    let police = kernel.port_police(station).unwrap();
+    assert!(police.closed && !police.cuffed);
+    assert!(!kernel.port_presence(character).unwrap().present);
+    let until = kernel.port_closed_until(station, character).unwrap();
+    assert_eq!(until, wake + 24 * 60, "a day of world time");
+    assert_eq!(
+        act(&mut kernel, until - 1, "back", presence(false, true)),
+        Err("police.expelled")
+    );
+    act(&mut kernel, until, "back", presence(false, true)).unwrap();
+
+    let log = kernel.fact_log().clone();
+    let head = log.head();
+    let replayed = Kernel::restore(&loaded.zero_snapshot, log, head).unwrap();
+    assert_eq!(
+        replayed.port_closed_until(station, character),
+        Some(until),
+        "a replay keeps the expulsion"
     );
 }
 

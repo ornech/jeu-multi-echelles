@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.police.fine.collected.v1.schema.json",
+  "title": "station.police.fine.collected",
+  "description": "An unpaid fine is paid whole, once the offender holds enough.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "target",
+    "amount"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Amount paid, in thousandths of a credit."
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}

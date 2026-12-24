@@ -36,6 +36,8 @@ var balance_read := false
 var balance := 0
 var available := 0
 var balance_decimals := 0
+## Unpaid fines, taken by the server as soon as the credits suffice.
+var fines := 0
 var balance_refusal := ""
 var _baseline := false
 ## Accepted personal parcel requests, as the aboard image gives them (quete-du-colis-personnel.md,
@@ -124,6 +126,7 @@ func ingest_balance(answer: Dictionary) -> void:
 		balance_read = true
 		balance = int(answer.balance)
 		available = int(answer.available)
+		fines = int(answer.get("fines", 0))
 		balance_decimals = int(answer.get("payment_decimals", 0))
 		balance_refusal = ""
 	else:

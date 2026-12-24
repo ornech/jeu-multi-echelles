@@ -48,6 +48,7 @@ use crate::pilot::{
     PropulsionEngineView, PropulsionLevelView,
 };
 use crate::population::{Population, PopulationError};
+use crate::port_incident::{Gravity, PortPolice, Struck};
 use crate::presence::{Presence, RoomOf};
 use crate::propulsion::{Propulsion, SETPOINT_MAX};
 use crate::protocol::ParamSource;
@@ -1598,7 +1599,8 @@ impl Kernel {
                 FactPayload::VesselCrewMemberAssigned { vessel: commanded, character, .. }
                     if commanded == vessel && *character == intent.character),
             IntentBody::StationPoliceBail => matches!(fact.payload(),
-                FactPayload::Declared(paid) if paid.fact.name == "station.police.bail.paid"
+                FactPayload::Declared(paid) if ["station.police.bail.paid", "station.police.sanctioned"]
+                        .contains(&paid.fact.name.as_str())
                     && paid.fields.get("target") == i64::try_from(intent.character.0).ok().as_ref()),
             IntentBody::StationShotFired { module, x_mm, y_mm } => matches!(fact.payload(),
                 FactPayload::Declared(shot)
@@ -2958,6 +2960,62 @@ impl Kernel {
         self.log.state().port_incidents.presence(character)
     }
 
+    /// How serious the acts of the target of the incident are (`specs/noyau/
+    /// incidents-du-port-et-passants-anonymes.md`, IP-T10 to IP-T13).
+    pub fn police_gravity(&self, station: EntityId) -> Option<Gravity> {
+        let incidents = &self.log.state().port_incidents;
+        let police = incidents.police_at(station)?;
+        let officers = self.characters_at(station);
+        let gravity = incidents
+            .struck_at(station)
+            .map(|struck| {
+                let dead = match struck {
+                    Struck::Character(target) => {
+                        self.crew_hp(target) == Some(0)
+                            || officers.iter().any(|(officer, _)| *officer == target)
+                    }
+                    Struck::Clerk { counter, issuer } => {
+                        issuer
+                            .and_then(|issuer| self.faction_clerk(counter, issuer))
+                            .map(|state| state.0)
+                            .or_else(|| self.clerk_hp(counter))
+                            == Some(0)
+                    }
+                };
+                if dead {
+                    Gravity::Fatal
+                } else {
+                    Gravity::Serious
+                }
+            })
+            .max();
+        Some(if police.killed {
+            Gravity::Fatal
+        } else if police.fired {
+            gravity.unwrap_or(Gravity::Serious).max(Gravity::Serious)
+        } else {
+            gravity.unwrap_or(Gravity::Harmless)
+        })
+    }
+
+    /// The tick until which the port of `station` is closed to the character.
+    pub fn port_closed_until(&self, station: EntityId, character: EntityId) -> Option<u64> {
+        self.log
+            .state()
+            .port_incidents
+            .banned_until(station, character)
+    }
+
+    /// What the character still owes for its fines, in thousandths of a credit.
+    pub fn fines_owed(&self, character: EntityId) -> i64 {
+        self.log
+            .state()
+            .port_incidents
+            .fines()
+            .filter(|(_, debtor, _)| *debtor == character)
+            .fold(0, |total, (_, _, owed)| total.saturating_add(owed))
+    }
+
     pub fn character_cuffed(&self, character: EntityId) -> bool {
         self.log
             .state()
@@ -3016,6 +3074,7 @@ impl Kernel {
         region_tick_ms: u64,
     ) -> Result<(), FactLogError> {
         self.advance_door_maintenance(tick, k, region_tick_ms)?;
+        self.collect_fines(tick)?;
         let incidents: Vec<_> = self.log.state().port_incidents.police_incidents().collect();
         for incident in incidents {
             let Some((arrival_ms, interval_ms, warning_count)) =
@@ -3042,9 +3101,14 @@ impl Kernel {
                 let due = incident
                     .alert_tick
                     .saturating_add(u64::from(current.warnings).saturating_mul(interval));
+                // No warning is due to someone who put the weapon away before the officers came.
+                let threatened = current.target.is_some_and(|target| {
+                    let incidents = &self.log.state().port_incidents;
+                    incidents.presence(target).is_some_and(|p| p.armed)
+                });
                 if current.observed.is_none()
                     && tick >= arrival
-                    && (arrival <= due || current.closed || current.fired)
+                    && (arrival <= due || current.closed || current.fired || !threatened)
                 {
                     let victims = self
                         .log
@@ -3067,6 +3131,9 @@ impl Kernel {
                     continue;
                 }
                 if current.closed {
+                    break;
+                }
+                if self.settle_harmless_shots(tick, &current)? {
                     break;
                 }
                 if tick < due {
@@ -3153,6 +3220,110 @@ impl Kernel {
                     ],
                 )?;
             }
+        }
+        Ok(())
+    }
+
+    /// Once the officers are there and the weapon is put away, shots without a victim end with
+    /// a reminder of the law, or with a fine for whoever they already know.
+    fn settle_harmless_shots(
+        &mut self,
+        tick: u64,
+        incident: &PortPolice,
+    ) -> Result<bool, FactLogError> {
+        let station = incident.station;
+        let Some(target) = incident.target else {
+            return Ok(false);
+        };
+        let incidents = &self.log.state().port_incidents;
+        // A hit is reported until the tick after its shot.
+        let hits_known = incidents
+            .shot_at(station)
+            .is_none_or(|shot| tick > shot.tick.saturating_add(1));
+        let put_away = incidents
+            .presence(target)
+            .is_some_and(|p| p.station == station && p.present && !p.armed);
+        if incident.observed.is_none()
+            || !hits_known
+            || !put_away
+            || self.crew_hp(target) == Some(0)
+            || self.police_gravity(station) != Some(Gravity::Harmless)
+        {
+            return Ok(false);
+        }
+        let amount = if incident.persisted || incidents.is_known(station, target) {
+            self.police_amount(station, "police_repeat_fine_credits")
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        let facts = self.fine(station, target, amount);
+        self.append_with_rules(tick, None, None, facts)?;
+        Ok(true)
+    }
+
+    /// The facts of a fine: what was decided, then the bill of what the character can pay at
+    /// once. The rest is owed to the station.
+    fn fine(&self, station: EntityId, target: EntityId, amount: i64) -> Vec<FactPayload> {
+        let paid = self
+            .credit_available(target)
+            .map_or(0, |available| available.clamp(0, amount));
+        let bill = (paid > 0).then(|| police_bill(station, target, paid));
+        // Without an account to bill, nothing is paid and everything stays owed.
+        let bill = bill.filter(|bill| self.log.state().credit.check_bill(bill).is_ok());
+        let owed = amount - bill.as_ref().map_or(0, |_| paid);
+        let decided = police_fact(
+            "station.police.sanctioned",
+            station,
+            target,
+            &[("amount", amount), ("owed", owed)],
+        );
+        core::iter::once(decided)
+            .chain(bill)
+            .map(FactPayload::Declared)
+            .collect()
+    }
+
+    /// Takes each unpaid fine as soon as the offender can pay it whole.
+    fn collect_fines(&mut self, tick: u64) -> Result<(), FactLogError> {
+        let owed: Vec<_> = self.log.state().port_incidents.fines().collect();
+        for (station, target, amount) in owed {
+            if self
+                .credit_available(target)
+                .is_none_or(|available| available < amount)
+            {
+                continue;
+            }
+            let bill = police_bill(station, target, amount);
+            if self.log.state().credit.check_bill(&bill).is_err() {
+                continue;
+            }
+            let collected = police_fact(
+                "station.police.fine.collected",
+                station,
+                target,
+                &[("amount", amount)],
+            );
+            let facts = [collected, bill].map(FactPayload::Declared).into();
+            self.append_with_rules(tick, None, None, facts)?;
+        }
+        Ok(())
+    }
+
+    /// Records facts as one operation, then what the rules draw from them.
+    fn append_with_rules(
+        &mut self,
+        tick: u64,
+        actor: Option<EntityId>,
+        producer: Option<crate::fact::Producer>,
+        facts: Vec<FactPayload>,
+    ) -> Result<(), FactLogError> {
+        let at = tick.max(self.log.last_tick().unwrap_or(tick));
+        let first = self.log.len();
+        let recorded = self.log.append_all(at, actor, None, producer, facts)?;
+        let registry = self.catalog().ledger_registry();
+        for (position, fact) in (first..).zip(recorded) {
+            self.apply_rules(&registry, position, fact)?;
         }
         Ok(())
     }
@@ -3301,11 +3472,15 @@ impl Kernel {
         reception_post
     }
 
-    /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
     pub fn police_bail_amount(&self, station: EntityId) -> Option<i64> {
+        self.police_amount(station, "police_bail_credits")
+    }
+
+    /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
+    fn police_amount(&self, station: EntityId, key: &str) -> Option<i64> {
         let layout = self.place_plan(station)?;
         let decimals = u32::try_from(self.credit_unit()?.1).ok()?;
-        layout["police_bail_credits"]
+        layout[key]
             .as_i64()?
             .checked_mul(10_i64.checked_pow(decimals)?)
             .filter(|amount| *amount > 0)
@@ -3343,37 +3518,61 @@ impl Kernel {
         let layout = self
             .place_plan(station)
             .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
+        // The way to the vessel may take the lift, the way to the local post never does.
         if previous.module != module
             && !Self::physical_port_neighbors(layout, previous.module).contains(&module)
+            && (police.escort_post.is_some()
+                || !self.port_modules_connected(station, previous.module, module))
         {
             return Err(IntentRejection::Projectile("projectile.invalid_route"));
         }
-        if arrived && police.escort_post != Some(module) {
+        if arrived
+            && !police.escort_post.map_or_else(
+                || Self::is_dock_module(layout, module),
+                |post| post == module,
+            )
+        {
             return Err(IntentRejection::Projectile("police.not_at_post"));
         }
-        self.log
-            .append_produced_by(
-                tick,
-                Some(intent.character),
-                intent.intent_id.clone(),
-                FactPayload::Declared(crate::rule::DeclaredFact {
-                    fact: crate::rule::TypeRef {
-                        name: "station.police.escort.progressed".into(),
-                        version: 1,
-                    },
-                    fields: [
-                        ("station".into(), station.0 as i64),
-                        ("target".into(), intent.character.0 as i64),
-                        ("module".into(), i64::from(module)),
-                        ("x_mm".into(), x_mm),
-                        ("y_mm".into(), y_mm),
-                        ("arrived".into(), i64::from(arrived)),
-                    ]
-                    .into_iter()
-                    .collect(),
-                }),
-            )
-            .map_err(IntentRejection::Log)
+        let mut facts = vec![FactPayload::Declared(police_fact(
+            "station.police.escort.progressed",
+            station,
+            intent.character,
+            &[
+                ("module", i64::from(module)),
+                ("x_mm", x_mm),
+                ("y_mm", y_mm),
+                ("arrived", i64::from(arrived)),
+            ],
+        ))];
+        if arrived && police.escort_post.is_none() {
+            let closed_ticks =
+                layout["police_expulsion_world_ms"].as_u64().unwrap_or(0) / WORLD_TICK_MS;
+            let until = i64::try_from(tick.saturating_add(closed_ticks)).unwrap_or(i64::MAX);
+            facts.push(FactPayload::Declared(police_fact(
+                "station.police.expelled",
+                station,
+                intent.character,
+                &[("until", until)],
+            )));
+        }
+        self.append_with_rules(
+            tick,
+            Some(intent.character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            facts,
+        )
+        .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
+    }
+
+    /// Whether the module is one of those a vessel docks at.
+    fn is_dock_module(layout: &serde_json::Value, module: u32) -> bool {
+        layout["modules"].as_array().is_some_and(|modules| {
+            modules.iter().any(|placed| {
+                placed["id"].as_u64() == Some(u64::from(module)) && placed["role"] == "berth"
+            })
+        })
     }
 
     /// The station whose port module the character stands in, provided the module has this
@@ -4034,63 +4233,37 @@ impl Kernel {
         let amount = self
             .police_bail_amount(station)
             .ok_or(IntentRejection::Projectile("police.bail_unavailable"))?;
-        if self
+        // Whoever cannot pay the whole gives what it holds, owes the rest and is walked to its
+        // vessel: nobody stays locked up for want of money.
+        let facts = if self
             .credit_available(intent.character)
             .is_none_or(|available| available < amount)
         {
-            return Err(IntentRejection::Projectile(
-                "police.bail_insufficient_funds",
-            ));
-        }
-        let bill = crate::rule::DeclaredFact {
-            fact: crate::rule::TypeRef {
-                name: crate::credit::BILL_ISSUED.into(),
-                version: 1,
-            },
-            fields: [
-                ("debtor".into(), intent.character.0 as i64),
-                ("creditor".into(), station.0 as i64),
-                ("amount".into(), amount),
-            ]
-            .into_iter()
-            .collect(),
+            self.fine(station, intent.character, amount)
+        } else {
+            let bill = police_bill(station, intent.character, amount);
+            self.log
+                .state()
+                .credit
+                .check_bill(&bill)
+                .map_err(|_| IntentRejection::Projectile("police.bail_unavailable"))?;
+            let release = police_fact(
+                "station.police.bail.paid",
+                station,
+                intent.character,
+                &[("amount", amount)],
+            );
+            // The release identifies retries; the existing bill primitive transfers the credits
+            // without creating money.
+            [release, bill].map(FactPayload::Declared).into()
         };
-        self.log
-            .state()
-            .credit
-            .check_bill(&bill)
-            .map_err(|_| IntentRejection::Projectile("police.bail_unavailable"))?;
-        let release = FactPayload::Declared(crate::rule::DeclaredFact {
-            fact: crate::rule::TypeRef {
-                name: "station.police.bail.paid".into(),
-                version: 1,
-            },
-            fields: [
-                ("station".into(), station.0 as i64),
-                ("target".into(), intent.character.0 as i64),
-                ("amount".into(), amount),
-            ]
-            .into_iter()
-            .collect(),
-        });
-        // Both effects belong to one atomic operation. The release identifies retries;
-        // the existing bill primitive transfers the credits without creating money.
-        let first = self.log.len();
-        let recorded = self
-            .log
-            .append_all(
-                tick,
-                Some(intent.character),
-                None,
-                Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
-                vec![release, FactPayload::Declared(bill)],
-            )
-            .map_err(IntentRejection::Log)?;
-        let registry = self.catalog().ledger_registry();
-        for (position, fact) in (first..).zip(recorded) {
-            self.apply_rules(&registry, position, fact)
-                .map_err(IntentRejection::Log)?;
-        }
+        self.append_with_rules(
+            tick,
+            Some(intent.character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            facts,
+        )
+        .map_err(IntentRejection::Log)?;
         self.intent_fact(intent)
     }
 
@@ -4131,30 +4304,43 @@ impl Kernel {
         if self.port_module_size(station, presence.module).is_none() || incident.closed {
             return Err(IntentRejection::Projectile("projectile.unknown_room"));
         }
-        let post = self
-            .local_police_post(station, presence.module)
-            .ok_or(IntentRejection::Projectile("police.no_local_post"))?;
-        self.log
-            .append_produced_by(
-                tick,
-                Some(intent.character),
-                intent.intent_id.clone(),
-                FactPayload::Declared(crate::rule::DeclaredFact {
-                    fact: crate::rule::TypeRef {
-                        name: "station.police.cuffed".into(),
-                        version: 1,
-                    },
-                    fields: [
-                        ("station".into(), station.0 as i64),
-                        ("target".into(), intent.character.0 as i64),
-                        ("officer".into(), agent.0 as i64),
-                        ("post".into(), i64::from(post)),
-                    ]
-                    .into_iter()
-                    .collect(),
-                }),
-            )
-            .map_err(IntentRejection::Log)
+        let officer = ("officer", i64::try_from(agent.0).unwrap_or(i64::MAX));
+        let cuffed = |fields: &[(&str, i64)]| {
+            FactPayload::Declared(police_fact(
+                "station.police.cuffed",
+                station,
+                intent.character,
+                fields,
+            ))
+        };
+        let facts = match self.police_gravity(station) {
+            Some(Gravity::Fatal) => {
+                let post = self
+                    .local_police_post(station, presence.module)
+                    .ok_or(IntentRejection::Projectile("police.no_local_post"))?;
+                vec![cuffed(&[officer, ("post", i64::from(post))])]
+            }
+            // Fined, then walked to the vessel.
+            Some(Gravity::Serious) => {
+                let amount = self
+                    .police_amount(station, "police_violence_fine_credits")
+                    .unwrap_or(0);
+                let mut facts = vec![cuffed(&[officer])];
+                facts.extend(self.fine(station, intent.character, amount));
+                facts
+            }
+            Some(Gravity::Harmless) | None => {
+                return Err(IntentRejection::Projectile("police.no_intervention"));
+            }
+        };
+        self.append_with_rules(
+            tick,
+            Some(intent.character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            facts,
+        )
+        .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
     }
 
     fn report_station_presence(
@@ -4177,6 +4363,13 @@ impl Kernel {
             .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
         if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
             return Err(IntentRejection::Projectile("projectile.invalid_position"));
+        }
+        if present
+            && self
+                .port_closed_until(station, intent.character)
+                .is_some_and(|until| tick < until)
+        {
+            return Err(IntentRejection::Projectile("police.expelled"));
         }
         if self.character_cuffed(intent.character)
             && self.port_presence(intent.character).is_none_or(|p| {
@@ -10445,6 +10638,48 @@ impl Kernel {
             .entries_of(logbook)
             .iter()
             .map(|key| self.log.indexed(*key))
+    }
+}
+
+/// World time of a tick, in milliseconds.
+const WORLD_TICK_MS: u64 = TickDuration::REGION_DEFAULT_MS;
+
+/// A fact of the port police about a character.
+fn police_fact(
+    name: &str,
+    station: EntityId,
+    target: EntityId,
+    fields: &[(&str, i64)],
+) -> crate::rule::DeclaredFact {
+    let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+    crate::rule::DeclaredFact {
+        fact: crate::rule::TypeRef {
+            name: name.into(),
+            version: 1,
+        },
+        fields: [("station", id(station)), ("target", id(target))]
+            .iter()
+            .chain(fields)
+            .map(|(name, value)| ((*name).into(), *value))
+            .collect(),
+    }
+}
+
+/// The bill of what a character pays to the police of a station.
+fn police_bill(station: EntityId, target: EntityId, amount: i64) -> crate::rule::DeclaredFact {
+    let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+    crate::rule::DeclaredFact {
+        fact: crate::rule::TypeRef {
+            name: crate::credit::BILL_ISSUED.into(),
+            version: 1,
+        },
+        fields: [
+            ("debtor".into(), id(target)),
+            ("creditor".into(), id(station)),
+            ("amount".into(), amount),
+        ]
+        .into_iter()
+        .collect(),
     }
 }
 

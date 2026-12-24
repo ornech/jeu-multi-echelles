@@ -72,7 +72,7 @@ func escort(name: String, handle: int, start: Vector2, goal: Vector2) -> bool:
 	if not visible(name):
 		var post := _post_for(goal, handle)
 		if not post.is_finite():
-			return false
+			post = start
 		_people[name] = {"active": true, "visible": true, "post": post}
 		_crowd.forget(name)
 		_crowd.send(name, handle, start, goal)

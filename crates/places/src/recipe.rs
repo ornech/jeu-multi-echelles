@@ -57,6 +57,9 @@ pub struct Recipe {
     pub(crate) police_warning_interval_real_ms: u64,
     pub(crate) police_warning_count: u64,
     pub(crate) police_bail_credits: u64,
+    pub(crate) police_repeat_fine_credits: u64,
+    pub(crate) police_violence_fine_credits: u64,
+    pub(crate) police_expulsion_world_ms: u64,
     pub(crate) canteen_price_credits: u64,
     pub(crate) clinic_price_credits: u64,
     pub(crate) maintenance_hp: u64,
@@ -288,6 +291,18 @@ impl Recipe {
             police_bail_credits: positive(
                 &file["police_caution_credits"],
                 "police_caution_credits",
+            )?,
+            police_repeat_fine_credits: positive(
+                &file["police_amende_recidive_credits"],
+                "police_amende_recidive_credits",
+            )?,
+            police_violence_fine_credits: positive(
+                &file["police_amende_violence_credits"],
+                "police_amende_violence_credits",
+            )?,
+            police_expulsion_world_ms: positive(
+                &file["police_expulsion_monde_ms"],
+                "police_expulsion_monde_ms",
             )?,
             repair_min_real_ms: positive(
                 &file["maintenance_reparation_min_reelle_ms"],

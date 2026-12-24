@@ -409,6 +409,11 @@ var _station_map_transform := Transform2D.IDENTITY
 var _station_plan: DeckPlan
 var _portals: Array = []
 var _escort: PoliceEscort
+## How long the port stays closed to the character after an expulsion, in world milliseconds.
+var _port_closed_ms := 0.0
+## What the officers decided, kept on screen for a while.
+var _police_verdict := ""
+var _police_verdict_left := 0.0
 var _bail_pending := false
 var _police_deployment: PoliceDeployment
 var _port_dock_markings: Array = []
@@ -692,6 +697,7 @@ func receive(message: Dictionary) -> void:
 		pistol_reload_left = 0
 		_cuff_pending = false
 	_police_status = message.get("port_police", {})
+	_port_closed_ms = float(message.get("port_closed_until_ms", world_ms)) - world_ms
 	if avatar != null:
 		avatar.dead = dead
 		avatar.knocked_out = knocked_out
@@ -776,6 +782,7 @@ func receive(message: Dictionary) -> void:
 		_crew_handles[crew_key] = int(member.get("handle", 0))
 		if int(member.get("hp", 1)) > 0:
 			_crew_entries[crew_key] = member
+	_stay_out_of_the_port()
 	_show_aboard_people(message)
 	_show_police_events(int(message.get("tick", 0)))
 	_show_speech(message.get("speech", []), message.get("crew", []))
@@ -2590,7 +2597,7 @@ func _process(delta: float) -> void:
 func _cross_cargo_hatch(heading: Vector2) -> void:
 	if heading == Vector2.ZERO:
 		return
-	if ramp != 2 or not station_accessible() or state != "aboard":
+	if ramp != 2 or not station_accessible() or state != "aboard" or _port_closed_ms > 0.0:
 		return
 	for hatch: Dictionary in _cargo_hatches():
 		var outward := _hatch_outward(hatch)
@@ -3956,6 +3963,10 @@ func _player_openness() -> Array:
 	var found := []
 	for door in doors:
 		found.append(door.openness if may_pass(door, _services) else 0.0)
+	if _port_closed_ms > 0.0 and not cuffed:
+		for index in found.size():
+			if _joins_the_port(plan.doors[index]):
+				found[index] = 0.0
 	return found
 
 
@@ -4079,6 +4090,8 @@ func _show_crew(crew: Array) -> void:
 		var police_visible := true
 		if _station_npc_handles.has(name) and _police_deployment != null:
 			var post_points := _police_deployment.post_points(str(_police_status.get("escort_post", "")))
+			if post_points.is_empty() and cuffed and _escort != null:
+				post_points = [_escort.destination]
 			if bool(_police_status.get("cuffed", false)) and not knocked_out and not post_points.is_empty():
 				var guard_goal: Vector2 = post_points[(handle - 1) % mini(2, post_points.size())]
 				police_visible = _police_deployment.escort(name, handle, at, guard_goal)
@@ -4300,6 +4313,7 @@ func _show_speech(speech: Array, crew: Array) -> void:
 
 ## Bubbles fade out once their time is spent.
 func _age_bubbles(delta: float) -> void:
+	_police_verdict_left = maxf(0.0, _police_verdict_left - delta)
 	for name: String in bubbles.keys():
 		bubbles[name].left -= delta
 		if bubbles[name].left <= 0.0:
@@ -4333,6 +4347,69 @@ func _place_for(name: String, room: String, activity: String, taken: Array) -> V
 	return centre
 
 
+## Where the officers lead the character: their post, or its own vessel when they expel it.
+func _escort_destination() -> Vector2:
+	if _police_status.get("escort_post") != null:
+		var points := _police_deployment.post_points(str(_police_status.escort_post))
+		return Vector2.INF if points.is_empty() else points.back()
+	var way := _vessel_doorway()
+	if way.is_empty():
+		return Vector2.INF
+	# The gangway belongs to no module of the port: the walk ends at the dock before it.
+	for door: Dictionary in plan.doors:
+		if door != way and "port_gangway" in door.between and "port_gangway" in way.between:
+			return _beside_doorway(door, true)
+	return _beside_doorway(way, true)
+
+
+## The door between the vessel and its dock, none while the vessel is not docked.
+func _vessel_doorway() -> Dictionary:
+	for door: Dictionary in plan.doors:
+		if _joins_the_port(door):
+			return door
+	return {}
+
+
+func _joins_the_port(door: Dictionary) -> bool:
+	return bool(plan.piece_named(str(door.between[0])).get("local_only", false)) \
+			!= bool(plan.piece_named(str(door.between[1])).get("local_only", false))
+
+
+## A step away from the door of the vessel, on the side of the port or of the vessel.
+func _beside_doorway(door: Dictionary, port_side: bool) -> Vector2:
+	for room: String in door.between:
+		var piece := plan.piece_named(room)
+		if room == "port_gangway" or bool(piece.get("local_only", false)) != port_side:
+			continue
+		var inward: Vector2 = (piece.rect.get_center() - door.centre).normalized()
+		for distance: float in [0.8, 1.1, 1.4]:
+			for point: Vector2 in _places.floor_near(room, door.centre + inward * distance, 0.3):
+				return point
+		return piece.rect.get_center()
+	return Vector2.INF
+
+
+func _bring_guards(at: Vector2) -> void:
+	var goal := _escort_destination()
+	for name: String in _station_npc_handles:
+		if not _dead_npcs.has(name) and _police_deployment.visible(name):
+			_police_deployment.forget(name)
+			_police_deployment.escort(name, int(_station_npc_handles[name]), at, goal)
+
+
+## Whoever the port no longer admits stands on the vessel side of its door.
+func _stay_out_of_the_port() -> void:
+	if _port_closed_ms <= 0.0 or cuffed or plan == null:
+		return
+	if outside or bool(plan.piece_named(shown_room).get("local_only", false)):
+		outside = false
+		_place_in(_vessel_room())
+		var way := _vessel_doorway()
+		if not way.is_empty():
+			position_m = _beside_doorway(way, false)
+			shown_room = str(plan.piece_at(position_m).get("piece", shown_room))
+
+
 ## Contact uses the existing interaction reach; the server checks the assigned officer and target.
 func _sync_police_escort() -> void:
 	if not cuffed:
@@ -4341,16 +4418,18 @@ func _sync_police_escort() -> void:
 		return
 	if _escort != null or _police_deployment == null or _port_passers == null:
 		return
-	var points := _police_deployment.post_points(str(_police_status.get("escort_post", "")))
+	var goal := _escort_destination()
 	var target: Dictionary = _police_status.get("target_pose", {})
-	if points.is_empty() or target.is_empty():
+	if not goal.is_finite() or target.is_empty():
 		return
 	var start := _port_passers.point_from_local(str(target.room), int(target.x_mm), int(target.y_mm))
 	if not start.is_finite():
 		return
 	position_m = start
 	shown_room = str(target.room)
-	_escort = PoliceEscort.new(plan, _composite_grid, _port_passers, _settings.walk, start, points.back())
+	_escort = PoliceEscort.new(plan, _composite_grid, _port_passers, _settings.walk, start, goal,
+			_portals)
+	_escort.lifted.connect(_bring_guards)
 	_escort.progressed.connect(func(module: int, x: int, y: int, arrived: bool) -> void:
 		police_escort_progressed.emit(module, x, y, arrived))
 
@@ -4368,6 +4447,7 @@ func _check_police_contact(delta: float) -> void:
 	_cuff_retry_left = maxf(0, _cuff_retry_left - delta)
 	if cuffed or dead or _cuff_pending or _cuff_retry_left > 0 \
 			or not bool(_police_status.get("addressed_to_me", false)) \
+			or not bool(_police_status.get("arrest", false)) \
 			or bool(_police_status.get("closed", false)):
 		return
 	for name: String in _station_npc_handles:
@@ -4429,7 +4509,12 @@ func _follow_police_target(delta: float) -> void:
 
 
 func _show_police_events(now: int) -> void:
-	if _police_status.is_empty() or bool(_police_status.get("closed", false)):
+	if _police_status.is_empty():
+		return
+	var alert := int(_police_status.get("alert_tick", 0))
+	var closed := bool(_police_status.get("closed", false))
+	# An incident closed before this view opened is an old story.
+	if closed and (int(_police_seen.get("alert", -1)) != alert or _police_seen.has("closed")):
 		return
 	var leader := ""
 	var number := 2147483647
@@ -4438,9 +4523,15 @@ func _show_police_events(now: int) -> void:
 				and int(_station_npc_handles[name]) < number:
 			leader = name
 			number = int(_station_npc_handles[name])
+	if closed:
+		_police_seen["closed"] = true
+		if _police_status.get("fine") != null and bool(_police_status.get("addressed_to_me", false)):
+			_announce_verdict(leader, "client.police.expelled" if _port_closed_ms > 0.0 \
+					else "client.police.reminder" if int(_police_status.fine) == 0 \
+					else "client.police.fined")
+		return
 	if leader.is_empty():
 		return
-	var alert := int(_police_status.get("alert_tick", 0))
 	if int(_police_seen.get("alert", -1)) != alert:
 		_police_seen = {"alert": alert, "warnings": 0, "shots": 0, "unarmed": false, "cuffed": false}
 	var warnings := int(_police_status.get("warnings", 0))
@@ -4449,11 +4540,18 @@ func _show_police_events(now: int) -> void:
 		_police_say(leader, "client.police.warning_%d" % warnings)
 		_police_seen.warnings = warnings
 	if unarmed and not bool(_police_seen.unarmed):
-		_police_say(leader, "client.police.arrest_order")
+		_police_say(leader, "client.police.arrest_order" \
+				if bool(_police_status.get("arrest", false)) else "client.police.weapon_away")
 	_police_seen.unarmed = unarmed
 	if bool(_police_status.get("cuffed", false)) and not bool(_police_seen.cuffed):
-		_police_say(leader, "client.police.cuffed")
+		if _police_status.get("escort_post") != null:
+			_police_say(leader, "client.police.cuffed")
 		_police_seen.cuffed = true
+	# Handcuffs without a post: a fine, then the way back to the vessel.
+	if bool(_police_status.get("cuffed", false)) and _police_status.get("escort_post") == null \
+			and not _police_seen.has("expulsion"):
+		_police_seen["expulsion"] = true
+		_announce_verdict(leader, "client.police.expulsion")
 	if bool(_police_status.get("detained", false)) and not bool(_police_seen.get("detained", false)):
 		_police_say(leader, "client.police.detained")
 		_police_seen["detained"] = true
@@ -4475,14 +4573,29 @@ func _show_police_events(now: int) -> void:
 	_move_crew(0.0)
 
 
-func _police_say(name: String, key: String) -> void:
+## An officer says what was decided; the text stays readable in the band as well.
+func _announce_verdict(leader: String, key: String) -> void:
+	var decimals := int(_police_status.get("bail_decimals", 0))
+	var parts := PackedStringArray([texts.text(key, {
+		"amount": Amounts.credit(int(_police_status.get("fine", 0)), decimals),
+		"left": _hours(maxf(0.0, _port_closed_ms))})])
+	if int(_police_status.get("owed", 0)) > 0 and key != "client.police.expelled":
+		parts.append(texts.text("client.police.owed", {
+			"amount": Amounts.credit(int(_police_status.owed), decimals)}))
+	_police_verdict = " ".join(parts)
+	_police_verdict_left = 20.0
+	if not leader.is_empty():
+		_police_say(leader, key, _police_verdict)
+
+
+func _police_say(name: String, key: String, said := "") -> void:
 	var bubble: Bubble = bubbles.get(name)
 	if bubble == null:
 		bubble = Bubble.new(_settings.bubble)
 		bubble.z_index = 14
 		_world.add_child(bubble)
 		bubbles[name] = bubble
-	bubble.text = texts.text(key)
+	bubble.text = texts.text(key) if said.is_empty() else said
 	bubble.left = Bubble.seconds_for(bubble.text, _settings.bubble)
 	bubble.visible = true
 
@@ -6769,6 +6882,10 @@ func _show_state() -> void:
 	var lines := PackedStringArray([room_name(shown_room).to_upper()])
 	if not notice.is_empty():
 		lines.append(notice)
+	if _police_verdict_left > 0.0:
+		lines.append(_police_verdict)
+	elif _port_closed_ms > 0.0 and docked:
+		lines.append(texts.text("client.police.port_closed", {"left": _hours(_port_closed_ms)}))
 	if dead:
 		lines.append(texts.text("client.aboard.dead"))
 	elif cuffed:
@@ -6788,7 +6905,9 @@ func _show_state() -> void:
 			lines.append(texts.text("client.police.bail_hint", {"amount": Amounts.credit(
 				int(_police_status.bail_amount), int(_police_status.get("bail_decimals", 0)))}))
 		else:
-			lines.append(texts.text("client.police.escorting"))
+			lines.append(texts.text("client.police.escorting" \
+					if _police_status.get("escort_post") != null \
+					else "client.police.escorting_out"))
 		_place.text = "\n".join(lines)
 		_band.keys = _band_keys([])
 		_prompt.text = ""

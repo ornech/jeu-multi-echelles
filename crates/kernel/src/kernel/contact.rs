@@ -345,7 +345,9 @@ impl Kernel {
                 && kind == STATION_STAFF
                 && self.port_police(place).is_some_and(|police| {
                     !police.closed && !police.cuffed && police.target == Some(intent.character)
-                });
+                })
+                // Shots without a victim call for no handcuffs.
+                && self.police_gravity(place) > Some(Gravity::Harmless);
             if !assaulted && !police_intervention {
                 return Err(bad("contact.no_fight"));
             }

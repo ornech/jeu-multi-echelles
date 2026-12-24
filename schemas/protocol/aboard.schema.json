@@ -242,6 +242,11 @@
         }
       }
     },
+    "port_closed_until_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "World time, in milliseconds, until which the port of the station is closed to the character."
+    },
     "port_police": {
       "type": "object",
       "additionalProperties": false,
@@ -280,6 +285,20 @@
         "alert_tick": {
           "type": "integer",
           "minimum": 0
+        },
+        "arrest": {
+          "type": "boolean",
+          "description": "Whether the officers come to handcuff the target, not only to talk to it."
+        },
+        "fine": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Fine given by the officers, in thousandths of a credit; zero for a reminder of the law."
+        },
+        "owed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Part of the fine still unpaid, in thousandths of a credit."
         },
         "shots": {
           "type": "integer",

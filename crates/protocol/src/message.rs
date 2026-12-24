@@ -435,6 +435,9 @@ pub enum ViewContent {
         balance: i64,
         /// The balance less the deposits blocked on accepted parts.
         available: i64,
+        /// Unpaid fines, taken as soon as the character can pay them.
+        #[serde(default)]
+        fines: i64,
     },
     #[serde(rename = "personal_items")]
     PersonalItems {
@@ -744,6 +747,9 @@ pub enum ServerMessage {
         port_shot: Option<StationShot>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         port_police: Option<StationPolice>,
+        /// The world time, in milliseconds, until which the port is closed to the character.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port_closed_until_ms: Option<u64>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         trade_counters: Vec<StationTradeCounter>,
         /// Doors out of order in the place or the vessel the character is in.
@@ -1408,6 +1414,14 @@ pub struct StationPolice {
     pub bail_amount: Option<i64>,
     #[serde(default)]
     pub bail_decimals: u32,
+    /// Whether the officers come to handcuff the target, not only to talk to it.
+    #[serde(default)]
+    pub arrest: bool,
+    /// The fine they gave, of which `owed` is still unpaid; zero for a reminder of the law.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fine: Option<i64>,
+    #[serde(default)]
+    pub owed: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
