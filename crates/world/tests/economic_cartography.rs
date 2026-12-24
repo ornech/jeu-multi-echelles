@@ -49,7 +49,7 @@ fn starting_world_imports_the_quantified_economic_cartography() {
         .filter(|contract| loaded.kernel.delivery_part(contract.contract).is_none())
         .count();
     assert_eq!(
-        offers, 654,
+        offers, 701,
         "the component state is the single source for visible contracts"
     );
     assert!(contracts.iter().all(|contract| contract.quantity > 0));
@@ -157,4 +157,60 @@ fn starting_world_imports_the_quantified_economic_cartography() {
         production.fields["effective_capacity"] <= production.fields["nominal_capacity"],
         "effective capacity cannot exceed nominal capacity"
     );
+}
+
+/// The ports on the ground of the Earth trade with orbit week after week: they once had no
+/// market, then lost every order to the cheaper stocks of Mars.
+#[test]
+fn every_port_on_the_ground_keeps_offers_and_receives_goods() {
+    let mut loaded = starting::load(&repository()).expect("starting world");
+    let figures: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            repository().join("data/monde-depart/economie-quantification-t0.json"),
+        )
+        .expect("figures"),
+    )
+    .expect("json");
+    let ports: Vec<kernel::EntityId> = loaded.sources.world["lieu"]
+        .rows
+        .iter()
+        .filter(|row| {
+            row["etablissement"]
+                .as_str()
+                .is_some_and(|name| figures["echanges_avec_la_terre"].get(name).is_some())
+        })
+        .map(|row| kernel::EntityId(row["id"].as_u64().expect("id")))
+        .collect();
+    assert_eq!(ports.len(), 9);
+    let period = 10_080;
+    for week in 0..4 {
+        loaded
+            .kernel
+            .advance_to(60 + week * period)
+            .expect("a market period");
+        let mut published = BTreeSet::new();
+        let mut ordered = BTreeSet::new();
+        for fact in loaded.kernel.fact_log().iter() {
+            let kernel::FactPayload::Declared(declared) = fact.payload() else {
+                continue;
+            };
+            if fact.tick() == 60 + week * period
+                && declared.fact.name == "delivery.contract.declared"
+            {
+                published.insert(declared.fields["offer_station"]);
+                ordered.insert(declared.fields["destination"]);
+            }
+        }
+        for port in &ports {
+            let port = i64::try_from(port.0).expect("id");
+            assert!(
+                published.contains(&port),
+                "no offer at {port} in week {week}"
+            );
+            assert!(
+                week > 0 || ordered.contains(&port),
+                "nothing ordered by {port}"
+            );
+        }
+    }
 }

@@ -204,6 +204,45 @@
     "RE": 13,
     "LG": 14
   },
+  "prix_initial_des_arrivages_pour_mille": 500,
+  "echanges_avec_la_terre": {
+    "kourou-sol": {
+      "arrivages": {"F": 12000, "TX": 3000, "SU": 2000},
+      "expeditions": {"M": 4000, "EL": 1500, "MD": 3000}
+    },
+    "canaveral": {
+      "arrivages": {"F": 6000, "FP": 3000, "SU": 1000},
+      "expeditions": {"M": 3000, "MD": 2000}
+    },
+    "vandenberg": {
+      "arrivages": {"F": 6000, "TX": 2000},
+      "expeditions": {"EL": 1000, "M": 3000}
+    },
+    "mahia": {
+      "arrivages": {"F": 8000, "SU": 1000},
+      "expeditions": {"M": 2000, "MD": 2000}
+    },
+    "malindi": {
+      "arrivages": {"F": 4000, "SU": 2000, "TX": 1000},
+      "expeditions": {"M": 3000, "MD": 2000}
+    },
+    "baikonour": {
+      "arrivages": {"F": 6000, "FP": 3000, "TX": 2000},
+      "expeditions": {"M": 3000, "EL": 2000, "MD": 2000}
+    },
+    "sriharikota": {
+      "arrivages": {"TX": 4000, "F": 3000},
+      "expeditions": {"M": 3000, "EL": 1000}
+    },
+    "wenchang": {
+      "arrivages": {"TX": 3000, "F": 4000, "FP": 2000},
+      "expeditions": {"M": 3000, "EL": 2000}
+    },
+    "tanegashima": {
+      "arrivages": {"F": 4000, "SU": 1000, "TX": 1000},
+      "expeditions": {"M": 2000, "EL": 1000, "MD": 2000}
+    }
+  },
   "tarif_de_fret": {
     "meme_region": 100,
     "ergols_meme_region_kg": 50,

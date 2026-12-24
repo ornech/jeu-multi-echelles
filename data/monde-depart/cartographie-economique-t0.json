@@ -2618,6 +2618,348 @@
           "CA"
         ]
       }
+    },
+    {
+      "id": "kourou-sol",
+      "region": "Orbite terrestre",
+      "population": 1000,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "EL",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "TX",
+          "SU"
+        ]
+      }
+    },
+    {
+      "id": "canaveral",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "SU"
+        ]
+      }
+    },
+    {
+      "id": "vandenberg",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "EL",
+          "M"
+        ],
+        "exportations_possibles": [
+          "F",
+          "TX"
+        ]
+      }
+    },
+    {
+      "id": "mahia",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "SU"
+        ]
+      }
+    },
+    {
+      "id": "malindi",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "SU",
+          "TX"
+        ]
+      }
+    },
+    {
+      "id": "baikonour",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "EL",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "TX"
+        ]
+      }
+    },
+    {
+      "id": "sriharikota",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "TX",
+          "F"
+        ]
+      }
+    },
+    {
+      "id": "wenchang",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "TX",
+          "F",
+          "FP"
+        ]
+      }
+    },
+    {
+      "id": "tanegashima",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Port au sol de la Terre ; les marchandises viennent de l'arrière-pays et y repartent ; docks et stockage",
+      "statut": "CHOIX FICTIF (principe demandé par JF le 2026-12-24, hors du texte source)",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 0,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 0,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [],
+        "importations_structurelles": [
+          "M",
+          "EL",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "SU",
+          "TX"
+        ]
+      }
     }
   ],
   "chaines_commerciales_source": "## 3.1 Terre–Lune\n\n```text\nKourou / Lagrange\n    ├── produits frais\n    ├── aliments conservés\n    ├── médicaments\n    ├── électronique\n    └── pièces\n              ↓\n       capitales lunaires\n```\n\n```text\nTycho / Clavius / Plinius\n    ├── métaux\n    ├── aluminium\n    ├── oxygène\n    └── structures\n              ↓\n        Kourou / Lagrange\n```\n\n## 3.2 Lune interne\n\n```text\nPitatus / Posidonius\n    → produits frais et aliments\n    → Tycho, Serenitatis, stations orbitales\n```\n\n```text\nShackleton / Shoemaker\n    → eau, glace, oxygène, hydrogène, propergol\n    → autres colonies lunaires\n```\n\n```text\nTycho / Clavius / Plinius\n    → métaux, aluminium, matériaux\n    → stations et capitales\n```\n\n## 3.3 Mars\n\n```text\nArsia / Hadriacus\n    → produits frais, textile, sucre\n    → Tharsis, Hellas, stations martiennes\n```\n\n```text\nNoctis / Peneus\n    → métaux, aluminium, ammoniaque\n    → Tharsis, Hellas, colonies agricoles\n```\n\n```text\nTharsis / Hellas\n    → pièces, modules, médicaments, services\n    → colonies et relais\n```\n\n## 3.4 Ceinture\n\n```text\nCérès / Occator\n    → eau, glace, ammoniaque, hydrogène, carbone\n    → habitats et stations de la ceinture\n```\n\n```text\nVesta\n    → métaux et matériaux structuraux\n    → habitats et relais\n```\n\n```text\nPallas / Hygie\n    → carbone et volatils\n    → chimie de Cérès, Mars et stations régionales\n```\n\n## 3.5 Flux de maintenance\n\nLes relais ne produisent presque rien, mais consomment régulièrement :\n\n```text\neau + nourriture + médicaments + pièces + oxygène\n```\n\nIls exportent surtout :\n\n```text\ndisponibilité de quai\nréparation\nstockage\nredistribution\n```\n\nCela crée une économie de service sans transformer chaque relais en usine.",

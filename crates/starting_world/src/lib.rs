@@ -328,6 +328,31 @@ impl Economy {
             .collect()
     }
 
+    /// What a port on the ground of the Earth receives from the land behind it, or sends there,
+    /// each period, by good. No industry of the port makes or uses these goods.
+    fn exchanges<'a>(
+        &'a self,
+        implantation: &JsonValue,
+        way: &str,
+    ) -> Result<BTreeMap<&'a str, i64>, LoadError> {
+        let port = implantation["id"].as_str().unwrap_or_default();
+        self.figures["echanges_avec_la_terre"][port][way]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(good, quantity)| {
+                let quantity = quantity
+                    .as_i64()
+                    .filter(|q| *q > 0)
+                    .ok_or_else(|| LoadError {
+                        reason: "genesis.economic_quantification_malformed",
+                        detail: format!("echanges_avec_la_terre.{port}.{way}.{good}"),
+                    })?;
+                Ok((good.as_str(), quantity))
+            })
+            .collect()
+    }
+
     /// Goods used up by the production of this one.
     fn inputs(&self, good: &str) -> impl Iterator<Item = &str> {
         self.figures["recettes_par_marchandise"][good]
@@ -484,10 +509,14 @@ fn append_economic_markets(
             }
         }
 
+        let arrivals = economy.exchanges(implantation, "arrivages")?;
+        let shipments = economy.exchanges(implantation, "expeditions")?;
         let goods_here: BTreeSet<&str> = produced
             .iter()
             .chain(&consumed)
             .chain(needs.keys())
+            .chain(arrivals.keys())
+            .chain(shipments.keys())
             .copied()
             .collect();
         for good in goods_here {
@@ -499,14 +528,22 @@ fn append_economic_markets(
                 economy.figure_of("demandes_par_habitant_et_par_periode", good)? * population
             } else {
                 0
-            };
+            } + shipments.get(good).copied().unwrap_or(0);
             let need = needs.get(good).copied().unwrap_or(0);
-            let production = productions.get(good).copied().unwrap_or(0);
+            let arrival = arrivals.get(good).copied().unwrap_or(0);
+            let production = productions.get(good).copied().unwrap_or(0) + arrival;
             let price = economy.figure_of("prix_de_reference_par_code", good)?;
+            // Nothing buys an arrival on the spot: it starts at the price its market would fall to.
+            let opening_price = if arrival > 0 {
+                price * economy.figure("prix_initial_des_arrivages_pour_mille")? / 1000
+            } else {
+                price
+            };
             rows.entry("ligne_de_marche").or_default().push(json!({
                 "id": new_id(),
-                "stock_initial": coverage * production.max(demand + need),
-                "prix_initial": price,
+                // What comes from the land behind is not stored ahead: only the last arrival waits.
+                "stock_initial": (coverage * (production - arrival).max(demand + need)).max(arrival),
+                "prix_initial": opening_price,
                 "production_par_periode": production,
                 "duree_de_periode": period,
                 "premiere_echeance": first_deadline,

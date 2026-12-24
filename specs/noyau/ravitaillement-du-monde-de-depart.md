@@ -29,6 +29,8 @@ Nouveau fichier `data/monde-depart/ravitaillement.toml`, lu par `starting_world`
 
 **Marchés** : les lignes de marché de Kourou et de Tycho viennent de la cartographie économique T0 (`economie-quantification-t0.json`), aux prix de la grille du commerce validée par JF le 2026-12-22 ; le fichier du ravitaillement n'ajoute que les lignes que la cartographie ne porte pas. (Mise à jour du 2026-12-23 : les trois lignes par établissement de la version initiale sont remplacées.)
 
+**Ports au sol de la Terre** (JF, 2026-12-24) : les neuf bases ont un marché. Ce qu'elles reçoivent de leur arrière-pays (vivres, textiles, sucre) et ce qu'elles y envoient (métaux, électronique, produits médicaux) est donné par base dans `echanges_avec_la_terre`, CHOIX FICTIF. Une arrivée est une production sans industrie ni intrant, donc sans effet sur la part des autres stations ; un envoi est une consommation. Les arrivages partent à la moitié du prix de référence (`prix_initial_des_arrivages_pour_mille`), le plancher où leur marché descendrait de lui-même : au prix plein, les stocks de Mars prennent toutes les commandes à partir de la troisième semaine.
+
 **Première échéance** : 3 600 000 ms (une heure du monde) pour les six lignes, au lieu d'une semaine ; la période reste d'une semaine (réponse de JF : un premier départ quelques minutes réelles après le démarrage, à k = 24).
 
 **Caisses** (tables `[[caisse]]`) : une par établissement, solde initial de 50 crédits par habitant, complété chaque semaine à ce niveau (`specs/noyau/credits-et-achats.md`) ; l'unité est celle que nomme la convention de crédit du catalogue.
