@@ -31,7 +31,7 @@ func _ready() -> void:
 		"release": _player(Synth.once(Synth.hiss(0.9), 0.6)),
 		"notice": _player(Synth.once(_note(233.0, 1.1), 0.6)),
 		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
-		"bolt": _player(Synth.once(_shot(0.8), 0.85), 4),
+		"bolt": _player(Synth.once(_shot(1.0), 0.85), 4),
 		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
 		"alert": _player(Synth.once(_alert(), 0.6)),
 		"failure": _player(Synth.once(_dying(1.6), 0.6)),
@@ -85,8 +85,8 @@ func _player(stream: AudioStreamWAV, voices := 1) -> AudioStreamPlayer:
 	return player
 
 
-## A shot of the turret, heard through the structure: the blow of the breech, low and dry, the
-## rattle of the mounting, then the hull that rings out. Nothing comes from outside.
+## A shot of the turret, heard through the structure: a muffled blow, deep and round, and the hull
+## that swells after it. Nothing sharp and nothing metallic.
 static func _shot(seconds: float) -> PackedFloat32Array:
 	var out := Synth.buffer(seconds)
 	var noise := Synth.generator(911)
@@ -94,12 +94,12 @@ static func _shot(seconds: float) -> PackedFloat32Array:
 	var lower := 0.0
 	for i in out.size():
 		var t := float(i) / Synth.RATE
-		low += (noise.randf_range(-1.0, 1.0) - low) * 0.22
-		lower += (low - lower) * 0.05
-		var blow := sin(TAU * 62.0 * t + 3.0 * (1.0 - exp(-t * 30.0))) * exp(-t * 11.0)
-		var mounting := low * 1.3 * exp(-t * 28.0) + sin(TAU * 187.0 * t) * 0.16 * exp(-t * 16.0)
-		var ringing := lower * 1.6 * exp(-t * 4.5)
-		out[i] = (blow + mounting + ringing) * minf(t / 0.004, 1.0) * minf((seconds - t) / 0.1, 1.0)
+		low += (noise.randf_range(-1.0, 1.0) - low) * 0.03
+		lower += (low - lower) * 0.03
+		var blow := sin(TAU * 44.0 * t + 1.6 * (1.0 - exp(-t * 18.0))) * exp(-t * 6.5)
+		var body := sin(TAU * 71.0 * t) * 0.3 * exp(-t * 9.0)
+		var swell := lower * 3.0 * exp(-t * 4.0)
+		out[i] = (blow + body + swell) * smoothstep(0.0, 0.018, t) * minf((seconds - t) / 0.2, 1.0)
 	return out
 
 

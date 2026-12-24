@@ -6,11 +6,16 @@ extends SubViewportContainer
 const Hull := preload("res://pilot/hull.gd")
 const Impact := preload("res://pilot/impact.gd")
 const OWN_LIVERY := Color(0.17, 0.33, 0.50)
+const OUR_TRACER := Color(1.0, 0.93, 0.78)
+const THEIR_TRACER := Color(1.0, 0.5, 0.3)
 const IMPACTS := 10
 const DECK_IMPACTS := 4
 const BOLTS := 48
 const STREAK_RADIUS_M := 0.05
+## How wide a tracer looks from TRACER_NEAR_M, in radians; further it dwindles and dims, but slower
+## than a real one, which would vanish.
 const TRACER_RAD := 0.0016
+const TRACER_NEAR_M := 30.0
 ## The light around a tracer, in widths of the tracer seen.
 const TRACER_HALO := 9.0
 ## The canopy: how far it stands from the eye, and its bars, from one point to the next in halves of
@@ -39,8 +44,6 @@ var _next_impact := 0
 ## Those on our deck, smaller: they are seen from a few metres.
 var _deck_impacts: Array[Impact] = []
 var _next_deck_impact := 0
-var _ours := Hull.glow(Color(1.0, 0.93, 0.78), 1.0)
-var _theirs := Hull.glow(Color(1.0, 0.5, 0.3), 1.0)
 ## The barrels follow the camera, which is the eye of the gunner: the left one, then the right one.
 var _barrels: Array[Node3D] = []
 var _muzzle_flash: MeshInstance3D
@@ -76,15 +79,13 @@ func _init(ambient: Color) -> void:
 	streak.height = 11.0
 	streak.radial_segments = 8
 	streak.rings = 1
-	for burning: StandardMaterial3D in [_ours, _theirs]:
-		# A tracer that has just left the barrel fades in: seen from so near it would be a bar.
-		burning.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		burning.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		burning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		burning.distance_fade_min_distance = 25.0
-		burning.distance_fade_max_distance = 140.0
 	for index in BOLTS:
-		_bolts.append(_hidden(streak, _ours))
+		# A tracer that has just left the barrel fades in: seen from so near it would be a bar.
+		var burning := Hull.glow(OUR_TRACER, 0.99)
+		burning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		burning.distance_fade_min_distance = 6.0
+		burning.distance_fade_max_distance = TRACER_NEAR_M
+		_bolts.append(_hidden(streak, burning))
 	var halo := Impact.halo_texture()
 	var light := QuadMesh.new()
 	light.size = Vector2.ONE
@@ -180,17 +181,29 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 		if shown:
 			var bolt: RefCounted = combat.bolts[index]
 			var way: Vector3 = bolt.velocity.normalized()
-			_bolts[index].material_override = _ours if bolt.ours else _theirs
+			var away: float = bolt.at.length()
+			var light := tracer_light(away)
+			(_bolts[index].material_override as StandardMaterial3D).albedo_color = \
+					Color(OUR_TRACER if bolt.ours else THEIR_TRACER, light)
 			_bolts[index].position = bolt.at
 			# The capsule lies along its Y axis.
 			_bolts[index].quaternion = Quaternion(Vector3.UP, way) if way.y > -0.999 else Quaternion.IDENTITY
-			# The burning tracer is a point of light: it never looks thinner than TRACER_RAD.
-			var width := maxf(bolt.at.length() * TRACER_RAD / STREAK_RADIUS_M, 1.0)
+			var width := maxf(away * tracer_angle(away) / STREAK_RADIUS_M, 1.0)
 			_bolts[index].scale = Vector3(width, 1.0, width)
 			_halos[index].position = bolt.at
 			_halos[index].scale = Vector3.ONE * width * STREAK_RADIUS_M * 2.0 * TRACER_HALO
 			(_halos[index].material_override as StandardMaterial3D).albedo_color = \
-					Color(1.0, 0.86, 0.62, 0.8) if bolt.ours else Color(1.0, 0.42, 0.24, 0.9)
+					Color(1.0, 0.86, 0.62, 0.8 * light) if bolt.ours else Color(1.0, 0.42, 0.24, 0.9 * light)
+
+
+## The half angle a tracer is seen under from `away` metres.
+static func tracer_angle(away: float) -> float:
+	return TRACER_RAD * pow(minf(TRACER_NEAR_M / maxf(away, 0.1), 1.0), 0.6)
+
+
+## The share of its light a tracer keeps at `away` metres.
+static func tracer_light(away: float) -> float:
+	return pow(minf(TRACER_NEAR_M / maxf(away, 0.1), 1.0), 0.35)
 
 
 ## The barrel that has just fired slides back, a short flash at its mouth.

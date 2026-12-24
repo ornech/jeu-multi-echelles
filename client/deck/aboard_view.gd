@@ -73,6 +73,8 @@ const PortPlan := preload("res://deck/port_plan.gd")
 const DockedShip := preload("res://deck/docked_ship.tscn")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
+const JumpPassage := preload("res://pilot/jump_passage.gd")
+const Starfield := preload("res://deck/starfield.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
 const Door := preload("res://deck/door.gd")
@@ -103,6 +105,8 @@ const PortSigns := preload("res://deck/port_signs.gd")
 const PortSignsScene := preload("res://deck/port_signs.tscn")
 
 const SETTINGS := "res://data/bord.json"
+## The settings of the cockpit, for the pace of a jump (`jump_effect_ms`).
+const PILOT_SETTINGS := "res://data/pilote.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
 const INTERIORS := "res://interieurs"
 const PX := 96.0
@@ -386,7 +390,10 @@ var _police_deployment: PoliceDeployment
 var _port_dock_markings: Array = []
 var _docked_ships_layer: Node2D
 var _docked_ship_nodes: Dictionary = {}
-var _star_layer: Layer
+var _starfield: Starfield
+var _passage := JumpPassage.new()
+var _jump_effect_ms: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string(PILOT_SETTINGS)).jump_effect_ms
 var _background_fill: ColorRect
 var docked := true
 var access_state: AccessState = AccessState.DOCKED
@@ -396,7 +403,6 @@ var _port_dock := 0
 ## The berth whose station rooms are joined to the plan being shown; empty when the plan is the
 ## vessel alone (in flight, or holding before the docking).
 var _joined_berth := ""
-var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
 ## Where the character is walking to through the cargo hatch; infinite when it is not crossing.
 ## The placements shown before the server has answered, by container: slot and the item drawn.
@@ -2338,9 +2344,8 @@ func _process(delta: float) -> void:
 			_dock_layer.queue_redraw()
 		if _dock_detail_layer != null:
 			_dock_detail_layer.queue_redraw()
-	if not docked and _star_layer != null:
-		_star_offset += Vector2(18.0, 7.0) * delta
-		_star_layer.position = _star_offset
+	if not docked and _starfield != null:
+		_follow_sky(delta)
 	var heading := Vector2.ZERO
 	if not frozen and not dead and not knocked_out and not cuffed and not _radial_open \
 			and has_focus_in_tree():
@@ -4748,7 +4753,7 @@ func _clear_world() -> void:
 	_cargo_layer = null
 	_label_layer = null
 	_slot_layer = null
-	_star_layer = null
+	_starfield = null
 	_background_fill = null
 	outside = false
 	carrying_container = -1
@@ -4940,6 +4945,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 							and _vessel_pieces.has(str(door.between[1])))
 	_vessel_plan = DeckPlan.new(vessel_plan, _settings, layout)
 	_vessel_grid = WalkGrid.new(_vessel_plan, float(walk.cell))
+	_vessel_plan.build_shell()
+	_starfield.bow = _vessel_plan.bow()
 	drawing.build(_vessel_plan)
 	_interaction_layer = Layer.new()
 	_interaction_layer.z_index = 4
@@ -5182,10 +5189,9 @@ func _background() -> void:
 	_background_fill.size = Vector2(4000, 4000)
 	_background_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_background_fill)
-	_star_layer = Layer.new()
-	_star_layer.painter = _paint_stars
-	_star_layer.visible = false
-	layer.add_child(_star_layer)
+	_starfield = Starfield.new()
+	_starfield.visible = false
+	layer.add_child(_starfield)
 
 
 func _remove_open_deck_lights() -> void:
@@ -5199,16 +5205,13 @@ func _remove_open_deck_lights() -> void:
 				break
 
 
-func _paint_stars(c: CanvasItem) -> void:
-	var area := Vector2(4000, 3000)
-	c.draw_rect(Rect2(Vector2(-1000, -1000), area), Color("#03050a"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in 700:
-		var at := Vector2(rng.randf() * 4000.0 - 1000.0, rng.randf() * 3000.0 - 1000.0)
-		var bright := rng.randf()
-		c.draw_circle(at, 0.5 + bright * bright * 1.5,
-				Color(0.75, 0.83, 1.0, 0.15 + bright * 0.6))
+## The stars follow the flight and the jump of the last `pilot` message.
+func _follow_sky(delta: float) -> void:
+	_starfield.under_way = not _sky.pilot.get("flight", {}).is_empty()
+	var jump: Dictionary = _sky.pilot.get("vessel", {}).get("jump", {})
+	var shown := _passage.at(jump, _sky.world_ms(Time.get_ticks_msec()), _sky.time_rate, _jump_effect_ms)
+	_starfield.show_jump(shown[0], shown[1])
+	_starfield.advance(delta)
 
 
 func station_accessible() -> bool:
@@ -5291,8 +5294,8 @@ func _set_docked(value: bool) -> void:
 		_cargo_layer.visible = docked
 	if _background_fill != null:
 		_background_fill.visible = docked
-	if _star_layer != null:
-		_star_layer.visible = not docked
+	if _starfield != null:
+		_starfield.visible = not docked
 	for door: Door in doors:
 		var first := plan.piece_named(str(door.get_meta("between_first", "")))
 		var second := plan.piece_named(str(door.get_meta("between_second", "")))

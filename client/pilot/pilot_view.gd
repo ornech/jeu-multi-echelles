@@ -20,6 +20,7 @@ const SETTINGS := "res://data/pilote.json"
 const WorldStore := preload("res://scripts/world_store.gd")
 const Windshield := preload("res://pilot/windshield.gd")
 const Hyperspace := preload("res://pilot/hyperspace.gd")
+const JumpPassage := preload("res://pilot/jump_passage.gd")
 const Glass := preload("res://pilot/glass.gd")
 const MfdUnit := preload("res://pilot/mfd/mfd_unit.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
@@ -58,11 +59,8 @@ var controls := VBoxContainer.new()
 var jump_lever: JumpLever
 ## True while the last order sent is a jump: its answer goes to the lever.
 var _jump_pending := false
-## The window of the last jump seen in a `pilot` message: kept to play the emergence once
-## the vessel is out of the jump.
-var _jump_window: Dictionary = {}
-## The jump of that window has placed the vessel: its emergence plays.
-var _emerged := true
+## The course of the jump of the `pilot` messages.
+var _passage := JumpPassage.new()
 var sound: CockpitSound
 ## The attack under way, given by `watch_combat`, with what shows it.
 var combat: Combat
@@ -395,20 +393,8 @@ func _fire(to: String, overdrive_pct: int) -> void:
 func _play_jump(now_ms: int) -> void:
 	var vessel: Dictionary = sky.pilot.get("vessel", {})
 	var window: Dictionary = vessel.get("jump", {})
-	var time := sky.world_ms(now_ms)
-	if not window.is_empty():
-		_jump_window = window.duplicate()
-		_emerged = false
-		# The veil holds until the message that places the vessel at the end of the jump.
-		time = minf(time, float(window.get("emerges_ms", 0)) - 1.0)
-	elif not _emerged:
-		_emerged = true
-		if not _jump_window.is_empty():
-			_jump_window.emerges_ms = maxf(float(_jump_window.get("emerges_ms", 0)), time)
-	var shown := Hyperspace.phase_at(
-			_jump_window, time, sky.time_rate, settings.get("jump_effect_ms", {}))
-	if shown[0] == Hyperspace.OFF and window.is_empty():
-		_jump_window = {}
+	var shown := _passage.at(window, sky.world_ms(now_ms), sky.time_rate,
+			settings.get("jump_effect_ms", {}))
 	if shown[0] != hyperspace.phase or shown[0] != Hyperspace.OFF:
 		show_jump(shown[0], shown[1])
 

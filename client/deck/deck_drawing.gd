@@ -13,6 +13,9 @@ const DeckLights := preload("res://deck/deck_lights.gd")
 const CockpitArt := preload("res://deck/cockpit_art.gd")
 
 const PX := 96.0
+## The band of the outer shell, from its edge, and the length of its plates, in pixels.
+const SHELL_BAND := 44.0
+const SHELL_PLATE := 168.0
 const CYAN := Color("5fe0f0")
 const AMBER := Color("ffb347")
 const GREEN := Color("63e6a0")
@@ -45,6 +48,7 @@ var _time := 0.0
 func build(model: DeckPlan) -> void:
 	plan = model
 	materials = Materials.new(plan.settings.get("materials", {}))
+	_layer(_paint_shell, -10)
 	_layer(_paint_hull, -10)
 	_plumes = _layer(_paint_plumes, -9)
 	var burning := CanvasItemMaterial.new()
@@ -271,6 +275,46 @@ func _gradient_quad(c: CanvasItem, a: Vector2, b: Vector2, inward: Vector2, alph
 
 
 # ---------------------------------------------------------------- hull and floors
+
+## The outer shell, under the rooms: its plates, their joints and a band of colour along each side.
+func _paint_shell(c: CanvasItem) -> void:
+	var texture := materials.texture("hull")
+	for outline in plan.shell:
+		var points := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		var shadow := PackedVector2Array()
+		for p: Vector2 in outline:
+			points.append(p * PX)
+			uvs.append(p * PX / float(Materials.TILE))
+			shadow.append(p * PX + Vector2(26, 34))
+		c.draw_colored_polygon(shadow, Color(0, 0, 0, 0.5))
+		c.draw_polygon(points, PackedColorArray([Color("d3dce5")]), uvs, texture)
+		var forward: Vector2 = plan.bow()
+		var side := Vector2(-forward.y, forward.x).abs()
+		var box := Rect2(points[0], Vector2.ZERO)
+		for p in points:
+			box = box.expand(p)
+		for inner in Geometry2D.offset_polygon(points, -SHELL_BAND):
+			_ring(c, inner, Color("4f8db5"), 9.0)
+		for inner in Geometry2D.offset_polygon(points, -SHELL_BAND * 0.45):
+			_ring(c, inner, Color(0, 0, 0, 0.35), 2.0)
+		var along := forward.abs()
+		var length := box.size.dot(along)
+		for index in range(1, int(length / SHELL_PLATE)):
+			var foot := box.position + along * SHELL_PLATE * index
+			for joint in Geometry2D.intersect_polyline_with_polygon(
+					PackedVector2Array([foot, foot + side * box.size.dot(side)]), points):
+				c.draw_polyline(joint, Color(0, 0, 0, 0.4), 3.0)
+				c.draw_polyline(Transform2D(0.0, along * 3.0) * joint, Color(1, 1, 1, 0.07), 2.0)
+		_ring(c, points, Color("b3c0cd"), 9.0)
+		_ring(c, points, OUTLINE, 3.0)
+
+
+func _ring(c: CanvasItem, points: PackedVector2Array, color: Color, width: float) -> void:
+	var closed := points.duplicate()
+	closed.append(points[0])
+	c.draw_polyline(closed, color, width, true)
+
 
 func _paint_hull(c: CanvasItem) -> void:
 	var texture := materials.texture("hull")

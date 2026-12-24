@@ -16,6 +16,11 @@ const NUDGE_STEP := 0.05
 const DOOR_PASSAGE_SCALE := 1.25
 ## Margin of the hull around the rooms, in metres.
 const HULL_MARGIN := 0.55
+## How far the outer shell stands from the rooms, and from the cockpit and the engine pods, which
+## come out of it, and how much of the depth of these it covers, all but the depth in metres.
+const SHELL_MARGIN := 1.05
+const SHELL_COLLAR := 0.3
+const SHELL_COVER := 0.55
 ## Distance from the console's edge to the place where the character uses it, in metres.
 const CONSOLE_STEP := 0.55
 
@@ -35,6 +40,8 @@ var hatches: Array = []
 var hatch_open := {}
 ## Outlines of the hull, in metres.
 var hull: Array[PackedVector2Array] = []
+## The outer shell of a vessel, in metres, from `build_shell`; the hatches open in recesses of it.
+var shell: Array[PackedVector2Array] = []
 ## The glazed nose before the room whose genre has one (3.4): its outline from one end of the opening
 ## to the other, the indices of its glazed segments, the room and the opening cut in its wall.
 var nose := PackedVector2Array()
@@ -576,6 +583,64 @@ func _build_hull() -> void:
 			shape = largest
 		kept.append(shape)
 		hull = kept
+
+
+## The room of the cockpit: the one of the nose or, without a nose, of the console.
+func _cockpit() -> Dictionary:
+	return nose_piece if not nose_piece.is_empty() else piece_named(str(console.get("piece", "")))
+
+
+## The way the bow points, among the four.
+func bow() -> Vector2:
+	var cockpit := _cockpit()
+	return outward(cockpit.rect) if not cockpit.is_empty() else Vector2.LEFT
+
+
+## The outer shell: one tapered body around the rooms, the same on both sides of the axis of the
+## vessel, which the cockpit and the engine pods come out of.
+func build_shell() -> void:
+	shell.clear()
+	if pieces.is_empty():
+		return
+	var cockpit := _cockpit()
+	var forward := bow()
+	var points := PackedVector2Array()
+	for piece: Dictionary in pieces:
+		if bool(piece.get("open_deck", false)):
+			continue
+		var rect: Rect2 = piece.rect
+		var ahead := Vector2.ZERO
+		if piece == cockpit:
+			ahead = forward
+		elif piece.look.has("pod"):
+			ahead = outward(rect)
+		if ahead != Vector2.ZERO:
+			var hidden := rect.size * ahead.abs() * (1.0 - SHELL_COVER)
+			rect.size -= hidden
+			rect.position += hidden * Vector2(float(ahead.x < 0.0), float(ahead.y < 0.0))
+			rect = rect.grow(SHELL_COLLAR - SHELL_MARGIN)
+		for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+				Vector2(rect.position.x, rect.end.y)]:
+			points.append(corner)
+	var middle: Vector2 = cockpit.rect.get_center() if not cockpit.is_empty() \
+			else (pieces[0].rect as Rect2).get_center()
+	for index in points.size():
+		points.append(points[index] - 2.0 * (points[index] - middle) * (Vector2.ONE - forward.abs()))
+	shell = Geometry2D.offset_polygon(Geometry2D.convex_hull(points), SHELL_MARGIN,
+			Geometry2D.JOIN_SQUARE)
+	for hatch: Dictionary in hatches:
+		var recess: Rect2 = hatch.rect
+		var beyond: Vector2 = recess.get_center() - piece_named(hatch.piece).rect.get_center()
+		var out := Vector2(signf(beyond.x), 0) if hatch.axis == "v" else Vector2(0, signf(beyond.y))
+		recess = recess.grow_individual(0.25 * absf(out.y), 0.25 * absf(out.x),
+				0.25 * absf(out.y), 0.25 * absf(out.x))
+		recess = recess.expand(recess.get_center() + out * 1000.0)
+		var cut: Array[PackedVector2Array] = []
+		for part in shell:
+			cut.append_array(Geometry2D.clip_polygons(part, PackedVector2Array([recess.position,
+					Vector2(recess.end.x, recess.position.y), recess.end,
+					Vector2(recess.position.x, recess.end.y)])))
+		shell = cut
 
 
 func _area(polygon: PackedVector2Array) -> float:

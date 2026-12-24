@@ -1510,6 +1510,88 @@ func test_radar_texts() -> bool:
 	return true
 
 
+## The sky under the deck covers the view however long the flight, its stars run along the axis of
+## the vessel, stand still at rest, and change during a jump.
+func test_aboard_sky() -> bool:
+	var view := _new_aboard()
+	view.set_process(false)
+	view.receive(_polo_message())
+	view._set_access("in_flight")
+	var sky: Control = view._starfield
+	expect(sky.visible, "the stars are hidden in flight")
+	view._follow_sky(5.0)
+	expect(sky._run == 0.0, "the stars run at rest")
+	view.take_pilot(_pilot_message(200000000, 0, _flight()))
+	for minute in 20:
+		view._follow_sky(60.0)
+	expect(sky._run > 0.0, "the stars stand still in flight")
+	expect(Rect2(Vector2.ZERO, view._viewport.size).size.x <= sky.size.x + 1.0 and sky.position == Vector2.ZERO,
+			"the sky leaves a bare part: %s at %s" % [sky.size, sky.position])
+	var cockpit: Vector2 = view._vessel_plan._cockpit().rect.get_center()
+	var engines := Vector2.ZERO
+	var pods: Array = view._vessel_plan.pieces.filter(func(p: Dictionary) -> bool: return p.look.has("pod"))
+	for pod: Dictionary in pods:
+		engines += pod.rect.get_center() / pods.size()
+	expect(sky.course().distance_to((engines - cockpit).normalized()) < 0.1,
+			"the stars run along %s, not from the bow to the stern" % sky.course())
+	var jumping := _pilot_message(200000000, 0)
+	jumping.vessel["jump"] = {"started_ms": 0, "emerges_ms": 900000000, "to": "x"}
+	view.take_pilot(jumping)
+	view._follow_sky(0.1)
+	expect(sky._level.veil == 1.0, "the jump is not seen from the deck: %s" % sky._level)
+	view.free()
+	return true
+
+
+## The outer shell of every vessel is one body around its rooms, open at its hatches, which leaves
+## the front of the cockpit out.
+func test_outer_shell() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	for file: String in ResourceLoader.list_directory("res://interieurs"):
+		if not file.ends_with(".tscn"):
+			continue
+		var interior := (load("res://interieurs/" + file) as PackedScene).instantiate()
+		var plan := DeckPlan.new(interior.aboard_plan(), settings, interior.layout())
+		interior.free()
+		plan.build_shell()
+		expect(plan.shell.size() == 1, "%s has %d shells" % [file, plan.shell.size()])
+		var cockpit := plan._cockpit()
+		for piece: Dictionary in plan.pieces:
+			if piece != cockpit and not piece.look.has("pod"):
+				expect(Geometry2D.is_point_in_polygon(piece.rect.get_center(), plan.shell[0]),
+						"%s: %s is out of the shell" % [file, piece.piece])
+		var tip: Vector2 = cockpit.rect.get_center() + plan.bow() * cockpit.rect.size * 0.45
+		expect(not Geometry2D.is_point_in_polygon(tip, plan.shell[0]), "%s: the shell hides the cockpit" % file)
+		for hatch: Dictionary in plan.hatches:
+			var at: Vector2 = hatch.rect.get_center()
+			expect(not Geometry2D.is_point_in_polygon(at, plan.shell[0]), "%s: a hatch is walled up" % file)
+	return true
+
+
+## A shot is a muffled sound: the pitch its energy gathers around stays low.
+func test_muffled_shot() -> bool:
+	var samples: PackedFloat32Array = CockpitSound._shot(1.0)
+	var energy := 0.0
+	var change := 0.0
+	for i in range(1, samples.size()):
+		energy += samples[i] * samples[i]
+		change += pow(samples[i] - samples[i - 1], 2.0)
+	var hertz := sqrt(change / energy) * preload("res://audio/synth.gd").RATE / TAU
+	expect(hertz < 80.0, "a shot sounds around %.0f Hz" % hertz)
+	return true
+
+
+## A tracer looks thinner and dimmer the further it is.
+func test_tracers_dwindle() -> bool:
+	var near := preload("res://pilot/near_field.gd")
+	var before := Vector2(INF, INF)
+	for away: float in [40.0, 150.0, 330.0, 1000.0, 3000.0]:
+		var seen := Vector2(near.tracer_angle(away), near.tracer_light(away))
+		expect(seen.x < before.x and seen.y < before.y and seen.y > 0.0, "at %d m: %s after %s" % [away, seen, before])
+		before = seen
+	return true
+
+
 # BV-T05 (specs/noyau/bord-du-vaisseau.md, 3.4, BV-I1): on the plan of a class of the catalogue,
 # one room per piece, one door per door, a hull, and each crew member in its room.
 func test_aboard_drawing() -> bool:
