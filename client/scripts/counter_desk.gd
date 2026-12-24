@@ -11,6 +11,8 @@ const Texts := preload("res://scripts/texts.gd")
 const CommercialTerminal := preload("res://scripts/commercial_terminal.gd")
 const CLERK_BACK := Color("23292e")
 const CLERK_EDGE := Color("8aa3b3")
+## The refusal of a terminal without prices to read: the station holds no market.
+const NO_MARKET := "market_none_here"
 
 ## The agent the requests go through (scripts/feed.gd).
 var feed: RefCounted
@@ -217,7 +219,9 @@ func _open_terminal(said := "") -> void:
 	_message(texts.text("client.counter.terminal.opening"))
 	_run(func() -> Dictionary:
 		var opened: Dictionary = feed.terminal_open()
-		if opened.get("type") == "refusal" or opened.get("outcome") == "rejected":
+		# A station without a market still has offers: its terminal opens on them.
+		var marketless: bool = opened.get("reason", "") == NO_MARKET
+		if not marketless and (opened.get("type") == "refusal" or opened.get("outcome") == "rejected"):
 			return opened
 		var prices: Dictionary = feed.request("market_prices")
 		if prices.get("type") != "view":
@@ -225,7 +229,7 @@ func _open_terminal(said := "") -> void:
 		var contracts: Dictionary = feed.request("delivery_contracts")
 		if contracts.get("type") != "view":
 			return contracts
-		return {"type": "view", "prices": prices, "contracts": contracts},
+		return {"type": "view", "prices": prices, "contracts": contracts, "marketless": marketless},
 		func(answer: Dictionary) -> void: _terminal_read(answer, said))
 
 
@@ -237,6 +241,10 @@ func _terminal_read(answer: Dictionary, said: String) -> void:
 	_unit.prices = answer.prices
 	_unit.contracts = _contracts
 	_show_terminal(true)
+	if answer.get("marketless", false):
+		_unit.page = "offers"
+		if said.is_empty():
+			said = texts.text(NO_MARKET)
 	_unit.report(said)
 
 

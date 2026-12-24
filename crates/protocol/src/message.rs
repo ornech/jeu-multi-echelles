@@ -956,6 +956,9 @@ pub struct PropulsionLevel {
 pub struct SkyDock {
     pub name: String,
     pub body: String,
+    /// The latitude of a station on the ground, for the display.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latitude_ndeg: Option<i64>,
 }
 
 /// A handling task running on the vessel.

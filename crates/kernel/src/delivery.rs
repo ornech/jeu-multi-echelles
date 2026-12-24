@@ -80,6 +80,8 @@ pub enum DeliveryError {
     NotAtOfferStation,
     NotDocked,
     NotAtCounter,
+    /// The station holds no market: its terminal has no price to read.
+    NoMarket,
     DocumentsIrregular,
     ManifestExists,
     ManifestMissing,
@@ -101,7 +103,7 @@ pub enum DeliveryError {
 
 impl DeliveryError {
     /// Every code below, for the clients that must translate them all (A12).
-    pub const ALL: [DeliveryError; 23] = [
+    pub const ALL: [DeliveryError; 24] = [
         Self::ContractExists,
         Self::UnknownContract,
         Self::ContractUnavailable,
@@ -109,6 +111,7 @@ impl DeliveryError {
         Self::NotAtOfferStation,
         Self::NotDocked,
         Self::NotAtCounter,
+        Self::NoMarket,
         Self::DocumentsIrregular,
         Self::ManifestExists,
         Self::ManifestMissing,
@@ -136,6 +139,7 @@ impl DeliveryError {
             Self::NotAtOfferStation => "delivery_not_at_offer_station",
             Self::NotDocked => "delivery_not_docked",
             Self::NotAtCounter => "delivery_not_at_counter",
+            Self::NoMarket => "market_none_here",
             Self::DocumentsIrregular => "delivery_documents_irregular",
             Self::ManifestExists => "delivery_manifest_exists",
             Self::ManifestMissing => "delivery_manifest_missing",

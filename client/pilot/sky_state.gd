@@ -20,7 +20,7 @@ const Route := preload("res://pilot/route.gd")
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
-## The stations with a dock, by name: {name, body} (specs/noyau/ordre-de-depart.md, 3.3).
+## The stations with a dock, by name: {name, body, latitude_ndeg on the ground} (specs/noyau/ordre-de-depart.md, 3.3).
 var docks: Array = []
 ## World milliseconds per real millisecond.
 var time_rate := 1.0
@@ -33,6 +33,9 @@ var last_flight: Dictionary = {}
 var cut_short := false
 ## The way the vessel looked when its flight was cut: with its engines stopped, it does not turn.
 var _held := Vector2.ZERO
+## Body label key to the latitude, in radians, the vessel was over when its last flight started, or
+## when it was cut (see `latitude`).
+var _latitudes: Dictionary = {}
 ## The `route` parameters of pilote.json, for the pages of the NAV; without them they show the
 ## trajectory of the kernel.
 var route_settings: Dictionary = {}
@@ -90,6 +93,9 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	var lag := time - float(message.get("time_ms", 0))
 	var before: Vector2 = shown(time, route_settings).position
 	var looked := aim(before, time, route_settings) if on() else Vector2.ZERO
+	var over := {}
+	for key in around():
+		over[key] = latitude(key, time)
 	var left := _frame
 	var jumped := _jumping(pilot) and not _jumping(message)
 	var anew := first or jumped or absf(lag) > SILENCE_MS * time_rate
@@ -104,12 +110,18 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 		pilot.x_m = before.x
 		pilot.y_m = before.y
 	if message.has("flight"):
+		if message.flight.get("departure_ms") != last_flight.get("departure_ms"):
+			_latitudes = over
+			if first:
+				for key: String in bodies:
+					_latitudes[key] = _ground_latitude(str(message.flight.get("from", "")), key)
 		last_flight = message.flight
 		cut_short = false
 	elif not last_flight.is_empty() \
 			and float(message.get("time_ms", 0)) < float(last_flight.get("arrival_ms", 0)):
 		if not cut_short:
 			_held = looked
+			_latitudes = over
 		cut_short = true
 	if anew or _frame != left:
 		cuts += 1
@@ -168,6 +180,30 @@ static func spin(body: Dictionary, time_ms: float) -> float:
 	var turned := float(body.rotation_ndeg_per_day) * time_ms / DAY_MS
 	var angle := fposmod(float(body.rotation_initial_ndeg) + turned, FULL_TURN_NDEG)
 	return deg_to_rad(angle / 1.0e9)
+
+
+## The latitude of `key` shown under the vessel at `time_ms`, in radians. The kernel's world is a plane
+## that crosses each body at its equator; the bases on the ground keep their longitude alone in
+## it. The globe is turned to put the real latitude of the base under the vessel, from that of
+## the start to that of the destination along the flight.
+func latitude(key: String, time_ms: float) -> float:
+	if moored():
+		return _ground_latitude(str(pilot.vessel.berth), key)
+	var from := float(_latitudes.get(key, 0.0))
+	if last_flight.is_empty() or cut_short:
+		return from
+	var to := 0.0 if bool(last_flight.get("clearance", false)) \
+			else _ground_latitude(str(last_flight.get("to", "")), key)
+	return lerpf(from, to, smoothstep(float(last_flight.departure_ms),
+			float(last_flight.arrival_ms), time_ms))
+
+
+## The latitude of the station `name` if it stands on the ground of `key`; otherwise 0.
+func _ground_latitude(name: String, key: String) -> float:
+	for dock: Dictionary in docks:
+		if dock.name == name and dock.body == key:
+			return deg_to_rad(float(dock.get("latitude_ndeg", 0)) / 1.0e9)
+	return 0.0
 
 
 ## The position of a body from the root of the sky at `time_ms`, in metres: its orbit added to
@@ -350,7 +386,7 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 		var ratio := reduced / distance
 		placed.append({"body": key, "offset": offset * ratio,
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance,
-				"spin": spin(bodies[key], time)})
+				"spin": spin(bodies[key], time), "latitude": latitude(key, time)})
 		if key == _frame:
 			down = offset * ratio
 	return {"camera": eye, "bodies": placed, "down": down,

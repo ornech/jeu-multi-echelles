@@ -147,7 +147,8 @@ static func delta_v(fuel_kg: float, ceiling_mm_s2: float, flow_g_s: float) -> fl
 
 
 ## A flight over `length_m` at `a_mm_s2`, by the law of the kernel (specs/noyau/profils-de-trajet.md,
-## 4.2): {duration_s, burned_kg, left_kg, dry, back}. `back`: the same flight again, with the fuel
+## 4.2): {duration_s, top_m_s, burned_kg, left_kg, dry, back}. `top_m_s`: the speed at the switch;
+## `back`: the same flight again, with the fuel
 ## left at the arrival, does not run dry.
 static func trip(length_m: float, a_mm_s2: float, fuel_kg: float, ceiling_mm_s2: float,
 		flow_g_s: float) -> Dictionary:
@@ -155,7 +156,8 @@ static func trip(length_m: float, a_mm_s2: float, fuel_kg: float, ceiling_mm_s2:
 	var share := minf(a_mm_s2 / maxf(ceiling_mm_s2, 1.0), 1.0)
 	var burned := ceilf(flow_g_s / 1000.0 * share * duration_s)
 	var left := fuel_kg - burned
-	return {"duration_s": duration_s, "burned_kg": burned, "left_kg": left, "dry": left < 0.0,
+	return {"duration_s": duration_s, "top_m_s": a_mm_s2 / 1000.0 * duration_s / 2.0,
+			"burned_kg": burned, "left_kg": left, "dry": left < 0.0,
 			"back": left >= burned}
 
 
@@ -328,8 +330,9 @@ static func _estimate(screen: Control, dock: Dictionary) -> void:
 	y += screen.LINE + 6
 	screen.text(8, y, screen.t("plan.flight"), screen.GREEN)
 	y += screen.LINE
-	for column: Array in [[8, "plan.col.profile"], [230, "plan.col.duration"],
-			[330, "plan.col.burned"], [450, "plan.col.delta_v"], [screen.SIDE - 8, "plan.col.back"]]:
+	for column: Array in [[8, "plan.col.profile"], [175, "plan.col.duration"],
+			[275, "plan.col.top_speed"], [360, "plan.col.burned"], [470, "plan.col.delta_v"],
+			[screen.SIDE - 8, "plan.col.back"]]:
 		if column[0] == 8:
 			screen.text(column[0], y, screen.t(column[1]), screen.GREY, 12)
 		else:
@@ -351,12 +354,13 @@ static func _estimate(screen: Control, dock: Dictionary) -> void:
 			continue
 		var found := trip(length, float(profile.acceleration), fuel, ceiling, flow)
 		screen.text(8, y, label, colour, 12)
-		screen.right(230, y, _duration(screen, found.duration_s), colour, 12)
-		screen.right(330, y, _kg(screen, found.burned_kg), colour, 12)
+		screen.right(175, y, _duration(screen, found.duration_s), colour, 12)
+		screen.right(275, y, _km_s(screen, found.top_m_s), colour, 12)
+		screen.right(360, y, _kg(screen, found.burned_kg), colour, 12)
 		if found.dry:
-			screen.right(450, y, screen.t("plan.dry"), screen.RED, 12)
+			screen.right(470, y, screen.t("plan.dry"), screen.RED, 12)
 		else:
-			screen.right(450, y, _km_s(screen, delta_v(found.left_kg, ceiling, flow)), colour, 12)
+			screen.right(470, y, _km_s(screen, delta_v(found.left_kg, ceiling, flow)), colour, 12)
 		screen.right(screen.SIDE - 8, y, screen.t("plan.back_yes" if found.back else "plan.back_no"),
 				colour if found.back else screen.AMBER, 12)
 

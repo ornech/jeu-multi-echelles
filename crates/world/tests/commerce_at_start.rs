@@ -34,8 +34,8 @@ fn base() -> &'static Base {
     BASE.get_or_init(|| at_counter(|_| {}))
 }
 
-/// The same with the rules of the reputation changed by a test.
-fn at_counter(change: impl Fn(&mut kernel::ReputationPolicy)) -> Base {
+/// The same with the sources changed by a test.
+fn at_counter(change: impl Fn(&mut world::Sources)) -> Base {
     let root = repository();
     let character = base_character();
     let loaded =
@@ -47,7 +47,7 @@ fn at_counter(change: impl Fn(&mut kernel::ReputationPolicy)) -> Base {
         .vessel;
     let mut sources = loaded.sources;
     empties::empty_containers(&mut sources, vessel.0);
-    change(sources.reputation.as_mut().expect("the policy"));
+    change(&mut sources);
     let (definitions, objects) = world::build_zero_state(&sources).expect("the starting world");
     let mut kernel = Kernel::from_genesis("r1", definitions).expect("the definitions");
     let policies = kernel::Policies {
@@ -164,7 +164,8 @@ fn ct_t02_a_refused_basket_keeps_every_remainder() {
 // records nothing (interception spec, section 3).
 #[test]
 fn a_reserved_offer_is_refused() {
-    let base = at_counter(|policy| {
+    let base = at_counter(|sources| {
+        let policy = sources.reputation.as_mut().expect("the policy");
         policy.tiers = vec![kernel::Tier {
             payment: 0,
             points: 1,
@@ -558,4 +559,17 @@ fn the_carriers_of_the_world_execute_freight_offers() {
         !movers.contains(&player_vessel),
         "the ship of the player accepted an offer on its own"
     );
+}
+
+/// Regression: at a base without a market, the terminal said the character was not at the counter.
+#[test]
+fn a_terminal_without_a_market_gives_its_own_reason() {
+    let mut base = at_counter(|sources| {
+        let lines = sources.world.get_mut("ligne_de_marche").expect("lines");
+        lines
+            .rows
+            .retain(|row| row["tenir_marche"].as_u64() != Some(ORIGIN.0));
+    });
+    let refusal = submit(&mut base.kernel, "terminal", IntentBody::TerminalOpen).unwrap_err();
+    assert_eq!(refusal.reason(), "market_none_here");
 }

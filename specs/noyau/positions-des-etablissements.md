@@ -108,7 +108,7 @@ Entre deux lieux, la distance est mesurée dans le repère de leur ancêtre comm
 | Simplification | Phénomène qui la remplacera |
 | --- | --- |
 | planètes et astéroïdes en cercles dans l'écliptique (`circular_orbit`, `common_orbital_plane`) | orbites képlériennes (module des objets enregistrés) |
-| latitude ignorée : un établissement au sol est placé sur le cercle de son corps, à sa longitude (`latitude_in_plane`) | positions en 3D |
+| latitude ignorée : un établissement au sol est placé sur le cercle de son corps, à sa longitude (`latitude_in_plane`) ; le client incline le globe pour montrer la bonne latitude (`vue-pilote.md`, 3.5) | positions en 3D |
 | équateur des corps dans le plan commun ; méridien projeté par l'ascension droite du pôle (`equator_in_plane`) | orientation réelle des corps en 3D |
 | rotation des astéroïdes sans méridien publié, origine arbitraire (`unknown_orientation`) | méridien publié |
 | points de Lagrange tenus exactement, sans maintien en position ni coût (`lagrange_held`) | maintien actif, calcul orbital |

@@ -110,6 +110,12 @@
             "type": "string",
             "minLength": 1,
             "description": "Label key of the body the station is attached to."
+          },
+          "latitude_ndeg": {
+            "type": "integer",
+            "minimum": -90000000000,
+            "maximum": 90000000000,
+            "description": "Latitude of a station on the ground, positive to the north, for the display only: the kernel keeps its longitude alone."
           }
         }
       }

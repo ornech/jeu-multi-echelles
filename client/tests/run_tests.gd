@@ -4331,6 +4331,62 @@ func test_cut_flight_keeps_heading() -> bool:
 	return true
 
 
+# Regression: a base on the ground lay on the equator of the globe, Baikonur in the ocean. The point
+# of the map under the vessel is the base, at its longitude and at its latitude.
+func test_globe_under_base() -> bool:
+	var shown := Windshield.new(JSON.parse_string(
+			FileAccess.get_file_as_string("res://data/pilote.json")))
+	var sky: SkyState
+	var world := {"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000,
+			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366}],
+			"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000},
+			{"name": "South", "body": "body.earth", "latitude_ndeg": -28500000000}]}
+	var time := 7200000.0
+	for base: Array in [["North", 45.965, 63.305], ["South", -28.5, 153.0]]:
+		sky = SkyState.new()
+		sky.take_sky(world)
+		var angle: float = sky.spin(sky.bodies["body.earth"], time) + deg_to_rad(base[2])
+		var at := Vector2.from_angle(angle) * 6371000.0
+		sky.take_pilot({"state": "on", "time_ms": time, "frame": "body.earth", "x_m": at.x,
+				"y_m": at.y, "velocity_mm_s": [0, 0], "vessel": {"berth": base[0]}}, 0)
+		var placed: Dictionary = sky.scene(0, 1.0e4, 1.001).bodies[0]
+		var under := (shown.globe("body.earth", placed).inverse()
+				* shown.in_scene(-placed.offset)).normalized()
+		# SphereMesh: the middle of the map faces -z, its right side -x.
+		var longitude := rad_to_deg(atan2(-under.x, -under.z))
+		var latitude := rad_to_deg(asin(under.y))
+		expect(absf(latitude - base[1]) < 0.1 and absf(angle_difference(deg_to_rad(longitude),
+				deg_to_rad(base[2]))) < 0.002, "%s is at %s, %s" % [base[0], latitude, longitude])
+	# From one to the other, then cut on the way: no jump.
+	var flight := _flight()
+	flight.merge({"to": "North", "departure_ms": time, "arrival_ms": time + 1000000.0}, true)
+	var start: float = sky.latitude("body.earth", time)
+	sky.take_pilot({"state": "on", "time_ms": time, "frame": "body.earth", "x_m": 7000000, "y_m": 0,
+			"flight": flight, "vessel": {"berth": null}}, 0)
+	expect(is_equal_approx(sky.latitude("body.earth", time), start), "the globe jumps at the start")
+	expect(is_equal_approx(rad_to_deg(sky.latitude("body.earth", time + 1000000.0)), 45.965),
+			"the flight does not lead over the base")
+	shown.free()
+	return true
+
+
+# The terminal of a station without a market opens on its offers.
+func test_terminal_without_market() -> bool:
+	var desk := CounterDesk.new()
+	desk.texts = Texts.new()
+	desk.feed = MarketlessFeed.new()
+	root.add_child(desk)
+	desk.open("terminal")
+	for step in 100:
+		await process_frame
+		if desk._unit.visible:
+			break
+	expect(desk._unit.visible, "the terminal does not open")
+	expect(desk._unit.page == "offers", "the terminal opens on %s" % desk._unit.page)
+	desk.queue_free()
+	return true
+
+
 # Regression: the items on the floor loaded their icon at every frame, flooding the verbose output.
 func test_item_icons_loaded_once() -> bool:
 	var view := AboardView.new()
@@ -4651,6 +4707,23 @@ func test_mfd_prop_without_mass() -> bool:
 # DATA LINK has no server projection or commands yet: show an explicit unavailable state,
 # not the former vessel sheet or side keys that appear to operate it.
 ## A screen for PlanPage.phase: the operational message and the time are given.
+class MarketlessFeed extends RefCounted:
+	func request(view: String) -> Dictionary:
+		return {"type": "view", "view": view, "counter": 12, "contracts": [], "prices": []}
+
+
+	func counter_enter(_counter: int, _issuer := 0) -> Dictionary:
+		return {"type": "intent.result", "outcome": "accepted"}
+
+
+	func terminal_open() -> Dictionary:
+		return {"type": "intent.result", "outcome": "rejected", "reason": "market_none_here"}
+
+
+	func counter_leave() -> Dictionary:
+		return {"type": "intent.result", "outcome": "accepted"}
+
+
 class FakePlanScreen:
 	extends Control
 	var subject := ""
@@ -5269,7 +5342,7 @@ func test_plan_page() -> bool:
 	unit.press(_whole_key(unit, "key.slower"))
 	expect(PlanPage.acceleration(screen) == 1250, "PROFIL ▲ gives %d" % PlanPage.acceleration(screen))
 	await _redrawn(view)
-	for key in ["plan.col.duration", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
+	for key in ["plan.col.duration", "plan.col.top_speed", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
 		expect(screen.t(key) in screen.drawn, "column %s is not shown" % key)
 	var asked := []
 	view.depart_asked.connect(func(to: String, acceleration: int) -> void:

@@ -20,6 +20,9 @@ pub struct Settlement {
     pub docks: Option<i64>,
     /// Whether it stands on the surface of its body.
     pub on_ground: bool,
+    /// Its latitude on the ground, positive to the north, in nanodegrees. The kernel keeps none, its
+    /// world being a plane: the client turns the globe to it.
+    pub latitude_ndeg: Option<i64>,
     /// The name of the organisation controlling the place: its state, or its council.
     pub authority: Option<String>,
     pub under_state: bool,
@@ -43,6 +46,10 @@ pub fn settlements(src: &Sources) -> Result<Vec<Settlement>, LoadError> {
                 .and_then(|id| states.councils.iter().find(|c| &c.id == id));
             Settlement {
                 on_ground: matches!(place.position, Position::Ground { .. }),
+                latitude_ndeg: match place.position {
+                    Position::Ground { latitude_ndeg, .. } => Some(latitude_ndeg),
+                    _ => None,
+                },
                 authority: state
                     .map(|s| s.name.clone())
                     .or_else(|| council.map(|c| c.name.clone())),
@@ -84,6 +91,7 @@ pub fn sites(src: &Sources, root: u64) -> Result<Vec<Settlement>, LoadError> {
                 population: crew.members,
                 docks: Some(docks),
                 on_ground: true,
+                latitude_ndeg: None,
                 authority: None,
                 under_state: false,
             })

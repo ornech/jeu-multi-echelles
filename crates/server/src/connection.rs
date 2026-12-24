@@ -460,7 +460,14 @@ impl Server {
             challenge_ttl_ms: CHALLENGE_TTL_MS,
             world: Some(World {
                 sky: world.sky(),
-                docks: world.docks(),
+                docks: world
+                    .docks()
+                    .into_iter()
+                    .map(|dock| protocol::message::SkyDock {
+                        latitude_ndeg: layouts.as_ref().and_then(|l| l.latitude_ndeg(&dock.name)),
+                        ..dock
+                    })
+                    .collect(),
                 port: Mutex::new(world),
                 layouts,
                 items,

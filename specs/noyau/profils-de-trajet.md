@@ -96,7 +96,7 @@ L'équation de Tsiolkovski supposerait une masse, que le jeu exclut (principe 4)
 ### 5.2 Affichage
 
 - **Page PROP** : le bloc BILAN remplace « Autonomie » par le Δv restant, en km/s.
-- **Page PLAN** : colonne « Δv restant à l'arrivée », calculée avec le carburant restant de l'estimation.
+- **Page PLAN** : colonne « Δv restant » à l'arrivée, calculée avec le carburant restant de l'estimation ; elle est précédée de la vitesse maximale du trajet, atteinte à la bascule (2026-12-24 : le Δv, plus petit pour le profil pressé, se lisait comme une vitesse).
 
 Le calcul est en virgule flottante dans le client : c'est de l'affichage (principe 2). Le noyau n'en dépend pas.
 

@@ -151,6 +151,14 @@ impl PlaceLayouts {
         self.by_place.keys().copied()
     }
 
+    /// The latitude of the establishment `name`, when it stands on the ground.
+    pub fn latitude_ndeg(&self, name: &str) -> Option<i64> {
+        self.bases
+            .iter()
+            .find(|base| base.name == name)
+            .and_then(|base| base.latitude_ndeg)
+    }
+
     /// `None` for a world place that has no establishment port.
     pub fn layout(&self, place: EntityId) -> Result<Option<String>, String> {
         let Some(id) = self.by_place.get(&place) else {

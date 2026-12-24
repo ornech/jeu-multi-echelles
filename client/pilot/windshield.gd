@@ -96,6 +96,16 @@ func facing(key: String, spin: float) -> float:
 	return spin - PI / 2.0 + deg_to_rad(centre)
 
 
+## The turn of the globe of `key`, `placed` in the scene (sky_state.gd): its meridians by its rotation,
+## then its latitude under the camera, about the axis level there from west to east.
+func globe(key: String, placed: Dictionary) -> Basis:
+	var turned := Basis(Vector3.UP, facing(key, float(placed.spin)))
+	var over := in_scene(-(placed.offset as Vector2))
+	if over.is_zero_approx():
+		return turned
+	return Basis(Vector3.UP.cross(over).normalized(), float(placed.latitude)) * turned
+
+
 ## Places the camera and the spheres for the sky at `now_ms`; returns the scene placed.
 func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest),
@@ -108,8 +118,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 			sphere = _sphere(placed.body)
 			spheres[placed.body] = sphere
 		sphere.position = in_scene(placed.offset)
-		sphere.scale = Vector3.ONE * float(placed.radius)
-		sphere.rotation = Vector3(0.0, facing(placed.body, float(placed.spin)), 0.0)
+		sphere.basis = globe(placed.body, placed).scaled(Vector3.ONE * float(placed.radius))
 		seen[placed.body] = true
 		distances[placed.body] = (placed.offset as Vector2).length() / float(placed.radius)
 	for key: String in spheres.keys():

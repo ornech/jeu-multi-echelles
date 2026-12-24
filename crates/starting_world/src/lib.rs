@@ -641,9 +641,16 @@ struct Establishment {
 /// Where an establishment stands from its body
 /// (specs/noyau/positions-des-etablissements.md, section 3.3). Angles in nanodegrees.
 enum Position {
-    Ground { longitude_ndeg: i64 },
-    Synchronous { longitude_ndeg: i64 },
-    Lagrange { second: bool },
+    Ground {
+        latitude_ndeg: i64,
+        longitude_ndeg: i64,
+    },
+    Synchronous {
+        longitude_ndeg: i64,
+    },
+    Lagrange {
+        second: bool,
+    },
 }
 
 /// First id of the counters, one per establishment (CHOIX FICTIF, outside the sequence of ids).
@@ -691,12 +698,10 @@ fn read_position(t: &Table) -> Result<Position, LoadError> {
         return refuse("genesis.missing_field", "position");
     };
     match text(position, "forme")? {
-        "sol" => {
-            degrees(position, "latitude", 90)?;
-            Ok(Position::Ground {
-                longitude_ndeg: degrees(position, "longitude", 180)?,
-            })
-        }
+        "sol" => Ok(Position::Ground {
+            latitude_ndeg: degrees(position, "latitude", 90)?,
+            longitude_ndeg: degrees(position, "longitude", 180)?,
+        }),
         "synchrone" => Ok(Position::Synchronous {
             longitude_ndeg: degrees(position, "longitude", 180)?,
         }),
@@ -720,7 +725,7 @@ fn anchor(catalogue: &Catalogue, e: &Establishment) -> Result<(&'static str, i64
     };
     let east = |longitude: i64| longitude.rem_euclid(FULL_TURN_NDEG);
     Ok(match e.position {
-        Position::Ground { longitude_ndeg } => {
+        Position::Ground { longitude_ndeg, .. } => {
             column("rotation_par_jour")?;
             ("rotation", column("rayon_moyen")?, east(longitude_ndeg))
         }

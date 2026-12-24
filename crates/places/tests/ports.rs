@@ -103,6 +103,7 @@ fn base(id: &str, docks: i64, population: i64) -> Settlement {
         population,
         docks: Some(docks),
         on_ground: true,
+        latitude_ndeg: None,
         authority: Some("power".to_string()),
         under_state: true,
     }
@@ -112,6 +113,7 @@ fn base(id: &str, docks: i64, population: i64) -> Settlement {
 fn station(id: &str, docks: i64, population: i64) -> Settlement {
     Settlement {
         on_ground: false,
+        latitude_ndeg: None,
         ..base(id, docks, population)
     }
 }

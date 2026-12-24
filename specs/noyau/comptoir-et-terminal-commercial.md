@@ -35,7 +35,7 @@ Hors périmètre : la négociation (règle A10, bloc B3.3 ultérieur ; le champ 
 
 ### 3.3 Relevés de prix (B2.3)
 
-- R8. Quand le personnage ouvre le terminal d'un comptoir, le noyau enregistre, pour chaque bien de la station, un fait de relevé (`market.price.observed` : station, bien, prix, tick, observateur). Le fait vient d'une intention d'ouverture validée.
+- R8. Quand le personnage ouvre le terminal d'un comptoir, le noyau enregistre, pour chaque bien de la station, un fait de relevé (`market.price.observed` : station, bien, prix, tick, observateur). Le fait vient d'une intention d'ouverture validée. Une station sans marché n'a aucun prix à relever : l'ouverture est refusée avec la raison `market_none_here`, et le terminal montre ses offres.
 - R9. Le terminal montre : le prix local courant ; pour les autres stations, le dernier relevé connu du personnage avec son tick ; la série des relevés du personnage pour un couple station-bien (graphique côté client).
 - R10. Un prix distant n'est jamais présenté comme actuel : la vue donne toujours le tick du relevé. Sans relevé, la station distante n'est pas listée.
 - R11. La vue ne contient que les relevés du personnage (A15) ; jamais la ligne de marché réelle d'une autre station.

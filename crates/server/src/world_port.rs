@@ -953,7 +953,11 @@ impl WorldPort for Kernel {
     fn docks(&self) -> Vec<SkyDock> {
         Kernel::docks(self)
             .into_iter()
-            .map(|(_, name, body)| SkyDock { name, body })
+            .map(|(_, name, body)| SkyDock {
+                name,
+                body,
+                latitude_ndeg: None,
+            })
             .collect()
     }
 }

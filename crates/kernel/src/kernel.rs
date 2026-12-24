@@ -5819,7 +5819,7 @@ impl Kernel {
             .map(|(good, line)| (good, line.price))
             .collect();
         if lines.is_empty() {
-            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+            return Err(IntentRejection::Delivery(DeliveryError::NoMarket));
         }
         let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
         for (good, price) in lines {

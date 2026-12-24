@@ -628,6 +628,10 @@ fn sm_t01_the_server_starts_on_the_starting_world() {
 fn every_establishment_has_a_port_generator_entry() {
     let loaded = world();
     assert_eq!(loaded.layouts.known_places(), 59);
+    // The latitude of the bases on the ground reaches the client, for the globe under the vessel.
+    let latitude = |name| loaded.layouts.latitude_ndeg(name);
+    assert_eq!(latitude("Base de Baïkonour"), Some(45_965_000_000));
+    assert_eq!(latitude("Station capitale de Kourou"), None);
     let first = loaded
         .layouts
         .layout(EntityId(1))

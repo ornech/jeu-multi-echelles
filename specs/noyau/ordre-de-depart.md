@@ -59,7 +59,7 @@ Une intention rejouée (même identifiant) donne le même statut, comme `charact
 
 ### 3.3 Ce que le serveur envoie en plus
 
-- **`sky`** porte `docks` : un élément par lieu ayant au moins un dock et rattaché à un corps, dans l'ordre des noms : `name` (nom du lieu) et `body` (clé de libellé du corps). Envoyé une fois, comme le reste du ciel. Sur le monde de départ : 46 stations.
+- **`sky`** porte `docks` : un élément par lieu ayant au moins un dock et rattaché à un corps, dans l'ordre des noms : `name` (nom du lieu) et `body` (clé de libellé du corps), et, pour un établissement au sol, `latitude_ndeg` (latitude en nanodegrés, pour l'affichage du globe : `vue-pilote.md`, 3.5). Envoyé une fois, comme le reste du ciel. Sur le monde de départ : 46 stations.
 - **`pilot`**, bloc `vessel`, porte en plus :
   - `berth` : nom de la station où le vaisseau est à quai ou en attente ; absent en vol ou à la dérive ;
   - `max_acceleration_mm_s2` : l'accélération maximale permise à la masse actuelle (borne du point 7).
