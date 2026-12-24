@@ -215,3 +215,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-23-conflit-spatial-et-petit-vaisseau.md | Conflit spatial : interception par des pirates, poste de tireur, petit vaisseau de départ | proposée |
 | 2026-12-24-ameliorations-de-vaisseau.md | Améliorations de vaisseau posées par le chantier naval | proposée |
 | 2026-12-24-virage-d-approche.md | Virage d'approche, fonction de la distance d'arrêt qui manque, à la reprise d'un trajet trop rapide | proposée |
+| 2026-12-24-equipage-de-joueurs.md | Équipage de joueurs sur invitation, gestion du serveur, utilisateurs et écran de connexion | proposée |

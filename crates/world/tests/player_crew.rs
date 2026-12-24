@@ -233,6 +233,9 @@ fn only_the_captain_decides_for_the_vessel() {
             "{id}"
         );
     }
+    // The work of the crew stays open to it: here, the ramp of the hold.
+    let body = IntentBody::RampCommand { open: true };
+    assert_eq!(crew.submit(crew.guest, "ramp", body), Ok(()));
     let body = IntentBody::CrewInvite {
         character: crew.captain,
     };

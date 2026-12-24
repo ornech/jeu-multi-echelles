@@ -1,0 +1,38 @@
+# Décision : équipage de joueurs et gestion du serveur
+
+- **Date** : 2026-12-24
+- **Statut** : proposée
+- **Concerne** : `2026-12-17-roles-client-et-moteur.md` ; `specs/noyau/connexion-locale.md` ; `specs/noyau/ordres-a-l-equipage.md`
+- **Origine** : réponses de JF du 2026-12-24 aux questions fermées, et sa demande d'une interface de gestion du serveur et d'un écran de connexion ; conception de détail par Claude
+
+## 1. Choix de JF
+- Chaque joueur a son personnage. Un capitaine invite un joueur présent dans le même port ; celui-ci accepte ou refuse, puis peut partir ou être renvoyé.
+- Le capitaine garde les décisions : départ, saut, contrats, achats, argent et systèmes du vaisseau. Un membre d'équipage tient la tourelle, manutentionne et répare.
+- La contestation du commandement (vote, mutinerie) est abandonnée.
+- Deux vaisseaux de joueurs qui se croisent se voient et s'entraident ; ils ne se combattent pas. Cette partie reste à construire.
+- Une interface gère le serveur : lancement, nouvelle partie, sauvegardes, utilisateurs et choix de leur vaisseau. Le client a un écran de connexion.
+
+## 2. Conception proposée par Claude
+### Équipage
+- L'invitation, l'entrée et le départ sont des faits. Ils demandent un vaisseau à quai et une place libre.
+- Le vaisseau de l'invité l'attend. À son départ, l'invité le retrouve aussitôt, même dans un autre port (simplification provisoire : une ligne régulière, avec sa durée, la remplacera).
+- Le capitaine ne change pas de vaisseau tant qu'un invité est à bord.
+
+### Ce que les joueurs se disent
+- Position, allure et paroles passent d'un client à l'autre par le serveur, entre joueurs du même port ou du même vaisseau. Le serveur les relaie sans les enregistrer : le monde n'en dépend pas.
+- Pendant une attaque, le client d'un seul joueur du bord conduit le combat et les autres le suivent.
+
+### Serveur
+- `server manage` sert une page sur la machine du serveur seulement. Elle lance et arrête le serveur, garde ou restaure une partie, et inscrit les utilisateurs.
+- Restaurer garde la sauvegarde ; la partie en cours rejoint les sauvegardes.
+- Un utilisateur a un nom, un vaisseau de départ et la clé publique de sa machine. Le vaisseau prend effet à la prochaine nouvelle partie, la clé au prochain lancement.
+- Les types de vaisseaux proposés sont une donnée : `vaisseaux_proposes` dans `data/monde-depart/partie.toml`.
+- Un utilisateur peut partir seul à bord : les autres places du vaisseau restent libres pour des joueurs.
+
+### Connexion
+- Le certificat du serveur est conservé d'un lancement à l'autre.
+- L'invitation est une ligne : l'adresse, puis le certificat du serveur. Le joueur la colle dans l'écran de connexion et envoie en retour la clé que cet écran affiche.
+
+## 3. Conséquences
+- Une partie commencée avec une version précédente du monde ne se reprend pas : la page le dit et propose une nouvelle partie.
+- La clé de la machine n'est pas protégée par une phrase secrète : à traiter avant une ouverture au public.

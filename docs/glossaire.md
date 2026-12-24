@@ -1159,3 +1159,8 @@ Un **objet réparable** (`repairable object`) est un meuble dont la scène autor
 | suites d'une attaque (prime, blessés, cargaison perdue) | `Aftermath` |
 | réputation (d'un transporteur auprès des clients) | `Reputation` |
 | contrat réservé (à des transporteurs mieux connus) | `Reserved` |
+| membre d'équipage invité (joueur dans l'équipage d'un autre) | `Guest` |
+| utilisateur (joueur inscrit sur un serveur) | `User` |
+| invitation (à entrer dans l'équipage d'un joueur) | `Invitation` |
+| invitation de serveur (adresse et certificat, à donner à un joueur) | `server invitation` |
+| signal (ce qu'un client dit aux joueurs proches, relayé sans être enregistré) | `Signal` |
