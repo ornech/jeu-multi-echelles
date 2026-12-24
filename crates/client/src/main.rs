@@ -75,6 +75,9 @@ impl Link {
 enum Command {
     /// Creates the device key and prints the public key to enrol on the server.
     Keygen,
+    /// Writes the public key of this device as one JSON line; the local key is made when absent
+    /// (the connection screen of the Godot client).
+    Identity,
     /// Where am I.
     Where(#[command(flatten)] Link),
     /// Adds a claim to a logbook.
@@ -1467,6 +1470,17 @@ async fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
             Err(e) => fail(&catalog, e.message_id(), &[]),
+        },
+        Command::Identity => match key.load() {
+            Ok(k) => {
+                let public_key = encode_device_key(&k.verifying_key());
+                println!(
+                    "{}",
+                    serde_json::json!({"type": "identity", "public_key": public_key})
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => refusal(e.message_id(), &[]),
         },
         Command::Where(link) => match open(&catalog, &key, &link).await {
             Ok(mut s) => finish(&catalog, s.position().await),

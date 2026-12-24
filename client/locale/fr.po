@@ -178,12 +178,36 @@ msgid "client.connection_title"
 msgstr "Connexion à Sillage"
 
 msgid "client.connection_help"
-msgstr "Le serveur local doit tourner (server run --local). Le reste est configuré."
+msgstr "La partie de cette machine. Lance d’abord le serveur : page de gestion (server manage) ou server run --local."
 
 msgid "client.connection_advanced"
 msgstr "Réglages avancés"
 
 
+
+msgid "client.connection_here"
+msgstr "Cette machine"
+
+msgid "client.connection_elsewhere"
+msgstr "Serveur d’un autre joueur"
+
+msgid "client.connection_help_elsewhere"
+msgstr "Envoie ta clé au joueur qui tient le serveur. Il t’inscrit, choisit ton vaisseau et t’envoie une invitation : colle-la ici."
+
+msgid "client.connection_invitation"
+msgstr "Invitation reçue"
+
+msgid "client.connection_key"
+msgstr "Ta clé, à envoyer"
+
+msgid "client.connection_copy_key"
+msgstr "Copier ma clé"
+
+msgid "client.connection_invitation_unreadable"
+msgstr "Invitation incomplète. Recopie-la en entier, de l’adresse au dernier caractère."
+
+msgid "client.connection_certificate_unwritten"
+msgstr "Le certificat du serveur n’a pas pu être enregistré sur cette machine."
 
 msgid "client.connection_server"
 msgstr "Adresse du serveur (hôte:port)"
@@ -238,7 +262,7 @@ msgid "client.certificate_unreadable"
 msgstr "Certificat du serveur illisible : {path}"
 
 msgid "auth.unknown_device"
-msgstr "Cet appareil n'est pas enrôlé auprès du serveur."
+msgstr "Le serveur ne connaît pas cette machine. Le joueur qui le tient doit enregistrer ta clé, puis relancer le serveur."
 
 msgid "auth.bad_proof"
 msgstr "La signature de l'appareil est invalide."

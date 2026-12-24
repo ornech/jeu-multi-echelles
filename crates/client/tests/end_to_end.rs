@@ -1984,3 +1984,24 @@ async fn mq_t07_the_order_agent_writes_the_result_of_the_order() {
     assert_eq!(refused["outcome"], "rejected", "{refused}");
     assert_eq!(refused["reason"], "crew.asleep", "{refused}");
 }
+
+/// The connection screen shows this key: `identity` makes the local key at its first call, and
+/// gives the same one afterwards.
+#[test]
+fn identity_gives_the_public_key_of_the_device() {
+    let home = agent_dir("identity-home");
+    let ask = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_client"))
+            .env("HOME", &home)
+            .arg("identity")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let first = ask();
+    let written = std::fs::read_to_string(home.join(".sillage/device.pub")).unwrap();
+    assert_eq!(first["public_key"], written.as_str());
+    assert_eq!(first["type"], "identity");
+    assert_eq!(ask(), first);
+}

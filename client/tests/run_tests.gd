@@ -4,6 +4,7 @@ extends SceneTree
 ## Run: godot --headless --path client --script res://tests/run_tests.gd
 
 const Main := preload("res://scripts/main.gd")
+const ConnectionForm := preload("res://scripts/connection_form.gd")
 const Feed := preload("res://scripts/feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
@@ -90,11 +91,16 @@ func test_default_launch() -> bool:
 	var config_path := folder.get_current_dir().path_join("connection.local.cfg")
 	main.connection_config_path = config_path
 	root.add_child(main)
+	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await process_frame
 	# CL-T04: no key nor certificate to choose; the agent gets neither.
-	expect(main.connection_fields.keys() == ["server", "agent"]
-		and main.connect_button.is_visible_in_tree() and main.aboard == null,
-		"the default launch shows the connection form: %s" % [main.connection_fields.keys()])
+	expect(not main.connection_form.invited
+		and not main.connection_form.fields["invitation"].is_visible_in_tree()
+		and main.connection_form.connect_button.is_visible_in_tree() and main.aboard == null,
+		"the default launch does not show the connection form, set on this machine")
+	expect(main.connection_form.size == main.get_viewport().get_visible_rect().size
+		and main.connection_form.connect_button.size.x > 100.0,
+		"the connection form does not fill the screen: %s" % main.connection_form.size)
 	var agent := _stub("form_position", """#!/bin/sh
 if [ "$1" = "view" ] && [ "$2" = "position" ] && [ "$4" = "localhost:8443" ]; then
   printf '{"type":"view","request":0,"view":"position","place":1,"name":"Base"}'
@@ -105,19 +111,19 @@ else
   printf '{"type":"refusal","reason":"auth.unknown_device"}'
 fi
 """ % _feed_file())
-	main.connection_fields["server"].text = "elsewhere:1"
-	main.connection_fields["agent"].text = agent
-	main.connect_button.pressed.emit()
+	main.connection_form.fields["server"].text = "elsewhere:1"
+	main.connection_form.fields["agent"].text = agent
+	main.connection_form.connect_button.pressed.emit()
 	expect(main.refusal == "auth.unknown_device" and main.aboard == null
-		and main.connection_notice.text == main.texts.text("auth.unknown_device"),
+		and main.connection_form.notice.text == main.texts.text("auth.unknown_device"),
 		"a refused connection stays on the form: %s" % main.refusal)
-	main.connection_fields["server"].text = "localhost:8443"
-	main.connect_button.pressed.emit()
+	main.connection_form.fields["server"].text = "localhost:8443"
+	main.connection_form.connect_button.pressed.emit()
 	await _until(func() -> bool: return main.aboard != null and main.aboard.visible)
 	# BV-T10: after the connection and the loading, the aboard view and nothing else.
 	expect(main.aboard != null and main.aboard.state == "aboard" and main.aboard.visible,
 			"the aboard view is not shown")
-	expect(main.connection_background == null and main.loading == null,
+	expect(main.connection_form == null and main.loading == null,
 			"the connection form or the gauge stays")
 	expect(main.find_children("*", "ItemList", true, false).is_empty()
 			and main.find_children("*", "TabBar", true, false).is_empty(), "a list of views is shown")
@@ -127,9 +133,55 @@ fi
 	reopened.connection_config_path = config_path
 	root.add_child(reopened)
 	await process_frame
-	expect(reopened.connection_fields["server"].text == "localhost:8443"
-		and reopened.connection_fields["agent"].text == agent,
+	expect(reopened.connection_form.fields["server"].text == "localhost:8443"
+		and reopened.connection_form.fields["agent"].text == agent,
 		"the next launch restores the last successful connection")
+	reopened.free()
+	return true
+
+
+## The server of another player: its invitation gives the address and the certificate, and the
+## screen shows the key to send in return.
+func test_invited_connection() -> bool:
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("invited.cfg")
+	root.add_child(main)
+	await process_frame
+	var form: ConnectionForm = main.connection_form
+	var trace := folder.get_current_dir().path_join("invited_arguments")
+	form.fields["agent"].text = _stub("invited_position", """#!/bin/sh
+if [ "$1" = "identity" ]; then
+  printf '{"type":"identity","public_key":"clef-de-test"}'
+else
+  printf '%%s ' "$@" > '%s'
+  printf '{"type":"refusal","reason":"auth.unknown_device"}'
+fi
+""" % trace)
+	form._elsewhere.button_pressed = true
+	expect(form.invited and form.fields["invitation"].is_visible_in_tree()
+			and form.fields["key"].text == "clef-de-test",
+			"the invitation and the key are not shown: %s" % form.fields["key"].text)
+	for wrong: String in ["", "10.0.0.2:8443", "10.0.0.2#MAA", "10.0.0.2:8443#pas une clé", "a:1#AAAA"]:
+		form.fields["invitation"].text = wrong
+		form.connect_button.pressed.emit()
+		expect(main.refusal == "client.connection_invitation_unreadable",
+				"« %s » is taken for an invitation: %s" % [wrong, main.refusal])
+	form.fields["invitation"].text = " 10.0.0.2:8443#MIIB-_ 8 "
+	form.connect_button.pressed.emit()
+	var sent := FileAccess.get_file_as_string(trace)
+	expect(main.refusal == "auth.unknown_device" and sent.contains("--server 10.0.0.2:8443")
+			and sent.contains("--trust " + ProjectSettings.globalize_path(form.INVITED_CERTIFICATE)),
+			"the agent is not sent to the invited server: %s" % sent)
+	expect(FileAccess.get_file_as_bytes(form.INVITED_CERTIFICATE).hex_encode() == "308201fbff",
+			"the certificate of the invitation is not the one written")
+	form.save_choice()
+	main.free()
+	var reopened := Main.new()
+	reopened.connection_config_path = folder.get_current_dir().path_join("invited.cfg")
+	root.add_child(reopened)
+	await process_frame
+	expect(reopened.connection_form.invited and reopened.connection_form.server() == "10.0.0.2:8443",
+			"the next launch forgets the invited server")
 	reopened.free()
 	return true
 

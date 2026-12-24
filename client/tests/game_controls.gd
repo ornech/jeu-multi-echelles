@@ -131,8 +131,8 @@ func _run() -> void:
 	root.add_child(app)
 	app.set_process(false)
 	# The connection screen leaves before the view aboard comes, as in the game.
-	app.connection_background.free()
-	app.connection_background = null
+	app.connection_form.free()
+	app.connection_form = null
 	var aboard := Aboard.new()
 	aboard.texts = app.texts
 	app.add_child(aboard)

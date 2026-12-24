@@ -228,6 +228,8 @@ var _last_port_presence := {}
 ## The other players at hand, as last received, and their characters on the deck.
 var players := {}
 var other_players: OtherPlayers
+## The notice of the invitation held, removed with it.
+var _invitation_notice := ""
 var _own_bubble: Bubble
 var _told_place := {}
 var _told_since := INF
@@ -827,6 +829,9 @@ func _take_players(message: Dictionary) -> void:
 	if not invitation.is_empty() and not invited:
 		notice = texts.text("client.crew.invited", {
 				"captain": invitation.captain, "vessel": invitation.vessel})
+		_invitation_notice = notice
+	elif invited and invitation.is_empty() and notice == _invitation_notice:
+		notice = ""
 
 
 ## What the game of another player tells.
