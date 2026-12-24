@@ -54,6 +54,8 @@ var our_hull := 100.0
 var their_hull := 100.0
 ## Real seconds left to hold out.
 var left_s := 0.0
+## Real seconds the navy leaves before it opens fire; an attacker of another kind gives none.
+var warning_s := 0.0
 ## Whether the player sits at the turret, and whether they hold the trigger.
 var at_turret := false
 var trigger := false
@@ -90,6 +92,8 @@ var _phases := Vector4.ZERO
 var _away := 0.0
 var _broken_off := 0.0
 var _taken_since := 0.0
+## Whether we have struck the navy, which then no longer waits.
+var _provoked := false
 var _their_wait := 0.0
 var _our_wait := 0.0
 ## Seconds since the leading game told the fight, and since another player last held the turret.
@@ -135,6 +139,8 @@ func take(message: Dictionary, time_rate: float) -> void:
 		_begin(received)
 	attack = received
 	left_s = (float(received.until_ms) - world_ms) / world_ms_per_s
+	var navy: Dictionary = received.get("navy", {})
+	warning_s = maxf((float(navy.get("fires_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
 	if anew:
 		began.emit()
 
@@ -155,6 +161,7 @@ func _begin(received: Dictionary) -> void:
 	_away = 0.0
 	_broken_off = 0.0
 	_taken_since = 0.0
+	_provoked = false
 	our_hull = 100.0
 	their_hull = 100.0
 	_leader_silence = 0.0
@@ -169,6 +176,21 @@ func _begin(received: Dictionary) -> void:
 ## Whether the fight runs, its outcome still open.
 func fighting() -> bool:
 	return not attack.is_empty() and _outcome == "" and _since_outcome <= 0.0
+
+
+## The State whose navy stops the vessel, empty for pirates.
+func navy() -> String:
+	return str(attack.get("navy", {}).get("state", ""))
+
+
+## Whether the navy still holds its fire.
+func warned() -> bool:
+	return navy() != "" and warning_s > 0.0 and not _provoked
+
+
+## The key of a text of the fight, which the navy words in its own way.
+func wording(key: String) -> String:
+	return "client.combat." + ("navy." if navy() != "" else "") + key
 
 
 ## Whether the attacker is in sight: during the fight and while it leaves.
@@ -270,7 +292,7 @@ func can_fire() -> bool:
 	return _armed and turret_works() and not moored
 
 
-## Gives the cargo up.
+## Gives the cargo up, or oneself to the navy.
 func surrender() -> void:
 	if fighting():
 		_end(SURRENDERED)
@@ -328,6 +350,7 @@ func step(delta: float) -> void:
 	_fly(before, delta)
 	if fighting():
 		left_s -= delta
+		warning_s = maxf(warning_s - delta, 0.0)
 		if leads():
 			if left_s <= 0.0:
 				_end(ESCAPED)
@@ -373,7 +396,7 @@ func hit_chance() -> float:
 
 func _attacker_fires(delta: float) -> void:
 	_their_wait -= delta
-	if _their_wait > 0.0 or _broken_off > 0.0:
+	if _their_wait > 0.0 or _broken_off > 0.0 or warned():
 		return
 	_their_wait = float(settings.attacker.interval_s) * rng.randf_range(0.7, 1.3)
 	var hits := rng.randf() < hit_chance()
@@ -391,7 +414,8 @@ func _attacker_fires(delta: float) -> void:
 	_tell_bolt(bolt)
 
 
-## The player shoots whenever they hold the trigger, the crew at an attacker only.
+## The player shoots whenever they hold the trigger, the crew at an attacker only: at the navy, it
+## waits for the player to have chosen the fight.
 func _we_fire(delta: float) -> void:
 	_our_wait = maxf(_our_wait - delta, 0.0)
 	if _our_wait > 0.0 or not can_fire():
@@ -405,7 +429,7 @@ func _we_fire(delta: float) -> void:
 		spread = float(settings.player.spread_deg)
 		_our_wait = float(settings.player.interval_s)
 	else:
-		if not _crew_gunner or not fighting() or not leads() \
+		if not _crew_gunner or not fighting() or not leads() or navy() != "" and not _provoked \
 				or _gunner_silence < float(settings.relay.silence_s):
 			return
 		wanted = lead().normalized()
@@ -485,6 +509,7 @@ func _damage_attacker(damage_dealt: float) -> void:
 	var dealt := damage_dealt * (100.0 + float(attack.get("cannon_power", 0))) / 100.0
 	their_hull = maxf(their_hull - dealt, 0.0)
 	_taken_since += dealt
+	_provoked = true
 	if their_hull <= 0.0:
 		_end(REPELLED)
 	elif _taken_since >= float(settings.break_off_damage):

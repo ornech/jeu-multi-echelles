@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use kernel::{
     EntityId, Intent, IntentBody, IntentRejection, IntentStatus, Kernel, KernelSnapshot,
-    LinkStatus, PilotVessel, PilotView, RefuelView, VesselLink, VesselState,
+    LinkStatus, PilotVessel, PilotView, RadarImage, RefuelView, VesselLink, VesselState,
 };
 use starting_world::Sources;
 
@@ -236,6 +236,7 @@ fn only_the_captain_decides_for_the_vessel() {
     let destination = "1".to_owned();
     for (id, body) in [
         ("nav", IntentBody::NavReset),
+        ("transponder", IntentBody::TransponderSet { on: false }),
         (
             "join",
             IntentBody::VesselJoin {
@@ -419,6 +420,34 @@ impl Crew {
             })
             .expect("the vessels meet")
     }
+}
+
+/// A vessel without a transponder is a bare echo on the radar of the others (RD, PR3).
+#[test]
+fn a_mute_vessel_is_a_bare_echo() {
+    let mut crew = at_the_consoles();
+    let (captain, guest) = (crew.captain, crew.guest);
+    crew.drifts(guest, 3, 60);
+    let registration = crew.link(captain, 60).registration;
+    let join = crew.join_order(captain, 60);
+    crew.submit_at(60, captain, "join", join).unwrap();
+    let blips = |crew: &Crew| match crew.kernel.radar(captain, crew.time_ms(61)) {
+        RadarImage::On { blips } => blips,
+        other => panic!("the radar is on: {other:?}"),
+    };
+    crew.kernel.advance_to(61).unwrap();
+    let named = blips(&crew);
+    let own = named.iter().find(|b| b.registration == registration);
+    let own = own.expect("in range").clone();
+    let mute = IntentBody::TransponderSet { on: false };
+    crew.submit_at(61, guest, "mute", mute).unwrap();
+    let seen = blips(&crew);
+    assert_eq!(seen.len(), named.len());
+    let echo = seen
+        .iter()
+        .find(|b| (b.dx_m, b.dy_m) == (own.dx_m, own.dy_m));
+    let echo = echo.expect("still an echo");
+    assert!(echo.registration.is_empty() && echo.vessel_class.is_empty());
 }
 
 #[test]

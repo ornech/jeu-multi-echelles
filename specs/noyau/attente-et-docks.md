@@ -35,7 +35,7 @@ Contrainte MCD-8 révisée : un vaisseau est dans exactement un des trois états
 
 - `vessel.flight.arrived` v1 : inchangé.
 - `vessel.docking.completed` **v2** (moteur) : ajoute `dock`, numéro du dock occupé ; il sert à l'arrivée comme à l'amarrage depuis l'attente. La v1 reste lisible au rejeu (dock non numéroté).
-- `vessel.holding.started` **v1** (nouveau, moteur) : à l'arrivée, le vaisseau passe en attente près de la station, faute de dock libre ou parce que sa classe n'est pas amarrable ; il porte le motif (`no_free_dock`, `class_not_dockable`).
+- `vessel.holding.started` **v1** (nouveau, moteur) : à l'arrivée, le vaisseau passe en attente près de la station, faute de dock libre ou parce que sa classe n'est pas amarrable ; il porte le motif (`no_free_dock`, `class_not_dockable`, transpondeur coupé ou contrôle de la marine : `specs/noyau/interception.md`, 3 bis).
 - `vessel.departure.occurred` v1 : inchangé dans sa forme ; il vaut aussi pour un vaisseau en attente.
 
 Les schémas sont écrits dans `schemas/facts/` avant le code.

@@ -580,7 +580,10 @@ impl Quests {
 
 /// A declared fact of the quests; identifiers beyond `i64` are cut to its range, which the
 /// identifier space never reaches.
-pub(crate) fn declared<const N: usize>(name: &str, fields: [(&str, u64); N]) -> DeclaredFact {
+pub(crate) fn declared<'a>(
+    name: &str,
+    fields: impl IntoIterator<Item = (&'a str, u64)>,
+) -> DeclaredFact {
     DeclaredFact {
         fact: TypeRef {
             name: name.to_string(),

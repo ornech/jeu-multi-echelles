@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "marine-du-monde-de-depart",
+  "description": "Paramètres provisoires des interceptions de personnes recherchées par la marine d'un État.",
+  "type": "object",
+  "properties": {
+    "type_d_organisation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Type des organisations dont les vaisseaux poursuivent les personnes recherchées, pour l'État au pouvoir à leur siège."
+    },
+    "transpondeur_actif_pour_mille": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Chance d'interception à chaque passage près d'un établissement de l'État, transpondeur allumé."
+    },
+    "transpondeur_coupe_pour_mille": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "La même, transpondeur coupé : la marine n'a qu'un écho radar."
+    },
+    "sommation": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Délai entre l'appel et le premier tir, en ticks."
+    },
+    "repit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Délai entre deux interceptions d'un même vaisseau par une marine, en ticks."
+    },
+    "statut": {
+      "const": "DÉCISION DE CONCEPTION"
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "const": true
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "type_d_organisation",
+    "transpondeur_actif_pour_mille",
+    "transpondeur_coupe_pour_mille",
+    "sommation",
+    "repit",
+    "statut",
+    "source",
+    "provisoire",
+    "remplace_par"
+  ],
+  "additionalProperties": false
+}

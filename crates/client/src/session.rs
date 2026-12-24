@@ -962,6 +962,21 @@ impl Session {
         .await
     }
 
+    /// Switches the transponder of the vessel of the character (`vessel.transponder.set` v1).
+    pub async fn transponder(&mut self, on: bool) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.transponder.set".into(),
+                type_version: 1,
+                payload: json!({"on": on}),
+            },
+        }))
+        .await
+    }
+
     /// Resets the nav computer of the vessel of the character: in flight, it cuts the thrust
     /// and drifts (`vessel.nav.reset` v1).
     pub async fn nav_reset(&mut self) -> Result<ServerMessage, ClientError> {

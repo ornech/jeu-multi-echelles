@@ -42,6 +42,18 @@ Chaque système endommagé peut blesser chaque personne à bord, par tirage. La 
 - Sous le premier palier, tout contrat reste ouvert.
 - `@simplification` : tous les clients connaissent aussitôt les faits. Remplacée par le jugement des organisations d'après les faits qu'elles connaissent.
 
+## 3 bis. Marine et transpondeur
+Choix de JF du 2026-12-24.
+
+- **Qui poursuit** : la marine d'un État qui recherche un personnage joué à bord, autour des lieux de cet État. Un État sans marine ne poursuit pas dans l'espace. La soute ne compte pas ; la marine passe avant les pirates.
+- **Transpondeur allumé** : nom et position connus, contrôle presque certain. **Coupé** : simple écho radar sans nom, contrôle plus rare. Seul celui qui commande le vaisseau, à la passerelle, le règle (`vessel.transponder.set`).
+- **Docks** : une base d'un État ne donne pas de dock à un vaisseau muet, ni à un vaisseau que sa marine cherche ou contrôle. Il attend près de la base ; l'amarrage est redemandé dès que la cause disparaît.
+- **Sommation** : la marine laisse un délai avant d'ouvrir le feu, sauf si le vaisseau la touche le premier. L'équipage ne tire pas de lui-même sur elle.
+- **Reddition, défaite ou absence de réponse** : la caution est prélevée, le reste devient une dette envers l'État et l'avis est levé. La cargaison n'est pas touchée.
+- **Marine repoussée ou distancée** : l'avis reste, sans prime ni majoration.
+- La page COMM dit l'état du transpondeur, son effet, la cause d'un dock refusé et la façon de mettre fin à un avis.
+- `@simplification` : la position des vaisseaux de la marine n'est pas prise en compte. Remplacée par leurs patrouilles réelles.
+
 ## 4. Ce que sait l'équipage
 Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
 
@@ -60,7 +72,7 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 - Radar en panne : aucune cible, visée à l'œil.
 
 ## 7. Valeurs
-`data/monde-depart/pirates.json`, `data/monde-depart/reputation.json`, le trésor des États dans `data/monde-depart/etats.toml` et `client/data/combat.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
+`data/monde-depart/pirates.json`, `data/monde-depart/marine.json`, `data/monde-depart/reputation.json`, le trésor des États dans `data/monde-depart/etats.toml` et `client/data/combat.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
 
 ## 8. Garanties
 Tests `crates/server/tests/interception.rs`.
@@ -83,6 +95,12 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T16 : les suites de l'attaque restent connues le temps d'une réparation, même après un redémarrage.
 - IN-T17 : un agresseur repoussé ouvre des contrats réservés.
 - IN-T18 : les équipements changent la rencontre : détection totale, aucune attaque ; esquive, attaque plus courte ; blindage total, aucun blessé.
+- IN-T19 : la marine contrôle une personne recherchée même à soute vide ; la reddition prélève la caution, le reste devient une dette, la cargaison reste.
+- IN-T20 : elle ignore les autres ; la repousser ne rapporte rien et l'avis reste.
+- IN-T21 : un vaisseau muet n'est qu'un écho ; rallumer près du lieu le nomme à la marine.
+- IN-T22 : un lieu sous un État laisse attendre un vaisseau muet, puis la personne recherchée jusqu'à la fin du contrôle.
+- IN-T23 : un lieu sans État accueille un vaisseau muet.
+- IN-T24 : chaque marine déclarée a sa flotte ; un vaisseau muet est trouvé moins souvent.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

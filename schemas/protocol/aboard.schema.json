@@ -271,6 +271,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "navy": {
+            "type": "boolean",
+            "description": "The navy of this authority looks for the character around its places."
+          },
           "here": {
             "type": "boolean",
             "description": "The character is at a place of this authority: its counters are closed to it."
@@ -702,6 +706,8 @@
       "description": "The attack the vessel undergoes and its systems out of order (specs/noyau/interception.md, section 4).",
       "additionalProperties": false,
       "properties": {
+        "mute": {"type": "boolean", "description": "The transponder is off: the others only have an echo."},
+        "kept_out": {"type": "boolean", "description": "The station refuses its docks to a mute vessel, or while its navy looks for it."},
         "attack": {
           "type": "object",
           "additionalProperties": false,
@@ -712,7 +718,17 @@
             "since_ms": {"type": "integer", "minimum": 0},
             "until_ms": {"type": "integer", "minimum": 0},
             "armor": {"type": "integer", "minimum": 0},
-            "cannon_power": {"type": "integer", "minimum": 0}
+            "cannon_power": {"type": "integer", "minimum": 0},
+            "navy": {
+              "type": "object",
+              "description": "The navy that stops the vessel, absent for pirates: it opens fire at fires_ms.",
+              "additionalProperties": false,
+              "required": ["state", "fires_ms"],
+              "properties": {
+                "state": {"type": "string"},
+                "fires_ms": {"type": "integer", "minimum": 0}
+              }
+            }
           }
         },
         "damage": {
@@ -736,6 +752,19 @@
             "outcome": {"type": "string", "minLength": 1},
             "bounty": {
               "type": "object",
+              "additionalProperties": false,
+              "required": ["state", "due", "paid", "decimals"],
+              "properties": {
+                "state": {"type": "string"},
+                "due": {"type": "integer", "minimum": 0},
+                "paid": {"type": "integer", "minimum": 0},
+                "decimals": {"type": "integer", "minimum": 0}
+              }
+            },
+            "navy": {"type": "string", "description": "The State whose navy stopped the vessel."},
+            "bail": {
+              "type": "object",
+              "description": "What the reader owed that State, and paid.",
               "additionalProperties": false,
               "required": ["state", "due", "paid", "decimals"],
               "properties": {

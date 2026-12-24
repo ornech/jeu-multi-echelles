@@ -268,6 +268,12 @@ func nav_reset() -> Dictionary:
 	return _intent(PackedStringArray(["nav-reset"]))
 
 
+## Switches the transponder of the vessel (`client transponder`). The result of the intent, or a
+## refusal. Blocks: call it off the main thread.
+func transponder(on: bool) -> Dictionary:
+	return _intent(PackedStringArray(["transponder"] if on else ["transponder", "--off"]))
+
+
 ## Leaves to join the drifting vessel of another player. Blocks: call it off the main thread.
 func vessel_join(registration: String, acceleration_mm_s2: int) -> Dictionary:
 	return _intent(PackedStringArray(["vessel-join", "--registration", registration,

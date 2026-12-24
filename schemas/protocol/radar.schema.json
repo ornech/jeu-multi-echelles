@@ -48,13 +48,11 @@
           },
           "vessel_class": {
             "type": "string",
-            "minLength": 1,
-            "description": "Label key of the class of the vessel seen."
+            "description": "Label key of the class of the vessel seen, empty without a transponder."
           },
           "registration": {
             "type": "string",
-            "minLength": 1,
-            "description": "Registration the transponder of the vessel seen sends."
+            "description": "Registration the transponder of the vessel seen sends, empty without one."
           }
         }
       }

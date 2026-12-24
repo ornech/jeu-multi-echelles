@@ -275,6 +275,7 @@ func _enter_aboard() -> void:
 	pilot.jump_asked.connect(_jump)
 	pilot.clearance_asked.connect(_clearance)
 	pilot.nav_reset_asked.connect(_nav_reset)
+	pilot.transponder_asked.connect(_switch_transponder)
 	pilot.join_asked.connect(_join_vessel)
 	pilot.fuel_gift_asked.connect(_give_fuel)
 	pilot.refuel_asked.connect(_request_refuel)
@@ -1204,6 +1205,15 @@ func _nav_reset() -> void:
 		_depart_done.call_deferred(feed.nav_reset()))
 
 
+## Switches the transponder, off the main thread; the answer goes to the pages.
+func _switch_transponder(on: bool) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.transponder(on)))
+
+
 ## Sends the order to join the vessel of another player, off the main thread; the answer goes to the
 ## pages, as that of a departure.
 func _join_vessel(registration: String, acceleration_mm_s2: int) -> void:
@@ -1296,7 +1306,11 @@ func _aboard_message(message: Dictionary) -> void:
 		if aboard.state == "ended":
 			_trace_connection("follow resumed on aboard tick=%s" % message.get("tick", "?"))
 		_follow_retry.stop()
+		var kept_out: bool = aboard.interception.get("kept_out", false)
 		aboard.receive(message)
+		if aboard.interception.get("kept_out", false) and not kept_out:
+			_announce(texts.text("client.pilot.kept_out_mute" if aboard.interception.get("mute", false)
+					else "client.pilot.kept_out_navy"))
 		watch_face.receive(message)
 		combat.following = aboard.is_guest()
 		combat.take(message, pilot.sky.time_rate)
@@ -1486,7 +1500,7 @@ func _refresh_datapad() -> void:
 
 func _attack_began() -> void:
 	pilot.sound.play("alert")
-	_announce(texts.text("client.combat.began"))
+	_announce(texts.text(combat.wording("began"), {"state": combat.navy()}))
 
 
 func _shot_heard(ours: bool) -> void:
@@ -1500,7 +1514,7 @@ func _impact_heard(ours: bool, _at: Vector3) -> void:
 
 
 func _attack_concluded(outcome: String) -> void:
-	_announce(texts.text("client.combat.outcome." + outcome))
+	_announce(texts.text(combat.wording("outcome." + outcome)))
 
 
 ## The fight is told to the players of the crew only.

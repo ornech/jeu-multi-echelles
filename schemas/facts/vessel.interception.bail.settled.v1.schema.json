@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.interception.bail.settled.v1.schema.json",
+  "title": "vessel.interception.bail.settled",
+  "description": "What a wanted character aboard a vessel stopped by the navy owed the State, and paid. The notice ends.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "character",
+    "organization",
+    "due",
+    "paid"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Vessel the navy stopped."
+    },
+    "character": {
+      "type": "integer",
+      "description": "Wanted character who pays."
+    },
+    "organization": {
+      "type": "integer",
+      "description": "State that wanted the character."
+    },
+    "due": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bail, in thousandths of a credit."
+    },
+    "paid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Part of it paid at once; the rest is owed to the State."
+    }
+  }
+}

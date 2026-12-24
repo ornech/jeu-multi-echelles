@@ -1422,6 +1422,17 @@ fn submit(
             }
         }
         "vessel.nav.reset" => kernel::IntentBody::NavReset,
+        "vessel.transponder.set" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct TransponderPayload {
+                on: bool,
+            }
+            match serde_json::from_value(body.intent.payload.clone()) {
+                Ok(TransponderPayload { on }) => kernel::IntentBody::TransponderSet { on },
+                Err(_) => return malformed(),
+            }
+        }
         "vessel.refuel.request" => kernel::IntentBody::RefuelRequest,
         "vessel.join" => {
             #[derive(serde::Deserialize)]

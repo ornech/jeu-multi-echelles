@@ -141,7 +141,7 @@ func _paint_contacts(font: Font) -> void:
 		draw_polyline(PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0),
 				at + Vector2(0, 9), at + Vector2(-9, 0), at + Vector2(0, -9)]),
 				Color(HUD, 0.7), 1.2, true)
-		var label: String = texts.text(contact.blip.vessel_class) \
+		var label: String = texts.text("client.radar.echo") \
 				if contact.blip.registration == "" else texts.text("client.radar.label", {
 				"class": texts.text(contact.blip.vessel_class),
 				"registration": contact.blip.registration})

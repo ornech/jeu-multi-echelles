@@ -13,7 +13,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, Aftermath, Attack, AuthBody, CounterClerk,
     CrewInvitation, CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello,
-    Interception, LostGoods, Need, PilotContainer, PilotFlight, PilotModule, PilotState,
+    Interception, LostGoods, NavyHail, Need, PilotContainer, PilotFlight, PilotModule, PilotState,
     PilotVessel, PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty,
     SignalBody, Signed, StationPasser, StationPolice, StationShot, StationTradeCounter,
     SystemDamage, WantedNotice, Whereabouts, reason,
@@ -1623,6 +1623,7 @@ impl Connection {
                         Some(kernel::VesselState::Moored { station })
                             if port.police_authority(station) == authority
                     ),
+                    navy: port.has_navy(authority),
                 })
                 .collect(),
             port_closed_until_ms: match port.vessel_state(character) {
@@ -2015,7 +2016,11 @@ fn interception(
     tick_ms: u64,
 ) -> Interception {
     let ms = |tick: u64| tick.saturating_mul(tick_ms);
+    let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
+    let navy = view.navy;
     Interception {
+        mute: view.mute,
+        kept_out: view.kept_out,
         attack: view.encounter.zip(view.attacker).map(
             |(encounter, (vessel_class, registration))| Attack {
                 vessel_class,
@@ -2024,6 +2029,10 @@ fn interception(
                 until_ms: ms(encounter.until),
                 armor: view.fittings.armor,
                 cannon_power: view.fittings.cannon,
+                navy: navy.map(|(state, fires)| NavyHail {
+                    state,
+                    fires_ms: ms(fires),
+                }),
             },
         ),
         damage: view.damage.map(|(damage, repaired)| SystemDamage {
@@ -2039,8 +2048,19 @@ fn interception(
                 state,
                 due,
                 paid,
-                decimals: port.credit_unit().map_or(0, |(_, decimals)| decimals),
+                decimals,
             }),
+            bail: aftermath
+                .navy
+                .clone()
+                .zip(aftermath.bail)
+                .map(|(state, (due, paid))| SettledBounty {
+                    state,
+                    due,
+                    paid,
+                    decimals,
+                }),
+            navy: aftermath.navy,
             wounded: aftermath.wounded,
             self_wounded: aftermath.self_wounded,
             lost: aftermath

@@ -23,6 +23,8 @@ signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int)
 ## RESET NAV pressed on PLAN: the engines stop and the programming is cleared.
 signal nav_reset_asked
+## The key of the transponder pressed on COMM: the state wanted.
+signal transponder_asked(on: bool)
 ## JOINDRE and DONNER pressed on DATA: the vessel of another player, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
@@ -175,6 +177,8 @@ func keys() -> Dictionary:
 				found[8] = [t("key.give_fuel"), null, _give_fuel]
 			if DataPage.refuel(self).get("status") == "offered":
 				found[10] = [t("key.confirm" if refuel_armed else "key.refuel"), refuel_armed, _refuel]
+		"comm":
+			found[0] = [t("key.transponder"), not CommPage.mute(self), _switch_transponder]
 		"plan":
 			found[0] = [t("key.search"), typing, _type]
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]
@@ -312,6 +316,10 @@ func _overdrive() -> void:
 	overdrive_at = (overdrive_at + 1) % PlanPage.overdrives(self).size()
 	if not PlanPage.moored(self):
 		_target()
+
+
+func _switch_transponder() -> void:
+	transponder_asked.emit(CommPage.mute(self))
 
 
 func _reset_nav() -> void:

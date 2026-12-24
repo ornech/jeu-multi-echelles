@@ -15,6 +15,8 @@ signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal propulsion_set_asked(target: String, value: String)
 ## RESET NAV on PLAN: the engines stop and the nav computer is cleared.
 signal nav_reset_asked
+## The transponder key of COMM: the state wanted.
+signal transponder_asked(on: bool)
 ## JOINDRE and DONNER on DATA: the vessel of another player, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
@@ -123,6 +125,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.clearance_asked.connect(clearance_asked.emit)
 		unit.screen.jump_target_chosen.connect(_aim)
 		unit.screen.nav_reset_asked.connect(_reset_nav)
+		unit.screen.transponder_asked.connect(transponder_asked.emit)
 		unit.screen.join_asked.connect(join_asked.emit)
 		unit.screen.fuel_gift_asked.connect(fuel_gift_asked.emit)
 		unit.screen.refuel_asked.connect(refuel_asked.emit)
@@ -483,7 +486,7 @@ func _targets(now: int) -> Array[Dictionary]:
 	var world_s := maxf(float(radar.duration_ms) / 1000.0 * sky.time_rate, 0.001)
 	for contact: Dictionary in glass.contacts(now):
 		var blip: Dictionary = contact.blip
-		if str(blip.registration) == attacker:
+		if combat.showing() and str(blip.registration) == attacker:
 			continue
 		var way := vessel.inverse() * (contact.way as Vector3)
 		found.append({"id": str(blip.registration), "vessel_class": str(blip.vessel_class),

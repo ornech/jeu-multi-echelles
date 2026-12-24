@@ -1,6 +1,6 @@
 extends PanelContainer
 ## The state of an attack at the top of the pilot view: who attacks, the time left to hold out, the
-## two hulls, and the button that gives the cargo up. Between fights, the systems out of order and
+## two hulls, and the button that gives the cargo up, or oneself to the navy. Between fights, the systems out of order and
 ## the time before the crew has them repaired. Hidden when there is nothing to say.
 
 const Combat := preload("res://pilot/combat.gd")
@@ -46,7 +46,6 @@ func _init(catalogue: RefCounted, fight: Combat) -> void:
 	lines.add_child(_bars)
 	_our_bar = _bar("client.combat.our_hull", OURS)
 	_their_bar = _bar("client.combat.their_hull", HOSTILE)
-	surrender.text = texts.text("client.combat.surrender")
 	surrender.focus_mode = Control.FOCUS_NONE
 	surrender.pressed.connect(combat.surrender)
 	lines.add_child(surrender)
@@ -105,12 +104,15 @@ func refresh() -> void:
 	var lost: bool = combat.outcome() in ["surrendered", "defeated"] if ended else not broken.is_empty()
 	_title.add_theme_color_override("font_color", HOSTILE if fighting or lost else OURS)
 	if fighting:
-		_title.text = texts.text("client.combat.attacked_by", {
+		surrender.text = texts.text(combat.wording("surrender"))
+		_title.text = texts.text(combat.wording("attacked_by"), {"state": combat.navy(),
 			"class": texts.text(str(combat.attack.vessel_class)),
 			"registration": combat.attack.registration})
-		_detail.text = texts.text("client.combat.hold_out", {"seconds": ceili(maxf(combat.left_s, 0.0))})
+		_detail.text = texts.text("client.combat.navy.warning", {"seconds": ceili(combat.warning_s)}) \
+				if combat.warned() \
+				else texts.text("client.combat.hold_out", {"seconds": ceili(maxf(combat.left_s, 0.0))})
 	elif ended:
-		_title.text = texts.text("client.combat.outcome." + combat.outcome())
+		_title.text = texts.text(combat.wording("outcome." + combat.outcome()))
 		_detail.text = ""
 	else:
 		_title.text = texts.text("client.combat.damaged", {"systems": ", ".join(broken)})

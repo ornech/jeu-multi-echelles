@@ -99,6 +99,15 @@ pub fn load_files(
         &pirates_file.display().to_string(),
     )
     .map_err(StartingError::World)?;
+    let navy_file = data.join("data/monde-depart/marine.json");
+    let navy = read_json(&navy_file).map_err(StartingError::World)?;
+    check_parameter(
+        &Layout::under(data),
+        "marine.schema.json",
+        &navy,
+        &navy_file.display().to_string(),
+    )
+    .map_err(StartingError::World)?;
     let contracts = contracts
         .as_array()
         .cloned()
@@ -111,7 +120,7 @@ pub fn load_files(
         .with_needs(needs)
         .with_inhabitant_names(given_names, family_names);
     let bases = settlements(files).map_err(StartingError::Genesis)?;
-    let interception = interception_policy(&pirates, &sources, &bases)
+    let interception = interception_policy(&pirates, &navy, &sources, &bases)
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
     let reputation_file = data.join("data/monde-depart/reputation.json");
     let reputation = read_json(&reputation_file).map_err(StartingError::World)?;
@@ -374,6 +383,7 @@ fn add_police_officers(sources: &mut Sources, place: u64) -> Result<(), Starting
 /// and who controls it.
 fn interception_policy(
     row: &Value,
+    navy: &Value,
     sources: &Sources,
     settlements: &[Settlement],
 ) -> Option<kernel::InterceptionPolicy> {
@@ -461,6 +471,42 @@ fn interception_policy(
         repair: ticks("reparation")?,
         bounty: thousandths(&row["prime_credits"])?,
         wounded: ticks("blesses_pour_mille")?,
+        navy: Some(navy_policy(navy, sources)?),
+    })
+}
+
+/// The navies after the wanted characters: each serves the State in power at its seat.
+fn navy_policy(row: &Value, sources: &Sources) -> Option<kernel::NavyPolicy> {
+    let number = |name: &str| u32::try_from(row[name].as_u64()?).ok();
+    let organisations = &sources.world.get("organisation")?.rows;
+    let state_at = |seat: u64| {
+        let places = &sources.world.get("lieu")?.rows;
+        let place = places.iter().find(|place| place["id"] == seat)?;
+        let state = organisations
+            .iter()
+            .find(|organisation| organisation["nom"] == place["organisation_au_pouvoir"])?;
+        state["id"].as_u64()
+    };
+    let states: BTreeMap<u64, u64> = organisations
+        .iter()
+        .filter(|organisation| organisation["type"] == row["type_d_organisation"])
+        .filter_map(|navy| Some((navy["id"].as_u64()?, state_at(navy["sieger"].as_u64()?)?)))
+        .collect();
+    let mut fleets: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+    for vessel in &sources.world.get("vaisseau")?.rows {
+        if let Some(owner) = vessel["posseder_par_organisation"].as_u64()
+            && let Some(state) = states.get(&owner)
+        {
+            let vessel = EntityId(vessel["id"].as_u64()?);
+            fleets.entry(EntityId(*state)).or_default().push(vessel);
+        }
+    }
+    Some(kernel::NavyPolicy {
+        fleets,
+        seen: number("transpondeur_actif_pour_mille")?,
+        silent: number("transpondeur_coupe_pour_mille")?,
+        warning: number("sommation")?,
+        respite: number("repit")?,
     })
 }
 

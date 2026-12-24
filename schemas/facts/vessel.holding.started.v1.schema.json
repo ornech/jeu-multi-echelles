@@ -29,9 +29,11 @@
       "type": "integer",
       "enum": [
         1,
-        2
+        2,
+        3,
+        4
       ],
-      "description": "Why the vessel holds: 1, no free dock (no_free_dock); 2, a class that cannot dock (class_not_dockable)."
+      "description": "Why the vessel holds: 1, no free dock (no_free_dock); 2, a class that cannot dock (class_not_dockable); 3, a mute vessel (transponder_off); 4, the navy of the State of the station is after it (navy_check)."
     }
   }
 }

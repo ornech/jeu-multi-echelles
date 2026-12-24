@@ -210,6 +210,10 @@ pub enum IntentBody {
     /// `vessel.nav.reset` v1: the pilot resets the nav computer; a vessel in flight cuts its
     /// thrust and drifts, ready for a new departure order.
     NavReset,
+    /// Switches the transponder of the vessel of the character (specs/noyau/interception.md).
+    TransponderSet {
+        on: bool,
+    },
     /// `vessel.join` v1: the pilot leaves to join the drifting vessel of another player.
     VesselJoin {
         registration: String,
@@ -371,6 +375,7 @@ impl IntentBody {
                 | IntentBody::JumpOrder { .. }
                 | IntentBody::ClearanceOrder { .. }
                 | IntentBody::NavReset
+                | IntentBody::TransponderSet { .. }
                 | IntentBody::VesselJoin { .. }
                 | IntentBody::FuelGive { .. }
                 | IntentBody::RefuelRequest

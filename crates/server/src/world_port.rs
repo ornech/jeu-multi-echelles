@@ -222,6 +222,9 @@ pub trait WorldPort: Send {
     fn wanted_notices(&self, _character: EntityId) -> Vec<(EntityId, String, i64)> {
         Vec::new()
     }
+    fn has_navy(&self, _state: EntityId) -> bool {
+        false
+    }
     fn police_authority(&self, station: EntityId) -> EntityId {
         station
     }
@@ -755,6 +758,9 @@ impl WorldPort for Kernel {
     }
     fn wanted_notices(&self, character: EntityId) -> Vec<(EntityId, String, i64)> {
         Kernel::wanted_notices(self, character)
+    }
+    fn has_navy(&self, state: EntityId) -> bool {
+        Kernel::has_navy(self, state)
     }
     fn police_authority(&self, station: EntityId) -> EntityId {
         Kernel::police_authority(self, station)

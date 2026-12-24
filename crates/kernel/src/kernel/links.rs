@@ -162,6 +162,14 @@ impl Kernel {
             .presence
             .commanded_vessels()
             .filter(|&other| other != vessel && self.in_radio_reach(vessel, other))
+            // A mute vessel is known only by those already close to it.
+            .filter(|&other| {
+                !state.interceptions.is_silent(other)
+                    || matches!(
+                        self.link_status(vessel, other),
+                        LinkStatus::Joining | LinkStatus::Alongside | LinkStatus::Joined
+                    )
+            })
             .filter_map(|other| {
                 let at = state.flight.position(other, time_ms, &around).ok()?;
                 let engines = state.flight.propulsion(other, time_ms, &around).ok()?;

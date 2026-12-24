@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/vessel.transponder.set.v1.schema.json",
+  "title": "vessel.transponder.set",
+  "description": "The commander switches the transponder of the vessel.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "on"
+  ],
+  "properties": {
+    "on": {
+      "type": "boolean",
+      "description": "Whether the transponder names the vessel."
+    }
+  }
+}

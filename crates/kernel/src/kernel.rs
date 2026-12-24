@@ -1708,6 +1708,11 @@ impl Kernel {
             body @ (IntentBody::VesselJoin { .. }
             | IntentBody::FuelGive { .. }
             | IntentBody::RefuelRequest) => self.records_between(fact.payload(), body),
+            IntentBody::TransponderSet { .. } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::interception::TRANSPONDER
+            ),
             IntentBody::NavReset => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared) if declared.fact.name == flight::ENGINE_CUT
@@ -2158,6 +2163,7 @@ impl Kernel {
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
             IntentBody::NavReset => return self.reset_nav(tick, intent),
+            IntentBody::TransponderSet { on } => return self.set_transponder(tick, intent, *on),
             IntentBody::VesselJoin {
                 registration,
                 acceleration_mm_s2,
@@ -2849,6 +2855,11 @@ impl Kernel {
             .state()
             .port_incidents
             .wanted_by(self.police_authority(station), character)
+    }
+
+    /// Whether a State has a navy after the characters it wants.
+    pub fn has_navy(&self, state: EntityId) -> bool {
+        self.log.state().interceptions.has_navy(state)
     }
 
     /// The authorities that want the character, with their name and the bail.
@@ -5395,6 +5406,32 @@ impl Kernel {
 
     /// A nav reset from the pilot console: a vessel in flight cuts its thrust and drifts where it
     /// is, so a new departure order can program another destination.
+    fn set_transponder(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        on: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(IntentRejection::Departure(DepartureRefusal::NotAtConsole))?;
+        if self.log.state().interceptions.is_silent(vessel) != on {
+            return Err(IntentRejection::Departure(DepartureRefusal::Refused));
+        }
+        let fact = FactPayload::Declared(Interceptions::transponder_set(vessel, on));
+        self.append_with_rules(
+            tick,
+            Some(intent.character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            vec![fact],
+        )
+        .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
+    }
+
     fn reset_nav(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
         let refused = |refusal| IntentRejection::Departure(refusal);
         if intent.character != intent.session_character {
@@ -8010,6 +8047,7 @@ impl Kernel {
                 vessel: other,
                 at: state.flight.position(other, time_ms, &around).ok()?,
                 vessel_class: &class(other)?.designation,
+                mute: state.interceptions.is_silent(other),
             })
         });
         RadarImage::On {
@@ -8027,7 +8065,12 @@ impl Kernel {
         let encounter = state.interceptions.encounter(vessel);
         let damage = state.interceptions.damage(vessel, tick);
         let aftermath = state.interceptions.aftermath(vessel, tick);
-        if encounter.is_none() && damage.is_none() && aftermath.is_none() {
+        let mute = state.interceptions.is_silent(vessel);
+        let kept_out = matches!(
+            state.flight.state(vessel, &state.around_flight()),
+            Ok(VesselState::Holding { station }) if state.interceptions.turns_away(vessel, station)
+        );
+        if encounter.is_none() && damage.is_none() && aftermath.is_none() && !mute && !kept_out {
             return None;
         }
         let attacker = encounter.and_then(|open| {
@@ -8038,8 +8081,15 @@ impl Kernel {
             Some((class.designation.clone(), registration.to_owned()))
         });
         Some(InterceptionView {
+            mute,
+            kept_out,
             encounter,
             attacker,
+            navy: encounter.and_then(|open| {
+                let name = state.population.organization_name(open.navy?)?;
+                let fires = open.since + state.interceptions.warning();
+                Some((name.to_string(), fires))
+            }),
             damage,
             fittings: self.fittings_of(vessel),
             aftermath: aftermath.map(|known| {
@@ -8053,6 +8103,11 @@ impl Kernel {
                     }),
                     wounded: known.wounded.iter().copied().filter_map(name).collect(),
                     self_wounded: known.wounded.contains(&character),
+                    navy: known
+                        .navy
+                        .and_then(|navy| state.population.organization_name(navy))
+                        .map(ToString::to_string),
+                    bail: known.bails.get(&character).copied(),
                     lost: known
                         .lost
                         .iter()
@@ -8985,12 +9040,23 @@ impl Kernel {
                     },
                     tick,
                     state.is_played_aboard(vessel, tick),
+                    state
+                        .interceptions
+                        .watched_state(vessel)
+                        .is_some_and(|navy| !state.wanted_aboard(vessel, navy, tick).is_empty()),
                 ) {
                     self.record_component_and_apply(registry, fact)?;
                 }
                 Ok(())
             }
             InterceptionDue::Unanswered { tick, vessel } => {
+                let navy = self
+                    .log
+                    .state()
+                    .interceptions
+                    .encounter(vessel)
+                    .and_then(|open| open.navy);
+                let bails = navy.map(|navy| self.bail_facts(tick, vessel, navy));
                 let fact = Interceptions::ended(vessel, Outcome::Surrendered, Damage::default());
                 self.record_component_and_apply(
                     registry,
@@ -9000,6 +9066,10 @@ impl Kernel {
                         fact,
                     },
                 )?;
+                if let Some(bails) = bails {
+                    let bails = bails.into_iter().map(FactPayload::Declared).collect();
+                    return self.append_with_rules(tick, None, None, bails);
+                }
                 self.plunder(tick, vessel)
             }
         }
@@ -9020,9 +9090,9 @@ impl Kernel {
         let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
             return Err(none);
         };
-        if self.log.state().interceptions.encounter(vessel).is_none() {
+        let Some(encounter) = self.log.state().interceptions.encounter(vessel) else {
             return Err(none);
-        }
+        };
         let damage = Damage {
             // A disabled vessel has always lost its propulsion.
             propulsion: damage.propulsion || outcome == Outcome::Defeated,
@@ -9031,6 +9101,9 @@ impl Kernel {
         let mut facts = vec![Interceptions::ended(vessel, outcome, damage)];
         if outcome == Outcome::Repelled {
             facts.extend(self.bounty_facts(vessel, intent.character));
+        }
+        if let Some(navy) = encounter.navy.filter(|_| outcome.is_looted()) {
+            facts.extend(self.bail_facts(tick, vessel, navy));
         }
         facts.extend(self.wounds(tick, vessel, intent.character, damage));
         let first = self.log.len();
@@ -9070,7 +9143,7 @@ impl Kernel {
                 }
             }
         }
-        if outcome.is_looted() {
+        if outcome.is_looted() && encounter.navy.is_none() {
             self.plunder(tick, vessel).map_err(IntentRejection::Log)?;
         }
         self.intent_fact(intent)
@@ -9104,6 +9177,30 @@ impl Kernel {
         let bounty = crate::interception::Bounty { state, due, paid };
         let mut facts = vec![Interceptions::bounty_settled(vessel, character, bounty)];
         facts.extend(bill);
+        facts
+    }
+
+    /// What the navy of `navy` collects from the wanted characters aboard: each pays its bail as
+    /// far as its credit goes, and owes the rest to the State.
+    fn bail_facts(&self, tick: u64, vessel: EntityId, navy: EntityId) -> Vec<DeclaredFact> {
+        let state = self.log.state();
+        let mut facts = Vec::new();
+        for (character, due) in state.wanted_aboard(vessel, navy, tick) {
+            let paid = self
+                .credit_available(character)
+                .unwrap_or(0)
+                .clamp(0, due.max(0));
+            let bill = Some(police_bill(navy, character, paid))
+                .filter(|bill| state.credit.check_bill(bill).is_ok());
+            let paid = if bill.is_some() { paid } else { 0 };
+            let bail = crate::interception::Bounty {
+                state: navy,
+                due,
+                paid,
+            };
+            facts.push(Interceptions::bail_settled(vessel, character, bail));
+            facts.extend(bill);
+        }
         facts
     }
 

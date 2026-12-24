@@ -5415,6 +5415,49 @@ func test_plan_nav_reset() -> bool:
 	return true
 
 
+## The data of the aboard view the COMM page reads.
+class CommSource:
+	var interception := {}
+	var wanted := []
+
+
+## COMM switches the transponder, says what it changes, why a dock is refused and how a notice ends.
+func test_comm_transponder() -> bool:
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
+	var source := CommSource.new()
+	source.wanted = [{"authority": "Tharsis", "bail": 2500000, "decimals": 3, "navy": true}]
+	var unit: Control = view.units[0]
+	var screen: MfdScreen = unit.screen
+	screen.aboard = source
+	view.show_page("comm", 0)
+	await _redrawn(view)
+	var shown := func(key: String) -> bool: return screen.t(key).get_slice("\n", 0) in screen.drawn
+	expect(shown.call("comm.effect_on") and not shown.call("comm.kept_out_mute"), "on: %s" % [screen.drawn])
+	expect(" ".join(screen.drawn).contains("Tharsis"), "the notice is not told")
+	expect(" ".join(screen.drawn).contains("marine"), "the navy after the player is not told")
+	var asked := []
+	view.transponder_asked.connect(func(on: bool) -> void: asked.append(on))
+	var key := _whole_key(unit, "key.transponder")
+	expect(key >= 0 and _lit(unit, key), "the key is not lit with the transponder on")
+	unit.press(key)
+	source.interception = {"mute": true, "kept_out": true}
+	unit.refresh()
+	await _redrawn(view)
+	expect(shown.call("comm.effect_off") and shown.call("comm.kept_out_mute"), "off: %s" % [screen.drawn])
+	unit.press(key)
+	expect(asked == [false, true], "asked %s" % [asked])
+	source.interception = {"kept_out": true}
+	unit.refresh()
+	await _redrawn(view)
+	expect(shown.call("comm.kept_out_navy"), "the check of the navy: %s" % [screen.drawn])
+	view.queue_free()
+	return true
+
+
 func test_plan_page() -> bool:
 	var message := _pilot_message(0, 0)
 	message.vessel.berth = "Quai Berceau"
@@ -7411,6 +7454,7 @@ func test_cockpit_clamps_heard() -> bool:
 
 const Combat := preload("res://pilot/combat.gd")
 const Aftermath := preload("res://pilot/aftermath.gd")
+const EncounterPanel := preload("res://pilot/encounter_panel.gd")
 const Hull := preload("res://pilot/hull.gd")
 
 
@@ -7663,6 +7707,50 @@ func test_attack_aftermath() -> bool:
 	return true
 
 
+## The navy gives time to surrender: nobody fires before, unless the player does.
+func test_navy_hail() -> bool:
+	var message := _attacked_message([{"hp": 6}])
+	message.interception.attack.navy = {"state": "Tharsis", "fires_ms": 1000000 + 12 * 60000}
+	var fight := Combat.new()
+	fight.rng.seed = 5
+	fight.take(message, 24.0)
+	expect(is_equal_approx(fight.warning_s, 30.0), "a warning of %.1f s" % fight.warning_s)
+	var shots := [0, 0]
+	fight.fired.connect(func(ours: bool) -> void: shots[0 if ours else 1] += 1)
+	var texts := Texts.new()
+	var host := Control.new()
+	root.add_child(host)
+	var panel := EncounterPanel.new(texts, fight)
+	host.add_child(panel)
+	panel.refresh()
+	expect("Tharsis" in panel._title.text and "30" in panel._detail.text, "hail: %s / %s"
+			% [panel._title.text, panel._detail.text])
+	expect("caution" in panel.surrender.text, "the button says %s" % panel.surrender.text)
+	for i in 29 * 60:
+		fight.step(1.0 / 60.0)
+	expect(shots == [0, 0], "shots during the warning: %s" % [shots])
+	for i in 8 * 60:
+		fight.step(1.0 / 60.0)
+	expect(shots[0] == 0 and shots[1] > 0, "after the warning, only the navy fires: %s" % [shots])
+	message.interception.attack.since_ms += 1
+	fight.take(message, 24.0)
+	shots.fill(0)
+	fight._damage_attacker(1.0)
+	expect(not fight.warned(), "the navy waits although it is fired at")
+	for i in 20 * 60:
+		fight.step(1.0 / 60.0)
+	expect(shots[0] > 0 and shots[1] > 0, "a fight chosen is not fought: %s" % [shots])
+	host.free()
+	fight.free()
+	var bail := {"state": "Tharsis", "due": 2500000, "paid": 2500000, "decimals": 3}
+	var aftermath := {"ended_ms": 1, "outcome": "surrendered", "navy": "Tharsis", "bail": bail}
+	expect("dette" not in Aftermath.lines(aftermath, texts).notice, "a bail paid leaves a debt")
+	bail.paid = 500000
+	var told: String = Aftermath.lines(aftermath, texts).notice
+	expect("dette" in told and "Tharsis" in told, "the debt left is hidden: %s" % told)
+	return true
+
+
 ## A contract kept for better known carriers shows but cannot be taken.
 func test_reserved_contract() -> bool:
 	var terminal := CommercialTerminal.new()
@@ -7724,9 +7812,10 @@ func test_turret_targets() -> bool:
 	view.man_turret(true)
 	var instruments: Control = view.instruments
 	expect(instruments.visible, "the gunner has instruments")
-	view.radar.receive(_radar_message(1, [_blip(3.0e6, 4.0e6, "R01"), _blip(-2.0e7, 0.0, "R02")]),
-			Time.get_ticks_msec())
+	view.radar.receive(_radar_message(1, [_blip(3.0e6, 4.0e6, "R01"), _blip(-2.0e7, 0.0, "R02"),
+			_blip(-4.0e7, 0.0, "")]), Time.get_ticks_msec())
 	view._process(0.016)
+	expect(instruments._targets.size() == 3, "an echo without a name is left out of the scope")
 	expect(view.near_field.visible, "the barrels are seen without an attack")
 	expect(instruments.target().is_empty(), "nothing is selected at first")
 	instruments.step_target(1)

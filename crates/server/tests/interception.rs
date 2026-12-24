@@ -1,4 +1,4 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T18).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T24).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,6 +11,7 @@ use kernel::{
 use world::starting::StartingWorld;
 
 const DEPARTURE: u64 = 10;
+const NOTICE: &str = "station.police.wanted.issued";
 /// A container put aboard by the test: the vessel starts without any.
 const CONTAINER: EntityId = EntityId(990_000_000);
 
@@ -781,4 +782,247 @@ fn the_parts_of_a_vessel_change_its_encounters() {
     assert_eq!(voyage.kernel.crew_hp(voyage.player), before);
     let aftermath = voyage.aftermath(since + 1).unwrap();
     assert!(!aftermath.self_wounded && aftermath.wounded.is_empty());
+}
+
+/// A world whose pirates are quiet and whose navies find every vessel they can name, and none of
+/// the mute ones.
+fn patrolled(policy: &mut InterceptionPolicy) {
+    everywhere(0)(policy);
+    let navy = policy.navy.as_mut().expect("navies");
+    navy.seen = 1000;
+    navy.silent = 0;
+    // The State of the start has no navy of its own.
+    let fleet = navy.fleets.values().next().unwrap().clone();
+    let state = policy.territories[&moored().1].state.expect("a State");
+    navy.fleets.insert(state, fleet);
+}
+
+impl Voyage {
+    /// A patrolled world where the test itself has characters wanted.
+    fn patrolled(loaded: bool) -> Self {
+        let notice = kernel::FactTypeDefinition {
+            name: NOTICE.to_owned(),
+            version: 1,
+            emitters: vec![kernel::Emitter::WorldEngine],
+            fields: ["authority", "target", "amount"]
+                .map(|field| (field.to_owned(), kernel::FieldKind::Integer))
+                .into(),
+            optional: Default::default(),
+            variables: BTreeMap::new(),
+        };
+        let kernel = world_defined(
+            |policies| patrolled(policies.interception.as_mut().unwrap()),
+            vec![FactPayload::FactTypeDefined(Box::new(notice))],
+        );
+        Self::aboard(kernel, loaded)
+    }
+
+    /// The player, wanted by the State of the place the vessel is moored at.
+    fn wanted(bail: i64) -> Self {
+        let mut voyage = Self::patrolled(false);
+        voyage.want(DEPARTURE, voyage.payer(), bail);
+        voyage
+    }
+
+    fn want(&mut self, tick: u64, state: EntityId, bail: i64) {
+        let fact = kernel::TypeRef {
+            name: NOTICE.to_owned(),
+            version: 1,
+        };
+        let fields = BTreeMap::from([
+            ("authority".to_owned(), state.0 as i64),
+            ("target".to_owned(), self.player.0 as i64),
+            ("amount".to_owned(), bail),
+        ]);
+        self.kernel
+            .inject_source_fact(tick, kernel::Emitter::WorldEngine, fact, fields)
+            .expect("wanted");
+    }
+
+    fn transponder(&mut self, tick: u64, on: bool) {
+        self.submit(tick, IntentBody::TransponderSet { on })
+            .expect("switched");
+    }
+
+    /// Jumps to the first place with a dock that `chosen` accepts, once cleared; the tick of
+    /// the jump is returned.
+    fn jump(&mut self, chosen: impl Fn(EntityId) -> bool) -> u64 {
+        let (_, berth, _) = moored();
+        let mut docks = self.kernel.docks().into_iter();
+        let destination = docks
+            .find(|(place, _, _)| *place != berth && chosen(*place))
+            .unwrap()
+            .1;
+        self.order_clearance(DEPARTURE).unwrap();
+        (DEPARTURE..DEPARTURE + 400)
+            .find(|tick| {
+                self.kernel.advance_to(*tick).unwrap();
+                let order = IntentBody::JumpOrder {
+                    destination: destination.clone(),
+                    overdrive_pct: 100,
+                };
+                self.submit(*tick, order).is_ok()
+            })
+            .expect("a jump once cleared")
+    }
+
+    fn kept_out(&self, tick: u64) -> bool {
+        self.kernel
+            .interception_of(self.player, tick)
+            .is_some_and(|view| view.kept_out)
+    }
+}
+
+/// IN-T19: the navy hails the vessel of a wanted character, whatever its hold; who gives up pays
+/// the bail as far as the credit goes, owes the rest to the State and keeps the cargo.
+#[test]
+fn the_navy_collects_the_bail_of_a_wanted_character() {
+    for answered in [true, false] {
+        let mut voyage = Voyage::patrolled(true);
+        let (state, cargo) = (voyage.payer(), voyage.cargo());
+        let (held, treasury) = (voyage.balance(voyage.player), voyage.balance(state));
+        assert!(held > 0);
+        voyage.want(DEPARTURE, state, held + 5_000);
+        voyage.order_clearance(DEPARTURE).unwrap();
+        let since = voyage.attack_within(DEPARTURE, 30).expect("stopped");
+        let view = voyage.kernel.interception_of(voyage.player, since).unwrap();
+        let (name, fires) = view.navy.expect("a navy");
+        let until = view.encounter.unwrap().until;
+        assert!(!name.is_empty() && since < fires && fires < until);
+        let ended = if answered {
+            voyage
+                .resolve(since + 1, Outcome::Surrendered, Damage::default())
+                .unwrap();
+            since + 1
+        } else {
+            (since..since + 60)
+                .find(|tick| {
+                    voyage.kernel.advance_to(*tick).unwrap();
+                    !voyage.under_attack(*tick)
+                })
+                .expect("an end")
+        };
+        let told = voyage.aftermath(ended).unwrap();
+        let (due, paid) = told.bail.expect("a bail");
+        assert_eq!(told.navy, Some(name));
+        assert_eq!(due, held + 5_000);
+        assert!(paid > 0 && paid <= held);
+        assert_eq!(voyage.balance(voyage.player), held - paid);
+        assert!(voyage.balance(state) >= treasury.min(0) + paid);
+        assert_eq!(voyage.kernel.fines_owed(voyage.player), due - paid);
+        assert!(voyage.kernel.wanted_notices(voyage.player).is_empty());
+        assert_eq!(voyage.cargo(), cargo);
+    }
+}
+
+/// IN-T20: the navy leaves the others alone; driving it off brings no bounty and the notice stays.
+#[test]
+fn the_navy_only_wants_the_wanted() {
+    let mut quiet = Voyage::patrolled(true);
+    quiet.order_clearance(DEPARTURE).unwrap();
+    assert!(quiet.attack_within(DEPARTURE, 30).is_none());
+
+    let mut voyage = Voyage::wanted(5_000);
+    voyage.order_clearance(DEPARTURE).unwrap();
+    let since = voyage.attack_within(DEPARTURE, 30).expect("stopped");
+    voyage
+        .resolve(since + 1, Outcome::Repelled, Damage::default())
+        .unwrap();
+    let told = voyage.aftermath(since + 1).unwrap();
+    assert_eq!((told.bounty, told.bail), (None, None));
+    assert_eq!(voyage.kernel.wanted_notices(voyage.player).len(), 1);
+}
+
+/// IN-T21: a mute vessel is only an echo; its transponder switched on again near the place names
+/// it to the navy.
+#[test]
+fn a_mute_vessel_escapes_the_navy_until_it_names_itself() {
+    let mut voyage = Voyage::wanted(5_000);
+    voyage.transponder(DEPARTURE, false);
+    voyage.order_clearance(DEPARTURE).unwrap();
+    assert!(voyage.attack_within(DEPARTURE, 8).is_none());
+    let view = voyage
+        .kernel
+        .interception_of(voyage.player, DEPARTURE + 8)
+        .unwrap();
+    assert!(view.mute);
+    voyage.transponder(DEPARTURE + 8, true);
+    assert!(voyage.attack_within(DEPARTURE + 8, 10).is_some());
+}
+
+/// IN-T22: a place under a State keeps a mute vessel waiting until it names itself, and a wanted
+/// character until its navy has seen to it.
+#[test]
+fn a_state_keeps_a_mute_vessel_out() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let state_of = |place: EntityId| policy.territories.get(&place).and_then(|at| at.state);
+    for wanted in [false, true] {
+        let mut voyage = Voyage::patrolled(false);
+        voyage.transponder(DEPARTURE, false);
+        let jumped = voyage.jump(|place| {
+            state_of(place)
+                .is_some_and(|state| policy.navy.as_ref().unwrap().fleets.contains_key(&state))
+        });
+        let held = (jumped..jumped + 5_000)
+            .find(|tick| {
+                voyage.kernel.advance_to(*tick).unwrap();
+                voyage.kept_out(*tick)
+            })
+            .expect("kept out");
+        voyage.kernel.advance_to(held + 50).unwrap();
+        assert!(voyage.kept_out(held + 50));
+        assert_eq!(voyage.kernel.moored_at(voyage.vessel), None);
+        if wanted {
+            for place in policy.territories.values().filter_map(|at| at.state) {
+                voyage.want(held + 50, place, 5_000);
+            }
+        }
+        voyage.transponder(held + 50, true);
+        let stopped = voyage.attack_within(held + 50, 10);
+        assert_eq!(stopped.is_some(), wanted);
+        if let Some(since) = stopped {
+            assert_eq!(voyage.kernel.moored_at(voyage.vessel), None);
+            voyage
+                .resolve(since, Outcome::Surrendered, Damage::default())
+                .unwrap();
+        }
+        voyage.kernel.advance_to(held + 70).unwrap();
+        assert!(voyage.kernel.moored_at(voyage.vessel).is_some());
+    }
+}
+
+/// IN-T23: a place without a State takes a mute vessel.
+#[test]
+fn a_council_takes_a_mute_vessel() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let mut voyage = Voyage::patrolled(false);
+    voyage.transponder(DEPARTURE, false);
+    let jumped = voyage.jump(|place| {
+        let place = policy.territories.get(&place);
+        place.is_some_and(|at| at.state.is_none())
+    });
+    let docked = (jumped..jumped + 5_000).any(|tick| {
+        voyage.kernel.advance_to(tick).unwrap();
+        assert!(!voyage.kept_out(tick));
+        voyage.kernel.moored_at(voyage.vessel).is_some()
+    });
+    assert!(docked);
+}
+
+/// IN-T24: every State with a navy has its fleet, and a mute vessel is found less often.
+#[test]
+fn every_navy_serves_its_state() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let navy = policy.navy.as_ref().unwrap();
+    let navies = source().sources.world["organisation"].rows.iter();
+    let count = navies.filter(|row| row["type"] == "marine").count();
+    assert_eq!(navy.fleets.len(), count);
+    assert!(navy.fleets.values().all(|fleet| !fleet.is_empty()));
+    let states: Vec<_> = policy
+        .territories
+        .values()
+        .filter_map(|at| at.state)
+        .collect();
+    assert!(navy.fleets.keys().all(|state| states.contains(state)));
+    assert!(navy.silent < navy.seen);
 }

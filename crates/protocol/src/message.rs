@@ -1442,6 +1442,9 @@ pub struct WantedNotice {
     pub decimals: u32,
     /// The character is at a place of this authority, whose counters are closed to it.
     pub here: bool,
+    /// The navy of this authority looks for the character around its places.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub navy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1627,6 +1630,12 @@ mod reason_list_tests {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Interception {
+    /// The transponder is off: the others only have an echo.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mute: bool,
+    /// The station refuses its docks to a mute vessel, or while its navy looks for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept_out: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attack: Option<Attack>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1643,6 +1652,12 @@ pub struct Aftermath {
     pub outcome: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bounty: Option<SettledBounty>,
+    /// The State whose navy stopped the vessel; absent for pirates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navy: Option<String>,
+    /// What the reader owed that State, and paid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bail: Option<SettledBounty>,
     /// Names of the people hurt, the reader left out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wounded: Vec<String>,
@@ -1652,7 +1667,7 @@ pub struct Aftermath {
     pub lost: Vec<LostGoods>,
 }
 
-/// The bounty of the State that controls the place: `paid` falls short of `due` when its treasury does.
+/// A sum settled with a State. The bounty of the State that controls the place: `paid` falls short of `due` when its treasury does.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SettledBounty {
@@ -1686,6 +1701,17 @@ pub struct Attack {
     /// Percentage its cannon adds to the damage it deals.
     #[serde(default)]
     pub cannon_power: u32,
+    /// The navy that stops the vessel; absent for pirates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navy: Option<NavyHail>,
+}
+
+/// A navy that wants someone aboard: it hails first, and opens fire at `fires_ms`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NavyHail {
+    pub state: String,
+    pub fires_ms: u64,
 }
 
 /// The systems out of order until the crew has repaired them.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.interception.drawn.v1.schema.json",
   "title": "vessel.interception.drawn",
-  "description": "The draw of a watched vessel: with an attacker and a deadline when pirates close in.",
+  "description": "The draw of a watched vessel: with an attacker and a deadline when pirates or a navy close in.",
   "x-kinds": [
     "world"
   ],
@@ -26,6 +26,10 @@
     "until": {
       "type": "integer",
       "description": "Tick at which the vessel escapes, present with the attacker."
+    },
+    "authority": {
+      "type": "integer",
+      "description": "State whose navy stops the vessel, absent for pirates."
     }
   }
 }

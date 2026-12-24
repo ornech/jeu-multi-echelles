@@ -1,6 +1,6 @@
 extends RefCounted
 ## What an attack leaves behind, put into words: the people hurt, the goods lost, the bounty of the
-## State that controls the place.
+## State that controls the place, the bail its navy collected.
 
 const Amounts := preload("res://scripts/amounts.gd")
 
@@ -30,4 +30,10 @@ static func lines(aftermath: Dictionary, texts: RefCounted) -> Dictionary[String
 		told["bounty" if paid > 0 else "notice"] = texts.text(
 				"client.combat.aftermath.bounty_" + key, {"state": str(bounty.state),
 				"paid": Amounts.credit(paid, decimals), "due": Amounts.credit(due, decimals)})
+	var bail: Dictionary = aftermath.get("bail", {})
+	if not bail.is_empty():
+		var rest := int(bail.due) - int(bail.paid)
+		told["notice"] = texts.text("client.combat.aftermath.bail_" + ("debt" if rest > 0 else "paid"), {
+				"state": str(bail.state), "paid": Amounts.credit(int(bail.paid), int(bail.decimals)),
+				"rest": Amounts.credit(rest, int(bail.decimals))})
 	return told

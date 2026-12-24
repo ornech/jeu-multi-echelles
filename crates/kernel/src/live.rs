@@ -269,15 +269,15 @@ impl LiveState {
             cargo: &self.cargo,
             space: &self.space,
             dock_sizes: &self.dock_sizes,
+            interceptions: &self.interceptions,
         };
         // The place a departure leaves is known only until the flight follows it.
-        let exposed = self
-            .interceptions
-            .exposed(fact)
-            .and_then(|(vessel, place)| {
-                let place = place.or_else(|| self.flight.origin(vessel, &around))?;
-                Some((vessel, place))
-            });
+        let exposed = self.interceptions.exposed(fact).and_then(|exposure| {
+            let place = exposure
+                .place
+                .or_else(|| self.flight.origin(exposure.vessel, &around))?;
+            Some((exposure, place))
+        });
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
         }
@@ -297,11 +297,17 @@ impl LiveState {
             self.interceptions
                 .follow_loss(vessel, *good, *quantity, fact.tick());
         }
-        if let Some((vessel, place)) = exposed
-            && self.cargo.load_of(vessel).is_ok_and(|load| load > 0)
-            && self.is_played_aboard(vessel, fact.tick())
+        if let Some((exposure, place)) = exposed
+            && self.is_played_aboard(exposure.vessel, fact.tick())
         {
-            self.interceptions.watch(vessel, place, fact.tick());
+            let vessel = exposure.vessel;
+            let loaded = self.cargo.load_of(vessel).is_ok_and(|load| load > 0);
+            let wanted = self
+                .interceptions
+                .state_of(place)
+                .is_some_and(|state| !self.wanted_aboard(vessel, state, fact.tick()).is_empty());
+            self.interceptions
+                .watch(exposure, place, loaded, wanted, fact.tick());
         }
         let around = supply::Around {
             entities: &self.entities,
@@ -317,6 +323,7 @@ impl LiveState {
                 cargo: &self.cargo,
                 space: &self.space,
                 dock_sizes: &self.dock_sizes,
+                interceptions: &self.interceptions,
             },
         };
         self.supply.follow(fact, &around);
@@ -335,6 +342,7 @@ impl LiveState {
                 cargo: &self.cargo,
                 space: &self.space,
                 dock_sizes: &self.dock_sizes,
+                interceptions: &self.interceptions,
             },
         };
         self.rescue.follow(fact, &around);
@@ -470,8 +478,27 @@ impl LiveState {
 
     /// Whether a present player stands aboard `vessel`.
     pub(crate) fn is_played_aboard(&self, vessel: EntityId, tick: u64) -> bool {
-        self.needs.present().any(|character| {
-            let room = self.presence.room_of(character, tick, &self.catalog, |aboard| {
+        self.played_aboard(vessel, tick).next().is_some()
+    }
+
+    /// The characters of the players aboard `vessel` that `authority` wants, with their bail.
+    pub(crate) fn wanted_aboard(
+        &self,
+        vessel: EntityId,
+        authority: EntityId,
+        tick: u64,
+    ) -> Vec<(EntityId, i64)> {
+        self.played_aboard(vessel, tick)
+            .filter_map(|character| {
+                let bail = self.port_incidents.wanted_by(authority, character)?;
+                Some((character, bail))
+            })
+            .collect()
+    }
+
+    fn played_aboard(&self, vessel: EntityId, tick: u64) -> impl Iterator<Item = EntityId> + '_ {
+        self.needs.present().filter(move |character| {
+            let room = self.presence.room_of(*character, tick, &self.catalog, |aboard| {
                 self.cargo.class_of(aboard)
             });
             matches!(room, crate::presence::RoomOf::InRoom { vessel: aboard, .. } if aboard == vessel)
@@ -545,6 +572,7 @@ impl LiveState {
             cargo: &self.cargo,
             space: &self.space,
             dock_sizes: &self.dock_sizes,
+            interceptions: &self.interceptions,
         }
     }
 

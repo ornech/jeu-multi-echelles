@@ -53,6 +53,8 @@ pub(crate) struct Seen<'a> {
     pub vessel: EntityId,
     pub at: OrbitalPoint,
     pub vessel_class: &'a str,
+    /// Its transponder is off: only its echo shows.
+    pub(crate) mute: bool,
 }
 
 impl Radar {
@@ -120,10 +122,11 @@ impl Radar {
                         Blip {
                             dx_m: metres(dx),
                             dy_m: metres(dy),
-                            vessel_class: s.vessel_class.into(),
+                            vessel_class: if s.mute { "" } else { s.vessel_class }.into(),
                             registration: self
                                 .registrations
                                 .get(&s.vessel)
+                                .filter(|_| !s.mute)
                                 .cloned()
                                 .unwrap_or_default(),
                         },

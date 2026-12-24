@@ -82,6 +82,10 @@ const DOCKING_VERSION: u32 = 2;
 /// Why a vessel holds (`vessel.holding.started`, field `reason`).
 const NO_FREE_DOCK: i64 = 1;
 const CLASS_NOT_DOCKABLE: i64 = 2;
+/// The station takes no vessel whose transponder is off (specs/noyau/interception.md).
+const TRANSPONDER_OFF: i64 = 3;
+/// The navy of the State of the station is after the vessel (the same specification).
+const NAVY_CHECK: i64 = 4;
 
 /// The unit of the tanks, the reasons that move fuel and the properties read on a vessel, as
 /// the catalogue names them (`flight.convention.defined`): the component names none (FL-I7).
@@ -445,6 +449,8 @@ pub(crate) struct Around<'a> {
     pub(crate) cargo: &'a Cargo,
     pub(crate) space: &'a Space,
     pub(crate) dock_sizes: &'a DockSizes,
+    /// Which stations keep a mute vessel out.
+    pub(crate) interceptions: &'a crate::interception::Interceptions,
 }
 
 /// The tanks and flights of a region.
@@ -1028,6 +1034,7 @@ impl Flight {
             .filter(|(vessel, course)| {
                 matches!(course, Course::Holding { station: near, cause: None } if *near == station)
                     && dockable(**vessel, around)
+                    && !around.interceptions.turns_away(**vessel, station)
                     && (freed_dock
                         .is_some_and(|dock| footprint_fits(**vessel, station, dock, around))
                         || free_compatible_dock(**vessel, station, around).is_some())
@@ -1043,6 +1050,21 @@ impl Flight {
                     cause: Some(cause.to_string()),
                 },
             );
+            self.due.insert((tick, vessel));
+        }
+    }
+
+    /// What may have kept a holding vessel out has changed: it asks for a dock again, if one is
+    /// free.
+    fn ask_again(&mut self, vessel: EntityId, cause: &str, tick: u64, around: &Around) {
+        if let Some(Course::Holding {
+            station,
+            cause: waiting @ None,
+        }) = self.courses.get_mut(&vessel)
+            && dockable(vessel, around)
+            && free_compatible_dock(vessel, *station, around).is_some()
+        {
+            *waiting = Some(cause.to_string());
             self.due.insert((tick, vessel));
         }
     }
@@ -1761,6 +1783,12 @@ impl Flight {
                 if declared.fact.version == VERSION || Self::is_current_docking(&declared.fact) =>
             {
                 let vessel = field(declared, "vessel_id").ok().and_then(entity);
+                if let Some(vessel) = vessel
+                    && crate::interception::may_let_in(declared)
+                {
+                    self.ask_again(vessel, fact.id(), fact.tick(), around);
+                    return None;
+                }
                 let freed = vessel
                     .filter(|vessel| !self.courses.contains_key(vessel))
                     .and_then(|vessel| {
@@ -2133,17 +2161,22 @@ impl Flight {
             ) => {
                 let mut fields = alloc::vec![("vessel_id", id), ("station", integer(*station))];
                 let free = free_compatible_dock(vessel, *station, around);
-                match free.filter(|_| dockable(vessel, around)) {
+                let turned_away = around.interceptions.turns_away(vessel, *station);
+                match free.filter(|_| dockable(vessel, around) && !turned_away) {
                     Some(dock) => {
                         version = DOCKING_VERSION;
                         fields.push(("dock", i64::from(dock)));
                         (DOCKING_COMPLETED, cause, fields)
                     }
                     None => {
-                        let reason = if dockable(vessel, around) {
-                            NO_FREE_DOCK
-                        } else {
+                        let reason = if !dockable(vessel, around) {
                             CLASS_NOT_DOCKABLE
+                        } else if around.interceptions.is_silent(vessel) && turned_away {
+                            TRANSPONDER_OFF
+                        } else if turned_away {
+                            NAVY_CHECK
+                        } else {
+                            NO_FREE_DOCK
                         };
                         fields.push(("reason", reason));
                         (HOLDING_STARTED, cause, fields)

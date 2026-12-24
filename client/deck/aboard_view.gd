@@ -175,6 +175,8 @@ var notice := ""
 var quests: Array = []
 ## The authorities that want the character, with the bail each asks for.
 var wanted: Array = []
+## What the vessel knows of its transponder, of the attack on it and of its damage.
+var interception: Dictionary = {}
 ## Requests refused by the player: the refusal stays in the client (QC-R8).
 var _refused_quests := {}
 ## No walking while the screens of the console are open.
@@ -589,6 +591,7 @@ func receive(message: Dictionary) -> void:
 	quests_received.emit(quests)
 	_receive_wanted(message.get("wanted", []))
 	wanted_received.emit(wanted)
+	interception = message.get("interception", {})
 	_trace_connection("view.receive tick=%s state=%s room=%s shown=%s pending=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),
 		message.get("me", {}).get("room", "?"), shown_room, pending])
@@ -4525,6 +4528,8 @@ func _receive_wanted(list: Array) -> void:
 	for entry: Dictionary in wanted:
 		if not known.has(str(entry.authority)):
 			_police_verdict = texts.text("client.police.wanted", _wanted_values(entry))
+			if entry.get("navy", false):
+				_police_verdict += " " + texts.text("client.police.wanted_navy")
 			_police_verdict_left = 20.0
 
 

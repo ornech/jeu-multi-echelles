@@ -374,6 +374,9 @@ msgstr "{km} km"
 msgid "client.radar.label"
 msgstr "{class} · {registration}"
 
+msgid "client.radar.echo"
+msgstr "Écho sans nom"
+
 msgid "vessel_class.belt_shuttle"
 msgstr "Navette de ceinture"
 
@@ -1740,17 +1743,29 @@ msgstr "TRANSPONDEUR"
 msgid "client.mfd.comm.state"
 msgstr "État"
 
-msgid "client.mfd.comm.code"
-msgstr "Code"
+msgid "client.mfd.comm.on"
+msgstr "ALLUMÉ"
 
-msgid "client.mfd.comm.unavailable"
-msgstr "PROJECTION SERVEUR EN ATTENTE"
+msgid "client.mfd.comm.off"
+msgstr "COUPÉ"
 
-msgid "client.mfd.comm.modes"
-msgstr "MODES"
+msgid "client.mfd.comm.effect_on"
+msgstr "Votre nom et votre position sont connus de tous.\nUne marine qui vous recherche vous trouve presque à coup sûr."
 
-msgid "client.mfd.comm.modes_list"
-msgstr "OFF · STBY · ON · IDENT"
+msgid "client.mfd.comm.effect_off"
+msgstr "Vous n'êtes plus qu'un écho radar sans nom : plus dur à retrouver.\nAucune base d'un État ne vous donne de dock."
+
+msgid "client.mfd.comm.kept_out_mute"
+msgstr "DOCK REFUSÉ : la base ne laisse pas entrer un vaisseau muet.\nRallumez le transpondeur."
+
+msgid "client.mfd.comm.kept_out_navy"
+msgstr "DOCK REFUSÉ : la marine de cet État vous cherche ici.\nAttendez son contrôle ou partez."
+
+msgid "client.mfd.comm.no_message"
+msgstr "Aucun message"
+
+msgid "client.mfd.comm.wanted_navy"
+msgstr "Caution {amount}, à payer à un poste de police\nou à sa marine, qui vous cherche près de ses bases."
 
 msgid "client.mfd.comm.messages"
 msgstr "MESSAGES"
@@ -1760,9 +1775,6 @@ msgstr "AVIS DE RECHERCHE : {authority}"
 
 msgid "client.mfd.comm.wanted_bail"
 msgstr "Caution {amount}, à payer au poste de police"
-
-msgid "client.mfd.comm.waiting_server"
-msgstr "CANAL NON DISPONIBLE"
 
 msgid "client.mfd.alarm.off"
 msgstr "ALARME"
@@ -1949,6 +1961,9 @@ msgstr "DÉPART"
 
 msgid "client.mfd.key.nav_reset"
 msgstr "RESET\nNAV"
+
+msgid "client.mfd.key.transponder"
+msgstr "TRANS-\nPONDEUR"
 
 msgid "client.mfd.key.clear"
 msgstr "DÉGAGER"
@@ -3103,6 +3118,9 @@ msgstr "Le groupe d'intervention arrive : il tire sans sommation sur une personn
 msgid "client.police.wanted"
 msgstr "Vous êtes recherché : {authority}. Ses comptoirs vous sont fermés et sa police vous arrêtera. Caution : {amount}."
 
+msgid "client.police.wanted_navy"
+msgstr "Sa marine vous cherche près de ses bases : la page COMM du cockpit règle le transpondeur."
+
 msgid "client.police.wanted_here"
 msgstr "Recherché ici : comptoirs fermés. Laissez-vous arrêter et payez la caution de {amount} pour y mettre fin."
 
@@ -3769,6 +3787,36 @@ msgstr "Cargaison cédée"
 msgid "client.combat.outcome.defeated"
 msgstr "Vaisseau pillé et endommagé"
 
+msgid "client.pilot.kept_out_mute"
+msgstr "Dock refusé : transpondeur coupé. Rallumez-le sur la page COMM."
+
+msgid "client.pilot.kept_out_navy"
+msgstr "Dock refusé : la marine de cet État vous cherche ici."
+
+msgid "client.combat.navy.surrender"
+msgstr "Se rendre et payer la caution"
+
+msgid "client.combat.navy.attacked_by"
+msgstr "Marine de {state} : {class} {registration}"
+
+msgid "client.combat.navy.warning"
+msgstr "Stoppez et payez. Ouverture du feu dans {seconds} s"
+
+msgid "client.combat.navy.began"
+msgstr "La marine de {state} vous somme de vous rendre : répondez depuis le poste de pilotage"
+
+msgid "client.combat.navy.outcome.repelled"
+msgstr "Marine repoussée : vous restez recherché"
+
+msgid "client.combat.navy.outcome.escaped"
+msgstr "Marine distancée : vous restez recherché"
+
+msgid "client.combat.navy.outcome.surrendered"
+msgstr "Reddition acceptée"
+
+msgid "client.combat.navy.outcome.defeated"
+msgstr "Vaisseau immobilisé et arraisonné"
+
 msgid "client.combat.damaged"
 msgstr "Hors service : {systems}"
 
@@ -3810,6 +3858,12 @@ msgstr "Prime versée par {state} : {paid} sur {due}, son trésor est à sec."
 
 msgid "client.combat.aftermath.bounty_unpaid"
 msgstr "{state} doit une prime de {due} mais son trésor est vide : rien n'est versé."
+
+msgid "client.combat.aftermath.bail_paid"
+msgstr "Caution de {paid} versée à {state} : vous n'êtes plus recherché."
+
+msgid "client.combat.aftermath.bail_debt"
+msgstr "{state} a saisi {paid} ; il reste une dette de {rest}. Vous n'êtes plus recherché."
 
 msgid "onboard_system.thruster_race"
 msgstr "Propulseur de course"

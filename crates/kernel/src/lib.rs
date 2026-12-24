@@ -111,7 +111,7 @@ pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use interception::{
     AftermathView, Attacker, Damage, Encounter, FittingProperties, Fittings, InterceptionPolicy,
-    InterceptionView, Interceptions, Outcome, Territory,
+    InterceptionView, Interceptions, NavyPolicy, Outcome, Territory,
 };
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{
