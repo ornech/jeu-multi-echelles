@@ -115,7 +115,7 @@ impl Flight {
         // An empty tank flies no rendezvous.
         let trip = Some(leg)
             .filter(|leg| leg.fuel > 0)
-            .and_then(|leg| Self::interception_trip(origin, drift, leg, around).ok())
+            .and_then(|leg| Self::interception_trip((origin, None), drift, leg, around).ok())
             .filter(|trip| !trip.runs_dry)?;
         let left = fuel - trip.burned(trip.end_ms).ok()?;
         // The target keeps what it holds: only its drift matters from the arrival on.

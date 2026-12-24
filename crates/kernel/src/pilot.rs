@@ -60,6 +60,8 @@ pub struct PilotVessel {
     pub jump: Option<PilotJump>,
     /// Propulsion engines installed aboard, by definition identifier.
     pub propulsion: Vec<PropulsionEngineView>,
+    /// The vessels of the other players around the same central body, nearest first.
+    pub links: Vec<crate::kernel::VesselLink>,
 }
 
 /// A jump under way: when it started and when the vessel emerges, world milliseconds, and the

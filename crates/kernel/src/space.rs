@@ -666,6 +666,7 @@ impl Space {
     pub(crate) fn interception(
         &self,
         from: (EntityId, Option<EntityKind>),
+        drifting: Option<Motion>,
         near: (EntityId, Option<EntityKind>),
         target: impl Fn(i64) -> Result<Motion, SpaceError>,
         departure_ms: i64,
@@ -681,7 +682,10 @@ impl Space {
             )
         };
         trajectory::solve(
-            motion(&first.circles, departure_ms)?,
+            match drifting {
+                Some(start) => start,
+                None => motion(&first.circles, departure_ms)?,
+            },
             arrival,
             acceleration_mm_s2,
         )

@@ -210,6 +210,16 @@ pub enum IntentBody {
     /// `vessel.nav.reset` v1: the pilot resets the nav computer; a vessel in flight cuts its
     /// thrust and drifts, ready for a new departure order.
     NavReset,
+    /// `vessel.join` v1: the pilot leaves to join the drifting vessel of another player.
+    VesselJoin {
+        registration: String,
+        acceleration_mm_s2: i64,
+    },
+    /// `vessel.fuel.give` v1: the pilot gives fuel to the vessel alongside.
+    FuelGive {
+        registration: String,
+        quantity: i64,
+    },
     /// `cargo.container.load` v1.
     CargoLoad {
         container: EntityId,
@@ -342,6 +352,8 @@ impl IntentBody {
                 | IntentBody::JumpOrder { .. }
                 | IntentBody::ClearanceOrder { .. }
                 | IntentBody::NavReset
+                | IntentBody::VesselJoin { .. }
+                | IntentBody::FuelGive { .. }
                 | IntentBody::DeliveryContractAccept { .. }
                 | IntentBody::BasketSubmit { .. }
                 | IntentBody::DeliveryDocumentsPresent { .. }
@@ -425,6 +437,17 @@ pub enum DepartureRefusal {
     InFlight,
     /// A nav reset with no flight to stop.
     NotInFlight,
+    /// The vessel to join is under thrust or at a berth.
+    TargetNotAdrift,
+    /// The vessel to refuel is not alongside.
+    NotAlongside,
+    /// Another vessel is on its way to this one: it waits for it.
+    Awaited,
+    /// More fuel than the giver holds or than the receiver can take.
+    BadQuantity,
+    EmptyTank,
+    /// The cargo ramp is not closed.
+    RampOpen,
     /// Another player of this vessel still walks in the station.
     PlayerAshore,
     BadAcceleration,
@@ -451,6 +474,12 @@ impl DepartureRefusal {
             DepartureRefusal::SamePlace => "departure.same_place",
             DepartureRefusal::InFlight => "departure.in_flight",
             DepartureRefusal::NotInFlight => "departure.not_in_flight",
+            DepartureRefusal::TargetNotAdrift => "departure.target_not_adrift",
+            DepartureRefusal::NotAlongside => "departure.not_alongside",
+            DepartureRefusal::Awaited => "departure.awaited",
+            DepartureRefusal::BadQuantity => "departure.bad_quantity",
+            DepartureRefusal::EmptyTank => "departure.empty_tank",
+            DepartureRefusal::RampOpen => "departure.ramp_open",
             DepartureRefusal::PlayerAshore => "departure.player_ashore",
             DepartureRefusal::BadAcceleration => "departure.bad_acceleration",
             DepartureRefusal::OutOfReach => "departure.out_of_reach",

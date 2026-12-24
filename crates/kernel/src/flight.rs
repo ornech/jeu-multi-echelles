@@ -1308,8 +1308,18 @@ impl Flight {
         {
             return Err(FlightError::UnknownReason);
         }
-        let origin = self.origin(vessel, around).ok_or(FlightError::NotMoored)?;
         let target = Self::vessel(field(fact, "target")?, around)?;
+        // From a berth, or from the drift the vessel already follows.
+        let own = self
+            .drifting(vessel)
+            .filter(|_| target != vessel && self.alongside(vessel, target).is_err());
+        let origin = match own {
+            Some(own) => own.from,
+            None => self.origin(vessel, around).ok_or(FlightError::NotMoored)?,
+        };
+        if own.is_some() && self.awaited(vessel) {
+            return Err(FlightError::Awaited);
+        }
         let Some(Course::Adrift(drift)) = self.courses.get(&target) else {
             return Err(FlightError::TargetNotAdrift);
         };
@@ -1326,7 +1336,7 @@ impl Flight {
             tick,
             cause,
         };
-        Self::interception_trip(origin, *drift, leg, around)
+        Self::interception_trip((origin, own), *drift, leg, around)
     }
 
     /// The flight a clearance fact starts (specs/noyau/saut-et-emergence.md, rule 1 bis): from
@@ -1401,7 +1411,7 @@ impl Flight {
             tick,
             cause,
         };
-        let mut trip = Self::interception_trip(origin, drift, leg, around)?;
+        let mut trip = Self::interception_trip((origin, None), drift, leg, around)?;
         trip.clearance = true;
         Ok(trip)
     }
@@ -1442,7 +1452,7 @@ impl Flight {
 
     /// The flight from a berth to the vessel `leg.vessel_to` along its drift.
     fn interception_trip(
-        origin: EntityId,
+        (origin, own): (EntityId, Option<Drift>),
         drift: Drift,
         leg: Leg,
         around: &Around,
@@ -1451,6 +1461,7 @@ impl Flight {
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
         let trajectory = around.space.interception(
             place(origin),
+            own.map(|own| own.motion(departure_ms)).transpose()?,
             place(drift.from),
             |time_ms| drift.motion(time_ms),
             departure_ms,
@@ -1591,7 +1602,9 @@ impl Flight {
     ) -> Result<(EntityId, EntityId, i64), FlightError> {
         let giver = Self::vessel(field(fact, "vessel_id")?, around)?;
         let receiver = Self::vessel(field(fact, "receiver")?, around)?;
-        self.alongside(giver, receiver)?;
+        // Whichever of the two joined the other.
+        self.alongside(giver, receiver)
+            .or_else(|_| self.alongside(receiver, giver))?;
         let quantity = field(fact, "quantity")?;
         if quantity < 1 || quantity > self.tank(giver) || quantity > self.room(receiver, around)? {
             return Err(FlightError::BadQuantity);
@@ -1787,6 +1800,7 @@ impl Flight {
                     .plan_rendezvous(declared, around, tick, fact.id())
                     .ok()?;
                 self.destinations.remove(&vessel);
+                self.cast_off(&[vessel], trip.departure_ms);
                 self.start(vessel, trip, tick)?;
                 return Some((vessel, None));
             }

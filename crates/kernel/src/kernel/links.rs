@@ -1,0 +1,310 @@
+//! What the vessels of the played characters do for each other in flight
+//! (`docs/decisions/2026-12-24-equipage-de-joueurs.md`): they know where the others are, one joins
+//! another that drifts, and gives it fuel once alongside.
+
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use super::Kernel;
+use crate::Emitter;
+use crate::fact::{EntityId, Fact, FactPayload};
+use crate::flight::{self, FlightError, VesselState};
+use crate::intent::{DepartureRefusal, Intent, IntentBody, IntentRejection};
+use crate::presence::RoomOf;
+use crate::rule::DeclaredFact;
+use crate::space::SpaceError;
+
+/// How a linked vessel stands towards the one of the reader.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkStatus {
+    /// At a berth, or waiting for one.
+    InPort,
+    /// Without thrust: it can be joined.
+    Adrift,
+    Underway,
+    /// On its way to the vessel of the reader.
+    Joining,
+    Alongside,
+}
+
+impl LinkStatus {
+    pub fn key(self) -> &'static str {
+        match self {
+            LinkStatus::InPort => "in_port",
+            LinkStatus::Adrift => "adrift",
+            LinkStatus::Underway => "underway",
+            LinkStatus::Joining => "joining",
+            LinkStatus::Alongside => "alongside",
+        }
+    }
+}
+
+/// The vessel of another player, around the same central body.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselLink {
+    pub registration: String,
+    pub name: String,
+    pub distance_m: i64,
+    pub status: LinkStatus,
+    pub fuel: i64,
+    /// What its tank can still take.
+    pub room: i64,
+}
+
+fn refused(refusal: DepartureRefusal) -> IntentRejection {
+    IntentRejection::Departure(refusal)
+}
+
+fn field(id: EntityId) -> Result<i64, IntentRejection> {
+    i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused))
+}
+
+fn declared(name: &str, fields: [(&str, i64); 3]) -> DeclaredFact {
+    DeclaredFact {
+        fact: crate::rule::TypeRef {
+            name: name.to_string(),
+            version: 1,
+        },
+        fields: fields
+            .into_iter()
+            .map(|(name, value)| (name.to_string(), value))
+            .collect(),
+    }
+}
+
+impl Kernel {
+    /// The central body `vessel` stands around, by its label key.
+    fn frame_of(&self, vessel: EntityId) -> Option<&str> {
+        let state = self.log.state();
+        let place = match self.vessel_state(vessel) {
+            Ok(
+                VesselState::Moored { station }
+                | VesselState::Approaching { station }
+                | VesselState::Holding { station },
+            ) => station,
+            Ok(VesselState::InFlight { origin, .. }) => origin,
+            // A vessel in a jump is nowhere.
+            Ok(VesselState::Jumping { .. }) | Err(_) => return None,
+            Ok(_) => state.flight.drifts_from(vessel)?,
+        };
+        state
+            .space
+            .central_designation((place, self.kind_of(place)))
+    }
+
+    /// Whether two vessels reach each other by radio: around the same central body.
+    pub fn in_radio_reach(&self, vessel: EntityId, other: EntityId) -> bool {
+        self.frame_of(vessel)
+            .is_some_and(|frame| self.frame_of(other) == Some(frame))
+    }
+
+    fn link_status(&self, own: EntityId, other: EntityId) -> LinkStatus {
+        let joined = |vessel| match self.vessel_state(vessel) {
+            Ok(VesselState::Alongside { target }) => target,
+            _ => vessel,
+        };
+        if joined(own) == joined(other) {
+            return LinkStatus::Alongside;
+        }
+        match self.vessel_state(other) {
+            Ok(VesselState::Moored { .. } | VesselState::Holding { .. }) => LinkStatus::InPort,
+            Ok(VesselState::Adrift) => LinkStatus::Adrift,
+            Ok(VesselState::InFlight { destination, .. }) if destination == own => {
+                LinkStatus::Joining
+            }
+            _ => LinkStatus::Underway,
+        }
+    }
+
+    /// The vessels the other players command, as `vessel` knows them; nearest first.
+    pub(super) fn links_of(&self, vessel: EntityId, time_ms: i64) -> Vec<VesselLink> {
+        let state = self.log.state();
+        let around = state.around_flight();
+        let Ok(from) = state.flight.position(vessel, time_ms, &around) else {
+            return Vec::new();
+        };
+        let mut links: Vec<VesselLink> = state
+            .presence
+            .commanded_vessels()
+            .filter(|&other| other != vessel && self.in_radio_reach(vessel, other))
+            .filter_map(|other| {
+                let at = state.flight.position(other, time_ms, &around).ok()?;
+                let engines = state.flight.propulsion(other, time_ms, &around).ok()?;
+                let (dx, dy) = (
+                    i128::from(at.x_m) - i128::from(from.x_m),
+                    i128::from(at.y_m) - i128::from(from.y_m),
+                );
+                Some(VesselLink {
+                    registration: state.radar.registration_of(other)?.into(),
+                    name: state.entities.name_of(other)?.into(),
+                    distance_m: i64::try_from((dx * dx + dy * dy).isqrt()).ok()?,
+                    status: self.link_status(vessel, other),
+                    fuel: engines.fuel,
+                    room: engines.tank_capacity - engines.fuel,
+                })
+            })
+            .collect();
+        links.sort_by(|a, b| (a.distance_m, &a.registration).cmp(&(b.distance_m, &b.registration)));
+        links
+    }
+
+    /// The vessel at the console of the author, and the one another player commands under this
+    /// registration.
+    fn linked_pair(
+        &self,
+        intent: &Intent,
+        registration: &str,
+    ) -> Result<(EntityId, EntityId), IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        let state = self.log.state();
+        let target = state
+            .presence
+            .commanded_vessels()
+            .find(|&other| {
+                other != vessel && state.radar.registration_of(other) == Some(registration)
+            })
+            .ok_or(refused(DepartureRefusal::UnknownDestination))?;
+        if !self.in_radio_reach(vessel, target) {
+            return Err(refused(DepartureRefusal::OutOfReach));
+        }
+        Ok((vessel, target))
+    }
+
+    /// The pilot leaves to join the drifting vessel of another player
+    /// (specs/noyau/rendez-vous.md, section 3.4).
+    pub(super) fn order_join(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        registration: &str,
+        acceleration: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        let (vessel, target) = self.linked_pair(intent, registration)?;
+        self.propulsion_works(vessel, tick)?;
+        match self.vessel_state(vessel) {
+            Ok(VesselState::Moored { .. } | VesselState::Holding { .. } | VesselState::Adrift) => {}
+            Ok(VesselState::Alongside { target: joined }) if joined != target => {}
+            Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
+            Err(_) => return Err(refused(DepartureRefusal::Refused)),
+        }
+        if self.leaves_a_player_ashore(vessel, intent.character) {
+            return Err(refused(DepartureRefusal::PlayerAshore));
+        }
+        let state = self.log.state();
+        if state.cargo.ramp_state(vessel) != crate::cargo::RAMP_CLOSED {
+            return Err(refused(DepartureRefusal::RampOpen));
+        }
+        let allowed = state
+            .flight
+            .acceleration_cap(vessel, &state.cargo)
+            .map_err(|_| refused(DepartureRefusal::Refused))?;
+        if !(1..=allowed).contains(&acceleration) {
+            return Err(refused(DepartureRefusal::BadAcceleration));
+        }
+        let leaving = declared(
+            flight::RENDEZVOUS_PROGRAMMED,
+            [
+                ("vessel_id", field(vessel)?),
+                ("target", field(target)?),
+                ("acceleration", acceleration),
+            ],
+        );
+        self.record_between(tick, intent, leaving)?;
+        self.damage_unsecured(tick, vessel)
+            .map_err(IntentRejection::Log)?;
+        self.store_departed_containers(tick, vessel)
+            .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
+    }
+
+    /// The pilot gives fuel to the vessel alongside; it is a gift, no bill follows.
+    pub(super) fn give_fuel(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        registration: &str,
+        quantity: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        let (vessel, receiver) = self.linked_pair(intent, registration)?;
+        let given = declared(
+            flight::FUEL_TRANSFERRED,
+            [
+                ("vessel_id", field(vessel)?),
+                ("receiver", field(receiver)?),
+                ("quantity", quantity),
+            ],
+        );
+        self.record_between(tick, intent, given)?;
+        self.intent_fact(intent)
+    }
+
+    fn record_between(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        fact: DeclaredFact,
+    ) -> Result<(), IntentRejection> {
+        let by = (intent.character, intent.intent_id.clone());
+        self.record_source_by(tick, Emitter::IntentValidator, fact, Some(by))
+            .map(drop)
+            .map_err(|error| match error {
+                super::SubmitError::Log(error) => IntentRejection::Log(error),
+                super::SubmitError::Flight(error) => refused(match error {
+                    FlightError::TargetNotAdrift => DepartureRefusal::TargetNotAdrift,
+                    FlightError::NotAlongside => DepartureRefusal::NotAlongside,
+                    FlightError::Awaited => DepartureRefusal::Awaited,
+                    FlightError::BadQuantity => DepartureRefusal::BadQuantity,
+                    FlightError::EmptyTank => DepartureRefusal::EmptyTank,
+                    FlightError::Space(SpaceError::DifferentCenter) => DepartureRefusal::OutOfReach,
+                    _ => DepartureRefusal::Refused,
+                }),
+                _ => refused(DepartureRefusal::Refused),
+            })
+    }
+
+    /// Whether a fact is what an intent between two vessels wrote.
+    pub(super) fn records_between(&self, payload: &FactPayload, body: &IntentBody) -> bool {
+        let FactPayload::Declared(fact) = payload else {
+            return false;
+        };
+        let value = |name: &str| fact.fields.get(name).copied();
+        let registered = |name: &str, registration: &str| {
+            value(name)
+                .and_then(|id| u64::try_from(id).ok())
+                .and_then(|id| self.log.state().radar.registration_of(EntityId(id)))
+                == Some(registration)
+        };
+        match body {
+            IntentBody::VesselJoin {
+                registration,
+                acceleration_mm_s2,
+            } => {
+                fact.fact.name == flight::RENDEZVOUS_PROGRAMMED
+                    && registered("target", registration)
+                    && value("acceleration") == Some(*acceleration_mm_s2)
+            }
+            IntentBody::FuelGive {
+                registration,
+                quantity,
+            } => {
+                fact.fact.name == flight::FUEL_TRANSFERRED
+                    && registered("receiver", registration)
+                    && value("quantity") == Some(*quantity)
+            }
+            _ => false,
+        }
+    }
+
+    /// The vessel a character is aboard of, for its radio.
+    pub fn aboard_of(&self, character: EntityId) -> Option<EntityId> {
+        match self.room_of(character) {
+            RoomOf::InRoom { vessel, .. } => Some(vessel),
+            RoomOf::NotAboard => None,
+        }
+    }
+}

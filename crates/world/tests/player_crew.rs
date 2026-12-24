@@ -4,7 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use kernel::{EntityId, Intent, IntentBody, IntentRejection, Kernel, KernelSnapshot, VesselState};
+use kernel::{
+    EntityId, Intent, IntentBody, IntentRejection, IntentStatus, Kernel, KernelSnapshot,
+    LinkStatus, PilotVessel, PilotView, VesselLink, VesselState,
+};
 use starting_world::Sources;
 
 fn root() -> PathBuf {
@@ -45,13 +48,24 @@ struct Crew {
     captain: EntityId,
     guest: EntityId,
     station: EntityId,
+    tick_ms: u64,
 }
 
 impl Crew {
     fn submit(&mut self, who: EntityId, id: &str, body: IntentBody) -> Result<(), &'static str> {
+        self.submit_at(2, who, id, body)
+    }
+
+    fn submit_at(
+        &mut self,
+        tick: u64,
+        who: EntityId,
+        id: &str,
+        body: IntentBody,
+    ) -> Result<(), &'static str> {
         self.kernel
             .submit_intent(
-                2,
+                tick,
                 &Intent {
                     intent_id: id.into(),
                     character: who,
@@ -63,6 +77,7 @@ impl Crew {
             .map_err(|refusal| match refusal {
                 IntentRejection::Crew(refusal) => refusal.reason(),
                 IntentRejection::Shipyard(reason) => reason,
+                IntentRejection::Departure(refusal) => refusal.reason(),
                 other => panic!("{other:?}"),
             })
     }
@@ -116,8 +131,8 @@ fn shipyard(kernel: &Kernel, station: EntityId) -> u32 {
 
 /// Two players in the same port, each with the vessel it starts with.
 fn met() -> Crew {
-    static WORLD: OnceLock<(Kernel, KernelSnapshot, EntityId, EntityId)> = OnceLock::new();
-    let (kernel, start, captain, guest) = WORLD
+    static WORLD: OnceLock<(Kernel, KernelSnapshot, EntityId, EntityId, u64)> = OnceLock::new();
+    let (kernel, start, captain, guest, tick_ms) = WORLD
         .get_or_init(|| {
             let loaded = world::starting::load_files(&root(), &sources()).expect("the world loads");
             let of = |rank: usize| {
@@ -130,7 +145,8 @@ fn met() -> Crew {
             let mut kernel = loaded.kernel;
             kernel.advance_to(1).unwrap();
             let start = kernel.snapshot(1).unwrap();
-            (kernel, start, captain, guest)
+            let time = world::read_time(&world::Layout::under(&root())).expect("the time");
+            (kernel, start, captain, guest, time.region_tick_ms)
         })
         .clone();
     let vessel = kernel.vessel_view(captain).expect("aboard").vessel;
@@ -141,6 +157,7 @@ fn met() -> Crew {
         captain,
         guest,
         station,
+        tick_ms,
     };
     let module = shipyard(&crew.kernel, station);
     crew.walk(captain, module, true);
@@ -219,6 +236,20 @@ fn only_the_captain_decides_for_the_vessel() {
     let destination = "1".to_owned();
     for (id, body) in [
         ("nav", IntentBody::NavReset),
+        (
+            "join",
+            IntentBody::VesselJoin {
+                registration: "any".into(),
+                acceleration_mm_s2: 1000,
+            },
+        ),
+        (
+            "give",
+            IntentBody::FuelGive {
+                registration: "any".into(),
+                quantity: 1,
+            },
+        ),
         (
             "go",
             IntentBody::DepartureOrder {
@@ -302,4 +333,188 @@ fn the_captain_sends_a_guest_back() {
     assert!(dismissed.contains(&Err("crew.unknown_member")));
     assert_eq!(crew.vessel_of(crew.guest), former);
     assert!(!crew.kernel.is_crew_guest(crew.guest));
+}
+
+/// Two players, each at the console of its own vessel, moored in the same port.
+fn at_the_consoles() -> Crew {
+    let mut crew = met();
+    let module = shipyard(&crew.kernel, crew.station);
+    for who in [crew.captain, crew.guest] {
+        crew.walk(who, module, false);
+        for piece in crew.kernel.vessel_view(who).unwrap().plan.pieces {
+            let id = format!("to-{}-{}", who.0, piece.piece);
+            let room = piece.piece.clone();
+            let _ = crew.kernel.submit_intent(
+                2,
+                &Intent {
+                    intent_id: id,
+                    character: who,
+                    session_character: who,
+                    body: IntentBody::RoomMove { room },
+                },
+            );
+            if crew.kernel.pilot_view(who, 0) != PilotView::Unavailable {
+                break;
+            }
+        }
+    }
+    crew
+}
+
+impl Crew {
+    /// Time of a tick, in world milliseconds.
+    fn time_ms(&self, tick: u64) -> i64 {
+        i64::try_from(tick * self.tick_ms).unwrap()
+    }
+
+    fn console(&self, who: EntityId, tick: u64) -> PilotVessel {
+        match self.kernel.pilot_view(who, self.time_ms(tick)) {
+            PilotView::On(image) => image.vessel.expect("a vessel"),
+            PilotView::Unavailable => panic!("at the console"),
+        }
+    }
+
+    /// What the vessel of `who` knows of the other one.
+    fn link(&self, who: EntityId, tick: u64) -> VesselLink {
+        let [link] = &self.console(who, tick).links[..] else {
+            panic!("one other player")
+        };
+        link.clone()
+    }
+
+    fn join_order(&self, who: EntityId, tick: u64) -> IntentBody {
+        IntentBody::VesselJoin {
+            registration: self.link(who, tick).registration,
+            acceleration_mm_s2: self.console(who, tick).max_acceleration.unwrap(),
+        }
+    }
+
+    fn gift(&self, who: EntityId, tick: u64, quantity: i64) -> IntentBody {
+        IntentBody::FuelGive {
+            registration: self.link(who, tick).registration,
+            quantity,
+        }
+    }
+
+    /// `who` leaves for another port of the same central body, then cuts its thrust.
+    fn drifts(&mut self, who: EntityId, tick: u64, until: u64) {
+        let acceleration = self.console(who, tick).max_acceleration.unwrap();
+        let docks: Vec<String> = self.kernel.docks().iter().map(|d| d.1.clone()).collect();
+        let left = docks.into_iter().enumerate().any(|(rank, destination)| {
+            let body = IntentBody::DepartureOrder {
+                destination,
+                acceleration_mm_s2: acceleration,
+            };
+            self.submit_at(tick, who, &format!("leave-{}-{tick}-{rank}", who.0), body)
+                .is_ok()
+        });
+        assert!(left, "no port within reach");
+        self.kernel.advance_to(until).unwrap();
+        self.submit_at(
+            until,
+            who,
+            &format!("cut-{}-{until}", who.0),
+            IntentBody::NavReset,
+        )
+        .expect("under way");
+    }
+
+    /// The tick at which the vessel of `who` stands alongside the other one.
+    fn alongside(&mut self, who: EntityId, from: u64) -> u64 {
+        (from..from + 200_000)
+            .step_by(50)
+            .find(|&tick| {
+                self.kernel.advance_to(tick).unwrap();
+                self.link(who, tick).status == LinkStatus::Alongside
+            })
+            .expect("the vessels meet")
+    }
+}
+
+#[test]
+fn a_player_joins_another_adrift_and_gives_it_fuel() {
+    let mut crew = at_the_consoles();
+    let (captain, guest) = (crew.captain, crew.guest);
+    assert_eq!(crew.link(captain, 2).status, LinkStatus::InPort);
+    let join = crew.join_order(captain, 2);
+    assert_eq!(
+        crew.submit(captain, "early", join.clone()),
+        Err("departure.target_not_adrift")
+    );
+    crew.drifts(guest, 3, 60);
+    assert_eq!(crew.link(captain, 60).status, LinkStatus::Adrift);
+    assert!(crew.link(captain, 60).distance_m > 0);
+    let gift = crew.gift(captain, 60, 1);
+    assert_eq!(
+        crew.submit_at(60, captain, "far", gift),
+        Err("departure.not_alongside")
+    );
+    crew.submit_at(60, captain, "join", join.clone()).unwrap();
+    let resent = Intent {
+        intent_id: "join".into(),
+        character: captain,
+        session_character: captain,
+        body: join,
+    };
+    assert!(matches!(
+        crew.kernel.intent_status(&resent),
+        IntentStatus::Same(_)
+    ));
+    assert_eq!(crew.link(guest, 61).status, LinkStatus::Joining);
+    let met = crew.alongside(captain, 61);
+    assert_eq!(crew.link(guest, met).status, LinkStatus::Alongside);
+
+    // Fuel goes from either to the other, and nothing is lost.
+    let tanks = |crew: &Crew| {
+        (
+            crew.console(captain, met).fuel,
+            crew.console(guest, met).fuel,
+        )
+    };
+    let before = tanks(&crew);
+    let account = crew.kernel.credit_balance(guest);
+    let given = 10.min(crew.link(captain, met).room);
+    assert!(given > 0, "the vessel burnt something: {before:?}");
+    let gift = crew.gift(captain, met, given);
+    crew.submit_at(met, captain, "give", gift).unwrap();
+    assert_eq!(tanks(&crew), (before.0 - given, before.1 + given));
+    let back = crew.gift(guest, met, given);
+    crew.submit_at(met, guest, "back", back).unwrap();
+    assert_eq!(tanks(&crew), before);
+    assert_eq!(crew.kernel.credit_balance(guest), account, "it is a gift");
+    let too_much = crew.gift(captain, met, before.0 + 1);
+    assert_eq!(
+        crew.submit_at(met, captain, "all", too_much),
+        Err("departure.bad_quantity")
+    );
+
+    // The world replays the same.
+    let log = crew.kernel.fact_log().clone();
+    let head = log.head();
+    let restored = Kernel::restore(&crew.start, log, head).expect("replayed");
+    let now = crew.time_ms(met);
+    for who in [captain, guest] {
+        assert_eq!(
+            restored.pilot_view(who, now),
+            crew.kernel.pilot_view(who, now)
+        );
+    }
+}
+
+#[test]
+fn a_vessel_adrift_joins_another_and_each_goes_its_way() {
+    let mut crew = at_the_consoles();
+    let (captain, guest) = (crew.captain, crew.guest);
+    crew.drifts(guest, 3, 60);
+    crew.drifts(captain, 61, 90);
+    let join = crew.join_order(captain, 90);
+    crew.submit_at(90, captain, "join", join).unwrap();
+    // The one that is joined waits.
+    let away = crew.join_order(guest, 91);
+    assert!(crew.submit_at(91, guest, "away", away).is_err());
+    let met = crew.alongside(captain, 91);
+    crew.drifts(captain, met, met + 25);
+    assert_eq!(crew.link(guest, met + 25).status, LinkStatus::Adrift);
+    assert!(crew.link(guest, met + 25).distance_m > 0);
+    crew.kernel.check_live_state().unwrap();
 }

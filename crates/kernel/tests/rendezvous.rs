@@ -473,6 +473,14 @@ fn check_fleet(kernel: &Kernel, tick: u64, cuts: &[i64]) -> Tally {
         };
         let target = d.fields.get("target").copied();
         let target_adrift = target.is_some_and(|id| fleet[&id].0 == Place::Adrift);
+        if d.fact.name == PROGRAMMED {
+            // Those alongside the vessel that leaves drift on.
+            for (place, _) in fleet.values_mut() {
+                if *place == Place::Alongside(vessel) {
+                    *place = Place::Adrift;
+                }
+            }
+        }
         let (place, held) = fleet.get_mut(&vessel).expect("a vessel of the fleet");
         let since = i64::try_from(fact.tick()).unwrap() * TICK_MS;
         match d.fact.name.as_str() {
@@ -494,7 +502,11 @@ fn check_fleet(kernel: &Kernel, tick: u64, cuts: &[i64]) -> Tally {
                 other => panic!("programmed while {other:?}"),
             },
             PROGRAMMED => {
-                assert!(matches!(place, Place::Berth(_)) && *held > 0, "{place:?}");
+                assert!(
+                    matches!(place, Place::Berth(_) | Place::Adrift | Place::Alongside(_))
+                        && *held > 0,
+                    "{place:?}"
+                );
                 assert!(target_adrift, "joins a vessel that is not adrift");
                 *place = Place::Flying {
                     since,

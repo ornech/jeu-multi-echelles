@@ -135,6 +135,14 @@ impl Presence {
             && self.routine.commands(character)
     }
 
+    /// The vessels the played characters command, each once, by identifier.
+    pub(crate) fn commanded_vessels(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.crew_vessel
+            .iter()
+            .filter(|&(&character, &vessel)| self.commands_vessel(character, vessel))
+            .map(|(_, &vessel)| vessel)
+    }
+
     pub(crate) fn is_unused(&self) -> bool {
         self.convention.is_none()
             && self.rooms.is_empty()

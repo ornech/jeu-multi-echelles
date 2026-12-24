@@ -4,8 +4,10 @@
 mod contact;
 mod crew_guests;
 mod doors;
+mod links;
 
 pub use crew_guests::{InvitationView, PortPlayer};
+pub use links::{LinkStatus, VesselLink};
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
@@ -1691,6 +1693,9 @@ impl Kernel {
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::interception::ENDED
             ),
+            body @ (IntentBody::VesselJoin { .. } | IntentBody::FuelGive { .. }) => {
+                self.records_between(fact.payload(), body)
+            }
             IntentBody::NavReset => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared) if declared.fact.name == flight::ENGINE_CUT
@@ -2134,6 +2139,14 @@ impl Kernel {
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
             IntentBody::NavReset => return self.reset_nav(tick, intent),
+            IntentBody::VesselJoin {
+                registration,
+                acceleration_mm_s2,
+            } => return self.order_join(tick, intent, registration, *acceleration_mm_s2),
+            IntentBody::FuelGive {
+                registration,
+                quantity,
+            } => return self.give_fuel(tick, intent, registration, *quantity),
             IntentBody::InterceptionResolve { outcome, damage } => {
                 return self.resolve_interception(tick, intent, *outcome, *damage);
             }
@@ -4662,7 +4675,12 @@ impl Kernel {
             {
                 return Err(refused(DepartureRefusal::SamePlace));
             }
-            Ok(VesselState::Moored { .. } | VesselState::Holding { .. } | VesselState::Adrift) => {}
+            Ok(
+                VesselState::Moored { .. }
+                | VesselState::Holding { .. }
+                | VesselState::Adrift
+                | VesselState::Alongside { .. },
+            ) => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
             Err(_) => return Err(refused(DepartureRefusal::Refused)),
         }
@@ -4679,7 +4697,10 @@ impl Kernel {
         let entity =
             |id: EntityId| i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused));
         // From a drift the flight is a resumption (specs/noyau/reprise-et-remorquage.md, 3.3).
-        let adrift = matches!(state.flight.state(vessel, &around), Ok(VesselState::Adrift));
+        let adrift = matches!(
+            state.flight.state(vessel, &around),
+            Ok(VesselState::Adrift | VesselState::Alongside { .. })
+        );
         let programming = DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: String::from(if adrift {
@@ -4733,6 +4754,7 @@ impl Kernel {
                 SubmitError::Flight(FlightError::Space(SpaceError::DifferentCenter)) => {
                     refused(DepartureRefusal::OutOfReach)
                 }
+                SubmitError::Flight(FlightError::Awaited) => refused(DepartureRefusal::Awaited),
                 _ => refused(DepartureRefusal::Refused),
             })?;
         self.damage_unsecured(tick, vessel)
@@ -7578,6 +7600,7 @@ impl Kernel {
                         .unwrap_or_default(),
                 }),
             propulsion,
+            links: self.links_of(vessel, time_ms),
         })
     }
 

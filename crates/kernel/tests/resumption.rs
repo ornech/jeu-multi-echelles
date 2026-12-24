@@ -402,9 +402,12 @@ fn rt_t03_each_refusal_changes_nothing() {
 
     // Both alongside AUBE, which is adrift.
     for (giver, receiver) in [(aube, secours), (secours, other), (secours, moored)] {
-        assert_refused(&mut kernel, 1_000, "flight_not_alongside", |k| {
-            transfer(k, 1_000, giver, receiver, 1)
-        });
+        // Fuel goes both ways between two vessels alongside, whichever joined the other.
+        if giver != aube {
+            assert_refused(&mut kernel, 1_000, "flight_not_alongside", |k| {
+                transfer(k, 1_000, giver, receiver, 1)
+            });
+        }
         assert_refused(&mut kernel, 1_000, "flight_not_alongside", |k| {
             tow(k, 1_000, giver, receiver, B1, 7_000)
         });
