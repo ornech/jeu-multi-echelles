@@ -2154,6 +2154,9 @@ msgstr "CHARGE {n} %"
 msgid "client.pilot.jump.too_close"
 msgstr "TROP PRÈS"
 
+msgid "client.pilot.jump.under_thrust"
+msgstr "MOTEURS EN MARCHE"
+
 msgid "client.pilot.jump.reserve_too_low"
 msgstr "RÉSERVE INSUFFISANTE"
 

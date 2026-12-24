@@ -5158,8 +5158,8 @@ func test_jump_lever() -> bool:
 	expect(JumpLever.lamp(full, false, "", 0.0) == JumpLever.NO_TARGET, "no target")
 	expect(JumpLever.lamp({"berth": "Quai Berceau"}, false, "Quai Lointain", 1.0)
 			== JumpLever.TOO_CLOSE, "a berth is not too close")
-	expect(JumpLever.lamp(full, true, "Quai Lointain", 1.0) == JumpLever.TOO_CLOSE,
-			"the clearance flight is not too close")
+	expect(JumpLever.lamp(full, true, "Quai Lointain", 1.0) == JumpLever.UNDER_THRUST,
+			"a vessel under thrust is told to wait for its engines")
 	expect(JumpLever.lamp(full, false, "Quai Lointain", 5e11) == JumpLever.CHARGING, "not charging")
 	expect(JumpLever.lamp(full, false, "Quai Lointain", 7e11) == JumpLever.RESERVE_NEVER,
 			"a jump beyond the capacity is only charging")

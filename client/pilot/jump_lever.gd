@@ -10,6 +10,7 @@ signal fire_asked(to: String, overdrive_pct: int)
 const READY := "ready"
 const NO_TARGET := "no_target"
 const TOO_CLOSE := "too_close"
+const UNDER_THRUST := "under_thrust"
 const RESERVE_NEVER := "reserve_too_low"
 const CHARGING := "charging"
 
@@ -99,8 +100,10 @@ static func lamp(vessel: Dictionary, flying: bool, to: String, distance: float) 
 	if to.is_empty():
 		return NO_TARGET
 	var berth: Variant = vessel.get("berth")
-	if flying or (berth != null and not str(berth).is_empty()):
+	if berth != null and not str(berth).is_empty():
 		return TOO_CLOSE
+	if flying:
+		return UNDER_THRUST
 	if float(vessel.get("jump_reserve_capacity_m", 0)) < distance:
 		return RESERVE_NEVER
 	if float(vessel.get("jump_reserve_m", 0)) < distance:
