@@ -5607,6 +5607,17 @@ func test_plan_page() -> bool:
 	view.sky.stopped = true
 	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY,
 			"CIBLE gives %s, %s" % [view.jump_lever.target, view.jump_lever.state])
+	# RESET NAV at full speed: the lamp says it before TIRER is refused.
+	var fast := drifting.duplicate(true)
+	fast.velocity_mm_s = [30000000, 0]
+	view.take_pilot(fast, Time.get_ticks_msec())
+	view._follow_lever(Time.get_ticks_msec())
+	expect(view.jump_lever.state == JumpLever.TOO_FAST
+			and view.jump_lever._lamp.text == view.texts.text("client.pilot.jump.too_fast"),
+			"at 30 km/s the lever shows %s" % view.jump_lever._lamp.text)
+	view.take_pilot(drifting, Time.get_ticks_msec())
+	view._follow_lever(Time.get_ticks_msec())
+	view.sky.stopped = true
 	# Off the berth SURCH aims the lever at once.
 	unit.press(_key(unit, "key.overdrive"))
 	expect(view.jump_lever.overdrive_pct == 150, "SURCH off the berth gives the lever %d"
@@ -5652,6 +5663,8 @@ func test_jump_lever() -> bool:
 			== JumpLever.TOO_CLOSE, "a berth is not too close")
 	expect(JumpLever.lamp(full, true, "Quai Lointain", 1.0) == JumpLever.UNDER_THRUST,
 			"a vessel under thrust is told to wait for its engines")
+	expect(JumpLever.lamp(full, false, "Quai Lointain", 1.0, true) == JumpLever.TOO_FAST,
+			"a vessel drifting too fast is told ready")
 	expect(JumpLever.lamp(full, false, "Quai Lointain", 5e11) == JumpLever.CHARGING, "not charging")
 	expect(JumpLever.lamp(full, false, "Quai Lointain", 7e11) == JumpLever.RESERVE_NEVER,
 			"a jump beyond the capacity is only charging")

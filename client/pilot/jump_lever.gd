@@ -11,6 +11,7 @@ const READY := "ready"
 const NO_TARGET := "no_target"
 const TOO_CLOSE := "too_close"
 const UNDER_THRUST := "under_thrust"
+const TOO_FAST := "too_fast"
 const RESERVE_NEVER := "reserve_too_low"
 const CHARGING := "charging"
 
@@ -33,6 +34,7 @@ var _refusal := ""
 ## The vessel of the last pilot message, for the charge shown.
 var _vessel: Dictionary = {}
 var _flying := false
+var _too_fast := false
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -61,7 +63,7 @@ func aim(to: String, distance: float, overdrive: int = 100) -> void:
 	distance_m = distance
 	overdrive_pct = overdrive
 	_refusal = ""
-	state = lamp(_vessel, _flying, target, _need())
+	state = lamp(_vessel, _flying, target, _need(), _too_fast)
 	_show()
 
 
@@ -72,11 +74,12 @@ func clear() -> void:
 
 
 ## The lamp from the vessel of the last pilot message: at a berth or flying its clearance, too
-## close; a reserve below the distance, charging, or never enough; otherwise ready.
-func follow(vessel: Dictionary, flying: bool) -> void:
+## close; drifting above the entry speed, too fast; a reserve below the distance, charging, or never enough; otherwise ready.
+func follow(vessel: Dictionary, flying: bool, too_fast := false) -> void:
 	_vessel = vessel
 	_flying = flying
-	state = lamp(vessel, flying, target, _need())
+	_too_fast = too_fast
+	state = lamp(vessel, flying, target, _need(), too_fast)
 	_show()
 
 
@@ -96,7 +99,8 @@ func result(answer: Dictionary) -> void:
 
 
 ## The state of the lamp, from the values the server pushed and the reserve the jump burns.
-static func lamp(vessel: Dictionary, flying: bool, to: String, distance: float) -> String:
+static func lamp(vessel: Dictionary, flying: bool, to: String, distance: float,
+		too_fast := false) -> String:
 	if to.is_empty():
 		return NO_TARGET
 	var berth: Variant = vessel.get("berth")
@@ -104,6 +108,8 @@ static func lamp(vessel: Dictionary, flying: bool, to: String, distance: float) 
 		return TOO_CLOSE
 	if flying:
 		return UNDER_THRUST
+	if too_fast:
+		return TOO_FAST
 	if float(vessel.get("jump_reserve_capacity_m", 0)) < distance:
 		return RESERVE_NEVER
 	if float(vessel.get("jump_reserve_m", 0)) < distance:

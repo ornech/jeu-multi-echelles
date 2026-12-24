@@ -399,7 +399,10 @@ func _follow_lever(now_ms: int) -> void:
 	var flying := not flight.is_empty() \
 			and sky.world_ms(now_ms) < float(flight.get("arrival_ms", 0))
 	var charging := jump_lever.state == JumpLever.CHARGING
-	jump_lever.follow(sky.operational().get("vessel", {}), flying)
+	var speed: Array = sky.pilot.get("velocity_mm_s", [0, 0])
+	var too_fast := Vector2(float(speed[0]), float(speed[1])).length() / 1000.0 \
+			> float(settings.jump_entry_speed_m_s)
+	jump_lever.follow(sky.operational().get("vessel", {}), flying, too_fast)
 	if charging and jump_lever.state == JumpLever.READY:
 		_say("ready")
 

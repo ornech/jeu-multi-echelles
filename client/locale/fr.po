@@ -2295,6 +2295,9 @@ msgstr "TROP PRÈS"
 msgid "client.pilot.jump.under_thrust"
 msgstr "MOTEURS EN MARCHE"
 
+msgid "client.pilot.jump.too_fast"
+msgstr "TROP VITE"
+
 msgid "client.pilot.jump.reserve_too_low"
 msgstr "RÉSERVE INSUFFISANTE"
 
