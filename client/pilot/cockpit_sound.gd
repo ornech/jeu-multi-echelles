@@ -8,6 +8,9 @@ extends Node
 ## air for the cargo gone. Silence means the vessel coasts. No siren, no snap, no sweep of pitch.
 
 const Synth := preload("res://audio/synth.gd")
+## The recorded shot of the turret, present on some machines only: its licence keeps it out of the
+## repository.
+const CANNON := "res://audio/local/cannon.wav"
 
 ## Levels in dB and the fade per second, from pilote.json (`sound`).
 var _settings: Dictionary
@@ -31,7 +34,7 @@ func _ready() -> void:
 		"release": _player(Synth.once(Synth.hiss(0.9), 0.6)),
 		"notice": _player(Synth.once(_note(233.0, 1.1), 0.6)),
 		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
-		"bolt": _player(Synth.once(_shot(1.0), 0.85), 4),
+		"bolt": _player(_cannon(CANNON), 4),
 		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
 		"alert": _player(Synth.once(_alert(), 0.6)),
 		"failure": _player(Synth.once(_dying(1.6), 0.6)),
@@ -83,6 +86,15 @@ func _player(stream: AudioStreamWAV, voices := 1) -> AudioStreamPlayer:
 	player.stream = stream
 	add_child(player)
 	return player
+
+
+## The recorded shot when this machine has it, else the made one.
+static func _cannon(path: String) -> AudioStreamWAV:
+	if FileAccess.file_exists(path):
+		var recorded := AudioStreamWAV.load_from_file(path)
+		if recorded != null:
+			return recorded
+	return Synth.once(_shot(1.0), 0.85)
 
 
 ## A shot of the turret, heard through the structure: a muffled blow, deep and round, and the hull

@@ -35,3 +35,6 @@ data/astronomy/
 
 # Real surface maps of the bodies, downloaded under their own licences (never tracked)
 data/textures/
+
+# Sounds under rights that forbid publishing them (never tracked)
+/client/audio/local/

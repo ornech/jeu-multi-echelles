@@ -1632,6 +1632,21 @@ func test_muffled_shot() -> bool:
 	return true
 
 
+## The turret plays the recorded shot when the machine has it, else the made one.
+func test_recorded_shot() -> bool:
+	var made := CockpitSound._cannon("user://no_cannon.wav")
+	expect(made.get_length() > 0.9, "no shot is heard without the recording")
+	var samples := PackedFloat32Array()
+	samples.resize(4410)
+	samples.fill(0.5)
+	var path := "user://cannon_test.wav"
+	expect(preload("res://audio/synth.gd").once(samples, 0.5).save_to_wav(path) == OK, "no file to play")
+	var recorded := CockpitSound._cannon(path)
+	expect(recorded.get_length() < 0.5, "the recording is not played: %s s" % recorded.get_length())
+	DirAccess.remove_absolute(path)
+	return true
+
+
 ## A tracer looks thinner and dimmer the further it is.
 func test_tracers_dwindle() -> bool:
 	var near := preload("res://pilot/near_field.gd")
