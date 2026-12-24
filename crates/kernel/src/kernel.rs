@@ -456,7 +456,7 @@ impl Kernel {
             state.absorb(object);
         }
         for (place, version, json) in layouts {
-            crate::flight::read_dock_sizes(&mut state.dock_sizes, place, &json);
+            state.read_place_plan(place, &json);
             state.place_layouts.insert(place, (version, json));
         }
         state
@@ -2864,8 +2864,7 @@ impl Kernel {
     }
 
     fn port_module_size(&self, station: EntityId, module: u32) -> Option<(i64, i64)> {
-        let (_, text) = self.place_layout(station)?;
-        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let layout = self.place_plan(station)?;
         let placed = layout["modules"]
             .as_array()?
             .iter()
@@ -2875,8 +2874,7 @@ impl Kernel {
     }
 
     fn port_hall_passers(&self, station: EntityId) -> Option<u32> {
-        let (_, text) = self.place_layout(station)?;
-        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let layout = self.place_plan(station)?;
         u32::try_from(layout["hall_passers"].as_u64()?).ok()
     }
 
@@ -2886,10 +2884,7 @@ impl Kernel {
 
     /// The recorded public reception; older orbital plans used the hub by default.
     pub fn port_public_hall(&self, station: EntityId) -> u32 {
-        let Some((_, text)) = self.place_layout(station) else {
-            return 0;
-        };
-        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+        let Some(layout) = self.place_plan(station) else {
             return 0;
         };
         if let Some(hall) = layout["public_hall"]
@@ -2913,10 +2908,7 @@ impl Kernel {
 
     pub fn port_passer_slots(&self, station: EntityId) -> Vec<(u32, u32)> {
         let public_hall = self.port_public_hall(station);
-        let Some((_, text)) = self.place_layout(station) else {
-            return Vec::new();
-        };
-        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+        let Some(layout) = self.place_plan(station) else {
             return Vec::new();
         };
         layout["passer_slots"]
@@ -2965,8 +2957,7 @@ impl Kernel {
     }
 
     fn port_police_policy(&self, station: EntityId) -> Option<(u64, u64, u32)> {
-        let (_, text) = self.place_layout(station)?;
-        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let layout = self.place_plan(station)?;
         let modules = layout["modules"].as_array()?;
         if !modules.iter().any(|module| {
             module["function"] == "poste de police" || module["function"] == "commissariat"
@@ -3157,10 +3148,7 @@ impl Kernel {
     }
 
     fn port_modules_reachable(&self, station: EntityId, first: u32, second: u32) -> bool {
-        let Some((_, text)) = self.place_layout(station) else {
-            return false;
-        };
-        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+        let Some(layout) = self.place_plan(station) else {
             return false;
         };
         let Some(modules) = layout["modules"].as_array() else {
@@ -3206,10 +3194,7 @@ impl Kernel {
     }
 
     fn port_modules_connected(&self, station: EntityId, first: u32, second: u32) -> bool {
-        let Some((_, text)) = self.place_layout(station) else {
-            return false;
-        };
-        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+        let Some(layout) = self.place_plan(station) else {
             return false;
         };
         if let Some(pair) = layout["lift"].as_array().filter(|pair| pair.len() == 2) {
@@ -3277,8 +3262,7 @@ impl Kernel {
     }
 
     fn local_police_post(&self, station: EntityId, from: u32) -> Option<u32> {
-        let (_, text) = self.place_layout(station)?;
-        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let layout = self.place_plan(station)?;
         let public = self.port_public_hall(station);
         let mut pending = alloc::collections::VecDeque::from([from]);
         let mut seen = Vec::new();
@@ -3302,15 +3286,14 @@ impl Kernel {
             {
                 reception_post = Some(current);
             }
-            pending.extend(Self::physical_port_neighbors(&layout, current));
+            pending.extend(Self::physical_port_neighbors(layout, current));
         }
         reception_post
     }
 
     /// Amount in the credit unit's indivisible integers; the whole-credit price is world data.
     pub fn police_bail_amount(&self, station: EntityId) -> Option<i64> {
-        let (_, text) = self.place_layout(station)?;
-        let layout: serde_json::Value = serde_json::from_str(text).ok()?;
+        let layout = self.place_plan(station)?;
         let decimals = u32::try_from(self.credit_unit()?.1).ok()?;
         layout["police_bail_credits"]
             .as_i64()?
@@ -3347,10 +3330,11 @@ impl Kernel {
         if !(0..width).contains(&x_mm) || !(0..height).contains(&y_mm) {
             return Err(IntentRejection::Projectile("projectile.invalid_position"));
         }
-        let layout: serde_json::Value = serde_json::from_str(self.place_layout(station).unwrap().1)
-            .map_err(|_| IntentRejection::Projectile("projectile.unknown_room"))?;
+        let layout = self
+            .place_plan(station)
+            .ok_or(IntentRejection::Projectile("projectile.unknown_room"))?;
         if previous.module != module
-            && !Self::physical_port_neighbors(&layout, previous.module).contains(&module)
+            && !Self::physical_port_neighbors(layout, previous.module).contains(&module)
         {
             return Err(IntentRejection::Projectile("projectile.invalid_route"));
         }
@@ -3396,11 +3380,9 @@ impl Kernel {
         self.port_presence(character)
             .filter(|p| p.present && p.station == station && p.module == module)
             .ok_or(CounterRefusal::NotPresent)?;
-        let (_, text) = self
-            .place_layout(station)
+        let layout = self
+            .place_plan(station)
             .ok_or(CounterRefusal::Unavailable)?;
-        let layout: serde_json::Value =
-            serde_json::from_str(text).map_err(|_| CounterRefusal::Unavailable)?;
         // A shop is either a module of its own or one of the kiosks a market place gathers.
         let holds = |places: &serde_json::Value| {
             places
@@ -3415,7 +3397,7 @@ impl Kernel {
         }) {
             return Err(CounterRefusal::Unavailable);
         }
-        Ok((station, layout))
+        Ok((station, layout.clone()))
     }
 
     /// Atomically records a receipt and its payment to the station's own account.
@@ -7766,6 +7748,15 @@ impl Kernel {
             .collect();
         vessels.sort_by_key(|vessel| (vessel.dock, vessel.vessel));
         vessels
+    }
+
+    /// The effective plan of `place`, read once when it is recorded.
+    pub fn place_plan(&self, place: EntityId) -> Option<&serde_json::Value> {
+        self.log
+            .state()
+            .place_plans
+            .get(&place)
+            .map(|plan| plan.as_ref())
     }
 
     /// The first effective layout of a place, including the version that made it. Later

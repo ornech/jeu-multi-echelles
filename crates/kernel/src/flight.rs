@@ -502,8 +502,12 @@ fn vessel_hull(vessel: EntityId, around: &Around) -> Option<[u64; 2]> {
 pub(crate) type DockSizes = BTreeMap<EntityId, Option<Vec<[u64; 2]>>>;
 
 /// Keeps the dock sizes a plan declares, if it declares any.
-pub(crate) fn read_dock_sizes(sizes: &mut DockSizes, place: EntityId, layout: &str) {
-    let Ok(layout) = serde_json::from_str::<serde_json::Value>(layout) else {
+pub(crate) fn read_dock_sizes(
+    sizes: &mut DockSizes,
+    place: EntityId,
+    layout: Option<&serde_json::Value>,
+) {
+    let Some(layout) = layout else {
         sizes.insert(place, None);
         return;
     };

@@ -8,6 +8,7 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use serde::Serialize;
@@ -110,6 +111,9 @@ pub(crate) struct LiveState {
         serialize_with = "crate::market::as_pairs"
     )]
     pub(crate) place_layouts: BTreeMap<EntityId, (String, String)>,
+    /// The effective plans, read once: every view and check of a station looks into them.
+    #[serde(skip)]
+    pub(crate) place_plans: BTreeMap<EntityId, Arc<serde_json::Value>>,
     /// Derived from the effective plans.
     #[serde(skip)]
     pub(crate) dock_sizes: flight::DockSizes,
@@ -177,6 +181,15 @@ pub(crate) struct LiveState {
 }
 
 impl LiveState {
+    /// Keeps the plan of `place` read, with what is derived from it.
+    pub(crate) fn read_place_plan(&mut self, place: EntityId, layout_json: &str) {
+        let plan = serde_json::from_str::<serde_json::Value>(layout_json).ok();
+        flight::read_dock_sizes(&mut self.dock_sizes, place, plan.as_ref());
+        if let Some(plan) = plan {
+            self.place_plans.insert(place, Arc::new(plan));
+        }
+    }
+
     /// Gives the routine the seed of its draws, from the header of the FactLog.
     pub(crate) fn set_seed(&mut self, seed: u64) {
         self.presence.routine.set_seed(seed);
@@ -216,10 +229,11 @@ impl LiveState {
             layout_json,
         } = fact.payload()
         {
-            self.place_layouts.entry(*place).or_insert_with(|| {
-                flight::read_dock_sizes(&mut self.dock_sizes, *place, layout_json);
-                (generator_version.clone(), layout_json.clone())
-            });
+            if !self.place_layouts.contains_key(place) {
+                self.read_place_plan(*place, layout_json);
+                self.place_layouts
+                    .insert(*place, (generator_version.clone(), layout_json.clone()));
+            }
             self.contacts
                 .load_policy(core::iter::once(layout_json.as_str()));
         }

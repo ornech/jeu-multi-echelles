@@ -11,6 +11,10 @@ const BarActivity := preload("res://deck/bar_activity.gd")
 const PX := 96.0
 const SPEED := 2.8
 const TARGET_RADIUS := 0.25
+## Out of sight and at peace, a person moves by steps of this many seconds: nobody sees them walk.
+const FAR_STEP := 0.1
+## People who may choose where to go next in one frame; the others choose in the following ones.
+const DEPARTURES := 2
 
 @export var walking_speed := 1.35
 @export var pause_seconds := 1.2
@@ -21,6 +25,11 @@ var _map_transform := Transform2D.IDENTITY
 var _layout: Dictionary
 var _room_neighbors: Dictionary[String, Array] = {}
 var _room_steps: Dictionary[String, Dictionary] = {}
+## Read once from the plan: the public rooms with something to do, and the service of each room.
+var _interest: Array[String] = []
+var _services: Dictionary[String, String] = {}
+var _weights: Dictionary[String, int] = {}
+var _shopfronts: Array[Rect2] = []
 ## The part of the station the player sees, in pixels of the deck; empty when unknown.
 var shown_area := Rect2()
 var _people := {}
@@ -55,6 +64,10 @@ func configure(plan, grid, layout: Dictionary, map_transform := Transform2D.IDEN
 	_map_transform = map_transform
 	_room_neighbors.clear()
 	_room_steps.clear()
+	_services.clear()
+	_weights.clear()
+	_read_shopfronts()
+	_interest = _read_interest_rooms()
 	for door: Dictionary in plan.doors:
 		var first := str(door.between[0])
 		var second := str(door.between[1])
@@ -142,8 +155,16 @@ func paths_pending() -> bool:
 	return _search != null and not _search.idle()
 
 
+func _read_shopfronts() -> void:
+	_shopfronts.clear()
+	for prop: Dictionary in _plan.props:
+		if str(prop.kind) == "shopfront":
+			_shopfronts.append(prop.rect)
+
+
 ## Workers retain immutable navigation copies; replace them after furniture changes.
 func refresh_navigation() -> void:
+	_read_shopfronts()
 	for slot: int in _people:
 		_cancel_meal(slot, _people[slot])
 	if _search != null:
@@ -228,6 +249,7 @@ func sync(entries: Array, shot: Dictionary, now_tick := -1) -> void:
 				"portal_target": {},
 				"bar_room": "",
 				"previous_room": "", "request": 0, "pending": false,
+				"owed": float(slot % 6) * FAR_STEP / 6.0,
 				"fighting": false, "counter_left": 0.0, "counter_tick": -1,
 				"shot_response": ShotResponse.new()}
 			if restore_position:
@@ -406,9 +428,9 @@ func on_shot(origin: Vector2, room: String) -> void:
 		_request_path(slot, person, goals, true)
 
 
-func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
+func advance(frame: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		openness: Array = []) -> void:
-	_clinic.advance_staff(delta)
+	_clinic.advance_staff(frame)
 	_player_position = player
 	_player_room = room
 	if _search == null:
@@ -425,12 +447,18 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 			person.attraction_room = ""
 		if person.path.is_empty() and not bool(person.fleeing):
 			person.pause = _route_pause(int(result.slot), int(person.leg))
+	var departures := 0
 	for slot: int in _people:
 		var person: Dictionary = _people[slot]
 		if not person.alive:
 			continue
 		var actor: Avatar = person.avatar
 		actor.on_screen = not shown_area.has_area() or shown_area.has_point(actor.position)
+		var delta := float(person.get("owed", 0.0)) + frame
+		if delta < FAR_STEP and _far(person):
+			person.owed = delta
+			continue
+		person.owed = 0.0
 		if actor.knocked_out:
 			_cancel_meal(slot, person)
 			actor.advance(delta, Vector2.ZERO)
@@ -473,7 +501,8 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		var treated := false if dining or drinking or resting else _advance_clinic(slot, person, delta)
 		if not dining and not drinking and not resting and not treated and person.path.is_empty() and not person.fleeing and not person.pending:
 			person.pause = maxf(0.0, float(person.pause) - delta)
-			if person.pause <= 0.0:
+			if person.pause <= 0.0 and departures < DEPARTURES:
+				departures += 1
 				var goals := _walking_goals(person)
 				if goals.is_empty():
 					person.pause = _route_pause(slot, int(person.leg))
@@ -524,6 +553,14 @@ func advance(delta: float, player: Vector2 = Vector2.ZERO, room: String = "",
 		else:
 			_cancel_meal(slot, person)
 			person.path = PackedVector2Array()
+
+
+## Nobody watches this person, and nothing hurries them.
+func _far(person: Dictionary) -> bool:
+	var actor: Avatar = person.avatar
+	return not actor.on_screen and not actor.knocked_out and str(person.room) != _player_room \
+			and not bool(person.get("fighting", false)) and not bool(person.fleeing) \
+			and not person.shot_response.active()
 
 
 func _cancel_meal(slot: int, person: Dictionary) -> void:
@@ -721,6 +758,10 @@ func _walking_goals(person: Dictionary) -> Array:
 
 
 func _interest_rooms() -> Array[String]:
+	return _interest
+
+
+func _read_interest_rooms() -> Array[String]:
 	var public_hall: int = preload("res://deck/port_plan.gd").public_hall(_layout)
 	var modules := {}
 	for module: Dictionary in _layout.get("modules", []):
@@ -799,6 +840,12 @@ func free_floor_in(room: String, accept: Callable) -> Vector2:
 
 
 func _module_service(room: String) -> String:
+	if not _services.has(room):
+		_services[room] = _read_module_service(room)
+	return _services[room]
+
+
+func _read_module_service(room: String) -> String:
 	var parts := room.split("_")
 	if parts.size() != 3 or parts[0] != "port" or not parts[1].is_valid_int():
 		return ""
@@ -845,6 +892,12 @@ func _next_interest_room(point: Vector2, slot: int, leg: int, previous := "") ->
 
 
 func _destination_weight(room: String) -> int:
+	if not _weights.has(room):
+		_weights[room] = _read_destination_weight(room)
+	return _weights[room]
+
+
+func _read_destination_weight(room: String) -> int:
 	var attraction: Dictionary = _route_style.get("destination_attraction", {})
 	var services: Dictionary = attraction.get("services", {})
 	var weights: Dictionary = attraction.get("weights", {})
@@ -960,8 +1013,8 @@ func _module_size(room: String) -> Vector2:
 func _public_floor(point: Vector2) -> bool:
 	if not _grid.is_free(point):
 		return false
-	for prop: Dictionary in _plan.props:
-		if str(prop.kind) == "shopfront" and (prop.rect as Rect2).has_point(point):
+	for front: Rect2 in _shopfronts:
+		if front.has_point(point):
 			return false
 	return true
 

@@ -1426,9 +1426,7 @@ impl Connection {
             });
         let station_npcs = match port.vessel_state(character) {
             Some(kernel::VesselState::Moored { station }) => {
-                let layout = port
-                    .place_layout(station)
-                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+                let layout = port.place_plan(station);
                 let police_room = layout
                     .as_ref()
                     .and_then(|layout| layout["modules"].as_array())
@@ -1490,8 +1488,7 @@ impl Connection {
             Some(kernel::VesselState::Moored { station }) => {
                 let victims = port.port_victims(station);
                 let corpse_real_ms = port
-                    .place_layout(station)
-                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                    .place_plan(station)
                     .and_then(|layout| layout["passer_corpse_real_ms"].as_u64())
                     .unwrap_or(0);
                 let corpse_ticks = corpse_real_ms

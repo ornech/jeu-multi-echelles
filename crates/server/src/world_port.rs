@@ -325,6 +325,11 @@ pub trait WorldPort: Send {
         None
     }
 
+    /// The same geometry, already read: for the views sent at every tick.
+    fn place_plan(&self, _place: EntityId) -> Option<&serde_json::Value> {
+        None
+    }
+
     /// Records a generated plan as a world fact, once for this place.
     fn materialize_place_layout(
         &mut self,
@@ -864,6 +869,10 @@ impl WorldPort for Kernel {
 
     fn place_layout(&self, place: EntityId) -> Option<String> {
         Kernel::place_layout(self, place).map(|(_, json)| json.to_owned())
+    }
+
+    fn place_plan(&self, place: EntityId) -> Option<&serde_json::Value> {
+        Kernel::place_plan(self, place)
     }
 
     fn materialize_place_layout(

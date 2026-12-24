@@ -138,10 +138,7 @@ impl Kernel {
         let Ok(module) = module.parse::<u32>() else {
             return false;
         };
-        let Some((_, text)) = self.place_layout(station) else {
-            return false;
-        };
-        let Ok(layout) = serde_json::from_str::<serde_json::Value>(text) else {
+        let Some(layout) = self.place_plan(station) else {
             return false;
         };
         if piece.is_empty()

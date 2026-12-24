@@ -2450,6 +2450,51 @@ func test_decor_shot_contact() -> bool:
 	return true
 
 
+## Out of sight, a passer-by moves by steps, and still covers the same ground.
+func test_passer_out_of_sight() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Relais des Quais"
+	view.receive(_aboard_message())
+	var passers = view._port_passers
+	var room: String = view.shown_room
+	var base := Vector2.INF
+	var rect: Rect2 = view.plan.piece_named(room).rect
+	for xi in range(1, floori(rect.size.x * 2.0)):
+		for yi in range(1, floori(rect.size.y * 2.0)):
+			var at := rect.position + Vector2(xi, yi) * 0.5
+			if not base.is_finite() and range(13).all(func(k: int) -> bool:
+					return passers._grid.is_free(at + Vector2(k * 0.1, 0.0))):
+				base = at
+	expect(base.is_finite(), "no free line to walk")
+	if not base.is_finite():
+		view.free()
+		return true
+	var walked := {}
+	var moves := {}
+	for hidden: bool in [false, true]:
+		var actor := Avatar.new()
+		passers.add_child(actor)
+		actor.position = base * AboardView.PX
+		passers._people = {0: {"avatar": actor, "room": room, "alive": true,
+				"path": PackedVector2Array([base + Vector2(1.2, 0.0)]), "pending": false,
+				"fleeing": false, "fighting": false, "walking_speed": 1.0, "pause": 0.0, "counter_left": 0.0,
+				"leg": 0, "slot": 0, "previous_room": "", "request": -1,
+				"shot_response": load("res://deck/shot_response.gd").new()}}
+		passers.shown_area = Rect2(-9.0e6, -9.0e6, 1.0, 1.0) if hidden else Rect2()
+		moves[hidden] = 0
+		for frame in 60:
+			var before := actor.position
+			passers.advance(1.0 / 60.0, Vector2.ZERO, "elsewhere")
+			moves[hidden] += 1 if actor.position != before else 0
+		walked[hidden] = actor.position.x / AboardView.PX - base.x
+	expect(moves[false] == 60, "in sight, %d moves in 60 frames" % moves[false])
+	expect(moves[true] >= 8 and moves[true] <= 11, "out of sight, %d moves" % moves[true])
+	expect(absf(walked[true] - walked[false]) <= 0.11, "walked %s" % [walked])
+	passers._people = {}
+	view.free()
+	return true
+
+
 func test_passer_fights_back() -> bool:
 	var view := _new_aboard()
 	view.dock_name = "Relais des Quais"

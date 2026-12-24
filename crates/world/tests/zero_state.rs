@@ -113,6 +113,10 @@ fn a_materialized_place_keeps_its_layout_after_replay() {
     let head = log.head();
     let replayed = Kernel::restore(snapshot, log, head).expect("the run resumes");
     assert_eq!(replayed.place_layout(place), Some(("places/1", layout)));
+    // The plan every view reads is the one recorded, before and after the replay.
+    let plan: Value = serde_json::from_str(layout).unwrap();
+    assert_eq!(kernel.place_plan(place), Some(&plan));
+    assert_eq!(replayed.place_plan(place), Some(&plan));
 }
 
 #[test]
