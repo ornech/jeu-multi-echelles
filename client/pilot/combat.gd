@@ -36,6 +36,8 @@ class Bolt:
 	var at: Vector3
 	var velocity: Vector3
 	var life: float
+	## Metres covered since it was fired.
+	var flown := 0.0
 	## Seconds before it strikes our hull; below 0 for one that misses.
 	var strikes_in := -1.0
 	## Fired in the game of another player, which alone draws the consequences.
@@ -463,6 +465,7 @@ func _fly(before: Vector3, delta: float) -> void:
 				if fighting():
 					_strike_us(bolt.at + bolt.velocity * (delta + bolt.strikes_in))
 		bolt.at += bolt.velocity * delta
+		bolt.flown += bolt.velocity.length() * delta
 		bolt.life -= delta
 		if gone or bolt.life <= 0.0:
 			bolts.erase(bolt)

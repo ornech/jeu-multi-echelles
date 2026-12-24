@@ -1655,6 +1655,26 @@ func test_tracers_dwindle() -> bool:
 		var seen := Vector2(near.tracer_angle(away), near.tracer_light(away))
 		expect(seen.x < before.x and seen.y < before.y and seen.y > 0.0, "at %d m: %s after %s" % [away, seen, before])
 		before = seen
+		expect(seen.y > 0.5, "a bolt has lost its brilliance at %d m: %s" % [away, seen.y])
+	return true
+
+
+## A shot lights the sky, not the barrels: what it leaves behind never starts behind its mouth.
+func test_molten_bolt() -> bool:
+	var fight := Combat.new()
+	var near := preload("res://pilot/near_field.gd").new(Color.BLACK)
+	root.add_child(near)
+	var bolt: RefCounted = fight._shoot(true, Vector3(0, 0, -6), Vector3(0, 0, -1000))
+	for step: float in [0.0, 0.02, 1.0]:
+		fight._fly(Vector3.ZERO, step)
+		near.show_fight(fight, Basis.IDENTITY, Vector3.DOWN, 46.0, 0.016)
+		var molten: ShaderMaterial = near._bolts[0].material_override
+		var tail: Vector3 = molten.get_shader_parameter("tail")
+		expect(near._bolts[0].visible and tail.z < -5.9, "after %s s the trail starts at %s" % [step, tail])
+		expect(molten.get_shader_parameter("head") == bolt.at, "the bolt is not drawn where it is")
+	expect(near._muzzle_light.omni_range < 4.0, "the flash lights the canopy")
+	near.free()
+	fight.free()
 	return true
 
 
