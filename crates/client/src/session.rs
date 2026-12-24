@@ -317,6 +317,27 @@ impl Session {
             .await
     }
 
+    /// Leaves to join the drifting vessel of another player.
+    pub async fn vessel_join(
+        &mut self,
+        registration: &str,
+        acceleration_mm_s2: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let payload =
+            json!({"registration": registration, "acceleration_mm_s2": acceleration_mm_s2});
+        self.submit_kind("vessel.join", payload).await
+    }
+
+    /// Gives fuel to the vessel of another player, alongside.
+    pub async fn fuel_give(
+        &mut self,
+        registration: &str,
+        quantity_kg: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let payload = json!({"registration": registration, "quantity_kg": quantity_kg});
+        self.submit_kind("vessel.fuel.give", payload).await
+    }
+
     /// The last radar image received, if any.
     pub fn last_radar(&self) -> Option<&ServerMessage> {
         self.radar.as_ref()

@@ -10,7 +10,6 @@ use crate::Emitter;
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::flight::{self, FlightError, VesselState};
 use crate::intent::{DepartureRefusal, Intent, IntentBody, IntentRejection};
-use crate::presence::RoomOf;
 use crate::rule::DeclaredFact;
 use crate::space::SpaceError;
 
@@ -93,9 +92,16 @@ impl Kernel {
     }
 
     /// Whether two vessels reach each other by radio: around the same central body.
-    pub fn in_radio_reach(&self, vessel: EntityId, other: EntityId) -> bool {
+    fn in_radio_reach(&self, vessel: EntityId, other: EntityId) -> bool {
         self.frame_of(vessel)
             .is_some_and(|frame| self.frame_of(other) == Some(frame))
+    }
+
+    /// The name of `other`, when `vessel` hears it by radio.
+    pub fn heard_by_radio(&self, vessel: EntityId, other: EntityId) -> Option<&str> {
+        self.in_radio_reach(vessel, other)
+            .then(|| self.entities().name_of(other))
+            .flatten()
     }
 
     fn link_status(&self, own: EntityId, other: EntityId) -> LinkStatus {
@@ -297,14 +303,6 @@ impl Kernel {
                     && value("quantity") == Some(*quantity)
             }
             _ => false,
-        }
-    }
-
-    /// The vessel a character is aboard of, for its radio.
-    pub fn aboard_of(&self, character: EntityId) -> Option<EntityId> {
-        match self.room_of(character) {
-            RoomOf::InRoom { vessel, .. } => Some(vessel),
-            RoomOf::NotAboard => None,
         }
     }
 }

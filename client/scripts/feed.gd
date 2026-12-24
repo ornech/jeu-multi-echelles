@@ -264,6 +264,18 @@ func nav_reset() -> Dictionary:
 	return _intent(PackedStringArray(["nav-reset"]))
 
 
+## Leaves to join the drifting vessel of another player. Blocks: call it off the main thread.
+func vessel_join(registration: String, acceleration_mm_s2: int) -> Dictionary:
+	return _intent(PackedStringArray(["vessel-join", "--registration", registration,
+			"--acceleration", str(acceleration_mm_s2)]))
+
+
+## Gives fuel to the vessel of another player alongside. Blocks: call it off the main thread.
+func fuel_give(registration: String, quantity_kg: int) -> Dictionary:
+	return _intent(PackedStringArray(["fuel-give", "--registration", registration,
+			"--quantity", str(quantity_kg)]))
+
+
 ## Orders the clearance towards the station of a later jump (specs/noyau/saut-et-emergence.md,
 ## rule 1 bis): the result of the intent, or a refusal. Blocks: call it off the main thread.
 func clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> Dictionary:

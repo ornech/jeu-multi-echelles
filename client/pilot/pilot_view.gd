@@ -15,6 +15,9 @@ signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal propulsion_set_asked(target: String, value: String)
 ## RESET NAV on PLAN: the engines stop and the nav computer is cleared.
 signal nav_reset_asked
+## JOINDRE and DONNER on DATA: the vessel of another player, by its registration.
+signal join_asked(registration: String, acceleration_mm_s2: int)
+signal fuel_gift_asked(registration: String, quantity_kg: int)
 
 const SETTINGS := "res://data/pilote.json"
 const WorldStore := preload("res://scripts/world_store.gd")
@@ -115,6 +118,8 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.clearance_asked.connect(clearance_asked.emit)
 		unit.screen.jump_target_chosen.connect(_aim)
 		unit.screen.nav_reset_asked.connect(_reset_nav)
+		unit.screen.join_asked.connect(join_asked.emit)
+		unit.screen.fuel_gift_asked.connect(fuel_gift_asked.emit)
 		add_child(unit)
 		units.append(unit)
 		show_page(first, units.size() - 1)
@@ -267,7 +272,12 @@ func take_key(event: InputEventKey) -> bool:
 	return false
 
 
-## The answer to an order, shown on every PLAN page, and on the lever for a jump.
+## The vessels of the other players the data link and the radio reach.
+func linked_vessels() -> Array:
+	return sky.operational().get("vessel", {}).get("links", [])
+
+
+## The answer to an order, shown on every PLAN and DATA page, and on the lever for a jump.
 func depart_result(answer: Dictionary) -> void:
 	if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
 		_say("notice")

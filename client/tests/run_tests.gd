@@ -3963,6 +3963,26 @@ func test_pilot_hop() -> bool:
 	return true
 
 
+## A flight that joins a vessel on the other side of the body goes round it.
+func test_joining_goes_round_the_body() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var arrival := 1800000.0
+	var from := Vector2.from_angle(0.3) * radius * 1.5
+	for to: Vector2 in [Vector2.from_angle(2.9) * radius * 1.5, Vector2.from_angle(2.9) * radius * 0.5]:
+		var joining := _flight()
+		joining.erase("to_body")
+		var push := (to - from) * 4.0 / pow(arrival / 1000.0, 2.0) * 1.0e9
+		joining.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": to.x,
+				"arrival_y_m": to.y, "switch_at_ms": arrival / 2.0, "arrival_ms": arrival,
+				"end_ms": arrival, "thrust_nm_s2": [[push.x, push.y], [-push.x, -push.y]]}, true)
+		var sky := _sky(_pilot_message(from.x, from.y, joining), 0)
+		for step in range(1, 100):
+			var at: Vector2 = sky.shown(arrival * step / 100.0, settings.route).position
+			expect(at.length() >= radius * 0.9999, "inside the body at step %d" % step)
+	return true
+
+
 # Regression: a departure or an approach stopped, jumped or turned at once along its way. The
 # position, the speed and the nose never break, the departure climbs then keeps an orbit until the
 # jump, the approach never speeds up, and the pages of the NAV follow the same route.
@@ -4658,21 +4678,47 @@ func test_mfd_cargo() -> bool:
 	return true
 
 
+## DATA LINK: nobody, then two vessels; the one adrift is joined, the one alongside is given fuel.
 func test_mfd_data() -> bool:
-	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var message := _pilot_message(0, 0)
+	var view: PilotView = await _drawn_pilot(message)
 	view.show_page("data", 1)
 	var data: Control = view.units[1]
+	var screen: MfdScreen = data.screen
 	data.refresh()
 	await process_frame
-	var screen: MfdScreen = data.screen
-	var vessel: Dictionary = view.sky.pilot.vessel
-	for key: String in ["data.link_title", "data.link_no_targets",
-			"data.link_state_unavailable", "data.link_waiting_server"]:
-		expect(screen.drawn.has(screen.t(key)), "DATA LINK lacks %s: %s" % [key, screen.drawn])
-	expect(not screen.drawn.has(vessel.containers[0].recipient),
-			"DATA LINK still shows the vessel's cargo: %s" % [screen.drawn])
-	expect(not screen.keys().has(0) and not screen.keys().has(1),
-			"DATA LINK still exposes obsolete vessel-sheet controls: %s" % [screen.keys()])
+	expect(screen.drawn.has(screen.t("data.link_no_targets")), "nobody: %s" % [screen.drawn])
+	expect(not screen.keys().has(8), "something to do with nobody: %s" % [screen.keys()])
+	message.vessel.links = [
+		{"registration": "R-1", "name": "Premier", "distance_m": 0, "status": "alongside",
+			"fuel_kg": 1000, "room_kg": 9000},
+		{"registration": "R-2", "name": "Second", "distance_m": 5000000, "status": "adrift",
+			"fuel_kg": 1000, "room_kg": 1000}]
+	view.take_pilot(message, Time.get_ticks_msec())
+	var asked := []
+	view.join_asked.connect(func(to: String, acceleration: int) -> void: asked.append([to, acceleration]))
+	view.fuel_gift_asked.connect(func(to: String, quantity: int) -> void: asked.append([to, quantity]))
+	data.refresh()
+	await _redrawn(view)
+	for text: String in ["data.status.alongside", "data.status.adrift"]:
+		expect(screen.drawn.has(screen.t(text)), "%s is not shown: %s" % [text, screen.drawn])
+	data.press(_whole_key(data, "key.give_fuel"))
+	for more in 2:
+		data.press(_whole_key(data, "key.quantity"))
+	data.press(_whole_key(data, "key.give_fuel"))
+	data.press(_whole_key(data, "key.next_vessel"))
+	data.press(_whole_key(data, "key.join"))
+	# A tenth of the tank of 40 t, then the room of the other, less than half that tank.
+	expect(asked.slice(0, 2) == [["R-1", 4000], ["R-1", 9000]], "fuel given: %s" % [asked])
+	expect(asked.size() == 3 and asked[2][0] == "R-2" and asked[2][1] > 0, "joined: %s" % [asked])
+	view.depart_result({"type": "intent.result", "outcome": "rejected",
+		"reason": "departure.target_not_adrift"})
+	await _redrawn(view)
+	expect(view.texts.text("departure.target_not_adrift") in screen.drawn, "the refusal is not shown")
+	# Under way, the vessel joins nobody.
+	message.flight = _flight()
+	view.take_pilot(message, Time.get_ticks_msec())
+	expect(not screen.keys().has(8), "a vessel under way joins another")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true

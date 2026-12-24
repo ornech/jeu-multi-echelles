@@ -272,6 +272,8 @@ func _enter_aboard() -> void:
 	pilot.jump_asked.connect(_jump)
 	pilot.clearance_asked.connect(_clearance)
 	pilot.nav_reset_asked.connect(_nav_reset)
+	pilot.join_asked.connect(_join_vessel)
+	pilot.fuel_gift_asked.connect(_give_fuel)
 	pilot.propulsion_set_asked.connect(_propulsion_set)
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
@@ -835,7 +837,8 @@ func _input(event: InputEvent) -> void:
 
 ## Enter opens the talk line unless a menu or a screen already takes that key.
 func _can_talk() -> bool:
-	return aboard.has_players_at_hand() and not aboard.menu_open() and loading == null \
+	return (aboard.has_players_at_hand() or not pilot.linked_vessels().is_empty()) \
+			and not aboard.menu_open() and loading == null \
 			and (not aboard.frozen or pilot.visible) \
 			and not (mfd_view.visible or datapad_view != null)
 
@@ -1197,6 +1200,25 @@ func _nav_reset() -> void:
 		_depart_done.call_deferred(feed.nav_reset()))
 
 
+## Sends the order to join the vessel of another player, off the main thread; the answer goes to the
+## pages, as that of a departure.
+func _join_vessel(registration: String, acceleration_mm_s2: int) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.vessel_join(registration, acceleration_mm_s2)))
+
+
+## Sends fuel to the vessel alongside, off the main thread; the answer goes to the pages.
+func _give_fuel(registration: String, quantity_kg: int) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.fuel_give(registration, quantity_kg)))
+
+
 ## Sends the jump order, off the main thread; the answer goes to the PLAN pages as a departure's.
 func _jump(to: String, overdrive_pct: int) -> void:
 	if _depart_thread != null:
@@ -1480,8 +1502,12 @@ func _heard(message: Dictionary) -> void:
 	if message.get("kind") == "combat":
 		combat.hear(payload)
 		return
-	aboard.hear(message)
 	var name := str(message.get("from", ""))
+	if message.has("vessel"):
+		_announce(texts.text("client.talk.radio", {"name": name, "vessel": str(message.vessel),
+				"words": str(payload.get("text", ""))}))
+		return
+	aboard.hear(message)
 	if message.get("kind") == "say" and (pilot.visible or not aboard.other_players.in_sight(name)):
 		_announce(texts.text("client.talk.heard", {"name": name, "words": str(payload.get("text", ""))}))
 

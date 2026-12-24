@@ -7472,9 +7472,11 @@ impl Kernel {
                     .ok()
                     .flatten()
             });
+        // The destination is a vessel when joining one.
         let name = |place| {
             self.entities()
                 .place_name(place)
+                .or_else(|| self.entities().name_of(place))
                 .map(String::from)
                 .unwrap_or_default()
         };

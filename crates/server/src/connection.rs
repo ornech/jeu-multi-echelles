@@ -1036,6 +1036,7 @@ impl Connection {
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {
+                links: v.links.into_iter().map(vessel_link).collect(),
                 name: v.name,
                 class: v.class,
                 fuel_kg: v.fuel,
@@ -1177,6 +1178,7 @@ impl Connection {
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {
+                links: v.links.into_iter().map(vessel_link).collect(),
                 name: v.name,
                 class: v.class,
                 fuel_kg: v.fuel,
@@ -2079,5 +2081,16 @@ fn pilot_turn(turn: kernel::TurnEnd) -> protocol::message::PilotTurn {
         y_m: turn.position.y_m,
         velocity_um_s: turn.velocity_um_s.into(),
         thrust_nm_s2: turn.thrust_nm_s2.into(),
+    }
+}
+
+fn vessel_link(link: kernel::VesselLink) -> protocol::message::VesselLink {
+    protocol::message::VesselLink {
+        registration: link.registration,
+        name: link.name,
+        distance_m: link.distance_m,
+        status: link.status.key().into(),
+        fuel_kg: link.fuel,
+        room_kg: link.room,
     }
 }

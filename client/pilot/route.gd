@@ -34,7 +34,11 @@ static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var leaves: bool = _departure(flight).length() >= ground and flight.get("from_body") == frame
 	if bool(flight.get("clearance", false)):
 		return "clearance" if leaves else ""
-	if flight.get("to_body") != frame or _arrival(flight).length() < ground:
+	# Without a body of arrival, the flight joins a vessel: its way counts only where it meets the
+	# ground.
+	if flight.get("to_body") == null:
+		return "" if _clears(flight, float(bodies[frame].radius_m)) else "hop"
+	if flight.to_body != frame or _arrival(flight).length() < ground:
 		return ""
 	var thrusts: Array = flight.thrust_nm_s2
 	if thrusts.all(func(thrust: Array) -> bool: return thrust[0] == 0 and thrust[1] == 0):
@@ -80,6 +84,8 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 			"arrival_ms": float(flight.arrival_ms), "span_s": span, "start_rate": 0.0,
 			"end_rate": 0.0, "backwards": false}
 	if sort == "hop":
+		if flight.get("to_body") == null:
+			to = out_of(body, to, settings)
 		# Taken up again on its way up or down, it does not lose that speed at once. A place has none.
 		var velocity: Array = flight.departure_velocity_um_s
 		var rising := from.normalized().dot(Vector2(float(velocity[0]), float(velocity[1])) / 1.0e6)

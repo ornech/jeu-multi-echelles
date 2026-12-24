@@ -296,6 +296,11 @@ static func paint(screen: Control) -> void:
 		_jump_estimate(screen, dock)
 	else:
 		_estimate(screen, dock)
+	paint_answer(screen)
+
+
+## The answer to the last order, at the bottom of the page.
+static func paint_answer(screen: Control) -> void:
 	var answer: Dictionary = screen.answer
 	if not answer.is_empty():
 		var accepted: bool = answer.get("type") == "intent.result" \

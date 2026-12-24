@@ -120,6 +120,8 @@ Le carburant affiché est toujours celui du noyau.
 
 ### 3.6 DATA LINK
 
+Première version jouable (2026-12-24, `docs/decisions/2026-12-24-equipage-de-joueurs.md`) : `DATA` liste les vaisseaux de joueurs à portée, permet d'en rejoindre un à la dérive et de lui donner du carburant à couple. Le défi et le transpondeur ci-dessous restent à construire.
+
 `DATA` ne présente plus la fiche technique du vaisseau. Elle sert à la liaison de données :
 
 - cibles limitées aux stations et vaisseaux détectés à portée ;

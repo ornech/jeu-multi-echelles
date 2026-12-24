@@ -2,7 +2,7 @@
 //! (`docs/decisions/2026-12-24-equipage-de-joueurs.md`). The world does not depend on it.
 
 use kernel::{EntityId, RoomOf};
-use protocol::message::{ServerMessage, SignalBody};
+use protocol::message::{ServerMessage, SignalBody, SignalKind};
 
 use crate::world_port::WorldPort;
 
@@ -12,7 +12,8 @@ pub(crate) const LARGEST_PAYLOAD: usize = 2_048;
 /// How many signals a slow connection may be late by before it misses some.
 pub(crate) const BACKLOG: usize = 256;
 
-/// Where a signal is perceived: the players of one place hear each other.
+/// Where a signal is perceived: the players of one place hear each other, and those of two
+/// vessels by radio.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Place {
     Port(EntityId),
@@ -51,16 +52,37 @@ pub(crate) fn emitted(
             from: port.character_name(character)?,
             kind: body.kind,
             payload: body.payload.clone(),
+            vessel: None,
         },
     })
 }
 
-/// What `character` perceives of a signal: nothing of its own, nor of another place.
+/// What `character` perceives of a signal: nothing of its own; what is done in its place; and,
+/// from another vessel within reach of the radio, words only.
 pub(crate) fn heard(
     port: &dyn WorldPort,
     character: EntityId,
     signal: &Emitted,
 ) -> Option<ServerMessage> {
-    (signal.character != character && place_of(port, character) == Some(signal.place))
-        .then(|| signal.message.clone())
+    if signal.character == character {
+        return None;
+    }
+    let place = place_of(port, character)?;
+    if place == signal.place {
+        return Some(signal.message.clone());
+    }
+    let (Place::Vessel(own), Place::Vessel(other)) = (place, signal.place) else {
+        return None;
+    };
+    let mut message = signal.message.clone();
+    let ServerMessage::Signal {
+        kind: SignalKind::Say,
+        vessel,
+        ..
+    } = &mut message
+    else {
+        return None;
+    };
+    *vessel = Some(port.heard_by_radio(own, other)?);
+    Some(message)
 }

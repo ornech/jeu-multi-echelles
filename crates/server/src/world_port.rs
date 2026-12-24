@@ -212,6 +212,10 @@ pub trait WorldPort: Send {
     fn is_crew_guest(&self, _character: EntityId) -> bool {
         false
     }
+    /// The name of `other`, when `vessel` hears it by radio.
+    fn heard_by_radio(&self, _vessel: EntityId, _other: EntityId) -> Option<String> {
+        None
+    }
     /// Proper noun of a character (world data, not translated).
     fn character_name(&self, _character: EntityId) -> Option<String> {
         None
@@ -708,6 +712,9 @@ impl WorldPort for Kernel {
     }
     fn is_crew_guest(&self, character: EntityId) -> bool {
         Kernel::is_crew_guest(self, character)
+    }
+    fn heard_by_radio(&self, vessel: EntityId, other: EntityId) -> Option<String> {
+        Kernel::heard_by_radio(self, vessel, other).map(Into::into)
     }
     fn character_name(&self, character: EntityId) -> Option<String> {
         Kernel::character_name(self, character).map(Into::into)

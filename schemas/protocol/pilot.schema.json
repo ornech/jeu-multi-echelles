@@ -265,6 +265,52 @@
             }
           }
         },
+        "links": {
+          "description": "The vessels of the other players the data link reaches, nearest first (docs/decisions/2026-12-24-equipage-de-joueurs.md); absent when there is none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "registration",
+              "name",
+              "distance_m",
+              "status",
+              "fuel_kg",
+              "room_kg"
+            ],
+            "properties": {
+              "registration": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "distance_m": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "in_port",
+                  "adrift",
+                  "underway",
+                  "joining",
+                  "alongside"
+                ]
+              },
+              "fuel_kg": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "room_kg": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "What its tank can still take."
+              }
+            }
+          }
+        },
         "containers": {
           "type": "array",
           "items": {

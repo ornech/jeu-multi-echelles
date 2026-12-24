@@ -1662,38 +1662,44 @@ msgstr "COMM : à spécifier"
 msgid "client.mfd.data.link_title"
 msgstr "DATA LINK"
 
-msgid "client.mfd.data.link_target"
-msgstr "CIBLE"
-
-msgid "client.mfd.data.link_detection"
-msgstr "Détection"
-
 msgid "client.mfd.data.link_no_targets"
-msgstr "AUCUNE CIBLE"
+msgstr "AUCUN AUTRE JOUEUR À PORTÉE"
 
-msgid "client.mfd.data.link_selected"
-msgstr "Sélection"
+msgid "client.mfd.data.fuel"
+msgstr "carburant {v} kg, place {room} kg"
 
-msgid "client.mfd.data.link_none"
-msgstr "AUCUNE"
+msgid "client.mfd.data.gift"
+msgstr "À DONNER : {v} kg"
 
-msgid "client.mfd.data.link_state_title"
-msgstr "ÉTAT LIAISON"
+msgid "client.mfd.data.status.in_port"
+msgstr "À QUAI"
 
-msgid "client.mfd.data.link_state_unavailable"
-msgstr "PROJECTION SERVEUR EN ATTENTE"
+msgid "client.mfd.data.status.adrift"
+msgstr "À LA DÉRIVE"
 
-msgid "client.mfd.data.link_challenge"
-msgstr "DÉFI"
+msgid "client.mfd.data.status.underway"
+msgstr "EN ROUTE"
 
-msgid "client.mfd.data.link_waiting_server"
-msgstr "AUCUN DÉFI REÇU"
+msgid "client.mfd.data.status.joining"
+msgstr "VOUS REJOINT"
 
-msgid "client.mfd.data.link_scratchpad"
-msgstr "RÉPONSE"
+msgid "client.mfd.data.status.alongside"
+msgstr "BORD À BORD"
 
-msgid "client.mfd.data.link_keyboard"
-msgstr "SAISIE CLAVIER DANS LE SCRATCHPAD"
+msgid "client.mfd.key.previous_vessel"
+msgstr "VAISS\n▲"
+
+msgid "client.mfd.key.next_vessel"
+msgstr "VAISS\n▼"
+
+msgid "client.mfd.key.join"
+msgstr "JOINDRE"
+
+msgid "client.mfd.key.quantity"
+msgstr "QUANT."
+
+msgid "client.mfd.key.give_fuel"
+msgstr "DONNER\nCARB."
 
 msgid "client.mfd.comm.title"
 msgstr "COMMUNICATIONS"
@@ -2168,6 +2174,24 @@ msgstr "Ordre refusé : accélération hors des limites du vaisseau."
 
 msgid "departure.out_of_reach"
 msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
+
+msgid "departure.target_not_adrift"
+msgstr "Ordre refusé : l'autre vaisseau doit couper ses moteurs en vol (RESET NAV) pour être rejoint."
+
+msgid "departure.not_alongside"
+msgstr "Transfert refusé : les deux vaisseaux ne sont pas bord à bord."
+
+msgid "departure.awaited"
+msgstr "Ordre refusé : un vaisseau est en route pour vous rejoindre."
+
+msgid "departure.bad_quantity"
+msgstr "Transfert refusé : quantité au-delà de votre réserve ou de la place dans l'autre réservoir."
+
+msgid "departure.empty_tank"
+msgstr "Ordre refusé : réservoir vide."
+
+msgid "departure.ramp_open"
+msgstr "Ordre refusé : la rampe de la soute est ouverte."
 
 msgid "departure.refused"
 msgstr "Ordre refusé par le noyau."
@@ -3279,6 +3303,9 @@ msgstr "Proposition transmise."
 
 msgid "client.talk.hint"
 msgstr "Parler aux joueurs à portée (Entrée : dire, Échap : fermer)"
+
+msgid "client.talk.radio"
+msgstr "Radio, {vessel}, {name} : {words}"
 
 msgid "client.talk.heard"
 msgstr "{name} : {words}"

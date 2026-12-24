@@ -62,7 +62,7 @@ La trajectoire part de sa position et de sa vitesse à l'heure du fait et vise l
 
 ### 3.4 Transfert de carburant
 
-Conditions : le donneur est **à couple du receveur** ; quantité d'au moins 1 kg, au plus le contenu du donneur et la place restante du receveur. La quantité passe d'un réservoir à l'autre à l'instant du fait : le grand livre transfère, rien ne se crée ni ne se détruit. Un receveur resté à la dérive ne repart pas de lui-même.
+Conditions : l'un des deux vaisseaux est **à couple de l'autre**, dans un sens ou dans l'autre (étendu le 2026-12-24, `docs/decisions/2026-12-24-equipage-de-joueurs.md`) ; quantité d'au moins 1 kg, au plus le contenu du donneur et la place restante du receveur. La quantité passe d'un réservoir à l'autre à l'instant du fait : le grand livre transfère, rien ne se crée ni ne se détruit. Un receveur resté à la dérive ne repart pas de lui-même.
 
 ### 3.5 Remorquage
 

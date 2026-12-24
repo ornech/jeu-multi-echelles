@@ -62,7 +62,7 @@ Aucun autre fait n'est écrit. La destination programmée reste inscrite. Progra
 
 Programmer un rendez-vous fait partir le vaisseau. Conditions :
 
-- le vaisseau est **à quai** ; la cible est un vaisseau **à la dérive** ;
+- le vaisseau est **à quai**, **à la dérive** ou **à couple** d'un autre que la cible (étendu le 2026-12-24, `docs/decisions/2026-12-24-equipage-de-joueurs.md`) ; la cible est un vaisseau **à la dérive** ;
 - la cible dérive autour du même corps central que la station de départ ;
 - accélération bornée comme pour un vol ; réservoir **non vide**.
 
@@ -70,7 +70,7 @@ La trajectoire est celle de `specs/noyau/trajectoire-a-bascule-libre.md`, sectio
 
 Le départ efface la destination programmée. À la date d'arrivée, le moteur écrit `vessel.rendezvous.completed`, au même moment du tick qu'une arrivée. Le vaisseau est **à couple** : sa position est celle de la cible, il ne brûle rien. Plusieurs vaisseaux peuvent rejoindre la même cible.
 
-À couple, comme en vol : aucune destination ni aucun rendez-vous ne se programme, aucun plein n'est reçu, aucune coupure n'est acceptée.
+À couple, un vaisseau peut repartir vers un autre rendez-vous (3.4) ; aucun plein n'est reçu, aucune coupure n'est acceptée.
 
 ### 3.5 Requêtes
 
@@ -83,7 +83,7 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol, q
 | Code | Fait | Cas |
 | --- | --- | --- |
 | `flight_not_flying` | coupure | vaisseau pas en vol |
-| `flight_not_moored` | rendez-vous | vaisseau pas à quai |
+| `flight_not_moored` | rendez-vous | vaisseau ni à quai, ni à la dérive, ni à couple |
 | `flight_target_not_adrift` | rendez-vous | cible pas à la dérive |
 | `flight_empty_tank` | rendez-vous | réservoir vide |
 | `travel_different_center` | rendez-vous | cible autour d'un autre corps central |

@@ -1420,6 +1420,42 @@ fn submit(
             }
         }
         "vessel.nav.reset" => kernel::IntentBody::NavReset,
+        "vessel.join" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct JoinPayload {
+                registration: String,
+                acceleration_mm_s2: i64,
+            }
+            match serde_json::from_value(body.intent.payload.clone()) {
+                Ok(JoinPayload {
+                    registration,
+                    acceleration_mm_s2,
+                }) => kernel::IntentBody::VesselJoin {
+                    registration,
+                    acceleration_mm_s2,
+                },
+                Err(_) => return malformed(),
+            }
+        }
+        "vessel.fuel.give" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct GivePayload {
+                registration: String,
+                quantity_kg: i64,
+            }
+            match serde_json::from_value(body.intent.payload.clone()) {
+                Ok(GivePayload {
+                    registration,
+                    quantity_kg,
+                }) => kernel::IntentBody::FuelGive {
+                    registration,
+                    quantity: quantity_kg,
+                },
+                Err(_) => return malformed(),
+            }
+        }
         "vessel.interception.resolve" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

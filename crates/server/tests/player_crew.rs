@@ -246,6 +246,7 @@ fn a_signal_reaches_the_other_player_of_the_place_and_nobody_else() {
         from,
         kind: SignalKind::Move,
         payload,
+        vessel: None,
     } = &heard
     else {
         panic!("{heard:?}")
@@ -276,4 +277,67 @@ fn a_signal_reaches_the_other_player_of_the_place_and_nobody_else() {
     });
     assert!(send(&mut quay.captain, &long).send.is_some());
     assert!(signals.try_recv().is_err());
+}
+
+#[test]
+fn two_vessels_know_each_other_and_talk_by_radio() {
+    let mut quay = met();
+    let away = json!({"module": 0, "x_mm": 0, "y_mm": 0, "armed": false, "present": false});
+    for guest in [false, true] {
+        quay.submit(guest, "station.presence.report", away.clone())
+            .unwrap();
+    }
+    let mut signals = quay.server.subscribe_signals();
+    let mut heard = |quay: &mut Quay, kind| {
+        let payload = json!({"text": "hello"});
+        send(
+            &mut quay.captain,
+            &Signed::Signal(SignalBody { kind, payload }),
+        );
+        quay.guest.conn.hears(&signals.try_recv().unwrap())
+    };
+    assert!(heard(&mut quay, SignalKind::Move).is_none());
+    let words = heard(&mut quay, SignalKind::Say).expect("around the same body");
+    let ServerMessage::Signal {
+        vessel: Some(name), ..
+    } = &words
+    else {
+        panic!("{words:?}")
+    };
+    let schema = |file: &str| {
+        let text = std::fs::read_to_string(root().join("schemas/protocol").join(file)).unwrap();
+        jsonschema::draft202012::new(&serde_json::from_str(&text).unwrap()).unwrap()
+    };
+    assert!(schema("signal.schema.json").is_valid(&serde_json::to_value(&words).unwrap()));
+
+    // The console of the guest shows the vessel it hears.
+    let tick = quay.server.current_tick().unwrap();
+    let systems = quay.guest.conn.systems(tick).expect("aboard");
+    let ServerMessage::Systems {
+        vessel: Some(own), ..
+    } = &systems
+    else {
+        panic!("{systems:?}")
+    };
+    let [link] = &own.links[..] else {
+        panic!("{:?}", own.links)
+    };
+    assert_eq!((&link.name, link.status.as_str()), (name, "in_port"));
+
+    for (kind, payload, reason) in [
+        (
+            "vessel.join",
+            json!({"registration": link.registration, "acceleration_mm_s2": 1}),
+            "departure.target_not_adrift",
+        ),
+        (
+            "vessel.fuel.give",
+            json!({"registration": link.registration, "quantity_kg": 1}),
+            "departure.not_alongside",
+        ),
+        ("vessel.join", json!({}), "protocol.malformed"),
+        ("vessel.fuel.give", json!({}), "protocol.malformed"),
+    ] {
+        assert_eq!(quay.submit(true, kind, payload), Err(reason.into()));
+    }
 }

@@ -9,7 +9,7 @@
 - Chaque joueur a son personnage. Un capitaine invite un joueur présent dans le même port ; celui-ci accepte ou refuse, puis peut partir ou être renvoyé.
 - Le capitaine garde les décisions : départ, saut, contrats, achats, argent et systèmes du vaisseau. Un membre d'équipage tient la tourelle, manutentionne et répare.
 - La contestation du commandement (vote, mutinerie) est abandonnée.
-- Deux vaisseaux de joueurs qui se croisent se voient et s'entraident ; ils ne se combattent pas. Cette partie reste à construire.
+- Deux vaisseaux de joueurs qui se croisent se voient et s'entraident ; ils ne se combattent pas.
 - Une interface gère le serveur : lancement, nouvelle partie, sauvegardes, utilisateurs et choix de leur vaisseau. Le client a un écran de connexion.
 
 ## 2. Conception proposée par Claude
@@ -21,6 +21,13 @@
 ### Ce que les joueurs se disent
 - Position, allure et paroles passent d'un client à l'autre par le serveur, entre joueurs du même port ou du même vaisseau. Le serveur les relaie sans les enregistrer : le monde n'en dépend pas.
 - Pendant une attaque, le client d'un seul joueur du bord conduit le combat et les autres le suivent.
+
+### Deux vaisseaux de joueurs
+- Deux vaisseaux de joueurs en vol autour du même corps central sont à portée de radio : la page DATA les montre l'un à l'autre, et ce qu'un joueur dit s'entend dans l'autre vaisseau.
+- Pour rejoindre un vaisseau, il faut qu'il ait coupé ses moteurs. Le capitaine qui rejoint part d'un quai ou de sa dérive, et finit à couple.
+- À couple, chaque capitaine peut donner du carburant à l'autre. C'est un don, sans paiement.
+- Un dépanneur déjà en route n'est pas rappelé quand un ami fait le plein à sa place : il vient et se fait payer (simplification provisoire : l'annulation de l'appel la remplacera).
+- On ne passe pas à pied d'un vaisseau à l'autre à couple (simplification provisoire).
 
 ### Serveur
 - `server manage` sert une page sur la machine du serveur seulement. Elle lance et arrête le serveur, garde ou restaure une partie, et inscrit les utilisateurs.

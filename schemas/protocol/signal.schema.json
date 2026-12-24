@@ -28,6 +28,11 @@
     },
     "payload": {
       "type": "object"
+    },
+    "vessel": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the vessel the words were sent from; present only by radio."
     }
   }
 }

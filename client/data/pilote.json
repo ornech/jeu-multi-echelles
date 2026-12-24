@@ -47,6 +47,7 @@
     "prop",
     "data"
   ],
+  "fuel_gift_shares_pct": [10, 25, 50, 100],
   "page_keys": [
     "nav",
     "prop",

@@ -23,6 +23,9 @@ signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int)
 ## RESET NAV pressed on PLAN: the engines stop and the programming is cleared.
 signal nav_reset_asked
+## JOINDRE and DONNER pressed on DATA: the vessel of another player, by its registration.
+signal join_asked(registration: String, acceleration_mm_s2: int)
+signal fuel_gift_asked(registration: String, quantity_kg: int)
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
 const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
@@ -75,6 +78,9 @@ var clearance_at := 0
 ## The overdrive set on PLAN, an index in the levels of `pilote.json`.
 var overdrive_at := 0
 var answer: Dictionary = {}
+## What DATA has chosen: the registration of a vessel and the rank of the share of fuel to give.
+var linked := ""
+var gift_at := 0
 var font: Font
 ## The texts of the last image, in the order drawn.
 var drawn := PackedStringArray()
@@ -154,6 +160,15 @@ func keys() -> Dictionary:
 					else "unit.m_s2")}), null, _flip.bind("acceleration_in_g")]
 			found[1] = [t("key.flow", {"unit": t("unit.kg_s_short" if flow_in_kg_s
 					else "unit.pct")}), null, _flip.bind("flow_in_kg_s")]
+		"data":
+			if DataPage.found(self).size() > 1:
+				found[1] = [t("key.previous_vessel"), null, _link.bind(-1)]
+				found[2] = [t("key.next_vessel"), null, _link.bind(1)]
+			if DataPage.can_join(self):
+				found[8] = [t("key.join"), null, _join]
+			elif DataPage.can_give(self):
+				found[7] = [t("key.quantity"), null, _more_fuel]
+				found[8] = [t("key.give_fuel"), null, _give_fuel]
 		"plan":
 			found[0] = [t("key.search"), typing, _type]
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]
@@ -244,6 +259,25 @@ func _farther() -> void:
 	var offered := PlanPage.clearance_distances(self)
 	if not offered.is_empty():
 		clearance_at = (clearance_at + 1) % offered.size()
+
+
+func _link(by: int) -> void:
+	var links := DataPage.found(self)
+	linked = str(links[posmod(DataPage.chosen_index(self) + by, links.size())].registration)
+
+
+func _join() -> void:
+	answer = {}
+	join_asked.emit(str(DataPage.chosen(self).registration), PlanPage.acceleration(self))
+
+
+func _more_fuel() -> void:
+	gift_at = (gift_at + 1) % settings.fuel_gift_shares_pct.size()
+
+
+func _give_fuel() -> void:
+	answer = {}
+	fuel_gift_asked.emit(str(DataPage.chosen(self).registration), DataPage.gift_kg(self))
 
 
 func _depart() -> void:

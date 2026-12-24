@@ -410,6 +410,26 @@ enum Command {
         #[command(flatten)]
         link: Link,
     },
+    /// Leaves to join the drifting vessel of another player, and writes the result as one JSON line.
+    VesselJoin {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        registration: String,
+        /// Acceleration, in mm/s².
+        #[arg(long)]
+        acceleration: i64,
+    },
+    /// Gives fuel to the vessel of another player alongside, and writes the result as one JSON line.
+    FuelGive {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        registration: String,
+        /// Quantity, in kg.
+        #[arg(long)]
+        quantity: i64,
+    },
     /// Orders the vessel of the character to clear its station towards the station of a later
     /// jump, and writes the result as one JSON line (specs/noyau/saut-et-emergence.md, rule 1 bis).
     Clearance {
@@ -883,23 +903,31 @@ async fn station_event_agent(
     }
 }
 
-enum CrewStep {
+enum PlayerStep {
     Invite(String),
     Answer(bool),
     Leave,
     Dismiss(u64),
+    Join(String, i64),
+    Give(String, i64),
 }
 
-async fn crew_agent(key: &KeyChoice, link: &Link, step: CrewStep) -> ExitCode {
+async fn player_agent(key: &KeyChoice, link: &Link, step: PlayerStep) -> ExitCode {
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
     };
     let answer = match step {
-        CrewStep::Invite(name) => session.crew_invite(&name).await,
-        CrewStep::Answer(accepted) => session.crew_answer(accepted).await,
-        CrewStep::Leave => session.crew_leave().await,
-        CrewStep::Dismiss(member) => session.crew_dismiss(member).await,
+        PlayerStep::Invite(name) => session.crew_invite(&name).await,
+        PlayerStep::Answer(accepted) => session.crew_answer(accepted).await,
+        PlayerStep::Leave => session.crew_leave().await,
+        PlayerStep::Dismiss(member) => session.crew_dismiss(member).await,
+        PlayerStep::Join(registration, acceleration) => {
+            session.vessel_join(&registration, acceleration).await
+        }
+        PlayerStep::Give(registration, quantity) => {
+            session.fuel_give(&registration, quantity).await
+        }
     };
     match answer {
         Ok(message) => line(&message),
@@ -1520,13 +1548,15 @@ async fn main() -> ExitCode {
             logbook,
         } => agent(&key, &link, &view, logbook).await,
         Command::Follow(link) => follow_agent(&key, &link).await,
-        Command::CrewInvite { link, name } => crew_agent(&key, &link, CrewStep::Invite(name)).await,
-        Command::CrewAnswer { link, accepted } => {
-            crew_agent(&key, &link, CrewStep::Answer(accepted)).await
+        Command::CrewInvite { link, name } => {
+            player_agent(&key, &link, PlayerStep::Invite(name)).await
         }
-        Command::CrewLeave { link } => crew_agent(&key, &link, CrewStep::Leave).await,
+        Command::CrewAnswer { link, accepted } => {
+            player_agent(&key, &link, PlayerStep::Answer(accepted)).await
+        }
+        Command::CrewLeave { link } => player_agent(&key, &link, PlayerStep::Leave).await,
         Command::CrewDismiss { link, member } => {
-            crew_agent(&key, &link, CrewStep::Dismiss(member)).await
+            player_agent(&key, &link, PlayerStep::Dismiss(member)).await
         }
         Command::Move { link, room } => move_agent(&key, &link, &room).await,
         Command::Hit {
@@ -1825,6 +1855,16 @@ async fn main() -> ExitCode {
             acceleration,
         } => depart_agent(&key, &link, &to, acceleration).await,
         Command::NavReset { link } => nav_reset_agent(&key, &link).await,
+        Command::VesselJoin {
+            link,
+            registration,
+            acceleration,
+        } => player_agent(&key, &link, PlayerStep::Join(registration, acceleration)).await,
+        Command::FuelGive {
+            link,
+            registration,
+            quantity,
+        } => player_agent(&key, &link, PlayerStep::Give(registration, quantity)).await,
         Command::Clearance {
             link,
             to,

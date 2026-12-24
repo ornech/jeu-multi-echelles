@@ -785,6 +785,9 @@ pub enum ServerMessage {
         from: String,
         kind: SignalKind,
         payload: Value,
+        /// Name of the vessel it was sent from, when it came by radio.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vessel: Option<String>,
     },
     /// The bodies of the world and the pace of its time, sent once after the authentication
     /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
@@ -875,6 +878,23 @@ pub struct PilotVessel {
     pub jump: Option<PilotJump>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub propulsion: Vec<PropulsionEngine>,
+    /// The vessels of the other players the data link reaches, nearest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<VesselLink>,
+}
+
+/// The vessel of another player, as the data link knows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselLink {
+    pub registration: String,
+    pub name: String,
+    pub distance_m: i64,
+    /// `in_port`, `adrift`, `underway`, `joining` or `alongside`.
+    pub status: String,
+    pub fuel_kg: i64,
+    /// What its tank can still take.
+    pub room_kg: i64,
 }
 
 /// When a jump started and when the vessel emerges, in world milliseconds.

@@ -113,7 +113,7 @@ static func _next(screen: Control, flight: Dictionary, shown: float) -> void:
 	var next := Flight.next_point(screen.sky, flight, shown)
 	var line: String = screen.t("nav.next_drift") if next.point == "drift" \
 			else screen.t("nav.next", {"name": screen.t("nav.point." + str(next.point)),
-			"distance": _distance(screen, next.distance),
+			"distance": distance(screen, next.distance),
 			"span": screen.span(maxf(float(next.time_ms) - shown, 0.0)),
 			"speed": _speed(screen, next.speed)})
 	screen.text(8, MAP.end.y + 18, line, screen.GREEN, 12)
@@ -137,12 +137,12 @@ static func _figures(screen: Control, flight: Dictionary, time: float) -> void:
 	screen.text(400, 76, screen.t("nav.indicator"), screen.YELLOW, 12)
 	_dial(screen, near)
 	_rows(screen, 400, 148, 192, "", screen.YELLOW, [
-		[screen.t("nav.distance"), _distance(screen, near.distance)],
+		[screen.t("nav.distance"), distance(screen, near.distance)],
 		[screen.t("nav.closing"), _speed(screen, near.closing) if sighted else none],
 		[screen.t("nav.error"), _error(screen, error)],
 		[screen.t("nav.correction"), _error(screen, -error)],
 		[screen.t("nav.miss"), none if is_nan(error) else (screen.t("nav.receding")
-				if absf(error) >= PI / 2.0 else _distance(screen, near.distance * sin(absf(error))))],
+				if absf(error) >= PI / 2.0 else distance(screen, near.distance * sin(absf(error))))],
 	])
 	_vessel(screen, near.own, 256)
 
@@ -180,8 +180,8 @@ static func _vessel(screen: Control, own: Dictionary, y := 220.0) -> void:
 		[screen.t("nav.acceleration"), screen.t("unit.m_s2_value",
 				{"v": "%.2f" % own.thrust.length()})],
 		[screen.t("nav.centre", {"body": screen.texts.text(frame)}),
-				_distance(screen, own.position.length())],
-		[screen.t("nav.altitude"), _distance(screen, altitude) if altitude > 0.0
+				distance(screen, own.position.length())],
+		[screen.t("nav.altitude"), distance(screen, altitude) if altitude > 0.0
 				else screen.t("nav.below_ground")],
 	])
 
@@ -215,8 +215,8 @@ static func _bottom(screen: Control, flight: Dictionary, time: float) -> void:
 	var now: float = own.distance_to(Flight.body_state(screen.sky, other.body, time).position)
 	_rows(screen, 404, 500, 188, screen.t("nav.watch",
 			{"body": screen.texts.text(other.body).to_upper()}), screen.GREEN, [
-		[screen.t("nav.distance"), _distance(screen, now)],
-		[screen.t("nav.closest"), _distance(screen, other.distance)],
+		[screen.t("nav.distance"), distance(screen, now)],
+		[screen.t("nav.closest"), distance(screen, other.distance)],
 		[screen.t("nav.at"), screen.clock(other.time_ms)],
 		[screen.t("nav.pass"), screen.t("nav.pass_in", {"span": screen.span(other.time_ms - time)})
 				if time < other.time_ms else screen.t("nav.passed")],
@@ -243,7 +243,7 @@ static func _profiles(screen: Control, flight: Dictionary, shown: float) -> void
 		var colour: Color = screen.GREEN if chart == 1 else screen.YELLOW
 		screen.text(area.position.x, area.position.y - 6, titles[chart], screen.GREY, 12)
 		screen.right(area.end.x, area.position.y - 6, screen.t("nav.max", {"v":
-				_distance(screen, top) if chart == 0 else _speed(screen, top)}), screen.GREY_DIM)
+				distance(screen, top) if chart == 0 else _speed(screen, top)}), screen.GREY_DIM)
 		screen.draw_rect(area, screen.GREEN_DIM, false)
 		var line := PackedVector2Array()
 		for step in values.size():
@@ -464,7 +464,7 @@ static func _speed(screen: Control, metres_per_second: float) -> String:
 	return screen.t("unit.km_s", {"v": "%.3f" % (metres_per_second / 1000.0)})
 
 
-static func _distance(screen: Control, metres: float) -> String:
+static func distance(screen: Control, metres: float) -> String:
 	return screen.t("unit.km", {"v": "%.1f" % (metres / 1000.0)})
 
 
