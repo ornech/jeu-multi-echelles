@@ -315,12 +315,16 @@ mod tests {
             .catalogue
             .get_mut("declarer_systeme")
             .expect("a table");
-        declared.rows[0]["valeur"] = json!(u64::MAX);
+        let row = &mut declared.rows[0];
+        row["valeur"] = json!(u64::MAX);
+        let expected = format!(
+            "equipements/{}.json:proprietes/{}",
+            row["systeme_embarque"].as_str().expect("a system"),
+            row["propriete"].as_str().expect("a property")
+        );
         let error = check_range(&sources).expect_err("too large");
         assert!(
-            error
-                .location()
-                .ends_with("equipements/fuel_tank.json:proprietes/fuel_capacity"),
+            error.location().ends_with(&expected),
             "{}",
             error.location()
         );
