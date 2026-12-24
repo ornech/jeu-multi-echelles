@@ -412,6 +412,9 @@ pub enum ViewContent {
         #[serde(default)]
         commission_rate: i64,
         contracts: Vec<DeliveryContract>,
+        /// When no offer waits here: the nearest stations where some do, the nearest first.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        elsewhere: Vec<OfferingStation>,
     },
     /// The prices the character read (R9 to R11): never a true market line of another station.
     #[serde(rename = "market_prices")]
@@ -567,6 +570,16 @@ pub struct PriceReading {
 pub struct PricePoint {
     pub tick: u64,
     pub price: i64,
+}
+
+/// A station where offers wait for a carrier, without their terms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OfferingStation {
+    pub station: u64,
+    /// Proper noun of the station (world data, not translated).
+    pub name: String,
+    /// Distance in metres at the view's tick.
+    pub distance: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -376,6 +376,13 @@ func _paint_offers() -> void:
 	var rows := _rows()
 	if rows.is_empty():
 		_say(14, 134, _fit(t("client.counter.offers.none"), 52), DIM)
+		var elsewhere: Array = contracts.get("elsewhere", [])
+		if not elsewhere.is_empty():
+			_say(14, 178, t("client.terminal.offers.elsewhere"), AMBER)
+		for index in elsewhere.size():
+			_say(26, 206 + index * 24, _fit(t("client.counter.offers.station", {
+					"station": str(elsewhere[index].name),
+					"distance": int(elsewhere[index].distance) / 1000}), 50), INK)
 		return
 	_heads([[26, "client.terminal.col.good"], [-250, "client.terminal.col.quantity"],
 			[262, "client.terminal.col.destination"], [-470, "client.terminal.col.distance"],

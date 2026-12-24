@@ -4,11 +4,13 @@
 //! without changing the server. `PortStatus` owns its data: unlike the kernel's `IntentStatus`,
 //! it borrows nothing, so it can cross the trait object.
 
+use std::collections::BTreeSet;
+
 use kernel::{
     EntityId, FactPayload, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PilotView,
     PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
 };
-use protocol::message::{SkyBody, SkyDock};
+use protocol::message::{OfferingStation, SkyBody, SkyDock};
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +97,10 @@ pub trait WorldPort: Send {
         character: EntityId,
     ) -> Result<EntityId, QueryRefusal> {
         self.where_am_i(character).map(|position| position.place)
+    }
+    /// The stations where an offer still waits for a carrier.
+    fn stations_with_offers(&self) -> BTreeSet<EntityId> {
+        BTreeSet::new()
     }
     /// Percentage the seller facing a character keeps of a contract accepted at `tick`.
     fn counter_commission_rate(&self, _character: EntityId, _station: EntityId, _tick: u64) -> i64 {
@@ -609,6 +615,10 @@ impl WorldPort for Kernel {
         Kernel::delivery_station_for_character(self, character)
     }
 
+    fn stations_with_offers(&self) -> BTreeSet<EntityId> {
+        Kernel::stations_with_offers(self)
+    }
+
     fn counter_commission_rate(&self, character: EntityId, station: EntityId, tick: u64) -> i64 {
         Kernel::counter_commission_rate(self, character, station, tick)
     }
@@ -969,4 +979,32 @@ impl WorldPort for Kernel {
             })
             .collect()
     }
+}
+
+/// How many stations a counter without offers names.
+const NAMED_STATIONS: usize = 3;
+
+/// The nearest stations where offers wait, when none waits at `station`.
+pub fn nearest_offers(
+    port: &dyn WorldPort,
+    station: EntityId,
+    time_ms: i64,
+) -> Vec<OfferingStation> {
+    let offering = port.stations_with_offers();
+    if offering.contains(&station) {
+        return Vec::new();
+    }
+    let mut nearest: Vec<OfferingStation> = offering
+        .into_iter()
+        .filter_map(|other| {
+            Some(OfferingStation {
+                station: other.0,
+                name: port.place_name(other)?,
+                distance: port.distance_between(station, other, time_ms)?,
+            })
+        })
+        .collect();
+    nearest.sort_by_key(|other| (other.distance, other.station));
+    nearest.truncate(NAMED_STATIONS);
+    nearest
 }

@@ -17,6 +17,20 @@
       "maximum": 18,
       "description": "Display scale of the credit, declared by the world data (data catalogue, credit unit): the number of decimals of a payment."
     },
+    "elsewhere": {
+      "type": "array",
+      "description": "The nearest stations where offers wait, the nearest first; absent when offers wait at this station.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["station", "name", "distance"],
+        "properties": {
+          "station": {"type": "integer", "minimum": 0},
+          "name": {"type": "string", "description": "Proper noun of the station."},
+          "distance": {"type": "integer", "minimum": 0, "description": "Distance in metres at the view's tick."}
+        }
+      }
+    },
     "contracts": {
       "type": "array",
       "items": {

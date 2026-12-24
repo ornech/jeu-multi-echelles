@@ -3053,6 +3053,14 @@ func test_counter_desk() -> bool:
 			func(node: Node) -> bool: return node is Label and not node.is_queued_for_deletion())
 	expect(told.size() == 1 and told[0].text.contains("Mars"),
 			"the clerk does not tell the one contract taken: %d" % told.size())
+	# A counter without offers names the nearest stations that have some.
+	desk._contracts = {"payment_decimals": 2, "contracts": [], "elsewhere": [
+		{"station": 5, "name": "Canaveral", "distance": 1250000}]}
+	desk._offers()
+	var hint := desk._body.get_children().filter(
+			func(node: Node) -> bool: return node is Label and not node.is_queued_for_deletion())
+	expect(hint.size() == 2 and hint[1].text.contains("Canaveral (1250 km)"),
+			"the clerk does not name the nearest station with offers")
 	desk._contracts = contracts
 	desk._show_terminal(true)
 	expect(unit.visible and not desk._frame.visible, "the terminal does not replace the clerk")

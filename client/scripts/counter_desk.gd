@@ -160,6 +160,13 @@ func _offers() -> void:
 		shown += 1
 	if shown == 0:
 		_label(texts.text("client.counter.offers.none"))
+	var elsewhere: Array = _contracts.get("elsewhere", [])
+	if not elsewhere.is_empty():
+		_label(texts.text("client.counter.offers.elsewhere", {"stations": ", ".join(
+				elsewhere.map(func(station: Dictionary) -> String:
+					return texts.text("client.counter.offers.station", {
+						"station": str(station.name),
+						"distance": int(station.distance) / 1000})))}))
 	_button(texts.text("client.counter.back"), _dialogue)
 
 

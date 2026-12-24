@@ -2773,3 +2773,48 @@ fn canteen_refuses_remote_mismatched_and_unaffordable_orders_without_a_charge() 
     assert_eq!(kernel.credit_balance(character), Some(0));
     assert_eq!(kernel.fact_log().facts().len(), before);
 }
+
+/// A counter without offers names the nearest stations that have some; one with offers, none.
+#[test]
+fn a_counter_without_offers_names_the_nearest_stations_with_some() {
+    let kernel = &world().kernel;
+    let offering = kernel.stations_with_offers();
+    let from = *offering.first().expect("the starting world has an offer");
+    assert!(server::world_port::nearest_offers(kernel, from, 0).is_empty());
+
+    let mut world = starting::load(&root()).expect("the starting world loads");
+    world
+        .kernel
+        .advance_to(60)
+        .expect("the first market period");
+    let offering = world.kernel.stations_with_offers();
+    let empty = world
+        .kernel
+        .stations()
+        .into_iter()
+        .map(|(station, _)| station)
+        .find(|station| !offering.contains(station))
+        .expect("a station without offers");
+    let named = server::world_port::nearest_offers(&world.kernel, empty, 0);
+    assert_eq!(named.len(), 3);
+    assert!(named.is_sorted_by_key(|other| other.distance));
+    assert!(
+        named
+            .iter()
+            .all(|other| offering.contains(&EntityId(other.station)))
+    );
+    let farthest = named[2].distance;
+    let nearer = offering
+        .iter()
+        .filter(|other| {
+            world
+                .kernel
+                .distance_between(empty, **other, 0)
+                .is_ok_and(|distance| distance < farthest)
+        })
+        .count();
+    assert!(
+        nearer <= 2,
+        "{nearer} stations are nearer than the third one named"
+    );
+}

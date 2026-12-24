@@ -1291,6 +1291,16 @@ impl Kernel {
             .collect())
     }
 
+    /// The stations where an offer still waits for a carrier, by ascending identifier.
+    pub fn stations_with_offers(&self) -> BTreeSet<EntityId> {
+        let delivery = &self.log.state().delivery;
+        delivery
+            .contracts()
+            .filter(|contract| delivery.remainder(contract.contract) > 0)
+            .map(|contract| contract.offer_station)
+            .collect()
+    }
+
     /// Whether the client of an open contract keeps it for carriers it trusts more than
     /// `character`.
     pub fn is_contract_reserved(&self, character: EntityId, contract: EntityId) -> bool {

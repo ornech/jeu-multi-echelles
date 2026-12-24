@@ -376,6 +376,7 @@ mod tests {
                 tick: 0,
                 payment_decimals: 3,
                 commission_rate: 0,
+                elsewhere: vec![],
                 contracts: vec![DeliveryContract {
                     issuer: None,
                     contract: 4,

@@ -20,7 +20,7 @@ use crate::clock::Clock;
 use crate::logging::{Category, Level, Logs};
 use crate::persistence::Store;
 use crate::place_layouts::PlaceLayouts;
-use crate::world_port::{PortStatus, WorldPort, WorldTime};
+use crate::world_port::{PortStatus, WorldPort, WorldTime, nearest_offers};
 
 /// The world and the conversion of server time into world time.
 pub(crate) struct World {
@@ -674,6 +674,7 @@ pub(crate) fn handle(
                                 EntityId(station),
                                 tick,
                             ),
+                            elsewhere: nearest_offers(&**port, EntityId(station), time_ms),
                             contracts: contracts
                                 .into_iter()
                                 .map(|contract| {

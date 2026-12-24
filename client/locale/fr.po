@@ -2581,6 +2581,15 @@ msgstr "Retour"
 msgid "client.counter.offers.none"
 msgstr "Aucune offre ouverte pour le moment."
 
+msgid "client.counter.offers.elsewhere"
+msgstr "« Rien à charger ici, mais on cherche des transporteurs à : {stations}. »"
+
+msgid "client.counter.offers.station"
+msgstr "{station} ({distance} km)"
+
+msgid "client.terminal.offers.elsewhere"
+msgstr "OFFRES OUVERTES LES PLUS PROCHES"
+
 msgid "client.counter.offer"
 msgstr "{good} : {quantity} {unit} de {origin} pour {destination} ({distance} km) — rémunération {payment}, soit {net} net pour vous, caution {deposit}, échéance au tick {due}"
 
