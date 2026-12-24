@@ -89,6 +89,8 @@ Pour l'affichage seul, au pare-brise comme sur NAV, le client remplace la droite
 - **Chemin** : le plus court. En ligne droite tant que l'astre ne gêne pas ; sinon le long d'une orbite basse, dans le sens le plus court ; montée depuis une base ou descente vers elle sur un petit arc.
 - **Vitesse** : un départ accélère puis garde son orbite jusqu'au saut ; une approche ralentit du début à la fin ; un trajet autour du même astre accélère jusqu'à mi-parcours, puis ralentit. L'arrivée se fait toujours à vitesse nulle.
 
+- **Reprise depuis une dérive** : un vol repris près de l'astre suit ce même chemin dès que la trajectoire du noyau traverse l'astre, courbe d'approche comprise. Il part au plus bas de l'orbite basse. Un vaisseau à la dérive que le noyau place sous cette orbite est montré sur elle.
+
 La durée reste celle du noyau. La carte dessine cette trajectoire et s'ouvre sur TRAJ ; les touches choisissent ensuite la vue. Réglages : `route` dans `client/data/pilote.json`.
 
 ## 4. Intentions et faits

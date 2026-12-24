@@ -109,6 +109,10 @@ static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 		flight = sky.last_flight
 	if not flight.is_empty():
 		return along(sky, flight, time_ms)
+	if sky.adrift():
+		var drifting := sky.motion(time_ms)
+		return {"position": drifting.position, "velocity": drifting.velocity,
+				"thrust": Vector2.ZERO}
 	return {"position": Vector2(float(operational.get("x_m", 0)),
 			float(operational.get("y_m", 0))),
 			"velocity": Vector2.ZERO, "thrust": Vector2.ZERO}

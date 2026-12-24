@@ -16,6 +16,10 @@ const GROUND_SHARE := 1.01
 ## The most of an orbit a departure covers, in radians, and the least, in climbs.
 const LONGEST_LEAVING := PI / 2.0
 const LEAVING_CLIMBS := 3.0
+## The most of an orbit the turn of an end carries on for, in radians times 27/4.
+const MOST_CAUGHT := 1.5
+## A departure that goes up or down faster than this is not that of a place.
+const PLACE_RISES_M_S := 1.0
 ## The points at which the length of a curve is measured.
 const CURVE_STEPS := 128
 
@@ -35,9 +39,12 @@ static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var thrusts: Array = flight.thrust_nm_s2
 	if thrusts.all(func(thrust: Array) -> bool: return thrust[0] == 0 and thrust[1] == 0):
 		return "approach"
-	if flight.has("turn") and _clears(flight, float(bodies[frame].radius_m)):
+	var clear := _clears(flight, float(bodies[frame].radius_m))
+	if flight.has("turn") and clear:
 		return ""
-	return "hop" if leaves else ""
+	# A flight taken up again starts anywhere, under the ground included: the kernel goes through
+	# the body.
+	return "hop" if leaves or not clear else ""
 
 
 ## Whether the trajectory of the kernel stays out of a body of `radius` at the centre.
@@ -49,6 +56,13 @@ static func _clears(flight: Dictionary, radius: float) -> bool:
 		if at.length() < radius * 0.99:
 			return false
 	return true
+
+
+## `at` brought out of `body` when the kernel, which goes through it, places a vessel adrift lower
+## than its low orbit.
+static func out_of(body: Dictionary, at: Vector2, settings: Dictionary) -> Vector2:
+	var lowest := float(body.radius_m) * (1.0 + float(settings.altitude_radii))
+	return at if at.length() >= lowest or at.length() < 1.0 else at.normalized() * lowest
 
 
 ## The plan of the route of `flight` around `frame`; empty when it follows that of the kernel.
@@ -65,6 +79,14 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var made := {"kind": sort, "departure_ms": float(flight.departure_ms),
 			"arrival_ms": float(flight.arrival_ms), "span_s": span, "start_rate": 0.0,
 			"end_rate": 0.0, "backwards": false}
+	if sort == "hop":
+		# Taken up again on its way up or down, it does not lose that speed at once. A place has none.
+		var velocity: Array = flight.departure_velocity_um_s
+		var rising := from.normalized().dot(Vector2(float(velocity[0]), float(velocity[1])) / 1.0e6)
+		if absf(rising) > PLACE_RISES_M_S or from.length() < float(body.radius_m) * 0.99:
+			from = out_of(body, from, settings)
+			made.rise_rate = rising / from.length() * span
+			made.rise_most = float(settings.altitude_radii) / 2.0 * 27.0 / 4.0
 	if sort != "approach":
 		made.start_rate = _rate(from, flight.departure_velocity_um_s) * span
 	if sort == "clearance":
@@ -202,9 +224,10 @@ static func at(made: Dictionary, time_ms: float) -> Dictionary:
 			pace = _climbing(x)
 	var there := _along(made, covered * made.length)
 	var turned := _turned(made, u)
-	var position: Vector2 = there.position.rotated(turned.x)
-	var velocity: Vector2 = there.slope.rotated(turned.x) * (pace * made.length) \
-			- position.orthogonal() * turned.y
+	var risen := _caught(made.get("rise_rate", 0.0), x, made.get("rise_most", 0.0), 0.5)
+	var position: Vector2 = there.position.rotated(turned.x) * (1.0 + risen.x)
+	var velocity: Vector2 = there.slope.rotated(turned.x) * (pace * made.length * (1.0 + risen.x)) \
+			- position.orthogonal() * turned.y + position / (1.0 + risen.x) * risen.y
 	return {"position": position, "velocity": velocity / made.span_s,
 			"nose": there.nose.rotated(turned.x)}
 
@@ -258,9 +281,12 @@ static func _turned(made: Dictionary, u: float) -> Vector2:
 	return Vector2(leaving.x - reaching.x, leaving.y + reaching.y)
 
 
-## A turn that starts at `rate` and comes back to nothing, over at most one duration.
-static func _caught(rate: float, u: float) -> Vector2:
-	var over := minf(1.0, 1.5 / maxf(absf(rate), 1.0))
+## A turn that starts at `rate` and comes back to nothing, over at most `longest` durations: the
+## higher the rate, the shorter, so that it never reaches farther than `most` times 4/27.
+static func _caught(rate: float, u: float, most := MOST_CAUGHT, longest := 1.0) -> Vector2:
+	if is_zero_approx(rate):
+		return Vector2.ZERO
+	var over := minf(longest, most / absf(rate))
 	var x := minf(u / over, 1.0)
 	return Vector2(rate * over * x * (1.0 - x) * (1.0 - x), rate * (1.0 - x) * (1.0 - 3.0 * x))
 

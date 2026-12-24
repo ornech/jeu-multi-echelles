@@ -216,6 +216,11 @@ func motion(time_ms: float) -> Dictionary:
 	var turn := 0.0 if at.length() < 1.0 else at.cross(velocity) / at.length_squared()
 	var angle := turn * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
 	velocity = velocity.rotated(angle)
+	if adrift() and bodies.has(_frame) and not route_settings.is_empty():
+		var out := Route.out_of(bodies[_frame], at, route_settings)
+		if out != at:
+			at = out
+			velocity = velocity.project(at.rotated(angle).orthogonal())
 	if moored() and velocity.is_zero_approx():
 		angle = place_rate(at) * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
 	return {"position": at.rotated(angle), "velocity": velocity, "nose": velocity.normalized()}
@@ -344,6 +349,13 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 func moored() -> bool:
 	var berth = pilot.get("vessel", {}).get("berth")
 	return berth != null and not str(berth).is_empty()
+
+
+## Whether the vessel is out of a berth, of a flight and of a jump.
+func adrift() -> bool:
+	var vessel_now = pilot.get("vessel")
+	return on() and vessel_now is Dictionary and vessel_now.get("berth") == null \
+			and pilot.get("flight", {}).is_empty() and not _jumping(pilot)
 
 
 ## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts, whether the

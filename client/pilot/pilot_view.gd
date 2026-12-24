@@ -436,7 +436,7 @@ func _targets(now: int) -> Array[Dictionary]:
 		var blip: Dictionary = contact.blip
 		if str(blip.registration) == attacker:
 			continue
-		var way := vessel.inverse() * Vector3(contact.towards.x, 0.0, -contact.towards.y).normalized()
+		var way := vessel.inverse() * (contact.way as Vector3)
 		found.append({"id": str(blip.registration), "vessel_class": str(blip.vessel_class),
 				"at": way * float(contact.distance), "hostile": false,
 				"closing_m_s": (Vector2(blip.from[0], blip.from[1]).length()

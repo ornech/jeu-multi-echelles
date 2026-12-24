@@ -4214,6 +4214,41 @@ func _check_unbroken(flight: Dictionary, route: Dictionary, radius: float, what:
 			"the NAV off the route shown: " + what)
 
 
+# Regression: a flight taken up again near a body went through the ground, and so did the vessel
+# left adrift: the kernel does not avoid the bodies.
+func test_pilot_resumed_out_of_the_ground() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var route: Dictionary = settings.route
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var span := 1800000.0
+	var base := Vector2.LEFT * radius
+	for from: Vector2 in [Vector2(0.46, 0.05), Vector2(1.02, 0.0), Vector2(1.2, 0.3), Vector2(3.0, -1.0)]:
+		for speed: Vector2 in [Vector2.ZERO, Vector2(-8000, 0), Vector2(6000, 6000), Vector2(0, -12000)]:
+			for origin in [_frame(), _satellite()]:
+				var flight := _hop_flight(from * radius, base, span)
+				flight.from_body = origin
+				flight.departure_velocity_um_s = [speed.x * 1.0e6, speed.y * 1.0e6]
+				_check_unbroken(flight, route, radius, "taken up at %s, %s m/s" % [from, speed])
+	# A turn at the start changes nothing when the way goes through the body.
+	var curved := _hop_flight(Vector2(1.5, 0.2) * radius, base, span)
+	curved.turn = {"end_ms": 1, "x_m": curved.departure_x_m, "y_m": curved.departure_y_m,
+			"velocity_um_s": curved.departure_velocity_um_s, "thrust_nm_s2": [0, 0]}
+	curved.from_body = _satellite()
+	_check_unbroken(curved, route, radius, "taken up on a curve")
+	var drifting := _pilot_message(0.46 * radius, 0.0)
+	drifting.velocity_mm_s = [-3000000, 1000000]
+	drifting.vessel = {"berth": null}
+	var sky := _sky(drifting, 0)
+	sky.route_settings = route
+	expect(sky.shown(1000.0, route).position.length() > radius, "adrift under the ground")
+	expect(NavPage.Flight.vessel(sky, 1000.0).position.length() > radius,
+			"the NAV shows a vessel adrift under the ground")
+	drifting.vessel = {"berth": "A base"}
+	sky.take_pilot(drifting, 0)
+	expect(sky.shown(1000.0, route).position.length() < radius, "a berth is moved")
+	return true
+
+
 # Regression: the items on the floor loaded their icon at every frame, flooding the verbose output.
 func test_item_icons_loaded_once() -> bool:
 	var view := AboardView.new()
@@ -4726,6 +4761,18 @@ func test_glass_contacts() -> bool:
 	expect(seen.map(func(item: Dictionary) -> String: return item.blip.registration)
 			== ["NEAR", "BEFORE", "FAR"], "seen: %s" % [seen])
 	expect(seen[0].towards == Vector2.LEFT, "the nearest is towards %s" % seen[0].towards)
+	# Regression: every vessel stood on one line, the world being a plane.
+	glass.contact_settings = {"height_deg": 14, "level_m": 1000000}
+	glass.scene = {}
+	glass.radar.receive(_radar_message(2, [_blip(8_000_000.0, 0.0, "EI0764-01"),
+			_blip(8_000_000.0, 0.0, "EI0764-02"), _blip(8_000_000.0, 0.0, "EI0764-03"),
+			_blip(100.0, 0.0, "EI0764-04")]), 0)
+	seen = glass.contacts(1)
+	expect(absf(seen[0].way.y) < 0.001, "a vessel alongside is not level: %s" % seen[0].way)
+	var heights := seen.slice(1).map(func(item: Dictionary) -> float: return item.way.y)
+	heights.sort()
+	expect(heights[2] - heights[1] > 0.005 and heights[1] - heights[0] > 0.005,
+			"the vessels are on one line: %s" % [heights])
 	glass.radar.receive({"type": "radar", "tick": 2, "state": "off", "blips": []}, 10)
 	expect(glass.contacts(10).is_empty(), "seen with the radar off")
 	var taken: Array[Rect2] = [Rect2(0, 40, 50, 30), Rect2(0, 0, 50, 30)]

@@ -76,8 +76,9 @@ func _draw() -> void:
 
 
 ## The vessels of the last radar image seen through the windshield at `now_ms`, nearest first:
-## the blip, its direction in the plane and its distance in metres. A vessel behind a body is
-## not seen.
+## the blip, its direction in the plane, the way it is seen, and its distance in metres. A vessel
+## behind a body is not seen. The world is a plane: for the eye, each vessel keeps a height of its
+## own above or below it, that goes as it comes near.
 func contacts(now_ms: int) -> Array[Dictionary]:
 	var seen: Array[Dictionary] = []
 	if radar == null or radar.state != "on":
@@ -87,17 +88,27 @@ func contacts(now_ms: int) -> Array[Dictionary]:
 		var distance := sqrt(at[0] * at[0] + at[1] * at[1])
 		if distance > 0.0:
 			var towards := Vector2(at[0] / distance, at[1] / distance)
-			if not _hidden(towards, distance):
-				seen.append({"blip": blip, "towards": towards, "distance": distance})
+			var way := Vector3(towards.x, 0.0, -towards.y)
+			var height := _height(blip, distance)
+			way = way * cos(height) + Vector3.UP * sin(height)
+			if not _hidden(way, distance):
+				seen.append({"blip": blip, "towards": towards, "way": way, "distance": distance})
 	seen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
 	return seen
 
 
-func _hidden(towards: Vector2, distance: float) -> bool:
+## The angle, in radians, `blip` is shown at above the plane, always the same for a vessel.
+func _height(blip: Dictionary, distance: float) -> float:
+	var share := float(str(blip.registration).md5_buffer().decode_u16(0)) / 65535.0 * 2.0 - 1.0
+	return deg_to_rad(float(contact_settings.get("height_deg", 0.0))) * share \
+			* minf(distance / float(contact_settings.get("level_m", 1.0)), 1.0)
+
+
+func _hidden(way: Vector3, distance: float) -> bool:
 	for placed: Dictionary in scene.get("bodies", []):
-		var offset: Vector2 = placed.offset
-		if distance > float(placed.distance) and towards.dot(offset) > 0.0 \
-				and absf(towards.cross(offset)) < float(placed.radius):
+		var offset := Vector3(placed.offset.x, 0.0, -placed.offset.y)
+		if distance > float(placed.distance) and way.dot(offset) > 0.0 \
+				and way.cross(offset).length() < float(placed.radius):
 			return true
 	return false
 
@@ -107,7 +118,7 @@ func _paint_contacts(font: Font) -> void:
 	var framed := 0
 	var labels: Array[Rect2] = []
 	for contact: Dictionary in contacts(Time.get_ticks_msec()):
-		var at := place(camera, Vector3(contact.towards.x, 0.0, -contact.towards.y))
+		var at := place(camera, contact.way)
 		if not margin.has_point(at):
 			continue
 		var near := clampf(1.0 - contact.distance / float(contact_settings.faint_m), 0.0, 1.0)

@@ -57,7 +57,7 @@
     "prog",
     "cargo"
   ],
-  "contacts": { "framed": 3, "faint_m": 50000000 },
+  "contacts": { "framed": 3, "faint_m": 50000000, "height_deg": 14, "level_m": 1000000 },
   "light_reference": "body.earth",
   "loading": [
     "agent",
