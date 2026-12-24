@@ -5,6 +5,10 @@
 
 racine = 42
 
+# Vaisseaux proposés aux utilisateurs du serveur : ceux des organisations de ces types.
+# Statut : DÉCISION DE CONCEPTION.
+vaisseaux_proposes = ["pilote_independant", "petit_equipage", "equipage_independant"]
+
 [[compte]]
 compte = "compte-test"
 etablissement = "Station capitale de Kourou"

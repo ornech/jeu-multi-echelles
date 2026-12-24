@@ -8,6 +8,7 @@ use kernel::{Kernel, KernelSnapshot};
 use world::starting::StartingError;
 
 use crate::place_layouts::PlaceLayouts;
+use crate::users::{Seat, seated};
 use crate::world_port::WorldTime;
 
 /// What the server needs to start: the kernel, the time of the world and the notices of the
@@ -28,12 +29,24 @@ pub struct StartingWorld {
 /// for the history too. A refusal is the stable reason, then its detail; nothing is loaded in
 /// part.
 pub fn load(data: &Path) -> Result<StartingWorld, String> {
-    let files = starting_world::Sources::read(
+    load_files(data, &sources(data)?)
+}
+
+/// As [`load`], with the seats of `users` in the game.
+pub fn load_with(data: &Path, users: &[Seat]) -> Result<StartingWorld, String> {
+    let mut files = sources(data)?;
+    files.game = starting_world::with_users(&files.game, &seated(users))
+        .map_err(|e| format!("{} {}", e.reason, e.detail))?;
+    load_files(data, &files)
+}
+
+/// The genesis files under the repository root `data`.
+pub fn sources(data: &Path) -> Result<starting_world::Sources, String> {
+    starting_world::Sources::read(
         &data.join("data/monde-depart"),
         &data.join("data/catalogue"),
     )
-    .map_err(|e| format!("{} {}", e.reason, e.detail))?;
-    load_files(data, &files)
+    .map_err(|e| format!("{} {}", e.reason, e.detail))
 }
 
 /// Loads the starting world from the genesis `files` already read, the other files under the

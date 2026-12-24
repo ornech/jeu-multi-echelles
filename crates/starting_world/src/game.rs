@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use serde_json::json;
 use toml::{Table, Value};
 
 use crate::{LoadError, draw, refuse};
@@ -29,10 +30,26 @@ pub(crate) struct Account {
     pub situation: Situation,
     pub vessel: Option<String>,
     pub profession: Option<String>,
+    /// The rest of the crew of the named vessel does not exist (`seul`).
+    pub alone: bool,
+}
+
+/// The seat a user holds in a game: its account, the vessel it owns and commands, and where that
+/// vessel starts.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct User {
+    pub account: String,
+    pub vessel: String,
+    pub establishment: String,
+    pub moored: bool,
+    /// Without the rest of its crew, whose places are left to other players.
+    pub alone: bool,
 }
 
 pub(crate) struct Game {
     pub root: u64,
+    /// The types of the organizations whose vessels are offered to the users.
+    pub offered: Vec<String>,
     pub accounts: Vec<Account>,
 }
 
@@ -48,13 +65,17 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
     };
     if let Some(key) = file
         .keys()
-        .find(|k| !["racine", "compte"].contains(&k.as_str()))
+        .find(|k| !["racine", "vaisseaux_proposes", "compte"].contains(&k.as_str()))
     {
         return malformed(key.clone());
     }
     let root = match file.get("racine") {
         Some(Value::Integer(n)) if *n > 0 => u64::try_from(*n).or_else(|_| malformed("racine"))?,
         _ => return malformed("racine"),
+    };
+    let offered = match file.get("vaisseaux_proposes") {
+        None => Vec::new(),
+        Some(_) => crate::strings(&file, "vaisseaux_proposes").or_else(|e| malformed(e.detail))?,
     };
     let items = match file.get("compte") {
         None => Vec::new(),
@@ -68,7 +89,15 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             return malformed("compte");
         };
         if let Some(key) = t.keys().find(|k| {
-            !["compte", "etablissement", "situation", "vaisseau", "metier"].contains(&k.as_str())
+            ![
+                "compte",
+                "etablissement",
+                "situation",
+                "vaisseau",
+                "metier",
+                "seul",
+            ]
+            .contains(&k.as_str())
         }) {
             return malformed(key.clone());
         }
@@ -93,6 +122,11 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
             Some(_) => return malformed("metier"),
         };
+        let alone = match t.get("seul") {
+            None => false,
+            Some(Value::Boolean(alone)) => *alone,
+            Some(_) => return malformed("seul"),
+        };
         if account.is_empty() || !seen.insert(account.clone()) {
             return refuse("genesis.duplicate_account", account);
         }
@@ -102,9 +136,65 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             situation,
             vessel,
             profession,
+            alone,
         });
     }
-    Ok(Game { root, accounts })
+    Ok(Game {
+        root,
+        offered,
+        accounts,
+    })
+}
+
+/// The game file `text` with the seats of `users`: a user takes the place of the account of the
+/// same name, or comes after the others, with the profession of the first account of the file.
+pub fn with_users(text: &str, users: &[User]) -> Result<String, LoadError> {
+    let mut game = read(text)?;
+    let profession = game.accounts.first().and_then(|a| a.profession.clone());
+    for user in users {
+        let seat = Account {
+            account: user.account.clone(),
+            establishment: user.establishment.clone(),
+            situation: if user.moored {
+                Situation::Moored
+            } else {
+                Situation::Holding
+            },
+            vessel: Some(user.vessel.clone()),
+            profession: profession.clone(),
+            alone: user.alone,
+        };
+        match game.accounts.iter_mut().find(|a| a.account == user.account) {
+            Some(account) => *account = seat,
+            None => game.accounts.push(seat),
+        }
+    }
+    // The strings of JSON are basic strings of TOML.
+    let mut merged = format!(
+        "racine = {}\nvaisseaux_proposes = {}\n",
+        game.root,
+        json!(game.offered)
+    );
+    for a in &game.accounts {
+        merged.push_str(&format!(
+            "\n[[compte]]\ncompte = {}\netablissement = {}\nsituation = \"{}\"\n",
+            json!(a.account),
+            json!(a.establishment),
+            match a.situation {
+                Situation::Moored => "a_quai",
+                Situation::Holding => "en_attente",
+            }
+        ));
+        if a.alone {
+            merged.push_str("seul = true\n");
+        }
+        for (key, value) in [("vaisseau", &a.vessel), ("metier", &a.profession)] {
+            if let Some(value) = value {
+                merged.push_str(&format!("{key} = {}\n", json!(value)));
+            }
+        }
+    }
+    Ok(merged)
 }
 
 /// For each account in the order of the file, the member it controls: one of

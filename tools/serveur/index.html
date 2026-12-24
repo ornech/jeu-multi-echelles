@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sillage : serveur</title>
+<style>
+:root { color-scheme: dark; --fond: #101924; --carte: #192737; --trait: #354c60; --texte: #e6eef5; --doux: #b7c9da; --accent: #70d7bd; --alerte: #ffb3a0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; display: grid; gap: 1.25rem; }
+h1 { margin: 0; font-size: 1.6rem; }
+h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+section { background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 1.1rem 1.25rem; min-width: 0; }
+p { margin: .4rem 0; }
+.doux { color: var(--doux); }
+.rangee { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .75rem; }
+button { font: inherit; padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--trait); background: #22364a; color: var(--texte); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.principal { background: var(--accent); border-color: var(--accent); color: #102b2b; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { display: grid; gap: .25rem; color: var(--doux); }
+label.case { display: flex; align-items: center; gap: .5rem; }
+input, select, textarea { font: inherit; color: var(--texte); background: #111e2c; border: 1px solid #436077; border-radius: 8px; padding: .45rem .6rem; width: 100%; min-width: 0; }
+label.case input { width: auto; }
+textarea { font: .85rem/1.4 ui-monospace, monospace; resize: vertical; }
+.grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; margin-bottom: .75rem; }
+.defile { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .45rem .75rem .45rem 0; border-top: 1px solid var(--trait); vertical-align: top; }
+th { color: var(--doux); font-weight: 500; border-top: 0; }
+td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
+#avis { min-height: 1.5rem; }
+#avis.refus { color: var(--alerte); }
+#titre-fiche { margin-top: 1.25rem; }
+.pastille { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: #6b7f91; margin-right: .5rem; }
+.pastille.running { background: var(--accent); }
+.pastille.starting { background: #f0c674; }
+.pastille.elsewhere { background: #8fb7ff; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Serveur de Sillage</h1>
+  <div id="avis" role="status"></div>
+</header>
+
+<section>
+  <h2>Serveur</h2>
+  <p><span id="pastille" class="pastille"></span><span id="etat">Lecture…</span></p>
+  <div class="rangee">
+    <button id="lancer" class="principal" disabled>Lancer</button>
+    <button id="arreter" disabled>Arrêter</button>
+    <label class="case"><input type="checkbox" id="reseau"> Ouvrir aux autres machines</label>
+  </div>
+  <div id="invitation" hidden>
+    <p class="doux">Invitation à envoyer aux autres joueurs, à coller dans l’écran de connexion. Par Internet, remplace l’adresse par celle de ta connexion et ouvre le port sur ta box.</p>
+    <div class="grille"><label>Adresse <input id="adresse"></label></div>
+    <label>Invitation <textarea id="texte-invitation" rows="4" readonly></textarea></label>
+    <div class="rangee"><button id="copier">Copier l’invitation</button></div>
+  </div>
+</section>
+
+<section>
+  <h2>Partie</h2>
+  <p id="partie" class="doux">Lecture…</p>
+  <div class="rangee">
+    <button id="sauver" disabled>Sauvegarder maintenant</button>
+    <button id="nouvelle" disabled>Nouvelle partie</button>
+  </div>
+  <div id="sauvegardes" class="defile"></div>
+</section>
+
+<section>
+  <h2>Utilisateurs</h2>
+  <p class="doux">Chacun commande le vaisseau choisi. Un nouvel utilisateur ou un autre vaisseau prend effet à la prochaine nouvelle partie ; une nouvelle clé, au prochain lancement.</p>
+  <div id="utilisateurs" class="defile"></div>
+  <h2 id="titre-fiche">Ajouter un utilisateur</h2>
+  <form id="fiche">
+    <div class="grille">
+      <label>Nom <input id="nom" required maxlength="40" autocomplete="off"></label>
+      <label>Type de vaisseau <select id="type"></select></label>
+      <label>Lieu de départ <select id="lieu"></select></label>
+      <label>Vaisseau <select id="vaisseau" required></select></label>
+    </div>
+    <label class="case"><input type="checkbox" id="seul"> Partir seul à bord : les places restent libres pour inviter d’autres joueurs</label>
+    <label>Clé de sa machine (affichée dans son écran de connexion) <input id="cle" autocomplete="off" spellcheck="false"></label>
+    <div class="rangee">
+      <button class="principal" id="enregistrer">Enregistrer</button>
+      <button type="button" id="annuler" hidden>Annuler</button>
+    </div>
+  </form>
+</section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const REFUS = {
+  "world.persistence_in_use": "Arrête d’abord le serveur.",
+  "world.persistence_missing": "Aucune partie à sauvegarder pour l’instant.",
+  "world.zero_state_mismatch": "Cette partie vient d’une version précédente du monde : elle ne peut plus être reprise. Commence une nouvelle partie.",
+  "world.persistence_io": "Le dossier de la partie est illisible.",
+  "world.persistence_format": "Le fichier de la partie est abîmé.",
+  "manager.not_running": "Le serveur n’est pas lancé.",
+  "manager.stop_pending": "Le serveur enregistre encore le monde. Attends quelques instants.",
+  "users.account_malformed": "Donne un nom de 40 caractères au plus.",
+  "users.key_malformed": "Cette clé n’est pas valable. Recopie celle de l’écran de connexion.",
+  "users.key_taken": "Cette clé est déjà celle d’un autre utilisateur.",
+  "users.unknown": "Cet utilisateur n’existe plus.",
+  "genesis.unknown_vessel": "Ce vaisseau est déjà pris.",
+  "genesis.duplicate_account": "Ce nom est déjà pris.",
+};
+const ETATS = {
+  stopped: "Arrêté",
+  starting: "Démarrage…",
+  running: "En marche",
+  elsewhere: "Lancé depuis un terminal : arrête-le là-bas (Ctrl+C) pour le gérer ici",
+};
+let etat = null, partie = null, vaisseaux = [], occupe = false, enEdition = null;
+
+function refus(raison) {
+  return REFUS[raison.split(" ")[0]] || `Refusé : ${raison}`;
+}
+function avis(texte, estRefus) {
+  $("avis").textContent = texte;
+  $("avis").className = estRefus ? "refus" : "";
+}
+async function demander(chemin, corps) {
+  const options = corps === undefined ? {} : { method: "POST", headers: { "X-Sillage": "1" }, body: JSON.stringify(corps) };
+  let reponse;
+  try { reponse = await (await fetch(chemin, options)).json(); }
+  catch { throw new Error("Le gestionnaire ne répond plus. Relance la commande « server manage »."); }
+  if (reponse && reponse.refusal) throw new Error(refus(reponse.refusal));
+  return reponse;
+}
+async function agir(attente, chemin, corps, fait) {
+  if (occupe) return false;
+  occupe = true; boutons(); avis(attente);
+  try { await demander(chemin, corps); avis(fait); return true; }
+  catch (e) { avis(e.message, true); return false; }
+  finally { occupe = false; await lireEtat(); await lirePartie(); }
+}
+function boutons() {
+  const s = etat ? etat.status : "";
+  $("lancer").disabled = occupe || s !== "stopped" || !partie || (partie.current !== null && !partie.current.fits);
+  $("arreter").disabled = occupe || !["running", "starting"].includes(s);
+  $("reseau").disabled = occupe || s !== "stopped";
+  $("sauver").disabled = occupe || !(partie && partie.current);
+  $("nouvelle").disabled = occupe || s !== "stopped";
+  $("enregistrer").disabled = occupe;
+  for (const b of document.querySelectorAll(".restaurer")) b.disabled = occupe || s !== "stopped";
+}
+async function lireEtat() {
+  try { etat = await demander("/state"); } catch (e) { avis(e.message, true); return; }
+  $("pastille").className = "pastille " + etat.status;
+  $("etat").textContent = ETATS[etat.status] + (etat.status === "running" ? (etat.network ? ", ouvert aux autres machines" : ", pour cette machine seulement") : "")
+    + (etat.failure ? `. Dernier lancement : ${refus(etat.failure)}` : "");
+  if (["running", "starting"].includes(etat.status)) $("reseau").checked = etat.network;
+  $("invitation").hidden = !etat.network;
+  if (!$("adresse").value) $("adresse").value = etat.address;
+  inviter(); utilisateurs(); boutons();
+}
+function inviter() { $("texte-invitation").value = `${$("adresse").value.trim()}#${etat.certificate}`; }
+function moment(p) {
+  const m = Math.floor(p.world_ms / 60000), d = Math.floor(m / 1440);
+  const h = String(Math.floor(m / 60) % 24).padStart(2, "0"), n = String(m % 60).padStart(2, "0");
+  return `jour ${d + 1}, ${h} h ${n}`;
+}
+const quand = (p) => new Date(p.written * 1000).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+function tableau(titres, lignes) {
+  const t = document.createElement("table"), entete = t.createTHead().insertRow(), corps = t.createTBody();
+  for (const titre of titres) { const c = document.createElement("th"); c.textContent = titre; entete.append(c); }
+  for (const ligne of lignes) {
+    const r = corps.insertRow();
+    for (const contenu of ligne) {
+      const c = r.insertCell();
+      if (Array.isArray(contenu)) { c.className = "actions"; c.append(...contenu); } else c.textContent = contenu;
+    }
+  }
+  return t;
+}
+function bouton(texte, action, classe = "") {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = texte; b.className = classe; b.onclick = action;
+  return b;
+}
+async function lirePartie() {
+  try { partie = await demander("/saves"); } catch (e) { $("partie").textContent = e.message; return; }
+  const p = partie.current;
+  $("partie").textContent = !p ? "Aucune partie : le premier lancement en crée une."
+    : p.fits ? `Partie en cours : ${moment(p)}, enregistrée le ${quand(p)}.`
+    : `La partie enregistrée le ${quand(p)} vient d’une version précédente du monde : commence une nouvelle partie.`;
+  const bonnes = partie.saves.filter((s) => s.fits), perdues = partie.saves.length - bonnes.length;
+  const zone = $("sauvegardes");
+  zone.replaceChildren();
+  if (bonnes.length) zone.append(tableau(["Sauvegarde", "Enregistrée le", "Utilisateurs", ""], bonnes.map((s) => [
+    moment(s), quand(s), s.users.map((u) => u.account).join(", ") || "Compte de cette machine",
+    [bouton("Restaurer", () => {
+      if (confirm(`Restaurer la partie du ${quand(s)} (${moment(s)}) ? La partie en cours rejoint les sauvegardes.`))
+        agir("Restauration…", "/restore", { run: s.run }, "Partie restaurée. Tu peux lancer le serveur.");
+    }, "restaurer")],
+  ])));
+  if (perdues) {
+    const note = document.createElement("p"), n = perdues > 1;
+    note.className = "doux";
+    note.textContent = `${perdues} sauvegarde${n ? "s" : ""} d’une version précédente du monde, qui ne ${n ? "peuvent" : "peut"} plus être reprise${n ? "s" : ""}.`;
+    zone.append(note);
+  }
+  boutons();
+}
+const nomDeClasse = (c) => c.charAt(0).toUpperCase() + c.slice(1);
+function utilisateurs() {
+  const local = etat.local_account;
+  const lignes = etat.users.map((u) => {
+    const v = vaisseaux.find((x) => x.vessel === u.vessel);
+    return [
+      u.account === local ? `${u.account} (cette machine)` : u.account,
+      (v ? nomDeClasse(v.class) + " " : "") + u.vessel + (u.alone ? ", seul à bord" : ""),
+      u.establishment + (u.moored ? ", à quai" : ", en attente au large"),
+      u.public_key ? "Connue" : u.account === local ? "Cette machine" : "À renseigner",
+      [bouton("Modifier", () => modifier(u)), " ", bouton("Retirer", () => {
+        if (confirm(`Retirer ${u.account} ?`)) agir("Retrait…", "/user/remove", { account: u.account }, "Utilisateur retiré.");
+      })],
+    ];
+  });
+  if (!etat.users.some((u) => u.account === local))
+    lignes.unshift([`${local} (cette machine)`, "Vaisseau du monde de départ", "", "Cette machine",
+      [bouton("Choisir un vaisseau", () => modifier({ account: local }))]]);
+  // Redrawn only when it changes: a button keeps the focus.
+  const dessin = JSON.stringify([etat.users, vaisseaux.length]);
+  if (utilisateurs.dessin === dessin) return;
+  utilisateurs.dessin = dessin;
+  $("utilisateurs").replaceChildren(tableau(["Nom", "Vaisseau", "Départ", "Clé", ""], lignes));
+}
+function options(liste, valeurs, choisie) {
+  liste.replaceChildren(...valeurs.map(([valeur, texte]) => new Option(texte, valeur, false, valeur === choisie)));
+}
+function choix(garde) {
+  const type = garde ? garde.class : $("type").value;
+  const types = [...new Set(vaisseaux.map((v) => v.class))].sort();
+  options($("type"), types.map((t) => {
+    const v = vaisseaux.find((x) => x.class === t);
+    return [t, `${nomDeClasse(t)} (${v.places} place${v.places > 1 ? "s" : ""})`];
+  }), type);
+  const duType = vaisseaux.filter((v) => v.class === $("type").value);
+  const lieu = garde ? garde.place : $("lieu").value;
+  options($("lieu"), [...new Set(duType.map((v) => v.place))].sort((a, b) => a.localeCompare(b, "fr")).map((l) => [l, l]), lieu);
+  const pris = new Set(etat.users.filter((u) => u.account !== enEdition).map((u) => u.vessel));
+  const ici = duType.filter((v) => v.place === $("lieu").value && !pris.has(v.vessel));
+  options($("vaisseau"), ici.map((v) => [v.vessel, `${v.vessel}, équipage de ${v.crew}`]), garde ? garde.vessel : undefined);
+}
+function modifier(u) {
+  enEdition = u.account;
+  $("titre-fiche").textContent = `Modifier ${u.account}`;
+  $("nom").value = u.account; $("nom").readOnly = true;
+  $("cle").value = u.public_key || ""; $("seul").checked = Boolean(u.alone);
+  $("annuler").hidden = false;
+  choix(vaisseaux.find((v) => v.vessel === u.vessel));
+  $("titre-fiche").scrollIntoView({ block: "nearest" });
+}
+function vider() {
+  enEdition = null;
+  $("titre-fiche").textContent = "Ajouter un utilisateur";
+  $("nom").value = ""; $("nom").readOnly = false; $("cle").value = ""; $("seul").checked = false;
+  $("annuler").hidden = true;
+  choix();
+}
+$("lancer").onclick = () => agir("Lancement…", "/start", { network: $("reseau").checked }, "");
+$("arreter").onclick = () => agir("Arrêt, enregistrement du monde…", "/stop", {}, "Serveur arrêté, partie enregistrée.");
+$("sauver").onclick = () => agir("Sauvegarde…", "/copy", {}, "Partie sauvegardée.");
+$("nouvelle").onclick = () => {
+  if (confirm("Commencer une nouvelle partie ? La partie en cours rejoint les sauvegardes."))
+    agir("Création du monde…", "/reset", {}, "Nouvelle partie prête. Tu peux lancer le serveur.");
+};
+$("adresse").oninput = inviter;
+$("copier").onclick = async () => {
+  $("texte-invitation").select();
+  try { await navigator.clipboard.writeText($("texte-invitation").value); avis("Invitation copiée."); }
+  catch { avis("Invitation sélectionnée : copie-la avec Ctrl+C."); }
+};
+$("type").onchange = () => choix();
+$("lieu").onchange = () => choix();
+$("annuler").onclick = vider;
+$("fiche").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!enEdition && etat.users.some((u) => u.account === $("nom").value.trim())) { avis(REFUS["genesis.duplicate_account"], true); return; }
+  if (await agir("Enregistrement…", "/user", { account: $("nom").value, vessel: $("vaisseau").value, alone: $("seul").checked, public_key: $("cle").value }, "Utilisateur enregistré.")) vider();
+};
+(async () => {
+  await lireEtat();
+  try { vaisseaux = await demander("/vessels"); choix(); } catch (e) { avis(e.message, true); }
+  await lireEtat(); await lirePartie();
+  setInterval(() => { if (!occupe && !document.hidden) lireEtat(); }, 2000);
+})();
+</script>
+</body>
+</html>

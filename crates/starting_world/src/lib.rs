@@ -10,6 +10,7 @@ mod fleet;
 mod game;
 pub mod settlements;
 mod supply;
+mod users;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -17,8 +18,10 @@ use std::path::Path;
 
 pub use amendment::{Amendment, AmendmentLog};
 pub use catalogue::Catalogue;
+pub use game::{User, with_users};
 use serde_json::{Value as JsonValue, json};
 use toml::{Table, Value};
+pub use users::{OfferedVessel, offered_vessels, seat};
 
 /// The content of the starting-world files.
 #[derive(Debug, Clone)]
@@ -1917,9 +1920,22 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     .collect();
     let mut logbook_vessels = BTreeSet::new();
     let mut logbook_holders = Vec::new();
+    // The vessels whose user starts without the rest of the crew.
+    let alone: BTreeSet<&str> = game
+        .accounts
+        .iter()
+        .filter(|a| a.alone)
+        .filter_map(|a| a.vessel.as_deref())
+        .collect();
     for (n, m) in members.iter().enumerate() {
+        // Taken in any case: the other characters keep the id they have in every game.
+        let member = new_id();
+        if !controllers.contains_key(&n) && alone.contains(vessels[m.vessel].registration.as_str())
+        {
+            continue;
+        }
         let mut row = json!({
-            "id": new_id(),
+            "id": member,
             "nom": m.name,
             "statut": settlement.member_status,
             "etat": settlement.member_state,

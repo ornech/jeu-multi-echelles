@@ -8,7 +8,9 @@ use clap::{Parser, Subcommand};
 use server::clock::ResumedClock;
 use server::connection::Server;
 use server::entropy::SystemEntropy;
+use server::identity::Identity;
 use server::logging::{Category, Level, LogSetting, Logs};
+use server::manager::{LISTENING, Manager, Places};
 use server::persistence::Store;
 use server::starting::StartingWorld;
 use tokio::net::TcpListener;
@@ -117,6 +119,10 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
         /// --local, which writes it to ~/.sillage/cert.der.
         #[arg(long, value_name = "FILE", required_unless_present = "local")]
         cert_out: Option<PathBuf>,
+        /// Private file that keeps the certificate and its key from one start to the next, made
+        /// at first use. Without it, a new certificate is made at each start.
+        #[arg(long, value_name = "FILE")]
+        identity: Option<PathBuf>,
         /// Terminal logs on the error output, one [type] line per event. Repeatable; later
         /// settings override earlier ones.
         ///
@@ -140,6 +146,26 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
         #[arg(long, value_name = "DIR")]
         state: Option<PathBuf>,
     },
+    /// Opens the management page of the server of this machine.
+    #[command(
+        long_about = "Opens the management page of the server of this machine, on a loopback address: start
+and stop, new game, copy and restoration of a save, users with their vessels and devices.
+
+The server it starts stops with it. Everything is kept in ~/.sillage/."
+    )]
+    Manage {
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        data: PathBuf,
+        /// Durable run folder (defaults to ~/.sillage/world).
+        #[arg(long, value_name = "DIR")]
+        state: Option<PathBuf>,
+        /// Address and port of the page, loopback only.
+        #[arg(long, value_name = "ADDRESS:PORT", default_value = "127.0.0.1:8788")]
+        page: String,
+        /// Port of the game server.
+        #[arg(long, value_name = "PORT", default_value_t = 8443)]
+        port: u16,
+    },
 }
 
 fn main() -> ExitCode {
@@ -158,6 +184,7 @@ fn main() -> ExitCode {
             listen,
             enrolments,
             cert_out,
+            identity,
             log,
         } => run(
             data,
@@ -168,10 +195,17 @@ fn main() -> ExitCode {
                 local,
                 enrolments,
                 cert_out,
+                identity,
             },
             Logs::from_settings(log),
         ),
         Command::Reset { data, local, state } => reset(data, local, state),
+        Command::Manage {
+            data,
+            state,
+            page,
+            port,
+        } => manage(data, state, &page, port),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -187,6 +221,7 @@ struct Access {
     local: bool,
     enrolments: Option<PathBuf>,
     cert_out: Option<PathBuf>,
+    identity: Option<PathBuf>,
 }
 
 /// The folder of local play (`specs/noyau/connexion-locale.md`, section 3.1).
@@ -222,10 +257,30 @@ fn state_folder(
 fn reset(data: PathBuf, local: bool, state: Option<PathBuf>) -> Result<(), String> {
     let folder = if local { Some(local_folder()?) } else { None };
     let state = state_folder(&data, state, local, folder.as_ref());
-    let starting = server::starting::load(&data)?;
-    let run = Store::reset(&state, starting.kernel, &starting.zero_snapshot)?;
+    let users = server::users::for_new_run(&state)?;
+    let starting = server::starting::load_with(&data, &users)?;
+    let run = Store::reset_with(&state, starting.kernel, &starting.zero_snapshot, &users)?;
     eprintln!("world.reset_complete run={run} tick=0");
     Ok(())
+}
+
+fn manage(data: PathBuf, state: Option<PathBuf>, page: &str, port: u16) -> Result<(), String> {
+    if !is_loopback(page) {
+        return Err("server.local_not_loopback".to_owned());
+    }
+    let folder = local_folder()?;
+    let state = state_folder(&data, state, true, Some(&folder));
+    let listener = std::net::TcpListener::bind(page).map_err(|e| e.to_string())?;
+    eprintln!("manager.listening http://{page}/");
+    server::manager::serve(
+        &listener,
+        Manager::new(Places {
+            data,
+            state,
+            folder,
+            port,
+        }),
+    )
 }
 
 fn run(
@@ -257,6 +312,8 @@ fn run(
     if pg_config.is_some() {
         return Err("world.database_not_supported".to_owned());
     }
+    let state = state_folder(&data, state, access.local, folder.as_ref());
+    let users = server::users::of_current_run(&state)?;
     // k and the region tick duration are world data, not options.
     let StartingWorld {
         kernel,
@@ -266,9 +323,8 @@ fn run(
         accounts,
         layouts,
         items,
-    } = server::starting::load(&data)?;
-    let state = state_folder(&data, state, access.local, folder.as_ref());
-    let (store, kernel, reached) = Store::open(&state, kernel, &zero_snapshot)?;
+    } = server::starting::load_with(&data, &users)?;
+    let (store, kernel, reached) = Store::open_with(&state, kernel, &zero_snapshot, &users)?;
     for notice in notices {
         logs.write(Category::World, Level::Info, format_args!("{notice}"));
     }
@@ -298,14 +354,13 @@ fn run(
         Some(layouts),
         items,
     );
-    let cert =
-        rcgen::generate_simple_self_signed(["localhost".to_owned()]).map_err(|e| e.to_string())?;
+    let identity = match &access.identity {
+        Some(path) => Identity::kept(path)?,
+        None => Identity::generate()?,
+    };
     let config = protocol::server_config(
-        vec![cert.cert.der().clone()],
-        cert.signing_key
-            .serialize_der()
-            .try_into()
-            .map_err(|_| "key".to_owned())?,
+        vec![identity.certificate.clone().into()],
+        identity.key.try_into().map_err(|_| "key".to_owned())?,
     )
     .map_err(|e| format!("{e:?}"))?;
     let acceptor = TlsAcceptor::from(config);
@@ -316,7 +371,12 @@ fn run(
             .map_err(|e| e.to_string())?;
         // Written once the address is ours: a server that cannot listen leaves the certificate
         // of the one already running in place.
-        std::fs::write(&cert_out, cert.cert.der()).map_err(|e| e.to_string())?;
+        std::fs::write(&cert_out, &identity.certificate).map_err(|e| e.to_string())?;
+        logs.write(
+            Category::World,
+            Level::Info,
+            format_args!("{LISTENING} {listen}"),
+        );
         // The world advances by itself; an error of the advance stops the server
         // (specs/noyau/avance-du-monde.md, section 3.4).
         let advance = server::advance::run(Arc::clone(&server), logs);
