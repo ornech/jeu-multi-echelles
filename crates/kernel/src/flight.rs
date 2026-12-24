@@ -28,7 +28,7 @@ pub(crate) use mission::{Answer, Approach, Order, Pair};
 const TANK_FILLED: &str = "vessel.tank.filled";
 pub(crate) const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
 pub(crate) const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
-const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
+pub(crate) const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
 pub(crate) const FLIGHT_EXHAUSTED: &str = "vessel.flight.exhausted";
 pub(crate) const DOCKING_COMPLETED: &str = "vessel.docking.completed";
 pub(crate) const ENGINE_CUT: &str = "vessel.engine.cut";
@@ -1173,6 +1173,80 @@ impl Flight {
         self.check_refuel(&fact, around).ok().map(|()| fact)
     }
 
+    /// The fuel `vessel` leaves `origin` with: a full tank, unless it holds there and cannot
+    /// refuel.
+    fn departure_tank(&self, vessel: EntityId, origin: EntityId, around: &Around) -> Option<i64> {
+        let holds = matches!(
+            self.courses.get(&vessel),
+            Some(Course::Holding { station, .. }) if *station == origin
+        );
+        if holds {
+            return Some(self.tank(vessel));
+        }
+        around
+            .cargo
+            .vessel_property(vessel, &self.names().ok()?.tank_capacity)
+            .ok()
+    }
+
+    /// How a vessel of the world goes from a station to another: it flies when its tank lasts,
+    /// otherwise it clears the station and jumps, under the rules of the players
+    /// (specs/noyau/saut-et-emergence.md, rule 8). `None` when it can do neither.
+    pub(crate) fn passage(
+        &self,
+        vessel: EntityId,
+        leg: [EntityId; 2],
+        tick: u64,
+        around: &Around,
+        legs: &mut Legs,
+    ) -> Option<Passage> {
+        self.lasting_flight(vessel, leg, tick, around, legs)
+            .map(|(acceleration, duration_ms)| Passage {
+                acceleration,
+                duration_ms,
+                jumps: false,
+            })
+            .or_else(|| self.jump_passage(vessel, leg, tick, around))
+    }
+
+    /// The clearance, the jump at overdrive 1 and the approach between two stations.
+    fn jump_passage(
+        &self,
+        vessel: EntityId,
+        [origin, destination]: [EntityId; 2],
+        tick: u64,
+        around: &Around,
+    ) -> Option<Passage> {
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let departure_ms = time_of(tick).ok()?;
+        let reach = i128::from(CLEARANCE_M + CLEARANCE_MARGIN_M);
+        let cap = self.acceleration_cap(vessel, around.cargo).ok()?;
+        let acceleration = clearance_acceleration(reach, cap);
+        // Accelerating then braking over `reach` takes 2 * sqrt(reach / a), rounded up.
+        let clearance_ms =
+            i64::try_from((4_000_000_000 * reach / i128::from(acceleration)).isqrt() + 1).ok()?;
+        let burn = self.burn(vessel, acceleration, around).ok()?;
+        if burn.exceeds(clearance_ms, self.departure_tank(vessel, origin, around)?) {
+            return None;
+        }
+        let length_m = around
+            .space
+            .distance(place(origin), place(destination), departure_ms)
+            .ok()?;
+        let reserve = self.jump_reserve(vessel, departure_ms.checked_add(clearance_ms)?);
+        if i128::from(reserve) < jump_cost(length_m, DEFAULT_OVERDRIVE_PCT) {
+            return None;
+        }
+        let jump_ms = i64::try_from(jump_duration_ms(length_m, DEFAULT_OVERDRIVE_PCT)).ok()?;
+        Some(Passage {
+            acceleration,
+            duration_ms: clearance_ms
+                .checked_add(jump_ms)?
+                .checked_add(APPROACH_MS)?,
+            jumps: true,
+        })
+    }
+
     /// The acceleration at which `vessel` flies between two stations, on a full tank unless it
     /// leaves from where it holds and cannot refuel, its cap
     /// halved until the tank lasts up to the arrival, and the duration of that flight in
@@ -1186,18 +1260,7 @@ impl Flight {
         legs: &mut Legs,
     ) -> Option<(i64, i64)> {
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
-        let holds = matches!(
-            self.courses.get(&vessel),
-            Some(Course::Holding { station, .. }) if *station == origin
-        );
-        let tank = if holds {
-            self.tank(vessel)
-        } else {
-            around
-                .cargo
-                .vessel_property(vessel, &self.names().ok()?.tank_capacity)
-                .ok()?
-        };
+        let tank = self.departure_tank(vessel, origin, around)?;
         let departure_ms = time_of(tick).ok()?;
         let mut acceleration = self.acceleration_cap(vessel, around.cargo).ok()?;
         while acceleration > 0 {
@@ -1386,14 +1449,8 @@ impl Flight {
             return Err(FlightError::TooClose);
         }
         let reach = i128::from(distance) + i128::from(CLEARANCE_MARGIN_M);
-        // Accelerating then braking over `reach` takes 2 * sqrt(reach / a): at most this
-        // acceleration, in mm/s², keeps the clearance at least `CLEARANCE_MS` long.
-        let gentle = 4_000_000_000 * reach / i128::from(CLEARANCE_MS).pow(2);
         let burn = Burn {
-            acceleration_mm_s2: burn
-                .acceleration_mm_s2
-                .min(i64::try_from(gentle).unwrap_or(i64::MAX))
-                .max(1),
+            acceleration_mm_s2: clearance_acceleration(reach, burn.acceleration_mm_s2),
             ..burn
         };
         let point = |position_nm: i128, delta: i64| {
@@ -2386,6 +2443,15 @@ impl Burn {
     }
 }
 
+/// How a vessel of the world goes from a station to another: at which acceleration it flies, or
+/// clears the station before it jumps.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Passage {
+    pub acceleration: i64,
+    pub duration_ms: i64,
+    pub jumps: bool,
+}
+
 /// The durations of the legs already computed for one departure tick, by origin, destination
 /// and acceleration: many vessels of one class compare the same ones.
 pub(crate) type Legs = BTreeMap<(EntityId, EntityId, i64), Option<i64>>;
@@ -2533,6 +2599,14 @@ impl Drift {
 /// (specs/noyau/saut-et-emergence.md, rules 3 and 4): rounded up.
 fn jump_cost(length_m: i64, overdrive_pct: i64) -> i128 {
     (i128::from(length_m) * i128::from(overdrive_pct) + 99) / 100
+}
+
+/// The acceleration of a clearance over `reach_m` metres, in mm/s²: at most `chosen`, lowered
+/// so that the clearance lasts at least `CLEARANCE_MS`; accelerating then braking takes
+/// 2 * sqrt(reach / a).
+fn clearance_acceleration(reach_m: i128, chosen: i64) -> i64 {
+    let gentle = 4_000_000_000 * reach_m / i128::from(CLEARANCE_MS).pow(2);
+    chosen.min(i64::try_from(gentle).unwrap_or(i64::MAX)).max(1)
 }
 
 /// How long a jump of `length_m` at `overdrive_pct` lasts, in milliseconds, rounded up

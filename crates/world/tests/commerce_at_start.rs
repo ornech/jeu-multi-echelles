@@ -493,7 +493,8 @@ fn dock_sizes(layouts: &world::place_layouts::PlaceLayouts, station: i64) -> Vec
 /// are paid, week after week, while the ship of the player never leaves on its own. They only
 /// take goods that the stations hold: no stock is ever negative. A vessel parked near a station
 /// since the zero state is never called to a freed dock (AD-T05), and none flies to a station
-/// whose docks are all too small for it.
+/// whose docks are all too small for it. Where no tank lasts, they jump as the players do
+/// (specs/noyau/saut-et-emergence.md, rule 8), and what they carry is delivered.
 #[test]
 fn the_carriers_of_the_world_execute_freight_offers() {
     const WEEKS: u64 = 3;
@@ -509,6 +510,9 @@ fn the_carriers_of_the_world_execute_freight_offers() {
     let mut settled_weeks = BTreeSet::new();
     let mut movers = BTreeSet::new();
     let mut flown = BTreeSet::new();
+    let mut bound = BTreeMap::new();
+    let mut jumped = BTreeSet::new();
+    let mut delivered_by_jump = 0;
     for entry in kernel.fact_log().iter() {
         let FactPayload::Declared(fact) = entry.payload() else {
             continue;
@@ -523,7 +527,21 @@ fn the_carriers_of_the_world_execute_freight_offers() {
         if fact.fact.name == "vessel.flight.arrived" {
             flown.extend(vessel);
         }
-        if fact.fact.name == "vessel.destination.programmed" {
+        if fact.fact.name == "vessel.jump.emerged" {
+            flown.extend(vessel);
+            jumped.insert((vessel, fact.fields["station"]));
+        }
+        if fact.fact.name == "delivery.contract.completed" {
+            let vessel = bound.get(&fact.fields["contract"]).copied().flatten();
+            delivered_by_jump +=
+                usize::from(jumped.contains(&(vessel, fact.fields["destination"])));
+        }
+        if [
+            "vessel.destination.programmed",
+            "vessel.clearance.programmed",
+        ]
+        .contains(&fact.fact.name.as_str())
+        {
             let station = fact.fields["destination"];
             let docks = docks
                 .entry(station)
@@ -546,9 +564,15 @@ fn the_carriers_of_the_world_execute_freight_offers() {
             settled_weeks.insert(entry.tick().saturating_sub(1) / week);
         }
         if fact.fact.name == "delivery.contract.part.accepted" {
-            movers.extend(fact.fields.get("ship").copied());
+            let ship = fact.fields.get("ship").copied();
+            movers.extend(ship);
+            bound.insert(fact.fields["part"], ship);
         }
     }
+    assert!(
+        delivered_by_jump > 0,
+        "no carrier of the world delivered from planet to planet"
+    );
     assert_eq!(
         settled_weeks,
         (0..WEEKS).collect(),

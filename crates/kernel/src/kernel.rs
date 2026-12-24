@@ -9004,8 +9004,8 @@ impl Kernel {
         let mut duration = |leg| {
             state
                 .flight
-                .lasting_flight(vessel, leg, tick, &around, legs)
-                .map(|(_, duration_ms)| duration_ms)
+                .passage(vessel, leg, tick, &around, legs)
+                .map(|passage| passage.duration_ms)
         };
         let approach = if station == item.offer_station {
             Some(0)
@@ -9085,7 +9085,7 @@ impl Kernel {
             item.offer_station
         };
         let state = self.log.state();
-        let Some((acceleration, _)) = state.flight.lasting_flight(
+        let Some(passage) = state.flight.passage(
             vessel,
             [berth, destination],
             tick,
@@ -9094,6 +9094,19 @@ impl Kernel {
         ) else {
             return Ok(());
         };
+        let mut fields: BTreeMap<String, i64> = [
+            ("vessel_id".into(), vessel.0 as i64),
+            ("destination".into(), destination.0 as i64),
+            ("acceleration".into(), passage.acceleration),
+        ]
+        .into_iter()
+        .collect();
+        let name = if passage.jumps {
+            fields.insert("distance".into(), flight::CLEARANCE_M);
+            flight::CLEARANCE_PROGRAMMED
+        } else {
+            flight::DESTINATION_PROGRAMMED
+        };
         self.record_component_and_apply(
             registry,
             ComponentFact {
@@ -9101,13 +9114,59 @@ impl Kernel {
                 cause: format!("contract:{}:departure", contract.0),
                 fact: DeclaredFact {
                     fact: crate::rule::TypeRef {
-                        name: crate::flight::DESTINATION_PROGRAMMED.into(),
+                        name: name.into(),
+                        version: 1,
+                    },
+                    fields,
+                },
+            },
+        )
+    }
+
+    /// A carrier of the world that has cleared the station it left jumps to the station of its
+    /// contract it is bound for (specs/noyau/saut-et-emergence.md, rule 8).
+    fn jump_autonomous(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        vessel: EntityId,
+    ) -> Result<(), FactLogError> {
+        let state = self.log.state();
+        let Some(contract) = state
+            .delivery
+            .accepted_for_vessel(vessel)
+            .map(|contract| contract.contract)
+            .find(|contract| state.delivery.is_autonomous(*contract))
+        else {
+            return Ok(());
+        };
+        let around = state.around_flight();
+        let Ok(Some(destination)) = state.flight.destination(vessel, &around) else {
+            return Ok(());
+        };
+        let overdrive_pct = flight::DEFAULT_OVERDRIVE_PCT;
+        let Ok((emerges_at, _)) =
+            state
+                .flight
+                .plan_jump(vessel, destination, overdrive_pct, &around, tick)
+        else {
+            return Ok(());
+        };
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:jump", contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: flight::JUMP_STARTED.into(),
                         version: 1,
                     },
                     fields: [
                         ("vessel_id".into(), vessel.0 as i64),
                         ("destination".into(), destination.0 as i64),
-                        ("acceleration".into(), acceleration),
+                        ("emerges_at".into(), emerges_at as i64),
+                        ("overdrive_pct".into(), overdrive_pct),
                     ]
                     .into_iter()
                     .collect(),
@@ -9122,10 +9181,6 @@ impl Kernel {
         tick: u64,
         arrival: &DeclaredFact,
     ) -> Result<(), FactLogError> {
-        let docked = arrival.fact.name == crate::flight::DOCKING_COMPLETED;
-        if !docked && arrival.fact.name != "vessel.flight.arrived" {
-            return Ok(());
-        }
         let Some(vessel) = arrival
             .fields
             .get("vessel_id")
@@ -9134,6 +9189,16 @@ impl Kernel {
         else {
             return Ok(());
         };
+        if arrival.fact.name == flight::CLEARANCE_COMPLETED {
+            return self.jump_autonomous(registry, tick, vessel);
+        }
+        let docked = arrival.fact.name == flight::DOCKING_COMPLETED;
+        if !docked
+            && ![flight::FLIGHT_ARRIVED, flight::HOLDING_STARTED]
+                .contains(&arrival.fact.name.as_str())
+        {
+            return Ok(());
+        }
         let Some(destination) = arrival
             .fields
             .get("station")
@@ -9193,10 +9258,14 @@ impl Kernel {
                 Ok(())
             };
         }
-        if docked {
-            return Ok(());
-        }
-        let Some(container) = contract.container else {
+        // A flight delivers at its arrival; a jump at the docking or the hold its glide ends in.
+        let state = self.log.state();
+        let Some(container) = contract.container.filter(|container| {
+            state
+                .cargo
+                .container(*container)
+                .is_some_and(|container| container.content().is_some())
+        }) else {
             return Ok(());
         };
         let id = |value: EntityId| value.0 as i64;

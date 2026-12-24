@@ -90,7 +90,7 @@ Un transporteur PNJ candidat accepte q = min(capacité, quantité restante, stoc
 Les candidats sont les transporteurs PNJ libres dont le caisson est vide, le plus proche d'abord :
 
 - ceux de la station d'offre, puis ceux des autres stations, à quai ou en attente, qui viennent à vide si un dock compatible y est libre et n'est pas déjà destiné à un autre transporteur en route ;
-- chacun fait le plein avant chaque départ, réduit son accélération si son réservoir ne suffit pas, et est écarté s'il ne peut pas arriver ou pas dans le délai de livraison.
+- chacun fait le plein avant chaque départ, réduit son accélération si son réservoir ne suffit pas, saute quand aucune accélération ne suffit (`saut-et-emergence.md`, règle 8), et est écarté s'il ne peut pas arriver ou pas dans le délai de livraison.
 
 La candidature n'est enregistrée que si le transporteur est retenu. Le monde n'attribue rien avant l'échéance d'acceptation, qui est le temps laissé aux joueurs. Une offre non couverte est ensuite retentée à intervalles réguliers, 24 fois au plus dans sa fenêtre (DÉCISION DE CONCEPTION, provisoire), et chaque fois qu'un transporteur chargé libère un dock de la station d'offre, les offres les plus anciennes d'abord.
 
