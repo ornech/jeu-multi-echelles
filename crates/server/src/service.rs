@@ -908,7 +908,7 @@ fn delivery_contract(
     let open = contract.status == kernel::ContractStatus::Available;
     let (received, due_at) = port.delivery_progress(contract.contract);
     let quote = open
-        .then(|| port.offer_quote(contract.contract, tick))
+        .then(|| port.offer_quote(character, contract.contract, tick))
         .flatten();
     DeliveryContract {
         issuer: port.delivery_issuer(contract.contract).map(|id| id.0),

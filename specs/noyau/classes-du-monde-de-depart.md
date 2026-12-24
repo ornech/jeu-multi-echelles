@@ -23,7 +23,7 @@ La limite de propulsion à fusion de 1 g continu est une **DÉCISION DE CONCEPTI
 | Classe | Rôle | Dotation en plus du socle commun |
 | --- | --- | --- |
 | Slocum | Cargo d'un seul pilote, vaisseau de départ | Un siège, un caisson, un placard personnel ; ni couchette, ni cuisine, ni arme : le pilote dort dans les stations. |
-| Nansen | Petit cargo | Deux ou trois personnes, un caisson, un poste de tir ; plan et valeurs provisoires dérivés du Polo. |
+| Nansen | Petit cargo | Deux ou trois personnes, deux caissons, un poste de tir ; plan et valeurs provisoires dérivés du Polo. |
 | Polo | Cargo léger | Soute à caissons, équipements d'arrimage et de manutention, espace équipage compact, matériel de réparation courant. |
 | Hellas | Cargo lourd | Grandes soutes à caissons, manutention renforcée, contrôle de cargaison, atelier et espaces de vie. |
 | Gagarine | Transport de passagers | Cabines ou espaces passagers, sanitaires, réserves adaptées, infirmerie, équipements d'évacuation et de secours. |

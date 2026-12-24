@@ -462,8 +462,12 @@ fn view_has_offer(world: &mut GenesisWorld) {
         .expect("the offer in the view");
     assert!(c.kernel().station_counter(offer.destination).is_some());
     let tick = c.tick;
-    let quote = c.kernel().offer_quote(OFFER, tick).expect("a quote");
+    let quote = c
+        .kernel()
+        .offer_quote(base().character, OFFER, tick)
+        .expect("a quote");
     assert!(quote.payment > 0 && quote.deposit > 0, "{quote:?}");
+    assert!(quote.crew_share > 0, "a crew serves aboard: {quote:?}");
 }
 
 #[then("la vue des offres est vide")]

@@ -218,3 +218,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-24-ravitaillement-en-vol.md | Ravitaillement en vol demandé par DATA LINK, facturé au carburant livré | proposée |
 | 2026-12-24-cle-tiree-de-l-invitation.md | Clé d'un joueur invité tirée de son invitation | proposée |
 | 2026-12-24-equipage-de-joueurs.md | Équipage de joueurs sur invitation, gestion du serveur, utilisateurs et écran de connexion | proposée |
+| 2026-12-24-equilibre-des-gains.md | Équilibre des gains : part de l'équipage due seulement avec un équipage, deux conteneurs sur le Nansen, rythme visé | proposée |

@@ -29,3 +29,20 @@ Fonctionnalité: Commission du comptoir vendeur
       | trajet | gain |
       | 50     | 66   |
       | 500    | 0    |
+
+  # Réponse de JF du 2026-12-24 : la part de l'équipage n'est due que s'il y a un équipage
+  Scénario: Un transporteur seul à bord garde la part de l'équipage
+    Étant donné un contrat personnel avec une commission de 9 pour cent pour le vendeur, sans équipage à bord
+    Et des frais de trajet de 50 crédits et une part d'équipage de 500 pour mille entre les deux stations
+    Quand le personnage livre le contrat
+    Alors le compte du personnage contient 132 crédits
+    Et le total des crédits est inchangé
+
+  Scénario: Les joueurs de l'équipage se partagent sa part
+    Étant donné un contrat personnel avec une commission de 9 pour cent pour le vendeur, sans équipage à bord
+    Et des frais de trajet de 50 crédits et une part d'équipage de 500 pour mille entre les deux stations
+    Et deux joueurs ont rejoint l'équipage
+    Quand le personnage livre le contrat
+    Alors le compte du personnage contient 66 crédits
+    Et chaque joueur de l'équipage reçoit 33 crédits
+    Et le total des crédits est inchangé

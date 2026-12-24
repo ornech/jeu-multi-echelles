@@ -847,8 +847,13 @@ impl WorldPort for StartingAccount {
     fn counter_commission_rate(&self, character: EntityId, station: EntityId, tick: u64) -> i64 {
         WorldPort::counter_commission_rate(&self.kernel, character, station, tick)
     }
-    fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {
-        WorldPort::offer_quote(&self.kernel, offer, tick)
+    fn offer_quote(
+        &self,
+        character: EntityId,
+        offer: EntityId,
+        tick: u64,
+    ) -> Option<kernel::OfferQuote> {
+        WorldPort::offer_quote(&self.kernel, character, offer, tick)
     }
     fn delivery_schedule(&self, contract: EntityId) -> Option<kernel::ContractSchedule> {
         WorldPort::delivery_schedule(&self.kernel, contract)
@@ -1471,8 +1476,8 @@ async fn delivery_round_trip(with_commission: bool) {
         .expect("tariff within a freight zone");
     let figure = |name: &str| tariff[name].as_i64().expect("tariff figure");
     let trip = |quantity: i64| figure("frais_de_trajet") * quantity / figure("charge_complete");
-    let remainder = 10_000 * figure("tarif") - trip(10_000);
-    let net = remainder - remainder * figure("part_equipage") / 1_000;
+    // The player is alone aboard: no crew takes a share.
+    let net = 10_000 * figure("tarif") - trip(10_000);
     assert!(net > 0, "a delivery must bring a gain");
     assert_eq!(paid + owed, net + initial_character_balance);
     let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
@@ -1520,11 +1525,7 @@ async fn delivery_round_trip(with_commission: bool) {
     let remainder = offer["terms"]["remainder"].as_i64().expect("a remainder");
     assert_eq!(offer["payment"], remainder * figure("tarif"), "{json}");
     assert_eq!(offer["terms"]["trip_expense"], trip(remainder), "{json}");
-    assert_eq!(
-        offer["terms"]["crew_share"],
-        figure("part_equipage"),
-        "{json}"
-    );
+    assert_eq!(offer["terms"]["crew_share"], 0, "alone aboard: {json}");
     assert_eq!(json["contracts"].as_array().unwrap().len(), 1, "{json}");
     assert_eq!(json["contracts"][0]["contract"], 900000000000u64, "{json}");
     assert_eq!(
@@ -1618,16 +1619,14 @@ async fn delivery_round_trip(with_commission: bool) {
     let completed = serde_json::to_value(completed).expect("completed protocol JSON");
     assert_eq!(completed["outcome"], "accepted", "{completed}");
     let final_balance = serde_json::to_value(session.balance().await.unwrap()).unwrap();
-    // The commission is taken first, on the gross payment; the expenses and the share of the
-    // crew come out of what is left.
+    // The commission is taken first, on the gross payment; the expenses come out of what is left.
     let gross = 10_000 * figure("tarif");
     let fee = if with_commission {
         gross * commission_rate / 100
     } else {
         0
     };
-    let remainder = gross - fee - trip(10_000);
-    let expected = remainder - remainder * figure("part_equipage") / 1_000;
+    let expected = gross - fee - trip(10_000);
     assert_eq!(
         final_balance["balance"].as_i64(),
         Some(paid - net + expected)

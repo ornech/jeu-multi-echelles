@@ -106,8 +106,13 @@ pub trait WorldPort: Send {
     fn counter_commission_rate(&self, _character: EntityId, _station: EntityId, _tick: u64) -> i64 {
         0
     }
-    /// Terms of an offer if accepted at `tick`: remainder, deposit, deadline, penalty.
-    fn offer_quote(&self, _offer: EntityId, _tick: u64) -> Option<kernel::OfferQuote> {
+    /// Terms of an offer if `character` accepts it at `tick`: remainder, deposit, deadline, penalty.
+    fn offer_quote(
+        &self,
+        _character: EntityId,
+        _offer: EntityId,
+        _tick: u64,
+    ) -> Option<kernel::OfferQuote> {
         None
     }
     /// Publication, acceptance deadline and expiry of a delivery contract.
@@ -623,8 +628,13 @@ impl WorldPort for Kernel {
         Kernel::counter_commission_rate(self, character, station, tick)
     }
 
-    fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {
-        Kernel::offer_quote(self, offer, tick)
+    fn offer_quote(
+        &self,
+        character: EntityId,
+        offer: EntityId,
+        tick: u64,
+    ) -> Option<kernel::OfferQuote> {
+        Kernel::offer_quote(self, character, offer, tick)
     }
 
     fn delivery_schedule(&self, contract: EntityId) -> Option<kernel::ContractSchedule> {

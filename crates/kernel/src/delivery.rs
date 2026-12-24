@@ -38,7 +38,8 @@ pub(crate) const FREIGHT_ZONE_ASSIGNED: &str = "delivery.freight_zone.assigned";
 pub(crate) const ZONE_TARIFF_DECLARED: &str = "delivery.zone_tariff.declared";
 
 /// Freight between two zones and what a delivery costs its carrier, in thousandths of a credit:
-/// `trip_expense` for a vessel carrying `full_load`, then `crew_share` per mille of the rest.
+/// `trip_expense` for a vessel carrying `full_load`, then `crew_share` per mille of the rest when
+/// someone serves aboard beside the carrier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct ZoneTariff {
     pub(crate) per_kilogram: i64,
@@ -202,7 +203,7 @@ pub struct OfferQuote {
     pub deposit: i64,
     /// Fuel and port of arrival, once per contract whatever its quantity.
     pub trip_expense: i64,
-    /// Per mille of what remains after the commission and the trip.
+    /// Per mille of what remains after the commission and the trip; none for a carrier alone.
     pub crew_share: i64,
     /// The tick by which a contract accepted now must be delivered.
     pub due_at: u64,

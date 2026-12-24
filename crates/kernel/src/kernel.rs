@@ -5166,8 +5166,13 @@ impl Kernel {
     }
 
     /// What taking the whole remainder of an open offer at `tick` would bring and cost: the
-    /// figures the commercial terminal shows next to the offer (R7).
-    pub fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<crate::delivery::OfferQuote> {
+    /// figures the commercial terminal shows next to the offer (R7) to `character`.
+    pub fn offer_quote(
+        &self,
+        character: EntityId,
+        offer: EntityId,
+        tick: u64,
+    ) -> Option<crate::delivery::OfferQuote> {
         let state = self.log.state();
         let terms = state.delivery.terms()?;
         let item = state.delivery.contract(offer).copied()?;
@@ -5180,6 +5185,11 @@ impl Kernel {
             .delivery
             .zone_tariff(item.offer_station, item.destination)
             .map_or((0, 0), |zone| zone.expense_terms(remainder));
+        let vessel = state.presence.routine.vessel_of(character);
+        let crew_share = match self.paid_crew(vessel, character).is_empty() {
+            true => 0,
+            false => crew_share,
+        };
         Some(crate::delivery::OfferQuote {
             trip_expense,
             crew_share,
@@ -6456,6 +6466,19 @@ impl Kernel {
         let _ = self.finish_contract(tick, item.contract, received, None);
     }
 
+    /// Those who serve aboard `vessel` beside `carrier`: the player who joined its crew, or `None`
+    /// for anyone else.
+    fn paid_crew(&self, vessel: Option<EntityId>, carrier: EntityId) -> Vec<Option<EntityId>> {
+        let state = self.log.state();
+        vessel
+            .into_iter()
+            .flat_map(|vessel| state.entities.crew_of(vessel))
+            .map(|(member, _)| *member)
+            .filter(|member| *member != carrier)
+            .map(|member| state.guests.service(member).map(|_| member))
+            .collect()
+    }
+
     /// Records the closing of `contract` for `received` goods: completion, settlement of the
     /// deposit and the bill, the payment being proportional to what was received.
     fn finish_contract(
@@ -6568,29 +6591,41 @@ impl Kernel {
                 .check_bill(commission)
                 .map_err(|_| IntentRejection::Delivery(DeliveryError::AccountMissing))?;
         }
-        // Fuel, port fee and crew, paid by the carrier to the port of arrival out of what is left.
+        // Fuel and port fee, paid to the port of arrival out of what is left, then the crew.
         let paid_away = commission
             .as_ref()
             .and_then(|bill| bill.fields.get("amount"))
             .copied()
             .unwrap_or(0);
-        let expenses: Vec<DeclaredFact> = self
+        let (trip, share) = self
             .log
             .state()
             .delivery
             .zone_tariff(item.offer_station, station)
             .map(|zone| zone.expenses((due - paid_away).max(0), received.min(item.quantity)))
+            .unwrap_or((0, 0));
+        // The crew shares equally: each player receives its part, the others spend theirs in the
+        // port.
+        let crew = self.paid_crew(item.vessel, character);
+        let part = share / i64::try_from(crew.len().max(1)).unwrap_or(i64::MAX);
+        let players: Vec<EntityId> = crew.iter().flatten().copied().collect();
+        let paid = part * i64::try_from(players.len()).unwrap_or(0);
+        let ashore = match players.len() < crew.len() {
+            true => share - paid,
+            false => 0,
+        };
+        let expenses: Vec<DeclaredFact> = [(station, trip), (station, ashore)]
             .into_iter()
-            .flat_map(|(trip, crew)| [trip, crew])
-            .filter(|amount| *amount > 0)
-            .map(|amount| DeclaredFact {
+            .chain(players.into_iter().map(|player| (player, part)))
+            .filter(|(_, amount)| *amount > 0)
+            .map(|(payee, amount)| DeclaredFact {
                 fact: crate::rule::TypeRef {
                     name: crate::credit::BILL_ISSUED.into(),
                     version: 1,
                 },
                 fields: [
                     ("debtor".into(), id(character)),
-                    ("creditor".into(), id(station)),
+                    ("creditor".into(), id(payee)),
                     ("amount".into(), amount),
                 ]
                 .into_iter()

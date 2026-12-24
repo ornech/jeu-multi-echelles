@@ -17,6 +17,8 @@ const METAL: i64 = 10;
 const PILOT: EntityId = EntityId(6_001);
 const ORGANISATION: EntityId = EntityId(6_002);
 const CREW: EntityId = EntityId(6_003);
+/// The players who join the crew of the carrier.
+const GUESTS: [EntityId; 2] = [EntityId(6_004), EntityId(6_005)];
 const CONTRACT: i64 = 7_001;
 /// The counter of station A, where its offers are taken.
 const COUNTER: i64 = 7_500;
@@ -37,6 +39,8 @@ pub struct Payment {
     /// Balance of the character, in credits.
     balance: i64,
     quantity: i64,
+    /// Nobody serves aboard the carrier.
+    alone: bool,
     kernel: Option<Kernel>,
     twin: Option<Kernel>,
     /// Sum of all the accounts once the contract is accepted.
@@ -52,6 +56,7 @@ impl Default for Payment {
             cash: 1_000,
             balance: 0,
             quantity: 100,
+            alone: false,
             kernel: None,
             twin: None,
             total_before: 0,
@@ -77,7 +82,9 @@ fn total(kernel: &Kernel) -> i64 {
     [A, B, C, UNATTACHED]
         .into_iter()
         .map(|station| raw_balance(kernel, EntityId(u64::try_from(station).unwrap())))
-        .chain([PILOT, ORGANISATION].map(|holder| raw_balance(kernel, holder)))
+        .chain(
+            [PILOT, ORGANISATION, GUESTS[0], GUESTS[1]].map(|holder| raw_balance(kernel, holder)),
+        )
         .sum()
 }
 
@@ -129,7 +136,9 @@ fn build_world(config: &Payment, autonomous: bool) -> Kernel {
         let line = supply_support::line(station, METAL, stock, 0, 0);
         market_support::declare(&mut kernel, 0, &line).expect("a line");
     }
-    if autonomous {
+    if autonomous && config.alone {
+        open(&mut kernel, ORGANISATION, 0);
+    } else if autonomous {
         accept(
             &mut kernel,
             vec![
@@ -516,8 +525,20 @@ fn world_before(payment: &Payment) -> Kernel {
 
 #[given("un contrat personnel avec une commission de 9 pour cent pour le vendeur")]
 fn seller_commission(world: &mut KernelWorld) {
+    commission_world(world, false);
+}
+
+#[given(
+    "un contrat personnel avec une commission de 9 pour cent pour le vendeur, sans équipage à bord"
+)]
+fn seller_commission_alone(world: &mut KernelWorld) {
+    commission_world(world, true);
+}
+
+fn commission_world(world: &mut KernelWorld, alone: bool) {
     let config = Payment {
         quantity: 100,
+        alone,
         ..Payment::default()
     };
     let mut kernel = build_world(&config, true);
@@ -565,6 +586,55 @@ fn trip_expenses(world: &mut KernelWorld, trip: i64, crew: i64) {
         ("crew_share", crew),
     ];
     send(kernel, 2, "delivery.zone_tariff.declared", &values).expect("a tariff");
+}
+
+#[given("deux joueurs ont rejoint l'équipage")]
+fn guests_aboard(world: &mut KernelWorld) {
+    let kernel = world.payment.kernel.as_mut().expect("a world");
+    let joined = vec![market_support::fact_type("crew.guest.joined")];
+    kernel
+        .record_rules(2, joined, Vec::new())
+        .expect("admitted batch");
+    for guest in GUESTS {
+        let assigned = FactPayload::VesselCrewMemberAssigned {
+            vessel: EntityId(CARRIER),
+            character: guest,
+            role: None,
+            reason: common::reason(),
+        };
+        for fact in [character(guest), assigned] {
+            kernel.record_world_fact(2, fact).expect("an accepted fact");
+        }
+        let account = [("owner", raw(guest)), ("initial_balance", 0)];
+        send(kernel, 2, "credit.owner_account.opened", &account).expect("opened");
+        let fields = [
+            ("guest".into(), raw(guest)),
+            ("vessel".into(), i64::try_from(CARRIER).unwrap()),
+            ("former".into(), 0),
+        ];
+        let joined = ::kernel::TypeRef {
+            name: "crew.guest.joined".into(),
+            version: 1,
+        };
+        kernel
+            .inject_source_fact(
+                2,
+                ::kernel::Emitter::IntentValidator,
+                joined,
+                fields.into_iter().collect(),
+            )
+            .expect("joined");
+    }
+}
+
+#[then(regex = r"^chaque joueur de l'équipage reçoit (\d+) crédits$")]
+fn guests_paid(world: &mut KernelWorld, share: i64) {
+    for guest in GUESTS {
+        assert_eq!(
+            kernel(world).credit_balance(guest),
+            Some(thousandths(share))
+        );
+    }
 }
 
 #[then("le vendeur reçoit 18 crédits de commission")]

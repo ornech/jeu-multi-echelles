@@ -358,6 +358,16 @@ solid = false
 interaction_id = "cargo_container"
 screen = "cargo"
 
+[node name="container_2" type="Node2D" parent="cargo_hold"]
+position = Vector2(200, 450)
+script = ExtResource("3")
+kind = "container"
+size = Vector2(1.5, 1.0)
+solid = false
+interaction_id = "cargo_container"
+screen = "cargo"
+variant = 1
+
 [node name="intercom" type="Node2D" parent="cargo_hold"]
 position = Vector2(372, 420)
 script = ExtResource("3")

@@ -45,7 +45,7 @@ Le contrat fils porte sa propre quantité, son propre paiement (q × tarif de fr
 
 Le tarif de fret, par unité transportée, est celui de la paire de zones de fret (zone de la station d'offre, zone de la station destinataire), lu dans les deux sens. À défaut de zone ou de tarif déclaré, le tarif de catalogue du bien s'applique.
 
-À la livraison, après la commission du comptoir, le transporteur paie à la station d'arrivée les frais du trajet (propergol et escale), au prorata de la quantité livrée sur une charge complète, puis la part de l'équipage, prise sur ce qui reste. Les frais d'une charge complète, la charge complète (30 000 kg, CHOIX FICTIF provisoire) et la part de l'équipage viennent de la paire de zones ; ensemble, ils ne dépassent jamais le paiement reçu.
+À la livraison, après la commission du comptoir, le transporteur paie à la station d'arrivée les frais du trajet (propergol et escale), au prorata de la quantité livrée sur une charge complète, puis la part de l'équipage, prise sur ce qui reste. Cette part n'est due que si quelqu'un sert à bord en plus du transporteur ; elle se partage à parts égales entre ces personnes : un joueur invité reçoit la sienne sur son compte, celle des autres revient à la station d'arrivée (réponse de JF du 2026-12-24). Les frais d'une charge complète, la charge complète (30 000 kg, CHOIX FICTIF provisoire) et la part de l'équipage viennent de la paire de zones ; ensemble, ils ne dépassent jamais le paiement reçu.
 
 L'identifiant d'un fils est tiré du compteur d'identifiants générés du noyau (déterministe, mais non prévisible par le client).
 
