@@ -25,7 +25,7 @@ signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int)
 signal nav_reset_asked
 ## The key of the transponder pressed on COMM: the state wanted.
 signal transponder_asked(on: bool)
-## JOINDRE and DONNER pressed on DATA: the vessel of another player, by its registration.
+## JOINDRE pressed on DATA or RADAR, and DONNER on DATA: the other vessel, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
 ## RAVIT confirmed on DATA: a tanker is called to the vessel in flight.
@@ -204,6 +204,11 @@ func keys() -> Dictionary:
 						radar.next_scale]
 				found[1] = [t("key.labels", {"shown": t("radar.labels.%d" % radar.labels)}), null,
 						radar.next_labels]
+				if not radar.targets().is_empty():
+					found[2] = [t("key.previous_vessel"), null, radar.choose.bind(-1)]
+					found[3] = [t("key.next_vessel"), null, radar.choose.bind(1)]
+				if not radar.target().is_empty() and PlanPage.acceleration(self) > 0:
+					found[8] = [t("key.join"), null, _join_target]
 	return found
 
 
@@ -279,6 +284,12 @@ func _link(by: int) -> void:
 func _join() -> void:
 	answer = {}
 	join_asked.emit(str(DataPage.chosen(self).registration), PlanPage.acceleration(self))
+
+
+func _join_target() -> void:
+	answer = {}
+	radar.answer = {}
+	join_asked.emit(radar.chosen, PlanPage.acceleration(self))
 
 
 func _more_fuel() -> void:

@@ -30,6 +30,14 @@
     "authority": {
       "type": "integer",
       "description": "State whose navy stops the vessel, absent for pirates."
+    },
+    "fires": {
+      "type": "integer",
+      "description": "Tick at which pirates the vessel came to open fire, absent for an attacker that came to it."
+    },
+    "fled": {
+      "type": "integer",
+      "description": "Pirates the vessel came to and that leave, absent otherwise."
     }
   }
 }

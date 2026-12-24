@@ -5696,6 +5696,9 @@ impl Kernel {
             .viewing_vessel(intent.character)
             .ok_or(refused(DepartureRefusal::NotAtConsole))?;
         self.propulsion_works(vessel, tick)?;
+        if !self.log.state().interceptions.may_jump(vessel, tick) {
+            return Err(IntentRejection::Interception("interception.in_range"));
+        }
         let mut named = self
             .docks()
             .into_iter()
@@ -8165,6 +8168,11 @@ impl Kernel {
                 vessel: other,
                 at: state.flight.position(other, time_ms, &around).ok()?,
                 vessel_class: &class(other)?.designation,
+                band: state
+                    .interceptions
+                    .band_of(other)
+                    .and_then(|band| state.population.organization_name(band))
+                    .unwrap_or_default(),
                 mute: state.interceptions.is_silent(other),
             })
         });
@@ -9150,6 +9158,10 @@ impl Kernel {
         match due {
             InterceptionDue::Draw { tick, vessel } => {
                 let state = self.log.state();
+                let refuge = state.interceptions.alarmed_by(vessel).and_then(|pirates| {
+                    let departure = self.refuge(pirates, tick)?;
+                    Some((pirates, departure))
+                });
                 if let Some(fact) = state.interceptions.draw(
                     self.log.seed(),
                     crate::interception::Prey {
@@ -9159,13 +9171,24 @@ impl Kernel {
                         fittings: self.fittings_of(vessel),
                     },
                     tick,
-                    state.is_played_aboard(vessel, tick),
-                    state
-                        .interceptions
-                        .watched_state(vessel)
-                        .is_some_and(|navy| !state.wanted_aboard(vessel, navy, tick).is_empty()),
+                    (
+                        state.is_played_aboard(vessel, tick),
+                        state
+                            .interceptions
+                            .watched_state(vessel)
+                            .is_some_and(|navy| {
+                                !state.wanted_aboard(vessel, navy, tick).is_empty()
+                            }),
+                    ),
+                    refuge.is_some(),
                 ) {
+                    let fled = fact.fact.fields.contains_key("fled");
                     self.record_component_and_apply(registry, fact)?;
+                    if let Some((pirates, fact)) = refuge.filter(|_| fled) {
+                        let cause = format!("vessel:{}:flight", pirates.0);
+                        let departure = ComponentFact { tick, cause, fact };
+                        self.record_component_and_apply(registry, departure)?;
+                    }
                 }
                 Ok(())
             }
@@ -9195,6 +9218,47 @@ impl Kernel {
         }
     }
 
+    /// The departure of pirates who leave the station they wait at for the nearest other one they
+    /// can fly to; `None` for those under way, bound by a contract or out of fuel.
+    fn refuge(&self, pirates: EntityId, tick: u64) -> Option<DeclaredFact> {
+        let state = self.log.state();
+        let Ok(VesselState::Holding { station }) = self.vessel_state(pirates) else {
+            return None;
+        };
+        if state.delivery.accepted_for_vessel(pirates).next().is_some() {
+            return None;
+        }
+        let around = state.around_flight();
+        let mut legs = crate::flight::Legs::new();
+        let (_, destination, acceleration) = self
+            .docks()
+            .into_iter()
+            .map(|(place, _, _)| place)
+            .filter(|place| *place != station)
+            .filter_map(|place| {
+                let leg = [station, place];
+                let passage = state
+                    .flight
+                    .passage(pirates, leg, tick, &around, &mut legs)
+                    .filter(|passage| !passage.jumps)?;
+                Some((passage.duration_ms, place, passage.acceleration))
+            })
+            .min()?;
+        Some(DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: String::from(flight::DESTINATION_PROGRAMMED),
+                version: 1,
+            },
+            fields: [
+                ("vessel_id".into(), i64::try_from(pirates.0).ok()?),
+                ("destination".into(), i64::try_from(destination.0).ok()?),
+                ("acceleration".into(), acceleration),
+            ]
+            .into_iter()
+            .collect(),
+        })
+    }
+
     /// The outcome of the encounter of the character's vessel, as its client played it.
     fn resolve_interception(
         &mut self,
@@ -9220,7 +9284,7 @@ impl Kernel {
         };
         let mut facts = vec![Interceptions::ended(vessel, outcome, damage)];
         if outcome == Outcome::Repelled {
-            facts.extend(self.bounty_facts(vessel, intent.character));
+            facts.extend(self.bounty_facts(tick, vessel, intent.character));
             facts.extend(self.fulfilled_hunts(tick, vessel));
         }
         if let Some(navy) = encounter.navy.filter(|_| outcome.is_looted()) {
@@ -9272,8 +9336,8 @@ impl Kernel {
 
     /// What the State in control of the place owes the character who repelled an attacker, and
     /// the bill that pays as much of it as its treasury holds.
-    fn bounty_facts(&self, vessel: EntityId, character: EntityId) -> Vec<DeclaredFact> {
-        let Some((state, due)) = self.log.state().interceptions.bounty(vessel) else {
+    fn bounty_facts(&self, tick: u64, vessel: EntityId, character: EntityId) -> Vec<DeclaredFact> {
+        let Some((state, due)) = self.log.state().interceptions.bounty(vessel, tick) else {
             return Vec::new();
         };
         let paid = self.credit_available(state).unwrap_or(0).clamp(0, due);

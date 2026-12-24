@@ -58,7 +58,8 @@ var their_hull := 100.0
 var left_s := 0.0
 ## Real seconds before the attacker, seen from far away, comes in range.
 var contact_s := 0.0
-## Real seconds the navy leaves before it opens fire; an attacker of another kind gives none.
+## Real seconds the navy leaves before it opens fire, or pirates taken by surprise need to; an
+## attacker of another kind gives none.
 var warning_s := 0.0
 ## Whether the player sits at the turret, and whether they hold the trigger.
 var at_turret := false
@@ -144,7 +145,7 @@ func take(message: Dictionary, time_rate: float) -> void:
 	if received.is_empty():
 		# Someone else aboard ended it, or the kernel did.
 		if fighting():
-			_leave("")
+			_ended_by_kernel(state.get("aftermath", {}))
 		elif not showing():
 			attack = {}
 		return
@@ -165,10 +166,20 @@ func take(message: Dictionary, time_rate: float) -> void:
 		if was_coming and contact_s <= 0.0:
 			_come_in_range()
 	var navy: Dictionary = received.get("navy", {})
-	warning_s = maxf((float(navy.get("fires_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
+	var fires_ms := float(navy.get("fires_ms", received.get("fires_ms", world_ms)))
+	warning_s = maxf((fires_ms - world_ms) / world_ms_per_s, 0.0)
 	if anew:
 		attacker = _path()
 		began.emit()
+
+
+## The attack is over without our word: the vessel jumped away, or someone else aboard ended it.
+func _ended_by_kernel(aftermath: Dictionary) -> void:
+	var ending := str(aftermath.get("outcome", "")) \
+			if float(aftermath.get("ended_ms", -1)) >= float(attack.since_ms) else ""
+	_leave(ending)
+	if ending != "":
+		concluded.emit(ending)
 
 
 ## Tells the end of an attack once. One that ended before the connection is not told again.
@@ -192,6 +203,10 @@ func _begin(received: Dictionary) -> void:
 	their_hull = 100.0
 	_leader_silence = 0.0
 	_their_wait = float(settings.arrival_s)
+	if joined(received):
+		# We came to them: they are near already, and shoot as soon as they are ready.
+		_elapsed = float(settings.arrival_s)
+		_their_wait = 0.0
 	_our_wait = 0.0
 	contact_s = 0.0
 	_phases = Vector4(rng.randf(), rng.randf(), rng.randf(), rng.randf()) * TAU
@@ -203,6 +218,11 @@ func _begin(received: Dictionary) -> void:
 ## Whether the fight runs, its outcome still open.
 func fighting() -> bool:
 	return not attack.is_empty() and _outcome == "" and _since_outcome <= 0.0
+
+
+## Whether we came to the pirates, instead of the reverse.
+static func joined(received: Dictionary) -> bool:
+	return received.has("fires_ms")
 
 
 ## Whether the attacker is still on its way, out of range.
@@ -227,9 +247,10 @@ func navy() -> String:
 	return str(attack.get("navy", {}).get("state", ""))
 
 
-## Whether the navy still holds its fire.
+## Whether the attacker still holds its fire: the navy until it is fired at, pirates taken by
+## surprise until they have recovered.
 func warned() -> bool:
-	return navy() != "" and warning_s > 0.0 and not _provoked
+	return warning_s > 0.0 and (navy() == "" or not _provoked)
 
 
 ## The key of a text of the fight, which the navy words in its own way.

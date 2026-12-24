@@ -45,6 +45,10 @@ pub struct InterceptionPolicy {
     pub delay: u32,
     /// From the detection of the attacker, far away, to its first possible shot.
     pub approach: u32,
+    /// Left to a vessel that joined pirates unrecognised before they open fire.
+    pub surprise: u32,
+    /// Chance that pirates who saw a vessel come to them leave, out of a thousand.
+    pub flees: u32,
     /// What a vessel must hold out for to escape, once the attacker is in range.
     pub duration: u32,
     /// Left to the client to answer once the encounter is over.
@@ -146,6 +150,9 @@ struct Watch {
     hunted: Option<EntityId>,
     /// The State whose navy looks for someone aboard.
     navy: Option<EntityId>,
+    /// The pirates the vessel has just joined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    joined: Option<EntityId>,
 }
 
 /// A vessel within reach of pirates or of a navy.
@@ -169,9 +176,12 @@ pub enum Outcome {
     Surrendered,
     /// The vessel was disabled, then looted.
     Defeated,
+    /// The pirates the vessel came to left before any shot.
+    Fled,
 }
 
 impl Outcome {
+    /// An outcome a client may report: the engine alone writes that pirates fled.
     pub fn from_name(name: &str) -> Option<Self> {
         Some(match name {
             "repelled" => Self::Repelled,
@@ -188,6 +198,7 @@ impl Outcome {
             Self::Escaped => "escaped",
             Self::Surrendered => "surrendered",
             Self::Defeated => "defeated",
+            Self::Fled => "fled",
         }
     }
 
@@ -197,6 +208,7 @@ impl Outcome {
             Self::Escaped,
             Self::Surrendered,
             Self::Defeated,
+            Self::Fled,
         ]
         .into_iter()
         .find(|outcome| outcome.code() as i64 == code)
@@ -208,6 +220,7 @@ impl Outcome {
             Self::Escaped => 2,
             Self::Surrendered => 3,
             Self::Defeated => 4,
+            Self::Fled => 5,
         }
     }
 
@@ -261,6 +274,9 @@ pub struct Encounter {
     pub until: u64,
     /// The State whose navy stops the vessel; `None` for pirates.
     pub navy: Option<EntityId>,
+    /// When the pirates the vessel came to open fire; `None` for those that came to it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fires: Option<u64>,
 }
 
 /// What the people aboard a vessel know of its encounter and of its damage.
@@ -298,6 +314,20 @@ pub(crate) struct Aftermath {
     /// What each wanted character aboard owed that State, and paid.
     #[serde(serialize_with = "crate::market::as_pairs")]
     pub(crate) bails: BTreeMap<EntityId, (i64, i64)>,
+}
+
+impl Aftermath {
+    fn new(ended: u64, outcome: Outcome, navy: Option<EntityId>) -> Self {
+        Self {
+            ended,
+            outcome,
+            bounty: None,
+            wounded: Vec::new(),
+            lost: BTreeMap::new(),
+            navy,
+            bails: BTreeMap::new(),
+        }
+    }
 }
 
 /// A bounty owed by a State, or a bail owed to it; `paid` is lower when the purse ran short.
@@ -348,6 +378,9 @@ pub struct Interceptions {
     /// The last encounter that ended, by vessel.
     #[serde(serialize_with = "crate::market::as_pairs")]
     aftermaths: BTreeMap<EntityId, Aftermath>,
+    /// The tick each vessel last repelled each band.
+    #[serde(serialize_with = "crate::market::as_pairs")]
+    repelled: BTreeMap<(EntityId, EntityId), u64>,
     /// The tick of the last encounter of each vessel with a navy.
     #[serde(serialize_with = "crate::market::as_pairs")]
     stopped: BTreeMap<EntityId, u64>,
@@ -456,8 +489,29 @@ impl Interceptions {
         navy.is_some_and(|navy| navy.fleets.contains_key(&state))
     }
 
-    /// When the attacker of an encounter comes in range.
+    /// Whether the vessel is still out of range of the one that comes to it: it may jump away.
+    pub(crate) fn may_jump(&self, vessel: EntityId, tick: u64) -> bool {
+        self.encounter(vessel)
+            .is_none_or(|open| tick < self.contact(&open))
+    }
+
+    /// The band of a vessel that may attack.
+    pub(crate) fn band_of(&self, vessel: EntityId) -> Option<EntityId> {
+        let mut attackers = self.policy.as_ref()?.attackers.iter();
+        Some(attackers.find(|known| known.vessel == vessel)?.band)
+    }
+
+    /// The pirates `vessel` has just joined, who saw it come.
+    pub(crate) fn alarmed_by(&self, vessel: EntityId) -> Option<EntityId> {
+        let joined = self.watched.get(&vessel)?.joined?;
+        (!self.is_silent(vessel)).then_some(joined)
+    }
+
+    /// When the attacker of an encounter comes in range: at once when the vessel came to it.
     pub(crate) fn contact(&self, open: &Encounter) -> u64 {
+        if open.fires.is_some() {
+            return open.since;
+        }
         let approach = self.policy.as_ref().map_or(0, |policy| policy.approach);
         (open.since + u64::from(approach)).min(open.until)
     }
@@ -489,8 +543,9 @@ impl Interceptions {
         )
     }
 
-    /// Who pays a bounty for the attacker of a vessel, and how much.
-    pub(crate) fn bounty(&self, vessel: EntityId) -> Option<(EntityId, i64)> {
+    /// Who pays a bounty for the attacker of a vessel, and how much: one bounty for a band the
+    /// vessel meets again before it has rested.
+    pub(crate) fn bounty(&self, vessel: EntityId, tick: u64) -> Option<(EntityId, i64)> {
         let policy = self.policy.as_ref()?;
         let place = self
             .open
@@ -498,6 +553,14 @@ impl Interceptions {
             .filter(|open| open.navy.is_none())?
             .place;
         let state = policy.territories.get(&place)?.state?;
+        let band = self.meeting(vessel)?.band;
+        let paid = self
+            .repelled
+            .get(&(vessel, band))
+            .is_some_and(|last| tick.saturating_sub(*last) < u64::from(policy.respite));
+        if paid {
+            return None;
+        }
         (policy.bounty > 0).then_some((state, policy.bounty))
     }
 
@@ -583,14 +646,16 @@ impl Interceptions {
     }
 
     /// The draw of a watched vessel; one that no player is aboard any more meets nobody. The navy
-    /// comes first, when it still wants someone aboard.
+    /// comes first, when it still wants someone aboard. Pirates the vessel joined are taken by
+    /// surprise when its transponder was off; else they fight at once, or leave when they can
+    /// (`may_flee`).
     pub(crate) fn draw(
         &self,
         seed: u64,
         prey: Prey,
         tick: u64,
-        played: bool,
-        wanted: bool,
+        (played, wanted): (bool, bool),
+        may_flee: bool,
     ) -> Option<ComponentFact> {
         let vessel = prey.vessel;
         let policy = self.policy.as_ref()?;
@@ -613,8 +678,19 @@ impl Interceptions {
             attacker.map(|attacker| (attacker, None))
         });
         let mut fields = Vec::from([("vessel_id", vessel.0)]);
-        if let Some((attacker, navy)) = attacker {
-            let held = less(policy.duration.into(), prey.fittings.evasion).max(1);
+        let held = less(policy.duration.into(), prey.fittings.evasion).max(1);
+        let joined = watch.joined.filter(|_| played && patrol.is_none());
+        if let Some(pirates) = joined {
+            if may_flee && Self::flees(policy, seed, vessel, tick) {
+                fields.push(("fled", pirates.0));
+            } else {
+                let unseen = self.is_silent(vessel);
+                let fires = tick + if unseen { policy.surprise.into() } else { 0 };
+                fields.push(("attacker", pirates.0));
+                fields.push(("fires", fires));
+                fields.push(("until", fires + held));
+            }
+        } else if let Some((attacker, navy)) = attacker {
             let hail = navy.map_or(0, |_| self.warning());
             let contact = tick + u64::from(policy.approach);
             fields.push(("attacker", attacker.0));
@@ -627,6 +703,21 @@ impl Interceptions {
             cause: alloc::format!("vessel:{}:watched", vessel.0),
             fact,
         })
+    }
+
+    /// Whether pirates who saw a vessel come leave.
+    fn flees(policy: &InterceptionPolicy, seed: u64, vessel: EntityId, tick: u64) -> bool {
+        let Ok(context) = rng::Context::new(rng::ContextKind::Region, vessel.0) else {
+            return false;
+        };
+        let key = rng::DrawKey {
+            seed,
+            entity: vessel,
+            context,
+            local_tick: tick,
+            draw_type: rng::DrawType::Interception,
+        };
+        rng::bounded(&key, 0, 1000).is_ok_and(|drawn| drawn < u64::from(policy.flees))
     }
 
     /// The vessel of the navy of `state` that finds the vessel: nearly always when its transponder
@@ -711,11 +802,9 @@ impl Interceptions {
     /// The band and the place of the pirate `vessel` is meeting.
     pub(crate) fn meeting(&self, vessel: EntityId) -> Option<Hunt> {
         let open = self.open.get(&vessel).filter(|open| open.navy.is_none())?;
-        let mut attackers = self.policy.as_ref()?.attackers.iter();
-        let band = attackers.find(|known| known.vessel == open.attacker)?.band;
         Some(Hunt {
             place: open.place,
-            band,
+            band: self.band_of(open.attacker)?,
         })
     }
 
@@ -859,10 +948,36 @@ impl Interceptions {
             pirates: pirates || awaited.is_some_and(|watch| watch.pirates),
             hunted: hunted.or_else(|| awaited.and_then(|watch| watch.hunted)),
             navy,
+            joined: awaited.and_then(|watch| watch.joined),
         };
-        if watch.pirates || watch.hunted.is_some() || watch.navy.is_some() {
+        if watch.pirates || watch.hunted.is_some() || watch.navy.is_some() || watch.joined.is_some()
+        {
             self.watched.insert(vessel, watch);
         }
+    }
+
+    /// A vessel has joined another near `place`: when it is one of the pirates, they meet at
+    /// the next tick.
+    pub(crate) fn join(&mut self, vessel: EntityId, other: EntityId, place: EntityId, tick: u64) {
+        if self.policy.is_none() {
+            return;
+        }
+        self.near.insert(vessel, place);
+        if self.open.contains_key(&vessel) || self.band_of(other).is_none() {
+            return;
+        }
+        let navy = self.watched.get(&vessel).and_then(|watch| watch.navy);
+        self.watched.insert(
+            vessel,
+            Watch {
+                tick: tick + 1,
+                place,
+                pirates: false,
+                hunted: None,
+                navy,
+                joined: Some(other),
+            },
+        );
     }
 
     pub(crate) fn follow(&mut self, fact: &Fact) {
@@ -887,8 +1002,14 @@ impl Interceptions {
             flight::DOCKING_COMPLETED | flight::JUMP_STARTED => {
                 if let Some(vessel) = entity(declared, "vessel_id") {
                     self.watched.remove(&vessel);
-                    self.open.remove(&vessel);
                     self.near.remove(&vessel);
+                    let open = self.open.remove(&vessel);
+                    // The jump leaves the attacker behind.
+                    if let Some(open) = open.filter(|_| declared.fact.name == flight::JUMP_STARTED)
+                    {
+                        let left = Aftermath::new(tick, Outcome::Escaped, open.navy);
+                        self.aftermaths.insert(vessel, left);
+                    }
                 }
             }
             DRAWN => {
@@ -896,15 +1017,20 @@ impl Interceptions {
                     return;
                 };
                 let watch = self.watched.remove(&vessel);
+                if declared.fields.contains_key("fled") {
+                    let left = Aftermath::new(tick, Outcome::Fled, None);
+                    self.aftermaths.insert(vessel, left);
+                }
                 if let (Some(watch), Some(attacker), Some(until)) = (
                     watch,
                     entity(declared, "attacker"),
                     entity(declared, "until"),
                 ) {
                     let navy = entity(declared, "authority");
+                    let fires = entity(declared, "fires").map(|fires| fires.0);
                     if navy.is_some() {
                         self.stopped.insert(vessel, tick);
-                    } else {
+                    } else if fires.is_none() {
                         self.last.insert(vessel, tick);
                     }
                     self.open.insert(
@@ -915,6 +1041,7 @@ impl Interceptions {
                             since: tick,
                             until: until.0,
                             navy,
+                            fires,
                         },
                     );
                 }
@@ -923,24 +1050,18 @@ impl Interceptions {
                 let Some(vessel) = entity(declared, "vessel_id") else {
                     return;
                 };
+                let band = self.meeting(vessel).map(|met| met.band);
                 let navy = self.open.remove(&vessel).and_then(|open| open.navy);
                 if let Some(outcome) = declared
                     .fields
                     .get("outcome")
                     .and_then(|code| Outcome::from_code(*code))
                 {
-                    self.aftermaths.insert(
-                        vessel,
-                        Aftermath {
-                            ended: tick,
-                            outcome,
-                            bounty: None,
-                            wounded: Vec::new(),
-                            lost: BTreeMap::new(),
-                            navy,
-                            bails: BTreeMap::new(),
-                        },
-                    );
+                    self.aftermaths
+                        .insert(vessel, Aftermath::new(tick, outcome, navy));
+                    if let Some(band) = band.filter(|_| outcome == Outcome::Repelled) {
+                        self.repelled.insert((vessel, band), tick);
+                    }
                 }
                 let hit = |system: &str| declared.fields.get(system) == Some(&1);
                 let fresh = Damage {

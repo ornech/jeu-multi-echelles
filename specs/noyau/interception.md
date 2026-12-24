@@ -17,6 +17,15 @@ Donner un risque aux trajets. Un vaisseau peut être attaqué, chargé ou non ; 
 
 - **Approche** : l'agresseur est détecté avant d'être à portée. L'attaque commence par un délai d'approche (`approche`), pendant lequel il ne tire pas ; la durée à tenir et le délai de réponse courent à partir de la fin de ce délai. L'équipage peut déjà répondre. La règle vaut aussi pour la marine, dont la sommation suit l'approche.
 
+- **Fuite par le saut** (choix de JF du 2026-12-24) : tant que l'agresseur n'est pas à portée, un saut prêt est accepté et met fin à l'attaque, comme échappée. À portée, il est refusé (`interception.in_range`). Fuir ne rapporte rien et un contrat de chasse reste ouvert.
+
+### Rejoindre des pirates
+Choix de JF du 2026-12-24. Un joueur rejoint un vaisseau pirate vu au radar (`specs/noyau/rendez-vous.md`, 3.4 bis). La rencontre a lieu dès l'arrivée, à portée, sans approche ; la probabilité du lieu et le répit ne jouent pas.
+
+- **Transpondeur coupé** : les pirates ne reconnaissent pas le vaisseau. Ils ne tirent qu'après `surprise` ticks ; l'équipage peut tirer aussitôt.
+- **Transpondeur allumé** : ils l'ont vu venir. Ils fuient (`fuite_pour_mille`), ce qui ne rapporte rien, ou ouvrent le feu aussitôt.
+- La même bande ne rapporte pas une deuxième prime avant la fin du répit.
+
 ## 3. Issues
 | Issue | Comment | Conséquence |
 |---|---|---|
@@ -128,6 +137,10 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T29 : seul un État propose une chasse, autour d'un de ses lieux.
 - IN-T30 : ni les pirates ni la marine ne tirent avant la fin de l'approche ; la durée à tenir court ensuite.
 - IN-T31 : une chasse remplie ouvre les contrats réservés de l'État qui l'a émise, pas ceux des autres clients.
+
+- IN-T32 : un saut est accepté pendant l'approche et met fin à l'attaque ; à portée, il est refusé.
+- IN-T33 : le radar nomme la bande des pirates ; rejoints transpondeur coupé, ils sont à portée et ne tirent qu'après la surprise ; pas de deuxième prime pendant le répit ; le vaisseau reste ensuite à la dérive.
+- IN-T34 : rejoints transpondeur allumé, ils fuient ou tirent aussitôt.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

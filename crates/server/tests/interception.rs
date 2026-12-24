@@ -1,4 +1,4 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T29).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T34).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -1261,5 +1261,186 @@ fn a_fulfilled_hunt_raises_the_trust_of_its_state() {
             }
         }
         assert_eq!(seen, [true; 2]);
+    }
+}
+
+/// IN-T32: a vessel may jump away while its attacker is still out of range, and not after; it
+/// leaves with its cargo and earns nothing.
+#[test]
+fn a_vessel_jumps_away_before_the_attacker_is_in_range() {
+    for approach in [1, 5_000] {
+        let mut voyage = Voyage::under(
+            |policy| {
+                everywhere(1000)(policy);
+                policy.approach = approach;
+                policy.duration = 5_000;
+            },
+            true,
+        );
+        voyage.order_clearance(DEPARTURE).unwrap();
+        let since = voyage.attack_within(DEPARTURE, 30).expect("an attack");
+        let (cargo, held) = (voyage.cargo(), voyage.balance(voyage.player));
+        let destination = voyage.elsewhere();
+        let mut refusal = String::new();
+        let left = (since + 1..since + 400).find(|&tick| {
+            voyage.kernel.advance_to(tick).unwrap();
+            let order = IntentBody::JumpOrder {
+                destination: destination.clone(),
+                overdrive_pct: 100,
+            };
+            let answer = voyage.submit(tick, order);
+            refusal = answer.clone().err().unwrap_or(refusal.clone());
+            answer.is_ok()
+        });
+        if approach == 1 {
+            assert_eq!(left, None);
+            assert_eq!(refusal, "interception.in_range");
+            continue;
+        }
+        let left = left.expect("a jump");
+        assert_ne!(refusal, "interception.in_range");
+        voyage.kernel.advance_to(left + 1).unwrap();
+        assert!(!voyage.under_attack(left + 1));
+        let aftermath = voyage.aftermath(left + 1).expect("an aftermath");
+        assert_eq!(aftermath.outcome, Outcome::Escaped);
+        assert!(aftermath.bounty.is_none() && aftermath.lost.is_empty());
+        assert_eq!(
+            (voyage.cargo(), voyage.balance(voyage.player)),
+            (cargo, held)
+        );
+    }
+}
+
+/// Pirates that wait near a place, joined by the player.
+impl Voyage {
+    /// The vessel emerges near a place where pirates wait, its transponder on or off.
+    fn near_pirates(change: impl Fn(&mut InterceptionPolicy), on: bool) -> (Self, EntityId, u64) {
+        let mut voyage = Self::under(
+            |policy| {
+                everywhere(0)(policy);
+                change(policy);
+            },
+            false,
+        );
+        let policy = source().sources.interception.as_ref().unwrap();
+        let (_, berth, _) = moored();
+        let docks: Vec<_> = voyage.kernel.docks().iter().map(|dock| dock.0).collect();
+        let (pirates, place) = policy
+            .attackers
+            .iter()
+            .find_map(|at| match voyage.kernel.vessel_state(at.vessel) {
+                Ok(kernel::VesselState::Holding { station })
+                    if station != berth && docks.contains(&station) =>
+                {
+                    Some((at.vessel, station))
+                }
+                _ => None,
+            })
+            .expect("pirates that wait");
+        if !on {
+            voyage.transponder(DEPARTURE, false);
+        }
+        let jumped = voyage.jump(|to| to == place);
+        let there = (jumped..jumped + 20_000)
+            .find(|&tick| {
+                voyage.kernel.advance_to(tick).unwrap();
+                voyage.seen(tick).is_some()
+            })
+            .expect("pirates on the radar");
+        (voyage, pirates, there)
+    }
+
+    fn blips(&self, tick: u64) -> Vec<kernel::Blip> {
+        let at = i64::try_from(tick).unwrap() * 60_000;
+        match self.kernel.radar(self.player, at) {
+            kernel::RadarImage::On { blips } => blips,
+            _ => Vec::new(),
+        }
+    }
+
+    /// The registration of the pirates the radar shows, their band known.
+    fn seen(&self, tick: u64) -> Option<String> {
+        let mut blips = self.blips(tick).into_iter();
+        Some(blips.find(|blip| !blip.band.is_empty())?.registration)
+    }
+
+    fn join(&mut self, tick: u64, registration: String) -> Result<(), String> {
+        self.submit(
+            tick,
+            IntentBody::VesselJoin {
+                registration,
+                acceleration_mm_s2: 9_810,
+            },
+        )
+    }
+
+    /// Joins the pirates seen at `there`; the tick from which something comes of it.
+    fn meet(&mut self, there: u64) -> u64 {
+        let registration = self.seen(there).unwrap();
+        self.join(there, registration).expect("a rendezvous");
+        (there..there + 5_000)
+            .find(|&tick| {
+                self.kernel.advance_to(tick).unwrap();
+                let ended = self.aftermath(tick).map(|aftermath| aftermath.ended);
+                self.under_attack(tick) || ended.is_some_and(|ended| ended >= there)
+            })
+            .expect("a meeting")
+    }
+}
+
+/// IN-T33: the radar names the band of the pirates (`Voyage::seen`); joined by a vessel whose
+/// transponder is off, they are at once in range and hold their fire for the time of the surprise.
+/// A second bounty for the same band waits for the respite.
+#[test]
+fn pirates_joined_unrecognised_are_taken_by_surprise() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let (mut voyage, pirates, there) = Voyage::near_pirates(|policy| policy.flees = 1000, false);
+    let mut bounties = Vec::new();
+    let mut from = there;
+    for _ in 0..2 {
+        let since = voyage.meet(from);
+        let view = voyage.kernel.interception_of(voyage.player, since).unwrap();
+        let met = view.encounter.expect("the pirates");
+        assert_eq!(met.attacker, pirates);
+        assert_eq!(view.contact, Some(met.since));
+        let fires = met.since + u64::from(policy.surprise);
+        assert_eq!(met.fires, Some(fires));
+        assert_eq!(met.until, fires + u64::from(policy.duration));
+        voyage
+            .resolve(since + 1, Outcome::Repelled, Damage::default())
+            .unwrap();
+        bounties.push(voyage.aftermath(since + 1).unwrap().bounty);
+        // It came for them, not for a dock: it stays adrift there, where the pirates still wait.
+        from = since + 2;
+        voyage.kernel.advance_to(from).unwrap();
+        assert_eq!(
+            voyage.kernel.vessel_state(voyage.vessel),
+            Ok(kernel::VesselState::Adrift)
+        );
+    }
+    assert_eq!(bounties[1], None);
+}
+
+/// IN-T34: pirates who recognise the vessel that comes to them fight at once, or leave for another
+/// station.
+#[test]
+fn pirates_who_see_a_vessel_come_fight_or_leave() {
+    for flees in [0, 1000] {
+        let (mut voyage, pirates, there) =
+            Voyage::near_pirates(|policy| policy.flees = flees, true);
+        let met = voyage.meet(there);
+        let view = voyage.kernel.interception_of(voyage.player, met).unwrap();
+        if flees == 0 {
+            let open = view.encounter.expect("a fight");
+            assert_eq!(open.fires, Some(open.since));
+        } else {
+            assert_eq!(view.encounter, None);
+            assert_eq!(view.aftermath.unwrap().outcome, Outcome::Fled);
+            assert!(matches!(
+                voyage.kernel.vessel_state(pirates),
+                Ok(kernel::VesselState::InFlight { .. })
+            ));
+            voyage.kernel.advance_to(met + 5_000).unwrap();
+        }
     }
 }

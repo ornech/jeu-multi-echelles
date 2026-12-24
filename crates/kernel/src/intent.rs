@@ -464,6 +464,8 @@ pub enum DepartureRefusal {
     NotInFlight,
     /// The vessel to join is under thrust or at a berth.
     TargetNotAdrift,
+    /// The vessel to join is not on the radar.
+    NotDetected,
     /// The vessel to refuel is not alongside.
     NotAlongside,
     /// Another vessel is on its way to this one: it waits for it.
@@ -508,6 +510,7 @@ impl DepartureRefusal {
             DepartureRefusal::InFlight => "departure.in_flight",
             DepartureRefusal::NotInFlight => "departure.not_in_flight",
             DepartureRefusal::TargetNotAdrift => "departure.target_not_adrift",
+            DepartureRefusal::NotDetected => "departure.not_detected",
             DepartureRefusal::NotAlongside => "departure.not_alongside",
             DepartureRefusal::Awaited => "departure.awaited",
             DepartureRefusal::BadQuantity => "departure.bad_quantity",

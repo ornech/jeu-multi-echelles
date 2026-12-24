@@ -120,7 +120,7 @@ func refresh() -> void:
 		_title.text = texts.text(combat.wording("attacked_by"), {"state": combat.navy(),
 			"class": texts.text(str(combat.attack.vessel_class)),
 			"registration": combat.attack.registration})
-		_detail.text = texts.text("client.combat.navy.warning", {"seconds": ceili(combat.warning_s)}) \
+		_detail.text = texts.text(combat.wording("warning"), {"seconds": ceili(combat.warning_s)}) \
 				if combat.warned() \
 				else texts.text("client.combat.hold_out", {"seconds": ceili(maxf(combat.left_s, 0.0))})
 	elif ended:

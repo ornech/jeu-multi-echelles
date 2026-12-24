@@ -1,6 +1,6 @@
 extends RefCounted
 ## DATA LINK: the vessels of the other players within reach, how far they are and what they do. A
-## vessel adrift can be joined; once alongside, the one that joined can give the other fuel
+## vessel in space can be joined; once alongside, the one that joined can give the other fuel
 ## (docs/decisions/2026-12-24-equipage-de-joueurs.md). Below, the tanker that can be called in
 ## flight: what it brings, when and for how much, then its approach and the filling
 ## (specs/noyau/service-de-depannage.md, section 3.11).
@@ -79,8 +79,7 @@ static func chosen(screen: Control) -> Dictionary:
 
 
 static func can_join(screen: Control) -> bool:
-	return chosen(screen).get("status") == "adrift" \
-			and screen.sky.operational(screen.subject).get("flight", {}).is_empty() \
+	return chosen(screen).get("status") in ["adrift", "underway", "joining"] \
 			and PlanPage.acceleration(screen) > 0
 
 

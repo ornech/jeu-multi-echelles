@@ -2220,6 +2220,9 @@ msgstr "Ordre refusé : le vaisseau est déjà en vol."
 msgid "departure.propulsion_damaged"
 msgstr "Ordre refusé : la propulsion est endommagée, l'équipage la répare."
 
+msgid "interception.in_range"
+msgstr "Saut refusé : l'agresseur est à portée de tir, il faut combattre ou tenir."
+
 msgid "interception.none"
 msgstr "Ordre refusé : aucun vaisseau n'attaque."
 
@@ -2236,7 +2239,10 @@ msgid "departure.out_of_reach"
 msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
 
 msgid "departure.target_not_adrift"
-msgstr "Ordre refusé : l'autre vaisseau doit couper ses moteurs en vol (RESET NAV) pour être rejoint."
+msgstr "Ordre refusé : l'autre vaisseau est à quai ou en saut, on ne peut pas le rejoindre."
+
+msgid "departure.not_detected"
+msgstr "Ordre refusé : le radar ne détecte plus ce vaisseau, ou son transpondeur est coupé."
 
 msgid "departure.not_alongside"
 msgstr "Transfert refusé : les deux vaisseaux ne sont pas bord à bord."
@@ -3905,7 +3911,7 @@ msgid "client.combat.coming"
 msgstr "ALERTE : {class} {registration} en route d'interception"
 
 msgid "client.combat.in_range"
-msgstr "À portée de tir dans {seconds} s"
+msgstr "À portée de tir dans {seconds} s. D'ici là, un saut permet de fuir"
 
 msgid "client.combat.converging"
 msgstr "VEILLE : {vessel} en route convergente"
@@ -3918,6 +3924,27 @@ msgstr "Alerte radar : vaisseau hostile en approche, à portée dans {seconds} s
 
 msgid "client.combat.hold_out"
 msgstr "Fuite possible dans {seconds} s"
+
+msgid "client.combat.warning"
+msgstr "Effet de surprise : riposte dans {seconds} s"
+
+msgid "client.combat.surprise"
+msgstr "Les pirates ne vous ont pas reconnu : tirez les premiers"
+
+msgid "client.combat.expected"
+msgstr "Les pirates vous ont vu venir : ils ouvrent le feu"
+
+msgid "client.combat.outcome.fled"
+msgstr "Les pirates vous ont vu venir et ont pris la fuite. Coupez votre transpondeur pour les surprendre"
+
+msgid "client.radar.target"
+msgstr "CIBLE : {vessel} à {km} km"
+
+msgid "client.radar.band"
+msgstr "Signalé pirate : {band}"
+
+msgid "client.radar.lost"
+msgstr "CIBLE : {registration} hors de vue"
 
 msgid "client.combat.outcome.repelled"
 msgstr "Agresseur repoussé"

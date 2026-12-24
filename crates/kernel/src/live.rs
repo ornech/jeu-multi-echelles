@@ -282,6 +282,7 @@ impl LiveState {
             self.entities.set_berth(vessel, berth);
         }
         self.interceptions.follow(fact);
+        self.follow_rendezvous(fact);
         self.reputation.follow(fact, &self.delivery, &self.cargo);
         if let Some((hunter, place)) = self.quests.hunt_fulfilled_by(fact)
             && let Some(state) = self.interceptions.state_of(place)
@@ -488,6 +489,40 @@ impl LiveState {
     /// What the encounters owe the world at `tick` or before (`specs/noyau/interception.md`).
     pub(crate) fn interception_due(&self, tick: u64) -> Option<InterceptionDue> {
         self.interceptions.next_due(tick)
+    }
+
+    /// A played vessel that has just joined another, still there, meets it when it is one of the
+    /// pirates.
+    fn follow_rendezvous(&mut self, fact: &Fact) {
+        let FactPayload::Declared(declared) = fact.payload() else {
+            return;
+        };
+        if declared.fact.name != flight::RENDEZVOUS_COMPLETED {
+            return;
+        }
+        let entity = |name: &str| {
+            let id = declared.fields.get(name)?;
+            u64::try_from(*id).ok().map(EntityId)
+        };
+        let (Some(vessel), Some(target)) = (entity("vessel_id"), entity("target")) else {
+            return;
+        };
+        let tick = fact.tick();
+        let around = self.around_flight();
+        let position = |of| {
+            let time_ms = i64::try_from(tick).ok()?.checked_mul(flight::TICK_MS)?;
+            self.flight.position(of, time_ms, &around).ok()
+        };
+        let beside = self.flight.is_underway(target)
+            && position(vessel)
+                .zip(position(target))
+                .is_some_and(|(from, at)| self.radar.reaches(from, at));
+        if !beside || !self.is_played_aboard(vessel, tick) {
+            return;
+        }
+        if let Some(place) = self.flight.near(vessel) {
+            self.interceptions.join(vessel, target, place, tick);
+        }
     }
 
     /// Whether a present player stands aboard `vessel`.

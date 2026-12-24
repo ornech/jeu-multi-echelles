@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.rendezvous.programmed.v1.schema.json",
   "title": "vessel.rendezvous.programmed",
-  "description": "A moored vessel leaves to join a drifting vessel.",
+  "description": "A vessel leaves its berth, its drift or its flight to join another.",
   "x-kinds": [
     "world"
   ],
@@ -24,11 +24,16 @@
     },
     "target": {
       "type": "integer",
-      "description": "Entity identifier of the drifting vessel."
+      "description": "Entity identifier of the vessel to join."
     },
     "acceleration": {
       "type": "integer",
       "description": "Acceleration of the flight, in mm/s^2."
+    },
+    "pursuit": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "1 when the target is joined wherever it goes; absent when it has to drift."
     }
   }
 }

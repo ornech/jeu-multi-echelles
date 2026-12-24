@@ -1503,6 +1503,9 @@ func _refresh_datapad() -> void:
 
 func _attack_began() -> void:
 	pilot.sound.play("alert")
+	if Combat.joined(combat.attack):
+		_announce(texts.text("client.combat.surprise" if combat.warned() else "client.combat.expected"))
+		return
 	_announce(texts.text("client.combat.detected", {"seconds": ceili(combat.contact_s)})
 			if combat.approaching() and combat.navy() == ""
 			else texts.text(combat.wording("began"), {"state": combat.navy()}))
@@ -1578,6 +1581,10 @@ func _systems_repaired() -> void:
 
 ## What the attack cost and brought, as the server settled it; its sounds follow one another.
 func _attack_settled(aftermath: Dictionary) -> void:
+	# No fight took place: nothing else will tell it.
+	if aftermath.get("outcome") == "fled":
+		_announce(texts.text("client.combat.outcome.fled"))
+		return
 	var told := Aftermath.lines(aftermath, texts)
 	if told.is_empty():
 		return

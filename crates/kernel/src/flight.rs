@@ -107,7 +107,7 @@ struct FlightConvention {
     acceleration_cap: Option<String>,
 }
 
-const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
+pub(crate) const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
 /// Why a definition, a query or a flight fact was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -295,6 +295,9 @@ struct Trip {
     /// The drift of that vessel, for a rendezvous.
     #[serde(skip_serializing_if = "Option::is_none")]
     target: Option<Drift>,
+    /// A rendezvous with a vessel that is not adrift: it ends adrift close to it, not linked.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pursuit: bool,
     /// The vessel this flight takes along.
     #[serde(skip_serializing_if = "Option::is_none")]
     towed: Option<EntityId>,
@@ -1027,7 +1030,7 @@ impl Flight {
     /// Where a flight under way arrives, and at which tick. A clearance only leads to a jump.
     pub(crate) fn arrival(&self, vessel: EntityId) -> Option<(EntityId, u64)> {
         match self.courses.get(&vessel) {
-            Some(Course::Flying(trip)) if !trip.clearance => Some((
+            Some(Course::Flying(trip)) if !trip.clearance && trip.target.is_none() => Some((
                 trip.destination,
                 u64::try_from(trip.end_ms.div_euclid(TICK_MS)).ok()?,
             )),
@@ -1435,6 +1438,141 @@ impl Flight {
         })
     }
 
+    /// The flight that joins a vessel wherever it goes (specs/noyau/rendez-vous.md, section
+    /// 3.4 bis), from a berth, a drift or a flight already under way. The course of the target is
+    /// taken as it is now: one that changes it afterwards is missed.
+    fn plan_pursuit(
+        &self,
+        (vessel, target): (EntityId, EntityId),
+        acceleration: i64,
+        around: &Around,
+        tick: u64,
+        cause: &str,
+    ) -> Result<Trip, FlightError> {
+        let (burned, own) = match (self.origin(vessel, around), self.drifting(vessel)) {
+            (Some(origin), _) => (0, Err(origin)),
+            (None, Some(drift)) => (0, Ok(drift)),
+            (None, None) => {
+                let (burned, drift) = match self.courses.get(&vessel) {
+                    Some(Course::Approaching {
+                        glide: Some(glide),
+                        station,
+                        ..
+                    }) => {
+                        // The glide stands for an approach: its pace is no real velocity, and the
+                        // vessel leaves it as still as the station.
+                        let start_ms = time_of(tick)?;
+                        let there = around.entities.known().get(station).copied();
+                        let velocity = around
+                            .space
+                            .motion_of((*station, there), start_ms)?
+                            .velocity_um_s;
+                        let at = glide.at(start_ms)?;
+                        let drift = Drift {
+                            start_ms,
+                            from: *station,
+                            x_m: at.x_m,
+                            y_m: at.y_m,
+                            velocity_x_mm_s: velocity[0] / 1_000,
+                            velocity_y_mm_s: velocity[1] / 1_000,
+                        };
+                        (0, drift)
+                    }
+                    _ => self.launched(vessel, around, tick)?,
+                };
+                (burned, Ok(drift))
+            }
+        };
+        if own.is_ok() && self.awaited(vessel) {
+            return Err(FlightError::Awaited);
+        }
+        let origin = own.map_or_else(|origin| origin, |drift| drift.from);
+        let fuel = self.tank(vessel) - burned;
+        if fuel <= 0 {
+            return Err(FlightError::EmptyTank);
+        }
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        // Where the target goes under thrust, then what it does once there: it stays near a
+        // station, or drifts.
+        let (trip, after) = match self.courses.get(&target) {
+            Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => (None, Err(*drift)),
+            Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => {
+                (None, Ok(*station))
+            }
+            Some(Course::Flying(_) | Course::Towed { .. }) => {
+                let trip = self.flown(target).ok_or(FlightError::TargetNotAdrift)?;
+                let after = match trip.target {
+                    _ if trip.runs_dry => Err(trip.drift_at(trip.end_ms)?),
+                    Some(drift) => Err(drift),
+                    None => Ok(trip.destination),
+                };
+                (Some(trip), after)
+            }
+            Some(Course::Jumping { .. }) | None => return Err(FlightError::TargetNotAdrift),
+        };
+        let near = trip.map_or_else(
+            || after.unwrap_or_else(|drift| drift.from),
+            |trip| trip.origin,
+        );
+        let motion = |time_ms| match (trip.filter(|trip| time_ms < trip.end_ms), after) {
+            (Some(trip), _) => trip
+                .drift_at(time_ms)
+                .map_err(|_| SpaceError::Overflow)?
+                .motion(time_ms),
+            (None, Err(drift)) => drift.motion(time_ms),
+            (None, Ok(station)) => around.space.motion_of(place(station), time_ms),
+        };
+        let departure_ms = time_of(tick)?;
+        let trajectory = around.space.interception(
+            place(origin),
+            own.ok().map(|own| own.motion(departure_ms)).transpose()?,
+            place(near),
+            motion,
+            departure_ms,
+            acceleration,
+        )?;
+        let arrival_ms = departure_ms
+            .checked_add(trajectory.duration_ms)
+            .ok_or(FlightError::Overflow)?;
+        let flown = trip.filter(|trip| arrival_ms < trip.end_ms);
+        let (drift, pursuit) = match (flown, after) {
+            (Some(trip), _) => (trip.drift_at(arrival_ms)?, true),
+            (None, Err(drift)) => {
+                let adrift = matches!(self.courses.get(&target), Some(Course::Adrift(_)));
+                (drift, !adrift)
+            }
+            (None, Ok(station)) => {
+                let there = around.space.motion_of(place(station), arrival_ms)?;
+                let metres = |axis: usize| {
+                    i64::try_from(there.position_nm[axis] / 1_000_000_000)
+                        .map_err(|_| FlightError::Overflow)
+                };
+                let drift = Drift {
+                    start_ms: arrival_ms,
+                    from: station,
+                    x_m: metres(0)?,
+                    y_m: metres(1)?,
+                    velocity_x_mm_s: there.velocity_um_s[0] / 1_000,
+                    velocity_y_mm_s: there.velocity_um_s[1] / 1_000,
+                };
+                (drift, true)
+            }
+        };
+        let leg = Leg {
+            vessel_to: target,
+            burn: self.burn(vessel, acceleration, around)?,
+            fuel,
+            tick,
+            cause,
+        };
+        let mut planned = Trip::new(origin, Some(drift), trajectory, departure_ms, &leg)?;
+        if planned.runs_dry {
+            return Err(FlightError::FuelTooLow);
+        }
+        planned.pursuit = pursuit;
+        Ok(planned)
+    }
+
     /// The flight a rendezvous fact starts (specs/noyau/rendez-vous.md, section 3.4).
     fn plan_rendezvous(
         &self,
@@ -1450,6 +1588,13 @@ impl Flight {
             return Err(FlightError::UnknownReason);
         }
         let target = Self::vessel(field(fact, "target")?, around)?;
+        if field(fact, "pursuit").is_ok() {
+            if target == vessel || self.alongside(vessel, target).is_ok() {
+                return Err(FlightError::NotMoored);
+            }
+            let acceleration = field(fact, "acceleration")?;
+            return self.plan_pursuit((vessel, target), acceleration, around, tick, cause);
+        }
         // From a berth, or from the drift the vessel already follows.
         let own = self
             .drifting(vessel)
@@ -1711,7 +1856,10 @@ impl Flight {
     fn awaited(&self, vessel: EntityId) -> bool {
         self.courses.values().any(|course| {
             matches!(course, Course::Flying(trip)
-                if trip.target.is_some() && !trip.clearance && trip.destination == vessel)
+                if trip.target.is_some()
+                    && !trip.pursuit
+                    && !trip.clearance
+                    && trip.destination == vessel)
         })
     }
 
@@ -1853,16 +2001,7 @@ impl Flight {
             return Err(FlightError::NotFlying);
         };
         let time_ms = time_of(tick)?;
-        let (point, velocity) = trip.at(time_ms)?;
-        let drift = Drift {
-            start_ms: time_ms,
-            from: trip.origin,
-            x_m: point.x_m,
-            y_m: point.y_m,
-            velocity_x_mm_s: velocity.0,
-            velocity_y_mm_s: velocity.1,
-        };
-        Ok((trip.burned(time_ms)?, drift))
+        Ok((trip.burned(time_ms)?, trip.drift_at(time_ms)?))
     }
 
     /// A flight starts: the vessel leaves, and the engine will write how it ends at the first
@@ -2030,6 +2169,12 @@ impl Flight {
                 let trip = self
                     .plan_rendezvous(declared, around, tick, fact.id())
                     .ok()?;
+                // One that leaves a flight has burned what it flew.
+                if matches!(self.courses.get(&vessel), Some(Course::Flying(_))) {
+                    let (burned, _) = self.launched(vessel, around, tick).ok()?;
+                    self.destroy(vessel, burned);
+                }
+                self.due.retain(|&(_, due)| due != vessel);
                 self.destinations.remove(&vessel);
                 self.cast_off(&[vessel], trip.departure_ms);
                 self.start(vessel, trip, tick)?;
@@ -2067,11 +2212,16 @@ impl Flight {
                 let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
                     return None;
                 };
-                let alongside = Course::Alongside {
-                    target: trip.destination,
-                    drift: trip.target?,
+                let drift = trip.target?;
+                let joined = if trip.pursuit {
+                    Course::Adrift(drift)
+                } else {
+                    Course::Alongside {
+                        target: trip.destination,
+                        drift,
+                    }
                 };
-                self.courses.insert(vessel, alongside);
+                self.courses.insert(vessel, joined);
                 self.due.retain(|&(_, due)| due != vessel);
                 self.since.insert(vessel, read("arrived_at")?);
             }
@@ -2581,6 +2731,16 @@ impl Flight {
         self.courses.keys().copied()
     }
 
+    /// The place a vessel that has stopped is near: the station it holds at, or the one its last
+    /// flight left.
+    pub(crate) fn near(&self, vessel: EntityId) -> Option<EntityId> {
+        match self.courses.get(&vessel)? {
+            Course::Holding { station, .. } => Some(*station),
+            Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
+            _ => None,
+        }
+    }
+
     /// Whether `vessel` has a course: not moored.
     pub(crate) fn is_underway(&self, vessel: EntityId) -> bool {
         self.courses.contains_key(&vessel)
@@ -2704,6 +2864,7 @@ impl Trip {
             origin,
             destination: leg.vessel_to,
             target,
+            pursuit: false,
             towed: None,
             clearance: false,
             jump_overdrive_pct: None,
@@ -2717,6 +2878,19 @@ impl Trip {
             runs_dry: false,
         };
         trip.ended(&leg.burn)
+    }
+
+    /// The drift the vessel would take if its thrust stopped at `time_ms`.
+    fn drift_at(&self, time_ms: i64) -> Result<Drift, FlightError> {
+        let (point, velocity) = self.at(time_ms)?;
+        Ok(Drift {
+            start_ms: time_ms,
+            from: self.origin,
+            x_m: point.x_m,
+            y_m: point.y_m,
+            velocity_x_mm_s: velocity.0,
+            velocity_y_mm_s: velocity.1,
+        })
     }
 
     /// The tick at which the engine writes the end of a flight that started at `tick`.

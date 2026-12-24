@@ -42,6 +42,10 @@ var watch: Dictionary = {}
 ## What `first_converging` found, and the attacker {registration, vessel_class, at}; empty when none.
 var converging: Dictionary = {}
 var threat: Dictionary = {}
+## The registration of the vessel chosen, empty when there is none, and the answer to the order to
+## join it: {text, refused}.
+var chosen := ""
+var answer: Dictionary = {}
 
 
 func _init() -> void:
@@ -80,6 +84,39 @@ func scale_m() -> float:
 	return float(scales[scale_index]) * 1000.0
 
 
+## The vessels that can be chosen, nearest first, whatever the scale: a mute one cannot.
+func targets() -> Array[Dictionary]:
+	var known: Array[Dictionary] = blips.filter(
+			func(blip: Dictionary) -> bool: return not blip.registration.is_empty())
+	known.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _away(a) < _away(b))
+	return known
+
+
+## The vessel chosen as last seen, empty when the radar has lost it.
+func target() -> Dictionary:
+	for blip: Dictionary in blips:
+		if not chosen.is_empty() and blip.registration == chosen:
+			return blip
+	return {}
+
+
+## Chooses the next vessel farther away (1) or nearer (-1); first of all the nearest.
+func choose(by: int) -> void:
+	var known := targets()
+	answer = {}
+	if known.is_empty():
+		return
+	var at_now := known.find_custom(
+			func(blip: Dictionary) -> bool: return blip.registration == chosen)
+	chosen = known[posmod(at_now + by, known.size()) if at_now >= 0 else 0].registration
+	queue_redraw()
+
+
+## Metres from the vessel to where `blip` was last seen.
+func _away(blip: Dictionary) -> float:
+	return sqrt(blip.to[0] * blip.to[0] + blip.to[1] * blip.to[1])
+
+
 ## Takes a radar message received at `now_ms`; one that does not conform is skipped.
 func receive(message: Dictionary, now_ms: int) -> bool:
 	if not conforms(message):
@@ -109,6 +146,7 @@ func receive(message: Dictionary, now_ms: int) -> bool:
 		next.append({
 			"registration": registration,
 			"vessel_class": raw["vessel_class"],
+			"band": raw.get("band", ""),
 			"from": from,
 			"to": to,
 			"vector": vector,
@@ -217,12 +255,14 @@ func _draw() -> void:
 					COLOR_VECTOR, 1.0)
 		var coming: bool = not converging.is_empty() \
 				and is_same(converging.blip, item.blip)
-		draw_circle(point, BLIP_RADIUS, COLOR_CONVERGING if coming else COLOR_BLIP)
+		draw_circle(point, BLIP_RADIUS, COLOR_CONVERGING if coming
+				else COLOR_THREAT if item.blip.band != "" else COLOR_BLIP)
 		if coming:
 			draw_dashed_line(point, centre, COLOR_CONVERGING, 1.0)
 		if not item.label.is_empty():
 			draw_string(font, point + Vector2(6.0, -4.0), item.label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_TEXT)
+	_draw_target(centre, radius, font)
 	if not threat.is_empty():
 		# Beyond the scale, the attacker stays on the rim in its direction.
 		var way := Vector2(threat.at[0], -threat.at[1]) * per_metre
@@ -231,6 +271,40 @@ func _draw() -> void:
 		draw_circle(point, BLIP_RADIUS + 1.0, COLOR_THREAT)
 		draw_string(font, point + Vector2(6.0, -4.0), threat.registration,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_THREAT)
+
+
+## Frames the vessel chosen, on the rim in its direction when it is beyond the scale, and tells who
+## it is.
+func _draw_target(centre: Vector2, radius: float, font: Font) -> void:
+	var known := target()
+	if not known.is_empty():
+		var p := at(known, Time.get_ticks_msec())
+		var point := centre + (Vector2(p[0], -p[1]) * radius / scale_m()).limit_length(radius)
+		draw_rect(Rect2(point - Vector2(8, 8), Vector2(16, 16)), COLOR_OWN, false, 1.5)
+	var y := size.y - 10.0
+	var lines := target_lines()
+	for index in range(lines.size() - 1, -1, -1):
+		draw_string(font, Vector2(8.0, y), lines[index][0], HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0,
+				13, lines[index][1])
+		y -= 17.0
+
+
+## What is written of the vessel chosen, each [text, colour]: its class and registration, the
+## pirates it is reported to belong to, its distance, then the answer to the order to join it.
+func target_lines() -> Array:
+	var lines := []
+	var known := target()
+	if not known.is_empty():
+		lines.append([texts.text("client.radar.target", {"vessel": texts.text("client.radar.label", {
+				"class": texts.text(known.vessel_class), "registration": known.registration}),
+				"km": _km(_away(known) / 1000.0)}), COLOR_OWN])
+		if known.band != "":
+			lines.append([texts.text("client.radar.band", {"band": known.band}), COLOR_THREAT])
+	elif chosen != "":
+		lines.append([texts.text("client.radar.lost", {"registration": chosen}), COLOR_TEXT])
+	if not answer.is_empty():
+		lines.append([answer.text, COLOR_THREAT if answer.refused else COLOR_BLIP])
+	return lines
 
 
 func _show_status() -> void:
@@ -263,12 +337,13 @@ static func conforms(message: Dictionary) -> bool:
 	if not message["blips"] is Array or (message["state"] != "on" and not message["blips"].is_empty()):
 		return false
 	for blip: Variant in message["blips"]:
-		if not blip is Dictionary or blip.size() != 4 \
+		if not blip is Dictionary or blip.size() != (5 if blip.has("band") else 4) \
 				or not blip.has_all(["dx_m", "dy_m", "vessel_class", "registration"]):
 			return false
 		for field: String in ["dx_m", "dy_m"]:
 			if not (blip[field] is int or blip[field] is float):
 				return false
-		if not blip["vessel_class"] is String or not blip["registration"] is String:
+		if not blip["vessel_class"] is String or not blip["registration"] is String \
+				or not blip.get("band", "") is String:
 			return false
 	return true

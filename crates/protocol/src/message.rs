@@ -1590,6 +1590,9 @@ pub struct RadarBlip {
     pub dy_m: i64,
     pub vessel_class: String,
     pub registration: String,
+    /// The band known to attack with it; empty when none is.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub band: String,
 }
 
 /// A visible vessel at one of the port's numbered docks. Its identifier stays server-side.
@@ -1733,6 +1736,9 @@ pub struct Attack {
     /// The navy that stops the vessel; absent for pirates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navy: Option<NavyHail>,
+    /// When pirates the vessel came to open fire; absent for an attacker that came to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fires_ms: Option<u64>,
 }
 
 /// A navy that wants someone aboard: it hails first, and opens fire at `fires_ms`.

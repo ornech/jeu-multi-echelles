@@ -148,6 +148,7 @@ fn rd_t01_a_vessel_in_range_is_seen() {
             dy_m,
             vessel_class: designation(NEIGHBOUR),
             registration: format!("PI-{NEIGHBOUR}"),
+            band: String::new(),
         }]
     );
 }

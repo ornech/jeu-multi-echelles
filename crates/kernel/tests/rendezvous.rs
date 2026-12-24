@@ -1,4 +1,4 @@
-//! Technical guarantees of `specs/noyau/rendez-vous.md`, section 6, RV-T01 to RV-T07.
+//! Technical guarantees of `specs/noyau/rendez-vous.md`, section 6, RV-T01 to RV-T07, RV-T09, RV-T10.
 //! RV-T08 is carried by the frozen reference hashes (`live_state_reference.rs`,
 //! `canonical_reference.rs`), which this component leaves unchanged. The world is that of the
 //! flight tests.
@@ -748,4 +748,67 @@ fn a_departure_for_a_rendezvous_erases_the_programmed_destination() {
         kernel.programmed_destination(EntityId(AUBE)),
         Ok(Some(id(P1)))
     );
+}
+
+fn pursue(kernel: &mut Kernel, tick: u64, vessel: u64, target: u64) -> Result<(), SubmitError> {
+    let values = [
+        ("vessel_id", number(vessel)),
+        ("target", number(target)),
+        ("acceleration", LIMIT),
+        ("pursuit", 1),
+    ];
+    send(kernel, tick, PROGRAMMED, &values)
+}
+
+/// RV-T09 (section 3.4 bis): a vessel under thrust is joined where it is at that moment, and at
+/// its velocity; the one that joins it is left adrift there.
+#[test]
+fn rv_t09_a_vessel_under_thrust_is_joined_on_its_way() {
+    for departure in [1, 5] {
+        let mut kernel = pair(TANK);
+        program(&mut kernel, 0, AUBE, P1, LIMIT / 10).expect("programmed");
+        kernel.advance_to(departure).expect("advanced");
+        pursue(&mut kernel, departure, SECOURS, AUBE).expect("programmed");
+        let under_way = kernel.clone();
+        kernel.advance_to(2_000).expect("advanced");
+        let (_, done) = only(&kernel, COMPLETED);
+        let (_, arrived) = only(&kernel, "vessel.flight.arrived");
+        let end = done["arrived_at"];
+        assert!(end < arrived["arrived_at"], "joined on its way");
+        assert_eq!(state(&kernel, SECOURS), VesselState::Adrift);
+        let found = position(&under_way, SECOURS, end);
+        let target = position(&under_way, AUBE, end);
+        close("x", found.0, target.0, 2);
+        close("y", found.1, target.1, 2);
+        // A second later, one gap of the thrust that goes on at most.
+        let (found, target) = (
+            position(&kernel, SECOURS, end + 1_000),
+            position(&under_way, AUBE, end + 1_000),
+        );
+        close("x after", found.0, target.0, 5);
+        close("y after", found.1, target.1, 5);
+        assert_eq!(kernel.check_live_state(), Ok(()));
+    }
+}
+
+/// RV-T10 (section 3.4 bis): a vessel already in flight turns to the one it joins; one at a berth
+/// cannot be joined.
+#[test]
+fn rv_t10_a_vessel_in_flight_turns_to_the_one_it_joins() {
+    let mut kernel = pair(TANK);
+    cast_adrift(&mut kernel);
+    assert_refused(&mut kernel, 10, "flight_target_not_adrift", |k| {
+        pursue(k, 10, AUBE, SECOURS)
+    });
+    program(&mut kernel, 10, SECOURS, P1, LIMIT).expect("programmed");
+    kernel.advance_to(15).expect("advanced");
+    pursue(&mut kernel, 15, SECOURS, AUBE).expect("programmed");
+    kernel.advance_to(2_000).expect("advanced");
+    assert_eq!(
+        state(&kernel, SECOURS),
+        VesselState::Alongside {
+            target: EntityId(AUBE)
+        }
+    );
+    assert_eq!(kernel.check_live_state(), Ok(()));
 }

@@ -32,6 +32,8 @@ pub struct Blip {
     /// Label key of its class.
     pub vessel_class: String,
     pub registration: String,
+    /// The band known to attack with it, if any.
+    pub band: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -53,6 +55,7 @@ pub(crate) struct Seen<'a> {
     pub vessel: EntityId,
     pub at: OrbitalPoint,
     pub vessel_class: &'a str,
+    pub band: &'a str,
     /// Its transponder is off: only its echo shows.
     pub(crate) mute: bool,
 }
@@ -95,6 +98,15 @@ impl Radar {
         self.convention.as_ref().map(|c| c.viewing_genre.as_str())
     }
 
+    /// Whether `at` is within range of a radar at `from`.
+    pub(crate) fn reaches(&self, from: OrbitalPoint, at: OrbitalPoint) -> bool {
+        let reach = self
+            .convention
+            .as_ref()
+            .map_or(0, |convention| u128::from(convention.range_m).pow(2));
+        squared_distance(from, at) <= reach
+    }
+
     /// The image from a vessel at `from`: every other vessel of `others` within range, nearest
     /// first, then by registration. Distances are compared squared, on 128 bits.
     pub(crate) fn image<'a>(
@@ -113,9 +125,7 @@ impl Radar {
             .filter_map(|s| {
                 let dx = i128::from(s.at.x_m) - i128::from(from.x_m);
                 let dy = i128::from(s.at.y_m) - i128::from(from.y_m);
-                // Each square is below 2^128; their sum saturates, and is then out of range.
-                let squared = (dx.unsigned_abs() * dx.unsigned_abs())
-                    .saturating_add(dy.unsigned_abs() * dy.unsigned_abs());
+                let squared = squared_distance(from, s.at);
                 (squared <= reach).then(|| {
                     (
                         squared,
@@ -129,6 +139,7 @@ impl Radar {
                                 .filter(|_| !s.mute)
                                 .cloned()
                                 .unwrap_or_default(),
+                            band: if s.mute { "" } else { s.band }.into(),
                         },
                     )
                 })
@@ -142,4 +153,10 @@ impl Radar {
 /// A difference of two positions, held on 64 bits: beyond, it is clamped.
 fn metres(d: i128) -> i64 {
     i64::try_from(d).unwrap_or(if d < 0 { i64::MIN } else { i64::MAX })
+}
+
+/// Each square is below 2^128; their sum saturates, and is then out of range.
+fn squared_distance(from: OrbitalPoint, at: OrbitalPoint) -> u128 {
+    let square = |a: i64, b: i64| (i128::from(a) - i128::from(b)).unsigned_abs().pow(2);
+    square(at.x_m, from.x_m).saturating_add(square(at.y_m, from.y_m))
 }

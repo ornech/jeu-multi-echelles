@@ -145,6 +145,8 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 - **RADAR** : le panneau de `radar-mfd.md`, dans l'écran, sans boutons propres ; deux touches latérales le règlent (consigne de JF du 2026-12-04) :
   - **PORTÉE** : un appui passe à l'échelle suivante de `client/data/radar.json`, après la dernière revient à la première ; la touche affiche l'échelle en cours ;
   - **ÉTIQ.** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe, ex. « Polo »), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04). Les 20 étiquettes au plus restent sur les plus proches.
+  - **VAISS ▲ / ▼** : choisit un vaisseau nommé, du plus proche au plus lointain, à toute échelle ; l'écran l'encadre et donne sa classe, son immatriculation, sa distance et, pour un pirate, sa bande ;
+  - **JOINDRE** : ordonne de rejoindre ce vaisseau (`rendez-vous.md`, 3.4 bis) ; l'accord ou la raison du refus s'affiche sur la page (choix de JF du 2026-12-24).
 - **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`.
 
 ### 3.9 Lampe d'alarme et symboles du pare-brise

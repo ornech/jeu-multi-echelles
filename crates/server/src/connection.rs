@@ -962,6 +962,7 @@ impl Connection {
                         dy_m: b.dy_m,
                         vessel_class: b.vessel_class,
                         registration: b.registration,
+                        band: b.band,
                     })
                     .collect(),
             ),
@@ -1132,6 +1133,7 @@ impl Connection {
                         dy_m: b.dy_m,
                         vessel_class: b.vessel_class,
                         registration: b.registration,
+                        band: b.band,
                     })
                     .collect(),
             ),
@@ -2036,6 +2038,7 @@ fn interception(
                     state,
                     fires_ms: ms(fires),
                 }),
+                fires_ms: encounter.fires.map(ms),
             },
         ),
         damage: view.damage.map(|(damage, repaired)| SystemDamage {

@@ -72,6 +72,16 @@ Le départ efface la destination programmée. À la date d'arrivée, le moteur �
 
 À couple, un vaisseau peut repartir vers un autre rendez-vous (3.4) ; aucun plein n'est reçu, aucune coupure n'est acceptée.
 
+### 3.4 bis Rejoindre un vaisseau détecté
+
+Choix de JF du 2026-12-24 : un joueur rejoint **tout vaisseau que son radar détecte et nomme**, joueur, marchand ou pirate, par la même règle.
+
+- Le vaisseau part d'un quai, d'une dérive ou d'un vol en cours ; la cible est à la dérive, en vol ou en attente près d'une station. À quai ou en saut, elle ne peut pas être rejointe.
+- Un vaisseau hors de portée du radar, ou dont le transpondeur est coupé, est refusé (`departure.not_detected`).
+- Le fait est `vessel.rendezvous.programmed` avec le champ `pursuit`. L'arrivée vise la position et la vitesse qu'aura la cible.
+- Cible à la dérive : le vaisseau finit à couple (3.4). Sinon, il finit **à la dérive près d'elle**, sans demander de dock.
+- `@simplification` : le trajet de la cible est celui connu au départ. Si elle en change, le rendez-vous la manque ; encore sous poussée, elle s'éloigne ensuite. Remplacée par une correction du trajet en route.
+
 ### 3.5 Requêtes
 
 L'état rend « en vol » avec pour destination la cible, puis « à couple » avec la cible. La progression d'un vol et la position à l'heure *t* valent pour un rendez-vous ; à couple, la position est celle de la cible.
@@ -130,6 +140,8 @@ S'ajoutent celles du vol et du trajet.
 | RV-T06 | 3.1 | Une règle qui émet un de ces faits est refusée, et le fait du moteur ne s'injecte pas. | négatif |
 | RV-T07 | 3.4 | Un rendez-vous à court de carburant finit en panne sèche, avec son appel de détresse. | exemple |
 | RV-T08 | RV-I5 | Les empreintes de référence existantes sont inchangées. | porte |
+| RV-T09 | 3.4 bis | Un vaisseau sous poussée est rejoint là où il se trouve à l'arrivée ; celui qui le rejoint reste à la dérive. | exemple |
+| RV-T10 | 3.4 bis | Un vaisseau en vol se détourne vers celui qu'il rejoint ; une cible à quai est refusée. | exemple |
 
 ## 7. Scénarios d'acceptation
 

@@ -56,6 +56,8 @@ Après chaque pas de la tâche d'avance qui atteint un nouveau tick et rattrape 
  "blips": [{"dx_m": -3200000, "dy_m": 4100000, "vessel_class": "vessel_class.polo", "registration": "CM0012-03"}]}
 ```
 
+Le plot d'un vaisseau pirate identifié porte aussi `band`, le nom de sa bande (choix de JF du 2026-12-24).
+
 `state` vaut `on`, `off` ou `unavailable` ; `blips` (les plots, terme du glossaire) est vide hors de `on`. Schéma : `schemas/protocol/radar.schema.json`. Pendant un rattrapage, seule l'image du dernier tick part : une image par réveil de la tâche, pas une par tick rattrapé. Une session non authentifiée ne reçoit rien. Le message porte des clés et des nombres, aucun texte (A12).
 
 L'image n'est ni écrite au FactLog ni gardée par le serveur (PR4).

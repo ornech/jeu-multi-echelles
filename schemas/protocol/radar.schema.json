@@ -53,6 +53,11 @@
           "registration": {
             "type": "string",
             "description": "Registration the transponder of the vessel seen sends, empty without one."
+          },
+          "band": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the pirates the vessel is reported to belong to, absent for the others."
           }
         }
       }

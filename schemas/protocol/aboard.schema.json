@@ -718,6 +718,7 @@
             "since_ms": {"type": "integer", "minimum": 0},
             "contact_ms": {"type": "integer", "minimum": 0, "description": "The moment the attacker, seen from far away, comes in range."},
             "until_ms": {"type": "integer", "minimum": 0},
+            "fires_ms": {"type": "integer", "minimum": 0, "description": "The moment the pirates the vessel came to open fire; absent for those that came to it."},
             "armor": {"type": "integer", "minimum": 0},
             "cannon_power": {"type": "integer", "minimum": 0},
             "navy": {

@@ -330,13 +330,16 @@ func clear_notice(text: String) -> void:
 		_notice.text = ""
 
 
-## The answer to an order, shown on every PLAN and DATA page, and on the lever for a jump.
+## The answer to an order, shown on every PLAN, DATA and RADAR page, and on the lever for a jump.
 func depart_result(answer: Dictionary) -> void:
 	if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
 		_say("notice")
 	if _jump_pending:
 		_jump_pending = false
 		jump_lever.result(answer)
+	var accepted: bool = answer.get("type") == "intent.result" and answer.get("outcome") == "accepted"
+	radar.answer = {"refused": not accepted, "text": texts.text("client.mfd.plan.accepted") if accepted
+			else texts.text(str(answer.get("reason", "client.feed_failed")), answer.get("params", {}))}
 	for unit in units:
 		unit.screen.answer = answer
 		unit.refresh()
@@ -481,7 +484,12 @@ func show_jump(phase: String, progress: float) -> void:
 
 func take_radar(message: Dictionary) -> bool:
 	sky.take_radar(message)
-	return radar.receive(message, Time.get_ticks_msec())
+	var taken: bool = radar.receive(message, Time.get_ticks_msec())
+	# A vessel that appears or is lost changes what the page can do.
+	for unit in units:
+		if unit.screen.radar != null:
+			unit.refresh()
+	return taken
 
 
 ## The agent has ended: the time stops at the last message, the MFDs say so.

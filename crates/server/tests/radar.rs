@@ -81,6 +81,8 @@ fn rd_t07_the_radar_message_follows_its_schema() {
             .map(String::as_str)
             .collect();
         keys.sort_unstable();
+        // The name of a band of pirates, only on their vessels.
+        keys.retain(|key| *key != "band");
         assert_eq!(keys, ["dx_m", "dy_m", "registration", "vessel_class"]);
     }
 }

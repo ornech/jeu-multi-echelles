@@ -5010,10 +5010,13 @@ func test_mfd_data() -> bool:
 		expect(screen.drawn.has(screen.t("data.refuel." + state, {"name": "Citerne",
 				"time": screen.t("data.refuel.unknown")})), "%s: %s" % [state, screen.drawn])
 		expect(not screen.keys().has(10), "a second tanker can be called")
-	# Under way, the vessel joins nobody.
+	# Under way, the vessel turns to another; one at a berth cannot be joined.
 	message.flight = _flight()
 	view.take_pilot(message, Time.get_ticks_msec())
-	expect(not screen.keys().has(8), "a vessel under way joins another")
+	expect(screen.keys().has(8), "a vessel under way joins nobody")
+	message.vessel.links[1].status = "in_port"
+	view.take_pilot(message, Time.get_ticks_msec())
+	expect(not screen.keys().has(8), "a vessel at its berth is joined")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -5049,6 +5052,43 @@ func test_mfd_radar_keys() -> bool:
 		expect(item.label == expected[0] and item.vector.is_empty() != expected[1],
 				"at %d: %s, %s" % [radar.labels, item.label, item.vector])
 		unit.press(labels)
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# RD-T: a vessel on the radar is chosen, nearest first, and joined; the page says who it is, that
+# it is reported as a pirate, and why the order is refused.
+func test_radar_target_joined() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	view.show_page(MfdScreen.RADAR, 0)
+	var unit: Control = view.units[0]
+	var radar: RadarPanel = view.radar
+	expect(_key(unit, "key.join") < 0, "a vessel is joined although none is chosen")
+	var pirate := _blip(3000, 4000, "B")
+	pirate["band"] = "Kesh"
+	expect(view.take_radar(_radar_message(1, [pirate, _blip(1000, 0, ""), _blip(2000, 0, "A")])),
+			"a blip with a band is refused")
+	unit.press(3)
+	expect(radar.chosen == "A", "the nearest is not chosen first: %s" % radar.chosen)
+	unit.press(3)
+	expect(radar.chosen == "B", "the next is %s" % radar.chosen)
+	var told := str(radar.target_lines())
+	expect("Kesh" in told and "5" in told, "the target is told as %s" % told)
+	var asked := []
+	unit.screen.join_asked.connect(func(registration: String, _acceleration: Variant) -> void:
+		asked.append(registration))
+	var join := _key(unit, "key.join")
+	expect(join >= 0, "no JOINDRE for a vessel chosen")
+	unit.press(join)
+	expect(asked == ["B"], "asked to join %s" % [asked])
+	view.depart_result({"type": "intent.result", "outcome": "refused",
+			"reason": "departure.not_detected"})
+	expect(radar.answer.refused and view.texts.text("departure.not_detected")
+			in str(radar.target_lines()), "the refusal is hidden: %s" % [radar.target_lines()])
+	view.take_radar(_radar_message(2, [_blip(2000, 0, "A")]))
+	expect(radar.target().is_empty() and _key(unit, "key.join") < 0, "a vessel lost is joined")
+	expect("B" in str(radar.target_lines()), "the loss of the target is hidden")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -7820,6 +7860,58 @@ func test_unarmed_vessel() -> bool:
 	expect(ours[0] == 0, "%d shots without a turret" % ours[0])
 	expect(outcomes.size() == 1 and outcomes[0][0] == "defeated" and not "turret" in outcomes[0][1],
 			"no damage to a turret it does not have: %s" % [outcomes])
+	fight.free()
+	return true
+
+
+## A jump away from the attackers ends the attack, and the crew is told so.
+func test_attack_fled_by_a_jump() -> bool:
+	var fight := _fight()
+	var ends := []
+	fight.concluded.connect(func(ending: String) -> void: ends.append(ending))
+	var message := _attacked_message()
+	var since: int = message.interception.attack.since_ms
+	message.interception = {"aftermath": {"ended_ms": since + 60000, "outcome": "escaped"}}
+	fight.take(message, 24.0)
+	expect(not fight.fighting() and ends == ["escaped"], "a jump away ends by %s" % [ends])
+	fight.free()
+	return true
+
+
+## Pirates joined without a transponder are near at once and hold their fire until they recover;
+## joined openly, they fire first.
+func test_pirates_surprised() -> bool:
+	var message := _attacked_message([{"hp": 1000}])
+	message.interception.attack.fires_ms = 1000000 + 4 * 60000
+	var fight := Combat.new()
+	fight.rng.seed = 5
+	fight.take(message, 24.0)
+	expect(is_equal_approx(fight.warning_s, 10.0) and fight.warned(),
+			"a surprise of %.1f s" % fight.warning_s)
+	expect(not fight.approaching() and fight.attacker.length() < float(fight.settings.range_m),
+			"the pirates joined are %.0f m away" % fight.attacker.length())
+	var shots := [0, 0]
+	fight.fired.connect(func(ours: bool) -> void: shots[0 if ours else 1] += 1)
+	var texts := Texts.new()
+	var host := Control.new()
+	root.add_child(host)
+	var panel := EncounterPanel.new(texts, fight)
+	host.add_child(panel)
+	panel.refresh()
+	expect("10" in panel._detail.text, "the surprise is not told: %s" % panel._detail.text)
+	for i in 9 * 60:
+		fight.step(1.0 / 60.0)
+	expect(shots[0] > 0 and shots[1] == 0, "during the surprise: %s" % [shots])
+	for i in 15 * 60:
+		fight.step(1.0 / 60.0)
+	expect(shots[1] > 0, "the pirates never recover: %s" % [shots])
+	host.free()
+	fight.free()
+	fight = Combat.new()
+	message.interception.attack.fires_ms = message.interception.attack.since_ms
+	fight.take(message, 24.0)
+	expect(not fight.warned(), "pirates who saw the vessel come are surprised")
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
 	fight.free()
 	return true
 

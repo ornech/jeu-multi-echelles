@@ -468,6 +468,8 @@ fn interception_policy(
         duration: ticks("duree")?,
         grace: ticks("delai_de_reponse")?,
         approach: ticks("approche")?,
+        surprise: ticks("surprise")?,
+        flees: ticks("fuite_pour_mille")?,
         onward: ticks("vol_apres_la_chasse")?,
         respite: ticks("repit")?,
         repair: ticks("reparation")?,

@@ -218,8 +218,50 @@ impl Kernel {
         Ok((vessel, target))
     }
 
-    /// The pilot leaves to join the drifting vessel of another player
-    /// (specs/noyau/rendez-vous.md, section 3.4).
+    /// The vessel at the console of the author, and the one to join: any the radar shows with its
+    /// registration, or that of another player around the same central body.
+    fn pair_to_join(
+        &self,
+        tick: u64,
+        intent: &Intent,
+        registration: &str,
+    ) -> Result<(EntityId, EntityId), IntentRejection> {
+        let linked = self.linked_pair(intent, registration);
+        if linked.is_ok() {
+            return linked;
+        }
+        let state = self.log.state();
+        let detected = self.viewing_vessel(intent.character).and_then(|vessel| {
+            let time_ms = i64::try_from(tick).ok()?.checked_mul(TICK_MS)?;
+            let target = state.flight.underway().find(|&other| {
+                other != vessel && state.radar.registration_of(other) == Some(registration)
+            })?;
+            (!state.interceptions.is_silent(target) && self.sees(vessel, target, time_ms, tick))
+                .then_some((vessel, target))
+        });
+        match linked {
+            Err(IntentRejection::Departure(
+                DepartureRefusal::UnknownDestination | DepartureRefusal::OutOfReach,
+            )) => detected.ok_or(refused(DepartureRefusal::NotDetected)),
+            refusal => refusal,
+        }
+    }
+
+    /// Whether the radar of `vessel` reaches `other`.
+    pub(super) fn sees(&self, vessel: EntityId, other: EntityId, time_ms: i64, tick: u64) -> bool {
+        let state = self.log.state();
+        let blind =
+            matches!(state.interceptions.damage(vessel, tick), Some((damage, _)) if damage.radar);
+        let around = state.around_flight();
+        let position = |of| state.flight.position(of, time_ms, &around).ok();
+        !blind
+            && state.flight.is_underway(vessel)
+            && position(vessel)
+                .zip(position(other))
+                .is_some_and(|(from, at)| state.radar.reaches(from, at))
+    }
+
+    /// The pilot leaves to join a vessel (specs/noyau/rendez-vous.md, sections 3.4 and 3.4 bis).
     pub(super) fn order_join(
         &mut self,
         tick: u64,
@@ -227,10 +269,12 @@ impl Kernel {
         registration: &str,
         acceleration: i64,
     ) -> Result<&Fact, IntentRejection> {
-        let (vessel, target) = self.linked_pair(intent, registration)?;
+        let (vessel, target) = self.pair_to_join(tick, intent, registration)?;
         self.propulsion_works(vessel, tick)?;
+        let mut leaves = true;
         match self.vessel_state(vessel) {
             Ok(VesselState::Moored { .. } | VesselState::Holding { .. } | VesselState::Adrift) => {}
+            Ok(VesselState::InFlight { .. } | VesselState::Approaching { .. }) => leaves = false,
             Ok(VesselState::Alongside { target: joined }) if joined != target => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
             Err(_) => return Err(refused(DepartureRefusal::Refused)),
@@ -255,9 +299,13 @@ impl Kernel {
                 ("vessel_id", field(vessel)?),
                 ("target", field(target)?),
                 ("acceleration", acceleration),
+                ("pursuit", 1),
             ],
         );
         self.record_between(tick, intent, leaving)?;
+        if !leaves {
+            return self.intent_fact(intent);
+        }
         self.damage_unsecured(tick, vessel)
             .map_err(IntentRejection::Log)?;
         self.store_departed_containers(tick, vessel)
@@ -359,6 +407,8 @@ impl Kernel {
                     FlightError::Awaited => DepartureRefusal::Awaited,
                     FlightError::BadQuantity => DepartureRefusal::BadQuantity,
                     FlightError::EmptyTank => DepartureRefusal::EmptyTank,
+                    FlightError::NotAdrift => DepartureRefusal::InFlight,
+                    FlightError::FuelTooLow => DepartureRefusal::FuelTooLow,
                     FlightError::Space(SpaceError::DifferentCenter) => DepartureRefusal::OutOfReach,
                     _ => DepartureRefusal::Refused,
                 }),
