@@ -139,6 +139,8 @@ pub(crate) struct LiveState {
     pub(crate) personal_items: PersonalItems,
     #[serde(skip_serializing_if = "Shipyard::is_unused")]
     pub(crate) shipyard: Shipyard,
+    #[serde(skip_serializing_if = "crate::crew_guest::Guests::is_unused")]
+    pub(crate) guests: crate::crew_guest::Guests,
     #[serde(skip_serializing_if = "Quests::is_unused")]
     pub(crate) quests: Quests,
     #[serde(skip_serializing_if = "Interceptions::is_unused")]
@@ -245,6 +247,7 @@ impl LiveState {
             self.cargo.fit(&fitting, &self.catalog);
         }
         self.shipyard.follow(fact);
+        self.guests.follow(fact);
         self.quests.follow(fact);
         let around = flight::Around {
             entities: &self.entities,

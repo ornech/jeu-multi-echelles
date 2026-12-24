@@ -208,6 +208,11 @@ pub fn inhabitant_names(src: &Sources) -> Result<(Vec<String>, Vec<String>), Loa
     check_names(src)
 }
 
+/// The most people the crew of each vessel class counts, by class identifier.
+pub fn crew_places(src: &Sources) -> Result<BTreeMap<String, i64>, LoadError> {
+    catalogue::crew_places(&src.catalogue)
+}
+
 fn check_names(src: &Sources) -> Result<(Vec<String>, Vec<String>), LoadError> {
     let file = parse(&src.names, "noms-pnj")?;
     for key in ["prenoms", "noms"] {

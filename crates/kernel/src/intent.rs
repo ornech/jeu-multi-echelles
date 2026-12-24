@@ -315,6 +315,46 @@ pub enum IntentBody {
         subject: String,
         operation: String,
     },
+    /// Another player walking in the port, invited in the crew
+    /// (`docs/decisions/2026-12-24-equipage-de-joueurs.md`).
+    CrewInvite {
+        character: EntityId,
+    },
+    /// The answer to the last invitation received.
+    CrewInviteAnswer {
+        accepted: bool,
+    },
+    /// The player leaves the crew it had joined.
+    CrewLeave,
+    /// The captain sends back the crew member of this number, a player.
+    CrewDismiss {
+        member: u64,
+    },
+}
+
+impl IntentBody {
+    /// Whether only the one who commands the vessel decides this: its flight, its money, its
+    /// contracts and its systems.
+    pub(crate) fn is_for_the_captain(&self) -> bool {
+        matches!(
+            self,
+            IntentBody::DepartureOrder { .. }
+                | IntentBody::JumpOrder { .. }
+                | IntentBody::ClearanceOrder { .. }
+                | IntentBody::NavReset
+                | IntentBody::DeliveryContractAccept { .. }
+                | IntentBody::BasketSubmit { .. }
+                | IntentBody::DeliveryDocumentsPresent { .. }
+                | IntentBody::DeliveryInspectionRequest { .. }
+                | IntentBody::DeliveryCargoSeize { .. }
+                | IntentBody::DeliveryContractClosePartial { .. }
+                | IntentBody::VesselOrder { .. }
+                | IntentBody::EquipmentOrder { .. }
+                | IntentBody::VesselCommand { .. }
+                | IntentBody::SystemControlSet { .. }
+                | IntentBody::SystemControlActivate { .. }
+        )
+    }
 }
 
 /// What the commander orders a crew member (`specs/noyau/ordres-a-l-equipage.md`, 3.2).
@@ -344,6 +384,16 @@ pub enum CrewRefusal {
     NoWatch,
     AlreadyOnWatch,
     NotFollowing,
+    /// The vessel of the crew stands at no dock.
+    NotMoored,
+    /// The captain or the player invited does not walk in the port of the vessel.
+    NotInPort,
+    /// The player invited commands no vessel it may leave.
+    NotFree,
+    NoPlace,
+    NotInvited,
+    /// What only the captain decides, asked by a guest.
+    CaptainOnly,
 }
 
 impl CrewRefusal {
@@ -356,6 +406,12 @@ impl CrewRefusal {
             CrewRefusal::NoWatch => "crew.no_watch",
             CrewRefusal::AlreadyOnWatch => "crew.already_on_watch",
             CrewRefusal::NotFollowing => "crew.not_following",
+            CrewRefusal::NotMoored => "crew.not_moored",
+            CrewRefusal::NotInPort => "crew.not_in_port",
+            CrewRefusal::NotFree => "crew.not_free",
+            CrewRefusal::NoPlace => "crew.no_place",
+            CrewRefusal::NotInvited => "crew.not_invited",
+            CrewRefusal::CaptainOnly => "crew.captain_only",
         }
     }
 }

@@ -16,6 +16,7 @@ mod commerce;
 mod contact;
 mod creation;
 mod credit;
+mod crew_guest;
 mod crew_health;
 mod crew_order;
 mod delivery;
@@ -78,6 +79,7 @@ pub use commerce::{BasketLine, Commerce, LineReview, LineVerdict, Reading};
 pub use contact::ContactState;
 pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
+pub use crew_guest::GuestPolicy;
 pub use crew_order::CrewState;
 pub use delivery::{
     AutonomousCandidate, AutonomousContractDraft, AutonomousDraftInput, ContractSchedule,
@@ -112,7 +114,10 @@ pub use interception::{
     InterceptionView, Interceptions, Outcome, Territory,
 };
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
-pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Policies, Reactions, SubmitError};
+pub use kernel::{
+    GenesisError, Injection, IntentStatus, InvitationView, Kernel, Policies, PortPlayer, Reactions,
+    SubmitError,
+};
 pub use kernel_snapshot::{
     Deletion, KernelSnapshot, RetentionError, UnstoredFacts, VerifiedSnapshot,
 };

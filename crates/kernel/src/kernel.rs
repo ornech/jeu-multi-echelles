@@ -2,7 +2,10 @@
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
 mod contact;
+mod crew_guests;
 mod doors;
+
+pub use crew_guests::{InvitationView, PortPlayer};
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
@@ -359,6 +362,7 @@ pub struct Policies {
     pub needs: Option<crate::needs::NeedsPolicy>,
     pub interception: Option<InterceptionPolicy>,
     pub reputation: Option<crate::reputation::ReputationPolicy>,
+    pub guests: Option<crate::crew_guest::GuestPolicy>,
 }
 
 impl Kernel {
@@ -443,6 +447,7 @@ impl Kernel {
         state.needs.set_policy(policies.needs);
         state.interceptions.set_policy(policies.interception);
         state.reputation.set_policy(policies.reputation);
+        state.guests.set_policy(policies.guests);
         for (index, object) in objects.into_iter().enumerate() {
             zero_state::check(&mut state, &object, &holding)
                 .map_err(|cause| ZeroStateError::Object { index, cause })?;
@@ -1573,6 +1578,10 @@ impl Kernel {
                     && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
                     && paid.fields.get("module") == Some(&i64::from(*module))
                     && paid.fields.get("offer") == i64::try_from(*offer).ok().as_ref()),
+            IntentBody::CrewInvite { .. }
+            | IntentBody::CrewInviteAnswer { .. }
+            | IntentBody::CrewLeave
+            | IntentBody::CrewDismiss { .. } => crate::crew_guest::records(fact.payload(), intent),
             IntentBody::VesselCommand { vessel, .. } => matches!(fact.payload(),
                 FactPayload::VesselCrewMemberAssigned { vessel: commanded, character, .. }
                     if commanded == vessel && *character == intent.character),
@@ -1969,6 +1978,11 @@ impl Kernel {
         {
             return Err(IntentRejection::Projectile("police.handcuffed"));
         }
+        if intent.body.is_for_the_captain() && self.is_crew_guest(intent.character) {
+            return Err(IntentRejection::Crew(
+                crate::intent::CrewRefusal::CaptainOnly,
+            ));
+        }
         let (logbook, category, claim) = match &intent.body {
             IntentBody::LogbookEntryAdd {
                 logbook,
@@ -2041,6 +2055,16 @@ impl Kernel {
             }
             IntentBody::EquipmentOrder { module, offer } => {
                 return self.order_equipment(tick, intent, *module, *offer);
+            }
+            IntentBody::CrewInvite { character } => {
+                return self.invite_crew(tick, intent, *character);
+            }
+            IntentBody::CrewInviteAnswer { accepted } => {
+                return self.answer_invitation(tick, intent, *accepted);
+            }
+            IntentBody::CrewLeave => return self.leave_crew(tick, intent),
+            IntentBody::CrewDismiss { member } => {
+                return self.dismiss_crew(tick, intent, *member);
             }
             IntentBody::VesselCommand { module, vessel } => {
                 return self.command_vessel(tick, intent, *module, *vessel);
@@ -3712,6 +3736,7 @@ impl Kernel {
         let (station, _) = self
             .port_counter(intent.character, module, &sold.shop)
             .map_err(shipyard_refusal)?;
+        self.no_guest_left_behind(intent.character)?;
         let traded = if trade_in {
             Some(self.vessel_to_trade(intent.character, station)?)
         } else {
@@ -3920,6 +3945,7 @@ impl Kernel {
         if self.vessel_state(vessel) != Ok(VesselState::Moored { station }) {
             return Err(IntentRejection::Shipyard("shipyard.vessel_away"));
         }
+        self.no_guest_left_behind(intent.character)?;
         let role = self.crew_role(intent.character);
         self.log
             .append_produced_by(
@@ -8598,6 +8624,7 @@ impl Kernel {
             if *kind != EntityKind::Vessel
                 || engaged.contains(vessel)
                 || state.supply.serves(*vessel)
+                || state.guests.awaited(*vessel)
             {
                 continue;
             }

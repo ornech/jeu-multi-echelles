@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.invitation.declined.v1.schema.json",
+  "title": "crew.invitation.declined",
+  "description": "The player invited declines. (docs/decisions/2026-12-24-equipage-de-joueurs.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "guest",
+    "vessel",
+    "captain"
+  ],
+  "properties": {
+    "guest": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The player invited."
+    },
+    "vessel": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The vessel of the captain."
+    },
+    "captain": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The captain."
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

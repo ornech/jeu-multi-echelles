@@ -3,6 +3,7 @@
 //! named here: the files and `peuplement.toml` name them.
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 use crate::{LoadError, refuse};
 
@@ -206,6 +207,19 @@ pub(crate) fn classes(
         });
     }
     Ok(classes)
+}
+
+/// The most people the crew of each class counts, by class identifier.
+pub(crate) fn crew_places(catalogue: &Catalogue) -> Result<BTreeMap<String, i64>, LoadError> {
+    let sheets = catalogue.classes.iter();
+    sheets
+        .map(|text| {
+            let class = json(text, "classe")?;
+            let id = string(&class, &["id"], "classe")?;
+            let places = int(&class, &["informations", "equipage", "maximum"], &id)?;
+            Ok((id, places))
+        })
+        .collect()
 }
 
 /// A preset sheet read for the starting world (`specs/noyau/choix-du-prereglage.md`).

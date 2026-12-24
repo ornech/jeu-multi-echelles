@@ -50,6 +50,17 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     load_files(data, &files)
 }
 
+/// Who a captain may take aboard, from the parameters of the crews and the class sheets.
+fn guest_policy(crew: &Value, places: BTreeMap<String, i64>) -> Option<kernel::GuestPolicy> {
+    Some(kernel::GuestPolicy {
+        places: places
+            .into_iter()
+            .map(|(class, places)| Some((class, u32::try_from(places).ok()?)))
+            .collect::<Option<_>>()?,
+        reason: crew["motif_d_embarquement"].as_str()?.into(),
+    })
+}
+
 /// Loads the starting world from the genesis `files` already read, the other files under the
 /// repository root `data`.
 pub fn load_files(
@@ -113,7 +124,20 @@ pub fn load_files(
     .map_err(StartingError::World)?;
     let reputation = reputation_policy(&reputation)
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
+    let crew_file = data.join("data/monde-depart/equipage.json");
+    let crew = read_json(&crew_file).map_err(StartingError::World)?;
+    check_parameter(
+        &Layout::under(data),
+        "equipage.schema.json",
+        &crew,
+        &crew_file.display().to_string(),
+    )
+    .map_err(StartingError::World)?;
+    let places = starting_world::crew_places(files).map_err(StartingError::Genesis)?;
+    let guests = guest_policy(&crew, places)
+        .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
     sources = sources
+        .with_guests(guests)
         .with_interception(interception)
         .with_reputation(reputation);
     add_personal_loadouts(&mut sources).map_err(StartingError::World)?;

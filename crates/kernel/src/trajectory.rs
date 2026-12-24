@@ -279,7 +279,7 @@ fn turn(from: Motion, to: &Motion, acceleration_mm_s2: i64) -> Result<Option<Tur
     }
     // um/s over mm/s^2 is a millisecond.
     let longest = speed * TURN_QUARTERS * 5 / (4 * TURN_FIFTHS[0] * acceleration);
-    let share = ratio(missing, stopping) * (ratio(straight, stopping) >> (Q / 2)) >> (Q / 2);
+    let share = (ratio(missing, stopping) * (ratio(straight, stopping) >> (Q / 2))) >> (Q / 2);
     let duration_ms =
         i64::try_from((longest.checked_mul(share >> 20)).ok_or(SpaceError::Overflow)? >> (Q - 20))
             .map_err(|_| SpaceError::Overflow)?;

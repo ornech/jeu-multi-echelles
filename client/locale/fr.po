@@ -980,6 +980,24 @@ msgstr "Ordre refusé : l'équipier est déjà de veille."
 msgid "crew.not_following"
 msgstr "Ordre refusé : l'équipier ne vous suit pas."
 
+msgid "crew.not_moored"
+msgstr "Refusé : le vaisseau de l'équipage n'est pas à quai."
+
+msgid "crew.not_in_port"
+msgstr "Refusé : vous devez être tous les deux dans la station où le vaisseau est à quai."
+
+msgid "crew.not_free"
+msgstr "Refusé : ce joueur est déjà engagé dans un équipage."
+
+msgid "crew.no_place"
+msgstr "Refusé : plus de place dans l'équipage de ce vaisseau."
+
+msgid "crew.not_invited"
+msgstr "Refusé : aucune invitation ne vous attend."
+
+msgid "crew.captain_only"
+msgstr "Refusé : seul le capitaine en décide."
+
 msgid "client.aboard.close_screens"
 msgstr "Échap ou E : fermer"
 
@@ -3417,6 +3435,9 @@ msgstr "Achat effectué : votre vaisseau vous attend à quai."
 
 msgid "client.shipyard.commanded"
 msgstr "Vous commandez ce vaisseau : il vous attend à quai."
+
+msgid "reason.crew_service"
+msgstr "Service dans l’équipage d’un autre capitaine"
 
 msgid "reason.vessel_purchase"
 msgstr "Achat d’un vaisseau"

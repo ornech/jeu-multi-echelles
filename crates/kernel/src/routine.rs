@@ -68,6 +68,9 @@ pub(crate) struct Routine {
     /// The characters an account controls: they follow no routine.
     #[serde(skip)]
     controlled: BTreeSet<EntityId>,
+    /// The played characters serving aboard the vessel of another one: they command nothing.
+    #[serde(skip)]
+    guests: BTreeSet<EntityId>,
     /// The crew of each vessel.
     #[serde(skip)]
     crews: BTreeMap<EntityId, BTreeSet<EntityId>>,
@@ -95,6 +98,15 @@ impl Routine {
     }
 
     pub(crate) fn follow(&mut self, fact: &Fact) {
+        match crate::crew_guest::service_change(fact) {
+            Some((guest, true)) => {
+                self.guests.insert(guest);
+            }
+            Some((guest, false)) => {
+                self.guests.remove(&guest);
+            }
+            None => {}
+        }
         match fact.payload() {
             FactPayload::CrewRoutineDefined {
                 segments,
@@ -399,6 +411,9 @@ impl Routine {
 
     /// Whether `character` may give an order: its profession is one of the data's.
     pub(crate) fn commands(&self, character: EntityId) -> bool {
+        if self.guests.contains(&character) {
+            return false;
+        }
         let (Some(definition), Some(profession)) =
             (self.definition.as_ref(), self.professions.get(&character))
         else {

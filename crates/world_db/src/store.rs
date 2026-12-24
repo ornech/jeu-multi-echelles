@@ -245,6 +245,7 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             needs: None,
             interception: None,
             reputation: None,
+            guests: None,
             // The name lists stay with the genesis sheets, outside the database.
             inhabitant_names: None,
         },

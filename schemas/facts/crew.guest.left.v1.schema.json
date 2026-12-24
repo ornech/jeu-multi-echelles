@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.guest.left.v1.schema.json",
+  "title": "crew.guest.left",
+  "description": "A player leaves the crew of another one and commands its former vessel again. (docs/decisions/2026-12-24-equipage-de-joueurs.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "guest",
+    "vessel",
+    "dismissed"
+  ],
+  "properties": {
+    "guest": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The player invited."
+    },
+    "vessel": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The vessel of the captain."
+    },
+    "dismissed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "1 when the captain sends it back, 0 when it leaves.",
+      "maximum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

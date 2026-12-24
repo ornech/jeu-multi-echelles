@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "equipage-du-monde-de-depart",
+  "description": "Embarquement d’un joueur dans l’équipage d’un autre : motif de l’affectation, de motif_de_creation.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "motif_d_embarquement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "const": "DÉCISION DE CONCEPTION"
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "motif_d_embarquement",
+    "statut",
+    "source"
+  ]
+}

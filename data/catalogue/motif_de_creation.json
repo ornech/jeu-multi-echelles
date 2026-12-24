@@ -18,5 +18,10 @@
     "id": "vessel_purchase",
     "designation": "reason.vessel_purchase",
     "admis_en_genese": 0
+  },
+  {
+    "id": "crew_service",
+    "designation": "reason.crew_service",
+    "admis_en_genese": 0
   }
 ]

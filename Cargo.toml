@@ -13,6 +13,8 @@ float_arithmetic = "deny"
 # Overflow checks stay on in every profile, release included (SD-T03, SD-T04): a counted quantity
 # (currency, headcount, stock) that overflows must stop the program, never wrap silently.
 [profile.dev]
+# Line tables are enough for backtraces; full debug information filled the disk of the worktrees.
+debug = "line-tables-only"
 overflow-checks = true
 
 # The generator of the ports draws and compares many plans: unoptimized, it dominates the tests.
