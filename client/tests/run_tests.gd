@@ -4181,6 +4181,8 @@ func test_mfd_trajectory() -> bool:
 	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
 			"res://tests/trajectory.json"))
 	expect(reference.flights.size() > 1, "no reference")
+	var turned: Array = reference.flights.filter(func(flight: Dictionary) -> bool: return flight.has("turn"))
+	expect(turned.size() == 1, "one flight starts with a turn")
 	for flight: Dictionary in reference.flights:
 		for row: Array in flight.positions:
 			var found: Vector2 = Flight.state(flight, float(row[0])).position

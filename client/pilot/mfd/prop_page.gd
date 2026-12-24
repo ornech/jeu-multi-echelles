@@ -148,7 +148,9 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 		screen.centred(ATTITUDE_AT.x, 254, screen.t("prop.engines_off"), colour, 14)
 		return
 	var flight: Dictionary = now.flight
-	var first: Vector2 = Flight.state(flight, float(flight.departure_ms)).thrust
+	# Before the switch, the thrust of the moment: a flight that starts with a turn has two.
+	var first: Vector2 = Flight.state(flight, clampf(screen.time_ms(), float(flight.departure_ms),
+			float(flight.switch_at_ms) - 1.0)).thrust
 	var second: Vector2 = Flight.state(flight, float(flight.arrival_ms) - 1.0).thrust
 	var before: bool = screen.time_ms() < float(flight.switch_at_ms)
 	_needle(screen, second if before else first, screen.GREY_DIM, 1.0)

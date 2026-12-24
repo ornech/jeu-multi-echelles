@@ -147,6 +147,45 @@
           "maxItems": 2,
           "description": "Accelerations before and after the switch, in nm/s2."
         },
+        "turn": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A turn flown from the departure for lack of room to stop, before the first of the two thrusts: its thrust, and the time, position and velocity of its end.",
+          "required": [
+            "end_ms",
+            "x_m",
+            "y_m",
+            "velocity_um_s",
+            "thrust_nm_s2"
+          ],
+          "properties": {
+            "end_ms": {
+              "type": "integer"
+            },
+            "x_m": {
+              "type": "integer"
+            },
+            "y_m": {
+              "type": "integer"
+            },
+            "velocity_um_s": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "thrust_nm_s2": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
         "departure_fuel_kg": {
           "type": "integer",
           "minimum": 0

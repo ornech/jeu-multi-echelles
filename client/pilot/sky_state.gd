@@ -198,7 +198,11 @@ func motion(time_ms: float) -> Dictionary:
 	if _flying(flight, time_ms):
 		var along := Flight.state(flight, time_ms)
 		var nose: Vector2 = along.velocity
-		if time_ms < float(flight.arrival_ms):
+		if flight.has("turn"):
+			# Along the curve, as seen from the destination: no sudden turn at a change of thrust.
+			var there: Array = flight.arrival_velocity_um_s
+			nose -= Vector2(float(there[0]), float(there[1])) / 1.0e6
+		elif time_ms < float(flight.arrival_ms):
 			var thrusts: Array = flight.thrust_nm_s2
 			var early := time_ms < float(flight.switch_at_ms)
 			var push := Vector2(float(thrusts[0][0]), float(thrusts[0][1])) if early \

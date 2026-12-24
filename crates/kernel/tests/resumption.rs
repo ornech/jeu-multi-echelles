@@ -289,6 +289,46 @@ fn assert_refused(
 }
 
 /// RT-T03: each refusal of section 3.7, and what a towed vessel cannot do.
+/// Docs decision `2026-12-24-virage-d-approche.md`: a vessel that resumes too fast to stop goes
+/// round its destination, without a jump, and still arrives; a replay gives the same flight.
+#[test]
+fn a_resumption_too_fast_to_stop_starts_with_a_turn() {
+    let mut kernel = pair(TANK);
+    program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
+    let planned = kernel
+        .flight_progress(EntityId(AUBE), time(10))
+        .expect("asked")
+        .expect("a flight");
+    // Ten minutes after the switch: hardly any braking done.
+    let at = u64::try_from(planned.switch_at_ms / TICK_MS).expect("a tick") + 5;
+    kernel.advance_to(at).expect("advanced");
+    cut(&mut kernel, at, number(AUBE)).expect("cut");
+    kernel.advance_to(at + 5).expect("advanced");
+    let replayed = kernel.clone();
+    resume(&mut kernel, at + 5, number(AUBE), P1, LIMIT).expect("resumed");
+    let flight = kernel
+        .flight_progress(EntityId(AUBE), time(at + 5))
+        .expect("asked")
+        .expect("a flight");
+    let turn = flight.turn.expect("a turn");
+    assert!(!flight.runs_dry);
+    assert!(flight.departure_ms < turn.end_ms && turn.end_ms < flight.switch_at_ms);
+    // Continuous where the turn ends: less than the way of two milliseconds, at 100 km/s at most.
+    let before = position(&kernel, AUBE, turn.end_ms - 1);
+    let after = position(&kernel, AUBE, turn.end_ms + 1);
+    close("x", before.0, after.0, 200);
+    close("y", before.1, after.1, 200);
+
+    let mut again = replayed;
+    resume(&mut again, at + 5, number(AUBE), P1, LIMIT).expect("resumed");
+    for kernel in [&mut kernel, &mut again] {
+        kernel.advance_to(at + 400).expect("advanced");
+        assert_eq!(only(kernel, ARRIVED).1["arrived_at"], flight.arrival_ms);
+        assert!(facts(kernel, EXHAUSTED).is_empty());
+    }
+    assert_eq!(state_hash(&kernel, at + 400), state_hash(&again, at + 400));
+}
+
 #[test]
 fn rt_t03_each_refusal_changes_nothing() {
     const MOORED: u64 = 32;

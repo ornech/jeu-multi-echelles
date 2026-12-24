@@ -32,6 +32,16 @@ static func state(flight: Dictionary, time_ms: float) -> Dictionary:
 	var speed := _pair(flight.departure_velocity_um_s, 1.0e6)
 	var thrust := _pair(thrusts[0], 1.0e9)
 	var span := elapsed / 1000.0
+	var turn: Dictionary = flight.get("turn", {})
+	if not turn.is_empty():
+		# A turn comes first: before its end from the departure, then from its end to the switch.
+		var turned := float(turn.end_ms) - departure
+		if elapsed < turned:
+			thrust = _pair(turn.thrust_nm_s2, 1.0e9)
+		elif early:
+			origin = Vector2(float(turn.x_m), float(turn.y_m))
+			speed = _pair(turn.velocity_um_s, 1.0e6)
+			span = (elapsed - turned) / 1000.0
 	if not early:
 		origin = Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
 		speed = _pair(flight.arrival_velocity_um_s, 1.0e6)
@@ -145,8 +155,13 @@ static func route_error(near: Dictionary) -> float:
 	return (near.sight as Vector2).angle_to(near.velocity)
 
 
+## When the turn `flight` starts with ends; its departure without one.
+static func turn_end(flight: Dictionary) -> float:
+	return float(flight.get("turn", {}).get("end_ms", flight.departure_ms))
+
+
 ## The next point of the flight at `time_ms` (specs/noyau/mfd-nav.md, 3.2): {"point", "time_ms",
-## "distance", "speed"}, the point being clearance_end, switch, arrival or drift; distance and
+## "distance", "speed"}, the point being clearance_end, turn_end, switch, arrival or drift; distance and
 ## speed are relative to the destination.
 static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
 	var end := float(flight.get("end_ms", flight.arrival_ms))
@@ -157,12 +172,15 @@ static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dic
 	var point := "arrival"
 	if bool(flight.get("clearance", false)):
 		point = "clearance_end"
+	elif time_ms < turn_end(flight):
+		point = "turn_end"
+		at = turn_end(flight)
 	elif time_ms < float(flight.switch_at_ms):
 		point = "switch"
 		at = float(flight.switch_at_ms)
 	var there := along(sky, flight, at)
 	var speed: Vector2 = there.velocity
-	if point != "switch":
+	if point != "switch" and point != "turn_end":
 		speed -= target(sky, flight, at).velocity
 	return {"point": point, "time_ms": at,
 			"distance": along(sky, flight, time_ms).position.distance_to(there.position),

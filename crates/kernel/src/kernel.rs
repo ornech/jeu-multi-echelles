@@ -7455,6 +7455,7 @@ impl Kernel {
                 departure_velocity_um_s: p.departure_velocity_um_s,
                 arrival_velocity_um_s: p.arrival_velocity_um_s,
                 thrust_nm_s2: p.thrust_nm_s2,
+                turn: p.turn,
                 departure_fuel: p.departure_fuel,
                 end_fuel: p.end_fuel,
                 clearance: p.clearance,

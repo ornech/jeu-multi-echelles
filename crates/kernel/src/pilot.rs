@@ -120,6 +120,8 @@ pub struct PilotFlight {
     pub arrival_velocity_um_s: (i64, i64),
     /// (x, y) in nm/s^2, before and after the switch.
     pub thrust_nm_s2: [(i64, i64); 2],
+    /// The turn the flight starts with, before the first of the two thrusts.
+    pub turn: Option<crate::trajectory::TurnEnd>,
     pub departure_fuel: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel: i64,

@@ -1020,6 +1020,7 @@ impl Connection {
                     ],
                     arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
                     thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
+                    turn: f.turn.map(pilot_turn),
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
                     clearance: f.clearance,
@@ -1160,6 +1161,7 @@ impl Connection {
                     ],
                     arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
                     thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
+                    turn: f.turn.map(pilot_turn),
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
                     clearance: f.clearance,
@@ -1982,5 +1984,16 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
             gauges: None,
         }),
         kernel::RoomOf::NotAboard => None,
+    }
+}
+
+/// The turn of a flight, as the client reads it.
+fn pilot_turn(turn: kernel::TurnEnd) -> protocol::message::PilotTurn {
+    protocol::message::PilotTurn {
+        end_ms: turn.end_ms,
+        x_m: turn.position.x_m,
+        y_m: turn.position.y_m,
+        velocity_um_s: turn.velocity_um_s.into(),
+        thrust_nm_s2: turn.thrust_nm_s2.into(),
     }
 }

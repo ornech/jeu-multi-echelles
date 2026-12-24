@@ -176,4 +176,5 @@ pub use supply::{Supply, SupplyError};
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,
 };
+pub use trajectory::TurnEnd;
 pub use zero_state::{ZeroObjectError, ZeroStateError, is_zero_state_declaration};

@@ -41,6 +41,7 @@ Une ligne sous la carte. Elle donne le nom du prochain événement, la distance 
 | Situation | Prochain point | Vitesse visée |
 | --- | --- | --- |
 | dégagement en cours | fin du dégagement | 0 relative au départ |
+| vol, pendant un virage d'approche | fin du virage | vitesse à la fin du virage |
 | vol, avant la bascule | inversion | vitesse à la bascule |
 | vol, après la bascule | arrivée | vitesse d'arrivée |
 | saut | émergence | vitesse d'entrée conservée (règle 2 du saut) |

@@ -123,6 +123,8 @@ static func _status(screen: Control, flight: Dictionary, time_ms: float) -> Stri
 	if time_ms >= float(flight.end_ms):
 		return screen.t("dry") if flight.runs_dry \
 				else screen.t("nav.arrived")
+	if time_ms < Flight.turn_end(flight):
+		return screen.t("nav.turning")
 	return screen.t("nav.first_thrust" if time_ms < float(flight.switch_at_ms)
 			else "nav.second_thrust")
 

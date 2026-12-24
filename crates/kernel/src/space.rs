@@ -696,6 +696,7 @@ impl Space {
         to: (EntityId, Option<EntityKind>),
         departure_ms: i64,
         acceleration_mm_s2: i64,
+        curved: bool,
     ) -> Result<Trajectory, SpaceError> {
         check_time(departure_ms)?;
         let (_, second) = self.same_system(near, to)?;
@@ -705,7 +706,11 @@ impl Space {
                 .ok_or(SpaceError::Overflow)?;
             motion(&second.circles, arrival_ms)
         };
-        trajectory::solve(from, arrival, acceleration_mm_s2)
+        if curved {
+            trajectory::solve_curved(from, arrival, acceleration_mm_s2)
+        } else {
+            trajectory::solve(from, arrival, acceleration_mm_s2)
+        }
     }
 
     pub(crate) fn estimate(

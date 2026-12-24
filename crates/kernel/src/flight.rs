@@ -19,7 +19,7 @@ use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::space::{OrbitalPoint, Space, SpaceError};
 use crate::time::TickDuration;
-use crate::trajectory::{Motion, Trajectory};
+use crate::trajectory::{Motion, Trajectory, TurnEnd};
 
 mod mission;
 
@@ -253,6 +253,8 @@ pub struct FlightProgress {
     pub arrival_velocity_um_s: (i64, i64),
     /// (x, y) in nm/s^2, before and after the switch.
     pub thrust_nm_s2: [(i64, i64); 2],
+    /// The turn the flight starts with, for lack of room to stop; `end_ms` is a world time.
+    pub turn: Option<TurnEnd>,
     /// Fuel at the departure, fuel left at the end.
     pub departure_fuel: i64,
     pub end_fuel: i64,
@@ -1265,7 +1267,7 @@ impl Flight {
             tick,
             cause,
         };
-        Trip::new(origin, None, trajectory, departure_ms, leg).map(Some)
+        Trip::new(origin, None, trajectory, departure_ms, &leg).map(Some)
     }
 
     /// The consumption of a flight of `vessel` at an acceleration it can be programmed at
@@ -1454,7 +1456,7 @@ impl Flight {
             departure_ms,
             leg.burn.acceleration_mm_s2,
         )?;
-        Trip::new(origin, Some(drift), trajectory, departure_ms, leg)
+        Trip::new(origin, Some(drift), trajectory, departure_ms, &leg)
     }
 
     /// The drift a vessel leaves from: its own, or that of the vessel it is alongside.
@@ -1552,14 +1554,22 @@ impl Flight {
     fn departure_trip(drift: Drift, leg: Leg, around: &Around) -> Result<Trip, FlightError> {
         let departure_ms = time_of(leg.tick)?;
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
-        let trajectory = around.space.departure(
-            place(drift.from),
-            drift.motion(departure_ms)?,
-            place(leg.vessel_to),
-            departure_ms,
-            leg.burn.acceleration_mm_s2,
-        )?;
-        Trip::new(drift.from, None, trajectory, departure_ms, leg)
+        let trip = |curved| {
+            let trajectory = around.space.departure(
+                place(drift.from),
+                drift.motion(departure_ms)?,
+                place(leg.vessel_to),
+                departure_ms,
+                leg.burn.acceleration_mm_s2,
+                curved,
+            )?;
+            Trip::new(drift.from, None, trajectory, departure_ms, &leg)
+        };
+        // The curve burns more: without the fuel for it, the shortest flight.
+        match trip(true) {
+            Ok(found) if !found.runs_dry => Ok(found),
+            _ => trip(false),
+        }
     }
 
     /// The drift a vessel alongside `target` shares with it.
@@ -2188,6 +2198,10 @@ impl Flight {
             departure_velocity_um_s,
             arrival_velocity_um_s,
             thrust_nm_s2: trajectory.thrusts_nm_s2()?,
+            turn: trajectory.turn_end()?.map(|turn| TurnEnd {
+                end_ms: trip.departure_ms + turn.end_ms,
+                ..turn
+            }),
             departure_fuel: trip.fuel,
             end_fuel: trip.fuel - trip.burned(trip.end_ms)?,
             clearance: trip.clearance,
@@ -2235,6 +2249,7 @@ impl Flight {
             departure_velocity_um_s: velocity_um_s,
             arrival_velocity_um_s: velocity_um_s,
             thrust_nm_s2: [(0, 0); 2],
+            turn: None,
             departure_fuel: fuel,
             end_fuel: fuel,
             clearance: false,
@@ -2379,7 +2394,7 @@ impl Trip {
         target: Option<Drift>,
         trajectory: Trajectory,
         departure_ms: i64,
-        leg: Leg,
+        leg: &Leg,
     ) -> Result<Self, FlightError> {
         let trip = Trip {
             cause: leg.cause.to_string(),

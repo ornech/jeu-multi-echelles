@@ -988,6 +988,17 @@ pub enum PilotState {
     Unavailable,
 }
 
+/// A turn flown from the departure for lack of room to stop: its thrust, and how it ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotTurn {
+    pub end_ms: i64,
+    pub x_m: i64,
+    pub y_m: i64,
+    pub velocity_um_s: [i64; 2],
+    pub thrust_nm_s2: [i64; 2],
+}
+
 /// The flight under way, by the names of its establishments.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1011,6 +1022,9 @@ pub struct PilotFlight {
     pub arrival_velocity_um_s: [i64; 2],
     /// Before and after the switch, (x, y) in nm/s^2.
     pub thrust_nm_s2: [[i64; 2]; 2],
+    /// The turn the flight starts with, before the first of the two thrusts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<PilotTurn>,
     pub departure_fuel_kg: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel_kg: i64,

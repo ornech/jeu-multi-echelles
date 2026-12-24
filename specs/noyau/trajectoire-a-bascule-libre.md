@@ -63,6 +63,10 @@ L'estimation rend la durée, l'heure d'arrivée, la bascule et la distance à vo
 
 À la panne sèche, la position et la vitesse figées dans le fait sont celles de cette table à l'heure de la panne. La dérive est inchangée. Un vaisseau à quai ou en approche reste à la position de sa station.
 
+### 3.3 bis Virage avant le trajet
+
+Un départ depuis une dérive, trop rapide pour s'arrêter avant l'arrivée, commence par un virage à accélération constante (`docs/decisions/2026-12-24-virage-d-approche.md`). Le trajet du 3.2 se calcule alors depuis la position, la vitesse et l'heure de la fin du virage. Position et vitesse sont continues à la jonction. La consommation compte le virage. Si le réservoir ne suffit pas au trajet courbe, le trajet du 3.2 part directement de la dérive.
+
 ### 3.4 Ce qui ne change pas
 
 Faits, états, programmation, départ, formule de consommation, bornes de l'accélération, plein, amarrage et refus restent ceux de `specs/noyau/vol-et-carburant.md`. La trajectoire se déduit de la programmation : aucun fait nouveau.

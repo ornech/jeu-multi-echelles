@@ -1272,6 +1272,9 @@ msgstr "APPROCHE"
 msgid "client.mfd.nav.arrived"
 msgstr "ARRIVÉ"
 
+msgid "client.mfd.nav.turning"
+msgstr "VIRAGE"
+
 msgid "client.mfd.nav.first_thrust"
 msgstr "POUSSÉE 1"
 
@@ -1346,6 +1349,9 @@ msgstr "PROCHAIN POINT : dérive, carburant épuisé"
 
 msgid "client.mfd.nav.point.clearance_end"
 msgstr "fin du dégagement"
+
+msgid "client.mfd.nav.point.turn_end"
+msgstr "fin du virage"
 
 msgid "client.mfd.nav.point.switch"
 msgstr "inversion"
@@ -1724,6 +1730,9 @@ msgstr "ÉTAPES DU TRAJET"
 
 msgid "client.mfd.prog.departure"
 msgstr "Départ"
+
+msgid "client.mfd.prog.turn_end"
+msgstr "Fin du virage"
 
 msgid "client.mfd.prog.inversion"
 msgstr "Inversion"

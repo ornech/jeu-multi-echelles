@@ -9,6 +9,7 @@ extends RefCounted
 ## covered on it, and a turn of the whole around the body that follows the places at both ends.
 ## Angles in radians, lengths in metres; rates of a plan are per duration of the flight.
 
+const Flight := preload("res://pilot/mfd/flight.gd")
 const DAY_S := 86400.0
 ## A place is on the ground when it is no farther than this many times the low orbit.
 const GROUND_SHARE := 1.01
@@ -34,7 +35,20 @@ static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var thrusts: Array = flight.thrust_nm_s2
 	if thrusts.all(func(thrust: Array) -> bool: return thrust[0] == 0 and thrust[1] == 0):
 		return "approach"
+	if flight.has("turn") and _clears(flight, float(bodies[frame].radius_m)):
+		return ""
 	return "hop" if leaves else ""
+
+
+## Whether the trajectory of the kernel stays out of a body of `radius` at the centre.
+static func _clears(flight: Dictionary, radius: float) -> bool:
+	var start := float(flight.departure_ms)
+	var span := float(flight.arrival_ms) - start
+	for step in CURVE_STEPS + 1:
+		var at: Vector2 = Flight.state(flight, start + span * step / CURVE_STEPS).position
+		if at.length() < radius * 0.99:
+			return false
+	return true
 
 
 ## The plan of the route of `flight` around `frame`; empty when it follows that of the kernel.
