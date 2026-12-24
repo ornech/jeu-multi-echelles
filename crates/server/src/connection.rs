@@ -2028,6 +2028,7 @@ fn interception(
                 vessel_class,
                 registration,
                 since_ms: ms(encounter.since),
+                contact_ms: ms(view.contact.unwrap_or(encounter.since)),
                 until_ms: ms(encounter.until),
                 armor: view.fittings.armor,
                 cannon_power: view.fittings.cannon,

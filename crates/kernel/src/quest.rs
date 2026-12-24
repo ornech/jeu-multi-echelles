@@ -563,6 +563,22 @@ impl Quests {
         })
     }
 
+    /// Who fulfilled a hunting contract by this fact, and around which place.
+    pub(crate) fn hunt_fulfilled_by(&self, fact: &Fact) -> Option<(EntityId, EntityId)> {
+        let FactPayload::Declared(declared) = fact.payload() else {
+            return None;
+        };
+        if declared.fact.name != HUNTED {
+            return None;
+        }
+        let id = |name: &str| {
+            let id = declared.fields.get(name)?;
+            u64::try_from(*id).ok().map(EntityId)
+        };
+        let hunt = self.requests.get(&id("request")?)?.hunt?;
+        Some((id("character")?, hunt.place))
+    }
+
     /// The requests of `template` open at `station`.
     pub(crate) fn open_count(&self, template: u64, station: EntityId) -> usize {
         self.requests

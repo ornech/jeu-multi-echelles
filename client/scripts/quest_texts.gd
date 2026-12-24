@@ -26,7 +26,12 @@ static func meets_recipient(quest: Dictionary) -> bool:
 
 ## Whether the requester has a parcel to entrust, rather than an item or a band to ask for.
 static func entrusts_parcel(quest: Dictionary) -> bool:
-	return not quest.has("item") and not quest.has("target_band")
+	return not quest.has("item") and not is_hunt(quest)
+
+
+## Whether a State asks for a band to be driven away.
+static func is_hunt(quest: Dictionary) -> bool:
+	return quest.has("target_band")
 
 
 ## What is said on the approach of the player.

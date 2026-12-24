@@ -770,7 +770,7 @@ fn the_parts_of_a_vessel_change_its_encounters() {
     };
     let lasts = |view: &kernel::InterceptionView| {
         let encounter = view.encounter.as_ref().unwrap();
-        encounter.until - encounter.since
+        encounter.until - view.contact.unwrap()
     };
     assert!(meeting(&[("detection", 100)]).is_none());
 
@@ -887,7 +887,7 @@ fn the_navy_collects_the_bail_of_a_wanted_character() {
         let view = voyage.kernel.interception_of(voyage.player, since).unwrap();
         let (name, fires) = view.navy.expect("a navy");
         let until = view.encounter.unwrap().until;
-        assert!(!name.is_empty() && since < fires && fires < until);
+        assert!(!name.is_empty() && view.contact < Some(fires) && fires < until);
         let ended = if answered {
             voyage
                 .resolve(since + 1, Outcome::Surrendered, Damage::default())
@@ -1048,11 +1048,20 @@ fn an_empty_hold_is_attacked_and_loses_nothing() {
 /// The contracts of the starting world, taken by a player who goes back to the bridge.
 impl Voyage {
     fn order_departure(&mut self, tick: u64, destination: String) -> Result<(), String> {
+        self.order_slow_departure(tick, destination, 9_810)
+    }
+
+    fn order_slow_departure(
+        &mut self,
+        tick: u64,
+        destination: String,
+        acceleration_mm_s2: i64,
+    ) -> Result<(), String> {
         self.submit(
             tick,
             IntentBody::DepartureOrder {
                 destination,
-                acceleration_mm_s2: 9_810,
+                acceleration_mm_s2,
             },
         )
     }
@@ -1068,7 +1077,16 @@ impl Voyage {
 
     /// No pirate around, but a hunting contract accepted at the berth.
     fn hunting() -> (Self, EntityId, kernel::Hunt) {
-        let mut voyage = Self::at_berth(0, false);
+        Self::hunting_under(|_| {})
+    }
+
+    /// The same in a world with other policies.
+    fn hunting_under(change: impl Fn(&mut Policies)) -> (Self, EntityId, kernel::Hunt) {
+        let kernel = world_under(|policies| {
+            everywhere(0)(policies.interception.as_mut().unwrap());
+            change(policies);
+        });
+        let mut voyage = Self::aboard(kernel, false);
         let (_, berth, _) = moored();
         let (request, hunt) = voyage.hunt_at(berth).expect("a hunt offered");
         let module = voyage.kernel.port_public_hall(berth);
@@ -1146,19 +1164,47 @@ fn a_hunted_band_attacks_its_hunter_and_pays_the_contract() {
     }
 }
 
-/// IN-T28: a hunter who flies there without a jump meets the band before the arrival.
+/// IN-T28: a hunter who flies there without a jump meets the band long enough before the arrival to
+/// fly on once it is over.
 #[test]
 fn a_hunted_band_meets_a_flight_before_its_arrival() {
     let (mut voyage, _, hunt) = Voyage::hunting();
     let mut docks = voyage.kernel.docks().into_iter();
     let destination = docks.find(|(place, _, _)| *place == hunt.place).unwrap().1;
-    voyage.order_departure(DEPARTURE, destination).unwrap();
-    let docked = (DEPARTURE + 1..DEPARTURE + 60_000).step_by(5).any(|tick| {
-        voyage.kernel.advance_to(tick).unwrap();
-        voyage.under_attack(tick) || voyage.kernel.moored_at(voyage.vessel) == Some(hunt.place)
-    });
-    assert!(docked);
+    // Slow enough to leave time for the whole encounter on the way.
+    voyage
+        .order_slow_departure(DEPARTURE, destination, 2_000)
+        .unwrap();
+    let met = (DEPARTURE + 1..DEPARTURE + 60_000)
+        .step_by(5)
+        .find(|&tick| {
+            voyage.kernel.advance_to(tick).unwrap();
+            voyage.under_attack(tick) || voyage.kernel.moored_at(voyage.vessel) == Some(hunt.place)
+        });
+    let view = voyage.kernel.interception_of(voyage.player, met.unwrap());
+    let until = view.unwrap().encounter.expect("the band").until;
     assert_eq!(voyage.kernel.moored_at(voyage.vessel), None);
+    let policy = source().sources.interception.as_ref().unwrap();
+    let over = until + u64::from(policy.onward);
+    voyage.kernel.advance_to(over - 1).unwrap();
+    assert_eq!(voyage.kernel.moored_at(voyage.vessel), None);
+}
+
+/// IN-T30: an attacker is seen coming: neither pirates nor a navy open fire before they are in
+/// range, and the vessel then has to hold out as long as announced.
+#[test]
+fn an_attacker_is_seen_before_it_is_in_range() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let mut voyage = Voyage::at_berth(1000, false);
+    let destination = voyage.elsewhere();
+    voyage.order_departure(DEPARTURE, destination).unwrap();
+    let since = voyage.attack_within(DEPARTURE, 30).unwrap();
+    let view = voyage.kernel.interception_of(voyage.player, since).unwrap();
+    let met = view.encounter.unwrap();
+    let contact = met.since + u64::from(policy.approach);
+    assert!(contact > met.since);
+    assert_eq!(view.contact, Some(contact));
+    assert_eq!(met.until, contact + u64::from(policy.duration));
 }
 
 /// IN-T29: only a State asks for a hunt, around one of its own places.
@@ -1178,5 +1224,42 @@ fn a_state_asks_for_hunts_around_its_places() {
         assert!(state(station).is_some());
         assert_eq!(state(station), state(hunt.place));
         assert!(policy.attackers.iter().any(|known| known.band == hunt.band));
+    }
+}
+
+/// IN-T31: the State whose hunting contract is fulfilled trusts its hunter more than the other
+/// clients do; a hunter who only escapes gains nothing.
+#[test]
+fn a_fulfilled_hunt_raises_the_trust_of_its_state() {
+    for outcome in [Outcome::Repelled, Outcome::Escaped] {
+        let (mut voyage, _, hunt) = Voyage::hunting_under(|policies| {
+            let reputation = policies.reputation.as_mut().unwrap();
+            let points = reputation.repelled.everywhere + 1;
+            reputation.tiers = vec![Tier { payment: 0, points }];
+        });
+        let state = voyage.payer();
+        let jumped = voyage.jump(|place| place == hunt.place);
+        let since = voyage.attack_within(jumped, 5_000).expect("the band");
+        voyage
+            .resolve(since + 1, outcome, Damage::default())
+            .unwrap();
+        // Long enough for the State to publish contracts of its own.
+        voyage.kernel.advance_to(since + 600).unwrap();
+        let kernel = &voyage.kernel;
+        let mut seen = [false; 2];
+        for (place, _, _) in kernel.docks() {
+            for offer in kernel.local_delivery_contracts(place) {
+                if offer.status != kernel::ContractStatus::Available {
+                    continue;
+                }
+                let own = kernel.delivery_issuer(offer.contract) == Some(state);
+                seen[usize::from(own)] = true;
+                assert_eq!(
+                    kernel.is_contract_reserved(voyage.player, offer.contract),
+                    !(own && outcome == Outcome::Repelled)
+                );
+            }
+        }
+        assert_eq!(seen, [true; 2]);
     }
 }

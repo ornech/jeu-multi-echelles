@@ -2967,12 +2967,19 @@ impl Kernel {
             .wanted_type(self.log.seed(), request)
     }
 
-    /// The names of the band a quest asks to drive away, and of the place it is reported near.
-    pub fn quest_target(&self, request: EntityId) -> Option<(String, String)> {
+    /// The names of the band a quest asks to drive away, of the place it is reported near and of
+    /// the State that asks for it.
+    pub fn quest_target(&self, request: EntityId) -> Option<[String; 3]> {
         let state = self.log.state();
         let hunt = state.quests.request(request)?.hunt?;
         let band = state.population.organization_name(hunt.band)?;
-        Some((band.into(), self.place_name(hunt.place)?.into()))
+        let asking = state.interceptions.state_of(hunt.place)?;
+        let asking = state.population.organization_name(asking)?;
+        Some([
+            band.into(),
+            self.place_name(hunt.place)?.into(),
+            asking.into(),
+        ])
     }
 
     /// The item the character has to hand over to go on with a quest, among those it carries:
@@ -8195,10 +8202,11 @@ impl Kernel {
             mute,
             kept_out,
             encounter,
+            contact: encounter.map(|open| state.interceptions.contact(&open)),
             attacker,
             navy: encounter.and_then(|open| {
                 let name = state.population.organization_name(open.navy?)?;
-                let fires = open.since + state.interceptions.warning();
+                let fires = state.interceptions.contact(&open) + state.interceptions.warning();
                 Some((name.to_string(), fires))
             }),
             damage,

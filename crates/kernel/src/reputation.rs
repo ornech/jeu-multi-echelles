@@ -34,6 +34,8 @@ pub struct ReputationPolicy {
     pub defaulted: Deed,
     pub repelled: Deed,
     pub surrendered: Deed,
+    /// A hunting contract fulfilled for a State, its client.
+    pub hunted: Deed,
     /// Neither count goes beyond this many points, up or down.
     pub limit: i64,
     pub tiers: Vec<Tier>,
@@ -137,6 +139,14 @@ impl Reputation {
         }
     }
 
+    /// The State whose hunting contract `hunter` fulfilled thinks better of it.
+    pub(crate) fn hunt_fulfilled(&mut self, hunter: EntityId, state: EntityId) {
+        if let Some(policy) = &self.policy {
+            let deed = policy.hunted;
+            self.earn(hunter, Some(state), deed);
+        }
+    }
+
     fn earn(&mut self, character: EntityId, client: Option<EntityId>, deed: Deed) {
         let Some(limit) = self.policy.as_ref().map(|policy| policy.limit) else {
             return;
@@ -175,6 +185,7 @@ mod tests {
             defaulted: deed(-1, -2),
             repelled: deed(2, 0),
             surrendered: deed(0, -1),
+            hunted: deed(0, 3),
             limit: 3,
             tiers: [(2_000, -2), (4_000, 3)]
                 .map(|(payment, points)| Tier { payment, points })

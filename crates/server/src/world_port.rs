@@ -25,8 +25,8 @@ pub enum PortStatus {
 pub struct QuestTerms {
     /// The item type asked for; none when there is a parcel to carry or a band to hunt.
     pub wanted: Option<kernel::ItemTypeId>,
-    /// The names of the band to drive away and of its place.
-    pub target: Option<(String, String)>,
+    /// The names of the band to drive away, of its place and of the State asking for it.
+    pub target: Option<[String; 3]>,
     pub reward: Option<kernel::QuestReward>,
     /// Whether the character carries what it has to hand over next.
     pub ready: bool,

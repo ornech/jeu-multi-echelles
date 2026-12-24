@@ -4,31 +4,36 @@ extends Control
 ## side what is known of the target selected. Everything has a dark edge to be read on a lit planet. It
 ## holds the selection; the targets themselves are given each frame by the pilot view.
 
-
-
 const INK := Color("b9d3cd")
 const DIM := Color("8fa6a0")
 const WARN := Color("e0705a")
+const LOCKED := Color("e8c070")
 const SHADE := Color(0.02, 0.03, 0.04, 0.42)
 const RADIUS := 84.0
 const EDGE := 58.0
 const BOTTOM := 58.0
 const FONT_SIZE := 13
 const LINE := 18.0
-## The scope is logarithmic: a kilometre at its centre, the reach of the radar at its rim.
-const SCOPE_NEAR_M := 1000.0
-const SCOPE_FAR_M := 1.0e8
-const SCOPE_RINGS_M: Array[float] = [1.0e4, 1.0e6]
+## A contact stays off the vessel drawn at the centre of the scope: the share of its radius kept free.
+const NEAREST := 0.12
 
 ## The player's texts, received from the pilot view, and the fight, from the world view.
 var texts: RefCounted
 var combat: Node
 ## The identifier of the target selected, empty when nothing is.
 var selected := ""
+## The time left before the arrival of the flight under way, empty without one.
+var arrival := ""
+## The range of the radar, among those of `combat.json`.
+var range_km := 0.0
 
 var _targets: Array[Dictionary] = []
 var _radar_state := "unavailable"
 var _attacked_by := ""
+## Whether the range follows the attacker, until the gunner sets it.
+var _follows := false
+## The range set before the attacker showed up, given back once it is gone.
+var _range_before := 0.0
 var _font := ThemeDB.fallback_font
 var _shadow := _soft_shadow()
 
@@ -38,19 +43,29 @@ func _init() -> void:
 
 
 ## What can be selected now, each {id, vessel_class, at (metres, frame of the vessel), hostile,
-## closing_m_s}, and the state of the radar.
+## closing_m_s}, and the state of the radar. Those beyond its range are left out.
 func show_targets(targets: Array[Dictionary], radar_state: String) -> void:
-	_targets = targets
+	if range_km <= 0.0:
+		range_km = float(combat.settings.radar_start_km)
 	_radar_state = radar_state
 	# An attacker is selected when it shows up; the gunner may then look at something else.
 	var attacker := ""
-	for one: Dictionary in _targets:
+	for one: Dictionary in targets:
 		if one.hostile:
 			attacker = one.id
+			if attacker != _attacked_by:
+				_range_before = range_km
+				_follows = true
+			if _follows:
+				_close_in(one.at.length())
 	if attacker != _attacked_by:
 		_attacked_by = attacker
 		if not attacker.is_empty():
 			selected = attacker
+		elif _range_before > 0.0:
+			range_km = _range_before
+	_targets = targets.filter(func(one: Dictionary) -> bool:
+		return one.hostile or one.at.length() <= range_km * 1000.0)
 	if target().is_empty():
 		selected = ""
 	queue_redraw()
@@ -64,6 +79,29 @@ func target() -> Dictionary:
 		if one.id == selected:
 			return one
 	return {}
+
+
+## The least range that shows something at `distance_m`.
+func _close_in(distance_m: float) -> void:
+	for offered: float in combat.settings.radar_km:
+		if distance_m <= offered * 1000.0:
+			range_km = offered
+			return
+
+
+## The next range of the radar, back to the least after the greatest.
+func next_range() -> void:
+	var offered: Array = combat.settings.radar_km
+	_follows = false
+	range_km = float(offered[(offered.find(range_km) + 1) % offered.size()])
+
+
+## Locks the target selected, the nearest to the line of sight when none is, or releases it.
+func lock() -> void:
+	if target().is_empty():
+		select_nearest()
+	combat.designate(target())
+	combat.toggle_lock()
 
 
 ## Selects the next target (1) or the previous one (-1).
@@ -155,8 +193,9 @@ func _paint_radar(centre: Vector2) -> void:
 			{"v": "%+d" % roundi(wrapf(rad_to_deg(combat.yaw), -180.0, 180.0))}), colour, 0.5)
 	if not combat.radar_works():
 		return
-	for ring in SCOPE_RINGS_M:
-		draw_arc(centre, RADIUS * _reach(ring), 0.0, TAU, 48, Color(DIM, 0.4), 1.0, true)
+	_write(Vector2(centre.x, centre.y + RADIUS + 26.0), texts.text("client.turret.range",
+			{"v": roundi(range_km)}), INK, 0.5)
+	draw_arc(centre, RADIUS * 0.5, 0.0, TAU, 48, Color(DIM, 0.4), 1.0, true)
 	# The field seen through the sight.
 	for side: float in [-0.5, 0.5]:
 		var way := sight.rotated(deg_to_rad(float(combat.settings.player.field_of_view)) * side)
@@ -204,9 +243,8 @@ func _paint_elevation(middle: Vector2) -> void:
 
 
 ## How far from the centre of the scope a distance is, from 0 to 1.
-static func _reach(distance_m: float) -> float:
-	return clampf(log(maxf(distance_m, SCOPE_NEAR_M) / SCOPE_NEAR_M)
-			/ log(SCOPE_FAR_M / SCOPE_NEAR_M), 0.12, 1.0)
+func _reach(distance_m: float) -> float:
+	return clampf(distance_m / (range_km * 1000.0), NEAREST, 1.0)
 
 
 ## What is known of the target selected, against the right edge.
@@ -264,6 +302,11 @@ func _paint_state() -> void:
 		states.append("client.turret.radar_out")
 	for index in states.size():
 		_write_centred(size.y / 2.0 + 92.0 + index * 20.0, texts.text(states[index]), WARN, 15)
+	if combat.tracking:
+		_write_centred(size.y / 2.0 + 72.0, texts.text("client.turret.lock_held" if combat.locked()
+				else "client.turret.lock_coming"), LOCKED, 15)
+	if not arrival.is_empty():
+		_write_centred(size.y - 28.0, texts.text("client.turret.arrival", {"time": arrival}), INK, 13)
 	_write_centred(size.y - 8.0, texts.text("client.turret.controls"), DIM, 12)
 
 

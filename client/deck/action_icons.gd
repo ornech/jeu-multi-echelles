@@ -55,7 +55,7 @@ static func paint(c: CanvasItem, action: String, at: Vector2, size: float, tint:
 			c.draw_line(at + Vector2(0, -0.85) * u, at + Vector2(0, 0.85) * u, tint, pen)
 			for side: float in [-0.2, 0.2]:
 				c.draw_circle(at + Vector2(side, 0) * u, u * 0.09, tint)
-		"shop_order":
+		"shop_order", "hunts":
 			_frame(c, Rect2(at + Vector2(-0.7, -0.25) * u, Vector2(1.4, 1.05) * u), tint, pen)
 			c.draw_arc(at + Vector2(0, -0.25) * u, u * 0.4, PI, TAU, 12, tint, pen, true)
 		"canteen_order", "galley":

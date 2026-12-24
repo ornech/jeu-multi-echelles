@@ -262,6 +262,7 @@ func _enter_aboard() -> void:
 	combat = Combat.new()
 	add_child(combat)
 	combat.began.connect(_attack_began)
+	combat.reached.connect(_attacker_reached)
 	combat.fired.connect(_shot_heard)
 	combat.struck.connect(_impact_heard)
 	combat.resolved.connect(_attack_resolved)
@@ -794,6 +795,7 @@ func _sync_game_controls() -> void:
 		or (personal_storage_panel != null and personal_storage_panel.visible) \
 		or (talk_line != null and talk_line.visible)
 	if pilot != null:
+		aboard.draw_deck(not pilot.visible)
 		pilot.covered = loading != null or (datapad_view != null and datapad_view.visible)
 	if not aboard.frozen:
 		var focused := get_viewport().gui_get_focus_owner()
@@ -1028,8 +1030,8 @@ func _quest(kind: String, handle: int) -> void:
 	_send_next_hit()
 
 
-func _quests_received(quests: Array) -> void:
-	var fresh := datapad.ingest_quests(quests)
+func _quests_received(quests: Array, tick: int) -> void:
+	var fresh := datapad.ingest_quests(quests, tick)
 	_refresh_datapad()
 	for notice: Dictionary in fresh:
 		_notify(notice)
@@ -1501,7 +1503,16 @@ func _refresh_datapad() -> void:
 
 func _attack_began() -> void:
 	pilot.sound.play("alert")
-	_announce(texts.text(combat.wording("began"), {"state": combat.navy()}))
+	_announce(texts.text("client.combat.detected", {"seconds": ceili(combat.contact_s)})
+			if combat.approaching() and combat.navy() == ""
+			else texts.text(combat.wording("began"), {"state": combat.navy()}))
+
+
+## The attacker seen coming is now in range.
+func _attacker_reached() -> void:
+	pilot.sound.play("alert")
+	if combat.navy() == "":
+		_announce(texts.text("client.combat.began"))
 
 
 func _shot_heard(ours: bool) -> void:

@@ -47,9 +47,11 @@
       "required": ["protection", "canon", "detection", "esquive"],
       "additionalProperties": false
     },
-    "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la rencontre."},
-    "duree": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks à tenir pour échapper à l'attaquant."},
+    "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la détection de l'agresseur."},
+    "approche": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre la détection de l'agresseur, au loin, et son arrivée à portée de tir ; vaut aussi pour une marine."},
+    "duree": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks à tenir pour échapper à l'agresseur, une fois à portée."},
     "delai_de_reponse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks laissés au client pour dire l'issue après la rencontre."},
+    "vol_apres_la_chasse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks de vol entre la fin d'une rencontre de chasse et l'arrivée ; un vol plus court la place peu après le départ."},
     "repit": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks sans nouvelle rencontre pour le même vaisseau."},
     "reparation": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks de réparation des systèmes endommagés."},
     "prime_credits": {"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Prime versée par l'État qui contrôle le lieu pour un agresseur repoussé ou détruit, en crédits ; rien là où aucun État ne contrôle."},
@@ -59,6 +61,6 @@
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["type_d_organisation", "classes", "dangers", "proies", "effets_des_equipements", "delai", "duree", "delai_de_reponse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["type_d_organisation", "classes", "dangers", "proies", "effets_des_equipements", "delai", "approche", "duree", "delai_de_reponse", "vol_apres_la_chasse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

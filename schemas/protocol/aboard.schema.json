@@ -711,11 +711,12 @@
         "attack": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["vessel_class", "registration", "since_ms", "until_ms"],
+          "required": ["vessel_class", "registration", "since_ms", "contact_ms", "until_ms"],
           "properties": {
             "vessel_class": {"type": "string", "minLength": 1},
             "registration": {"type": "string", "minLength": 1},
             "since_ms": {"type": "integer", "minimum": 0},
+            "contact_ms": {"type": "integer", "minimum": 0, "description": "The moment the attacker, seen from far away, comes in range."},
             "until_ms": {"type": "integer", "minimum": 0},
             "armor": {"type": "integer", "minimum": 0},
             "cannon_power": {"type": "integer", "minimum": 0},
@@ -923,6 +924,10 @@
           "target_place": {
             "type": "string",
             "description": "Name of the place that band is reported near."
+          },
+          "asking_state": {
+            "type": "string",
+            "description": "Name of the State that asks for the hunt, at the police counters of its places."
           },
           "reward": {
             "type": "string",

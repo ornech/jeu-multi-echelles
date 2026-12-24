@@ -16,6 +16,8 @@ const SURRENDERED := "surrendered"
 const DEFEATED := "defeated"
 
 signal began
+## The attacker, seen coming, is now in range.
+signal reached
 signal fired(ours: bool)
 signal struck(ours: bool, at: Vector3)
 signal resolved(outcome: String, damaged: PackedStringArray)
@@ -54,6 +56,8 @@ var our_hull := 100.0
 var their_hull := 100.0
 ## Real seconds left to hold out.
 var left_s := 0.0
+## Real seconds before the attacker, seen from far away, comes in range.
+var contact_s := 0.0
 ## Real seconds the navy leaves before it opens fire; an attacker of another kind gives none.
 var warning_s := 0.0
 ## Whether the player sits at the turret, and whether they hold the trigger.
@@ -71,6 +75,10 @@ var yaw := 0.0
 var pitch := 0.0
 var wanted_yaw := 0.0
 var wanted_pitch := 0.0
+## Whether the turret is asked to follow by itself the target designated, and how far the lock is
+## acquired, from 0 to 1.
+var tracking := false
+var lock := 0.0
 ## The barrel that fired last, 1 on the right and -1 on the left, and its recoil, from 1 to 0.
 var barrel := 1.0
 var recoil := 0.0
@@ -79,6 +87,8 @@ var recoil := 0.0
 var damage: Dictionary = {}
 var repaired_in_s := 0.0
 
+## The target designated on the radar: its identifier, where it is, whether it is the attacker.
+var _designated: Dictionary = {}
 var _our_size := Vector3(8, 8, 16)
 var _their_size := Vector3(9, 14, 18)
 var _crew_gunner := false
@@ -86,7 +96,11 @@ var _armed := true
 var _outcome := ""
 ## The end of the last attack already told, in world time; unknown before the first message.
 var _settled_ms := -1.0
+## Seconds since the attacker came in range.
 var _elapsed := 0.0
+## Real seconds from its detection to its coming in range.
+var _approach_s := 0.0
+var _time_rate := 1.0
 var _since_outcome := 0.0
 var _phases := Vector4.ZERO
 var _away := 0.0
@@ -139,9 +153,21 @@ func take(message: Dictionary, time_rate: float) -> void:
 		_begin(received)
 	attack = received
 	left_s = (float(received.until_ms) - world_ms) / world_ms_per_s
+	_time_rate = maxf(time_rate, 0.001)
+	var since_ms := float(received.since_ms)
+	var contact_ms := float(received.get("contact_ms", since_ms))
+	_approach_s = (contact_ms - since_ms) / world_ms_per_s
+	var ahead_s := (contact_ms - world_ms) / world_ms_per_s
+	# Once in range it stays so, whatever the clock of the messages says.
+	if anew or contact_s > 0.0:
+		var was_coming := contact_s > 0.0 and not anew
+		contact_s = maxf(ahead_s, 0.0)
+		if was_coming and contact_s <= 0.0:
+			_come_in_range()
 	var navy: Dictionary = received.get("navy", {})
 	warning_s = maxf((float(navy.get("fires_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
 	if anew:
+		attacker = _path()
 		began.emit()
 
 
@@ -166,7 +192,8 @@ func _begin(received: Dictionary) -> void:
 	their_hull = 100.0
 	_leader_silence = 0.0
 	_their_wait = float(settings.arrival_s)
-	_our_wait = float(settings.arrival_s) * 0.8
+	_our_wait = 0.0
+	contact_s = 0.0
 	_phases = Vector4(rng.randf(), rng.randf(), rng.randf(), rng.randf()) * TAU
 	bolts.clear()
 	attacker = _path()
@@ -176,6 +203,23 @@ func _begin(received: Dictionary) -> void:
 ## Whether the fight runs, its outcome still open.
 func fighting() -> bool:
 	return not attack.is_empty() and _outcome == "" and _since_outcome <= 0.0
+
+
+## Whether the attacker is still on its way, out of range.
+func approaching() -> bool:
+	return fighting() and contact_s > 0.0
+
+
+func _come_in_range() -> void:
+	contact_s = 0.0
+	attacker_velocity = Vector3.ZERO
+	reached.emit()
+
+
+## The speed the attacker comes closer at, in metres per second of the world while it is on its way:
+## its approach follows the time of the world, the fight that of the player.
+func closing_m_s() -> float:
+	return -attacker_velocity.dot(attacker.normalized()) / (_time_rate if approaching() else 1.0)
 
 
 ## The State whose navy stops the vessel, empty for pirates.
@@ -262,6 +306,8 @@ func hear(payload: Dictionary) -> void:
 			bolt.strikes_in = float(payload.get("strikes_in", -1.0))
 			bolt.elsewhere = true
 			bolts.append(bolt)
+			if bolt.ours:
+				_gunner_silence = 0.0
 			fired.emit(bolt.ours)
 		"hit":
 			if fighting() and leads():
@@ -298,9 +344,62 @@ func surrender() -> void:
 		_end(SURRENDERED)
 
 
+## The target selected on the radar, empty when there is none: the lock starts again on another one
+## and is lost without any.
+func designate(target: Dictionary) -> void:
+	if target.get("id", "") != _designated.get("id", ""):
+		lock = 0.0
+	_designated = target
+	if target.is_empty():
+		release()
+
+
+## Locks the target designated, or releases it.
+func toggle_lock() -> void:
+	if tracking or _designated.is_empty() or not turret_works():
+		release()
+	else:
+		tracking = true
+
+
+## Gives the turret back to the hand, still where it points.
+func release() -> void:
+	if tracking:
+		wanted_yaw = yaw
+		wanted_pitch = pitch
+	tracking = false
+	lock = 0.0
+
+
+func locked() -> bool:
+	return tracking and lock >= 1.0
+
+
+## The turret turns by itself towards the target designated, at the full speed of its motors.
+func _track(delta: float) -> void:
+	if not turret_works():
+		release()
+		return
+	var to: Vector3 = lead() if _designated.get("hostile", false) else _designated.at
+	var limits: Array = settings.player.pitch_deg
+	wanted_yaw = atan2(to.x, -to.z)
+	wanted_pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), deg_to_rad(limits[0]),
+			deg_to_rad(limits[1]))
+	var rates: Array = settings.player.traverse_deg_s
+	yaw = wrapf(yaw + clampf(angle_difference(yaw, wanted_yaw), -deg_to_rad(rates[0]) * delta,
+			deg_to_rad(rates[0]) * delta), -PI, PI)
+	pitch = move_toward(pitch, wanted_pitch, deg_to_rad(rates[1]) * delta)
+	if (-aim().z).angle_to(to) <= deg_to_rad(float(settings.lock.within_deg)):
+		lock = minf(lock + delta / float(settings.lock.acquire_s), 1.0)
+	else:
+		lock = 0.0
+
+
 ## Asks the turret to turn, by a movement of the mouse in pixels. The order never runs far ahead of
-## the turret, which would go on turning long after the hand has stopped.
+## the turret, which would go on turning long after the hand has stopped. A lock ignores the hand.
 func turn(moved: Vector2) -> void:
+	if tracking:
+		return
 	var step := deg_to_rad(float(settings.player.turn_deg_per_px))
 	var ahead := deg_to_rad(float(settings.player.ahead_deg))
 	var limits: Array = settings.player.pitch_deg
@@ -328,6 +427,8 @@ func aim() -> Basis:
 
 ## Where to shoot for a bolt fired now to meet the attacker.
 func lead() -> Vector3:
+	if approaching():
+		return attacker
 	var time := attacker.length() / float(settings.bolt_m_s)
 	return attacker + attacker_velocity * time
 
@@ -343,13 +444,20 @@ func step(delta: float) -> void:
 	recoil = maxf(recoil - delta / float(settings.player.recoil_s), 0.0)
 	_leader_silence += delta
 	_gunner_silence += delta
-	_traverse(delta)
+	if tracking:
+		_track(delta)
+	else:
+		_traverse(delta)
 	var before := attacker
 	if showing():
 		_move_attacker(delta)
 	_fly(before, delta)
 	if fighting():
 		left_s -= delta
+		if contact_s > 0.0:
+			contact_s -= delta
+			if contact_s <= 0.0:
+				_come_in_range()
 		warning_s = maxf(warning_s - delta, 0.0)
 		if leads():
 			if left_s <= 0.0:
@@ -361,7 +469,8 @@ func step(delta: float) -> void:
 
 
 func _move_attacker(delta: float) -> void:
-	_elapsed += delta
+	if not approaching():
+		_elapsed += delta
 	_broken_off = maxf(_broken_off - delta, 0.0)
 	_away = move_toward(_away, 1.0 if _broken_off > 0.0 else 0.0, delta * 0.7)
 	if not fighting():
@@ -385,16 +494,21 @@ func _path() -> Vector3:
 	var coming := 1.0 - clampf(t / float(settings.arrival_s), 0.0, 1.0)
 	distance += (float(settings.arrival_m) - distance) * coming * coming
 	distance += 420.0 * _since_outcome * _since_outcome
+	if approaching() and _approach_s > 0.0:
+		var share := minf(contact_s / _approach_s, 1.0)
+		distance += float(settings.detected_km) * 1000.0 * share * share
 	return distance * Vector3(sin(side) * cos(height), sin(height), -cos(side) * cos(height))
 
 
-## Of a bolt of the attacker: a short vessel is missed more often.
+## Of a bolt of the attacker: a short vessel is missed more often, a long one no less than a limit.
 func hit_chance() -> float:
 	return minf(float(settings.attacker.hit_chance) * _our_size.z
-			/ float(settings.attacker.reference_m), 1.0)
+			/ float(settings.attacker.reference_m), float(settings.attacker.chance_max))
 
 
 func _attacker_fires(delta: float) -> void:
+	if approaching():
+		return
 	_their_wait -= delta
 	if _their_wait > 0.0 or _broken_off > 0.0 or warned():
 		return
@@ -426,11 +540,12 @@ func _we_fire(delta: float) -> void:
 		if not trigger:
 			return
 		wanted = -aim().z
-		spread = float(settings.player.spread_deg)
+		spread = float((settings.lock if tracking else settings.player).spread_deg)
 		_our_wait = float(settings.player.interval_s)
 	else:
 		if not _crew_gunner or not fighting() or not leads() or navy() != "" and not _provoked \
-				or _gunner_silence < float(settings.relay.silence_s):
+				or _gunner_silence < float(settings.relay.silence_s) \
+				or _elapsed < float(settings.arrival_s) * 0.8:
 			return
 		wanted = lead().normalized()
 		spread = float(settings.crew.spread_deg)

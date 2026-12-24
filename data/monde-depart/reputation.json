@@ -3,6 +3,7 @@
   "defaut": {"partout": -1, "client": -2},
   "pirate_repousse": {"partout": 2, "client": 0},
   "cargaison_cedee": {"partout": 0, "client": -1},
+  "chasse_remplie": {"partout": 0, "client": 3},
   "borne": 10,
   "paliers": [
     {"paiement_credits": 2000, "points": -2},

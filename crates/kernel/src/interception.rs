@@ -43,10 +43,14 @@ pub struct InterceptionPolicy {
     pub fittings: FittingProperties,
     /// From the departure or the emergence to the encounter.
     pub delay: u32,
-    /// What a vessel must hold out for to escape.
+    /// From the detection of the attacker, far away, to its first possible shot.
+    pub approach: u32,
+    /// What a vessel must hold out for to escape, once the attacker is in range.
     pub duration: u32,
     /// Left to the client to answer once the encounter is over.
     pub grace: u32,
+    /// Flown between the end of an encounter met on the way to a hunt and the arrival.
+    pub onward: u32,
     /// From one encounter of a vessel to the next watch over it.
     pub respite: u32,
     /// What the crew takes to repair the damage.
@@ -267,6 +271,8 @@ pub struct InterceptionView {
     /// The station the vessel holds near keeps it out.
     pub kept_out: bool,
     pub encounter: Option<Encounter>,
+    /// The tick the attacker, seen from far away, comes in range.
+    pub contact: Option<u64>,
     /// Class designation and registration of the attacker.
     pub attacker: Option<(String, String)>,
     /// For a navy: the State it serves and the tick of its first shot.
@@ -450,7 +456,13 @@ impl Interceptions {
         navy.is_some_and(|navy| navy.fleets.contains_key(&state))
     }
 
-    /// What a navy leaves between its hail and its first shot.
+    /// When the attacker of an encounter comes in range.
+    pub(crate) fn contact(&self, open: &Encounter) -> u64 {
+        let approach = self.policy.as_ref().map_or(0, |policy| policy.approach);
+        (open.since + u64::from(approach)).min(open.until)
+    }
+
+    /// What a navy leaves between its arrival in range and its first shot.
     pub(crate) fn warning(&self) -> u64 {
         let navy = self.policy.as_ref().and_then(|policy| policy.navy.as_ref());
         navy.map_or(0, |navy| navy.warning.into())
@@ -603,9 +615,10 @@ impl Interceptions {
         let mut fields = Vec::from([("vessel_id", vessel.0)]);
         if let Some((attacker, navy)) = attacker {
             let held = less(policy.duration.into(), prey.fittings.evasion).max(1);
-            let warning = navy.map_or(0, |_| self.warning());
+            let hail = navy.map_or(0, |_| self.warning());
+            let contact = tick + u64::from(policy.approach);
             fields.push(("attacker", attacker.0));
-            fields.push(("until", tick + warning + held));
+            fields.push(("until", contact + hail + held));
             fields.extend(navy.map(|state| ("authority", state.0)));
         }
         let fact = declared(DRAWN, fields);
@@ -796,7 +809,7 @@ impl Interceptions {
     /// Starts to watch a vessel exposed around `place`, whatever its hold holds: once the respite
     /// of the pirates is over, at once when someone aboard hunts a band there (`hunted`), or when
     /// the State of the place wants someone aboard (`wanted`), once the respite of its navy is over.
-    /// A vessel that flies to its hunt meets the band just before its `arrival`.
+    /// A vessel that flies to its hunt meets the band early enough to fly on before its `arrival`.
     pub(crate) fn watch(
         &mut self,
         exposure: Exposure,
@@ -826,8 +839,17 @@ impl Interceptions {
         let pirates = exposure.enters && rested(&self.last, policy.respite);
         let soonest = tick + u64::from(policy.delay);
         let met = arrival.map_or(soonest, |arrival| {
-            let fight = policy.delay + policy.duration + policy.grace;
-            soonest.max(arrival.saturating_sub(fight.into()))
+            let fight = [
+                policy.delay,
+                policy.approach,
+                policy.duration,
+                policy.grace,
+                policy.onward,
+            ]
+            .into_iter()
+            .map(u64::from)
+            .sum::<u64>();
+            soonest.max(arrival.saturating_sub(fight))
         });
         // A vessel that shows itself keeps the draw it already awaits.
         let awaited = self.watched.get(&vessel).filter(|_| !exposure.enters);

@@ -82,6 +82,13 @@ var encounter: EncounterPanel
 var manned := false
 ## Whether something over the view needs the mouse; the turret then lets it go.
 var covered := false
+## The scale of the drawing outside among those of `pilote.json`, and the images counted since the
+## last decision.
+var _drawing := 0
+var _images := 0
+var _images_s := 0.0
+## The time the notice of an arrival stays shown.
+var _notice_until_ms := 0
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -107,6 +114,8 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(instruments)
 	gunsight.target_stepped.connect(instruments.step_target)
 	gunsight.target_nearest_asked.connect(instruments.select_nearest)
+	gunsight.lock_asked.connect(instruments.lock)
+	gunsight.range_asked.connect(instruments.next_range)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
 	glass.radar = radar
@@ -176,6 +185,7 @@ func man_turret(taken: bool) -> void:
 	zoomed = -1
 	combat.at_turret = taken
 	combat.trigger = false
+	combat.release()
 	gunsight.manned = taken
 	encounter.manned = taken
 	if not taken:
@@ -311,6 +321,7 @@ func _class_beside() -> String:
 
 ## What the game has to tell, shown over the windshield until `clear_notice`.
 func show_notice(text: String) -> void:
+	_notice_until_ms = 0
 	_notice.text = text
 
 
@@ -346,12 +357,21 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	if known and sky.on():
 		if sky.moored() != moored:
 			_say("release" if moored else "clamp")
+			if not moored:
+				_tell_arrival(now_ms)
 		if sky.cut_short and not cut_short:
 			_say("notice")
 	_refresh_throttle()
 	_follow_lever(now_ms)
 	if message.get("state") != "on" and visible and not manned:
 		closed.emit()
+
+
+## A flight ends by itself at the berth: whoever is at the controls or at the turret is told.
+func _tell_arrival(now_ms: int) -> void:
+	show_notice(texts.text("client.pilot.docked",
+			{"station": str(sky.operational().get("vessel", {}).get("berth", ""))}))
+	_notice_until_ms = now_ms + int(settings.docked_notice_ms)
 
 
 func take_systems(message: Dictionary, now_ms: int) -> void:
@@ -482,7 +502,7 @@ func _targets(now: int) -> Array[Dictionary]:
 	if combat.showing():
 		found.append({"id": attacker, "vessel_class": str(combat.attack.get("vessel_class", "")),
 				"at": combat.attacker, "hostile": true,
-				"closing_m_s": -combat.attacker_velocity.dot(combat.attacker.normalized())})
+				"closing_m_s": combat.closing_m_s()})
 	if not sky.on():
 		return found
 	var vessel := windshield.camera.basis * windshield.turn.inverse()
@@ -499,7 +519,50 @@ func _targets(now: int) -> Array[Dictionary]:
 	return found
 
 
+## Shows on the radar and on the glass who comes at the vessel: the attacker, or else the first
+## contact on a converging course. Nothing is told at a berth nor at the end of a flight, where
+## everyone converges.
+func _watch(now: int) -> void:
+	var threat := {}
+	if combat.fighting() and combat.radar_works():
+		var out := windshield.camera.basis * windshield.turn.inverse() * combat.attacker
+		threat = {"registration": str(combat.attack.get("registration", "")),
+				"vessel_class": str(combat.attack.get("vessel_class", "")), "at": [out.x, -out.z]}
+	radar.threat = threat
+	var left := float(sky.pilot.get("flight", {}).get("arrival_ms", 0)) - sky.world_ms(now)
+	var ending: bool = left > 0.0 and left < radar.watch.within_s * 1000.0 * sky.time_rate
+	radar.converging = {} if not sky.on() or sky.moored() or ending or combat.fighting() \
+			or not combat.radar_works() else radar.first_converging(now)
+	encounter.converging = radar.converging
+
+
+## The world time left before the arrival, as NAV writes it; empty without a flight under way.
+func _time_to_arrival(now: int) -> String:
+	var left := float(sky.pilot.get("flight", {}).get("arrival_ms", 0)) - sky.world_ms(now)
+	return MfdScreen.span(left) if sky.on() and left > 0.0 else ""
+
+
+## Draws what is outside with fewer pixels when the images take too long to come: the scale steps
+## down each time their mean over a while exceeds the limit, and never goes up again.
+func _lighten(delta: float) -> void:
+	var limits: Dictionary = settings.drawing
+	if not visible or delta > float(limits.pause_s):
+		return
+	_images += 1
+	_images_s += delta
+	if _images_s < float(limits.over_s):
+		return
+	var slow := _images_s / _images * 1000.0 > float(limits.slow_ms)
+	_images = 0
+	_images_s = 0.0
+	if slow and _drawing + 1 < limits.scales.size():
+		_drawing += 1
+		windshield.viewport.scaling_3d_scale = limits.scales[_drawing]
+		near_field.viewport.scaling_3d_scale = limits.scales[_drawing]
+
+
 func _process(delta: float) -> void:
+	_lighten(delta)
 	var now := Time.get_ticks_msec()
 	var look := combat.aim() if manned else Basis.IDENTITY
 	var angle := field_of_view()
@@ -510,11 +573,16 @@ func _process(delta: float) -> void:
 		_play_jump(now)
 	if combat != null and visible:
 		combat.moored = sky.on() and sky.moored()
+		_watch(now)
 		if manned:
 			instruments.show_targets(_targets(now), radar.state)
+			instruments.arrival = _time_to_arrival(now)
+			combat.designate(instruments.target())
 		gunsight.target = instruments.target()
 		gunsight.field_of_view = angle
 		near_field.beside = _class_beside()
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)
+	if _notice_until_ms > 0 and now > _notice_until_ms:
+		show_notice("")
 	_hear(now, delta)

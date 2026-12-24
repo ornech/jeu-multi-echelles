@@ -1358,6 +1358,9 @@ pub struct AboardQuest {
     /// Name of the place that band is reported near.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_place: Option<String>,
+    /// Name of the State that asks for the hunt, at the police counters of its places.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asking_state: Option<String>,
     /// Designation key of the item given in return.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reward: Option<String>,
@@ -1717,6 +1720,8 @@ pub struct Attack {
     pub vessel_class: String,
     pub registration: String,
     pub since_ms: u64,
+    /// The moment the attacker, seen from far away, comes in range.
+    pub contact_ms: u64,
     /// The moment the vessel is out of reach.
     pub until_ms: u64,
     /// Percentage of the damage the vessel's armor takes away.

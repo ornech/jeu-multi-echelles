@@ -51,7 +51,7 @@ QC-R1 bis (choix de JF du 2026-12-24). Trois autres gabarits suivent les mêmes 
 
 - **objet demandé** : le demandeur cherche un objet courant et l'attend à sa station. Le joueur l'achète, le trouve ou donne le sien. Une demande prise n'est remplacée qu'au tirage suivant, pour qu'on ne puisse pas acheter et revendre sans fin dans le même hall ;
 - **colis et réponse** : le destinataire du colis confie une réponse (étape `answered`), à rapporter au demandeur. La récompense n'est due qu'au retour ; le délai couvre les deux trajets ;
-- **contrat de chasse** : aucun objet ; il faut repousser une bande près du lieu indiqué (`specs/noyau/interception.md`, section 3). La somme est due par l'État du lieu, et plus élevée : une tourelle est nécessaire. Une seule offre par lieu d'un État, renouvelée une fois par jour de jeu. Valeurs : CHOIX FICTIF ; sommes de 500 à 800 crédits validées par JF le 2026-12-24.
+- **contrat de chasse** : aucun objet ; il faut repousser une bande près du lieu indiqué (`specs/noyau/interception.md`, section 3). Il se prend au guichet de police, ou auprès d'une personne du hall là où il n'y en a pas. La somme est due par l'État du lieu, et plus élevée : une tourelle est nécessaire. Une seule offre par lieu d'un État, renouvelée une fois par jour de jeu. Valeurs : CHOIX FICTIF ; sommes de 500 à 800 crédits validées par JF le 2026-12-24.
 
 Pour les autres gabarits, la récompense est un objet ou une petite somme, annoncée avec la demande et nettement inférieure à une commission. La somme est versée par le compte de la station du demandeur, les habitants n'ayant pas de compte. Un échec ne coûte que la quête.
 

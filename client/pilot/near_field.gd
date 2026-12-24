@@ -159,7 +159,8 @@ func _surface(at: Vector3, out: Vector3) -> Vector3:
 ## Shows `combat` seen by a camera turned by `look`, `sun` being the way the light goes, both in
 ## the frame of the vessel.
 func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, delta: float) -> void:
-	visible = combat.at_turret or combat.showing() or not combat.bolts.is_empty() \
+	var in_sight: bool = combat.showing() and not combat.approaching()
+	visible = combat.at_turret or in_sight or not combat.bolts.is_empty() \
 			or not beside.is_empty()
 	_place_beside(combat)
 	viewport.render_target_update_mode = \
@@ -171,7 +172,7 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 		camera.fov = field_of_view
 		_build_canopy()
 	_light.basis = Basis.looking_at(sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.BACK)
-	if combat.showing():
+	if in_sight:
 		_place_hull(combat, delta)
 	elif _hull != null:
 		_hull.hide()

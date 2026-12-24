@@ -467,6 +467,8 @@ fn interception_policy(
         delay: ticks("delai")?,
         duration: ticks("duree")?,
         grace: ticks("delai_de_reponse")?,
+        approach: ticks("approche")?,
+        onward: ticks("vol_apres_la_chasse")?,
         respite: ticks("repit")?,
         repair: ticks("reparation")?,
         bounty: thousandths(&row["prime_credits"])?,
@@ -533,6 +535,7 @@ fn reputation_policy(row: &Value) -> Option<kernel::ReputationPolicy> {
         defaulted: deed("defaut")?,
         repelled: deed("pirate_repousse")?,
         surrendered: deed("cargaison_cedee")?,
+        hunted: deed("chasse_remplie")?,
         limit: row["borne"].as_i64()?,
         tiers: tiers.collect::<Option<_>>()?,
     })

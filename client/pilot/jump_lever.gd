@@ -49,6 +49,7 @@ func _init(catalogue: RefCounted) -> void:
 	_target_label.add_theme_color_override("font_color", Color("#b7c8d1"))
 	add_child(_target_label)
 	_lamp.add_theme_font_size_override("font_size", 15)
+	_lamp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_lamp)
 	_arm.text = texts.text("client.pilot.jump.arm")
 	_arm.toggle_mode = true
@@ -163,9 +164,13 @@ func _show() -> void:
 		_lamp.text = texts.text("client.pilot.jump." + state)
 	elif state == CHARGING:
 		_lamp.text = texts.text("client.pilot.jump.charging", {"n": charge(_vessel)})
+	elif state == NO_TARGET:
+		_lamp.text = texts.text("client.pilot.jump.how")
+		colour = Color("#7f9aab")
 	else:
 		_lamp.text = texts.text("client.pilot.jump." + state)
-		colour = Color("#7f9aab") if state == NO_TARGET else Color("#e05040")
+		colour = Color("#e05040")
+	_lamp.add_theme_font_size_override("font_size", 12 if state == NO_TARGET else 15)
 	_lamp.add_theme_color_override("font_color", colour)
 	_arm.disabled = target.is_empty()
 	_fire.disabled = not armed or target.is_empty()

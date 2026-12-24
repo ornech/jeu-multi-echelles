@@ -888,7 +888,9 @@ pub(crate) fn perceived_quests(
                 Some(kernel::QuestReward::Sum(credits)) => (None, Some(credits)),
                 None => (None, None),
             };
-            let (target_band, target_place) = terms.target.unzip();
+            let [target_band, target_place, asking_state] = terms
+                .target
+                .map_or([const { None }; 3], |names| names.map(Some));
             Some((
                 id,
                 protocol::message::AboardQuest {
@@ -902,6 +904,7 @@ pub(crate) fn perceived_quests(
                     item: terms.wanted.map(designation),
                     target_band,
                     target_place,
+                    asking_state,
                     reward,
                     reward_credits,
                     ready: terms.ready,

@@ -15,6 +15,8 @@ Donner un risque aux trajets. Un vaisseau peut être attaqué, chargé ou non ; 
 - **Équipements** : `detection` retire une part du danger du lieu, `evasion` une part de la durée de l'attaque, `armor` une part des dégâts reçus et du risque de blessure ; `cannon_power` ajoute une part aux dégâts infligés (`docs/decisions/2026-12-24-ameliorations-de-vaisseau.md`).
 - `@simplification` : la position réelle de l'agresseur n'est pas prise en compte. Remplacée par les déplacements des vaisseaux pirates et le choix de leurs proies.
 
+- **Approche** : l'agresseur est détecté avant d'être à portée. L'attaque commence par un délai d'approche (`approche`), pendant lequel il ne tire pas ; la durée à tenir et le délai de réponse courent à partir de la fin de ce délai. L'équipage peut déjà répondre. La règle vaut aussi pour la marine, dont la sommation suit l'approche.
+
 ## 3. Issues
 | Issue | Comment | Conséquence |
 |---|---|---|
@@ -39,12 +41,13 @@ Chaque système endommagé peut blesser chaque personne à bord, par tirage. La 
 ### Réputation
 - Des points cachés, partout et par client, suivent les livraisons, les défauts, les agresseurs repoussés et les cargaisons cédées. Une cargaison prise après une défaite n'en coûte pas.
 - Au-dessus d'un certain paiement, un client réserve son contrat aux transporteurs qui ont assez de points : l'offre reste visible, marquée comme réservée, et le noyau refuse son acceptation (`delivery_reputation_insufficient`).
+- Un contrat de chasse rempli rapporte des points auprès de l'État qui l'a émis (`chasse_remplie`), en plus de ceux de l'agresseur repoussé.
 - Sous le premier palier, tout contrat reste ouvert.
 - `@simplification` : tous les clients connaissent aussitôt les faits. Remplacée par le jugement des organisations d'après les faits qu'elles connaissent.
 
 ### Contrat de chasse
-- Choix de JF du 2026-12-24. Un État demande qu'une bande signalée près d'un de ses lieux soit mise en fuite. Le contrat est un gabarit de quête (`specs/noyau/quete-du-colis-personnel.md`, QC-R1 bis), proposé dans le hall d'un lieu de cet État ; le lieu visé est un autre lieu du même État, ou le lieu même s'il est seul.
-- Pour le vaisseau du preneur, la bande attaque à coup sûr autour du lieu visé : après l'émergence, au départ, ou juste avant la fin d'un vol ordinaire. Ni la probabilité du lieu, ni le répit, ni la taille du vaisseau ne jouent. La marine garde la priorité.
+- Choix de JF du 2026-12-24. Un État demande qu'une bande signalée près d'un de ses lieux soit mise en fuite. Le contrat est un gabarit de quête (`specs/noyau/quete-du-colis-personnel.md`, QC-R1 bis), proposé aux guichets de police d'un lieu de cet État, qui nomment la bande, le lieu, la somme et le délai. Un lieu sans guichet de police le propose par une personne du hall. La police ne reçoit pas une personne avec qui elle a une affaire en cours. Le lieu visé est un autre lieu du même État, ou le lieu même s'il est seul.
+- Pour le vaisseau du preneur, la bande attaque à coup sûr autour du lieu visé : après l'émergence, au départ, ou avant la fin d'un vol ordinaire, assez tôt pour que le vol continue après le combat (`vol_apres_la_chasse`) ; un vol plus court place la rencontre peu après le départ. Ni la probabilité du lieu, ni le répit, ni la taille du vaisseau ne jouent. La marine garde la priorité.
 - Repousser cette bande à cet endroit remplit le contrat : l'État doit la somme promise, en plus de la prime. Fuir, se rendre ou perdre laisse le contrat ouvert jusqu'à son échéance.
 
 ## 3 bis. Marine et transpondeur
@@ -60,7 +63,15 @@ Choix de JF du 2026-12-24.
 - `@simplification` : la position des vaisseaux de la marine n'est pas prise en compte. Remplacée par leurs patrouilles réelles.
 
 ## 4. Ce que sait l'équipage
-Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
+Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début de l'attaque, l'heure où il sera à portée et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
+
+Le client affiche trois niveaux d'alerte, à la passerelle et à la tourelle, les deux derniers avec un son discret à leur apparition :
+
+- **veille** : un vaisseau se rapproche sur une trajectoire convergente ;
+- **alerte** : un agresseur arrive ; sa distance et le temps avant qu'il soit à portée sont affichés ;
+- **danger** : il est à portée.
+
+La veille ne dit pas les intentions du vaisseau. Radar en panne, elle disparaît.
 
 ## 5. Systèmes endommagés
 L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni départ, ni dégagement, ni saut ; radar en panne, plus d'image ; tourelle en panne, plus de tir. Un vol déjà lancé va à son terme.
@@ -70,6 +81,10 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 
 - La tourelle suit la souris à la vitesse de ses moteurs. L'azimut et le site sont relatifs au vaisseau : l'azimut se lit sur le pourtour du radar, le site sur l'échelle à sa droite.
 - Les instruments sont dessinés sur la vue, sans panneau qui la masque.
+- Le radar a plusieurs portées (touche R) ; il ne montre et ne propose que ce qui est à portée. À l'apparition d'un agresseur, il prend la plus petite portée qui le contient.
+- Accrochage : le clic droit accroche la cible choisie, la plus proche du viseur à défaut. La tourelle la suit alors seule, à la vitesse de ses moteurs, et vise le point de rencontre pour un agresseur ; le tireur garde la détente. Un second clic droit la relâche. L'accrochage est perdu sans radar, sans tourelle ou sans cible. Son tir est moins précis qu'une visée manuelle parfaite.
+- Les chances de toucher notre vaisseau croissent avec sa longueur, jusqu'à un plafond.
+- La fin du vol est annoncée à l'écran, avec le lieu d'amarrage ; le temps restant se lit à la tourelle.
 - Le radar propose l'agresseur, puis les vaisseaux qu'il détecte. La cible choisie donne sa distance, sa vitesse d'approche et le temps de vol du projectile. Contre l'agresseur, le viseur marque le point à viser.
 - Un vaisseau sans tourelle ne riposte pas : il cède ou tient jusqu'à la fin. Plus il est court, moins il est touché.
 - Le tir est libre hors attaque et reste sans effet sur les autres vaisseaux. Il est verrouillé à quai et impossible quand la tourelle est en panne.
@@ -109,8 +124,10 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T25 : une soute vide est attaquée ; se rendre n'y coûte rien.
 - IN-T26 : le départ d'un vol ordinaire expose comme un éloignement.
 - IN-T27 : la bande d'un contrat de chasse attaque son preneur au lieu visé ; la repousser paie la prime et la somme, lui échapper laisse le contrat ouvert.
-- IN-T28 : sur un vol ordinaire, la rencontre a lieu avant l'arrivée.
+- IN-T28 : sur un vol ordinaire, la rencontre a lieu avant l'arrivée, et le vol continue après elle.
 - IN-T29 : seul un État propose une chasse, autour d'un de ses lieux.
+- IN-T30 : ni les pirates ni la marine ne tirent avant la fin de l'approche ; la durée à tenir court ensuite.
+- IN-T31 : une chasse remplie ouvre les contrats réservés de l'État qui l'a émise, pas ceux des autres clients.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

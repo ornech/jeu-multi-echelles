@@ -54,8 +54,8 @@ signal personal_item_transfer_requested(item: int, target: String, to: int)
 ## Accept or deliver a perceived parcel request (quete-du-colis-personnel.md): `kind` is
 ## `quest_accept` or `quest_deliver`, `handle` the rank the server gave.
 signal quest_requested(kind: String, handle: int)
-## The quests of each aboard image, for the Datapad.
-signal quests_received(quests: Array)
+## The quests of each aboard image and its tick, for the Datapad.
+signal quests_received(quests: Array, tick: int)
 ## The authorities that want the character, for the Datapad.
 signal wanted_received(wanted: Array)
 ## The character finished what the galley served: a coffee, or else a meal.
@@ -541,6 +541,12 @@ func _hands_state() -> String:
 			position_m.y, facing_m.x, facing_m.y, staged, slots, _presumed.keys(), handling.size()]
 
 
+## Draws the deck, or spares the drawing under a view that hides it. The life aboard goes on.
+func draw_deck(wanted: bool) -> void:
+	_viewport.render_target_update_mode = \
+			SubViewport.UPDATE_WHEN_VISIBLE if wanted else SubViewport.UPDATE_DISABLED
+
+
 func _ready() -> void:
 	stretch = true
 	wardrobe.start("equipage")
@@ -588,7 +594,7 @@ func receive(message: Dictionary) -> void:
 	_fitting_left_ms = float(message.get("fitting_until_ms", world_ms)) - world_ms
 	TraceLog.tick = int(message.get("tick", TraceLog.tick))
 	quests = message.get("quests", [])
-	quests_received.emit(quests)
+	quests_received.emit(quests, int(message.get("tick", 0)))
 	_receive_wanted(message.get("wanted", []))
 	wanted_received.emit(wanted)
 	interception = message.get("interception", {})
@@ -1074,8 +1080,9 @@ static func _quest_person_id(quest: Dictionary) -> String:
 ## of an accepted request waits the same way at its station (QC-R11), empty-handed.
 func _sync_quest_requesters() -> void:
 	var open := {}
+	var at_counter := _has_police_counter()
 	for quest: Dictionary in quests:
-		if _quest_met_here(quest):
+		if _quest_met_here(quest) and not (at_counter and QuestTexts.is_hunt(quest)):
 			open[_quest_person_id(quest)] = quest.get("stage") == "offered" \
 					and QuestTexts.entrusts_parcel(quest)
 	if not docked or _port_passers == null:
@@ -1521,6 +1528,13 @@ func _choose(digit: int) -> void:
 			_shop_pending = true
 			shop_item_requested.emit(_port_module_of(shown_room), int(offers[digit - 1].offer))
 		return
+	if order_menu == "hunts":
+		var hunts := _hunts_offered()
+		order_menu = ""
+		if digit >= 1 and digit <= hunts.size():
+			quest_requested.emit("quest_accept", int(hunts[digit - 1].handle))
+		_show_state()
+		return
 	if order_menu == "shipyard":
 		_choose_vessel(digit)
 		return
@@ -1610,6 +1624,8 @@ func _order_lines() -> PackedStringArray:
 				"price": int(offers[i].price_credits)})])
 		listed.append(texts.text("client.aboard.order_cancel"))
 		return listed
+	if order_menu == "hunts":
+		return _hunt_lines()
 	if order_menu == "shipyard":
 		return _shipyard_lines()
 	if order_menu == "shipyard_deal":
@@ -2360,11 +2376,13 @@ func _world_interactions() -> Array:
 						int(prop.get("subject", "0"))):
 					continue
 				var shop := _shop_of(prop) if declared.is_empty() else ""
-				if (declared.is_empty() and shop.is_empty()) or declared == "cargo_container":
+				var police := declared.is_empty() and _is_police_counter(prop) and _police_receives()
+				if (declared.is_empty() and shop.is_empty() and not police) \
+						or declared == "cargo_container":
 					continue
 				var point: Vector2 = prop.rect.get_center()
 				# Wide service desks are usable along their surface, not only opposite their centre.
-				if str(prop.get("kind", "")) in ["counter", "service_counter", "berth"] \
+				if police or str(prop.get("kind", "")) in ["counter", "service_counter", "berth"] \
 						or (str(prop.get("kind", "")) == "console" \
 							and not str(prop.get("service_id", "")).is_empty()):
 					point = position_m.clamp(prop.rect.position, prop.rect.end)
@@ -2382,6 +2400,8 @@ func _world_interactions() -> Array:
 					if _shop_pending:
 						continue
 					action = "shop_order"
+				if police:
+					action = "hunts"
 				if action.is_empty():
 					action = "screen" if not screen.is_empty() else ""
 				if action.is_empty():
@@ -2916,9 +2936,10 @@ func handle_game_input(event: InputEvent) -> void:
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "intercom":
 		_open_intercom_menu()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and _event_key(event) == KEY_E and interaction.get("action", "") in ["canteen_order", "canteen_return", "canteen_sit", "shop_order"]:
+	elif event is InputEventKey and event.pressed and not event.echo and _event_key(event) == KEY_E and interaction.get("action", "") in ["canteen_order", "canteen_return", "canteen_sit", "shop_order", "hunts"]:
 		match str(interaction.action):
 			"canteen_order": order_menu = "canteen"
+			"hunts": order_menu = "hunts"
 			"shop_order":
 				_shop_shown = str(interaction.shop)
 				order_menu = "shop" if _vessels_sold_in(_shop_shown).is_empty() else "shipyard"
@@ -4644,14 +4665,50 @@ func _police_say(name: String, key: String, said := "") -> void:
 	bubble.visible = true
 
 
+static func _is_police_counter(prop: Dictionary) -> bool:
+	return str(prop.get("service_id", "")) in ["police", "police_poste"] \
+			and str(prop.get("kind", "")) in ["service_counter", "desk"]
+
+
+func _has_police_counter() -> bool:
+	return _station_plan != null and _station_plan.props.any(_is_police_counter)
+
+
+## The counter serves whoever the police is not dealing with.
+func _police_receives() -> bool:
+	return docked and not cuffed and (_police_status.is_empty() \
+			or bool(_police_status.get("closed", false)))
+
+
+## The hunting contracts the State of this port offers at its police counters.
+func _hunts_offered() -> Array:
+	return quests.filter(func(quest: Dictionary) -> bool:
+		return quest.get("stage") == "offered" and _quest_met_here(quest) \
+				and QuestTexts.is_hunt(quest))
+
+
+func _hunt_lines() -> PackedStringArray:
+	var hunts := _hunts_offered()
+	if hunts.is_empty():
+		return PackedStringArray([texts.text("client.police.no_hunt"),
+				texts.text("client.aboard.order_cancel")])
+	var listed := PackedStringArray([texts.text("client.police.hunts",
+			{"state": str(hunts[0].get("asking_state", ""))})])
+	for hunt: Dictionary in hunts:
+		listed.append("%d : %s" % [listed.size(),
+				texts.text("client.police.hunt", QuestTexts.params(texts, hunt))])
+	listed.append(texts.text("client.police.hunt_terms"))
+	listed.append(texts.text("client.aboard.order_cancel"))
+	return listed
+
+
 ## Spawn behind the local counter; only the connected floor is considered for deployment.
 func _police_posts() -> Array:
 	var posts: Array = []
 	if _station_plan == null:
 		return posts
 	for prop: Dictionary in _station_plan.props:
-		if str(prop.get("service_id", "")) not in ["police", "police_poste"] \
-				or str(prop.kind) not in ["service_counter", "desk"]:
+		if not _is_police_counter(prop):
 			continue
 		var room := str(prop.piece)
 		var front := Vector2.DOWN.rotated(float(prop.get("turns", 0)) * PI * 0.5)
@@ -7024,6 +7081,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			if not _vessels_sold_in(str(interaction.shop)).is_empty():
 				return texts.text("client.shipyard.consult")
 			return texts.text("client.shop.order", {"shop": str(interaction.shop)})
+		"hunts":
+			return texts.text("client.police.consult")
 		"canteen_order":
 			return texts.text("client.canteen.order")
 		"canteen_return":

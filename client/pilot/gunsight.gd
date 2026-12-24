@@ -2,16 +2,21 @@ extends Control
 ## The marks laid over what is seen outside. From the cockpit: a bracket on the hull of the attacker,
 ## or an arrow at the edge towards it. At the turret: the reticle, the same marks on the target
 ## selected on the radar, the point to shoot at when it is the attacker, and the window frame. The
-## mouse then turns the turret, its left button fires, its wheel and its right button select a target.
+## mouse then turns the turret, its left button fires, its right button locks the target, its wheel
+## and its middle button select one; R changes the range of the radar.
 
 ## The wheel asked for the next target (1) or the previous one (-1).
 signal target_stepped(step: int)
-## The right button asked for the target nearest to the line of sight.
+## The middle button asked for the target nearest to the line of sight.
 signal target_nearest_asked
+## The right button asked to lock the target selected, or to release it.
+signal lock_asked
+signal range_asked
 
 const Combat := preload("res://pilot/combat.gd")
 const HUD := Color("b9d3cd")
 const HOSTILE := Color("e0705a")
+const LOCKED := Color("e8c070")
 const EDGE := 46.0
 
 var texts: RefCounted
@@ -47,10 +52,21 @@ func _input(event: InputEvent) -> void:
 			match event.button_index:
 				MOUSE_BUTTON_WHEEL_UP: target_stepped.emit(-1)
 				MOUSE_BUTTON_WHEEL_DOWN: target_stepped.emit(1)
-				MOUSE_BUTTON_RIGHT: target_nearest_asked.emit()
+				MOUSE_BUTTON_MIDDLE: target_nearest_asked.emit()
+				MOUSE_BUTTON_RIGHT: lock_asked.emit()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_R:
+		range_asked.emit()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## A distance in metres, in kilometres when it is long.
+func length_of(metres: float) -> String:
+	if metres < 10000.0:
+		return texts.text("client.combat.distance", {"v": roundi(metres)})
+	return texts.text("client.mfd.unit.km", {"v": roundi(metres / 1000.0)})
 
 
 ## Where `point`, in the frame of the vessel, falls on the view, INF behind it.
@@ -80,9 +96,25 @@ func _draw() -> void:
 	if not target.is_empty():
 		_paint_mark(target.at, combat.their_size().z if target.hostile else 0.0,
 				HOSTILE if target.hostile else HUD)
-		if target.hostile and combat.fighting() and combat.turret_works():
+		if target.hostile and combat.fighting() and not combat.approaching() \
+				and combat.turret_works():
 			_paint_lead()
+		if combat.tracking:
+			_paint_lock(target.at)
 	_paint_turret()
+
+
+## The lock closes around the target, then stays around it.
+func _paint_lock(point: Vector3) -> void:
+	var at := place(point)
+	if at == Vector2.INF:
+		return
+	var turn := PI / 4.0 * (1.0 - combat.lock)
+	var half := lerpf(64.0, 30.0, combat.lock)
+	var corners := PackedVector2Array()
+	for corner in 5:
+		corners.append(at + Vector2.UP.rotated(turn + corner * PI / 2.0) * half)
+	draw_polyline(corners, LOCKED if combat.locked() else Color(LOCKED, 0.5), 1.8, true)
 
 
 ## Before the first layout the glass has no size: there is nowhere to draw the marks.
@@ -111,8 +143,7 @@ func _paint_mark(point: Vector3, length: float, colour: Color) -> void:
 				tip - Vector2(0, corner.y * half * 0.4)]), colour, 1.8, true)
 	# The turret has its instruments for the distance.
 	if not manned:
-		draw_string(ThemeDB.fallback_font, at + Vector2(half + 8, 5), texts.text("client.combat.distance",
-				{"v": roundi(point.length())}), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
+		draw_string(ThemeDB.fallback_font, at + Vector2(half + 8, 5), length_of(point.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
 
 
 ## Where to aim for a projectile fired now to meet the attacker, as the radar computes it.

@@ -283,6 +283,11 @@ impl LiveState {
         }
         self.interceptions.follow(fact);
         self.reputation.follow(fact, &self.delivery, &self.cargo);
+        if let Some((hunter, place)) = self.quests.hunt_fulfilled_by(fact)
+            && let Some(state) = self.interceptions.state_of(place)
+        {
+            self.reputation.hunt_fulfilled(hunter, state);
+        }
         if let FactPayload::Declared(lost) = fact.payload()
             && lost.fact.name == crate::cargo::CONTAINER_DAMAGED
             && let (Some(container), Some(good), Some(quantity)) = (

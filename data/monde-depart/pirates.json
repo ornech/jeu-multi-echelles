@@ -12,14 +12,16 @@
   "proies": [{"classe": "slocum", "part_pour_cent": 50}],
   "effets_des_equipements": {"protection": "armor", "canon": "cannon_power", "detection": "detection", "esquive": "evasion"},
   "delai": 4,
+  "approche": 24,
   "duree": 22,
   "delai_de_reponse": 2,
+  "vol_apres_la_chasse": 48,
   "repit": 720,
   "reparation": 120,
   "prime_credits": 400,
   "blesses_pour_mille": 150,
   "statut": "DÉCISION DE CONCEPTION",
-  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé ; danger lié à la zone et aux factions, clan épargné ; petite classe attaquée moitié moins) et 2026-12-24 (prime payée par l'État du lieu, repoussé ou détruit ; soute vide attaquée comme une soute pleine, danger doublé près des stations, capitales et bases secondaires) ; valeurs choisies par Claude les 2026-12-23 et 2026-12-24, à confirmer par JF",
+  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé ; danger lié à la zone et aux factions, clan épargné ; petite classe attaquée moitié moins) et 2026-12-24 (prime payée par l'État du lieu, repoussé ou détruit ; soute vide attaquée comme une soute pleine, agresseur vu venir de loin, danger doublé près des stations, capitales et bases secondaires) ; valeurs choisies par Claude les 2026-12-23 et 2026-12-24, à confirmer par JF",
   "provisoire": true,
   "remplace_par": "Déplacements réels des vaisseaux pirates et choix de leurs proies"
 }

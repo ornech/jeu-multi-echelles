@@ -16,6 +16,8 @@ const COLOR_BLIP := Color("#8ff0c8")
 const COLOR_VECTOR := Color("#4fb08a")
 const COLOR_OWN := Color("#f0e08f")
 const COLOR_TEXT := Color("#b7e0cf")
+const COLOR_CONVERGING := Color("#e8c070")
+const COLOR_THREAT := Color("#ff6a4d")
 
 var texts: Texts
 ## Scales offered, in km, and the one shown.
@@ -35,6 +37,11 @@ var last_image := {}
 var arrived_ms := -1
 var duration_ms := FIRST_PERIOD_MS
 var status := Label.new()
+## When a contact is told as converging, from `radar.json`.
+var watch: Dictionary = {}
+## What `first_converging` found, and the attacker {registration, vessel_class, at}; empty when none.
+var converging: Dictionary = {}
+var threat: Dictionary = {}
 
 
 func _init() -> void:
@@ -44,6 +51,7 @@ func _init() -> void:
 	scale_index = scales.find(settings["start_km"])
 	labelled = int(settings["labelled"])
 	labels = int(settings["start_labels"])
+	watch = settings["watch"]
 	add_child(status)
 
 
@@ -133,12 +141,37 @@ func at(blip: Dictionary, now_ms: int) -> Array:
 	]
 
 
+## The contact that will first pass close to the vessel if both keep their course, as {blip,
+## distance_m, in_s}: where it will pass, and in how many real seconds. Empty when none does.
+func first_converging(now_ms: int) -> Dictionary:
+	var first := {}
+	var close := float(watch.miss_km) * 1000.0
+	for blip: Dictionary in blips:
+		var p := at(blip, now_ms)
+		var v := [(blip.to[0] - blip.from[0]) / duration_ms, (blip.to[1] - blip.from[1]) / duration_ms]
+		var speed2: float = v[0] * v[0] + v[1] * v[1]
+		if speed2 <= 0.0 or p[0] * p[0] + p[1] * p[1] <= close * close:
+			continue
+		var in_ms: float = -(p[0] * v[0] + p[1] * v[1]) / speed2
+		if in_ms <= 0.0 or in_ms > float(watch.within_s) * 1000.0:
+			continue
+		var x: float = p[0] + v[0] * in_ms
+		var y: float = p[1] + v[1] * in_ms
+		var miss := sqrt(x * x + y * y)
+		if miss <= close and (first.is_empty() or in_ms / 1000.0 < first.in_s):
+			first = {"blip": blip, "distance_m": miss, "in_s": in_ms / 1000.0}
+	return first
+
+
 ## What a frame shows at `now_ms`: the blips within the scale, nearest first, with their shown
 ## position, vector and, for the nearest, their label.
 func frame(now_ms: int) -> Array[Dictionary]:
 	var limit := scale_m()
 	var seen: Array[Dictionary] = []
 	for blip: Dictionary in blips:
+		# The attacker is drawn where it attacks from.
+		if not threat.is_empty() and blip.registration == threat.registration:
+			continue
 		var p := at(blip, now_ms)
 		var distance := sqrt(p[0] * p[0] + p[1] * p[1])
 		if distance <= limit:
@@ -182,10 +215,22 @@ func _draw() -> void:
 		if not item.vector.is_empty():
 			draw_line(point, point + Vector2(item.vector[0], -item.vector[1]) * per_metre,
 					COLOR_VECTOR, 1.0)
-		draw_circle(point, BLIP_RADIUS, COLOR_BLIP)
+		var coming: bool = not converging.is_empty() \
+				and is_same(converging.blip, item.blip)
+		draw_circle(point, BLIP_RADIUS, COLOR_CONVERGING if coming else COLOR_BLIP)
+		if coming:
+			draw_dashed_line(point, centre, COLOR_CONVERGING, 1.0)
 		if not item.label.is_empty():
 			draw_string(font, point + Vector2(6.0, -4.0), item.label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_TEXT)
+	if not threat.is_empty():
+		# Beyond the scale, the attacker stays on the rim in its direction.
+		var way := Vector2(threat.at[0], -threat.at[1]) * per_metre
+		var point := centre + way.limit_length(radius)
+		draw_dashed_line(point, centre, COLOR_THREAT, 1.0)
+		draw_circle(point, BLIP_RADIUS + 1.0, COLOR_THREAT)
+		draw_string(font, point + Vector2(6.0, -4.0), threat.registration,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_THREAT)
 
 
 func _show_status() -> void:

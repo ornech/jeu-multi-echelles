@@ -2065,7 +2065,7 @@ msgid "client.mfd.plan.destination"
 msgstr "DESTINATION {name} ({body})"
 
 msgid "client.mfd.plan.flight"
-msgstr "VOL ESTIMÉ"
+msgstr "VOL ESTIMÉ (même astre, sans saut)"
 
 msgid "client.mfd.plan.distance"
 msgstr "Distance"
@@ -2290,7 +2290,10 @@ msgid "client.pilot.jump.target"
 msgstr "Cible : {name} (×{v})"
 
 msgid "client.pilot.jump.no_target"
-msgstr "Aucune cible : PLAN"
+msgstr "Aucune cible"
+
+msgid "client.pilot.jump.how"
+msgstr "Un saut mène à un autre astre. Sur PLAN : CORPS pour choisir l'astre, puis CIBLE (à quai : DÉGAGER)."
 
 msgid "client.pilot.jump.ready"
 msgstr "PRÊT"
@@ -2309,6 +2312,9 @@ msgstr "FREINAGE EN COURS"
 
 msgid "client.pilot.jump.reserve_too_low"
 msgstr "RÉSERVE INSUFFISANTE"
+
+msgid "client.pilot.docked"
+msgstr "Vol terminé : amarrage automatique à {station}."
 
 msgid "cargo_unknown_container"
 msgstr "Opération refusée : caisson inconnu ou absent de votre vaisseau."
@@ -3313,6 +3319,9 @@ msgstr "En échange : {reward}."
 msgid "client.datapad.notice.quest_answered"
 msgstr "Une réponse vous est confiée. {said}"
 
+msgid "client.datapad.notice.quest_hunt_fulfilled"
+msgstr "Contrat de chasse rempli : {asking_state} vous doit {reward}. Votre réputation y grandit."
+
 msgid "client.datapad.notice.quest_ended"
 msgstr "Engagement terminé. {said}"
 
@@ -3715,6 +3724,21 @@ msgstr "{shop} : que prenez-vous ?"
 msgid "client.shop.offer"
 msgstr "{item} — {price} crédit(s)"
 
+msgid "client.police.consult"
+msgstr "E : Contrats de chasse (police)"
+
+msgid "client.police.hunts"
+msgstr "Contrats de chasse, {state} :"
+
+msgid "client.police.hunt"
+msgstr "{target_band}, près de {target_place} : {reward}, sous {days} jours"
+
+msgid "client.police.hunt_terms"
+msgstr "Mettez la bande en fuite : il faut une tourelle en état. La prime s'ajoute à la somme."
+
+msgid "client.police.no_hunt"
+msgstr "Police : aucun contrat de chasse pour l'instant."
+
 msgid "client.shop.order"
 msgstr "E : Acheter ({shop})"
 
@@ -3847,11 +3871,23 @@ msgstr "TIR VERROUILLÉ À QUAI"
 msgid "client.turret.radar_out"
 msgstr "RADAR HORS SERVICE : VISÉE À VUE"
 
+msgid "client.turret.arrival"
+msgstr "Arrivée à quai dans {time}"
+
+msgid "client.turret.lock_held"
+msgstr "CIBLE ACCROCHÉE"
+
+msgid "client.turret.lock_coming"
+msgstr "ACCROCHAGE…"
+
+msgid "client.turret.range"
+msgstr "PORTÉE {v} km"
+
 msgid "client.turret.unit.m_s"
 msgstr "{v} m/s"
 
 msgid "client.turret.controls"
-msgstr "Souris : orienter   Clic gauche : tirer   Molette : changer de cible   Clic droit : cible la plus proche du viseur   Échap : quitter"
+msgstr "Souris : orienter   Clic gauche : tirer   Clic droit : accrocher ou relâcher la cible   Molette : cible suivante   Clic milieu : cible du viseur   R : portée du radar   Échap : quitter"
 
 msgid "client.combat.our_hull"
 msgstr "Notre coque"
@@ -3863,7 +3899,22 @@ msgid "client.combat.surrender"
 msgstr "Se rendre et ouvrir la soute"
 
 msgid "client.combat.attacked_by"
-msgstr "Attaque : {class} {registration}"
+msgstr "DANGER : {class} {registration} à portée de tir"
+
+msgid "client.combat.coming"
+msgstr "ALERTE : {class} {registration} en route d'interception"
+
+msgid "client.combat.in_range"
+msgstr "À portée de tir dans {seconds} s"
+
+msgid "client.combat.converging"
+msgstr "VEILLE : {vessel} en route convergente"
+
+msgid "client.combat.passes"
+msgstr "Passera à {km} km dans {seconds} s"
+
+msgid "client.combat.detected"
+msgstr "Alerte radar : vaisseau hostile en approche, à portée dans {seconds} s. Rejoignez la tourelle ou le poste de pilotage"
 
 msgid "client.combat.hold_out"
 msgstr "Fuite possible dans {seconds} s"

@@ -6,6 +6,7 @@ extends RefCounted
 ## key (contract, kind, value) plays the part of the fact identifier and never repeats.
 
 const SETTINGS := "res://data/datapad.json"
+const QuestTexts := preload("res://scripts/quest_texts.gd")
 const ENDED := ["completed", "failed", "defaulted", "seized", "expired"]
 ## Readings without effect after which an asked close is taken back.
 const CLOSE_READINGS := 2
@@ -58,8 +59,9 @@ func pages() -> Array:
 
 
 ## Reads the quests of one aboard image. Returns the notifications of the change: an engagement
-## taken, a reply to bring back, an engagement ended (delivered or failed); none at the first reading.
-func ingest_quests(list: Array) -> Array:
+## taken, a reply to bring back, an engagement ended (delivered or failed), a hunt fulfilled, which
+## alone ends one before its term `due`; none at the first reading.
+func ingest_quests(list: Array, tick := 0) -> Array:
 	var accepted := list.filter(func(quest: Dictionary) -> bool: return quest.get("stage") != "offered")
 	var fresh: Array = []
 	if _quests_read:
@@ -75,7 +77,10 @@ func ingest_quests(list: Array) -> Array:
 				fresh.append({"kind": "quest_answered", "params": quest})
 		for key: String in before:
 			if not now.has(key):
-				fresh.append({"kind": "quest_ended", "params": before[key]})
+				var gone: Dictionary = before[key]
+				var fulfilled := QuestTexts.is_hunt(gone) and tick < int(gone.get("due", 0))
+				fresh.append({"kind": "quest_hunt_fulfilled" if fulfilled else "quest_ended",
+						"params": gone})
 	quests = accepted
 	_quests_read = true
 	return fresh

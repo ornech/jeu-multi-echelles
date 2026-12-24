@@ -5684,6 +5684,8 @@ func test_jump_lever() -> bool:
 	lever.fire_asked.connect(func(to: String, overdrive: int) -> void: fired.append([to, overdrive]))
 	lever._fired()
 	expect(fired.is_empty(), "TIRER fired without a target")
+	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.how"),
+			"without a target, how to choose one: %s" % lever._lamp.text)
 	lever.aim("Quai Lointain", 3e11)
 	lever.follow(full, {})
 	lever._fired()
@@ -7290,6 +7292,58 @@ func test_quest_hunt() -> bool:
 	return true
 
 
+## A port with a police counter offers its hunts there, not through a stranger of the hall; the
+## Datapad tells a fulfilled contract from one that ran out.
+func test_hunts_at_the_police_counter() -> bool:
+	var hunt := {"handle": 7, "stage": "offered", "text": "quest.pirate_hunt.offered",
+		"requester": "Ada", "requester_station": "quest-test", "recipient": "Ada",
+		"recipient_station": "quest-test", "target_band": "Les Crampons", "target_place": "Luna",
+		"asking_state": "Tycho", "reward_credits": 600, "ready": false,
+		"delay_ms": 20 * 86_400_000, "here": true}
+	var layout := _quest_port_layout()
+	layout.modules[1].merge({"module": "police", "turns": 0}, true)
+	var view := _new_aboard()
+	view.take_port_layout({"dock": 1, "layout": layout})
+	view.dock_name = "quest-test"
+	var message := _polo_message()
+	message["quests"] = [hunt]
+	view.receive(message)
+	expect(view.quest_requesters.is_empty(), "somebody offers the hunt in the hall")
+	var counters := view._station_plan.props.filter(AboardView._is_police_counter)
+	expect(not counters.is_empty(), "the port has no police counter")
+	if counters.is_empty():
+		view.free()
+		return true
+	var found := {}
+	for k in 16:
+		view.position_m = Rect2(counters[0].rect).get_center() + Vector2.from_angle(TAU * k / 16) * 1.1
+		view._process(1.0 / 30.0)
+		if view.interaction_near().get("action", "") == "hunts":
+			found = view.interaction_near()
+			break
+	expect(not found.is_empty(), "the police counter offers nothing: %s" % [[view.shown_room, view.docked, counters]])
+	var asked := []
+	view.quest_requested.connect(func(action: String, handle: int) -> void:
+		asked.append([action, handle]))
+	_press(view, KEY_E)
+	expect(view.order_menu == "hunts", "the menu is %s" % view.order_menu)
+	var listed := "\n".join(view._hunt_lines())
+	for word: String in ["Tycho", "Les Crampons", "Luna", "600"]:
+		expect(word in listed, "the counter hides %s: %s" % [word, listed])
+	_press(view, KEY_1)
+	expect(asked == [["quest_accept", 7]] and view.order_menu.is_empty(), "asked: %s" % [asked])
+	view._police_status = {"closed": false}
+	expect(not view._police_receives(), "the police serves whoever it is dealing with")
+	view.free()
+	var held := hunt.merged({"stage": "accepted", "due": 100}, true)
+	for past: Array in [[50, "quest_hunt_fulfilled"], [100, "quest_ended"]]:
+		var pad := DatapadModel.new()
+		pad.ingest_quests([held], 10)
+		var news := pad.ingest_quests([], past[0])
+		expect(news.size() == 1 and news[0].kind == past[1], "at %d: %s" % [past[0], news])
+	return true
+
+
 ## What the person of `quest` says to the player in contact with it.
 func _quest_said(view: AboardView, quest: Dictionary) -> String:
 	var person: Avatar = view.quest_requesters.get(AboardView._quest_person_id(quest))
@@ -7618,6 +7672,85 @@ func _fought(fight: Node, at_each_step := Callable()) -> Array:
 	return outcomes
 
 
+## The attacker is seen from far away, comes in range at the moment told, and no one fires before.
+func test_attacker_seen_coming() -> bool:
+	var message := _attacked_message([{"hp": 10}])
+	message.interception.attack.contact_ms = 1000000 + 24 * 60000
+	message.interception.attack.until_ms = 1000000 + 46 * 60000
+	var fight := Combat.new()
+	fight.rng.seed = 5
+	var told := []
+	fight.began.connect(func() -> void: told.append("began"))
+	fight.reached.connect(func() -> void: told.append("reached"))
+	fight.fired.connect(func(_ours: bool) -> void: told.append("fired"))
+	fight.take(message, 24.0)
+	var far: float = fight.attacker.length()
+	expect(fight.approaching() and is_equal_approx(fight.contact_s, 60.0) and far > 2e7,
+			"seen at %.0f m, %.1f s before" % [far, fight.contact_s])
+	expect(fight.lead() == fight.attacker, "no lead out of range")
+	var nearer := far
+	while fight.approaching() and told == ["began"]:
+		fight.step(0.1)
+		expect(fight.attacker.length() <= nearer + 1.0, "it moves away at %.1f s" % fight.contact_s)
+		nearer = fight.attacker.length()
+	expect(told == ["began", "reached"], "during the approach: %s" % [told])
+	expect(nearer < float(fight.settings.range_m), "in range at %.0f m" % nearer)
+	# The clock of a later message does not send it back.
+	message.world_time_ms = 1000000 + 23 * 60000
+	fight.take(message, 24.0)
+	expect(not fight.approaching(), "it goes back")
+	for i in 300:
+		fight.step(0.1)
+	expect("fired" in told and told.count("reached") == 1, "then the fight: %s" % [told.slice(0, 4)])
+	fight.free()
+	return true
+
+
+## The three levels of alert, on the panel of the encounter.
+func test_alert_levels() -> bool:
+	var texts := Texts.new()
+	var radar := RadarPanel.new()
+	radar.texts = texts
+	var ship := func(x: int, y: int, name: String) -> Dictionary:
+		return {"dx_m": x, "dy_m": y, "vessel_class": "vessel_class.polo", "registration": name}
+	# One comes straight at us, one passes far away, one goes with us, one is already alongside.
+	radar.receive(_radar_message(1, [ship.call(20000000, 0, "A"), ship.call(20000000, 9000000, "B"),
+			ship.call(0, 5000000, "C"), ship.call(1000, 0, "D")]), 1000)
+	expect(radar.first_converging(1000).is_empty(), "a first image tells no course")
+	radar.receive(_radar_message(2, [ship.call(19000000, 0, "A"), ship.call(19000000, 9000000, "B"),
+			ship.call(0, 5000000, "C"), ship.call(900, 0, "D")]), 3000)
+	radar.receive(_radar_message(3, [ship.call(18000000, 0, "A"), ship.call(18000000, 9000000, "B"),
+			ship.call(0, 5000000, "C"), ship.call(800, 0, "D")]), 5000)
+	var first := radar.first_converging(7000)
+	expect(not first.is_empty() and first.blip.registration == "A" and absf(first.in_s - 36.0) < 0.5
+			and first.distance_m < 1.0, "converging: %s" % [first])
+	var message := _attacked_message()
+	message.interception.attack.contact_ms = 1000000 + 24 * 60000
+	message.interception.attack.until_ms = 1000000 + 46 * 60000
+	var fight := Combat.new()
+	var panel := EncounterPanel.new(texts, fight)
+	var glass := Control.new()
+	root.add_child(glass)
+	glass.add_child(panel)
+	panel.refresh()
+	expect(not panel.visible, "an alert without a cause")
+	panel.converging = first
+	panel.refresh()
+	expect(panel.visible and panel._title.text.begins_with("VEILLE"), panel._title.text)
+	fight.take(message, 24.0)
+	panel.refresh()
+	expect(panel._title.text.begins_with("ALERTE") and "60" in panel._detail.text
+			and not panel._bars.visible, panel._title.text + panel._detail.text)
+	while fight.approaching():
+		fight.step(0.5)
+	panel.refresh()
+	expect(panel._title.text.begins_with("DANGER") and panel._bars.visible, panel._title.text)
+	glass.free()
+	fight.free()
+	radar.free()
+	return true
+
+
 func test_attack_outcomes() -> bool:
 	var fight := _fight()
 	expect(fight.fighting() and is_equal_approx(fight.left_s, 55.0),
@@ -7917,6 +8050,86 @@ func test_turret_traverse() -> bool:
 	return true
 
 
+## A locked turret follows the attacker by itself, whatever the hand does, and shoots it down.
+func test_turret_lock() -> bool:
+	var fight := _fight()
+	fight.at_turret = true
+	fight.toggle_lock()
+	expect(not fight.tracking, "nothing to lock without a target")
+	fight.designate({"id": "BP-12", "hostile": true, "at": fight.attacker})
+	fight.toggle_lock()
+	expect(fight.tracking and not fight.locked(), "the lock takes a while")
+	for i in 420:
+		fight.step(1.0 / 60.0)
+	expect(fight.locked(), "still not locked after 7 s")
+	fight.turn(Vector2(400, 0))
+	fight.step(1.0 / 60.0)
+	expect((fight.aim() * Vector3.FORWARD).angle_to(fight.lead()) < deg_to_rad(1.0),
+			"off the point to shoot at by %.1f°"
+			% rad_to_deg((fight.aim() * Vector3.FORWARD).angle_to(fight.lead())))
+	fight.trigger = true
+	var outcomes := _fought(fight)
+	expect(outcomes.size() == 1 and outcomes[0][0] == "repelled", "locked: %s" % [outcomes])
+	fight.free()
+	fight = _fight()
+	fight.designate({"id": "R01", "hostile": false, "at": Vector3(3000, 0, 0)})
+	fight.toggle_lock()
+	for i in 240:
+		fight.step(1.0 / 60.0)
+	expect(fight.locked() and is_equal_approx(fight.yaw, PI / 2.0), "a contact is followed too")
+	fight.designate({"id": "R02", "hostile": false, "at": Vector3(-3000, 0, 0)})
+	expect(fight.tracking and not fight.locked(), "another target is locked anew")
+	fight.designate({})
+	expect(not fight.tracking, "without a target the hand is back")
+	fight.free()
+	return true
+
+
+## Images that come too slowly make the outside drawn with fewer pixels, once per while and no further
+## than the least scale; the deck hidden under the pilot view is not drawn (non-regression: slow fights).
+func test_drawing_lightened() -> bool:
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	for i in 200:
+		view._lighten(0.016)
+	expect(is_equal_approx(view.windshield.viewport.scaling_3d_scale, 1.0), "fast enough, still lightened")
+	view._lighten(2.0)
+	for i in 60:
+		view._lighten(0.040)
+	expect(is_equal_approx(view.windshield.viewport.scaling_3d_scale, 0.75),
+			"at 25 images/s the scale is %.2f" % view.windshield.viewport.scaling_3d_scale)
+	for i in 300:
+		view._lighten(0.040)
+	expect(is_equal_approx(view.near_field.viewport.scaling_3d_scale, 0.6), "the least scale is not kept")
+	view.free()
+	var deck := _new_aboard()
+	deck.draw_deck(false)
+	expect(deck._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the deck is drawn")
+	deck.draw_deck(true)
+	expect(deck._viewport.render_target_update_mode == SubViewport.UPDATE_WHEN_VISIBLE, "no deck any more")
+	deck.free()
+	return true
+
+
+## The end of a flight at its berth is told for a while.
+func test_arrival_told() -> bool:
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	var message := _pilot_message(0, 0)
+	message.vessel.berth = null
+	view.take_pilot(message, 0)
+	var berthed: Dictionary = message.duplicate(true)
+	berthed.vessel.berth = "Quai Berceau"
+	view.take_pilot(berthed, Time.get_ticks_msec())
+	expect("Quai Berceau" in view._notice.text, "the arrival is not told: « %s »" % view._notice.text)
+	view._notice_until_ms = 1
+	view._process(0.016)
+	expect(view._notice.text.is_empty(), "the notice stays: « %s »" % view._notice.text)
+	view.free()
+	return true
+
+
 ## After a lost fight, the turret and the radar work again once repaired.
 func test_turret_repaired_after_a_defeat() -> bool:
 	var fight := _fight()
@@ -7950,12 +8163,17 @@ func test_turret_targets() -> bool:
 	view.radar.receive(_radar_message(1, [_blip(3.0e6, 4.0e6, "R01"), _blip(-2.0e7, 0.0, "R02"),
 			_blip(-4.0e7, 0.0, "")]), Time.get_ticks_msec())
 	view._process(0.016)
-	expect(instruments._targets.size() == 3, "an echo without a name is left out of the scope")
 	expect(view.near_field.visible, "the barrels are seen without an attack")
 	expect(instruments.target().is_empty(), "nothing is selected at first")
 	instruments.step_target(1)
 	expect(instruments.selected == "R01", "nearest first, not %s" % instruments.selected)
 	expect(absf(instruments.target().at.length() - 5.0e6) < 5.0e4, "its distance is kept")
+	# R02 is farther than the range of the scope at opening.
+	expect(instruments._targets.size() == 1, "%d echoes in range" % instruments._targets.size())
+	view.gunsight.range_asked.emit()
+	view._process(0.016)
+	expect(is_equal_approx(instruments.range_km, 100000.0) and instruments._targets.size() == 3,
+			"%d echoes at %.0f km" % [instruments._targets.size(), instruments.range_km])
 	instruments.step_target(1)
 	expect(instruments.selected == "R02", "then the next one, not %s" % instruments.selected)
 	instruments.step_target(1)
@@ -7968,9 +8186,12 @@ func test_turret_targets() -> bool:
 	fight.take(_attacked_message(), 24.0)
 	view._process(0.016)
 	expect(instruments.target().get("hostile", false), "an attacker is selected as it shows up")
+	expect(is_equal_approx(instruments.range_km, 3.0), "the scope closes in to %.0f km" % instruments.range_km)
+	view.gunsight.lock_asked.emit()
+	expect(fight.tracking, "the right button locks the target selected")
 	fight.our_hull = 40.0
 	view._process(0.016)
-	expect(instruments.target().is_empty(), "no target without a radar")
+	expect(instruments.target().is_empty() and not fight.tracking, "no target without a radar")
 	view.man_turret(false)
 	expect(not instruments.visible, "the instruments stay at the turret")
 	view.free()
