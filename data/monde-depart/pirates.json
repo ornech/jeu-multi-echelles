@@ -10,6 +10,7 @@
     {"genres": ["capitale", "secondaire"], "rencontres_pour_mille": 50}
   ],
   "proies": [{"classe": "slocum", "part_pour_cent": 50}],
+  "effets_des_equipements": {"protection": "armor", "canon": "cannon_power", "detection": "detection", "esquive": "evasion"},
   "delai": 4,
   "duree": 22,
   "delai_de_reponse": 2,

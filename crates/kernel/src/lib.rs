@@ -108,8 +108,8 @@ pub use incident::{
 pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use interception::{
-    AftermathView, Attacker, Damage, Encounter, InterceptionPolicy, InterceptionView,
-    Interceptions, Outcome, Territory,
+    AftermathView, Attacker, Damage, Encounter, FittingProperties, Fittings, InterceptionPolicy,
+    InterceptionView, Interceptions, Outcome, Territory,
 };
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Policies, Reactions, SubmitError};
@@ -135,11 +135,12 @@ pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
 pub use protocol::ParamSource;
 pub use query::{
     ActionableSituation, AuthorView, ClaimView, ContentView, CrewMemberView, DockedVesselView,
-    EntryView, LogbookView, MacroscopicCohort, MacroscopicDelivery, MacroscopicMarketLine,
-    MacroscopicProjection, NamedEntity, ParamView, PositionView, QueryRefusal, SituationAction,
-    SituationConsequence, SituationConstraint, SituationObjective, TradeFactionView,
-    VesselCargoView, VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselOfferView,
-    VesselPlanView, VesselPropertyView, VesselSystemView, VesselView,
+    EntryView, EquipmentOfferView, LogbookView, MacroscopicCohort, MacroscopicDelivery,
+    MacroscopicMarketLine, MacroscopicProjection, NamedEntity, ParamView, PositionView,
+    PropertyChange, QueryRefusal, SituationAction, SituationConsequence, SituationConstraint,
+    SituationObjective, TradeFactionView, VesselCargoView, VesselCategoryView,
+    VesselMarketLineView, VesselModuleView, VesselOfferView, VesselPlanView, VesselPropertyView,
+    VesselSystemView, VesselView,
 };
 pub use quest::{QuestError, QuestRequest, QuestStage, QuestTemplate, Quests};
 pub use radar::{Blip, RadarImage};
@@ -164,7 +165,7 @@ pub use rule::{
     Rulebook, SeriesDeclaration, Source, Step, TypeRef, VariableBinding, admit, evaluate, is_name,
     parse_expr,
 };
-pub use shipyard::{ShipyardError, VesselOffer};
+pub use shipyard::{EquipmentOffer, ShipyardError, VesselOffer};
 pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,
     replay, replay_from_snapshot, state_hash, verify_prefix,

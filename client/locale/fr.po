@@ -3579,3 +3579,96 @@ msgstr "Prime versée par {state} : {paid} sur {due}, son trésor est à sec."
 
 msgid "client.combat.aftermath.bounty_unpaid"
 msgstr "{state} doit une prime de {due} mais son trésor est vide : rien n'est versé."
+
+msgid "onboard_system.thruster_race"
+msgstr "Propulseur de course"
+
+msgid "onboard_system.antenna_long_range"
+msgstr "Antenne longue portée"
+
+msgid "onboard_system.armor_light"
+msgstr "Blindage léger"
+
+msgid "onboard_system.armor_heavy"
+msgstr "Blindage lourd"
+
+msgid "onboard_system.cannon_heavy"
+msgstr "Canon lourd"
+
+msgid "property.armor"
+msgstr "Protection"
+
+msgid "property.cannon_power"
+msgstr "Puissance du canon"
+
+msgid "property.detection"
+msgstr "Détection"
+
+msgid "property.evasion"
+msgstr "Esquive"
+
+msgid "property.fuel_flow"
+msgstr "Débit de carburant"
+
+msgid "property.max_acceleration"
+msgstr "Accélération maximale"
+
+msgid "unit.percent"
+msgstr "pour cent"
+
+msgid "unit.gram_per_second"
+msgstr "gramme par seconde"
+
+msgid "unit.mm_per_second_sq"
+msgstr "millimètre par seconde carrée"
+
+msgid "client.unit.percent"
+msgstr "%"
+
+msgid "client.unit.kilogram"
+msgstr "kg"
+
+msgid "client.unit.container"
+msgstr "caissons"
+
+msgid "client.unit.gram_per_second"
+msgstr "g/s"
+
+msgid "client.unit.mm_per_second_sq"
+msgstr "mm/s²"
+
+msgid "client.shipyard.improve"
+msgstr "Améliorer {name}"
+
+msgid "client.shipyard.parts"
+msgstr "Chantier naval : quel équipement ?"
+
+msgid "client.shipyard.part"
+msgstr "{name} — {changes} — {price} crédits, pose {delay}"
+
+msgid "client.shipyard.several"
+msgstr "{parts} × {name}"
+
+msgid "client.shipyard.change"
+msgstr "{property} {before} → {after} {unit}"
+
+msgid "client.shipyard.hours"
+msgstr "{hours} h {minutes}"
+
+msgid "client.shipyard.fitting"
+msgstr "Votre vaisseau est au chantier : encore {left}"
+
+msgid "client.shipyard.fitting_started"
+msgstr "Le chantier commence la pose : votre vaisseau reste à quai jusqu’à la fin des travaux."
+
+msgid "shipyard.no_slot"
+msgstr "Votre vaisseau n’a pas d’emplacement pour cet équipement."
+
+msgid "shipyard.already_fitted"
+msgstr "Votre vaisseau porte déjà cet équipement."
+
+msgid "shipyard.work_under_way"
+msgstr "Le chantier travaille déjà sur ce vaisseau."
+
+msgid "departure.at_shipyard"
+msgstr "Ordre refusé : le chantier naval travaille encore sur le vaisseau."

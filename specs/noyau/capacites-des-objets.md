@@ -31,6 +31,7 @@ Depuis le 2026-12-22 (accord de JF), le catalogue s'étend sans nouvelle primiti
 - `convention_d_objets` : nombre maximal d'objets portés (6) et rangés au placard (8). Provisoire : sera remplacé par l'encombrement, la masse et la contenance du sac ;
 - `offre_d_objet` : une boutique (fonction de salle ou kiosque), le type d'objet vendu, son prix en crédits entiers ;
 - `offre_de_vaisseau` : une boutique, le préréglage vendu, le nom et le pavillon donnés au vaisseau, son prix en crédits entiers ;
+- `offre_d_equipement` : une boutique, le système embarqué posé, son prix en crédits entiers, le délai de pose ;
 - `objet_trouvable` : un type d'objet, la fonction de salle où il traîne, un intervalle (un port sur N en reçoit un). Provisoire : au départ du monde seulement.
 
 ## 3. Règles

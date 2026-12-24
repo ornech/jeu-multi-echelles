@@ -371,5 +371,35 @@ func _check_shipyard(view: Node) -> void:
 	check(commands == [[4, 6]], "an owned vessel at the docks can be commanded again")
 	view.vessel_shop_result({"type": "intent.result", "outcome": "accepted"}, false)
 	check(view.notice == view.texts.text("client.shipyard.commanded"), "the change of command is announced")
+	_check_parts(view)
 	var behind: Vector2 = view._behind_counter(Rect2(6, 4, 0.8, 2.6), Vector2(4, 4))
 	check(behind.x > 6.8, "the seller stands behind its counter, away from the customers")
+
+
+func _check_parts(view: Node) -> void:
+	view._owned_vessels[0].commanded = true
+	view._equipment_offers = [
+		{"offer": 31, "shop": "yard", "designation": "part", "parts": 2, "price_credits": 640,
+			"fitting_ms": 7200000, "changes": [
+				{"designation": "property.armor", "unit": "unit.percent", "before": 0, "after": 20}]},
+		{"offer": 32, "shop": "elsewhere", "designation": "part", "parts": 1, "price_credits": 9,
+			"fitting_ms": 60000, "changes": []},
+	]
+	var orders: Array = []
+	view.equipment_order_requested.connect(func(module: int, offer: int) -> void: orders.append([module, offer]))
+	view.order_menu = "shipyard"
+	check(view._order_lines()[4].contains("Mine"), "the vessel in command can be improved")
+	view._choose(4)
+	var parts: PackedStringArray = view._order_lines()
+	check(view.order_menu == "shipyard_parts" and parts.size() == 3, "only the parts of this yard are offered")
+	check(parts[1].contains("640") and parts[1].contains("0 → 20 %") and parts[1].contains("2 h 00"), "a part tells its price, its effect and the length of the work")
+	view._choose(1)
+	check(orders == [[4, 31]], "a part is ordered at the counter")
+	view.equipment_shop_result({"type": "intent.result", "outcome": "accepted"})
+	check(view.notice == view.texts.text("client.shipyard.fitting_started"), "the beginning of the work is announced")
+	view._fitting_left_ms = 5400000.0
+	view.order_menu = "shipyard"
+	check(view._order_lines()[4].contains("1 h 30"), "the time left is told instead of the parts")
+	view._choose(4)
+	check(view.order_menu.is_empty() and orders.size() == 1, "nothing more is ordered during the work")
+	view._fitting_left_ms = 0.0

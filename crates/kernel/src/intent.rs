@@ -108,6 +108,12 @@ pub enum IntentBody {
         offer: u64,
         trade_in: bool,
     },
+    /// Has a shipyard fit an onboard system in every slot of its sort aboard the character's own
+    /// vessel, the former parts taken in part payment.
+    EquipmentOrder {
+        module: u32,
+        offer: u64,
+    },
     /// Takes, at a shipyard, the command of another vessel the character owns there.
     VesselCommand {
         module: u32,
@@ -376,6 +382,8 @@ pub enum DepartureRefusal {
     ReserveTooLow,
     /// The crew has not repaired the propulsion yet.
     PropulsionDamaged,
+    /// The shipyard still works on the vessel.
+    AtShipyard,
     Refused,
 }
 
@@ -394,6 +402,7 @@ impl DepartureRefusal {
             DepartureRefusal::TooFast => "departure.too_fast",
             DepartureRefusal::ReserveTooLow => "departure.reserve_too_low",
             DepartureRefusal::PropulsionDamaged => "departure.propulsion_damaged",
+            DepartureRefusal::AtShipyard => "departure.at_shipyard",
             DepartureRefusal::Refused => "departure.refused",
         }
     }

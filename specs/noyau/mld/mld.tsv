@@ -475,6 +475,15 @@ OFFRE_DE_VAISSEAU	provisoire			normal_attribute	False
 OFFRE_DE_VAISSEAU	remplacé par			normal_attribute	False					
 OFFRE_DE_VAISSEAU	id motif	!		foreign_key	False	MOTIF_DE_CRÉATION	MOTIF_DE_CRÉATION	MOTIVER_LA_VENTE		
 OFFRE_DE_VAISSEAU	id préréglage	!		foreign_key	False	PRÉRÉGLAGE	PRÉRÉGLAGE	VENDRE_VAISSEAU		
+OFFRE_D_ÉQUIPEMENT	id offre d'équipement	!		primary_key	True					
+OFFRE_D_ÉQUIPEMENT	boutique			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	prix			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	délai de pose			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	statut			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	source			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	provisoire			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	remplacé par			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	id système embarqué	!		foreign_key	False	SYSTÈME_EMBARQUÉ	SYSTÈME_EMBARQUÉ	POSER_SYSTÈME		
 OFFRE_D_OBJET	id offre d'objet	!		primary_key	True					
 OFFRE_D_OBJET	boutique			normal_attribute	False					
 OFFRE_D_OBJET	prix			normal_attribute	False					

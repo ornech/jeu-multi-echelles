@@ -414,6 +414,17 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["vendre_objet", "boutique", "prix", "statut", "source"],
     ),
     (
+        "offre_d_equipement",
+        &[
+            "poser_systeme",
+            "boutique",
+            "prix",
+            "delai_de_pose",
+            "statut",
+            "source",
+        ],
+    ),
+    (
         "offre_de_vaisseau",
         &[
             "vendre_vaisseau",

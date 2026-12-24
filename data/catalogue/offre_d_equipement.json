@@ -1,0 +1,112 @@
+[
+  {
+    "id": "1",
+    "boutique": "chantier naval",
+    "poser_systeme": "thruster",
+    "prix": 1500,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "2",
+    "boutique": "chantier naval",
+    "poser_systeme": "thruster_pf_s",
+    "prix": 4000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "3",
+    "boutique": "chantier naval",
+    "poser_systeme": "thruster_race",
+    "prix": 6000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "4",
+    "boutique": "chantier naval",
+    "poser_systeme": "fuel_tank",
+    "prix": 1000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "5",
+    "boutique": "chantier naval",
+    "poser_systeme": "fuel_tank_x4",
+    "prix": 6000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "6",
+    "boutique": "chantier naval",
+    "poser_systeme": "armor_light",
+    "prix": 5000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "7",
+    "boutique": "chantier naval",
+    "poser_systeme": "armor_heavy",
+    "prix": 12000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "8",
+    "boutique": "chantier naval",
+    "poser_systeme": "cannon_heavy",
+    "prix": 6000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "9",
+    "boutique": "chantier naval",
+    "poser_systeme": "antenna",
+    "prix": 1000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "10",
+    "boutique": "chantier naval",
+    "poser_systeme": "antenna_long_range",
+    "prix": 5000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  }
+]

@@ -276,6 +276,20 @@ pub trait WorldPort: Send {
         Vec::new()
     }
 
+    /// What the shipyards of a station can fit to the vessel a character owns and commands there.
+    fn equipment_offers_at(
+        &self,
+        _character: EntityId,
+        _station: EntityId,
+    ) -> Vec<kernel::EquipmentOfferView> {
+        Vec::new()
+    }
+
+    /// End of the shipyard's work on the character's vessel, while it lasts.
+    fn fitting_until(&self, _character: EntityId, _tick: u64) -> Option<u64> {
+        None
+    }
+
     /// The vessels a character owns among those moored at a station.
     fn vessels_owned_at(
         &self,
@@ -787,6 +801,18 @@ impl WorldPort for Kernel {
 
     fn vessel_offers(&self) -> Vec<kernel::VesselOfferView> {
         self.vessel_offer_views()
+    }
+
+    fn equipment_offers_at(
+        &self,
+        character: EntityId,
+        station: EntityId,
+    ) -> Vec<kernel::EquipmentOfferView> {
+        self.equipment_offer_views(character, station)
+    }
+
+    fn fitting_until(&self, character: EntityId, tick: u64) -> Option<u64> {
+        Kernel::fitting_until(self, character, tick)
     }
 
     fn vessels_owned_at(

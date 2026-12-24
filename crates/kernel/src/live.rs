@@ -241,6 +241,9 @@ impl LiveState {
         self.doors.follow(fact);
         self.contacts.follow(fact);
         self.personal_items.follow(fact);
+        if let Some(fitting) = self.shipyard.fitting(fact.payload()) {
+            self.cargo.fit(&fitting, &self.catalog);
+        }
         self.shipyard.follow(fact);
         self.quests.follow(fact);
         let around = flight::Around {

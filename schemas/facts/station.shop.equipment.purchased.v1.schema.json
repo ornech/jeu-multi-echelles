@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/station.shop.equipment.purchased.v1.schema.json",
+  "title": "station.shop.equipment.purchased",
+  "description": "Onboard system fitted by a shipyard in every slot of its sort aboard a vessel, the former parts deducted from the amount. The vessel stays at its berth until the tick `until`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "character",
+    "module",
+    "creditor",
+    "amount",
+    "offer",
+    "vessel_id",
+    "until"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "module": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "creditor": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "vessel_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "until": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ]
+}

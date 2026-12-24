@@ -97,6 +97,29 @@ pub struct VesselOfferView {
     pub price_credits: u64,
 }
 
+/// An onboard system a shipyard can fit aboard the vessel of the reader.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct EquipmentOfferView {
+    pub offer: u64,
+    pub shop: String,
+    pub designation: String,
+    /// Parts fitted, one for each slot.
+    pub parts: u64,
+    /// For all the parts, the former ones deducted.
+    pub price_credits: u64,
+    pub fitting_ticks: u32,
+    pub changes: Vec<PropertyChange>,
+}
+
+/// A property of a vessel that new parts change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PropertyChange {
+    pub designation: String,
+    pub unit: String,
+    pub before: i64,
+    pub after: i64,
+}
+
 /// A faction represented at this port, whether or not it currently has a contract.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TradeFactionView {

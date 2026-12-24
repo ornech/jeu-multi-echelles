@@ -260,3 +260,171 @@ fn an_order_without_the_means_or_away_from_the_counter_changes_nothing() {
     assert_eq!(vessel_of(&kernel, character), vessel);
     assert_eq!(kernel.credit_balance(character), before);
 }
+
+/// What a vessel is worth in each of its properties.
+fn properties(kernel: &Kernel, character: EntityId) -> Vec<(String, i64)> {
+    let view = kernel.vessel_view(character).expect("aboard");
+    let values = view.properties.into_iter();
+    values
+        .map(|property| (property.designation, property.value))
+        .collect()
+}
+
+#[test]
+fn every_part_on_sale_is_fitted_and_holds_the_vessel_at_its_berth() {
+    let (mut start, character) = rich();
+    start.advance_to(1).unwrap();
+    let snapshot = start.snapshot(1).unwrap();
+    let (station, module) = at_the_counter(&mut start, character);
+    let mut fitted = std::collections::BTreeSet::new();
+    for (vessel_offer, _) in offers(&start) {
+        let mut owner = start.clone();
+        let purchase = IntentBody::VesselOrder {
+            module,
+            offer: vessel_offer,
+            trade_in: false,
+        };
+        submit(&mut owner, character, "vessel", purchase).unwrap();
+        let vessel = vessel_of(&owner, character);
+        for sold in owner.equipment_offer_views(character, station) {
+            let mut kernel = owner.clone();
+            let before = kernel.credit_balance(character).unwrap();
+            let unit = 10_i64.pow(kernel.credit_unit().unwrap().1 as u32);
+            let former = properties(&kernel, character);
+            let order = IntentBody::EquipmentOrder {
+                module,
+                offer: sold.offer,
+            };
+            submit(&mut kernel, character, "parts", order.clone()).unwrap();
+            assert_eq!(
+                kernel.credit_balance(character),
+                Some(before - sold.price_credits as i64 * unit)
+            );
+            assert!(!sold.changes.is_empty(), "{}", sold.designation);
+            let now = properties(&kernel, character);
+            let value = |all: &[(String, i64)], designation: &str| {
+                let found = all.iter().find(|(known, _)| known == designation);
+                found.map_or(0, |(_, value)| *value)
+            };
+            for change in &sold.changes {
+                assert_eq!(value(&former, &change.designation), change.before);
+                assert_eq!(value(&now, &change.designation), change.after);
+            }
+
+            // One work at a time, and no departure before its end.
+            let until = kernel.fitting_until(character, 2).expect("at work");
+            assert_eq!(until, 2 + u64::from(sold.fitting_ticks));
+            assert_eq!(
+                refused(submit(&mut kernel, character, "again", order.clone())),
+                "shipyard.work_under_way"
+            );
+            let views = kernel.equipment_offer_views(character, station);
+            assert!(views.iter().all(|other| other.offer != sold.offer));
+
+            // The same parts come back from the facts.
+            kernel.advance_to(10).unwrap();
+            let log = kernel.fact_log().clone();
+            let head = log.head();
+            let restored = Kernel::restore(&snapshot, log, head).expect("replayed");
+            assert_eq!(properties(&restored, character), now);
+            assert_eq!(restored.fitting_until(character, until - 1), Some(until));
+            assert_eq!(restored.fitting_until(character, until), None);
+            assert_eq!(restored.moored_at(vessel), Some(station));
+            fitted.insert(sold.offer);
+        }
+    }
+    // Every offer but the parts the new vessels already carry.
+    let left = start.equipment_offers().count() - fitted.len();
+    assert!(!fitted.is_empty() && left <= 3, "{left} never on sale");
+}
+
+#[test]
+fn former_parts_pay_half_of_their_new_price() {
+    let (mut kernel, character) = rich();
+    let (station, module) = at_the_counter(&mut kernel, character);
+    let views = kernel.equipment_offer_views(character, station);
+    let prices: std::collections::BTreeMap<u64, u64> = kernel
+        .equipment_offers()
+        .map(|(id, offer)| (id, offer.price_credits))
+        .collect();
+    let traded: Vec<_> = views
+        .iter()
+        .filter(|view| view.price_credits < prices[&view.offer] * view.parts)
+        .collect();
+    assert!(!traded.is_empty());
+    for view in traded {
+        let taken = prices[&view.offer] * view.parts - view.price_credits;
+        let known = prices.values().any(|price| price / 2 * view.parts == taken);
+        assert!(known, "{view:?}");
+    }
+    let order = |offer| IntentBody::EquipmentOrder { module, offer };
+    let first = views[0].offer;
+    assert_eq!(
+        refused(submit(&mut kernel, character, "odd", order(u64::MAX))),
+        "shipyard.unknown_offer"
+    );
+    submit(&mut kernel, character, "parts", order(first)).unwrap();
+}
+
+#[test]
+fn parts_without_the_means_are_not_fitted() {
+    let (mut kernel, character) = load(500_000);
+    let (station, module) = at_the_counter(&mut kernel, character);
+    let before = properties(&kernel, character);
+    for view in kernel.equipment_offer_views(character, station) {
+        let order = IntentBody::EquipmentOrder {
+            module,
+            offer: view.offer,
+        };
+        assert_eq!(
+            refused(submit(&mut kernel, character, "poor", order)),
+            "shipyard.insufficient_funds"
+        );
+    }
+    assert_eq!(properties(&kernel, character), before);
+    assert_eq!(kernel.fitting_until(character, 2), None);
+}
+
+/// The pilot gives the order from the bridge, and the shipyard keeps the vessel until the end.
+#[test]
+fn a_vessel_leaves_only_once_its_parts_are_fitted() {
+    let (mut kernel, character) = rich();
+    let (station, module) = at_the_counter(&mut kernel, character);
+    let offer = kernel.equipment_offer_views(character, station)[0].offer;
+    let order = IntentBody::EquipmentOrder { module, offer };
+    submit(&mut kernel, character, "parts", order).unwrap();
+    let back = IntentBody::StationPresence {
+        module,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed: false,
+        present: false,
+    };
+    submit(&mut kernel, character, "back", back).unwrap();
+    for piece in kernel.vessel_view(character).unwrap().plan.pieces {
+        let id = format!("to-{}", piece.piece);
+        let room = piece.piece.clone();
+        let _ = submit(&mut kernel, character, &id, IntentBody::RoomMove { room });
+        if kernel.pilot_view(character, 2) != kernel::PilotView::Unavailable {
+            break;
+        }
+    }
+    let docks = kernel.docks();
+    let elsewhere = docks.iter().find(|(place, _, _)| *place != station);
+    let departure = |tick: u64| Intent {
+        intent_id: format!("departure-{tick}"),
+        character,
+        session_character: character,
+        body: IntentBody::ClearanceOrder {
+            destination: elsewhere.unwrap().1.clone(),
+            acceleration_mm_s2: 9_810,
+            distance_m: 100_000,
+        },
+    };
+    let until = kernel.fitting_until(character, 2).unwrap();
+    kernel.advance_to(until - 1).unwrap();
+    let early = kernel.submit_intent(until - 1, &departure(until - 1));
+    assert_eq!(early.unwrap_err().reason(), "departure.at_shipyard");
+    kernel.advance_to(until).unwrap();
+    kernel.submit_intent(until, &departure(until)).unwrap();
+}

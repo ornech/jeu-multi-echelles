@@ -1676,3 +1676,45 @@ msgstr "Accélération maximale"
 
 msgid "unit.mm_per_second_sq"
 msgstr "mm/s²"
+
+msgid "onboard_system.thruster_race"
+msgstr "Propulseur de course"
+
+msgid "onboard_system.antenna_long_range"
+msgstr "Antenne longue portée"
+
+msgid "onboard_system.armor_light"
+msgstr "Blindage léger"
+
+msgid "onboard_system.armor_heavy"
+msgstr "Blindage lourd"
+
+msgid "onboard_system.cannon_heavy"
+msgstr "Canon lourd"
+
+msgid "sort.armor"
+msgstr "Blindage"
+
+msgid "sort.cannon"
+msgstr "Canon"
+
+msgid "property.armor"
+msgstr "Protection"
+
+msgid "property.cannon_power"
+msgstr "Puissance du canon"
+
+msgid "property.detection"
+msgstr "Détection"
+
+msgid "property.evasion"
+msgstr "Esquive"
+
+msgid "unit.percent"
+msgstr "%"
+
+msgid "fact.definition.equipment_offer"
+msgstr "équipement en vente au chantier naval défini"
+
+msgid "fact.station.shop.equipment.purchased"
+msgstr "équipement posé sur un vaisseau par le chantier naval"

@@ -36,6 +36,7 @@ pub struct InterceptionPolicy {
     /// What the vessels of a class run of the chance of the place, in percent; all of it for a
     /// class left out.
     pub prey: BTreeMap<String, u32>,
+    pub fittings: FittingProperties,
     /// From the departure or the emergence to the encounter.
     pub delay: u32,
     /// What a vessel must hold out for to escape.
@@ -66,6 +67,34 @@ pub(crate) struct Prey<'a> {
     pub vessel: EntityId,
     pub owner: Option<EntityId>,
     pub class: Option<&'a str>,
+    pub fittings: Fittings,
+}
+
+/// What the parts of a vessel change to an encounter, in percent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Fittings {
+    /// Taken off the blows the hull and the people aboard receive.
+    pub armor: u32,
+    /// Added to the blows of its cannon.
+    pub cannon: u32,
+    /// Attacks it sees coming early enough to avoid them.
+    pub detection: u32,
+    /// Taken off what it must hold out for to escape.
+    pub evasion: u32,
+}
+
+/// The properties of the catalogue the fittings are read from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FittingProperties {
+    pub armor: String,
+    pub cannon: String,
+    pub detection: String,
+    pub evasion: String,
+}
+
+/// What is left of `whole` once `percent` of it is taken off.
+fn less(whole: u64, percent: u32) -> u64 {
+    whole * u64::from(100 - percent.min(100)) / 100
 }
 
 /// The surroundings of a place, as pirates see them.
@@ -197,6 +226,7 @@ pub struct InterceptionView {
     pub attacker: Option<(String, String)>,
     /// The damage not repaired yet, with the tick it will be.
     pub damage: Option<(Damage, u64)>,
+    pub fittings: Fittings,
     pub aftermath: Option<AftermathView>,
 }
 
@@ -289,6 +319,11 @@ impl Interceptions {
         self.policy = policy;
     }
 
+    /// Where the fittings are read from; nothing without pirates.
+    pub(crate) fn fitting_properties(&self) -> Option<&FittingProperties> {
+        self.policy.as_ref().map(|policy| &policy.fittings)
+    }
+
     pub fn fact_types() -> [TypeRef; 4] {
         [DRAWN, ENDED, BOUNTY, WOUNDED].map(|name| TypeRef {
             name: name.into(),
@@ -351,8 +386,10 @@ impl Interceptions {
         person: EntityId,
         tick: u64,
         damage: Damage,
+        armor: u32,
     ) -> Option<DeclaredFact> {
         let chance = self.policy.as_ref()?.wounded.saturating_mul(damage.count());
+        let chance = less(chance.into(), armor);
         let key = rng::DrawKey {
             seed,
             entity: person,
@@ -360,7 +397,7 @@ impl Interceptions {
             local_tick: tick,
             draw_type: rng::DrawType::Wound,
         };
-        (rng::bounded(&key, 0, 1000).ok()? < u64::from(chance)).then(|| {
+        (rng::bounded(&key, 0, 1000).ok()? < chance).then(|| {
             declared(
                 WOUNDED,
                 [
@@ -425,7 +462,10 @@ impl Interceptions {
                 [
                     ("vessel_id", vessel.0),
                     ("attacker", attacker.0),
-                    ("until", tick + u64::from(policy.duration)),
+                    (
+                        "until",
+                        tick + less(policy.duration.into(), prey.fittings.evasion).max(1),
+                    ),
                 ],
             ),
             None => declared(DRAWN, [("vessel_id", vessel.0)]),
@@ -450,6 +490,7 @@ impl Interceptions {
             vessel,
             owner,
             class,
+            fittings,
         } = prey;
         let territory = policy.territories.get(&place)?;
         if owner.is_some_and(|owner| territory.bands.contains(&owner)) {
@@ -472,7 +513,10 @@ impl Interceptions {
         let share = class
             .and_then(|class| policy.prey.get(class))
             .unwrap_or(&100);
-        let chance = u64::from(territory.chance) * u64::from(*share) / 100;
+        let chance = less(
+            u64::from(territory.chance) * u64::from(*share) / 100,
+            fittings.detection,
+        );
         // One draw for both: the thousandth of the chance, then the rank of the attacker.
         let drawn = rng::bounded(&key, 0, count * 1000).ok()?;
         if drawn % 1000 >= chance {

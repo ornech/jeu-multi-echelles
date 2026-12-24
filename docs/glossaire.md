@@ -326,7 +326,9 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | moyeu (partie immobile et sans pesanteur d'une station, qui tient les quais) | `Hub` |
 | chantier naval (salle des quais d'un grand port où un vendeur cède des vaisseaux) | `Shipyard` |
 | offre de vaisseau (préréglage vendu par un chantier, à un prix) | `VesselOffer` |
-| reprise (vaisseau cédé au chantier en paiement partiel d'un neuf) | `trade_in` |
+| offre d'équipement (système embarqué posé par un chantier, à un prix par pièce) | `EquipmentOffer` |
+| pose (travaux du chantier sur un vaisseau, qui reste à quai) | `fitting` |
+| reprise (vaisseau ou équipement cédé au chantier en paiement partiel d'un neuf) | `trade_in` |
 | anneau (partie tournante d'une station, dessinée déroulée) | `Ring` |
 | ascenseur (passage entre l'anneau et le moyeu) | `Lift` |
 | repère | `Landmark` |

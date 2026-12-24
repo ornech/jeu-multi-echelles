@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "offre_d_equipement",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "boutique": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prix": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "delai_de_pose": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    },
+    "poser_systeme": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "poser_systeme"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "poser_systeme": "systeme_embarque"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "boutique"
+    },
+    {
+      "kind": "required",
+      "column": "prix"
+    },
+    {
+      "kind": "required",
+      "column": "delai_de_pose"
+    },
+    {
+      "kind": "required",
+      "column": "poser_systeme"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "prix",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "delai_de_pose",
+      "value": 0
+    }
+  ]
+}

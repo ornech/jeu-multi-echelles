@@ -444,6 +444,31 @@ pub struct VesselOffer {
     pub price_credits: u64,
 }
 
+/// A part sold at the counter of one function of a port and fitted to the character's vessel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EquipmentOffer {
+    pub offer: u64,
+    pub shop: String,
+    /// Translation key of the part's name.
+    pub designation: String,
+    /// Parts fitted, one for each slot of the vessel.
+    pub parts: u64,
+    /// For all the parts, the former ones deducted.
+    pub price_credits: u64,
+    /// World time the vessel stays at its berth.
+    pub fitting_ms: u64,
+    pub changes: Vec<PropertyChange>,
+}
+
+/// A property of the vessel that new parts change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PropertyChange {
+    pub designation: String,
+    pub unit: String,
+    pub before: i64,
+    pub after: i64,
+}
+
 /// A vessel the character owns, moored at this port.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnedVessel {
@@ -646,6 +671,9 @@ pub enum ServerMessage {
         /// What the shipyards of the port sell.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         vessel_offers: Vec<VesselOffer>,
+        /// What the shipyards of the port can fit to the character's vessel.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        equipment_offers: Vec<EquipmentOffer>,
         /// The character's own vessels moored here.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         owned_vessels: Vec<OwnedVessel>,
@@ -718,6 +746,9 @@ pub enum ServerMessage {
         /// section 4).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         interception: Option<Interception>,
+        /// End of the work the shipyard does on the vessel, in world time.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fitting_until_ms: Option<u64>,
     },
     /// The bodies of the world and the pace of its time, sent once after the authentication
     /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
@@ -1470,6 +1501,12 @@ pub struct Attack {
     pub since_ms: u64,
     /// The moment the vessel is out of reach.
     pub until_ms: u64,
+    /// Percentage of the damage the vessel's armor takes away.
+    #[serde(default)]
+    pub armor: u32,
+    /// Percentage its cannon adds to the damage it deals.
+    #[serde(default)]
+    pub cannon_power: u32,
 }
 
 /// The systems out of order until the crew has repaired them.

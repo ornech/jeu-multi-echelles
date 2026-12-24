@@ -213,3 +213,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-18-station-par-croissance.md | Station par croissance en deux quartiers (quais, vie), aucune pièce vide de plus de 25 m², plafonds de distance ; justification architecturale | acceptée |
 | 2026-12-23-chantier-naval.md | Chantier naval des grands ports : achat, reprise ou conservation d'un vaisseau | proposée |
 | 2026-12-23-conflit-spatial-et-petit-vaisseau.md | Conflit spatial : interception par des pirates, poste de tireur, petit vaisseau de départ | proposée |
+| 2026-12-24-ameliorations-de-vaisseau.md | Améliorations de vaisseau posées par le chantier naval | proposée |

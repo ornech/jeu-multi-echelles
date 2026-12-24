@@ -64,6 +64,7 @@ OBJET_PERSONNEL: id objet personnel, quantité, emplacement, module
 OBJET_TROUVABLE: id objet trouvable, fonction de salle, intervalle, statut, source, provisoire, remplacé par
 OFFRE_DE_VAISSEAU: id offre de vaisseau, boutique, nom, pavillon, prix, statut, source, provisoire, remplacé par
 OFFRE_D_OBJET: id offre d'objet, boutique, prix, statut, source, provisoire, remplacé par
+OFFRE_D_ÉQUIPEMENT: id offre d'équipement, boutique, prix, délai de pose, statut, source, provisoire, remplacé par
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
@@ -177,6 +178,7 @@ PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
 PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT
 PORTER_RÈGLE_D_ENGAGEMENT, 11 RÈGLE_D_ENGAGEMENT, 0N ORGANISATION
 PORTER_SUR_BIEN, 11 LIGNE_DE_MARCHÉ, 0N BIEN
+POSER_SYSTÈME, 11 OFFRE_D_ÉQUIPEMENT, 0N SYSTÈME_EMBARQUÉ
 POSSÉDER_LIEU_PAR_ORGANISATION, 01 LIEU, 0N ORGANISATION
 POSSÉDER_LIEU_PAR_PERSONNAGE, 01 LIEU, 0N PERSONNAGE
 POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION

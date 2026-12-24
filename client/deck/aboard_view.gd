@@ -10,6 +10,7 @@ signal clinic_care_requested(module: int)
 signal shop_item_requested(module: int, offer: int)
 signal vessel_order_requested(module: int, offer: int, trade_in: bool)
 signal vessel_command_requested(module: int, vessel: int)
+signal equipment_order_requested(module: int, offer: int)
 
 signal move_requested(room: String)
 ## An interactive piece of the plan was used: its interaction identifier, the screen it opens
@@ -455,6 +456,9 @@ var _meal_pending := false
 var _port_offers: Array = []
 ## The vessels the shipyard of this port sells, and those the character owns at its docks.
 var _vessel_offers: Array = []
+var _equipment_offers: Array = []
+## World time the shipyard still needs our vessel for.
+var _fitting_left_ms := 0.0
 var _owned_vessels: Array = []
 ## The vessel offer whose price is being settled.
 var _vessel_offer := {}
@@ -544,6 +548,8 @@ func _label(at: Vector2, size_px: int) -> Label:
 
 ## Takes one `aboard` message of the server.
 func receive(message: Dictionary) -> void:
+	var world_ms := float(message.get("world_time_ms", 0))
+	_fitting_left_ms = float(message.get("fitting_until_ms", world_ms)) - world_ms
 	TraceLog.tick = int(message.get("tick", TraceLog.tick))
 	quests = message.get("quests", [])
 	quests_received.emit(quests)
@@ -1305,6 +1311,13 @@ func _choose(digit: int) -> void:
 	if order_menu == "shipyard":
 		_choose_vessel(digit)
 		return
+	if order_menu == "shipyard_parts":
+		var parts := _parts_sold_in(_shop_shown)
+		order_menu = ""
+		if digit >= 1 and digit <= parts.size() and not _shop_pending:
+			_shop_pending = true
+			equipment_order_requested.emit(_port_module_of(shown_room), int(parts[digit - 1].offer))
+		return
 	if order_menu == "shipyard_deal":
 		order_menu = ""
 		var traded := _price_with_trade_in(int(_vessel_offer.price_credits), _commanded_vessel()) > 0
@@ -1388,6 +1401,8 @@ func _order_lines() -> PackedStringArray:
 		return _shipyard_lines()
 	if order_menu == "shipyard_deal":
 		return _vessel_deal_lines()
+	if order_menu == "shipyard_parts":
+		return _parts_lines()
 	if order_menu == "galley":
 		var served := PackedStringArray([texts.text("client.galley.title")])
 		var items: Array = _settings.galley.items
@@ -5133,6 +5148,7 @@ func take_port_layout(message: Dictionary) -> void:
 		return
 	_port_offers = message.get("shops", [])
 	_vessel_offers = message.get("vessel_offers", [])
+	_equipment_offers = message.get("equipment_offers", [])
 	_owned_vessels = message.get("owned_vessels", [])
 	if _port_dock == int(message.dock) and _port_layout == incoming:
 		return
@@ -6249,6 +6265,20 @@ func _vessels_sold_in(shop: String) -> Array:
 	return _vessel_offers.filter(func(entry: Dictionary) -> bool: return str(entry.shop) == shop)
 
 
+## The parts a shop called `shop` can fit to our vessel now: none while it works on it.
+func _parts_sold_in(shop: String) -> Array:
+	if _fitting_left_ms > 0.0:
+		return []
+	return _equipment_offers.filter(func(entry: Dictionary) -> bool: return str(entry.shop) == shop)
+
+
+func _hours(world_ms: float) -> String:
+	var minutes := ceili(world_ms / 60000.0)
+	@warning_ignore("integer_division")
+	return texts.text("client.shipyard.hours", {
+		"hours": minutes / 60, "minutes": "%02d" % (minutes % 60)})
+
+
 ## The vessel the character commands, when it owns it and it lies at this port; else empty.
 func _commanded_vessel() -> Dictionary:
 	for owned: Dictionary in _owned_vessels:
@@ -6284,6 +6314,9 @@ func _choose_vessel(digit: int) -> void:
 		_shop_pending = true
 		vessel_command_requested.emit(_port_module_of(shown_room),
 				int(docked_here[digit - offers.size() - 1].vessel))
+	elif digit == offers.size() + docked_here.size() + 1 \
+			and not _parts_sold_in(_shop_shown).is_empty():
+		order_menu = "shipyard_parts"
 
 
 func _shipyard_lines() -> PackedStringArray:
@@ -6297,6 +6330,29 @@ func _shipyard_lines() -> PackedStringArray:
 		listed.append("%d : %s" % [listed.size(), texts.text("client.shipyard.command", {
 			"name": str(owned.name), "vessel_class": texts.text(str(owned.vessel_class)),
 			"dock": int(owned.dock)})])
+	if _fitting_left_ms > 0.0:
+		listed.append(texts.text("client.shipyard.fitting", {"left": _hours(_fitting_left_ms)}))
+	elif not _parts_sold_in(_shop_shown).is_empty():
+		listed.append("%d : %s" % [listed.size(), texts.text("client.shipyard.improve", {
+			"name": str(_commanded_vessel().get("name", ""))})])
+	listed.append(texts.text("client.aboard.order_cancel"))
+	return listed
+
+
+func _parts_lines() -> PackedStringArray:
+	var listed := PackedStringArray([texts.text("client.shipyard.parts")])
+	for sold: Dictionary in _parts_sold_in(_shop_shown):
+		var changes := PackedStringArray()
+		for change: Dictionary in sold.changes:
+			changes.append(texts.text("client.shipyard.change", {
+				"property": texts.text(str(change.designation)), "before": int(change.before),
+				"after": int(change.after), "unit": texts.text("client." + str(change.unit))}))
+		var named := texts.text(str(sold.designation))
+		if int(sold.parts) > 1:
+			named = texts.text("client.shipyard.several", {"parts": int(sold.parts), "name": named})
+		listed.append("%d : %s" % [listed.size(), texts.text("client.shipyard.part", {
+			"name": named, "changes": ", ".join(changes), "price": int(sold.price_credits),
+			"delay": _hours(float(sold.fitting_ms))})])
 	listed.append(texts.text("client.aboard.order_cancel"))
 	return listed
 
@@ -6323,6 +6379,16 @@ func vessel_shop_result(answer: Dictionary, bought: bool) -> void:
 		show_action_refusal(answer)
 		return
 	notice = texts.text("client.shipyard.bought" if bought else "client.shipyard.commanded")
+	_show_state()
+
+
+## The answer to the parts ordered at the shipyard.
+func equipment_shop_result(answer: Dictionary) -> void:
+	_shop_pending = false
+	if answer.get("outcome") != "accepted":
+		show_action_refusal(answer)
+		return
+	notice = texts.text("client.shipyard.fitting_started")
 	_show_state()
 
 

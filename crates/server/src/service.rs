@@ -1151,6 +1151,20 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "station.shop.equipment.order" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct EquipmentPayload {
+                module: u32,
+                offer: u64,
+            }
+            match serde_json::from_value::<EquipmentPayload>(body.intent.payload.clone()) {
+                Ok(EquipmentPayload { module, offer }) => {
+                    kernel::IntentBody::EquipmentOrder { module, offer }
+                }
+                _ => return malformed(),
+            }
+        }
         "station.shop.vessel.command" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

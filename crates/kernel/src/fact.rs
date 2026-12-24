@@ -1182,6 +1182,16 @@ pub enum FactPayload {
         shop: String,
         price_credits: u64,
     },
+    /// `definition.equipment_offer` v1: an onboard system the shipyards of the ports fit aboard a
+    /// vessel (`docs/decisions/2026-12-24-ameliorations-de-vaisseau.md`), at a price for each part.
+    /// The vessel stays at its berth for `fitting_ticks`.
+    EquipmentOfferDefined {
+        offer: u64,
+        shop: String,
+        onboard_system: String,
+        price_credits: u64,
+        fitting_ticks: u32,
+    },
     /// `definition.vessel_offer` v1: a vessel sold by the shipyards of the ports, built from a
     /// preset (`docs/decisions/2026-12-23-chantier-naval.md`). `reason` is the creation reason
     /// the vessels sold carry, `name` what their own names start with.
@@ -1837,6 +1847,14 @@ enum FactPayloadByType {
         shop: String,
         price_credits: u64,
     },
+    #[serde(rename = "definition.equipment_offer")]
+    EquipmentOfferDefined {
+        offer: u64,
+        shop: String,
+        onboard_system: String,
+        price_credits: u64,
+        fitting_ticks: u32,
+    },
     #[serde(rename = "definition.vessel_offer")]
     VesselOfferDefined {
         offer: u64,
@@ -2080,6 +2098,7 @@ impl FactPayload {
             FactPayload::PersonalItemLimitsDefined { .. } => "definition.personal_item_limits",
             FactPayload::PersonalItemOfferDefined { .. } => "definition.personal_item_offer",
             FactPayload::VesselOfferDefined { .. } => "definition.vessel_offer",
+            FactPayload::EquipmentOfferDefined { .. } => "definition.equipment_offer",
             FactPayload::InhabitantNamesDefined { .. } => "definition.inhabitant_names",
             FactPayload::PersonalItemInstanceDeclared { .. } => "personal_item.instance.declared",
             FactPayload::PersonalItemTransferred { .. } => "personal_item.transferred",
@@ -2271,6 +2290,7 @@ impl FactPayload {
                 | FactPayload::PersonalItemLimitsDefined { .. }
                 | FactPayload::PersonalItemOfferDefined { .. }
                 | FactPayload::VesselOfferDefined { .. }
+                | FactPayload::EquipmentOfferDefined { .. }
                 | FactPayload::InhabitantNamesDefined { .. }
         )
     }

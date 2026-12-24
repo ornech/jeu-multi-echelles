@@ -784,6 +784,7 @@ pub struct PortKey {
     pub station: kernel::EntityId,
     pub dock: u32,
     pub owned_vessels: Vec<protocol::message::OwnedVessel>,
+    pub equipment_offers: Vec<protocol::message::EquipmentOffer>,
 }
 
 impl Connection {
@@ -814,6 +815,29 @@ impl Connection {
                     commanded: owned.vessel == vessel,
                 })
                 .collect(),
+            equipment_offers: port
+                .equipment_offers_at(character, station)
+                .into_iter()
+                .map(|sold| protocol::message::EquipmentOffer {
+                    offer: sold.offer,
+                    shop: sold.shop,
+                    designation: sold.designation,
+                    parts: sold.parts,
+                    price_credits: sold.price_credits,
+                    fitting_ms: u64::from(sold.fitting_ticks)
+                        .saturating_mul(world.time.region_tick_ms),
+                    changes: sold
+                        .changes
+                        .into_iter()
+                        .map(|change| protocol::message::PropertyChange {
+                            designation: change.designation,
+                            unit: change.unit,
+                            before: change.before,
+                            after: change.after,
+                        })
+                        .collect(),
+                })
+                .collect(),
         })
     }
 
@@ -824,6 +848,7 @@ impl Connection {
             station,
             dock,
             owned_vessels,
+            equipment_offers,
         }) = self.port_key()
         else {
             return Ok(None);
@@ -867,6 +892,7 @@ impl Connection {
             layout,
             shops,
             vessel_offers,
+            equipment_offers,
             owned_vessels,
         }))
     }
@@ -1242,6 +1268,7 @@ impl Connection {
             speech: Vec::new(),
             quests: quests.clone(),
             interception: None,
+            fitting_until_ms: None,
         };
         let Some(mut me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
@@ -1659,6 +1686,9 @@ impl Connection {
             interception: port
                 .interception_of(character, tick)
                 .map(|view| interception(&**port, view, world.time.region_tick_ms)),
+            fitting_until_ms: port
+                .fitting_until(character, tick)
+                .map(|until| until.saturating_mul(world.time.region_tick_ms)),
         })
     }
 
@@ -1883,6 +1913,8 @@ fn interception(
                 registration,
                 since_ms: ms(encounter.since),
                 until_ms: ms(encounter.until),
+                armor: view.fittings.armor,
+                cannon_power: view.fittings.cannon,
             },
         ),
         damage: view.damage.map(|(damage, repaired)| SystemDamage {

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/definition.equipment_offer.v1.schema.json",
+  "title": "definition.equipment_offer",
+  "description": "Onboard system the shipyards of the ports fit aboard a vessel. `price_credits` is the price of one part; the vessel stays at its berth for `fitting_ticks`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "offer",
+    "shop",
+    "onboard_system",
+    "price_credits",
+    "fitting_ticks"
+  ],
+  "properties": {
+    "offer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "shop": {
+      "type": "string",
+      "minLength": 1
+    },
+    "onboard_system": {
+      "type": "string",
+      "minLength": 1
+    },
+    "price_credits": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fitting_ticks": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ]
+}

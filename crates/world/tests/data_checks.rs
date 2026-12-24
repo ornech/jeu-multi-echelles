@@ -385,8 +385,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("declarer_classe", "remplace_par", 16),
             column_notice("declarer_module", "provisoire", 1),
             column_notice("declarer_module", "remplace_par", 1),
-            column_notice("declarer_systeme", "provisoire", 14),
-            column_notice("declarer_systeme", "remplace_par", 14),
+            column_notice("declarer_systeme", "provisoire", 20),
+            column_notice("declarer_systeme", "remplace_par", 20),
             column_notice("evenement_a_signaler", "provisoire", 6),
             column_notice("evenement_a_signaler", "remplace_par", 6),
             column_notice("journee_type", "provisoire", 6),
@@ -402,6 +402,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("metier_qui_commande", "remplace_par", 1),
             column_notice("objet_trouvable", "provisoire", 6),
             column_notice("objet_trouvable", "remplace_par", 6),
+            column_notice("offre_d_equipement", "provisoire", 10),
+            column_notice("offre_d_equipement", "remplace_par", 10),
             column_notice("offre_d_objet", "provisoire", 14),
             column_notice("offre_d_objet", "remplace_par", 14),
             column_notice("offre_de_vaisseau", "provisoire", 3),
@@ -552,7 +554,14 @@ fn qd_t12_a_system_of_an_absent_category_is_refused() {
     let mut s = sources();
     load_sources("r1", &s).expect("the reference data loads");
     // The structure system of Aube concretises a category its class no longer has.
-    rows(&mut s, "classer").retain(|r| r["categorie_de_systeme"] != json!("structure_armor"));
+    let absent = json!("structure_armor");
+    rows(&mut s, "classer").retain(|r| r["categorie_de_systeme"] != absent);
+    let sorts: Vec<Value> = rows(&mut s, "sorte")
+        .iter()
+        .filter(|r| r["appartenir"] == absent)
+        .map(|r| r["id"].clone())
+        .collect();
+    rows(&mut s, "offrir").retain(|r| !sorts.contains(&r["sorte"]));
     let error = refused(&s);
     assert!(
         matches!(

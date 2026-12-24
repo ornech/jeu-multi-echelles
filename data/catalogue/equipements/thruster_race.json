@@ -1,0 +1,18 @@
+{
+  "id": "thruster_race",
+  "designation": "onboard_system.thruster_race",
+  "sorte": "thruster",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "shipyard_improvement_calibration",
+  "remplace_par": "des équipements dont la masse, l'énergie et les effets sont calculés à partir de caractéristiques sourcées",
+  "proprietes": {
+    "fuel_flow": 760,
+    "evasion": 30
+  },
+  "ecran": {
+    "nom": "propulsion",
+    "designation": "screen.propulsion"
+  }
+}

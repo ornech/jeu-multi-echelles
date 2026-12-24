@@ -2649,6 +2649,7 @@ fn the_shipyard_counter_shows_its_vessels_and_takes_orders_through_the_wire() {
     assert_eq!(key.station, station);
     let ServerMessage::PortLayout {
         vessel_offers,
+        equipment_offers,
         owned_vessels,
         ..
     } = client.conn.port_layout(1).unwrap().unwrap()
@@ -2658,6 +2659,18 @@ fn the_shipyard_counter_shows_its_vessels_and_takes_orders_through_the_wire() {
     assert_eq!(vessel_offers.len(), world().kernel.vessel_offers().count());
     assert!(vessel_offers.iter().all(|sold| sold.shop == shop));
     assert_eq!(owned_vessels, key.owned_vessels);
+    assert_eq!(equipment_offers, key.equipment_offers);
+    assert!(!equipment_offers.is_empty());
+    assert!(
+        equipment_offers
+            .iter()
+            .all(|sold| sold.shop == shop && sold.fitting_ms > 0 && !sold.changes.is_empty())
+    );
+    let part = equipment_offers
+        .iter()
+        .max_by_key(|sold| sold.price_credits)
+        .unwrap()
+        .offer;
     let [own] = owned_vessels.as_slice() else {
         panic!("the player starts with one vessel: {owned_vessels:?}");
     };
@@ -2679,6 +2692,12 @@ fn the_shipyard_counter_shows_its_vessels_and_takes_orders_through_the_wire() {
             "station.shop.vessel.command",
             serde_json::json!({"module": module, "vessel": vessel.0}),
             "shipyard.already_commanded",
+        ),
+        (
+            3,
+            "station.shop.equipment.order",
+            serde_json::json!({"module": module, "offer": part}),
+            "shipyard.insufficient_funds",
         ),
     ] {
         let reply = send(

@@ -378,7 +378,8 @@ func _fly(before: Vector3, delta: float) -> void:
 
 
 func _strike_attacker(at: Vector3) -> void:
-	var dealt := float((settings.player if at_turret else settings.crew).damage)
+	var dealt := float((settings.player if at_turret else settings.crew).damage) \
+			* (100.0 + float(attack.get("cannon_power", 0))) / 100.0
 	their_hull = maxf(their_hull - dealt, 0.0)
 	_taken_since += dealt
 	struck.emit(false, at)
@@ -391,7 +392,8 @@ func _strike_attacker(at: Vector3) -> void:
 
 func _strike_us(at: Vector3) -> void:
 	var worked := {"turret": _armed and turret_works(), "radar": radar_works()}
-	our_hull = maxf(our_hull - float(settings.attacker.damage), 0.0)
+	our_hull = maxf(our_hull - float(settings.attacker.damage)
+			* (100.0 - float(attack.get("armor", 0))) / 100.0, 0.0)
 	struck.emit(true, at)
 	for system: String in worked:
 		if worked[system] and not _works(system, float(settings[system + "_below"])):

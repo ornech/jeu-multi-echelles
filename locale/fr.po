@@ -1040,3 +1040,39 @@ msgstr "Fonds insuffisants pour payer la caution. Vous restez sous garde."
 
 msgid "client.police.detained"
 msgstr "Vous êtes au poste. Le paiement de la caution permettra votre libération."
+
+msgid "onboard_system.thruster_race"
+msgstr "Propulseur de course"
+
+msgid "onboard_system.antenna_long_range"
+msgstr "Antenne longue portée"
+
+msgid "onboard_system.armor_light"
+msgstr "Blindage léger"
+
+msgid "onboard_system.armor_heavy"
+msgstr "Blindage lourd"
+
+msgid "onboard_system.cannon_heavy"
+msgstr "Canon lourd"
+
+msgid "sort.armor"
+msgstr "Blindage"
+
+msgid "sort.cannon"
+msgstr "Canon"
+
+msgid "property.armor"
+msgstr "Protection"
+
+msgid "property.cannon_power"
+msgstr "Puissance du canon"
+
+msgid "property.detection"
+msgstr "Détection"
+
+msgid "property.evasion"
+msgstr "Esquive"
+
+msgid "unit.percent"
+msgstr "pour cent"

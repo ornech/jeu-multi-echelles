@@ -12,6 +12,7 @@ Donner un risque au transport de marchandises. Un vaisseau chargé peut être at
 - **Danger du lieu** : la probabilité dépend du lieu quitté ou rejoint. `dangers` est une liste ordonnée de conditions (zone, genre d'établissement, présence d'un État) ; la première qui convient donne `rencontres_pour_mille`. Un établissement qu'aucune ligne ne couvre fait échouer le chargement.
 - **Bandes** : les bandes dont le siège est dans le lieu y attaquent en premier ; sans elles, toutes le peuvent. Une bande n'attaque pas ses propres vaisseaux, et un vaisseau dont le propriétaire a son siège dans le lieu n'y risque rien.
 - **Proie** : `proies` ne laisse courir à certaines classes qu'une part du danger du lieu.
+- **Équipements** : `detection` retire une part du danger du lieu, `evasion` une part de la durée de l'attaque, `armor` une part des dégâts reçus et du risque de blessure ; `cannon_power` ajoute une part aux dégâts infligés (`docs/decisions/2026-12-24-ameliorations-de-vaisseau.md`).
 - `@simplification` : la position réelle de l'agresseur n'est pas prise en compte. Remplacée par les déplacements des vaisseaux pirates et le choix de leurs proies.
 
 ## 3. Issues
@@ -81,6 +82,7 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T15 : un système endommagé blesse sans tuer, toujours les mêmes personnes pour le même tirage.
 - IN-T16 : les suites de l'attaque restent connues le temps d'une réparation, même après un redémarrage.
 - IN-T17 : un agresseur repoussé ouvre des contrats réservés.
+- IN-T18 : les équipements changent la rencontre : détection totale, aucune attaque ; esquive, attaque plus courte ; blindage total, aucun blessé.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

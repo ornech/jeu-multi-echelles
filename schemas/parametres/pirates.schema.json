@@ -35,6 +35,18 @@
         "additionalProperties": false
       }
     },
+    "effets_des_equipements": {
+      "type": "object",
+      "description": "Propriétés du catalogue, en pour cent, par lesquelles les équipements d'un vaisseau changent une rencontre.",
+      "properties": {
+        "protection": {"type": "string", "minLength": 1, "description": "Part retirée aux dégâts et au risque de blessure."},
+        "canon": {"type": "string", "minLength": 1, "description": "Part ajoutée aux dégâts infligés."},
+        "detection": {"type": "string", "minLength": 1, "description": "Part retirée à la chance de rencontre."},
+        "esquive": {"type": "string", "minLength": 1, "description": "Part retirée à la durée de l'attaque."}
+      },
+      "required": ["protection", "canon", "detection", "esquive"],
+      "additionalProperties": false
+    },
     "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la rencontre."},
     "duree": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks à tenir pour échapper à l'attaquant."},
     "delai_de_reponse": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks laissés au client pour dire l'issue après la rencontre."},
@@ -47,6 +59,6 @@
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["type_d_organisation", "classes", "dangers", "proies", "delai", "duree", "delai_de_reponse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["type_d_organisation", "classes", "dangers", "proies", "effets_des_equipements", "delai", "duree", "delai_de_reponse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

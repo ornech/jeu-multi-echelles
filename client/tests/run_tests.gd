@@ -6972,6 +6972,26 @@ func test_attack_outcomes() -> bool:
 	return true
 
 
+## The parts of the vessel weigh on the blows: received through its armor, dealt by its cannon.
+func test_fitted_vessel() -> bool:
+	var blows := func(armor: int, power: int) -> Array:
+		var message := _attacked_message()
+		message.interception.attack.merge({"armor": armor, "cannon_power": power})
+		var fight := Combat.new()
+		fight.take(message, 24.0)
+		var hull := [fight.our_hull, fight.their_hull]
+		fight._strike_us(Vector3.ZERO)
+		fight._strike_attacker(Vector3.ZERO)
+		var lost := [hull[0] - fight.our_hull, hull[1] - fight.their_hull]
+		fight.free()
+		return lost
+	var bare: Array = blows.call(0, 0)
+	var fitted: Array = blows.call(40, 50)
+	expect(is_equal_approx(fitted[0], bare[0] * 0.6), "armor: %s, %s" % [bare, fitted])
+	expect(is_equal_approx(fitted[1], bare[1] * 1.5), "cannon: %s, %s" % [bare, fitted])
+	return true
+
+
 ## Without a turret nobody fires back; a short vessel is hit less often than the reference.
 func test_unarmed_vessel() -> bool:
 	var fight := _fight([{"hp": 100}])

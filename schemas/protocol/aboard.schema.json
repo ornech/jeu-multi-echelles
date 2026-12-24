@@ -633,6 +633,11 @@
         }
       }
     },
+    "fitting_until_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "End of the work the shipyard does on the vessel, in world time."
+    },
     "interception": {
       "type": "object",
       "description": "The attack the vessel undergoes and its systems out of order (specs/noyau/interception.md, section 4).",
@@ -646,7 +651,9 @@
             "vessel_class": {"type": "string", "minLength": 1},
             "registration": {"type": "string", "minLength": 1},
             "since_ms": {"type": "integer", "minimum": 0},
-            "until_ms": {"type": "integer", "minimum": 0}
+            "until_ms": {"type": "integer", "minimum": 0},
+            "armor": {"type": "integer", "minimum": 0},
+            "cannon_power": {"type": "integer", "minimum": 0}
           }
         },
         "damage": {

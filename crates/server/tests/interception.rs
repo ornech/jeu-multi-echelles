@@ -1,4 +1,4 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T17).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T18).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -68,6 +68,11 @@ fn world_with(change: impl Fn(&mut InterceptionPolicy)) -> Kernel {
 
 /// The same with any of its policies changed.
 fn world_under(change: impl Fn(&mut Policies)) -> Kernel {
+    world_defined(change, Vec::new())
+}
+
+/// The same with some more definitions.
+fn world_defined(change: impl Fn(&mut Policies), more: Vec<FactPayload>) -> Kernel {
     let source = source();
     let definitions = source
         .kernel
@@ -83,6 +88,7 @@ fn world_under(change: impl Fn(&mut Policies)) -> Kernel {
                 )
         })
         .cloned()
+        .chain(more)
         .collect();
     let layouts = source
         .layouts
@@ -714,4 +720,65 @@ fn a_newcomer_finds_the_first_contracts_open() {
         .peekable();
     assert!(offers.peek().is_some());
     assert!(offers.all(|offer| !kernel.is_contract_reserved(player, offer.contract)));
+}
+
+/// The starting world where the player's class of vessel has some more properties.
+fn world_fitted(properties: &[(&str, i64)]) -> Kernel {
+    let kernel = &source().kernel;
+    let player = kernel.controlled_character(&source().accounts[0]).unwrap();
+    let vessel_class = kernel.vessel_view(player).unwrap().vessel_class;
+    // The reason the definitions of the starting world give.
+    let log = kernel.fact_log().facts();
+    let reason = log
+        .iter()
+        .find_map(|fact| match fact.payload() {
+            FactPayload::VesselClassPropertyDeclared { reason, .. } => Some(reason),
+            _ => None,
+        })
+        .unwrap();
+    let fitted = properties
+        .iter()
+        .map(
+            |(property, value)| FactPayload::VesselClassPropertyDeclared {
+                vessel_class: vessel_class.clone(),
+                property: (*property).to_owned(),
+                value: *value,
+                reason: reason.to_owned(),
+            },
+        )
+        .collect();
+    world_defined(
+        |policies| everywhere(1000)(policies.interception.as_mut().unwrap()),
+        fitted,
+    )
+}
+
+/// IN-T18: the parts of the vessel change its encounters: none for one that sees them all
+/// coming, a shorter one for an evasive vessel, and armor protects the people aboard.
+#[test]
+fn the_parts_of_a_vessel_change_its_encounters() {
+    let meeting = |properties: &[(&str, i64)]| {
+        let mut voyage = Voyage::aboard(world_fitted(properties), true);
+        voyage.order_clearance(DEPARTURE).unwrap();
+        let since = voyage.attack_within(DEPARTURE, 30)?;
+        let view = voyage.kernel.interception_of(voyage.player, since)?;
+        Some((voyage, since, view))
+    };
+    let lasts = |view: &kernel::InterceptionView| {
+        let encounter = view.encounter.as_ref().unwrap();
+        encounter.until - encounter.since
+    };
+    assert!(meeting(&[("detection", 100)]).is_none());
+
+    let (_, _, bare) = meeting(&[]).expect("attacked");
+    assert_eq!(bare.fittings, kernel::Fittings::default());
+    let (mut voyage, since, fitted) =
+        meeting(&[("evasion", 50), ("armor", 100), ("cannon_power", 30)]).expect("attacked");
+    assert_eq!(lasts(&fitted), lasts(&bare) / 2);
+    assert_eq!((fitted.fittings.armor, fitted.fittings.cannon), (100, 30));
+    let before = voyage.kernel.crew_hp(voyage.player);
+    voyage.resolve(since + 1, Outcome::Escaped, ALL).unwrap();
+    assert_eq!(voyage.kernel.crew_hp(voyage.player), before);
+    let aftermath = voyage.aftermath(since + 1).unwrap();
+    assert!(!aftermath.self_wounded && aftermath.wounded.is_empty());
 }

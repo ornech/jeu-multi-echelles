@@ -12,6 +12,10 @@ MOTIF_DE_CRÉATION: id motif
 OFFRE_DE_VAISSEAU: id offre de vaisseau, boutique, nom, pavillon, prix, statut, source, provisoire, remplacé par
 VENDRE_VAISSEAU, 11 OFFRE_DE_VAISSEAU, 0N PRÉRÉGLAGE
 MOTIVER_LA_VENTE, 11 OFFRE_DE_VAISSEAU, 0N MOTIF_DE_CRÉATION
+% Systèmes embarqués qu'un chantier naval pose à la place des anciens : prix d'une pièce, délai en ticks.
+SYSTÈME_EMBARQUÉ: id système embarqué
+OFFRE_D_ÉQUIPEMENT: id offre d'équipement, boutique, prix, délai de pose, statut, source, provisoire, remplacé par
+POSER_SYSTÈME, 11 OFFRE_D_ÉQUIPEMENT, 0N SYSTÈME_EMBARQUÉ
 % Ce qui traîne dans les ports au départ : un port sur `intervalle`, dans la première salle de cette fonction.
 OBJET_TROUVABLE: id objet trouvable, fonction de salle, intervalle, statut, source, provisoire, remplacé par
 TROUVER_OBJET, 11 OBJET_TROUVABLE, 0N OBJET

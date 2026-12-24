@@ -963,6 +963,86 @@ impl Cargo {
         })
     }
 
+    /// The onboard systems of one sort aboard a vessel, one for each part.
+    pub(crate) fn parts_of_sort<'a>(
+        &'a self,
+        vessel: EntityId,
+        sort: &'a str,
+        catalog: &'a Catalog,
+    ) -> impl Iterator<Item = (EntityId, &'a str)> {
+        let parts = self.vessels.get(&vessel).into_iter().flatten();
+        parts.filter_map(move |id| {
+            let part = self.parts.get(id)?;
+            let system = catalog.onboard_system(&part.model)?;
+            (part.kind == PartKind::Component && system.sort == sort)
+                .then_some((*id, part.model.as_str()))
+        })
+    }
+
+    /// Puts an onboard system in place of every part of its sort, or in every slot of a sort the
+    /// vessel had none of.
+    pub(crate) fn fit(&mut self, fitting: &crate::shipyard::Fitting, catalog: &Catalog) {
+        let vessel = fitting.vessel;
+        let Some(system) = catalog.onboard_system(&fitting.onboard_system) else {
+            return;
+        };
+        let mut parts: Vec<EntityId> = self
+            .parts_of_sort(vessel, &system.sort, catalog)
+            .map(|(id, _)| id)
+            .collect();
+        if parts.is_empty() {
+            let slots = self
+                .class_of(vessel)
+                .and_then(|class| catalog.vessel_class(class))
+                .map_or(0, |class| class.slots_of(&system.sort));
+            parts.extend((0..u64::from(slots)).map(|rank| EntityId(fitting.first_part.0 + rank)));
+        }
+        for part in parts {
+            self.vessels.entry(vessel).or_default().insert(part);
+            self.parts.insert(
+                part,
+                Installed {
+                    vessel,
+                    model: fitting.onboard_system.clone(),
+                    kind: PartKind::Component,
+                    containers: BTreeSet::new(),
+                },
+            );
+        }
+    }
+
+    /// What `count` parts of `model` change once they stand in for the parts of `former`: the
+    /// label and the unit of each property whose value differs, before and after.
+    pub(crate) fn changes(
+        &self,
+        former: &[&str],
+        model: &str,
+        count: usize,
+    ) -> Vec<crate::query::PropertyChange> {
+        self.properties
+            .iter()
+            .filter_map(|(id, property)| {
+                let whole = |models: &[&str]| {
+                    let values = models.iter().filter_map(|model| self.value(model, id));
+                    match property.aggregation {
+                        Aggregation::Sum => Some(values.fold(0, i64::saturating_add)),
+                        Aggregation::Minimum => values.min(),
+                        Aggregation::Maximum => values.max(),
+                    }
+                    .unwrap_or(0)
+                };
+                let before = whole(former);
+                let after = whole(&alloc::vec![model; count]);
+                (before != after).then(|| crate::query::PropertyChange {
+                    designation: property.designation.clone(),
+                    unit: property.unit.clone(),
+                    before,
+                    after,
+                })
+            })
+            .collect()
+    }
+
     /// The unit a property is expressed in, if it is defined.
     pub(crate) fn property_unit(&self, property: &str) -> Option<&str> {
         self.properties.get(property).map(|p| p.unit.as_str())

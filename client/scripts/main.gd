@@ -298,6 +298,7 @@ func _enter_aboard() -> void:
 	aboard.shop_item_requested.connect(_order_shop_item)
 	aboard.vessel_order_requested.connect(_order_vessel)
 	aboard.vessel_command_requested.connect(_command_vessel)
+	aboard.equipment_order_requested.connect(_order_equipment)
 	aboard.quests_received.connect(_quests_received)
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
@@ -1042,6 +1043,11 @@ func _order_vessel(module: int, offer: int, trade_in: bool) -> void:
 	_send_next_hit()
 
 
+func _order_equipment(module: int, offer: int) -> void:
+	_hit_queue.append(["shop_equipment", module, offer])
+	_send_next_hit()
+
+
 func _command_vessel(module: int, vessel: int) -> void:
 	_hit_queue.append(["command_vessel", module, vessel])
 	_send_next_hit()
@@ -1095,6 +1101,10 @@ func _send_next_hit() -> void:
 				answer = feed.shop_vessel(int(next[1]), int(next[2]), bool(next[3]))
 				if answer.get("outcome") == "accepted":
 					answer["balance_reading"] = feed.request("balance")
+			"shop_equipment":
+				answer = feed.shop_equipment(int(next[1]), int(next[2]))
+				if answer.get("outcome") == "accepted":
+					answer["balance_reading"] = feed.request("balance")
 			"command_vessel": answer = feed.command_vessel(int(next[1]), int(next[2]))
 			"station_police_contact": answer = feed.police_contact(int(next[1]))
 			"door": answer = feed.door_event(str(next[1]), bool(next[2]), str(next[3]),
@@ -1122,11 +1132,13 @@ func _hit_done(kind: String, answer: Dictionary) -> void:
 	_hit_thread = null
 	if aboard != null and kind == "command_vessel":
 		aboard.vessel_shop_result(answer, false)
-	if aboard != null and kind in ["canteen_meal", "clinic_care", "shop_item", "shop_vessel"]:
+	if aboard != null and kind in ["canteen_meal", "clinic_care", "shop_item", "shop_vessel", "shop_equipment"]:
 		if kind == "shop_item":
 			aboard.shop_item_result(answer)
 		elif kind == "shop_vessel":
 			aboard.vessel_shop_result(answer, true)
+		elif kind == "shop_equipment":
+			aboard.equipment_shop_result(answer)
 		elif kind == "clinic_care":
 			aboard.clinic_care_result(answer)
 		else:

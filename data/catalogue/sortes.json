@@ -48,5 +48,15 @@
     "id": "exoskeleton",
     "designation": "sort.exoskeleton",
     "appartenir": "security"
+  },
+  {
+    "id": "armor",
+    "designation": "sort.armor",
+    "appartenir": "structure_armor"
+  },
+  {
+    "id": "cannon",
+    "designation": "sort.cannon",
+    "appartenir": "security"
   }
 ]

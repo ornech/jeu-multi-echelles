@@ -13,6 +13,13 @@ use crate::fact::{ComponentSpec, EntityId, Fact, FactPayload, ModuleSpec, Owner,
 /// Receipt of a vessel bought at a shipyard.
 pub(crate) const VESSEL_PURCHASED: &str = "station.shop.vessel.purchased";
 
+/// Receipt of an onboard system fitted at a shipyard.
+pub(crate) const EQUIPMENT_PURCHASED: &str = "station.shop.equipment.purchased";
+
+/// First identifier of the parts put in slots that were empty, and room left to each order.
+const PARTS_NAMESPACE: u64 = 1 << 53;
+const PARTS_PER_ORDER: u64 = 64;
+
 /// First identifier of the entities a sale creates, above those of the quests and of the
 /// personal items bought, and room left to each vessel sold.
 const NAMESPACE: u64 = 1 << 52;
@@ -30,11 +37,30 @@ pub struct VesselOffer {
     pub reason: String,
 }
 
+/// An onboard system the shipyards of the ports fit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct EquipmentOffer {
+    pub shop: String,
+    pub onboard_system: String,
+    /// For each part.
+    pub price_credits: u64,
+    pub fitting_ticks: u32,
+}
+
+/// An onboard system being put aboard a vessel.
+pub(crate) struct Fitting {
+    pub vessel: EntityId,
+    pub onboard_system: String,
+    /// The first identifier left to the parts of slots that were empty.
+    pub first_part: EntityId,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShipyardError {
     OfferInvalid,
     OfferAlreadyDefined,
     UnknownPreset,
+    UnknownOnboardSystem,
     UnknownReason,
 }
 
@@ -60,11 +86,18 @@ pub(crate) struct Shipyard {
     #[serde(serialize_with = "crate::market::as_pairs")]
     offers: BTreeMap<u64, VesselOffer>,
     sold: u64,
+    #[serde(serialize_with = "crate::market::as_pairs")]
+    equipment: BTreeMap<u64, EquipmentOffer>,
+    /// Orders of equipment already served.
+    fitted: u64,
+    /// The tick at which the shipyard hands back each vessel it works on.
+    #[serde(serialize_with = "crate::market::as_pairs")]
+    fitting: BTreeMap<EntityId, u64>,
 }
 
 impl Shipyard {
     pub(crate) fn is_unused(&self) -> bool {
-        self.offers.is_empty()
+        self.offers.is_empty() && self.equipment.is_empty()
     }
 
     pub(crate) fn offers(&self) -> impl Iterator<Item = (u64, &VesselOffer)> {
@@ -94,6 +127,66 @@ impl Shipyard {
             return Err(ShipyardError::UnknownReason);
         }
         Ok(())
+    }
+
+    pub(crate) fn equipment(&self) -> impl Iterator<Item = (u64, &EquipmentOffer)> {
+        self.equipment.iter().map(|(id, offer)| (*id, offer))
+    }
+
+    pub(crate) fn equipment_offer(&self, id: u64) -> Option<&EquipmentOffer> {
+        self.equipment.get(&id)
+    }
+
+    /// What a shipyard gives for a part: half of what it sells for new, nothing for a part no
+    /// shipyard sells.
+    pub(crate) fn part_trade_in(&self, onboard_system: &str) -> u64 {
+        self.equipment
+            .values()
+            .find(|offer| offer.onboard_system == onboard_system)
+            .map_or(0, |offer| offer.price_credits / 2)
+    }
+
+    pub(crate) fn check_equipment_definition(
+        &self,
+        id: u64,
+        offer: &EquipmentOffer,
+        catalog: &Catalog,
+    ) -> Result<(), ShipyardError> {
+        if self.equipment.contains_key(&id) {
+            return Err(ShipyardError::OfferAlreadyDefined);
+        }
+        if offer.shop.is_empty() || offer.price_credits == 0 {
+            return Err(ShipyardError::OfferInvalid);
+        }
+        if catalog.onboard_system(&offer.onboard_system).is_none() {
+            return Err(ShipyardError::UnknownOnboardSystem);
+        }
+        Ok(())
+    }
+
+    /// The tick at which `vessel` leaves the shipyard, while it is still worked on.
+    pub(crate) fn fitting_until(&self, vessel: EntityId, tick: u64) -> Option<u64> {
+        self.fitting
+            .get(&vessel)
+            .copied()
+            .filter(|until| tick < *until)
+    }
+
+    /// The work the receipt of an equipment order starts, `None` for any other fact. To be read
+    /// before the shipyard follows it.
+    pub(crate) fn fitting(&self, payload: &FactPayload) -> Option<Fitting> {
+        let FactPayload::Declared(receipt) = payload else {
+            return None;
+        };
+        if receipt.fact.name != EQUIPMENT_PURCHASED {
+            return None;
+        }
+        let value = |field: &str| u64::try_from(*receipt.fields.get(field)?).ok();
+        Some(Fitting {
+            vessel: EntityId(value("vessel_id")?),
+            onboard_system: self.equipment.get(&value("offer")?)?.onboard_system.clone(),
+            first_part: EntityId(PARTS_NAMESPACE + self.fitted * PARTS_PER_ORDER),
+        })
     }
 
     /// What the receipt of a sale says, `None` for any other fact.
@@ -141,8 +234,36 @@ impl Shipyard {
                 },
             );
         }
+        if let FactPayload::EquipmentOfferDefined {
+            offer,
+            shop,
+            onboard_system,
+            price_credits,
+            fitting_ticks,
+        } = fact.payload()
+        {
+            self.equipment.insert(
+                *offer,
+                EquipmentOffer {
+                    shop: shop.clone(),
+                    onboard_system: onboard_system.clone(),
+                    price_credits: *price_credits,
+                    fitting_ticks: *fitting_ticks,
+                },
+            );
+        }
         if Self::sale(fact.payload()).is_some() {
             self.sold += 1;
+        }
+        if let FactPayload::Declared(receipt) = fact.payload()
+            && receipt.fact.name == EQUIPMENT_PURCHASED
+        {
+            let value = |field: &str| u64::try_from(*receipt.fields.get(field)?).ok();
+            self.fitted += 1;
+            self.fitting.retain(|_, until| fact.tick() < *until);
+            if let (Some(vessel), Some(until)) = (value("vessel_id"), value("until")) {
+                self.fitting.insert(EntityId(vessel), until);
+            }
         }
     }
 

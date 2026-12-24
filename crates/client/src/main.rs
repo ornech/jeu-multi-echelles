@@ -233,6 +233,15 @@ enum Command {
         #[arg(long)]
         trade_in: bool,
     },
+    /// Has parts fitted to the commanded vessel at the shipyard counter.
+    ShopEquipment {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        module: u32,
+        #[arg(long)]
+        offer: u64,
+    },
     /// Takes the command of another vessel the character owns at this port.
     SwitchVessel {
         #[command(flatten)]
@@ -1567,6 +1576,24 @@ async fn main() -> ExitCode {
                 Err(code) => return code,
             };
             match session.shop_vessel(module, offer, trade_in).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::ShopEquipment {
+            link,
+            module,
+            offer,
+        } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.shop_equipment(module, offer).await {
                 Ok(message) => line(&message),
                 Err(ClientError::Connection(detail)) => {
                     refusal("client.connection_failed", &[("detail", detail)])

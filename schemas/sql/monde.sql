@@ -1050,6 +1050,24 @@ create table monde."objet_trouvable" (
   check ("intervalle" > 0)
 );
 
+create table monde."offre_d_equipement" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "boutique" text not null check (length("boutique") > 0),
+  "prix" bigint not null check ("prix" >= 0),
+  "delai_de_pose" bigint not null check ("delai_de_pose" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  "poser_systeme" text not null check (length("poser_systeme") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("prix" > 0),
+  check ("delai_de_pose" > 0)
+);
+
 create table monde."offre_d_objet" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1806,6 +1824,9 @@ alter table monde."objet_personnel" add foreign key ("etre_possede_par_personnag
 
 alter table monde."objet_trouvable" add foreign key ("trouver_objet")
   references monde."objet" ("id") deferrable initially deferred;
+
+alter table monde."offre_d_equipement" add foreign key ("poser_systeme")
+  references monde."systeme_embarque" ("id") deferrable initially deferred;
 
 alter table monde."offre_d_objet" add foreign key ("vendre_objet")
   references monde."objet" ("id") deferrable initially deferred;

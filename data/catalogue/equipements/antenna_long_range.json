@@ -1,0 +1,17 @@
+{
+  "id": "antenna_long_range",
+  "designation": "onboard_system.antenna_long_range",
+  "sorte": "antenna",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "shipyard_improvement_calibration",
+  "remplace_par": "des équipements dont la masse, l'énergie et les effets sont calculés à partir de caractéristiques sourcées",
+  "proprietes": {
+    "detection": 30
+  },
+  "ecran": {
+    "nom": "communications",
+    "designation": "screen.communications"
+  }
+}

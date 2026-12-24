@@ -413,6 +413,7 @@ fn interception_policy(
         let share = u32::try_from(prey["part_pour_cent"].as_u64()?).ok()?;
         Some((prey["classe"].as_str()?.to_string(), share))
     });
+    let effect = |name: &str| Some(row["effets_des_equipements"][name].as_str()?.to_string());
     Some(kernel::InterceptionPolicy {
         attackers: attackers
             .into_iter()
@@ -423,6 +424,12 @@ fn interception_policy(
             .collect(),
         territories,
         prey: prey.collect::<Option<_>>()?,
+        fittings: kernel::FittingProperties {
+            armor: effect("protection")?,
+            cannon: effect("canon")?,
+            detection: effect("detection")?,
+            evasion: effect("esquive")?,
+        },
         delay: ticks("delai")?,
         duration: ticks("duree")?,
         grace: ticks("delai_de_reponse")?,

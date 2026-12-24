@@ -33,5 +33,33 @@
     "unite": "unit.mm_per_second_sq",
     "agregation": "minimum",
     "exigee": 0
+  },
+  {
+    "id": "armor",
+    "designation": "property.armor",
+    "unite": "unit.percent",
+    "agregation": "minimum",
+    "exigee": 0
+  },
+  {
+    "id": "cannon_power",
+    "designation": "property.cannon_power",
+    "unite": "unit.percent",
+    "agregation": "minimum",
+    "exigee": 0
+  },
+  {
+    "id": "detection",
+    "designation": "property.detection",
+    "unite": "unit.percent",
+    "agregation": "minimum",
+    "exigee": 0
+  },
+  {
+    "id": "evasion",
+    "designation": "property.evasion",
+    "unite": "unit.percent",
+    "agregation": "minimum",
+    "exigee": 0
   }
 ]

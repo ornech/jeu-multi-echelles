@@ -1030,6 +1030,23 @@ impl Kernel {
                     .check_offer_definition(offer, &sold, self.catalog())
                     .map_err(DefinitionError::Shipyard)?;
             }
+            FactPayload::EquipmentOfferDefined {
+                offer,
+                ref shop,
+                ref onboard_system,
+                price_credits,
+                fitting_ticks,
+            } => {
+                let sold = crate::shipyard::EquipmentOffer {
+                    shop: shop.clone(),
+                    onboard_system: onboard_system.clone(),
+                    price_credits,
+                    fitting_ticks,
+                };
+                self.shipyard()
+                    .check_equipment_definition(offer, &sold, self.catalog())
+                    .map_err(DefinitionError::Shipyard)?;
+            }
             FactPayload::PersonalItemOfferDefined {
                 offer,
                 item_type,
@@ -1551,6 +1568,11 @@ impl Kernel {
                     && paid.fields.get("module") == Some(&i64::from(*module))
                     && paid.fields.get("offer") == i64::try_from(*offer).ok().as_ref()
                     && paid.fields.get("traded_vessel").is_some_and(|id| (*id != 0) == *trade_in)),
+            IntentBody::EquipmentOrder { module, offer } => matches!(fact.payload(),
+                FactPayload::Declared(paid) if paid.fact.name == crate::shipyard::EQUIPMENT_PURCHASED
+                    && paid.fields.get("character") == i64::try_from(intent.character.0).ok().as_ref()
+                    && paid.fields.get("module") == Some(&i64::from(*module))
+                    && paid.fields.get("offer") == i64::try_from(*offer).ok().as_ref()),
             IntentBody::VesselCommand { vessel, .. } => matches!(fact.payload(),
                 FactPayload::VesselCrewMemberAssigned { vessel: commanded, character, .. }
                     if commanded == vessel && *character == intent.character),
@@ -2016,6 +2038,9 @@ impl Kernel {
                 trade_in,
             } => {
                 return self.order_vessel(tick, intent, *module, *offer, *trade_in);
+            }
+            IntentBody::EquipmentOrder { module, offer } => {
+                return self.order_equipment(tick, intent, *module, *offer);
             }
             IntentBody::VesselCommand { module, vessel } => {
                 return self.command_vessel(tick, intent, *module, *vessel);
@@ -3595,8 +3620,8 @@ impl Kernel {
     }
 
     /// The vessel `character` commands or serves aboard, when it owns it and it lies at
-    /// `station`, with nothing nor nobody else left aboard: what a shipyard takes back.
-    fn vessel_to_trade(
+    /// `station`.
+    fn own_vessel_at(
         &self,
         character: EntityId,
         station: EntityId,
@@ -3612,6 +3637,19 @@ impl Kernel {
         if self.vessel_state(vessel) != Ok(VesselState::Moored { station }) {
             return refuse("shipyard.vessel_away");
         }
+        Ok(vessel)
+    }
+
+    /// The character's own vessel at `station` with nothing nor nobody else left aboard: what a
+    /// shipyard takes back.
+    fn vessel_to_trade(
+        &self,
+        character: EntityId,
+        station: EntityId,
+    ) -> Result<EntityId, IntentRejection> {
+        let refuse = |reason| Err(IntentRejection::Shipyard(reason));
+        let vessel = self.own_vessel_at(character, station)?;
+        let state = self.log.state();
         if state
             .entities
             .crew_of(vessel)
@@ -3732,13 +3770,122 @@ impl Kernel {
                 crate::shipyard::VESSEL_PURCHASED,
                 &[
                     ("offer", code(offer)),
-                    (stringify!(vessel), code(vessel.0)),
+                    ("vessel_id", code(vessel.0)),
                     ("traded_vessel", traded.map_or(0, |vessel| code(vessel.0))),
                 ],
             ),
             delivered,
         )
         .map_err(shipyard_refusal)?;
+        self.intent_fact(intent)
+    }
+
+    /// What fitting an onboard system aboard `vessel` costs: the parts it takes, the former ones
+    /// it replaces and the price left once the shipyard has taken those at half their new price.
+    fn equipment_deal(
+        &self,
+        vessel: EntityId,
+        offer: &crate::shipyard::EquipmentOffer,
+    ) -> Result<(usize, Vec<&str>, u64), IntentRejection> {
+        let refuse = |reason| Err(IntentRejection::Shipyard(reason));
+        let state = self.log.state();
+        let Some(system) = state.catalog.onboard_system(&offer.onboard_system) else {
+            return refuse("shipyard.unavailable");
+        };
+        let former: Vec<&str> = state
+            .cargo
+            .parts_of_sort(vessel, &system.sort, &state.catalog)
+            .map(|(_, model)| model)
+            .collect();
+        let slots = state
+            .cargo
+            .class_of(vessel)
+            .and_then(|class| state.catalog.vessel_class(class))
+            .map_or(0, |class| class.slots_of(&system.sort));
+        let parts = if former.is_empty() {
+            slots as usize
+        } else {
+            former.len()
+        };
+        if parts == 0 {
+            return refuse("shipyard.no_slot");
+        }
+        if former.iter().all(|model| *model == offer.onboard_system) && !former.is_empty() {
+            return refuse("shipyard.already_fitted");
+        }
+        let taken = former
+            .iter()
+            .map(|model| state.shipyard.part_trade_in(model))
+            .fold(0, u64::saturating_add);
+        match offer
+            .price_credits
+            .saturating_mul(parts as u64)
+            .checked_sub(taken)
+        {
+            Some(price) if price > 0 => Ok((parts, former, price)),
+            _ => refuse("shipyard.trade_in_above_price"),
+        }
+    }
+
+    /// An onboard system fitted by the shipyard the character stands in, aboard its own vessel,
+    /// which stays at its berth until the work is over.
+    fn order_equipment(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        module: u32,
+        offer: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let sold = self
+            .shipyard()
+            .equipment_offer(offer)
+            .cloned()
+            .ok_or(IntentRejection::Shipyard("shipyard.unknown_offer"))?;
+        let (station, _) = self
+            .port_counter(intent.character, module, &sold.shop)
+            .map_err(shipyard_refusal)?;
+        let vessel = self.own_vessel_at(intent.character, station)?;
+        if self.shipyard().fitting_until(vessel, tick).is_some() {
+            return Err(IntentRejection::Shipyard("shipyard.work_under_way"));
+        }
+        let (_, _, price) = self.equipment_deal(vessel, &sold)?;
+        let code = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
+        self.pay_port_counter(
+            tick,
+            intent,
+            (station, module),
+            (code(price), false),
+            (
+                crate::shipyard::EQUIPMENT_PURCHASED,
+                &[
+                    ("offer", code(offer)),
+                    ("vessel_id", code(vessel.0)),
+                    ("until", code(tick + u64::from(sold.fitting_ticks))),
+                ],
+            ),
+            Vec::new(),
+        )
+        .map_err(shipyard_refusal)?;
+        // A larger tank is handed over full, as after every call.
+        let state = self.log.state();
+        if let Some(fact) = state
+            .flight
+            .refuelling(vessel, station, &state.around_flight())
+        {
+            let registry = self.catalog().ledger_registry();
+            self.record_component_and_apply(
+                &registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("vessel:{}:refuel", vessel.0),
+                    fact,
+                },
+            )
+            .map_err(IntentRejection::Log)?;
+        }
         self.intent_fact(intent)
     }
 
@@ -4612,7 +4759,11 @@ impl Kernel {
     }
 
     fn propulsion_works(&self, vessel: EntityId, tick: u64) -> Result<(), IntentRejection> {
-        match self.log.state().interceptions.damage(vessel, tick) {
+        let state = self.log.state();
+        if state.shipyard.fitting_until(vessel, tick).is_some() {
+            return Err(IntentRejection::Departure(DepartureRefusal::AtShipyard));
+        }
+        match state.interceptions.damage(vessel, tick) {
             Some((damage, _)) if damage.propulsion => Err(IntentRejection::Departure(
                 DepartureRefusal::PropulsionDamaged,
             )),
@@ -6761,6 +6912,13 @@ impl Kernel {
         &self.log.state().shipyard
     }
 
+    /// The onboard systems the shipyards fit.
+    pub fn equipment_offers(
+        &self,
+    ) -> impl Iterator<Item = (u64, &crate::shipyard::EquipmentOffer)> {
+        self.shipyard().equipment()
+    }
+
     /// The vessels the shipyards sell, in the order of their identifiers.
     pub fn vessel_offers(&self) -> impl Iterator<Item = (u64, &crate::shipyard::VesselOffer)> {
         self.shipyard().offers()
@@ -7172,6 +7330,7 @@ impl Kernel {
             encounter,
             attacker,
             damage,
+            fittings: self.fittings_of(vessel),
             aftermath: aftermath.map(|known| {
                 let name = |id: EntityId| state.entities.name_of(id).map(ToString::to_string);
                 AftermathView {
@@ -7445,6 +7604,60 @@ impl Kernel {
                 })
             })
             .collect()
+    }
+
+    /// What the shipyards can fit aboard the vessel `character` owns and serves aboard, moored at
+    /// `station`.
+    pub fn equipment_offer_views(
+        &self,
+        character: EntityId,
+        station: EntityId,
+    ) -> Vec<crate::query::EquipmentOfferView> {
+        let Ok(vessel) = self.own_vessel_at(character, station) else {
+            return Vec::new();
+        };
+        let state = self.log.state();
+        self.equipment_offers()
+            .filter_map(|(id, offer)| {
+                let (parts, former, price_credits) = self.equipment_deal(vessel, offer).ok()?;
+                let system = state.catalog.onboard_system(&offer.onboard_system)?;
+                Some(crate::query::EquipmentOfferView {
+                    offer: id,
+                    shop: offer.shop.clone(),
+                    designation: system.designation.clone(),
+                    parts: parts as u64,
+                    price_credits,
+                    fitting_ticks: offer.fitting_ticks,
+                    changes: state.cargo.changes(&former, &offer.onboard_system, parts),
+                })
+            })
+            .collect()
+    }
+
+    /// The tick at which the shipyard hands back the vessel `character` serves aboard, while it
+    /// works on it.
+    pub fn fitting_until(&self, character: EntityId, tick: u64) -> Option<u64> {
+        let state = self.log.state();
+        let vessel = state.presence.routine.vessel_of(character)?;
+        state.shipyard.fitting_until(vessel, tick)
+    }
+
+    /// What the parts of a vessel change to an encounter.
+    fn fittings_of(&self, vessel: EntityId) -> crate::interception::Fittings {
+        let state = self.log.state();
+        let Some(names) = state.interceptions.fitting_properties() else {
+            return crate::interception::Fittings::default();
+        };
+        let percent = |property: &str| {
+            let value = state.cargo.vessel_property(vessel, property);
+            value.map_or(0, |value| u32::try_from(value).unwrap_or(0))
+        };
+        crate::interception::Fittings {
+            armor: percent(&names.armor),
+            cannon: percent(&names.cannon),
+            detection: percent(&names.detection),
+            evasion: percent(&names.evasion),
+        }
     }
 
     /// The vessels `character` owns among those moored at `station`, ordered by dock number.
@@ -8040,6 +8253,7 @@ impl Kernel {
                         vessel,
                         owner: state.rescue.owner_of(vessel),
                         class: state.cargo.class_of(vessel),
+                        fittings: self.fittings_of(vessel),
                     },
                     tick,
                     state.is_played_aboard(vessel, tick),
@@ -8181,6 +8395,7 @@ impl Kernel {
             .chain(state.needs.present())
             .collect();
         aboard.insert(character);
+        let armor = self.fittings_of(vessel).armor;
         aboard
             .into_iter()
             .filter(|person| {
@@ -8190,7 +8405,7 @@ impl Kernel {
             .filter_map(|person| {
                 state
                     .interceptions
-                    .wound(self.log.seed(), vessel, person, tick, damage)
+                    .wound(self.log.seed(), vessel, person, tick, damage, armor)
             })
             .collect()
     }
@@ -9619,6 +9834,7 @@ impl Kernel {
             | FactPayload::PersonalItemLimitsDefined { .. }
             | FactPayload::PersonalItemOfferDefined { .. }
             | FactPayload::VesselOfferDefined { .. }
+            | FactPayload::EquipmentOfferDefined { .. }
             | FactPayload::InhabitantNamesDefined { .. }
             | FactPayload::PersonalItemInstanceDeclared { .. }
             | FactPayload::PersonalItemTransferred { .. }

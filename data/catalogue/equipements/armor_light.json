@@ -1,0 +1,13 @@
+{
+  "id": "armor_light",
+  "designation": "onboard_system.armor_light",
+  "sorte": "armor",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "shipyard_improvement_calibration",
+  "remplace_par": "des équipements dont la masse, l'énergie et les effets sont calculés à partir de caractéristiques sourcées",
+  "proprietes": {
+    "armor": 20
+  }
+}
