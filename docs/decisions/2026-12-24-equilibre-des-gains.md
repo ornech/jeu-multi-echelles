@@ -1,7 +1,7 @@
 # Décision : équilibre des gains
 
 - **Date** : 2026-12-24
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-24)
 - **Concerne** : `2026-12-23-conflit-spatial-et-petit-vaisseau.md` (un conteneur sur le Nansen) ; `specs/noyau/contractualisation.md`, section 3.1
 - **Origine** : réponses de JF du 2026-12-24 aux questions fermées
 

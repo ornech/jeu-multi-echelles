@@ -1,7 +1,7 @@
 # Décision : la clé d'un joueur invité vient de son invitation
 
 - **Date** : 2026-12-24
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-24)
 - **Remplace** : `2026-11-20-authentification.md`, point 1, pour les joueurs invités ; les autres points restent
 - **Raison du changement** : JF, le 2026-12-24 : « Je ne comprends rien à ta gestion des clé, il faut automatiser cela », puis, sur la clé créée par la machine du joueur et qui ne la quitte jamais : « cette décision que j'avais prise était débile ». Conception de détail par Claude
 

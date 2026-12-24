@@ -3,7 +3,7 @@
 - Statut : validée sur ordre de JF du 2026-12-04 (« Je clique sur connecter et c'est déjà configuré » ; moyens laissés à Claude)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
-- Décisions servies : `docs/decisions/2026-11-20-authentification.md` (acceptée : la clé de la machine locale est créée par le client) ; `docs/decisions/2026-12-24-cle-tiree-de-l-invitation.md` (proposée : la clé d'un joueur invité vient de son invitation) ; `docs/decisions/2026-11-29-connexion-du-client-godot.md`
+- Décisions servies : `docs/decisions/2026-11-20-authentification.md` (acceptée : la clé de la machine locale est créée par le client) ; `docs/decisions/2026-12-24-cle-tiree-de-l-invitation.md` (acceptée : la clé d'un joueur invité vient de son invitation) ; `docs/decisions/2026-11-29-connexion-du-client-godot.md`
 - Modifie : `specs/noyau/client-connexion.md` (3.1, 3.2) ; `specs/noyau/serveur-sur-le-monde-de-depart.md` (commande `server run`)
 - Source des règles : aucune ; outillage de connexion, aucune règle ni valeur du monde
 
