@@ -1,0 +1,21 @@
+{
+  "_comment": "Volume in dB of each layer in each genre of room of the vessel; a layer left out is silent there. The `drive` layers follow the thrust. Heard aboard only: neither outside, nor in the station, nor from the pilot seat, which has its own sounds.",
+  "statut": "DÉCISION DE CONCEPTION",
+  "fade_per_s": 5.0,
+  "drive": ["rumble", "throb"],
+  "default": {"rumble": -23.0, "vent": -40.0},
+  "rooms": {
+    "bridge": {"rumble": -30.0},
+    "quarters": {"rumble": -25.0, "vent": -42.0},
+    "mess": {"rumble": -25.0, "vent": -42.0},
+    "common": {"rumble": -25.0, "vent": -42.0},
+    "corridor": {"rumble": -23.0, "vent": -40.0},
+    "cargo_hold": {"rumble": -15.0, "reactor": -26.0, "vent": -34.0, "whistle": -10.0},
+    "module_bay": {"rumble": -18.0, "reactor": -26.0, "vent": -34.0},
+    "system_room": {"rumble": -18.0, "reactor": -20.0, "vent": -36.0},
+    "engine_room": {"throb": -5.0, "rumble": -14.0, "reactor": -22.0}
+  },
+  "door_db": -24.0,
+  "door_db_per_m": 3.0,
+  "door_reach_m": 3.5
+}

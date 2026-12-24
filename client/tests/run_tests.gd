@@ -29,6 +29,7 @@ const TarmacMarks := preload("res://deck/tarmac_marks.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
+const VesselAmbience := preload("res://deck/vessel_ambience.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const WorldStore := preload("res://scripts/world_store.gd")
@@ -7002,6 +7003,32 @@ func test_counter_label_upright() -> bool:
 		expect(writing.x.x > -0.5, "%d quarter turns write upside down" % turns)
 		expect(writing.origin.is_equal_approx(Vector2(100, 200) + at.rotated(turns * PI / 2.0)),
 				"%d quarter turns move the label to %s" % [turns, writing.origin])
+	return true
+
+
+func test_vessel_ambience() -> bool:
+	var before := Time.get_ticks_msec()
+	var ambience := VesselAmbience.new()
+	root.add_child(ambience)
+	expect(Time.get_ticks_msec() - before < 100, "making the sounds holds the picture")
+	while ambience.mix_state().is_empty() and Time.get_ticks_msec() - before < 20000:
+		ambience.follow("cargo_hold", 0.0, true, 5.0)
+		await process_frame
+	print("vessel sounds made in %d ms" % (Time.get_ticks_msec() - before))
+	var hold := ambience.mix_state()
+	expect(hold.has("whistle") and not hold.has("rumble"), "the hold, coasting, gives %s" % hold)
+	ambience.follow("engine_room", 1.0, true, 5.0)
+	var full: Dictionary = ambience.mix_state()
+	expect(full.has("throb") and not full.has("whistle"), "the engine room gives %s" % full)
+	for i in 3:
+		ambience.follow("engine_room", 0.1, true, 5.0)
+	expect(ambience.mix_state().throb < full.throb - 3.0, "a light thrust is as loud as a full one")
+	ambience.follow("bridge", 0.0, true, 5.0)
+	expect(ambience.mix_state().is_empty(), "the bridge, coasting, is not silent")
+	ambience.follow("cargo_hold", 1.0, true, 5.0)
+	ambience.follow("cargo_hold", 1.0, false, 5.0)
+	expect(ambience.mix_state().is_empty(), "the vessel is heard from outside")
+	ambience.free()
 	return true
 
 

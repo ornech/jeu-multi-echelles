@@ -102,6 +102,7 @@ const RampSound := preload("res://deck/ramp_sound.gd")
 const ProjectileVisual := preload("res://deck/projectile_visual.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
 const StationAmbience := preload("res://deck/station_ambience.gd")
+const VesselAmbience := preload("res://deck/vessel_ambience.gd")
 const TrainingTarget := preload("res://deck/training_target.gd")
 const Wardrobe := preload("res://deck/wardrobe.gd")
 const PoliceProjectiles := preload("res://deck/police_projectiles.gd")
@@ -351,6 +352,7 @@ var _shot_cooldown_left := 0.0
 var _shot_layer: Layer
 var _shot_sound: ShotSound
 var _station_ambience: StationAmbience
+var _vessel_ambience := VesselAmbience.new()
 var _port_signs: PortSigns
 var _shot_hit_avatar: Avatar
 var _shot_hit_left := 0.0
@@ -532,6 +534,7 @@ func _ready() -> void:
 	add_child(_viewport)
 	_shot_sound = ShotSound.new()
 	add_child(_shot_sound)
+	add_child(_vessel_ambience)
 	_needs = NeedsView.new()
 	_needs.configure(texts, _settings.needs)
 	add_child(_needs)
@@ -2540,6 +2543,7 @@ func _process(delta: float) -> void:
 	_place_prompt()
 	if _station_ambience != null:
 		_station_ambience.follow(position_m, shown_room, docked and state == "aboard", delta)
+	_follow_vessel_ambience(delta)
 
 
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
@@ -2691,6 +2695,8 @@ func advance(delta: float, heading: Vector2) -> void:
 				and (str(door.get_meta("between_first", "")).begins_with("port_") \
 					or str(door.get_meta("between_second", "")).begins_with("port_")):
 			_station_ambience.door_changed(door.centre, door.wanted_open)
+		elif door.wanted_open != was_open:
+			_vessel_ambience.door_changed(door.centre.distance_to(position_m))
 	if _maintenance != null:
 		_maintenance.advance(delta, doors, _openness(), position_m, shown_room)
 	if _object_maintenance != null:
@@ -6081,6 +6087,15 @@ func _paint_ramp_plate(c: CanvasItem, hatch_rect: Rect2, outward: Vector2, out: 
 	if reach > 8.0:
 		c.draw_rect(band.call(reach - 8.0, reach, -half, half), Color("#5a666b"))
 	c.draw_rect(band.call(0.0, reach, -half, half), Color("#252d31"), false, 2.0)
+
+
+## The sounds of the vessel, heard in its own rooms while this view is the one shown.
+func _follow_vessel_ambience(delta: float) -> void:
+	var room: Dictionary = plan.piece_named(shown_room) if plan != null else {}
+	var heard := is_visible_in_tree() and state == "aboard" and not outside \
+			and not room.is_empty() and not shown_room.begins_with("port_")
+	_vessel_ambience.follow(str(room.get("kind", "")), thrust_share(Time.get_ticks_msec()),
+			heard, delta)
 
 
 ## Plays the actuator while the ramp moves, softer as the player stands further from the hatch.

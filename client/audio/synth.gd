@@ -45,14 +45,19 @@ static func generator(seed_value: int) -> RandomNumberGenerator:
 
 
 ## The samples repeated without end, the loudest at `peak`. Noise does not close by itself: its
-## last `fade_s` seconds fade into its start; 0 for tones that end on whole periods.
-static func loop(samples: PackedFloat32Array, peak: float, fade_s := 0.3) -> AudioStreamWAV:
+## last `fade_s` seconds fade into its start; 0 for tones that end on whole periods. `pitches` gives
+## the tones added once the noise is closed, on whole periods of what remains.
+static func loop(samples: PackedFloat32Array, peak: float, fade_s := 0.3,
+		pitches := Callable()) -> AudioStreamWAV:
 	var fade := int(fade_s * RATE)
 	var length := samples.size() - fade
 	for i in fade:
 		var k := float(i) / fade
 		samples[i] = samples[i] * sqrt(k) + samples[length + i] * sqrt(1.0 - k)
 	samples.resize(length)
+	if pitches.is_valid():
+		for i in length:
+			samples[i] += pitches.call(float(i) / RATE)
 	var stream := once(samples, peak)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_begin = 0
