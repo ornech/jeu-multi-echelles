@@ -468,7 +468,7 @@ enum Command {
         #[arg(long, default_value_t = 100)]
         overdrive: i64,
     },
-    /// Sets a declared onboard system control value.
+    /// Sets a declared onboard system control value, and writes the result as one JSON line.
     SystemSet {
         #[command(flatten)]
         link: Link,
@@ -1161,6 +1161,23 @@ async fn jump_agent(key: &KeyChoice, link: &Link, to: &str, overdrive: i64) -> E
         Err(code) => return code,
     };
     match session.jump(to, overdrive).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+/// The agent of the onboard controls: the result of the setting as one line.
+async fn system_agent(key: &KeyChoice, link: &Link, setting: [&str; 4]) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let [subject, operation, target, value] = setting;
+    match session.system_set(subject, operation, target, value).await {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -1885,13 +1902,7 @@ async fn main() -> ExitCode {
             operation,
             target,
             value,
-        } => match open(&catalog, &key, &link).await {
-            Ok(mut s) => finish(
-                &catalog,
-                s.system_set(&subject, &operation, &target, &value).await,
-            ),
-            Err(code) => code,
-        },
+        } => system_agent(&key, &link, [&subject, &operation, &target, &value]).await,
         Command::Order {
             link,
             member,

@@ -226,6 +226,7 @@ func _enter_aboard() -> void:
 	aboard.rest_changed.connect(_order_need.bind("rest_change"))
 	aboard.told.connect(follow_feed.tell)
 	aboard.crew_requested.connect(_ask_crew)
+	aboard.players_changed.connect(_announce)
 	aboard.recovery_requested.connect(_order_need.bind(true, "recover"))
 	aboard.clinic_care_requested.connect(_order_clinic_care)
 	aboard.shop_item_requested.connect(_order_shop_item)
@@ -1255,6 +1256,9 @@ func _propulsion_done(answer: Dictionary) -> void:
 	if _propulsion_thread != null:
 		_propulsion_thread.wait_to_finish()
 		_propulsion_thread = null
+	if aboard != null and answer.get("outcome") != "accepted":
+		aboard.show_action_refusal(answer)
+		_announce(aboard.notice)
 
 
 func _depart_done(answer: Dictionary) -> void:
@@ -1564,8 +1568,17 @@ func _notify(notice: Dictionary) -> void:
 
 func _announce(text: String) -> void:
 	aboard.show_notification(text)
+	if pilot != null:
+		pilot.show_notice(text)
 	get_tree().create_timer(float(datapad.settings.notice_seconds)).timeout.connect(
-			func() -> void: if aboard != null: aboard.clear_notification(text))
+			_forget_announcement.bind(text))
+
+
+func _forget_announcement(text: String) -> void:
+	if aboard != null:
+		aboard.clear_notification(text)
+	if pilot != null:
+		pilot.clear_notice(text)
 
 
 func _close_partial(contract: int) -> void:

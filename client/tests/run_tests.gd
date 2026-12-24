@@ -1680,6 +1680,56 @@ func test_molten_bolt() -> bool:
 	return true
 
 
+## In the smallest window, the page keys of an MFD do not cover those of the next.
+func test_page_keys_apart() -> bool:
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.size = Vector2(1100, 700)
+	view._lay_out()
+	await process_frame
+	var end := 0.0
+	for unit: Control in view.units:
+		var bar: Control = unit._bar
+		expect(bar.position.x >= end, "the keys start at %s, under %s" % [bar.position.x, end])
+		end = bar.position.x + maxf(bar.size.x, bar.get_combined_minimum_size().x)
+	expect(end <= view.controls.position.x, "the keys go under the throttle: %s" % end)
+	view.free()
+	return true
+
+
+## A vessel held alongside is seen from the cockpit, without a fight, clear of our hull.
+func test_vessel_beside() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	view.take_sky(_sky_message())
+	view.radar.receive(_radar_message(1, [_blip(0.0, 0.0, "R01")]), Time.get_ticks_msec())
+	for status: String in ["adrift", "alongside", "joined"]:
+		var message := _pilot_message(-6.0e7, 0)
+		message.vessel["links"] = [{"registration": "R01", "status": status}]
+		view.take_pilot(message, Time.get_ticks_msec())
+		view._process(0.016)
+		expect(view.near_field.visible == (status != "adrift"), "%s: seen is wrong" % status)
+	var filling := _pilot_message(-6.0e7, 0)
+	view.take_pilot(filling, Time.get_ticks_msec())
+	view._process(0.016)
+	expect(not view.near_field.visible, "a vessel gone is still seen")
+	filling.vessel["refuel"] = {"status": "filling", "name": "Ravitailleur"}
+	view.take_pilot(filling, Time.get_ticks_msec())
+	view._process(0.016)
+	expect(view.near_field.visible, "the tanker is not seen")
+	var half := preload("res://pilot/hull.gd").dimensions(_class_key()) / 2.0
+	var at: Vector3 = view.near_field._beside.position
+	expect(at.x > half.x and at.z < -half.z, "the hulls overlap: %s" % at)
+	expect(view.near_field.camera.is_position_in_frustum(at), "out of the windshield: %s" % at)
+	view.free()
+	fight.free()
+	return true
+
+
 # BV-T05 (specs/noyau/bord-du-vaisseau.md, 3.4, BV-I1): on the plan of a class of the catalogue,
 # one room per piece, one door per door, a hull, and each crew member in its room.
 func test_aboard_drawing() -> bool:
@@ -7869,6 +7919,36 @@ func test_other_players() -> bool:
 
 func _bubble_look() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS)).bubble
+
+
+## The game tells once who is in the port, who joins the crew and who leaves it.
+func test_changes_of_players() -> bool:
+	var view := _new_aboard()
+	var told := []
+	view.players_changed.connect(func(text: String) -> void: told.append(text))
+	var message := _aboard_message()
+	var member: Dictionary = message.crew[0]
+	var person := {"name": "Ada", "module": 0, "x_mm": 0, "y_mm": 0}
+	var steps := [
+		[{"guest": false}, []],
+		[{"guest": false, "port": [person]}, ["client.talk.met"]],
+		[{"guest": false, "port": [person]}, []],
+		[{"guest": false, "crew": [member.handle]}, ["client.crew.joined_by"]],
+		[{"guest": false}, ["client.crew.left_by"]],
+		[{"guest": false, "invitation": {"captain": "Ada", "vessel": "Lovelace"}}, []],
+		[{"guest": true, "crew": [member.handle]}, ["client.crew.entered"]],
+		[{"guest": false}, ["client.crew.left"]],
+	]
+	for index in steps.size():
+		told.clear()
+		message["players"] = steps[index][0]
+		view.receive(message)
+		var expected: Array = steps[index][1].map(func(key: String) -> String:
+			return view.texts.text(key, {"name": "Ada" if key == "client.talk.met" else member.name,
+					"vessel": "Lovelace"}))
+		expect(told == expected, "step %d tells %s, not %s" % [index, told, expected])
+	view.free()
+	return true
 
 
 ## What a player can ask of its crew, from the players the server names.

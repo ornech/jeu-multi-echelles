@@ -1633,6 +1633,34 @@ async fn delivery_round_trip(with_commission: bool) {
     );
 }
 
+/// The game reads the answer to a setting as one JSON line: written in words, it was unreadable and
+/// the player was never told of a refusal.
+#[tokio::test]
+async fn the_system_agent_writes_the_result_as_one_line() {
+    let run = start().await;
+    let dir = agent_dir("system");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args(["system-set", "--subject", "s", "--operation", "o"])
+            .args(["--target", "t", "--value", "v"])
+            .args(["--server", &addr, "--trust"])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    let answer: serde_json::Value = serde_json::from_str(text.trim()).expect("one JSON line");
+    assert_eq!(answer["type"], "intent.result", "{text}");
+    assert_ne!(answer["outcome"], "accepted", "{text}");
+}
+
 /// Runs `client depart --to <to> --acceleration <acceleration>` against `run` and gives its line.
 async fn run_depart(run: &Running, to: &str, acceleration: i64) -> serde_json::Value {
     let dir = agent_dir("depart");

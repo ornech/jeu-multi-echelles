@@ -27,9 +27,9 @@ func _draw() -> void:
 		var at := float(index) / maxf(float(levels.size() - 1), 1.0)
 		var y := rail.end.y - at * rail.size.y
 		draw_line(Vector2(36, y), Vector2(88, y), Color("#7f9aab"), 2.0)
-		draw_string(ThemeDB.fallback_font, Vector2(98, y + 5),
+		draw_multiline_string(ThemeDB.fallback_font, Vector2(98, y + 5),
 				str(levels[index].get("label", levels[index].get("key", ""))).to_upper(),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#b7c8d1"))
+				HORIZONTAL_ALIGNMENT_LEFT, size.x - 98.0, 13, 2, Color("#b7c8d1"))
 	var knob_y := rail.end.y - lever_position * rail.size.y
 	draw_circle(Vector2(62, knob_y), 15.0, Color("#d7a84c"))
 	draw_circle(Vector2(62, knob_y), 15.0, Color("#f1d78d"), false, 2.0)

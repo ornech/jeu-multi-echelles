@@ -13,6 +13,10 @@ const THEIR_TRACER := Color(1.0, 0.4, 0.12)
 const IMPACTS := 10
 const DECK_IMPACTS := 4
 const BOLTS := 48
+## The gap between our hull and that of a vessel alongside, sideways and lengthways: far enough
+## ahead to be whole in the windshield.
+const BESIDE_GAP_M := 15.0
+const BESIDE_AHEAD_M := 45.0
 ## The molten matter a bolt leaves behind it, never further back than the mouth it came from.
 const TRAIL_M := 100.0
 ## How wide a tracer looks from TRACER_NEAR_M, in radians; further it dwindles and dims, but slower
@@ -38,6 +42,10 @@ var _hull_of := ""
 ## Our own hull, seen from the turret only.
 var _own: Node3D
 var _own_of := ""
+## The class of the vessel held alongside ours, empty without one, and its hull.
+var beside := ""
+var _beside: Node3D
+var _beside_of := ""
 var _bolts: Array[MeshInstance3D] = []
 var _impacts: Array[Impact] = []
 var _next_impact := 0
@@ -151,7 +159,9 @@ func _surface(at: Vector3, out: Vector3) -> Vector3:
 ## Shows `combat` seen by a camera turned by `look`, `sun` being the way the light goes, both in
 ## the frame of the vessel.
 func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, delta: float) -> void:
-	visible = combat.at_turret or combat.showing() or not combat.bolts.is_empty()
+	visible = combat.at_turret or combat.showing() or not combat.bolts.is_empty() \
+			or not beside.is_empty()
+	_place_beside(combat)
 	viewport.render_target_update_mode = \
 			SubViewport.UPDATE_WHEN_VISIBLE if visible else SubViewport.UPDATE_DISABLED
 	if not visible:
@@ -276,6 +286,26 @@ func _place_own(combat: Node) -> void:
 	if seen:
 		_own.position = combat.hull_from_turret()
 		Hull.moor(_own, combat.moored)
+
+
+## The vessel alongside keeps its place, ahead on our starboard side, its engines out.
+func _place_beside(combat: Node) -> void:
+	if beside.is_empty():
+		if _beside != null:
+			_beside.hide()
+		return
+	var theirs := Hull.dimensions(beside)
+	if _beside_of != beside:
+		if _beside != null:
+			_beside.queue_free()
+		_beside_of = beside
+		_beside = Hull.build(theirs, OWN_LIVERY, hash(beside))
+		Hull.moor(_beside, true)
+		viewport.add_child(_beside)
+	var ours := Hull.dimensions(combat.our_class)
+	_beside.position = Vector3((ours.x + theirs.x) / 2.0 + BESIDE_GAP_M, 0.0,
+			-(ours.z + theirs.z) / 2.0 - BESIDE_AHEAD_M)
+	_beside.show()
 
 
 func _place_hull(combat: Node, delta: float) -> void:

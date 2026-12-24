@@ -76,6 +76,7 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
   <p class="doux">Ajoute un joueur, commence une nouvelle partie, puis envoie-lui son invitation : il la colle dans son écran de connexion, et c’est tout. Elle sert autant de fois qu’il veut, sur n’importe quel ordinateur : qui l’a joue à sa place. Un nouveau joueur ou un autre vaisseau attend toujours la prochaine nouvelle partie.</p>
   <p id="portee" class="doux"></p>
   <div id="utilisateurs" class="defile"></div>
+  <p id="ensemble" class="doux"></p>
   <h2 id="titre-fiche">Ajouter un utilisateur</h2>
   <form id="fiche">
     <div class="grille">
@@ -215,6 +216,22 @@ async function lirePartie() {
   utilisateurs(); boutons();
 }
 const nomDeClasse = (c) => c.charAt(0).toUpperCase() + c.slice(1);
+// The seats a user's vessel keeps for other players: those its own crew does not take.
+function places(u) {
+  const v = vaisseaux.find((x) => x.vessel === u.vessel);
+  return v ? v.places - (u.alone ? 1 : v.crew) : 0;
+}
+// Whether two users can play aboard one vessel: a free seat, and the same place of departure.
+function ensemble(users, joueurs) {
+  if (joueurs < 2 || !vaisseaux.length) return "";
+  const hotes = users.filter((u) => places(u) > 0);
+  if (!hotes.length)
+    return "Aucun vaisseau n’a de place pour un autre joueur : pour jouer dans le même équipage, l’un de vous doit prendre un vaisseau de deux places ou plus et partir seul à bord.";
+  const seuls = users.filter((u) => !users.some((o) => o !== u && o.establishment === u.establishment && (places(o) > 0 || places(u) > 0)));
+  if (users.length > 1 && seuls.length)
+    return `Pour jouer dans le même équipage dès le départ, partez du même lieu, l’un de vous avec un vaisseau qui a des places libres. Personne à rejoindre là où ${seuls.length > 1 ? "partent" : "part"} : ${seuls.map((u) => u.account).join(", ")}.`;
+  return "Pour jouer dans le même équipage : retrouvez-vous à pied dans le port, puis le capitaine invite l’autre joueur en s’approchant.";
+}
 function utilisateurs() {
   if (!etat) return;
   const local = etat.local_account, partis = partie && partie.current ? partie.current.users.map((u) => u.account) : null;
@@ -222,7 +239,8 @@ function utilisateurs() {
     const v = vaisseaux.find((x) => x.vessel === u.vessel);
     return [
       u.account === local ? `${u.account} (cette machine)` : u.account,
-      (v ? nomDeClasse(v.class) + " " : "") + u.vessel + (u.alone ? ", seul à bord" : ""),
+      (v ? nomDeClasse(v.class) + " " : "") + u.vessel + (u.alone ? ", seul à bord" : "")
+        + (places(u) > 0 ? `, ${places(u)} place${places(u) > 1 ? "s" : ""} pour d’autres joueurs` : ", sans place pour un autre joueur"),
       u.establishment + (u.moored ? ", à quai" : ", en attente au large"),
       partis && !partis.includes(u.account) ? "Attend la prochaine nouvelle partie" : "Dans la partie",
       [...(u.account === local ? [] : [bouton("Copier l’invitation", () => inviter(u), "principal"), " ", bouton("Nouvelle invitation", () => {
@@ -240,6 +258,7 @@ function utilisateurs() {
   const dessin = JSON.stringify([etat.users, vaisseaux.length, partis]);
   if (utilisateurs.dessin === dessin) return;
   utilisateurs.dessin = dessin;
+  $("ensemble").textContent = ensemble(etat.users, lignes.length);
   $("utilisateurs").replaceChildren(tableau(["Nom", "Vaisseau", "Départ", "État", ""], lignes));
 }
 function options(liste, valeurs, choisie) {
@@ -257,7 +276,7 @@ function choix(garde) {
   options($("lieu"), [...new Set(duType.map((v) => v.place))].sort((a, b) => a.localeCompare(b, "fr")).map((l) => [l, l]), lieu);
   const pris = new Set(etat.users.filter((u) => u.account !== enEdition).map((u) => u.vessel));
   const ici = duType.filter((v) => v.place === $("lieu").value && !pris.has(v.vessel));
-  options($("vaisseau"), ici.map((v) => [v.vessel, `${v.vessel}, équipage de ${v.crew}`]), garde ? garde.vessel : undefined);
+  options($("vaisseau"), ici.map((v) => [v.vessel, `${v.vessel}, équipage de ${v.crew} sur ${v.places} place${v.places > 1 ? "s" : ""}`]), garde ? garde.vessel : undefined);
 }
 function modifier(u) {
   enEdition = u.account;

@@ -64,6 +64,8 @@ signal recovery_requested
 signal told(kind: String, payload: Dictionary)
 ## The player asks for `action` (invite, answer, leave, dismiss) with its argument, null without.
 signal crew_requested(action: String, argument: Variant)
+## A player comes to the port, joins the crew or leaves it: the words that tell it.
+signal players_changed(text: String)
 
 const PoliceEscort := preload("res://deck/police_escort.gd")
 const NeedsView := preload("res://deck/needs_view.gd")
@@ -231,6 +233,9 @@ var players := {}
 var other_players: OtherPlayers
 ## The notice of the invitation held, removed with it.
 var _invitation_notice := ""
+## The names of the players of the crew by crew number, and those met since the vessel docked.
+var _crew_players := {}
+var _met := {}
 var _own_bubble: Bubble
 var _told_place := {}
 var _told_since := INF
@@ -814,8 +819,10 @@ func is_guest() -> bool:
 ## The players at hand: those of the crew stand in their room, those of the port where they were
 ## last seen, until their own games tell better.
 func _take_players(message: Dictionary) -> void:
-	var invited: bool = not players.get("invitation", {}).is_empty()
+	var before := players
+	var invited: bool = not before.get("invitation", {}).is_empty()
 	players = message.get("players", {})
+	_tell_changes(before, message)
 	var known := {}
 	for person: Dictionary in players.get("port", []):
 		known[str(person.name)] = Vector2.INF if _port_passers == null else \
@@ -835,6 +842,38 @@ func _take_players(message: Dictionary) -> void:
 		_invitation_notice = notice
 	elif invited and invitation.is_empty() and notice == _invitation_notice:
 		notice = ""
+
+
+## Tells what has changed among the players since `before`: who is in the port, who is in the crew.
+func _tell_changes(before: Dictionary, message: Dictionary) -> void:
+	var told_changes: Array[String] = []
+	var crew := {}
+	for member: Dictionary in message.get("crew", []):
+		if players.get("crew", []).has(member.get("handle")):
+			crew[int(member.handle)] = str(member.name)
+	if not before.is_empty() and is_guest() != bool(before.get("guest", false)):
+		if is_guest():
+			told_changes.append(texts.text("client.crew.entered", {
+					"vessel": str(before.get("invitation", {}).get("vessel", ""))}))
+		else:
+			told_changes.append(texts.text("client.crew.left"))
+	elif not before.is_empty():
+		for handle: int in crew:
+			if not _crew_players.has(handle):
+				told_changes.append(texts.text("client.crew.joined_by", {"name": crew[handle]}))
+		for handle: int in _crew_players:
+			if not crew.has(handle):
+				told_changes.append(texts.text("client.crew.left_by", {"name": _crew_players[handle]}))
+	_crew_players = crew
+	if not docked:
+		_met.clear()
+	for person: Dictionary in players.get("port", []):
+		var name := str(person.name)
+		if not _met.has(name) and not crew.values().has(name):
+			told_changes.append(texts.text("client.talk.met", {"name": name}))
+		_met[name] = true
+	if not told_changes.is_empty():
+		players_changed.emit(" ".join(told_changes))
 
 
 ## What the game of another player tells.

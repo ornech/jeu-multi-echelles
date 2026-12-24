@@ -3352,6 +3352,21 @@ msgstr "{captain} vous propose d'entrer dans l'équipage du {vessel}."
 msgid "client.crew.invitation_sent"
 msgstr "Proposition transmise."
 
+msgid "client.crew.entered"
+msgstr "Vous entrez dans l'équipage du {vessel} : son bord vous est ouvert."
+
+msgid "client.crew.left"
+msgstr "Vous n'êtes plus de cet équipage : vous retrouvez votre vaisseau."
+
+msgid "client.crew.joined_by"
+msgstr "{name} entre dans l'équipage."
+
+msgid "client.crew.left_by"
+msgstr "{name} n'est plus de l'équipage."
+
+msgid "client.talk.met"
+msgstr "{name}, un autre joueur, est dans le port. Entrée : lui parler."
+
 msgid "client.talk.hint"
 msgstr "Parler aux joueurs à portée (Entrée : dire, Échap : fermer)"
 

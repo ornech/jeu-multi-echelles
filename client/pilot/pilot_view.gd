@@ -44,6 +44,8 @@ const EncounterPanel := preload("res://pilot/encounter_panel.gd")
 ## The share of the height given to the windshield.
 const GLASS := 0.46
 const FRAME := Color("161c23")
+## The distance under which the radar shows a vessel as being alongside, in metres.
+const ALONGSIDE_M := 1000.0
 
 var texts: RefCounted
 var settings: Dictionary
@@ -55,6 +57,7 @@ var glass := Glass.new()
 var units: Array[MfdUnit] = []
 var radar: RadarPanel
 var hint := Label.new()
+var _notice := Label.new()
 ## The MFD shown enlarged, or -1.
 var zoomed := -1
 var _shade := ColorRect.new()
@@ -129,6 +132,8 @@ func _init(catalogue: RefCounted) -> void:
 	hint.text = texts.text("client.aboard.close_screens")
 	hint.add_theme_color_override("font_color", Color("#7f9aab"))
 	add_child(hint)
+	_notice.add_theme_color_override("font_color", Color("#e8c070"))
+	add_child(_notice)
 	throttle_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	throttle_bar.add_theme_constant_override("separation", 8)
 	controls.add_theme_constant_override("separation", 24)
@@ -198,6 +203,9 @@ func _lay_out() -> void:
 		part.position = upper.position
 		part.size = upper.size
 	hint.position = Vector2(12, 8)
+	_notice.position = Vector2(12, 34)
+	_notice.size.x = size.x * 0.34
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shade.position = Vector2.ZERO
 	_shade.size = size
 	var lower := size.y - upper.end.y
@@ -212,10 +220,11 @@ func _lay_out() -> void:
 		unit.visible = not manned and (zoomed < 0 or zoomed == index)
 		if index == zoomed:
 			var large := maxf(minf(size.y - MfdUnit.BAR - 40.0, size.x - 4.0 * MfdUnit.KEY.x), 40.0)
-			unit.place(Rect2((size.x - large) / 2.0, 8.0, large, large), 6.0)
+			unit.place(Rect2((size.x - large) / 2.0, 8.0, large, large), size.x, 6.0)
 		else:
-			var middle := (size.x - controls_width - gap) * (index + 0.5) / units.size()
-			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side))
+			var room := (size.x - controls_width - gap) / units.size()
+			var middle := room * (index + 0.5)
+			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side), room - 8.0)
 	glass.visible = not manned
 	instruments.visible = manned
 	controls.visible = not manned
@@ -279,6 +288,32 @@ func take_key(event: InputEventKey) -> bool:
 ## The vessels of the other players the data link and the radio reach.
 func linked_vessels() -> Array:
 	return sky.operational().get("vessel", {}).get("links", [])
+
+
+## The class of the vessel held alongside ours, that of another player or the tanker filling our
+## tank; empty without one, or when the radar does not show it.
+func _class_beside() -> String:
+	var held: Array[String] = []
+	for link: Dictionary in linked_vessels():
+		if link.status in ["alongside", "joined"]:
+			held.append(str(link.registration))
+	# The message names the tanker by its name, the radar by its registration: it is the one here.
+	var filling: bool = sky.operational().get("vessel", {}).get("refuel", {}).get("status") == "filling"
+	for blip: Dictionary in radar.blips:
+		var here: bool = Vector2(blip.to[0], blip.to[1]).length() < ALONGSIDE_M
+		if str(blip.registration) in held or filling and here:
+			return str(blip.vessel_class)
+	return ""
+
+
+## What the game has to tell, shown over the windshield until `clear_notice`.
+func show_notice(text: String) -> void:
+	_notice.text = text
+
+
+func clear_notice(text: String) -> void:
+	if _notice.text == text:
+		_notice.text = ""
 
 
 ## The answer to an order, shown on every PLAN and DATA page, and on the lever for a jump.
@@ -473,6 +508,7 @@ func _process(delta: float) -> void:
 			instruments.show_targets(_targets(now), radar.state)
 		gunsight.target = instruments.target()
 		gunsight.field_of_view = angle
+		near_field.beside = _class_beside()
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)
 	_hear(now, delta)
