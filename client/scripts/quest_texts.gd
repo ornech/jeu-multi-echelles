@@ -1,6 +1,6 @@
 extends RefCounted
 ## What a request of an inhabitant says to the player, at each of its stages: a parcel to carry, with
-## or without a reply to bring back, or an item to find (specs/noyau/quete-du-colis-personnel.md).
+## or without a reply to bring back, an item to find, or a band to drive away (specs/noyau/quete-du-colis-personnel.md).
 
 const Amounts := preload("res://scripts/amounts.gd")
 const DAY_MS := 86_400_000
@@ -21,7 +21,12 @@ static func params(texts, quest: Dictionary) -> Dictionary:
 
 ## Whom the player has to see next: the recipient of a parcel, the requester in every other case.
 static func meets_recipient(quest: Dictionary) -> bool:
-	return quest.get("stage") == "accepted" and not quest.has("item")
+	return quest.get("stage") == "accepted" and entrusts_parcel(quest)
+
+
+## Whether the requester has a parcel to entrust, rather than an item or a band to ask for.
+static func entrusts_parcel(quest: Dictionary) -> bool:
+	return not quest.has("item") and not quest.has("target_band")
 
 
 ## What is said on the approach of the player.

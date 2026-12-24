@@ -875,8 +875,10 @@ pub(crate) fn perceived_quests(
                 _ => return None,
             };
             let (person, station) = request.meeting();
+            // A band is met in space: nobody awaits its hunter.
             let here = due.is_none()
-                || (port.in_station_port(character, station)
+                || (request.hunt.is_none()
+                    && port.in_station_port(character, station)
                     && port.crew_dead_at(person).is_none());
             let place = |station| port.place_name(station).unwrap_or_default();
             let terms = port.quest_terms(character, id);
@@ -886,6 +888,7 @@ pub(crate) fn perceived_quests(
                 Some(kernel::QuestReward::Sum(credits)) => (None, Some(credits)),
                 None => (None, None),
             };
+            let (target_band, target_place) = terms.target.unzip();
             Some((
                 id,
                 protocol::message::AboardQuest {
@@ -897,6 +900,8 @@ pub(crate) fn perceived_quests(
                     recipient_station: place(request.recipient_station),
                     requester_station: place(request.station),
                     item: terms.wanted.map(designation),
+                    target_band,
+                    target_place,
                     reward,
                     reward_credits,
                     ready: terms.ready,

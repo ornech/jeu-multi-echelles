@@ -21,10 +21,12 @@ pub enum PortStatus {
 }
 
 /// What a request of an inhabitant asks for and gives, for one character.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QuestTerms {
-    /// The item type asked for; none when there is a parcel to carry.
+    /// The item type asked for; none when there is a parcel to carry or a band to hunt.
     pub wanted: Option<kernel::ItemTypeId>,
+    /// The names of the band to drive away and of its place.
+    pub target: Option<(String, String)>,
     pub reward: Option<kernel::QuestReward>,
     /// Whether the character carries what it has to hand over next.
     pub ready: bool,
@@ -907,6 +909,7 @@ impl WorldPort for Kernel {
     fn quest_terms(&self, character: EntityId, request: EntityId) -> QuestTerms {
         QuestTerms {
             wanted: self.quest_wanted(request),
+            target: self.quest_target(request),
             reward: self.quest_reward(request),
             ready: self.quest_item(character, request).is_some(),
         }

@@ -868,7 +868,7 @@
     },
     "quests": {
       "type": "array",
-      "description": "Requests of inhabitants perceived in the hall (a parcel to carry, with or without a reply to bring back, or an item to find) and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",
+      "description": "Requests of inhabitants perceived in the hall (a parcel to carry, with or without a reply to bring back, an item to find, or a band to drive away) and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -915,6 +915,14 @@
           "item": {
             "type": "string",
             "description": "Designation key of the item asked for; absent when there is a parcel to carry."
+          },
+          "target_band": {
+            "type": "string",
+            "description": "Name of the band to drive away, for a hunting contract."
+          },
+          "target_place": {
+            "type": "string",
+            "description": "Name of the place that band is reported near."
           },
           "reward": {
             "type": "string",

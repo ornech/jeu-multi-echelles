@@ -35,6 +35,9 @@
         "minLength": 1
       }
     },
+    "chasse": {
+      "type": "boolean"
+    },
     "recompenses": {
       "type": "array",
       "items": {
@@ -126,7 +129,8 @@
       "kind": "exactly_one",
       "columns": [
         "transporter_colis",
-        "objets_demandes"
+        "objets_demandes",
+        "chasse"
       ]
     },
     {

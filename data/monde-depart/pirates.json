@@ -6,8 +6,8 @@
     {"zones": ["ceinture"], "sous_un_etat": true, "rencontres_pour_mille": 200},
     {"zones": ["ceinture"], "rencontres_pour_mille": 500},
     {"genres": ["relais"], "rencontres_pour_mille": 300},
-    {"genres": ["station"], "rencontres_pour_mille": 100},
-    {"genres": ["capitale", "secondaire"], "rencontres_pour_mille": 50}
+    {"genres": ["station"], "rencontres_pour_mille": 200},
+    {"genres": ["capitale", "secondaire"], "rencontres_pour_mille": 100}
   ],
   "proies": [{"classe": "slocum", "part_pour_cent": 50}],
   "effets_des_equipements": {"protection": "armor", "canon": "cannon_power", "detection": "detection", "esquive": "evasion"},
@@ -19,7 +19,7 @@
   "prime_credits": 400,
   "blesses_pour_mille": 150,
   "statut": "DÉCISION DE CONCEPTION",
-  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé ; danger lié à la zone et aux factions, clan épargné ; petite classe attaquée moitié moins) et 2026-12-24 (prime payée par l'État du lieu, repoussé ou détruit) ; valeurs choisies par Claude les 2026-12-23 et 2026-12-24, à confirmer par JF",
+  "source": "JF, 2026-12-23 (vaisseau pillé et endommagé ; danger lié à la zone et aux factions, clan épargné ; petite classe attaquée moitié moins) et 2026-12-24 (prime payée par l'État du lieu, repoussé ou détruit ; soute vide attaquée comme une soute pleine, danger doublé près des stations, capitales et bases secondaires) ; valeurs choisies par Claude les 2026-12-23 et 2026-12-24, à confirmer par JF",
   "provisoire": true,
   "remplace_par": "Déplacements réels des vaisseaux pirates et choix de leurs proies"
 }

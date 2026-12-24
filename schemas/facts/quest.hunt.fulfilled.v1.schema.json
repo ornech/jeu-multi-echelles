@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/quest.hunt.fulfilled.v1.schema.json",
+  "title": "quest.hunt.fulfilled",
+  "description": "The band of a hunting contract was driven away from its place; the State owes the character an amount in the smallest unit of account.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "character",
+    "amount"
+  ],
+  "properties": {
+    "request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "character": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

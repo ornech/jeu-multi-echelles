@@ -93,6 +93,7 @@ impl Template {
             parcel_type: self.parcel,
             reply_type: self.reply,
             wanted: self.wanted.clone(),
+            hunt: false,
             rewards: self.rewards.clone(),
             sums: self.sums.clone(),
             period_ticks: TICKS_PER_DAY,

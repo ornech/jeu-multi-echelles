@@ -1076,7 +1076,8 @@ func _sync_quest_requesters() -> void:
 	var open := {}
 	for quest: Dictionary in quests:
 		if _quest_met_here(quest):
-			open[_quest_person_id(quest)] = quest.get("stage") == "offered" and not quest.has("item")
+			open[_quest_person_id(quest)] = quest.get("stage") == "offered" \
+					and QuestTexts.entrusts_parcel(quest)
 	if not docked or _port_passers == null:
 		open.clear()
 		for leaving: Dictionary in _leaving_requesters:

@@ -22,8 +22,8 @@
 - **Deux moments d'attaque**, déjà présents dans le vol : l'éloignement après le départ et l'approche après l'émergence. Le vol n'est pas allongé.
 - **Trois réponses** : tenir jusqu'à la sortie de portée, céder la cargaison, ou repousser l'agresseur au canon.
 - **Partage** : le noyau tire l'attaque au sort et applique les conséquences ; le client joue le combat et n'envoie que l'issue.
-- **Seuls les vaisseaux chargés portant un joueur présent** sont attaqués.
-- **Danger par lieu** (rencontres pour mille, à chaque départ et à chaque arrivée) : habitat de la ceinture 600, autre lieu de la ceinture 500 sans État et 200 sous un État, relais 300, station 100, capitale ou base secondaire 50. Valeurs à confirmer par JF.
+- **Seuls les vaisseaux portant un joueur présent** sont attaqués, chargés ou non (choix de JF du 2026-12-24, section 3).
+- **Danger par lieu** (rencontres pour mille, à chaque départ et à chaque arrivée) : habitat de la ceinture 600, autre lieu de la ceinture 500 sans État et 200 sous un État, relais 300, station 200, capitale ou base secondaire 100. Valeurs à confirmer par JF.
 - **Clan** : une bande épargne ses vaisseaux et chasse d'abord autour de son siège.
 
 ## 3. Conséquences
@@ -33,5 +33,8 @@
   - l'État qui contrôle le lieu paie la prime ; pas de prime sans État, et un trésor vide ne paie plus ;
   - la prime est la même pour un agresseur repoussé ou détruit ;
   - la réputation joue d'abord sur les contrats proposés ; des contrats modestes restent toujours ouverts ;
-  - au chantier naval, l'ancien vaisseau est repris à la moitié du prix de sa propre classe.
+  - au chantier naval, l'ancien vaisseau est repris à la moitié du prix de sa propre classe ;
+  - une soute vide est attaquée comme une soute pleine ; les pirates n'emportent alors rien, il reste les dégâts ;
+  - le danger est doublé près des stations, capitales et bases secondaires ;
+  - un contrat de chasse, proposé par un État, permet de provoquer une rencontre avec une bande.
 - Valeurs proposées par Claude, à confirmer par JF : montant de la prime, trésor de départ des États, risque de blessure, points et paliers de réputation.

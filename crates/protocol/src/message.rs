@@ -1352,6 +1352,12 @@ pub struct AboardQuest {
     /// Designation key of the item asked for; absent when there is a parcel to carry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
+    /// Name of the band to drive away, for a hunting contract.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_band: Option<String>,
+    /// Name of the place that band is reported near.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_place: Option<String>,
     /// Designation key of the item given in return.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reward: Option<String>,

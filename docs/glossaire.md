@@ -188,7 +188,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | alarme / précaution / information | `Warning` / `Caution` / `Advisory` |
 | réparation de fortune | `TemporaryRepair` |
 | compte rendu de départ | `DepartureReport` |
-| interception (attaque d'un vaisseau chargé par un vaisseau pirate) | `Interception` |
+| interception (attaque d'un vaisseau par un vaisseau pirate) | `Interception` |
 | agresseur (vaisseau qui intercepte) | `Attacker` |
 | issue d'une interception : repoussée / échappée / cédée / perdue | `Repelled` / `Escaped` / `Surrendered` / `Defeated` |
 
@@ -1154,6 +1154,7 @@ Un **objet réparable** (`repairable object`) est un meuble dont la scène autor
 | hors de combat (à 0 point de vie) | `Down` |
 | se relever (après avoir été hors de combat) | `Recover` |
 | prime (versée pour un agresseur repoussé) | `Bounty` |
+| contrat de chasse (un État paie qui met une bande en fuite près d'un de ses lieux) | `Hunt` |
 | trésor (compte de départ d'un État) | `Treasury` |
 | blessure (reçue à bord pendant une attaque) | `Wound` |
 | suites d'une attaque (prime, blessés, cargaison perdue) | `Aftermath` |

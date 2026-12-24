@@ -47,12 +47,13 @@ QC-R1. Un gabarit de quête est une donnée de catalogue, transmise au noyau com
 
 QC-R2. Une étape n'est franchie que par une primitive : accepter (contracter), remettre (transférer une valeur). Le passage du temps (échéance, expiration) est déclenché par le monde. Aucune étape n'est une action scriptée.
 
-QC-R1 bis (choix de JF du 2026-12-24). Deux autres gabarits suivent les mêmes règles, avec ces seules différences :
+QC-R1 bis (choix de JF du 2026-12-24). Trois autres gabarits suivent les mêmes règles, avec ces seules différences :
 
 - **objet demandé** : le demandeur cherche un objet courant et l'attend à sa station. Le joueur l'achète, le trouve ou donne le sien. Une demande prise n'est remplacée qu'au tirage suivant, pour qu'on ne puisse pas acheter et revendre sans fin dans le même hall ;
-- **colis et réponse** : le destinataire du colis confie une réponse (étape `answered`), à rapporter au demandeur. La récompense n'est due qu'au retour ; le délai couvre les deux trajets.
+- **colis et réponse** : le destinataire du colis confie une réponse (étape `answered`), à rapporter au demandeur. La récompense n'est due qu'au retour ; le délai couvre les deux trajets ;
+- **contrat de chasse** : aucun objet ; il faut repousser une bande près du lieu indiqué (`specs/noyau/interception.md`, section 3). La somme est due par l'État du lieu, et plus élevée : une tourelle est nécessaire. Une seule offre par lieu d'un État, renouvelée une fois par jour de jeu. Valeurs : CHOIX FICTIF.
 
-La récompense est un objet ou une petite somme, annoncée avec la demande et nettement inférieure à une commission. La somme est versée par le compte de la station du demandeur, les habitants n'ayant pas de compte. Un échec ne coûte que la quête.
+Pour les autres gabarits, la récompense est un objet ou une petite somme, annoncée avec la demande et nettement inférieure à une commission. La somme est versée par le compte de la station du demandeur, les habitants n'ayant pas de compte. Un échec ne coûte que la quête.
 
 ### 3.2 Déclenchement et matérialisation
 
@@ -134,6 +135,7 @@ Termes à ajouter au glossaire avant le code : quête (Quest), gabarit de quête
 | `quest.request.accepted` | validateur d'intentions | Acceptation par un personnage : instance du colis, échéance (QC-R10). |
 | `quest.parcel.delivered` | validateur d'intentions | Remise : transfert du colis, instance de récompense (QC-R12). |
 | `quest.reply.entrusted` | validateur d'intentions | Colis remis, réponse confiée au joueur à rapporter au demandeur (QC-R1 bis). |
+| `quest.hunt.fulfilled` | validateur d'intentions | Bande du contrat repoussée au lieu indiqué ; la somme est due par l'État (QC-R1 bis). |
 | `quest.request.expired` | moteur du monde | Demande non prise à la fin de sa validité (QC-R15). |
 | `quest.request.failed` | moteur du monde | Échéance atteinte sans remise (QC-R16). |
 

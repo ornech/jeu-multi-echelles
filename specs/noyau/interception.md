@@ -3,11 +3,11 @@
 Statut : proposée par Claude le 2026-12-23, d'après les réponses de JF du même jour (« pillé et endommagé », le conflit avant les améliorations). Décision : `docs/decisions/2026-12-23-conflit-spatial-et-petit-vaisseau.md`.
 
 ## 1. Objet
-Donner un risque au transport de marchandises. Un vaisseau chargé peut être attaqué ; l'équipage fuit, cède sa cargaison ou se bat. Le noyau décide de l'attaque et de ses conséquences ; le client joue le combat et envoie seulement son issue (`docs/decisions/2026-12-17-roles-client-et-moteur.md`).
+Donner un risque aux trajets. Un vaisseau peut être attaqué, chargé ou non ; l'équipage fuit, se rend ou se bat. Le noyau décide de l'attaque et de ses conséquences ; le client joue le combat et envoie seulement son issue (`docs/decisions/2026-12-17-roles-client-et-moteur.md`).
 
 ## 2. Quand un vaisseau est attaqué
-- **Moments** : après le départ, pendant l'éloignement ; après l'émergence, pendant l'approche. Le trajet du vaisseau n'est pas modifié.
-- **Cible** : un vaisseau dont la soute contient de la marchandise et qui porte un personnage joué présent (session ouverte). Condition vérifiée au début de la fenêtre et de nouveau au moment de l'attaque.
+- **Moments** : après le départ, pendant l'éloignement ou au début d'un vol ordinaire ; après l'émergence, pendant l'approche. Le trajet du vaisseau n'est pas modifié.
+- **Cible** : un vaisseau qui porte un personnage joué présent (session ouverte), condition vérifiée au début de la fenêtre et de nouveau au moment de l'attaque. La soute ne compte pas (choix de JF du 2026-12-24) : les pirates qui la trouvent vide n'emportent rien, il reste les dégâts.
 - **Tirage** : hasard à compteur, une seule fois par fenêtre. L'agresseur est un vaisseau existant d'une bande pirate, d'une classe autorisée. Après une attaque, un répit protège le vaisseau.
 - **Danger du lieu** : la probabilité dépend du lieu quitté ou rejoint. `dangers` est une liste ordonnée de conditions (zone, genre d'établissement, présence d'un État) ; la première qui convient donne `rencontres_pour_mille`. Un établissement qu'aucune ligne ne couvre fait échouer le chargement.
 - **Bandes** : les bandes dont le siège est dans le lieu y attaquent en premier ; sans elles, toutes le peuvent. Une bande n'attaque pas ses propres vaisseaux, et un vaisseau dont le propriétaire a son siège dans le lieu n'y risque rien.
@@ -20,12 +20,12 @@ Donner un risque au transport de marchandises. Un vaisseau chargé peut être at
 |---|---|---|
 | repoussée | l'agresseur est touché assez de fois | cargaison gardée |
 | échappée | le vaisseau tient jusqu'à la fin de l'attaque | cargaison gardée |
-| cédée | l'équipage livre la cargaison, ou personne ne répond dans le délai | cargaison perdue, le vol continue |
-| perdue | le vaisseau ne peut plus se défendre | cargaison perdue, propulsion endommagée |
+| cédée | l'équipage se rend, ou personne ne répond dans le délai | cargaison perdue s'il y en a, le vol continue |
+| perdue | le vaisseau ne peut plus se défendre | cargaison perdue s'il y en a, propulsion endommagée |
 
 - Toute issue peut endommager la propulsion, la tourelle ou le radar. Une défaite endommage toujours la propulsion.
 - Chaque personnage à bord peut donner l'issue ; la première réponse compte. Sans attaque en cours, elle est refusée.
-- Une déconnexion pendant l'attaque revient à céder la cargaison.
+- Une déconnexion pendant l'attaque revient à se rendre.
 - `@simplification` : la cargaison volée sort du monde comme une perte. Remplacée par sa revente par les pirates.
 
 ### Prime
@@ -41,6 +41,11 @@ Chaque système endommagé peut blesser chaque personne à bord, par tirage. La 
 - Au-dessus d'un certain paiement, un client réserve son contrat aux transporteurs qui ont assez de points : l'offre reste visible, marquée comme réservée, et le noyau refuse son acceptation (`delivery_reputation_insufficient`).
 - Sous le premier palier, tout contrat reste ouvert.
 - `@simplification` : tous les clients connaissent aussitôt les faits. Remplacée par le jugement des organisations d'après les faits qu'elles connaissent.
+
+### Contrat de chasse
+- Choix de JF du 2026-12-24. Un État demande qu'une bande signalée près d'un de ses lieux soit mise en fuite. Le contrat est un gabarit de quête (`specs/noyau/quete-du-colis-personnel.md`, QC-R1 bis), proposé dans le hall d'un lieu de cet État ; le lieu visé est un autre lieu du même État, ou le lieu même s'il est seul.
+- Pour le vaisseau du preneur, la bande attaque à coup sûr autour du lieu visé : après l'émergence, au départ, ou juste avant la fin d'un vol ordinaire. Ni la probabilité du lieu, ni le répit, ni la taille du vaisseau ne jouent. La marine garde la priorité.
+- Repousser cette bande à cet endroit remplit le contrat : l'État doit la somme promise, en plus de la prime. Fuir, se rendre ou perdre laisse le contrat ouvert jusqu'à son échéance.
 
 ## 3 bis. Marine et transpondeur
 Choix de JF du 2026-12-24.
@@ -77,8 +82,8 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 ## 8. Garanties
 Tests `crates/server/tests/interception.rs`.
 
-- IN-T01 : un vaisseau chargé rencontre un pirate connu par sa classe et son immatriculation ; le même tirage donne le même pirate.
-- IN-T02 : soute vide, probabilité nulle ou joueur absent : aucune attaque.
+- IN-T01 : un vaisseau rencontre un pirate connu par sa classe et son immatriculation ; le même tirage donne le même pirate.
+- IN-T02 : probabilité nulle ou joueur absent : aucune attaque.
 - IN-T03 : attaque repoussée ou échappée : cargaison gardée, une seule attaque.
 - IN-T04 : cargaison cédée, ou personne ne répond : cargaison perdue, vol poursuivi.
 - IN-T05 : défaite : cargaison perdue, propulsion en panne puis réparée.
@@ -101,6 +106,11 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T22 : un lieu sous un État laisse attendre un vaisseau muet, puis la personne recherchée jusqu'à la fin du contrôle.
 - IN-T23 : un lieu sans État accueille un vaisseau muet.
 - IN-T24 : chaque État a une marine et sa flotte ; un vaisseau muet est trouvé moins souvent.
+- IN-T25 : une soute vide est attaquée ; se rendre n'y coûte rien.
+- IN-T26 : le départ d'un vol ordinaire expose comme un éloignement.
+- IN-T27 : la bande d'un contrat de chasse attaque son preneur au lieu visé ; la repousser paie la prime et la somme, lui échapper laisse le contrat ouvert.
+- IN-T28 : sur un vol ordinaire, la rencontre a lieu avant l'arrivée.
+- IN-T29 : seul un État propose une chasse, autour d'un de ses lieux.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

@@ -3217,6 +3217,12 @@ msgstr "Colis de {requester} pour {recipient}, à {recipient_station}, puis rép
 msgid "quest.parcel_and_reply.answered"
 msgstr "Réponse de {recipient} à rapporter à {requester}, à {requester_station}."
 
+msgid "quest.pirate_hunt.offered"
+msgstr "{requester} : « Une bande, {target_band}, attaque les vaisseaux près de {target_place}. L'État paie qui la mettra en fuite d'ici {days} jours, en plus de la prime. Il vous faut une tourelle en état. »"
+
+msgid "quest.pirate_hunt.accepted"
+msgstr "Bande à repousser près de {target_place} : {target_band}. Elle vous attaquera à l'arrivée ou au départ."
+
 msgid "quest.unknown_request"
 msgstr "Cette demande n'existe plus."
 
@@ -3854,7 +3860,7 @@ msgid "client.combat.their_hull"
 msgstr "Coque adverse"
 
 msgid "client.combat.surrender"
-msgstr "Céder la cargaison"
+msgstr "Se rendre et ouvrir la soute"
 
 msgid "client.combat.attacked_by"
 msgstr "Attaque : {class} {registration}"
@@ -3869,10 +3875,10 @@ msgid "client.combat.outcome.escaped"
 msgstr "Agresseur distancé"
 
 msgid "client.combat.outcome.surrendered"
-msgstr "Cargaison cédée"
+msgstr "Vous vous êtes rendus"
 
 msgid "client.combat.outcome.defeated"
-msgstr "Vaisseau pillé et endommagé"
+msgstr "Vaisseau mis hors de combat et fouillé"
 
 msgid "client.pilot.kept_out_mute"
 msgstr "Dock refusé : transpondeur coupé. Rallumez-le sur la page COMM."
@@ -3936,6 +3942,9 @@ msgstr "{good} ({quantity} {unit})"
 
 msgid "client.combat.aftermath.lost"
 msgstr "Cargaison perdue : {goods}."
+
+msgid "client.combat.aftermath.empty"
+msgstr "Rien n'a été emporté : votre soute est vide."
 
 msgid "client.combat.aftermath.bounty_paid"
 msgstr "Prime versée par {state} : {paid}."

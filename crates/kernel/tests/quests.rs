@@ -149,6 +149,7 @@ impl QuestWorld {
             parcel_type: Some(ItemTypeId(PARCEL_TYPE)),
             reply_type: None,
             wanted: Vec::new(),
+            hunt: false,
             sums: Vec::new(),
             rewards: self
                 .items

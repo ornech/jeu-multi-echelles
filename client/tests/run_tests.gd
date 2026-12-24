@@ -7262,6 +7262,34 @@ func test_quest_item_and_reply() -> bool:
 	return true
 
 
+## A hunting contract names its band, its place and its sum; no parcel changes hands, and nobody
+## waits for the player once it is accepted.
+func test_quest_hunt() -> bool:
+	var hunt := {"handle": 1, "stage": "offered", "text": "quest.pirate_hunt.offered",
+		"requester": "Ada", "requester_station": "quest-test", "recipient": "Ada",
+		"recipient_station": "quest-test", "target_band": "Les Crampons", "target_place": "Luna",
+		"reward_credits": 600, "ready": false, "delay_ms": 20 * 86_400_000, "here": true}
+	expect(not QuestTexts.entrusts_parcel(hunt), "a hunt entrusts a parcel")
+	var view := _new_aboard()
+	view.take_port_layout({"dock": 1, "layout": _quest_port_layout()})
+	view.dock_name = "quest-test"
+	var message := _polo_message()
+	message["quests"] = [hunt]
+	view.receive(message)
+	expect(view.quest_requesters.has(AboardView._quest_person_id(hunt)), "nobody offers the hunt")
+	var said := _quest_said(view, hunt)
+	for word: String in ["Les Crampons", "Luna", "600", "20"]:
+		expect(word in said, "the offer hides %s: %s" % [word, said])
+	hunt.merge({"stage": "accepted", "text": "quest.pirate_hunt.accepted", "here": false}, true)
+	message["quests"] = [hunt]
+	view.receive(message)
+	expect(view.quest_requesters.is_empty(), "somebody waits for the hunter")
+	var told := str(QuestTexts.params(view.texts, hunt).said)
+	expect("Les Crampons" in told and "Luna" in told, "the contract hides its target: %s" % told)
+	view.free()
+	return true
+
+
 ## What the person of `quest` says to the player in contact with it.
 func _quest_said(view: AboardView, quest: Dictionary) -> String:
 	var person: Avatar = view.quest_requesters.get(AboardView._quest_person_id(quest))
@@ -7808,6 +7836,9 @@ func test_attack_aftermath() -> bool:
 	expect(lines.has("notice") and "vide" in lines.notice, "an empty treasury is hidden")
 	expect(Aftermath.lines({"ended_ms": 1, "outcome": "escaped"}, texts).is_empty(),
 			"nothing happened, nothing to tell")
+	for outcome: String in ["surrendered", "defeated"]:
+		lines = Aftermath.lines({"ended_ms": 1, "outcome": outcome}, texts)
+		expect(lines.has("notice") and "soute est vide" in lines.notice, "%s: an empty hold is hidden" % outcome)
 	return true
 
 

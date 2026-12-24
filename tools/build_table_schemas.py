@@ -195,6 +195,7 @@ BOOLEAN_ATTRIBUTES = {
     ("CLASSE_DE_VAISSEAU", "amarrable"),
     ("PIÈCE_DE_PONT", "cabine privée"),
     ("OBJET", "portable"),
+    ("GABARIT_DE_QUÊTE", "chasse"),
 }
 # Attributes holding a list (jsonb column), with the schema of one element. An object function is
 # one entry naming the function, with its parameters: {"tirer": {"degat": 2}}.
@@ -334,7 +335,7 @@ CONSTRAINTS = {
     "offrir": [*required("emplacements"), bound("greater_than", "emplacements", 0)],
     "gabarit_de_quete": [
         *required("cle_de_texte", "periode_de_declenchement", "offres_maximales", "duree_de_validite", "delai_de_livraison"),
-        columns_rule("exactly_one", "transporter_colis", "objets_demandes"),
+        columns_rule("exactly_one", "transporter_colis", "objets_demandes", "chasse"),
         bound("greater_than", "periode_de_declenchement", 0),
         bound("greater_than", "offres_maximales", 0),
         bound("greater_than", "duree_de_validite", 0),

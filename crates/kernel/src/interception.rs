@@ -1,4 +1,4 @@
-//! Pirates on the way of a loaded vessel, and the navy after a wanted character: when one closes
+//! Pirates on the way of a vessel, and the navy after a wanted character: when one closes
 //! in, what the encounter left behind, and how long the damage lasts. The fight itself is played by the client, which sends the
 //! resulting state (docs/decisions/2026-12-17-roles-client-et-moteur.md).
 
@@ -11,7 +11,7 @@ use serde::Serialize;
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::flight;
 use crate::market::ComponentFact;
-use crate::quest::declared;
+use crate::quest::{Hunt, declared};
 use crate::rng;
 use crate::rule::{DeclaredFact, TypeRef};
 
@@ -135,8 +135,11 @@ pub struct Territory {
 struct Watch {
     tick: u64,
     place: EntityId,
-    /// Whether the pirates have a reason to attack it.
+    /// Whether the pirates may attack it.
     pirates: bool,
+    /// The band someone aboard hunts there: it attacks for sure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hunted: Option<EntityId>,
     /// The State whose navy looks for someone aboard.
     navy: Option<EntityId>,
 }
@@ -158,7 +161,7 @@ pub enum Outcome {
     Repelled,
     /// The vessel held out until help was too near for the attacker.
     Escaped,
-    /// The crew gave up its cargo.
+    /// The crew gave up, with its cargo if it had any.
     Surrendered,
     /// The vessel was disabled, then looted.
     Defeated,
@@ -580,15 +583,22 @@ impl Interceptions {
         let vessel = prey.vessel;
         let policy = self.policy.as_ref()?;
         let watch = self.watched.get(&vessel)?;
-        let hunted = watch.navy.filter(|_| played && wanted).and_then(|state| {
+        let patrol = watch.navy.filter(|_| played && wanted).and_then(|state| {
             let patrol = self.patrol(seed, prey, state, tick)?;
             Some((patrol, Some(state)))
         });
-        let attacker = hunted.or_else(|| {
-            (played && watch.pirates)
-                .then(|| Self::attacker(policy, seed, prey, watch.place, tick))
-                .flatten()
-                .map(|attacker| (attacker, None))
+        let attacker = patrol.or_else(|| {
+            let hunted = watch
+                .hunted
+                .and_then(|band| Self::quarry(policy, seed, prey, band, tick));
+            let drawn = || {
+                watch
+                    .pirates
+                    .then(|| Self::attacker(policy, seed, prey, watch.place, tick))
+                    .flatten()
+            };
+            let attacker = played.then(|| hunted.or_else(drawn)).flatten();
+            attacker.map(|attacker| (attacker, None))
         });
         let mut fields = Vec::from([("vessel_id", vessel.0)]);
         if let Some((attacker, navy)) = attacker {
@@ -634,6 +644,66 @@ impl Interceptions {
             return None;
         }
         fleet.get(usize::try_from(drawn / 1000).ok()?).copied()
+    }
+
+    /// The vessel of the hunted band that its hunter meets.
+    fn quarry(
+        policy: &InterceptionPolicy,
+        seed: u64,
+        prey: Prey,
+        band: EntityId,
+        tick: u64,
+    ) -> Option<EntityId> {
+        let known = policy.attackers.iter();
+        let vessels: Vec<EntityId> = known
+            .filter(|known| known.band == band && known.vessel != prey.vessel)
+            .map(|known| known.vessel)
+            .collect();
+        let key = rng::DrawKey {
+            seed,
+            entity: prey.vessel,
+            context: rng::Context::new(rng::ContextKind::Region, prey.vessel.0).ok()?,
+            local_tick: tick,
+            draw_type: rng::DrawType::Interception,
+        };
+        let count = u64::try_from(vessels.len())
+            .ok()
+            .filter(|count| *count > 0)?;
+        let rank = rng::bounded(&key, 0, count).ok()?;
+        vessels.get(usize::try_from(rank).ok()?).copied()
+    }
+
+    /// What the State in control of `station` can ask to hunt: any band, around another place it
+    /// controls, or around the station itself when it has no other; nothing without a State.
+    /// `served`: the places a vessel can reach.
+    pub(crate) fn hunting_grounds(&self, station: EntityId, served: &[EntityId]) -> Vec<Hunt> {
+        let (Some(policy), Some(state)) = (self.policy.as_ref(), self.state_of(station)) else {
+            return Vec::new();
+        };
+        let mut places: Vec<EntityId> = served
+            .iter()
+            .copied()
+            .filter(|place| *place != station && self.state_of(*place) == Some(state))
+            .collect();
+        if places.is_empty() {
+            places.push(station);
+        }
+        let bands: BTreeSet<EntityId> = policy.attackers.iter().map(|known| known.band).collect();
+        places
+            .into_iter()
+            .flat_map(|place| bands.iter().map(move |band| Hunt { place, band: *band }))
+            .collect()
+    }
+
+    /// The band and the place of the pirate `vessel` is meeting.
+    pub(crate) fn meeting(&self, vessel: EntityId) -> Option<Hunt> {
+        let open = self.open.get(&vessel).filter(|open| open.navy.is_none())?;
+        let mut attackers = self.policy.as_ref()?.attackers.iter();
+        let band = attackers.find(|known| known.vessel == open.attacker)?.band;
+        Some(Hunt {
+            place: open.place,
+            band,
+        })
     }
 
     /// The bands seated at the place hunt around it; every band does where none is seated or
@@ -700,8 +770,8 @@ impl Interceptions {
         )
     }
 
-    /// The vessel a fact puts within reach of pirates or of a navy: by its departure, its
-    /// emergence, or its transponder switched on again near a place.
+    /// The vessel a fact puts within reach of pirates or of a navy: by its departure, for a jump
+    /// or for a flight, its emergence, or its transponder switched on again near a place.
     pub(crate) fn exposed(&self, fact: &Fact) -> Option<Exposure> {
         self.policy.as_ref()?;
         let FactPayload::Declared(declared) = fact.payload() else {
@@ -709,7 +779,7 @@ impl Interceptions {
         };
         let vessel = entity(declared, "vessel_id")?;
         let (place, enters) = match declared.fact.name.as_str() {
-            flight::CLEARANCE_PROGRAMMED => (None, true),
+            flight::CLEARANCE_PROGRAMMED | flight::DESTINATION_PROGRAMMED => (None, true),
             flight::JUMP_EMERGED => (entity(declared, "station"), true),
             TRANSPONDER if declared.fields.get("on") == Some(&1) => {
                 (Some(*self.near.get(&vessel)?), false)
@@ -723,13 +793,15 @@ impl Interceptions {
         })
     }
 
-    /// Starts to watch a vessel exposed around `place`, when it is worth an attack (`loaded`) or
-    /// when the State of the place wants someone aboard, once each respite is over.
+    /// Starts to watch a vessel exposed around `place`, whatever its hold holds: once the respite
+    /// of the pirates is over, at once when someone aboard hunts a band there (`hunted`), or when
+    /// the State of the place wants someone aboard (`wanted`), once the respite of its navy is over.
+    /// A vessel that flies to its hunt meets the band just before its `arrival`.
     pub(crate) fn watch(
         &mut self,
         exposure: Exposure,
         place: EntityId,
-        loaded: bool,
+        (hunted, arrival): (Option<EntityId>, Option<u64>),
         wanted: bool,
         tick: u64,
     ) {
@@ -751,16 +823,22 @@ impl Interceptions {
                 wanted && navy.fleets.contains_key(state) && rested(&self.stopped, navy.respite)
             })
         });
-        let pirates = exposure.enters && loaded && rested(&self.last, policy.respite);
+        let pirates = exposure.enters && rested(&self.last, policy.respite);
+        let soonest = tick + u64::from(policy.delay);
+        let met = arrival.map_or(soonest, |arrival| {
+            let fight = policy.delay + policy.duration + policy.grace;
+            soonest.max(arrival.saturating_sub(fight.into()))
+        });
         // A vessel that shows itself keeps the draw it already awaits.
         let awaited = self.watched.get(&vessel).filter(|_| !exposure.enters);
         let watch = Watch {
-            tick: awaited.map_or(tick + u64::from(policy.delay), |watch| watch.tick),
+            tick: awaited.map_or(met, |watch| watch.tick),
             place,
             pirates: pirates || awaited.is_some_and(|watch| watch.pirates),
+            hunted: hunted.or_else(|| awaited.and_then(|watch| watch.hunted)),
             navy,
         };
-        if watch.pirates || watch.navy.is_some() {
+        if watch.pirates || watch.hunted.is_some() || watch.navy.is_some() {
             self.watched.insert(vessel, watch);
         }
     }

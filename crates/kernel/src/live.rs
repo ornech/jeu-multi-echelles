@@ -301,13 +301,22 @@ impl LiveState {
             && self.is_played_aboard(exposure.vessel, fact.tick())
         {
             let vessel = exposure.vessel;
-            let loaded = self.cargo.load_of(vessel).is_ok_and(|load| load > 0);
+            let hunted = |place| {
+                let hunts = self.hunts_aboard(vessel, place, fact.tick());
+                hunts.first().map(|(_, _, hunt)| hunt.band)
+            };
+            // The band hunted at the end of a flight is met there, not at its departure.
+            let (place, hunted, arrival) = self
+                .flight
+                .arrival(vessel)
+                .and_then(|(to, at)| Some((to, Some(hunted(to)?), Some(at))))
+                .unwrap_or_else(|| (place, hunted(place), None));
             let wanted = self
                 .interceptions
                 .state_of(place)
                 .is_some_and(|state| !self.wanted_aboard(vessel, state, fact.tick()).is_empty());
             self.interceptions
-                .watch(exposure, place, loaded, wanted, fact.tick());
+                .watch(exposure, place, (hunted, arrival), wanted, fact.tick());
         }
         let around = supply::Around {
             entities: &self.entities,
@@ -492,6 +501,22 @@ impl LiveState {
             .filter_map(|character| {
                 let bail = self.port_incidents.wanted_by(authority, character)?;
                 Some((character, bail))
+            })
+            .collect()
+    }
+
+    /// The hunting contracts the players aboard `vessel` hold around `place`: request, holder and
+    /// what it hunts.
+    pub(crate) fn hunts_aboard(
+        &self,
+        vessel: EntityId,
+        place: EntityId,
+        tick: u64,
+    ) -> Vec<(EntityId, EntityId, crate::quest::Hunt)> {
+        self.played_aboard(vessel, tick)
+            .flat_map(|holder| {
+                let hunts = self.quests.hunts(holder, place);
+                hunts.map(move |(request, hunt)| (request, holder, hunt))
             })
             .collect()
     }

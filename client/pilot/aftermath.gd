@@ -21,6 +21,9 @@ static func lines(aftermath: Dictionary, texts: RefCounted) -> Dictionary[String
 				"unit": texts.text(str(goods.unit))}))
 	if not lost.is_empty():
 		told["lost"] = texts.text("client.combat.aftermath.lost", {"goods": ", ".join(lost)})
+	elif str(aftermath.get("outcome", "")) in ["surrendered", "defeated"] \
+			and not aftermath.has("bail"):
+		told["notice"] = texts.text("client.combat.aftermath.empty")
 	var bounty: Dictionary = aftermath.get("bounty", {})
 	if not bounty.is_empty():
 		var decimals := int(bounty.decimals)

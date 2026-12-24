@@ -692,7 +692,7 @@ fn a_sourced_value_without_status_or_source_is_refused() {
 }
 
 // QC-R1: the quest templates of the catalogue reach the kernel with their parcel and reply or
-// their items asked for, their rewards, durations and text keys.
+// their items asked for, the hunt, their rewards, durations and text keys.
 #[test]
 fn the_quest_templates_become_definition_facts() {
     let facts = build_facts(&sources()).unwrap();
@@ -701,7 +701,7 @@ fn the_quest_templates_become_definition_facts() {
         .filter(|f| matches!(f, FactPayload::QuestTemplateDefined { .. }))
         .map(|f| serde_json::to_value(f).unwrap())
         .collect();
-    assert_eq!(templates.len(), 3);
+    assert_eq!(templates.len(), 4);
     let texts = |key: &str, steps: &[&str]| {
         let texts = steps
             .iter()
@@ -736,6 +736,13 @@ fn the_quest_templates_become_definition_facts() {
     assert_eq!(
         templates[2]["texts"],
         texts("quest.parcel_and_reply", &steps)
+    );
+    assert_eq!(templates[3]["hunt"], true);
+    assert_eq!(templates[3]["parcel_type"], Value::Null);
+    assert_eq!(templates[3]["sums"], json!([500, 600, 700, 800]));
+    assert_eq!(
+        templates[3]["texts"],
+        texts("quest.pirate_hunt", &steps[..6])
     );
     Kernel::from_genesis("r1", facts).expect("the kernel admits the templates");
 }

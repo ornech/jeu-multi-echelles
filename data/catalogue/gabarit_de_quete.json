@@ -43,5 +43,19 @@
     "source": "aucune",
     "provisoire": "drawn_quest_count",
     "remplace_par": "fréquence, délai et récompenses tirés des besoins des habitants (specs/noyau/quete-du-colis-personnel.md, § 7)"
+  },
+  {
+    "id": "4",
+    "cle_de_texte": "quest.pirate_hunt",
+    "periode_de_declenchement": 1440,
+    "offres_maximales": 1,
+    "duree_de_validite": 7200,
+    "delai_de_livraison": 28800,
+    "chasse": true,
+    "sommes": [500, 600, 700, 800],
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "drawn_quest_count",
+    "remplace_par": "bandes signalées d'après les déplacements réels des vaisseaux pirates (specs/noyau/interception.md)"
   }
 ]

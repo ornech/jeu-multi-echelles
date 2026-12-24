@@ -1,4 +1,4 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T24).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T29).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -140,14 +140,7 @@ impl Voyage {
             player,
             intents: 0,
         };
-        for piece in view.plan.pieces {
-            let room = piece.piece.clone();
-            let _ = voyage.submit(0, IntentBody::RoomMove { room });
-            if voyage.kernel.pilot_view(player, 0) != PilotView::Unavailable {
-                break;
-            }
-        }
-        assert_ne!(voyage.kernel.pilot_view(player, 0), PilotView::Unavailable);
+        voyage.reach_bridge(0);
         // What the server declares when the session of the player opens.
         let rest = kernel::Rest::Awake;
         voyage
@@ -158,6 +151,16 @@ impl Voyage {
         }
         voyage.kernel.advance_to(DEPARTURE).unwrap();
         voyage
+    }
+
+    fn reach_bridge(&mut self, tick: u64) {
+        let at = i64::try_from(tick).unwrap() * 60_000;
+        let pieces = self.kernel.vessel_view(self.player).unwrap().plan.pieces;
+        let found = pieces.into_iter().any(|piece| {
+            let _ = self.submit(tick, IntentBody::RoomMove { room: piece.piece });
+            self.kernel.pilot_view(self.player, at) != PilotView::Unavailable
+        });
+        assert!(found, "a bridge");
     }
 
     fn submit(&mut self, tick: u64, body: IntentBody) -> Result<(), String> {
@@ -301,11 +304,11 @@ fn a_loaded_vessel_meets_a_pirate_during_its_clearance() {
     );
 }
 
-/// IN-T02: an empty hold, a chance of zero or an absent player attracts nobody.
+/// IN-T02: a chance of zero or an absent player attracts nobody.
 #[test]
-fn an_empty_hold_or_an_absent_player_attracts_nobody() {
-    for (chance, loaded, away) in [(1000, false, false), (0, true, false), (1000, true, true)] {
-        let mut voyage = Voyage::at_berth(chance, loaded);
+fn a_safe_place_or_an_absent_player_attracts_nobody() {
+    for (chance, away) in [(0, false), (1000, true)] {
+        let mut voyage = Voyage::at_berth(chance, true);
         voyage.order_clearance(DEPARTURE).unwrap();
         if away {
             voyage
@@ -314,7 +317,7 @@ fn an_empty_hold_or_an_absent_player_attracts_nobody() {
         }
         for tick in DEPARTURE..DEPARTURE + 30 {
             voyage.kernel.advance_to(tick).unwrap();
-            assert!(!voyage.under_attack(tick), "{chance} {loaded} {away}");
+            assert!(!voyage.under_attack(tick), "{chance} {away}");
         }
     }
 }
@@ -1024,4 +1027,156 @@ fn every_navy_serves_its_state() {
         .collect();
     assert!(navy.fleets.keys().all(|state| states.contains(state)));
     assert!(navy.silent < navy.seen);
+}
+
+/// IN-T25: an empty hold is attacked like a full one, and giving up then costs nothing.
+#[test]
+fn an_empty_hold_is_attacked_and_loses_nothing() {
+    let mut voyage = Voyage::at_berth(1000, false);
+    voyage.order_clearance(DEPARTURE).unwrap();
+    let since = voyage.attack_within(DEPARTURE, 30).expect("an attack");
+    let held = voyage.balance(voyage.player);
+    voyage
+        .resolve(since + 1, Outcome::Surrendered, Damage::default())
+        .unwrap();
+    let aftermath = voyage.aftermath(since + 1).expect("an aftermath");
+    assert_eq!(aftermath.outcome, Outcome::Surrendered);
+    assert!(aftermath.lost.is_empty());
+    assert_eq!(voyage.balance(voyage.player), held);
+}
+
+/// The contracts of the starting world, taken by a player who goes back to the bridge.
+impl Voyage {
+    fn order_departure(&mut self, tick: u64, destination: String) -> Result<(), String> {
+        self.submit(
+            tick,
+            IntentBody::DepartureOrder {
+                destination,
+                acceleration_mm_s2: 9_810,
+            },
+        )
+    }
+
+    /// The request of the hunt offered at `station`, with what it hunts.
+    fn hunt_at(&self, station: EntityId) -> Option<(EntityId, kernel::Hunt)> {
+        self.kernel
+            .quests()
+            .requests()
+            .filter(|(_, request)| request.station == station)
+            .find_map(|(id, request)| Some((id, request.hunt?)))
+    }
+
+    /// No pirate around, but a hunting contract accepted at the berth.
+    fn hunting() -> (Self, EntityId, kernel::Hunt) {
+        let mut voyage = Self::at_berth(0, false);
+        let (_, berth, _) = moored();
+        let (request, hunt) = voyage.hunt_at(berth).expect("a hunt offered");
+        let module = voyage.kernel.port_public_hall(berth);
+        for present in [true, false] {
+            voyage
+                .submit(
+                    DEPARTURE,
+                    IntentBody::StationPresence {
+                        module,
+                        x_mm: 1000,
+                        y_mm: 1000,
+                        armed: false,
+                        present,
+                    },
+                )
+                .unwrap();
+            if present {
+                voyage
+                    .submit(DEPARTURE, IntentBody::QuestAccept { request: request.0 })
+                    .unwrap();
+            }
+        }
+        voyage.reach_bridge(DEPARTURE);
+        (voyage, request, hunt)
+    }
+
+    fn stage(&self, request: EntityId) -> kernel::QuestStage {
+        self.kernel.quests().request(request).unwrap().stage
+    }
+
+    fn band_of(&self, attacker: EntityId) -> EntityId {
+        let policy = source().sources.interception.as_ref().unwrap();
+        let mut attackers = policy.attackers.iter();
+        attackers.find(|at| at.vessel == attacker).unwrap().band
+    }
+}
+
+/// IN-T26: a vessel that leaves for an ordinary flight meets pirates like one that clears its berth.
+#[test]
+fn an_ordinary_flight_meets_pirates_at_its_departure() {
+    let mut voyage = Voyage::at_berth(1000, false);
+    let destination = voyage.elsewhere();
+    voyage.order_departure(DEPARTURE, destination).unwrap();
+    assert!(voyage.attack_within(DEPARTURE, 30).is_some());
+}
+
+/// IN-T27: the band of an accepted hunt attacks its hunter for sure at the place named; driven
+/// away, it fulfils the contract, which stays open when the vessel only escapes.
+#[test]
+fn a_hunted_band_attacks_its_hunter_and_pays_the_contract() {
+    for outcome in [Outcome::Repelled, Outcome::Escaped] {
+        let (mut voyage, request, hunt) = Voyage::hunting();
+        let state = voyage.payer();
+        let Some(kernel::QuestReward::Sum(sum)) = voyage.kernel.quest_reward(request) else {
+            panic!("a sum");
+        };
+        let jumped = voyage.jump(|place| place == hunt.place);
+        let since = voyage.attack_within(jumped, 5_000).expect("the band");
+        let view = voyage.kernel.interception_of(voyage.player, since).unwrap();
+        assert_eq!(voyage.band_of(view.encounter.unwrap().attacker), hunt.band);
+        let held = (voyage.balance(voyage.player), voyage.balance(state));
+        voyage
+            .resolve(since + 1, outcome, Damage::default())
+            .unwrap();
+        let earned = voyage.balance(voyage.player) - held.0;
+        if outcome == Outcome::Repelled {
+            let (_, _, bounty) = voyage.aftermath(since + 1).unwrap().bounty.unwrap();
+            assert_eq!(earned, bounty + i64::try_from(sum).unwrap() * 1000);
+            assert_eq!(held.1 - voyage.balance(state), earned);
+            assert_eq!(voyage.stage(request), kernel::QuestStage::Delivered);
+        } else {
+            assert_eq!(earned, 0);
+            assert_eq!(voyage.stage(request), kernel::QuestStage::Accepted);
+        }
+    }
+}
+
+/// IN-T28: a hunter who flies there without a jump meets the band before the arrival.
+#[test]
+fn a_hunted_band_meets_a_flight_before_its_arrival() {
+    let (mut voyage, _, hunt) = Voyage::hunting();
+    let mut docks = voyage.kernel.docks().into_iter();
+    let destination = docks.find(|(place, _, _)| *place == hunt.place).unwrap().1;
+    voyage.order_departure(DEPARTURE, destination).unwrap();
+    let docked = (DEPARTURE + 1..DEPARTURE + 60_000).step_by(5).any(|tick| {
+        voyage.kernel.advance_to(tick).unwrap();
+        voyage.under_attack(tick) || voyage.kernel.moored_at(voyage.vessel) == Some(hunt.place)
+    });
+    assert!(docked);
+    assert_eq!(voyage.kernel.moored_at(voyage.vessel), None);
+}
+
+/// IN-T29: only a State asks for a hunt, around one of its own places.
+#[test]
+fn a_state_asks_for_hunts_around_its_places() {
+    let voyage = Voyage::at_berth(0, false);
+    let policy = source().sources.interception.as_ref().unwrap();
+    let state = |place| policy.territories.get(&place).and_then(|at| at.state);
+    let hunts: Vec<_> = voyage
+        .kernel
+        .quests()
+        .requests()
+        .filter_map(|(_, request)| Some((request.station, request.hunt?)))
+        .collect();
+    assert!(!hunts.is_empty());
+    for (station, hunt) in hunts {
+        assert!(state(station).is_some());
+        assert_eq!(state(station), state(hunt.place));
+        assert!(policy.attackers.iter().any(|known| known.band == hunt.band));
+    }
 }

@@ -2967,6 +2967,14 @@ impl Kernel {
             .wanted_type(self.log.seed(), request)
     }
 
+    /// The names of the band a quest asks to drive away, and of the place it is reported near.
+    pub fn quest_target(&self, request: EntityId) -> Option<(String, String)> {
+        let state = self.log.state();
+        let hunt = state.quests.request(request)?.hunt?;
+        let band = state.population.organization_name(hunt.band)?;
+        Some((band.into(), self.place_name(hunt.place)?.into()))
+    }
+
     /// The item the character has to hand over to go on with a quest, among those it carries:
     /// the parcel, then its reply, or any item of the type asked for.
     pub fn quest_item(&self, character: EntityId, request: EntityId) -> Option<crate::ItemId> {
@@ -9205,6 +9213,7 @@ impl Kernel {
         let mut facts = vec![Interceptions::ended(vessel, outcome, damage)];
         if outcome == Outcome::Repelled {
             facts.extend(self.bounty_facts(vessel, intent.character));
+            facts.extend(self.fulfilled_hunts(tick, vessel));
         }
         if let Some(navy) = encounter.navy.filter(|_| outcome.is_looted()) {
             facts.extend(self.bail_facts(tick, vessel, navy));
@@ -9281,6 +9290,41 @@ impl Kernel {
         let bounty = crate::interception::Bounty { state, due, paid };
         let mut facts = vec![Interceptions::bounty_settled(vessel, character, bounty)];
         facts.extend(bill);
+        facts
+    }
+
+    /// The hunting contracts the attacker driven away from `vessel` fulfils, each with the bill of
+    /// its sum. The State owes what its treasury cannot pay at once, as a station does.
+    fn fulfilled_hunts(&self, tick: u64, vessel: EntityId) -> Vec<DeclaredFact> {
+        let state = self.log.state();
+        let Some(met) = state.interceptions.meeting(vessel) else {
+            return Vec::new();
+        };
+        let Some(debtor) = state.interceptions.state_of(met.place) else {
+            return Vec::new();
+        };
+        let mut facts = Vec::new();
+        for (request, holder, hunt) in state.hunts_aboard(vessel, met.place, tick) {
+            let Some(QuestReward::Sum(credits)) = self.quest_reward(request) else {
+                continue;
+            };
+            let Some(amount) = self.credit_amount(credits).filter(|_| hunt == met) else {
+                continue;
+            };
+            let bill = police_bill(holder, debtor, amount);
+            if state.credit.check_bill(&bill).is_err() {
+                continue;
+            }
+            facts.push(crate::quest::declared(
+                crate::quest::HUNTED,
+                [
+                    ("request", request.0),
+                    ("character", holder.0),
+                    ("amount", amount.unsigned_abs()),
+                ],
+            ));
+            facts.push(bill);
+        }
         facts
     }
 
@@ -10534,10 +10578,10 @@ impl Kernel {
             while let Some(facts) = self.log.state().quests.publication(
                 seed,
                 tick,
-                template,
-                period,
+                (template, period),
                 station,
                 self.population(),
+                &self.hunting_grounds(station),
             ) {
                 for fact in facts {
                     self.record_component_and_apply(registry, fact)?;
@@ -10545,6 +10589,13 @@ impl Kernel {
             }
         }
         Ok(())
+    }
+
+    /// What the State of `station` can ask to hunt around the places vessels dock at.
+    fn hunting_grounds(&self, station: EntityId) -> Vec<crate::quest::Hunt> {
+        let served: Vec<EntityId> = self.entities().docked_places().collect();
+        let interceptions = &self.log.state().interceptions;
+        interceptions.hunting_grounds(station, &served)
     }
 
     /// Whether a station has no open request of a template whose offers are replaced (QC-R3).
@@ -10576,10 +10627,10 @@ impl Kernel {
                 while let Some(facts) = self.log.state().quests.publication(
                     seed,
                     tick,
-                    template,
-                    period,
+                    (template, period),
                     station,
                     self.population(),
+                    &self.hunting_grounds(station),
                 ) {
                     for fact in facts {
                         self.record_component_and_apply(registry, fact)?;

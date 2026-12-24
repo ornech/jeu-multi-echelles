@@ -1,5 +1,6 @@
 //! Small quests: the personal parcel (`specs/noyau/quete-du-colis-personnel.md`), the parcel
-//! whose recipient sends something back, and the item an inhabitant asks for.
+//! whose recipient sends something back, the item an inhabitant asks for, and the band a State
+//! wants driven away from one of its places.
 //!
 //! A template is a definition fact; the world draws, at each period and for each eligible
 //! station, whether a request is published. A published request materializes a requester
@@ -26,6 +27,8 @@ pub(crate) const ACCEPTED: &str = "quest.request.accepted";
 /// The recipient took the parcel and entrusted what it sends back to the requester.
 pub(crate) const REPLY_ENTRUSTED: &str = "quest.reply.entrusted";
 pub(crate) const DELIVERED: &str = "quest.parcel.delivered";
+/// The band of a hunting contract was driven away from its place.
+pub(crate) const HUNTED: &str = "quest.hunt.fulfilled";
 pub(crate) const EXPIRED: &str = "quest.request.expired";
 pub(crate) const FAILED: &str = "quest.request.failed";
 
@@ -58,7 +61,7 @@ pub(crate) const ANSWERED: &str = "answered";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuestError {
     DuplicateTemplate,
-    /// Neither a parcel to carry nor an item to find, or both.
+    /// Not exactly one of a parcel to carry, items to find and a band to hunt.
     NoTask,
     NoReward,
     UnknownItemType,
@@ -93,6 +96,9 @@ pub struct QuestTemplate {
     /// The items a requester may ask for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub wanted: Vec<ItemTypeId>,
+    /// Whether a State asks for a band to be driven away, instead of an item or a parcel.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub hunt: bool,
     pub rewards: Vec<ItemTypeId>,
     /// The sums a requester may give instead of an item, in credits.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -127,6 +133,13 @@ pub enum QuestReward {
     Sum(u64),
 }
 
+/// A band reported near a place, which a State wants driven away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Hunt {
+    pub place: EntityId,
+    pub band: EntityId,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct QuestRequest {
     pub template: u64,
@@ -138,6 +151,8 @@ pub struct QuestRequest {
     pub stage: QuestStage,
     /// The character who accepted it, with the delivery deadline.
     pub accepted: Option<(EntityId, u64)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hunt: Option<Hunt>,
 }
 
 impl QuestRequest {
@@ -216,7 +231,7 @@ impl Quests {
     }
 
     /// The fact types of the component, which a world with quest templates must define.
-    pub fn fact_types() -> [TypeRef; 8] {
+    pub fn fact_types() -> [TypeRef; 9] {
         [
             PERIOD_DRAWN,
             MATERIALIZED,
@@ -224,6 +239,7 @@ impl Quests {
             ACCEPTED,
             REPLY_ENTRUSTED,
             DELIVERED,
+            HUNTED,
             EXPIRED,
             FAILED,
         ]
@@ -285,6 +301,7 @@ impl Quests {
             parcel_type,
             reply_type,
             wanted,
+            hunt,
             rewards,
             sums,
             period_ticks,
@@ -298,13 +315,16 @@ impl Quests {
         if self.templates.contains_key(template) {
             return Err(QuestError::DuplicateTemplate);
         }
-        // Either a parcel to carry, whatever comes back, or an item to find.
-        if parcel_type.is_some() != wanted.is_empty()
+        // One task: a parcel to carry, whatever comes back, an item to find or a band to hunt.
+        let tasks = [parcel_type.is_some(), !wanted.is_empty(), *hunt];
+        if tasks.into_iter().filter(|task| *task).count() != 1
             || (reply_type.is_some() && parcel_type.is_none())
         {
             return Err(QuestError::NoTask);
         }
-        if (rewards.is_empty() && sums.is_empty()) || sums.contains(&0) {
+        // A State pays its hunters in credits.
+        let unpaid = sums.is_empty() && (rewards.is_empty() || *hunt);
+        if unpaid || sums.contains(&0) || (*hunt && !rewards.is_empty()) {
             return Err(QuestError::NoReward);
         }
         let mut items = parcel_type
@@ -336,6 +356,7 @@ impl Quests {
                 parcel_type,
                 reply_type,
                 wanted,
+                hunt,
                 rewards,
                 sums,
                 period_ticks,
@@ -348,6 +369,7 @@ impl Quests {
                     parcel_type: *parcel_type,
                     reply_type: *reply_type,
                     wanted: wanted.clone(),
+                    hunt: *hunt,
                     rewards: rewards.clone(),
                     sums: sums.clone(),
                     period_ticks: *period_ticks,
@@ -413,6 +435,10 @@ impl Quests {
                         valid_until,
                         stage: QuestStage::Offered,
                         accepted: None,
+                        hunt: id("place").zip(id("band")).map(|(place, band)| Hunt {
+                            place: EntityId(place),
+                            band: EntityId(band),
+                        }),
                     });
                 }
             }
@@ -427,7 +453,7 @@ impl Quests {
                 }
             }
             REPLY_ENTRUSTED => self.close(request, &[QuestStage::Accepted], QuestStage::Answered),
-            DELIVERED => self.close(request, &UNDER_WAY, QuestStage::Delivered),
+            DELIVERED | HUNTED => self.close(request, &UNDER_WAY, QuestStage::Delivered),
             EXPIRED => self.close(request, &[QuestStage::Offered], QuestStage::Expired),
             FAILED => self.close(request, &UNDER_WAY, QuestStage::Failed),
             _ => {}
@@ -509,17 +535,32 @@ impl Quests {
 
     /// The last period drawn of each template whose offers taken are replaced at once: those
     /// that take the character away. An item asked for may be sold next to the requester: the
-    /// next request waits for the next draw, so that a hall is no endless source of rewards.
+    /// next request waits for the next draw, so that a hall is no endless source of rewards. So
+    /// does the next hunt.
     pub(crate) fn refilled_periods(&self) -> Vec<(u64, u64)> {
         self.drawn
             .iter()
             .filter(|(template, _)| {
                 self.templates
                     .get(template)
-                    .is_some_and(|template| template.wanted.is_empty())
+                    .is_some_and(|template| template.parcel_type.is_some())
             })
             .map(|(template, period)| (*template, *period))
             .collect()
+    }
+
+    /// The hunts under way for `hunter` around `place`.
+    pub(crate) fn hunts(
+        &self,
+        hunter: EntityId,
+        place: EntityId,
+    ) -> impl Iterator<Item = (EntityId, Hunt)> + '_ {
+        self.requests.iter().filter_map(move |(id, request)| {
+            let hunt = request.hunt.filter(|hunt| hunt.place == place)?;
+            let held = request.stage == QuestStage::Accepted
+                && request.accepted.is_some_and(|(by, _)| by == hunter);
+            held.then_some((*id, hunt))
+        })
     }
 
     /// The requests of `template` open at `station`.
@@ -556,15 +597,16 @@ impl Quests {
     /// The facts that publish a request of `template` at `station` for the period, while the
     /// station has fewer open offers than its target (QC-R3, QC-R4): the materialization of
     /// the requester, that of the recipient, then the publication. An item asked for goes to the
-    /// requester itself: nobody else is materialized.
+    /// requester itself, and a hunt takes one of the `grounds` of the station: nobody else is
+    /// materialized. A station without any ground offers no hunt.
     pub(crate) fn publication(
         &self,
         seed: u64,
         tick: u64,
-        template: u64,
-        period: u64,
+        (template, period): (u64, u64),
         station: EntityId,
         population: &Population,
+        grounds: &[Hunt],
     ) -> Option<Vec<ComponentFact>> {
         let definition = self.templates.get(&template)?;
         let open = self.open_count(template, station);
@@ -590,6 +632,13 @@ impl Quests {
             let bound = u64::try_from(items.len()).ok().filter(|n| *n > 0)?;
             let at = rng::bounded(&key, index, bound).ok()?;
             items.get(usize::try_from(at).ok()?).copied()
+        };
+        let hunt = if definition.hunt {
+            let bound = u64::try_from(grounds.len()).ok().filter(|n| *n > 0)?;
+            let at = rng::bounded(&key, 2, bound).ok()?;
+            Some(*grounds.get(usize::try_from(at).ok()?)?)
+        } else {
+            None
         };
         let requester_cohort = pick(&peopled(station), 1)?;
         let addressee = if definition.parcel_type.is_some() {
@@ -647,7 +696,12 @@ impl Quests {
                         "valid_until",
                         tick.saturating_add(definition.validity_ticks),
                     ),
-                ],
+                ]
+                .into_iter()
+                .chain(
+                    hunt.into_iter()
+                        .flat_map(|hunt| [("place", hunt.place.0), ("band", hunt.band.0)]),
+                ),
             ),
         });
         Some(facts)
@@ -735,6 +789,7 @@ mod tests {
             parcel_type: Some(ItemTypeId(1)),
             reply_type: None,
             wanted: Vec::new(),
+            hunt: false,
             rewards: Vec::from([ItemTypeId(2)]),
             sums: Vec::new(),
             period_ticks: 60,

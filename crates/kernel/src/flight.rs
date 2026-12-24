@@ -1024,6 +1024,17 @@ impl Flight {
         }
     }
 
+    /// Where a flight under way arrives, and at which tick. A clearance only leads to a jump.
+    pub(crate) fn arrival(&self, vessel: EntityId) -> Option<(EntityId, u64)> {
+        match self.courses.get(&vessel) {
+            Some(Course::Flying(trip)) if !trip.clearance => Some((
+                trip.destination,
+                u64::try_from(trip.end_ms.div_euclid(TICK_MS)).ok()?,
+            )),
+            _ => None,
+        }
+    }
+
     /// How many free docks of `station` take the hull of `vessel`.
     pub(crate) fn free_compatible_docks(
         &self,

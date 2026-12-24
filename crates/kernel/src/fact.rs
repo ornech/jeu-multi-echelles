@@ -1172,6 +1172,9 @@ pub enum FactPayload {
         /// The items a requester may ask for.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         wanted: Vec<ItemTypeId>,
+        /// Whether a State asks for a band to be driven away instead.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        hunt: bool,
         rewards: Vec<ItemTypeId>,
         /// The sums a requester may give instead of an item, in credits.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1850,6 +1853,9 @@ enum FactPayloadByType {
         /// The items a requester may ask for.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         wanted: Vec<ItemTypeId>,
+        /// Whether a State asks for a band to be driven away instead.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        hunt: bool,
         rewards: Vec<ItemTypeId>,
         /// The sums a requester may give instead of an item, in credits.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2362,6 +2368,7 @@ impl FactPayload {
                 || fact.fact.name == crate::quest::ACCEPTED
                 || fact.fact.name == crate::quest::REPLY_ENTRUSTED
                 || fact.fact.name == crate::quest::DELIVERED
+                || fact.fact.name == crate::quest::HUNTED
                 || [
                     crate::interception::ENDED,
                     crate::interception::BOUNTY,
