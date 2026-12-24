@@ -77,8 +77,8 @@ func _draw() -> void:
 
 ## The vessels of the last radar image seen through the windshield at `now_ms`, nearest first:
 ## the blip, its direction in the plane, the way it is seen, and its distance in metres. A vessel
-## behind a body is not seen. The world is a plane: for the eye, each vessel keeps a height of its
-## own above or below it, that goes as it comes near.
+## behind a body is not seen. The world is a plane: for the eye, each vessel keeps a gap of its own
+## around its direction, that goes as it comes near.
 func contacts(now_ms: int) -> Array[Dictionary]:
 	var seen: Array[Dictionary] = []
 	if radar == null or radar.state != "on":
@@ -89,19 +89,29 @@ func contacts(now_ms: int) -> Array[Dictionary]:
 		if distance > 0.0:
 			var towards := Vector2(at[0] / distance, at[1] / distance)
 			var way := Vector3(towards.x, 0.0, -towards.y)
-			var height := _height(blip, distance)
-			way = way * cos(height) + Vector3.UP * sin(height)
+			var gap := _gap(blip, distance)
+			way = way.rotated(Vector3.UP, gap.x)
+			way = way * cos(gap.y) + Vector3.UP * sin(gap.y)
 			if not _hidden(way, distance):
 				seen.append({"blip": blip, "towards": towards, "way": way, "distance": distance})
 	seen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
 	return seen
 
 
-## The angle, in radians, `blip` is shown at above the plane, always the same for a vessel.
-func _height(blip: Dictionary, distance: float) -> float:
-	var share := float(str(blip.registration).md5_buffer().decode_u16(0)) / 65535.0 * 2.0 - 1.0
-	return deg_to_rad(float(contact_settings.get("height_deg", 0.0))) * share \
+## The angles, in radians, `blip` is shown at beside its direction and above the plane, always the
+## same for a vessel. They fill a disc: on one axis alone, the vessels bound for one place would draw
+## a line.
+func _gap(blip: Dictionary, distance: float) -> Vector2:
+	var draw := str(blip.registration).md5_buffer()
+	var away := sqrt(draw.decode_u16(0) / 65535.0)
+	return Vector2.from_angle(draw.decode_u16(2) / 65535.0 * TAU) * away \
+			* deg_to_rad(float(contact_settings.get("spread_deg", 0.0))) \
 			* minf(distance / float(contact_settings.get("level_m", 1.0)), 1.0)
+
+
+## The share of its light the eye gets from a vessel at `distance` metres: none past `faint_m`.
+func light_of(distance: float) -> float:
+	return clampf(1.0 - distance / float(contact_settings.faint_m), 0.0, 1.0)
 
 
 func _hidden(way: Vector3, distance: float) -> bool:
@@ -121,9 +131,10 @@ func _paint_contacts(font: Font) -> void:
 		var at := place(camera, contact.way)
 		if not margin.has_point(at):
 			continue
-		var near := clampf(1.0 - contact.distance / float(contact_settings.faint_m), 0.0, 1.0)
-		draw_circle(at, 2.0 + 3.0 * near, Color(DRIVE, 0.12 + 0.18 * near), true, -1.0, true)
-		draw_circle(at, 1.0 + near, Color(DRIVE, 0.5 + 0.5 * near), true, -1.0, true)
+		var light := light_of(contact.distance)
+		if light > 0.0:
+			draw_circle(at, 2.0 + 3.0 * light, Color(DRIVE, 0.3 * light), true, -1.0, true)
+			draw_circle(at, 1.0 + light, Color(DRIVE, light), true, -1.0, true)
 		if framed >= int(contact_settings.framed):
 			continue
 		framed += 1

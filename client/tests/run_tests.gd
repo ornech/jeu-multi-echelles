@@ -4867,7 +4867,7 @@ func test_glass_contacts() -> bool:
 			== ["NEAR", "BEFORE", "FAR"], "seen: %s" % [seen])
 	expect(seen[0].towards == Vector2.LEFT, "the nearest is towards %s" % seen[0].towards)
 	# Regression: every vessel stood on one line, the world being a plane.
-	glass.contact_settings = {"height_deg": 14, "level_m": 1000000}
+	glass.contact_settings = {"spread_deg": 14, "level_m": 1000000, "faint_m": 50000000}
 	glass.scene = {}
 	glass.radar.receive(_radar_message(2, [_blip(8_000_000.0, 0.0, "EI0764-01"),
 			_blip(8_000_000.0, 0.0, "EI0764-02"), _blip(8_000_000.0, 0.0, "EI0764-03"),
@@ -4878,6 +4878,13 @@ func test_glass_contacts() -> bool:
 	heights.sort()
 	expect(heights[2] - heights[1] > 0.005 and heights[1] - heights[0] > 0.005,
 			"the vessels are on one line: %s" % [heights])
+	# Regression: seen by a camera rolled on its side, the vessels bound for one place drew a line.
+	var sides := seen.slice(1).map(func(item: Dictionary) -> float: return item.way.z)
+	sides.sort()
+	expect(sides[2] - sides[1] > 0.005 and sides[1] - sides[0] > 0.005,
+			"the vessels are on one line across the plane: %s" % [sides])
+	expect(glass.light_of(10_000_000.0) > glass.light_of(40_000_000.0)
+			and glass.light_of(60_000_000.0) == 0.0, "a vessel out of sight still shines")
 	glass.radar.receive({"type": "radar", "tick": 2, "state": "off", "blips": []}, 10)
 	expect(glass.contacts(10).is_empty(), "seen with the radar off")
 	var taken: Array[Rect2] = [Rect2(0, 40, 50, 30), Rect2(0, 0, 50, 30)]

@@ -166,7 +166,7 @@ Reprise de `tools/deck/cockpit/cockpit.gd` :
 
 ## 4. Invariants
 
-- **MP-I1.** Toute valeur du monde affichée vient du dernier message `pilot`, du ciel ou du radar ; le client n'invente aucune grandeur. Seule exception, provisoire et pour l'œil seul : le monde du noyau est un plan, donc le pare-brise montre chaque vaisseau à une hauteur propre, tirée de son immatriculation (`contacts` de `client/data/pilote.json`), nulle à l'approche. Radar, distances et noyau l'ignorent. Une vraie troisième dimension la remplacera.
+- **MP-I1.** Toute valeur du monde affichée vient du dernier message `pilot`, du ciel ou du radar ; le client n'invente aucune grandeur. Seule exception, provisoire et pour l'œil seul : le monde du noyau est un plan, donc le pare-brise montre chaque vaisseau à un écart propre autour de sa direction, tiré de son immatriculation (`contacts` de `client/data/pilote.json`), nul à l'approche. Radar, distances et noyau l'ignorent. Une vraie troisième dimension la remplacera.
 - **MP-I2.** Aucun astre, aucune classe, aucun module, aucun établissement n'est écrit en littéral dans les scripts ; chaque texte vient de `client/locale/fr.po`.
 - **MP-I3.** Aucun identifiant d'entité dans `pilot`.
 
