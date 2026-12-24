@@ -7,7 +7,8 @@ use std::fmt;
 use ed25519_dalek::SigningKey;
 use futures_util::{SinkExt, StreamExt};
 use protocol::message::{
-    AuthBody, Frame, Hello, HelloMarker, IntentBody, QueryBody, ServerMessage, Signed, SubmitBody,
+    AuthBody, Frame, Hello, HelloMarker, IntentBody, QueryBody, ServerMessage, SignalBody, Signed,
+    SubmitBody,
 };
 use protocol::signing::{encode_device_key, sign};
 use rustls::pki_types::{CertificateDer, ServerName};
@@ -173,6 +174,8 @@ impl Session {
                             self.systems = Some(message);
                             continue;
                         }
+                        // Told between two players: worth nothing once late.
+                        ServerMessage::Signal { .. } => continue,
                         // Before the session is open, a refusal is the end of the attempt.
                         ServerMessage::Refusal {
                             request: None,
@@ -218,7 +221,8 @@ impl Session {
                     | ServerMessage::PortLayout { .. }
                     | ServerMessage::Sky { .. }
                     | ServerMessage::Pilot { .. }
-                    | ServerMessage::Systems { .. },
+                    | ServerMessage::Systems { .. }
+                    | ServerMessage::Signal { .. },
                 ) => continue,
                 other => return Ok(other),
             }
@@ -253,7 +257,8 @@ impl Session {
                         | ServerMessage::Aboard { .. }
                         | ServerMessage::Sky { .. }
                         | ServerMessage::Pilot { .. }
-                        | ServerMessage::Systems { .. } => Ok(Some(message)),
+                        | ServerMessage::Systems { .. }
+                        | ServerMessage::Signal { .. } => Ok(Some(message)),
                         _ => Err(ClientError::Unexpected),
                     };
                 }
@@ -263,6 +268,53 @@ impl Session {
                 Some(Err(e)) => return Err(connection(e)),
             }
         }
+    }
+
+    /// Tells the players at hand; the server never answers.
+    pub async fn signal(&mut self, body: SignalBody) -> Result<(), ClientError> {
+        self.counter += 1;
+        let message = Signed::Signal(body);
+        let proof = sign(&self.key, self.version, &self.id, self.counter, &message);
+        let frame = Frame::new(&self.id, self.counter, &message, proof);
+        self.send_text(serde_json::to_string(&frame).map_err(connection)?)
+            .await
+    }
+
+    async fn submit_kind(
+        &mut self,
+        kind: &str,
+        payload: serde_json::Value,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+
+    /// Invites a player of the port, by name, in the crew of the vessel the character commands.
+    pub async fn crew_invite(&mut self, name: &str) -> Result<ServerMessage, ClientError> {
+        self.submit_kind("crew.invite", json!({"name": name})).await
+    }
+
+    pub async fn crew_answer(&mut self, accepted: bool) -> Result<ServerMessage, ClientError> {
+        self.submit_kind("crew.invite.answer", json!({"accepted": accepted}))
+            .await
+    }
+
+    pub async fn crew_leave(&mut self) -> Result<ServerMessage, ClientError> {
+        self.submit_kind("crew.leave", json!({})).await
+    }
+
+    pub async fn crew_dismiss(&mut self, member: u64) -> Result<ServerMessage, ClientError> {
+        self.submit_kind("crew.dismiss", json!({"member": member}))
+            .await
     }
 
     /// The last radar image received, if any.

@@ -17,6 +17,7 @@ pub mod observatory;
 pub mod persistence;
 pub mod place_layouts;
 pub(crate) mod service;
+pub mod signals;
 pub(crate) mod speech;
 pub mod starting;
 pub mod world_port;

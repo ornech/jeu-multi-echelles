@@ -705,6 +705,79 @@
         }
       }
     },
+    "players": {
+      "type": "object",
+      "description": "The other played characters the character deals with, named, without world entity identifiers. Absent when there is none.",
+      "additionalProperties": false,
+      "required": [
+        "guest"
+      ],
+      "properties": {
+        "guest": {
+          "type": "boolean",
+          "description": "The character serves aboard the vessel of another player."
+        },
+        "invitation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "captain",
+            "vessel"
+          ],
+          "properties": {
+            "captain": {
+              "type": "string",
+              "minLength": 1
+            },
+            "vessel": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "port": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "module",
+              "x_mm",
+              "y_mm",
+              "armed"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "module": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "x_mm": {
+                "type": "integer"
+              },
+              "y_mm": {
+                "type": "integer"
+              },
+              "armed": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "crew": {
+          "type": "array",
+          "description": "Crew numbers of the members of the crew who are players.",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
     "quests": {
       "type": "array",
       "description": "Personal parcel requests perceived in the hall and quests accepted by the character, identified by local ranks, without world entity identifiers (QC-R6, QC-R7).",

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/signal.schema.json",
+  "title": "signal v1 (server)",
+  "description": "What another player at hand passed on: a step of its walk, words, the course of a fight.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "from",
+    "kind",
+    "payload"
+  ],
+  "properties": {
+    "type": {
+      "const": "signal"
+    },
+    "from": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "move",
+        "say",
+        "combat"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

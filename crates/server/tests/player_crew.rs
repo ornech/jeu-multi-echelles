@@ -1,0 +1,279 @@
+//! Two players of the starting world meet in a port and share a vessel
+//! (`docs/decisions/2026-12-24-equipage-de-joueurs.md`): what each one is told of the other, and
+//! the signals their clients exchange.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use common::{ACCOUNT, Client, CountingEntropy, ManualClock, enrolments_of, open, send};
+use kernel::{EntityId, Intent, IntentBody as KernelIntent};
+use protocol::message::{
+    IntentBody, Outcome, Players, ServerMessage, SignalBody, SignalKind, Signed, SubmitBody,
+};
+use serde_json::{Value, json};
+use server::connection::Server;
+use server::starting;
+use starting_world::Sources;
+
+const GUEST: &str = "compte-b";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The starting files with a second account, and enough money to buy any vessel.
+fn sources() -> Sources {
+    let mut files = Sources::read(
+        &root().join("data/monde-depart"),
+        &root().join("data/catalogue"),
+    )
+    .expect("the starting files");
+    files.settlement = files
+        .settlement
+        .lines()
+        .map(|line| match line.starts_with("solde_du_joueur = ") {
+            true => "solde_du_joueur = 1000000000\n".to_owned(),
+            false => format!("{line}\n"),
+        })
+        .collect();
+    let (before, account) = files.game.split_once("[[compte]]").expect("an account");
+    let account = account.split("[[compte]]").next().unwrap();
+    let second: String = account
+        .lines()
+        .filter(|line| !line.starts_with("vaisseau = "))
+        .map(|line| format!("{}\n", line.replace(ACCOUNT, GUEST)))
+        .collect();
+    files.game = format!("{before}[[compte]]{account}\n[[compte]]{second}");
+    files
+}
+
+struct Quay {
+    server: Arc<Server>,
+    captain: Client,
+    guest: Client,
+    requests: u64,
+}
+
+impl Quay {
+    fn submit(&mut self, guest: bool, kind: &str, payload: Value) -> Result<(), String> {
+        self.requests += 1;
+        let message = Signed::IntentSubmit(SubmitBody {
+            request: self.requests,
+            intent_id: format!("quay-{}", self.requests),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: 1,
+                payload,
+            },
+        });
+        let client = if guest {
+            &mut self.guest
+        } else {
+            &mut self.captain
+        };
+        match send(client, &message).send {
+            Some(ServerMessage::IntentResult {
+                outcome: Outcome::Accepted,
+                ..
+            }) => Ok(()),
+            Some(ServerMessage::IntentResult { reason, .. }) => Err(reason.expect("a reason")),
+            Some(ServerMessage::Refusal { reason, .. }) => Err(reason),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn players(&self, guest: bool) -> Option<Players> {
+        let client = if guest { &self.guest } else { &self.captain };
+        let message = client.conn.aboard(self.server.current_tick().unwrap())?;
+        let value = serde_json::to_value(&message).unwrap();
+        let schema: Value = serde_json::from_str(
+            &std::fs::read_to_string(root().join("schemas/protocol/aboard.schema.json")).unwrap(),
+        )
+        .unwrap();
+        let errors: Vec<String> = jsonschema::draft202012::new(&schema)
+            .unwrap()
+            .iter_errors(&value)
+            .map(|error| error.to_string())
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        match message {
+            ServerMessage::Aboard { players, .. } => players,
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// Both players in the port, the captain in command of the dearest vessel on sale.
+fn met() -> Quay {
+    let loaded = starting::load_files(&root(), &sources()).unwrap();
+    let mut world = loaded.kernel;
+    let captain = world.controlled_character(ACCOUNT).unwrap();
+    let guest = world.controlled_character(GUEST).unwrap();
+    let vessel = world.vessel_view(captain).unwrap().vessel;
+    let station = world.moored_at(vessel).unwrap();
+    let (offer, shop) = world
+        .vessel_offers()
+        .max_by_key(|(_, offer)| offer.price_credits)
+        .map(|(id, offer)| (id, offer.shop.clone()))
+        .unwrap();
+    let layout: Value = serde_json::from_str(world.place_layout(station).unwrap().1).unwrap();
+    let module = layout["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|module| {
+            module["function"] == *shop
+                || module["places"]
+                    .as_array()
+                    .is_some_and(|places| places.iter().any(|place| *place == *shop))
+        })
+        .expect("a shipyard")["id"]
+        .as_u64()
+        .and_then(|id| u32::try_from(id).ok())
+        .unwrap();
+    world.advance_to(1).unwrap();
+    let mut act = |who: EntityId, id: &str, body: KernelIntent| {
+        world
+            .submit_intent(
+                2,
+                &Intent {
+                    intent_id: id.into(),
+                    character: who,
+                    session_character: who,
+                    body,
+                },
+            )
+            .map(|_| ())
+            .unwrap();
+    };
+    let walk = || KernelIntent::StationPresence {
+        module,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed: false,
+        present: true,
+    };
+    act(captain, "arrive", walk());
+    act(guest, "arrive-b", walk());
+    act(
+        captain,
+        "vessel",
+        KernelIntent::VesselOrder {
+            module,
+            offer,
+            trade_in: false,
+        },
+    );
+    act(captain, "back", walk());
+    let clock = Arc::new(ManualClock::default());
+    let step = loaded.time.region_tick_ms.div_ceil(loaded.time.k);
+    let server = Server::with_restored_world_and_layouts(
+        enrolments_of(&[(ACCOUNT, 1), (GUEST, 2)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(world),
+        loaded.time,
+        None,
+        2,
+        Some(loaded.layouts),
+        loaded.items,
+    );
+    clock.advance(2 * step);
+    let (captain, guest) = (open(&server, 1), open(&server, 2));
+    Quay {
+        server,
+        captain,
+        guest,
+        requests: 0,
+    }
+}
+
+#[test]
+fn a_player_invited_on_the_quay_joins_the_crew_and_leaves_it() {
+    let mut quay = met();
+    let seen = quay.players(false).expect("somebody is there");
+    let [other] = &seen.port[..] else {
+        panic!("one other player: {seen:?}")
+    };
+    let name = other.name.clone();
+    assert!(!seen.guest && seen.invitation.is_none() && seen.crew.is_empty());
+    assert_eq!(
+        quay.submit(false, "crew.invite", json!({"name": "Nobody"})),
+        Err("crew.not_in_port".into())
+    );
+    quay.submit(false, "crew.invite", json!({"name": name}))
+        .unwrap();
+    let captain = quay.players(true).unwrap().port[0].name.clone();
+    let invitation = quay.players(true).unwrap().invitation.expect("invited");
+    assert_eq!(invitation.captain, captain);
+
+    quay.submit(true, "crew.invite.answer", json!({"accepted": true}))
+        .unwrap();
+    let joined = quay.players(true).unwrap();
+    assert!(joined.guest && joined.invitation.is_none());
+    let crew = quay.players(false).unwrap().crew;
+    assert_eq!(crew.len(), 1);
+    assert_eq!(joined.crew.len(), 1);
+
+    quay.submit(false, "crew.dismiss", json!({"member": crew[0]}))
+        .unwrap();
+    assert!(!quay.players(true).unwrap().guest);
+    assert_eq!(
+        quay.submit(true, "crew.leave", json!({})),
+        Err("crew.unknown_member".into())
+    );
+    assert_eq!(
+        quay.submit(true, "crew.leave", json!({"now": 1})),
+        Err("protocol.malformed".into())
+    );
+}
+
+#[test]
+fn a_signal_reaches_the_other_player_of_the_place_and_nobody_else() {
+    let mut quay = met();
+    let mut signals = quay.server.subscribe_signals();
+    let walk = Signed::Signal(SignalBody {
+        kind: SignalKind::Move,
+        payload: json!({"x": 1.5}),
+    });
+    let reply = send(&mut quay.captain, &walk);
+    assert_eq!(reply, server::connection::Reply::default());
+    let emitted = signals.try_recv().unwrap();
+    let heard = quay.guest.conn.hears(&emitted).expect("next to it");
+    let ServerMessage::Signal {
+        from,
+        kind: SignalKind::Move,
+        payload,
+    } = &heard
+    else {
+        panic!("{heard:?}")
+    };
+    assert_eq!(*from, quay.players(true).unwrap().port[0].name);
+    assert_eq!(payload["x"], 1.5);
+    let schema: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("schemas/protocol/signal.schema.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        jsonschema::draft202012::new(&schema)
+            .unwrap()
+            .is_valid(&serde_json::to_value(&heard).unwrap())
+    );
+    assert!(quay.captain.conn.hears(&emitted).is_none());
+
+    // Back in its own vessel, the guest hears the port no more.
+    let away = json!({"module": 0, "x_mm": 0, "y_mm": 0, "armed": false, "present": false});
+    quay.submit(true, "station.presence.report", away).unwrap();
+    send(&mut quay.captain, &walk);
+    let emitted = signals.try_recv().unwrap();
+    assert!(quay.guest.conn.hears(&emitted).is_none());
+
+    let long = Signed::Signal(SignalBody {
+        kind: SignalKind::Say,
+        payload: json!({"text": "a".repeat(5_000)}),
+    });
+    assert!(send(&mut quay.captain, &long).send.is_some());
+    assert!(signals.try_recv().is_err());
+}

@@ -64,6 +64,16 @@ impl Kernel {
         })
     }
 
+    /// Proper noun of a character.
+    pub fn character_name(&self, character: EntityId) -> Option<&str> {
+        self.log.state().entities.name_of(character)
+    }
+
+    /// Whether an account plays `character`.
+    pub fn is_played(&self, character: EntityId) -> bool {
+        self.log.state().presence.routine.is_controlled(character)
+    }
+
     /// Whether `character` serves aboard the vessel of another played character.
     pub fn is_crew_guest(&self, character: EntityId) -> bool {
         self.log.state().guests.service(character).is_some()

@@ -12,19 +12,21 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, Aftermath, Attack, AuthBody, CounterClerk,
-    CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello, Interception,
-    LostGoods, Need, PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip,
-    RadarState, ServerMessage, SettledBounty, Signed, StationPasser, StationPolice, StationShot,
-    StationTradeCounter, SystemDamage, Whereabouts, reason,
+    CrewInvitation, CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello,
+    Interception, LostGoods, Need, PilotContainer, PilotFlight, PilotModule, PilotState,
+    PilotVessel, PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty,
+    SignalBody, Signed, StationPasser, StationPolice, StationShot, StationTradeCounter,
+    SystemDamage, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 
 use crate::clock::Clock;
 use crate::enrollment::Enrollments;
 use crate::entropy::Entropy;
 use crate::persistence::Store;
 use crate::service::{self, World};
+use crate::signals::Emitted;
 use crate::world_port::{WorldPort, WorldTime};
 
 fn contract_detail(
@@ -363,6 +365,7 @@ pub struct Server {
     /// radar image at (specs/noyau/radar-de-bord.md, section 3.3).
     ticks: watch::Sender<u64>,
     paused: AtomicBool,
+    signals: broadcast::Sender<Emitted>,
 }
 
 impl Server {
@@ -388,6 +391,7 @@ impl Server {
             world: None,
             ticks: watch::Sender::new(0),
             paused: AtomicBool::new(false),
+            signals: broadcast::Sender::new(crate::signals::BACKLOG),
         })
     }
 
@@ -469,6 +473,7 @@ impl Server {
             }),
             ticks: watch::Sender::new(reached),
             paused: AtomicBool::new(false),
+            signals: broadcast::Sender::new(crate::signals::BACKLOG),
         })
     }
 
@@ -487,6 +492,10 @@ impl Server {
 
     pub(crate) fn clock(&self) -> &Arc<dyn Clock> {
         &self.clock
+    }
+
+    pub fn subscribe_signals(&self) -> broadcast::Receiver<Emitted> {
+        self.signals.subscribe()
     }
 
     /// The ticks reached once caught up; a session reads only the last one.
@@ -1271,6 +1280,7 @@ impl Connection {
             quests: quests.clone(),
             interception: None,
             fitting_until_ms: None,
+            players: None,
         };
         let Some(mut me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
@@ -1357,6 +1367,7 @@ impl Connection {
         // (specs/noyau/ordres-a-l-equipage.md, section 3.2).
         let mut members = view.crew;
         members.sort_by_key(|member| member.id);
+        let players = players_at_hand(&**port, character, &members);
         let speech = crate::speech::heard(&world.speech, &**port, character, tick, &members);
         let crew = members
             .into_iter()
@@ -1691,6 +1702,7 @@ impl Connection {
             fitting_until_ms: port
                 .fitting_until(character, tick)
                 .map(|until| until.saturating_mul(world.time.region_tick_ms)),
+            players,
         })
     }
 
@@ -1824,6 +1836,13 @@ impl Connection {
     fn on_frame(&mut self, mut open: Open, text: &str, logs: crate::logging::Logs) -> Reply {
         let mut reply = Self::check_frame(&mut open, text);
         self.state = State::Open(open);
+        if let Some(Verified {
+            account,
+            message: Signed::Signal(body),
+        }) = &reply.verified
+        {
+            return self.relay(account, body);
+        }
         if let (Some(v), Some(world)) = (reply.verified.as_ref(), self.server.world.as_ref()) {
             let send = service::handle(world, &self.server.clock, &v.account, &v.message, logs);
             if matches!(&v.message, Signed::IntentSubmit(body) if body.intent.kind.starts_with("station."))
@@ -1848,6 +1867,36 @@ impl Connection {
             };
         }
         reply
+    }
+
+    /// Passes a signal on to the players at hand. It is never answered: nothing waits for it.
+    fn relay(&self, account: &str, body: &SignalBody) -> Reply {
+        if !body.payload.is_object()
+            || body.payload.to_string().len() > crate::signals::LARGEST_PAYLOAD
+        {
+            return Reply::refuse(reason::MALFORMED, false);
+        }
+        if let Some(world) = self.server.world.as_ref() {
+            let port = world.port.lock().expect("world lock");
+            if let Some(emitted) = port
+                .controlled_character(account)
+                .and_then(|character| crate::signals::emitted(&**port, character, body))
+            {
+                // Nobody else is connected: nobody hears it.
+                let _ = self.server.signals.send(emitted);
+            }
+        }
+        Reply::default()
+    }
+
+    /// What the character of an open session perceives of a signal.
+    pub fn hears(&self, signal: &Emitted) -> Option<ServerMessage> {
+        let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        let port = world.port.lock().expect("world lock");
+        let character = port.controlled_character(&open.account)?;
+        crate::signals::heard(&**port, character, signal)
     }
 
     /// Order: well-formed and right session, then counter, then signature, and only then the
@@ -1947,6 +1996,41 @@ fn interception(
                 .collect(),
         }),
     }
+}
+
+/// The other played characters the character deals with, `None` when there is none.
+fn players_at_hand(
+    port: &dyn WorldPort,
+    character: kernel::EntityId,
+    members: &[kernel::CrewMemberView],
+) -> Option<Players> {
+    let players = Players {
+        guest: port.is_crew_guest(character),
+        invitation: port
+            .crew_invitation(character)
+            .map(|invitation| CrewInvitation {
+                captain: invitation.captain,
+                vessel: invitation.vessel,
+            }),
+        port: port
+            .players_in_port(character)
+            .into_iter()
+            .map(|player| PlayerInPort {
+                name: player.name,
+                module: player.presence.module,
+                x_mm: player.presence.x_mm,
+                y_mm: player.presence.y_mm,
+                armed: player.presence.armed,
+            })
+            .collect(),
+        crew: members
+            .iter()
+            .zip(1..)
+            .filter(|(member, _)| member.id != character && port.is_played(member.id))
+            .map(|(_, handle)| handle)
+            .collect(),
+    };
+    (players != Players::default()).then_some(players)
 }
 
 fn need(band: kernel::NeedBand) -> Need {

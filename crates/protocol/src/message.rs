@@ -131,12 +131,34 @@ pub enum QueryBody {
     },
 }
 
+/// Body of `signal`: what a player's client tells the other players at hand, relayed as is and
+/// never recorded: the steps of a walk, words, the course of a fight. The world does not depend
+/// on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalBody {
+    pub kind: SignalKind,
+    pub payload: Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SignalKind {
+    /// Where the character stands and where it walks.
+    Move,
+    /// Words said aloud.
+    Say,
+    /// The fight the captain's client runs, or the aim of the member at the turret.
+    Combat,
+}
+
 /// What a signed message can be, with its body. The type name is the wire `type`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Signed {
     AuthResponse(AuthBody),
     IntentSubmit(SubmitBody),
     Query(QueryBody),
+    Signal(SignalBody),
 }
 
 impl Signed {
@@ -145,6 +167,7 @@ impl Signed {
             Signed::AuthResponse(_) => "auth.response",
             Signed::IntentSubmit(_) => "intent.submit",
             Signed::Query(_) => "query",
+            Signed::Signal(_) => "signal",
         }
     }
 
@@ -155,6 +178,7 @@ impl Signed {
             Signed::AuthResponse(b) => serde_json::to_value(b),
             Signed::IntentSubmit(b) => serde_json::to_value(b),
             Signed::Query(b) => serde_json::to_value(b),
+            Signed::Signal(b) => serde_json::to_value(b),
         }
         .expect("message bodies always serialize")
     }
@@ -165,6 +189,7 @@ impl Signed {
             "auth.response" => serde_json::from_value(body).ok().map(Signed::AuthResponse),
             "intent.submit" => serde_json::from_value(body).ok().map(Signed::IntentSubmit),
             "query" => serde_json::from_value(body).ok().map(Signed::Query),
+            "signal" => serde_json::from_value(body).ok().map(Signed::Signal),
             _ => None,
         }
     }
@@ -749,6 +774,17 @@ pub enum ServerMessage {
         /// End of the work the shipyard does on the vessel, in world time.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fitting_until_ms: Option<u64>,
+        /// The other players at hand; absent when the character shares nothing with any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        players: Option<Players>,
+    },
+    /// What another player at hand told its client to pass on (`SignalBody`).
+    #[serde(rename = "signal")]
+    Signal {
+        /// Name of the character it comes from (world data, not translated).
+        from: String,
+        kind: SignalKind,
+        payload: Value,
     },
     /// The bodies of the world and the pace of its time, sent once after the authentication
     /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
@@ -1187,6 +1223,41 @@ pub struct CrewWhereabouts {
     pub activity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+}
+
+/// The other played characters the character deals with
+/// (`docs/decisions/2026-12-24-equipage-de-joueurs.md`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Players {
+    /// The character serves aboard the vessel of another player.
+    pub guest: bool,
+    /// The invitation it may accept where it stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invitation: Option<CrewInvitation>,
+    /// The players walking in the port with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub port: Vec<PlayerInPort>,
+    /// Crew numbers of the members of the crew who are players.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crew: Vec<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrewInvitation {
+    pub captain: String,
+    pub vessel: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayerInPort {
+    pub name: String,
+    pub module: u32,
+    pub x_mm: i64,
+    pub y_mm: i64,
+    pub armed: bool,
 }
 
 /// A personal parcel request, offered in the hall or accepted by the character.

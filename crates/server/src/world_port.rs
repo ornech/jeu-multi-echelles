@@ -202,6 +202,23 @@ pub trait WorldPort: Send {
     fn port_presence(&self, _character: EntityId) -> Option<kernel::PortPresence> {
         None
     }
+    /// The other played characters walking in the port the character walks in.
+    fn players_in_port(&self, _character: EntityId) -> Vec<kernel::PortPlayer> {
+        Vec::new()
+    }
+    fn crew_invitation(&self, _character: EntityId) -> Option<kernel::InvitationView> {
+        None
+    }
+    fn is_crew_guest(&self, _character: EntityId) -> bool {
+        false
+    }
+    /// Proper noun of a character (world data, not translated).
+    fn character_name(&self, _character: EntityId) -> Option<String> {
+        None
+    }
+    fn is_played(&self, _character: EntityId) -> bool {
+        false
+    }
 
     fn uniform_available(&self, _victim: EntityId) -> bool {
         false
@@ -682,6 +699,21 @@ impl WorldPort for Kernel {
     }
     fn port_presence(&self, character: EntityId) -> Option<kernel::PortPresence> {
         self.port_presence(character)
+    }
+    fn players_in_port(&self, character: EntityId) -> Vec<kernel::PortPlayer> {
+        Kernel::players_in_port(self, character)
+    }
+    fn crew_invitation(&self, character: EntityId) -> Option<kernel::InvitationView> {
+        Kernel::crew_invitation(self, character)
+    }
+    fn is_crew_guest(&self, character: EntityId) -> bool {
+        Kernel::is_crew_guest(self, character)
+    }
+    fn character_name(&self, character: EntityId) -> Option<String> {
+        Kernel::character_name(self, character).map(Into::into)
+    }
+    fn is_played(&self, character: EntityId) -> bool {
+        Kernel::is_played(self, character)
     }
 
     fn uniform_available(&self, victim: EntityId) -> bool {

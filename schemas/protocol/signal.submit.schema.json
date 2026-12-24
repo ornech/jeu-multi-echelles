@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/signal.submit.schema.json",
+  "title": "signal v1 (client)",
+  "description": "Signed. What a player's client tells the other players at hand; relayed as is, never recorded, never answered.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "session",
+    "counter",
+    "body",
+    "proof"
+  ],
+  "properties": {
+    "type": {
+      "const": "signal"
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "counter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "payload"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "move",
+            "say",
+            "combat"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    },
+    "proof": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

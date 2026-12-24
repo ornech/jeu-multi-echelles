@@ -519,7 +519,7 @@ pub(crate) fn handle(
             );
             request
         }
-        Signed::AuthResponse(_) => {
+        Signed::AuthResponse(_) | Signed::Signal(_) => {
             return ServerMessage::Refusal {
                 request: None,
                 reason: reason::MALFORMED.to_owned(),
@@ -799,7 +799,7 @@ pub(crate) fn handle(
                 Err(error) => refusal(*request, error.reason()),
             }
         }
-        Signed::AuthResponse(_) => unreachable!("handled above"),
+        Signed::AuthResponse(_) | Signed::Signal(_) => unreachable!("handled above"),
     }
 }
 
@@ -1244,6 +1244,62 @@ fn submit(
                     armed,
                     present,
                 },
+                _ => return malformed(),
+            }
+        }
+        "crew.invite" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct InvitePayload {
+                name: String,
+            }
+            let Ok(InvitePayload { name }) =
+                serde_json::from_value::<InvitePayload>(body.intent.payload.clone())
+            else {
+                return malformed();
+            };
+            // The client knows the others by name only.
+            match port
+                .players_in_port(character)
+                .into_iter()
+                .find(|player| player.name == name)
+            {
+                Some(player) => kernel::IntentBody::CrewInvite {
+                    character: player.character,
+                },
+                None => return refusal(request, "crew.not_in_port"),
+            }
+        }
+        "crew.invite.answer" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct AnswerPayload {
+                accepted: bool,
+            }
+            match serde_json::from_value(body.intent.payload.clone()) {
+                Ok(AnswerPayload { accepted }) => kernel::IntentBody::CrewInviteAnswer { accepted },
+                _ => return malformed(),
+            }
+        }
+        "crew.leave" => {
+            if body
+                .intent
+                .payload
+                .as_object()
+                .is_none_or(|value| !value.is_empty())
+            {
+                return malformed();
+            }
+            kernel::IntentBody::CrewLeave
+        }
+        "crew.dismiss" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct DismissPayload {
+                member: u64,
+            }
+            match serde_json::from_value(body.intent.payload.clone()) {
+                Ok(DismissPayload { member }) => kernel::IntentBody::CrewDismiss { member },
                 _ => return malformed(),
             }
         }

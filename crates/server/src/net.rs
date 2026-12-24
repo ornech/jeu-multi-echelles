@@ -74,12 +74,28 @@ pub async fn serve_with_logs(
             // (specs/noyau/radar-de-bord.md, section 3.3); only the last one is read.
             let mut ticks = server.subscribe_ticks();
             ticks.mark_unchanged();
+            let mut signals = server.subscribe_signals();
             let mut last_port = None;
             loop {
                 let text = tokio::select! {
                     message = ws.next() => {
                         let Some(Ok(Message::Text(text))) = message else { break };
                         text
+                    }
+                    signal = signals.recv() => {
+                        // A connection that is late has missed steps of a walk: the next ones
+                        // make up for them.
+                        let Some(heard) = signal.ok().and_then(|signal| conn.hears(&signal))
+                        else {
+                            continue;
+                        };
+                        let Ok(json) = serde_json::to_string(&heard) else {
+                            break;
+                        };
+                        if ws.send(Message::text(json)).await.is_err() {
+                            break;
+                        }
+                        continue;
                     }
                     changed = ticks.changed() => {
                         if changed.is_err() {
@@ -255,7 +271,8 @@ pub async fn serve_with_logs(
                         | ServerMessage::Aboard { .. }
                         | ServerMessage::Sky { .. }
                         | ServerMessage::Pilot { .. }
-                        | ServerMessage::Systems { .. } => {}
+                        | ServerMessage::Systems { .. }
+                        | ServerMessage::Signal { .. } => {}
                         ServerMessage::Refusal { request, reason } => {
                             let category = if reason.starts_with("auth.") {
                                 Category::Auth

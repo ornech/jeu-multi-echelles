@@ -8,7 +8,7 @@ use client::render::render;
 use client::session::{ClientError, DoorReport, Session};
 use client::{key, params};
 use po_catalog::{Catalog, Rendered};
-use protocol::message::ServerMessage;
+use protocol::message::{ServerMessage, SignalBody};
 use protocol::signing::encode_device_key;
 use rustls::pki_types::CertificateDer;
 
@@ -107,6 +107,32 @@ enum Command {
     /// and `pilot` at each tick, as one JSON line, until the session ends (the Godot client's
     /// following agent).
     Follow(#[command(flatten)] Link),
+    /// Invites a player of the port in the crew of the character's vessel.
+    CrewInvite {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        name: String,
+    },
+    /// Answers the invitation the character holds.
+    CrewAnswer {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        accepted: bool,
+    },
+    /// Leaves the crew of another player.
+    CrewLeave {
+        #[command(flatten)]
+        link: Link,
+    },
+    /// Sends a player back from the crew.
+    CrewDismiss {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        member: u64,
+    },
     /// Asks the character to walk to a room of its vessel and writes the result as one JSON line.
     Move {
         #[command(flatten)]
@@ -854,6 +880,34 @@ async fn station_event_agent(
     }
 }
 
+enum CrewStep {
+    Invite(String),
+    Answer(bool),
+    Leave,
+    Dismiss(u64),
+}
+
+async fn crew_agent(key: &KeyChoice, link: &Link, step: CrewStep) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let answer = match step {
+        CrewStep::Invite(name) => session.crew_invite(&name).await,
+        CrewStep::Answer(accepted) => session.crew_answer(accepted).await,
+        CrewStep::Leave => session.crew_leave().await,
+        CrewStep::Dismiss(member) => session.crew_dismiss(member).await,
+    };
+    match answer {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 async fn station_presence_agent(
     key: &KeyChoice,
     link: &Link,
@@ -1308,6 +1362,22 @@ async fn delivery_agent(key: &KeyChoice, link: &Link, intent: DeliveryIntent) ->
     }
 }
 
+/// What the game tells the players at hand, one JSON object a line of the standard input; an
+/// unreadable line is skipped. A thread of its own: the agent ends without waiting for a line.
+fn said_by_the_game() -> tokio::sync::mpsc::Receiver<SignalBody> {
+    let (say, said) = tokio::sync::mpsc::channel(64);
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            if let Ok(body) = serde_json::from_str(&line)
+                && say.blocking_send(body).is_err()
+            {
+                break;
+            }
+        }
+    });
+    said
+}
+
 /// The following agent (`specs/noyau/radar-mfd.md`, section 3.1, and
 /// `specs/noyau/bord-du-vaisseau.md`, section 3.3): one line per message sent at each tick, each
 /// flushed at once, until the server ends the session.
@@ -1316,8 +1386,24 @@ async fn follow_agent(key: &KeyChoice, link: &Link) -> ExitCode {
         Ok(session) => session,
         Err(code) => return code,
     };
+    let mut said = said_by_the_game();
+    let mut listening = true;
     loop {
-        match session.next_pushed().await {
+        let pushed = tokio::select! {
+            pushed = session.next_pushed() => pushed,
+            body = said.recv(), if listening => match body {
+                Some(body) => match session.signal(body).await {
+                    Ok(()) => continue,
+                    Err(refused) => Err(refused),
+                },
+                // Nobody speaks to this agent (any more): it still follows.
+                None => {
+                    listening = false;
+                    continue;
+                }
+            },
+        };
+        match pushed {
             Ok(Some(image)) => {
                 if line(&image) != ExitCode::SUCCESS {
                     return ExitCode::FAILURE;
@@ -1420,6 +1506,14 @@ async fn main() -> ExitCode {
             logbook,
         } => agent(&key, &link, &view, logbook).await,
         Command::Follow(link) => follow_agent(&key, &link).await,
+        Command::CrewInvite { link, name } => crew_agent(&key, &link, CrewStep::Invite(name)).await,
+        Command::CrewAnswer { link, accepted } => {
+            crew_agent(&key, &link, CrewStep::Answer(accepted)).await
+        }
+        Command::CrewLeave { link } => crew_agent(&key, &link, CrewStep::Leave).await,
+        Command::CrewDismiss { link, member } => {
+            crew_agent(&key, &link, CrewStep::Dismiss(member)).await
+        }
         Command::Move { link, room } => move_agent(&key, &link, &room).await,
         Command::Hit {
             link,

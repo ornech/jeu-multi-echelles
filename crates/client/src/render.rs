@@ -129,7 +129,8 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
         | ServerMessage::Aboard { .. }
         | ServerMessage::Sky { .. }
         | ServerMessage::Pilot { .. }
-        | ServerMessage::Systems { .. } => Rendered {
+        | ServerMessage::Systems { .. }
+        | ServerMessage::Signal { .. } => Rendered {
             text: String::new(),
             missing: Vec::new(),
         },
