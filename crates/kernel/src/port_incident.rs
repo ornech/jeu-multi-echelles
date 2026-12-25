@@ -543,14 +543,16 @@ impl PortIncidents {
                 }
             }
             // The navy collected in space what the police of its State was waiting for.
-            crate::interception::BAIL => {
+            crate::interception::BAIL | crate::interception::FINED => {
                 if let (Some(authority), Some(target), Some(due), Some(paid)) = (
                     id("organization"),
                     id("character"),
                     field("due"),
                     field("paid"),
                 ) {
-                    self.wanted.remove(&(authority, target));
+                    if declared.fact.name == crate::interception::BAIL {
+                        self.wanted.remove(&(authority, target));
+                    }
                     if due > paid {
                         let owed = self.fines.entry((authority, target)).or_default();
                         *owed = owed.saturating_add(due - paid);

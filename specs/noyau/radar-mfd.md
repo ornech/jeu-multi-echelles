@@ -81,7 +81,7 @@ Le client prolonge la course de chaque plot connu d'après ses dernières images
 | 3, danger | course conflictuelle, à moins de 50 km ou passage dans moins de 10 s | « DANGER » rouge clignotant, voyant ALARME | trois appels, puis l'éclairage rouge jusqu'à la fin du danger |
 
 - Les durées sont en secondes réelles.
-- **Bande d'état** : chaque MFD en porte une, en haut, quelle que soit sa page. Elle ne montre qu'une chose, la plus pressante : combat, issue du combat, panne sèche, course conflictuelle, système hors service, trafic, sinon « VEILLE ». Elle n'écrit **jamais de phrase** : des paramètres et leur valeur (« DANGER MEC-0147 · DIST 6 177 km · PASSE 0 km · T 4 s »).
+- **Bande d'état** : chaque MFD en porte une, en haut, quelle que soit sa page. Elle ne montre qu'une chose, la plus pressante : combat, issue du combat, panne sèche, course conflictuelle, point de freinage, sommation d'une marine, système hors service, trafic, amende, radar passif, sinon « VEILLE ». Elle n'écrit **jamais de phrase** : des paramètres et leur valeur (« DANGER MEC-0147 · DIST 6 177 km · PASSE 0 km · T 4 s »).
 - **Bande de la planche** : quand le pilote regarde dehors, la même bande est sur la planche basse.
 - **Rien sur le pare-brise** : le HUD ne porte que des symboles, dont les repères colorés des vaisseaux. À la tourelle, sans MFD, les mêmes valeurs sont écrites en haut de la vue, sans fond.
 - **Acquittement** : la touche K, un clic sur le voyant ou sur la bande coupe le son ; l'écran reste. Un autre danger, ou le même qui s'aggrave, le relance.

@@ -1721,7 +1721,7 @@ impl Kernel {
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::interception::TORPEDO
             ),
-            IntentBody::TransponderSet { .. } => matches!(
+            IntentBody::TransponderSet { .. } | IntentBody::RadarSet { .. } => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::interception::TRANSPONDER
@@ -2159,7 +2159,14 @@ impl Kernel {
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
             IntentBody::NavReset => return self.reset_nav(tick, intent),
-            IntentBody::TransponderSet { on } => return self.set_transponder(tick, intent, *on),
+            IntentBody::TransponderSet { on } => {
+                let was_on = |state: &Interceptions, vessel| !state.is_silent(vessel);
+                return self.switch(tick, intent, *on, was_on, Interceptions::transponder_set);
+            }
+            IntentBody::RadarSet { on } => {
+                let was_on = |state: &Interceptions, vessel| !state.is_passive(vessel);
+                return self.switch(tick, intent, *on, was_on, Interceptions::radar_set);
+            }
             IntentBody::VesselJoin {
                 registration,
                 acceleration_mm_s2,
@@ -5410,13 +5417,14 @@ impl Kernel {
         Ok(self.log.indexed(key))
     }
 
-    /// A nav reset from the pilot console: a vessel in flight cuts its thrust and drifts where it
-    /// is, so a new departure order can program another destination.
-    fn set_transponder(
+    /// Switches what the vessel shows of itself, its transponder or its radar, from the bridge.
+    fn switch(
         &mut self,
         tick: u64,
         intent: &Intent,
         on: bool,
+        is_on: impl Fn(&Interceptions, EntityId) -> bool,
+        set: impl Fn(EntityId, bool) -> DeclaredFact,
     ) -> Result<&Fact, IntentRejection> {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
@@ -5424,10 +5432,10 @@ impl Kernel {
         let vessel = self
             .viewing_vessel(intent.character)
             .ok_or(IntentRejection::Departure(DepartureRefusal::NotAtConsole))?;
-        if self.log.state().interceptions.is_silent(vessel) != on {
+        if is_on(&self.log.state().interceptions, vessel) == on {
             return Err(IntentRejection::Departure(DepartureRefusal::Refused));
         }
-        let fact = FactPayload::Declared(Interceptions::transponder_set(vessel, on));
+        let fact = FactPayload::Declared(set(vessel, on));
         self.append_with_rules(
             tick,
             Some(intent.character),
@@ -5438,6 +5446,8 @@ impl Kernel {
         self.intent_fact(intent)
     }
 
+    /// A nav reset from the pilot console: a vessel in flight cuts its thrust and drifts where it
+    /// is, so a new departure order can program another destination.
     fn reset_nav(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
         let refused = |refusal| IntentRejection::Departure(refusal);
         if intent.character != intent.session_character {
@@ -8100,7 +8110,9 @@ impl Kernel {
         let Ok(from) = state.flight.position(vessel, time_ms, &around) else {
             return RadarImage::Unavailable;
         };
-        let others = state.flight.underway().filter_map(|other| {
+        let passive = state.interceptions.is_passive(vessel);
+        let heard = |other: &EntityId| !passive || self.names_itself(*other);
+        let others = state.flight.underway().filter(heard).filter_map(|other| {
             Some(Seen {
                 vessel: other,
                 at: state.flight.position(other, time_ms, &around).ok()?,
@@ -8133,15 +8145,29 @@ impl Kernel {
             return None;
         };
         let state = self.log.state();
-        let encounter = state.interceptions.encounter(vessel);
+        let encounter = state.interceptions.known_encounter(vessel, tick);
         let damage = state.interceptions.damage(vessel, tick);
+        let passive = state.interceptions.is_passive(vessel);
+        let signature = if state.flight.is_underway(vessel) {
+            let thrusting = self.is_thrusting(vessel, tick);
+            state.interceptions.signature(vessel, thrusting, tick)
+        } else {
+            100
+        };
+        let summons = state.interceptions.summons(vessel, tick);
+        let authority = summons.and_then(|summons| {
+            let name = state.population.organization_name(summons.state)?;
+            Some(name.to_string())
+        });
         let aftermath = state.interceptions.aftermath(vessel, tick);
         let mute = state.interceptions.is_silent(vessel);
         let kept_out = matches!(
             state.flight.state(vessel, &state.around_flight()),
             Ok(VesselState::Holding { station }) if state.interceptions.turns_away(vessel, station)
         );
-        if encounter.is_none() && damage.is_none() && aftermath.is_none() && !mute && !kept_out {
+        let hides = mute || passive || signature < 100;
+        let told = encounter.is_some() || damage.is_some() || aftermath.is_some();
+        if !told && !hides && !kept_out && summons.is_none() {
             return None;
         }
         let attacker = encounter.and_then(|open| {
@@ -8153,6 +8179,16 @@ impl Kernel {
         });
         Some(InterceptionView {
             mute,
+            passive,
+            signature,
+            summons: authority.clone().zip(
+                summons
+                    .filter(|summons| summons.fined.is_none())
+                    .map(|summons| summons.until),
+            ),
+            fined: authority
+                .zip(summons.and_then(|summons| summons.fined))
+                .map(|(state, (due, paid))| (state, due, paid)),
             kept_out,
             encounter,
             contact: encounter.map(|open| state.interceptions.contact(&open)),
@@ -9184,6 +9220,7 @@ impl Kernel {
                         owner: state.rescue.owner_of(vessel),
                         class: state.cargo.class_of(vessel),
                         fittings: self.fittings_of(vessel),
+                        thrusting: self.is_thrusting(vessel, tick),
                     },
                     tick,
                     (
@@ -9206,6 +9243,20 @@ impl Kernel {
                     }
                 }
                 Ok(())
+            }
+            InterceptionDue::Contact { tick, vessel } => {
+                let state = self.log.state();
+                let thrusting = self.is_thrusting(vessel, tick);
+                let fact = state
+                    .interceptions
+                    .met(self.log.seed(), vessel, thrusting, tick);
+                let cause = format!("vessel:{}:contact", vessel.0);
+                self.record_component_and_apply(registry, ComponentFact { tick, cause, fact })
+                    .map(|_| ())
+            }
+            InterceptionDue::Disobeyed { tick, vessel } => {
+                let facts = self.fine_facts(vessel);
+                self.append_with_rules(tick, None, None, facts)
             }
             InterceptionDue::Unanswered { tick, vessel } => {
                 let navy = self
@@ -9440,6 +9491,44 @@ impl Kernel {
             facts.push(bill);
         }
         facts
+    }
+
+    /// Whether the engines of a vessel give it away.
+    fn is_thrusting(&self, vessel: EntityId, tick: u64) -> bool {
+        let state = self.log.state();
+        let hides = state.interceptions.is_quiet(vessel, tick);
+        state.flight.is_thrusting(vessel, hides)
+    }
+
+    /// What the commander of a vessel that stayed mute owes the State that summoned it, paid as
+    /// far as its credit goes.
+    fn fine_facts(&self, vessel: EntityId) -> Vec<FactPayload> {
+        let state = self.log.state();
+        let Some((authority, fine)) = state.interceptions.fine_due(vessel) else {
+            return Vec::new();
+        };
+        let commander = state.presence.commander_of(vessel);
+        let due = commander.map_or(0, |_| fine);
+        let bill = commander.and_then(|commander| {
+            let paid = self.credit_available(commander)?.clamp(0, due);
+            let bill = police_bill(authority, commander, paid);
+            state
+                .credit
+                .check_bill(&bill)
+                .is_ok()
+                .then_some((bill, paid))
+        });
+        let settled = crate::interception::Bounty {
+            state: authority,
+            due,
+            paid: bill.as_ref().map_or(0, |(_, paid)| *paid),
+        };
+        let fined = Interceptions::fined(vessel, commander, settled);
+        [fined]
+            .into_iter()
+            .chain(bill.map(|(bill, _)| bill))
+            .map(FactPayload::Declared)
+            .collect()
     }
 
     /// What the navy of `navy` collects from the wanted characters aboard: each pays its bail as

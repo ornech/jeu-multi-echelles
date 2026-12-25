@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.interception.contact.v1.schema.json",
+  "title": "vessel.interception.contact",
+  "description": "The pirates that came to a vessel are in range of it.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Intercepted vessel."
+    }
+  }
+}

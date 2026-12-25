@@ -32,6 +32,8 @@ signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int, orb
 signal nav_reset_asked
 ## The key of the transponder pressed on COMM: the state wanted.
 signal transponder_asked(on: bool)
+## The key of the radar pressed on COMM or RADAR: whether it sends or only listens.
+signal radar_asked(on: bool)
 ## JOINDRE pressed on DATA or RADAR, and DONNER on DATA: the other vessel, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 ## CERCLE pressed on RADAR: around the vessel alongside, under thrust.
@@ -223,6 +225,7 @@ func keys() -> Dictionary:
 			if sub() == "transponder":
 				found[6] = [t("key.transponder", {"v": t("key.off" if CommPage.mute(self) else "key.on")}),
 						not CommPage.mute(self), _switch_transponder]
+				found[7] = _radar_key()
 		"cargo":
 			if sub() != "" and CargoPage.slots(aboard).size() > 1:
 				found[6] = [t("key.previous_slot"), null, _scroll.bind(-1)]
@@ -281,7 +284,15 @@ func _plan_keys(found: Dictionary) -> void:
 				null, _turn_back]
 
 
+## The same on COMM and on RADAR, lit while the radar sends.
+func _radar_key() -> Array:
+	var passive := CommPage.passive(self)
+	return [t("key.radar", {"v": t("key.passive" if passive else "key.active")}), not passive,
+			_switch_radar]
+
+
 func _radar_keys(found: Dictionary) -> void:
+	found[4] = _radar_key()
 	if not radar.targets().is_empty():
 		found[8] = [t("key.previous_vessel"), null, radar.choose.bind(-1)]
 		found[9] = [t("key.next_vessel"), null, radar.choose.bind(1)]
@@ -524,6 +535,10 @@ func _turn_back() -> void:
 
 func _switch_transponder() -> void:
 	transponder_asked.emit(CommPage.mute(self))
+
+
+func _switch_radar() -> void:
+	radar_asked.emit(CommPage.passive(self))
 
 
 func _reset_nav() -> void:

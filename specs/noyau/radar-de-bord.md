@@ -41,7 +41,7 @@ Une table du catalogue `convention_de_radar.json` (vue `specs/noyau/mcd/20-radar
 
 - `Unavailable` si le personnage ne se tient pas dans une pièce du genre de consultation (`room_of`, présence à bord) : en chemin, dans une autre pièce, ou hors d'un vaisseau ;
 - `Off` si son vaisseau est amarré (RB5) ;
-- sinon `On { plots }` : un plot pour chaque autre vaisseau en vol (non amarré, RB8) dont la distance au sien est au plus la portée, positions prises à `time_ms` (`vessel_position`). Un plot porte la position relative `dx_m`, `dy_m` (vaisseau perçu moins vaisseau du personnage, en mètres entiers) et, transpondeur émettant, la clé de désignation de sa classe et son immatriculation (`permanent_identity`). Aucun identifiant d'entité n'est donné.
+- sinon `On { plots }` : un plot pour chaque autre vaisseau en vol (non amarré, RB8) dont la distance au sien est au plus la portée, positions prises à `time_ms` (`vessel_position`). Un plot porte la position relative `dx_m`, `dy_m` (vaisseau perçu moins vaisseau du personnage, en mètres entiers) et, transpondeur émettant, la clé de désignation de sa classe et son immatriculation (`permanent_identity`). Aucun identifiant d'entité n'est donné. Un radar passif ne donne que les plots dont le transpondeur émet (`interception.md`, 3 ter).
 
 La distance est comparée au carré, en entiers sur 128 bits : aucun flottant, aucun débordement. Les plots sont triés par distance croissante, puis par immatriculation.
 

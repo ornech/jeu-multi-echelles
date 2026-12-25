@@ -1,5 +1,6 @@
 extends RefCounted
-## COMM: the transponder, what it changes for the vessel, and the notices against the character.
+## COMM: the transponder and the radar, what the vessel shows of itself, and the notices against the
+## character.
 
 const Amounts := preload("res://scripts/amounts.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
@@ -12,6 +13,11 @@ static func state(screen: Control) -> Dictionary:
 
 static func mute(screen: Control) -> bool:
 	return state(screen).get("mute", false)
+
+
+## Whether the radar only listens.
+static func passive(screen: Control) -> bool:
+	return state(screen).get("passive", false)
 
 
 static func subs(_screen: Control) -> Array:
@@ -36,8 +42,21 @@ static func _transponder(screen: Control) -> void:
 	y = screen.row(y, screen.t("comm.position"), screen.t("comm.hidden" if off else "comm.broadcast"))
 	y = screen.row(y, screen.t("comm.docks"), screen.t("comm.docks_refused" if off
 			else "comm.docks_open"), screen.AMBER if off else screen.GREEN)
-	if state(screen).get("kept_out", false):
-		screen.row(y + 16, screen.t("comm.kept_out"), screen.t("comm.kept_out_mute" if off
+	var known := state(screen)
+	y = screen.row(y, screen.t("comm.radar"), screen.t("key.passive" if passive(screen)
+			else "key.active"), screen.AMBER if passive(screen) else screen.GREEN)
+	y = screen.row(y, screen.t("comm.signature"), screen.t("unit.pct_value",
+			{"v": int(known.get("signature", 100))}))
+	if known.has("summons"):
+		var left_s: float = (float(known.summons.until_ms) - screen.time_ms()) / 1000.0 \
+				/ screen.sky.time_rate
+		y = screen.row(y, screen.t("comm.summons", {"state": str(known.summons.state)}),
+				screen.t("unit.s", {"v": ceili(maxf(left_s, 0.0))}), screen.AMBER)
+	if known.has("fined"):
+		y = screen.row(y, screen.t("comm.fine"), Amounts.credit(int(known.fined.due),
+				int(known.fined.decimals)), screen.RED)
+	if known.get("kept_out", false):
+		screen.row(y, screen.t("comm.kept_out"), screen.t("comm.kept_out_mute" if off
 				else "comm.kept_out_navy"), screen.RED)
 
 

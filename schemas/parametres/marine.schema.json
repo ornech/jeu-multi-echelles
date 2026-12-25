@@ -31,6 +31,16 @@
       "minimum": 0,
       "description": "Délai entre deux interceptions d'un même vaisseau par une marine, en ticks."
     },
+    "delai_de_rallumage": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Délai laissé à un vaisseau muet pour rallumer son transpondeur, en ticks."
+    },
+    "amende_credits": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Amende due par le commandant d'un vaisseau resté muet, en crédits."
+    },
     "statut": {
       "const": "DÉCISION DE CONCEPTION"
     },
@@ -52,6 +62,8 @@
     "transpondeur_coupe_pour_mille",
     "sommation",
     "repit",
+    "delai_de_rallumage",
+    "amende_credits",
     "statut",
     "source",
     "provisoire",

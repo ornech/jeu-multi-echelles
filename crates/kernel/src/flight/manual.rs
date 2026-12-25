@@ -199,6 +199,22 @@ impl Flight {
         trip.due_after(tick, self.braking_notice_ms)
     }
 
+    /// Whether the engines of a vessel burn: on a flight, unless its pilot cut the thrust, on
+    /// that of its tug, and around a vessel it circles. The automatic approach of a dock uses
+    /// them too, unless the vessel `hides`: it then glides with cold engines.
+    pub(crate) fn is_thrusting(&self, vessel: EntityId, hides: bool) -> bool {
+        match self.flown(vessel) {
+            Some(trip) => trip
+                .manual
+                .as_ref()
+                .is_none_or(|manual| manual.setpoint != 0),
+            None => match self.courses.get(&vessel) {
+                Some(Course::Approaching { .. }) => !hides,
+                course => matches!(course, Some(Course::Circling(_))),
+            },
+        }
+    }
+
     /// The thrust of the vessel of `trip` as its cockpit shows it; `None` when it flies its plan.
     pub(super) fn thrust_shown(
         trip: &Trip,

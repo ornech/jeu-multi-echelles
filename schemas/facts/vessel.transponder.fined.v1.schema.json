@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.transponder.fined.v1.schema.json",
+  "title": "vessel.transponder.fined",
+  "description": "A vessel summoned by a navy kept its transponder off: what its commander owed the State, and paid.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "organization",
+    "due",
+    "paid"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Mute vessel."
+    },
+    "character": {
+      "type": "integer",
+      "description": "Commander who pays, absent when nobody commands the vessel."
+    },
+    "organization": {
+      "type": "integer",
+      "description": "State whose navy summoned the vessel."
+    },
+    "due": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fine, in thousandths of a credit."
+    },
+    "paid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Part of it paid at once; the rest is owed to the State."
+    }
+  }
+}

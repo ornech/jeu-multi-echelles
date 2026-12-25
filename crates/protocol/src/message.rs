@@ -1770,6 +1770,17 @@ pub struct Interception {
     /// The transponder is off: the others only have an echo.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mute: bool,
+    /// The radar only listens: its blips are the vessels whose transponder is on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub passive: bool,
+    /// What the vessel shows of itself to those who look for it, in percent.
+    pub signature: u32,
+    /// The order of a navy to switch the transponder on again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summons: Option<Summons>,
+    /// What the commander owed for not obeying, and paid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fined: Option<SettledBounty>,
     /// The station refuses its docks to a mute vessel, or while its navy looks for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_out: bool,
@@ -1779,6 +1790,14 @@ pub struct Interception {
     pub damage: Option<SystemDamage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aftermath: Option<Aftermath>,
+}
+
+/// The State that summons a mute vessel, and when it fines its commander.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Summons {
+    pub state: String,
+    pub until_ms: u64,
 }
 
 /// What the last attack left behind, told for as long as its repair lasts.

@@ -237,6 +237,7 @@ fn only_the_captain_decides_for_the_vessel() {
     for (id, body) in [
         ("nav", IntentBody::NavReset),
         ("transponder", IntentBody::TransponderSet { on: false }),
+        ("radar", IntentBody::RadarSet { on: false }),
         (
             "join",
             IntentBody::VesselJoin {

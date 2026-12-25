@@ -1004,14 +1004,15 @@ impl Session {
         .await
     }
 
-    /// Switches the transponder of the vessel of the character (`vessel.transponder.set` v1).
-    pub async fn transponder(&mut self, on: bool) -> Result<ServerMessage, ClientError> {
+    /// Switches the transponder of the vessel of the character (`vessel.transponder.set` v1) or
+    /// its radar (`vessel.radar.set` v1).
+    pub async fn switch(&mut self, kind: &str, on: bool) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {
             request,
             intent_id: new_intent_id(),
             intent: IntentBody {
-                kind: "vessel.transponder.set".into(),
+                kind: kind.into(),
                 type_version: 1,
                 payload: json!({"on": on}),
             },

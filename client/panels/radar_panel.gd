@@ -71,6 +71,11 @@ var arrived_ms := -1
 var duration_ms := FIRST_PERIOD_MS
 ## What the title line says: the scale, or why nothing is seen.
 var status := ""
+## The radar only listens: it shows the vessels whose transponder is on.
+var passive := false:
+	set(value):
+		passive = value
+		_show_status()
 ## The levels of alert, from `radar.json`.
 var limits: Dictionary = {}
 ## World seconds per real second.
@@ -766,7 +771,8 @@ func _show_status() -> void:
 		"ended":
 			status = texts.text("client.radar.feed_ended")
 		_:
-			status = texts.text("client.radar.scale_auto" if automatic
+			status = texts.text("client.radar.passive") if passive \
+					else texts.text("client.radar.scale_auto" if automatic
 					else "client.radar.scale", {"km": Figures.whole(scales[scale_index])})
 
 

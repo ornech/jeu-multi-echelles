@@ -281,6 +281,7 @@ func _enter_aboard() -> void:
 	pilot.clearance_asked.connect(_clearance)
 	pilot.nav_reset_asked.connect(_nav_reset)
 	pilot.transponder_asked.connect(_switch_transponder)
+	pilot.radar_asked.connect(_switch_radar)
 	pilot.join_asked.connect(_join_vessel)
 	pilot.circle_asked.connect(_circle_vessel)
 	pilot.fuel_gift_asked.connect(_give_fuel)
@@ -1235,6 +1236,15 @@ func _switch_transponder(on: bool) -> void:
 		_depart_done.call_deferred(feed.transponder(on)))
 
 
+## Lets the radar send or only listen, off the main thread; the answer goes to the pages.
+func _switch_radar(on: bool) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.radar(on)))
+
+
 ## Sends the order to join the vessel of another player, off the main thread; the answer goes to the
 ## pages, as that of a departure.
 func _join_vessel(registration: String, acceleration_mm_s2: int) -> void:
@@ -1346,11 +1356,13 @@ func _aboard_message(message: Dictionary) -> void:
 		if aboard.state == "ended":
 			_trace_connection("follow resumed on aboard tick=%s" % message.get("tick", "?"))
 		_follow_retry.stop()
-		var kept_out: bool = aboard.interception.get("kept_out", false)
+		var before: Dictionary = aboard.interception
+		var kept_out: bool = before.get("kept_out", false)
 		aboard.receive(message)
 		if aboard.interception.get("kept_out", false) and not kept_out:
 			_announce(texts.text("client.pilot.kept_out_mute" if aboard.interception.get("mute", false)
 					else "client.pilot.kept_out_navy"))
+		_tell_summons(before, aboard.interception)
 		watch_face.receive(message)
 		combat.following = aboard.is_guest()
 		combat.take(message, pilot.sky.time_rate)
@@ -1628,11 +1640,25 @@ func _systems_repaired() -> void:
 	_alert(texts.text("client.combat.repaired"))
 
 
+## Tells once the summons of a navy to a mute vessel, then the fine of a commander who left it
+## unanswered. The strips of the MFDs show them by themselves.
+func _tell_summons(before: Dictionary, now: Dictionary) -> void:
+	if now.has("summons") and now.summons != before.get("summons"):
+		_alert(texts.text("client.pilot.summons", {"state": str(now.summons.state)}))
+	if now.has("fined") and now.fined != before.get("fined"):
+		var decimals := int(now.fined.decimals)
+		var rest := int(now.fined.due) - int(now.fined.paid)
+		_alert(texts.text("client.pilot.fined" if rest <= 0 else "client.pilot.fined_debt", {
+				"state": str(now.fined.state), "due": Amounts.credit(int(now.fined.due), decimals),
+				"rest": Amounts.credit(rest, decimals)}))
+
+
 ## What the attack cost and brought, as the server settled it; its sounds follow one another.
 func _attack_settled(aftermath: Dictionary) -> void:
-	# No fight took place: nothing else will tell it.
-	if aftermath.get("outcome") == "fled":
-		_announce(texts.text("client.combat.outcome.fled"))
+	# Without a fight nothing else tells it; the end of one that was seen coming is told by itself.
+	if aftermath.get("outcome") in ["fled", "lost"]:
+		if not combat.fighting():
+			_announce(texts.text("client.combat.outcome." + str(aftermath.outcome)))
 		return
 	var told := Aftermath.lines(aftermath, texts)
 	if told.is_empty():

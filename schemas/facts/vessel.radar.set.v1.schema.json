@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.radar.set.v1.schema.json",
+  "title": "vessel.radar.set",
+  "description": "The radar of a vessel sends again or only listens (specs/noyau/interception.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "on"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Vessel."
+    },
+    "on": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "1: the radar sends; 0: it only hears the transponders."
+    }
+  }
+}

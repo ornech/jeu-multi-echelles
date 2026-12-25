@@ -98,6 +98,13 @@ var recoil := 0.0
 ## has them repaired.
 var damage: Dictionary = {}
 var repaired_in_s := 0.0
+## Whether our radar only listens.
+var passive := false
+## The State that summons us to switch the transponder on, empty without one, and the real seconds
+## it leaves; then what it fined us, {state, due, paid, decimals}.
+var summoned_by := ""
+var summons_s := 0.0
+var fined: Dictionary = {}
 
 ## The target designated on the radar: its identifier, where it is, whether it is the attacker.
 var _designated: Dictionary = {}
@@ -145,6 +152,11 @@ func take(message: Dictionary, time_rate: float) -> void:
 	damage = state.get("damage", {})
 	if mended and damage.is_empty():
 		repaired.emit()
+	passive = state.get("passive", false)
+	var summons: Dictionary = state.get("summons", {})
+	summoned_by = str(summons.get("state", ""))
+	summons_s = maxf((float(summons.get("until_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
+	fined = state.get("fined", {})
 	_take_aftermath(state.get("aftermath", {}))
 	repaired_in_s = maxf((float(damage.get("repaired_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
 	our_class = str(message.get("vessel_class", ""))
@@ -517,6 +529,7 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	repaired_in_s = maxf(repaired_in_s - delta, 0.0)
+	summons_s = maxf(summons_s - delta, 0.0)
 	if delta <= 0.0:
 		return
 	recoil = maxf(recoil - delta / float(settings.player.recoil_s), 0.0)
