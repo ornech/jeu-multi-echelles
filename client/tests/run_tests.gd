@@ -9249,7 +9249,7 @@ func test_stations_on_the_radar() -> bool:
 	return true
 
 
-## VP-T18 (vue-pilote.md, 3.5): the station of our berth stands on the port side of our hull, its
+## VP-T18 (arrivees-et-decors.md, 2): the station of our berth stands on the port side of our hull, its
 ## gangway laid; it is counted by what is known of it, and is left behind when we go.
 func test_station_in_sight() -> bool:
 	var named := "Quai d'essai"

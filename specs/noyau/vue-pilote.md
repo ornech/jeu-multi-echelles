@@ -118,13 +118,7 @@ Près d'un astre, la visée s'abaisse pour garder l'horizon dans l'image (`horiz
 
 La caméra ne descend jamais sous `eye_m` (25 m) au-dessus du sol d'un astre.
 
-**Arrivée au sol** (demande de JF du 2026-12-25 : « on n'a plus l'impression d'avancer ») :
-
-- **Trajectoire.** Une longue descente en pente douce, toujours vers la base, dans le repère du sol qui tourne ; aucun glissement de côté. Le changement de latitude du globe se fait plus haut, en route. Autour d'une lune, le trajet se calcule dans le repère de cette lune, puis se reporte dans celui de sa planète : même descente, sans à-coup d'arrondi.
-- **Sol de près.** Sous 8 % du rayon, le sol est calculé au mètre et non plus peint sur la sphère : relief, parcelles là où la carte est verte, houle en mer, brume. Grain : `carte-textures.md`, 3.4.
-- **Base.** À moins de 60 km, la base se dessine en volume, dans le même registre que les stations : aires d'atterrissage cernées de murs pare-souffle et de portiques de service (une par quai), aérogare blindée à trois hangars éclairés, tour, antennes, centrale, grues, balisage, logements selon le nombre d'habitants (sous dômes là où l'air manque), abris et relais autour. Le couloir d'approche reste dégagé. Ses **stocks réels** se comptent : un conteneur par tranche entamée de 10 t d'une marchandise, à sa couleur, une cuve par tranche de 40 t pour ce qui coule, 600 conteneurs et 24 cuves au plus. Disposition et aspect : CHOIX FICTIF, réglages `bases` de `client/data/pilote.json`.
-
-**Stations en orbite** (demande de JF du 2026-12-25 : des infrastructures proches de Star Wars et de The Expanse). À moins de 60 km, une station se dessine en volume dans le repère du vaisseau : un noyau d'étages empilés, blindés et éclairés, des jetées d'accostage (une pour trois quais), des tambours de logements selon le nombre d'habitants, ses conteneurs et ses cuves (150 et 14 au plus), panneaux solaires, radiateurs et mâts. Le vaisseau accoste par bâbord, passerelle posée ; la station arrive donc par l'arrière quand il finit son freinage. En attente d'un quai, elle est vue de côté, à 1,2 km environ. Disposition et aspect : CHOIX FICTIF, tirés du nom de la station ; aucun vaisseau n'y est dessiné s'il n'existe pas. Pour une destination en orbite, distance et rapprochement sont comptés par rapport à la station, qui se déplace.
+**Arrivée au sol, bases et stations en orbite.** `specs/noyau/arrivees-et-decors.md`.
 
 **MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages, sous-pages et convention des touches.
 
@@ -132,26 +126,7 @@ Les réglages d'affichage (couleurs, distance bornée, pages par défaut) sont d
 
 ### 3.6 Chargement du monde (demande de JF)
 
-Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut pour afficher le monde, il montre une barre de progression (gaugebar) au lieu de la vue du bord.
-
-- **Étapes.** Les types de données attendus sont, dans l'ordre : connexion de l'agent, ciel (`sky`), bord (`aboard`), pilote (`pilot`), radar (`radar`). La liste est dans `client/data/pilote.json`, réglage du client.
-- **Avancement.** La barre avance d'un cran à la première réception de chaque type.
-- **Libellé.** Sous la barre s'affiche le libellé traduit du type reçu en dernier, et le nombre de types reçus sur le nombre attendu. Exemple : « Bord reçu — 3 / 5 ».
-- **Fin.** Quand tous les types sont reçus, la vue du bord remplace la barre.
-- **Échec.** Si l'agent de suivi s'arrête avant, la barre reste et le motif s'affiche en dessous, avec `client.feed_ended`.
-
-Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les informations chargées, chaque fichier ou donnée, mais en limitant les requêtes au serveur ») :
-
-- **Élément chargé.** Sous la barre, sur une seule ligne, l'élément chargé en dernier ; le suivant le remplace (demande de JF du 2026-12-04). Les éléments, dans l'ordre d'arrivée :
-  - chaque fichier local du client (textes, réglages du bord, de la vue pilote, du radar) ;
-  - la position reçue à la connexion, avec le nom du lieu ;
-  - chaque astre du ciel, avec son rayon ;
-  - le plan du vaisseau (nombre de pièces et de portes), l'équipage (nombre de membres) et la pièce du personnage ;
-  - l'astre central et le vol en cours, ou l'absence de vol ;
-  - le nombre de plots du radar, ou son état.
-- **Sans requête de plus.** Ces lignes sont tirées des messages déjà reçus, et seulement de la première réception de chaque type : le chargement n'ajoute aucune requête au serveur.
-- **En attente.** Une ligne nomme les types encore attendus. Exemple : « En attente : ciel, pilote ».
-- **Silence du serveur.** Si l'agent tourne et qu'un type manque encore après le délai de `pilote.json` (10 s), le motif s'affiche sous la barre. Exemple : « Le serveur n'a pas envoyé : ciel, pilote. Il est sans doute plus ancien que le client : relancez-le. »
+`specs/noyau/chargement-du-monde.md`.
 
 ## 4. Invariants
 
@@ -162,6 +137,8 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 - **VP-I5.** Aucun identifiant d'entité n'est transmis dans `sky` ni dans `pilot`.
 
 ## 5. Critères d'acceptation
+
+VP-T12 à VP-T14 : `chargement-du-monde.md` ; VP-T16 et VP-T18 : `arrivees-et-decors.md`.
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
@@ -175,13 +152,8 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T08 | 3.5, VP-I1, VP-I2 | Pour des messages donnés, le pare-brise contient une sphère par astre du même astre central, et la taille apparente de chacune est exacte à un pour cent près. | propriété |
 | VP-T09 | 3.5 | Un vaisseau au centre de son astre central voit l'astre devant lui, la caméra étant hors de la sphère. | exemple |
 | VP-T10 | 3.5 | La page NAV affiche les heures et la distance du vol reçu ; hors d'un vol, la mention « aucun vol ». | exemple |
-| VP-T12 | 3.6 | Une suite de messages donnée fait avancer la barre d'un cran par type reçu pour la première fois, affiche le libellé du dernier type reçu, et montre la vue du bord après le dernier type attendu, pas avant. | exemple |
-| VP-T13 | 3.6 | La ligne du chargé affiche un seul élément à la fois ; la suite des éléments porte un par fichier local, une par astre du ciel, et les lignes du bord, du pilote et du radar, chacune une seule fois même si le type revient ; la ligne d'attente nomme les types manquants ; aucun appel à l'agent de vues n'est fait pendant le chargement. | exemple |
-| VP-T14 | 3.6 | Un serveur qui n'envoie que `aboard` et `radar` laisse la barre en place et, passé le délai, affiche le motif nommant le ciel et le pilote. | négatif |
 | VP-T15 | 3.3 | L'image porte l'établissement de départ et sa destination, avec habitants, quais et stocks. | exemple |
-| VP-T16 | 3.5 | Sur plusieurs trajets vers une base au sol, sous 100 km le vaisseau avance toujours vers elle, sans dérive de côté, sur une pente de moins de 35 % ; la base apparaît avec le nombre de conteneurs et de cuves de ses stocks. | propriété |
 | VP-T17 | 3.2 | Pour chaque station à quai et à plusieurs instants, la position tirée du `sky` est à moins de 1 km de celle du noyau (`place_position`). | propriété |
-| VP-T18 | 3.5 | À quai en orbite, la station est dessinée à bâbord, passerelle posée, et aucun de ses points ne passe le plan de la coque ; au départ, la passerelle se retire ; au-delà de la distance d'affichage, la station disparaît ; quais, logements, conteneurs et cuves suivent ce qui est connu d'elle. | exemple |
 | VP-T11 | VP-I4, A12 | Les scripts de la vue pilote ne contiennent aucun astre, classe ni genre du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 
 ## 6. Cas limites

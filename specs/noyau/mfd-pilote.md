@@ -121,21 +121,7 @@ Le carburant affiché est toujours celui du noyau.
 
 ### 3.6 DATA LINK
 
-Première version jouable (2026-12-24, `docs/decisions/2026-12-24-equipage-de-joueurs.md`) : `DATA` liste les vaisseaux de joueurs à portée, permet d'en rejoindre un à la dérive et de lui donner du carburant à couple. Le défi et le transpondeur ci-dessous restent à construire.
-
-En vol, `DATA` montre aussi le ravitailleur disponible : heure d'arrivée, quantité et prix. Sur la sous-page RAVITAILLEMENT, la touche APPEL puis CONF l'appelle ; la page suit ensuite sa venue et le plein (`specs/noyau/service-de-depannage.md`, section 3.11).
-
-`DATA` ne présente plus la fiche technique du vaisseau. Elle sert à la liaison de données :
-
-- cibles limitées aux stations et vaisseaux détectés à portée ;
-- demande de liaison vers une cible ;
-- la cible génère le défi unique ;
-- l'autorité fournit au joueur le code de réponse au défi ;
-- saisie de ce code dans le scratchpad par le clavier réel ;
-- envoi de la réponse et affichage des états `OFF`, `CONNECTING`, `CHALLENGE`, `AUTHENTICATED` ou `DENIED`.
-- après un refus, l'état reste `DENIED` jusqu'à une nouvelle demande explicite de défi.
-
-Le protocole de liaison, les faits produits et la validation serveur doivent être spécifiés avant leur implantation.
+`specs/noyau/data-link.md`.
 
 ### 3.7 DATA — contenu historique
 

@@ -1,5 +1,5 @@
 extends Node3D
-## A base on the ground seen from a vessel (specs/noyau/vue-pilote.md, section 3.5): its landing pads
+## A base on the ground seen from a vessel (specs/noyau/arrivees-et-decors.md, section 2): its landing pads
 ## behind their blast walls, its hall and its tower, its plant, its stocks, as containers and tanks
 ## counted from what it holds, its dwellings by its inhabitants, and its lights. In metres from the pad
 ## the vessel lands on: x along the way of the vessels, up, z to the side of the halls. The way itself,
