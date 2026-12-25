@@ -9,6 +9,7 @@ extends RefCounted
 ## A body without station is listed too, always reached by a jump that ends on the orbit set with
 ## ALT and SENS (specs/noyau/mise-en-orbite.md).
 
+const Figures := preload("res://pilot/figures.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
 
@@ -50,7 +51,7 @@ static func position(screen: Control) -> String:
 	var orbit: Dictionary = screen.sky.orbiting()
 	if not orbit.is_empty():
 		return screen.t("nav.orbit_title", {"body": screen.texts.text(orbit.body),
-				"altitude": _km(screen, float(orbit.altitude_m))})
+				"altitude": Figures.kilometres(screen.texts, float(orbit.altitude_m))})
 	var vessel: Dictionary = screen.vessel()
 	var berth := str(vessel.get("berth", "")) if vessel.get("berth") != null else ""
 	if berth.is_empty():
@@ -244,8 +245,7 @@ static func overdrive(screen: Control) -> int:
 
 ## An overdrive as a factor: ×1, ×1.5, ×2.
 static func factor(screen: Control, pct: int) -> String:
-	return screen.t("plan.overdrive_x", {"v": "%d" % (pct / 100) if pct % 100 == 0
-			else "%.1f" % (pct / 100.0)})
+	return screen.t("plan.overdrive_x", {"v": Figures.short(pct / 100.0)})
 
 
 ## The altitude set for the orbit chosen, in metres: the highest at the opening, clear of the rings
@@ -284,16 +284,8 @@ static func charge(screen: Control) -> float:
 ## A distance for the list: km near, millions of km far.
 static func _length(screen: Control, metres: float) -> String:
 	if metres >= FAR_M:
-		return screen.t("plan.mkm", {"v": "%.1f" % (metres / 1.0e9)})
-	return screen.t("unit.km", {"v": "%d" % roundi(metres / 1000.0)})
-
-
-## A distance in whole km, its digits in threes.
-static func _km(screen: Control, metres: float) -> String:
-	var digits := str(roundi(metres / 1000.0))
-	for at in range(digits.length() - 3, 0, -3):
-		digits = digits.insert(at, " ")
-	return screen.t("unit.km", {"v": digits})
+		return screen.t("plan.mkm", {"v": Figures.decimal(metres / 1.0e9, 1)})
+	return Figures.kilometres(screen.texts, metres)
 
 
 ## A length of time, in days past a day.
@@ -382,19 +374,14 @@ static func _estimate(screen: Control, dock: Dictionary) -> void:
 	y += 12.0
 	var found := trip(length, float(acceleration(screen)), fuel, ceiling, flow)
 	y = screen.row(y, screen.t("plan.thrust"), screen.t("unit.m_s2_value",
-			{"v": "%.1f" % (acceleration(screen) / 1000.0)}))
-	y = screen.row(y, screen.t("plan.col.top_speed"), _km_s(screen, found.top_m_s))
-	y = screen.row(y, screen.t("plan.col.burned"), _kg(screen, found.burned_kg))
+			{"v": Figures.decimal(acceleration(screen) / 1000.0, 2)}))
+	y = screen.row(y, screen.t("plan.col.top_speed"), Figures.speed(screen.texts, found.top_m_s))
+	y = screen.row(y, screen.t("plan.col.burned"), Figures.mass(screen.texts, found.burned_kg))
 	y = screen.row(y, screen.t("plan.col.delta_v"), screen.t("plan.dry") if found.dry
-			else _km_s(screen, delta_v(found.left_kg, ceiling, flow)),
+			else Figures.speed(screen.texts, delta_v(found.left_kg, ceiling, flow)),
 			screen.RED if found.dry else screen.GREEN)
 	screen.row(y, screen.t("plan.col.back"), screen.t("plan.back_yes" if found.back
 			else "plan.back_no"), screen.GREEN if found.back else screen.AMBER)
-
-
-## A speed in km/s.
-static func _km_s(screen: Control, m_s: float) -> String:
-	return screen.t("unit.km_s", {"v": "%.1f" % (m_s / 1000.0)})
 
 
 ## The chosen station out of the system of the vessel, and the jump to it: the distance and the
@@ -413,7 +400,7 @@ static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
 				{"v": _duration(screen, length / (speed * pct / 100.0))}))
 	if is_orbit(dock):
 		var height := float(altitude(screen, dock))
-		y = screen.row(y, screen.t("plan.altitude"), _km(screen, height))
+		y = screen.row(y, screen.t("plan.altitude"), Figures.kilometres(screen.texts, height))
 		y = screen.row(y, screen.t("plan.direction"), direction(screen))
 		y = screen.row(y, screen.t("plan.lap"), _duration(screen, Orbiting.lap_ms(height
 				+ Flight.radius(screen.sky, dock.body), float(dock.gm_micro_km3_s2)) / 1000.0))
@@ -425,12 +412,13 @@ static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
 	var never := out_of_reach(screen, length, pct)
 	var enough := float(vessel.get("jump_reserve_m", 0)) >= need
 	y = screen.row(y, screen.t("plan.reserve_need"), screen.t("plan.reserve_never", {
-			"need": "%.1f" % (need / Flight.AU_M),
-			"max": "%.1f" % (float(vessel.get("jump_reserve_capacity_m", 0)) / Flight.AU_M)})
+			"need": Figures.decimal(need / Flight.AU_M, 1),
+			"max": Figures.decimal(
+			float(vessel.get("jump_reserve_capacity_m", 0)) / Flight.AU_M, 1)})
 			if never else screen.t("plan.reserve_enough" if enough else "plan.reserve_short"),
 			screen.RED if never else (screen.GREEN if enough else screen.AMBER))
-	y = screen.row(y, screen.t("plan.clearance"), screen.t("unit.km",
-			{"v": clearance_distance(screen) / 1000}) if moored(screen)
+	y = screen.row(y, screen.t("plan.clearance"), Figures.kilometres(screen.texts,
+			clearance_distance(screen)) if moored(screen)
 			else screen.t("plan.clear_done"), screen.AMBER if moored(screen) else screen.GREEN)
 	var at := step_index(screen)
 	if moored(screen) and at >= 0:
@@ -442,5 +430,3 @@ static func direction(screen: Control) -> String:
 	return screen.t("plan.retrograde" if screen.retrograde else "plan.prograde")
 
 
-static func _kg(screen: Control, value: float) -> String:
-	return screen.t("plan.kg", {"v": "%d" % roundi(value)})

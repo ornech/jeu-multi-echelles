@@ -7,6 +7,7 @@ extends Control
 ## registration, class and distance. Each element is switched on or off from the dashboard.
 
 
+const Figures := preload("res://pilot/figures.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const HudNav := preload("res://pilot/hud_nav.gd")
@@ -19,6 +20,8 @@ const LINE := 23.0
 const MAP := Vector2(230, 130)
 ## The width of the figures.
 const COLUMN := 190.0
+## Half the side of the room the aim at the centre keeps.
+const AIM := 34.0
 const HUD := Color("7ff0c8")
 const DRIVE := Color("bfe0ff")
 
@@ -38,6 +41,8 @@ var clear := Rect2()
 var sill := Rect2()
 var figures := true
 var zoom := 1.0
+## The room taken by the aim, then by each label written.
+var _labels: Array[Rect2] = []
 
 
 func _init() -> void:
@@ -55,7 +60,7 @@ func _draw() -> void:
 	var faint := Color(HUD, 0.55)
 	draw_arc(centre, 9.0, 0.0, TAU, 32, faint, 1.2, true)
 	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:
-		draw_line(centre + side * 14.0, centre + side * 30.0, faint, 1.2, true)
+		draw_line(centre + side * 14.0, centre + side * (AIM - 4.0), faint, 1.2, true)
 	if camera == null or scene.is_empty():
 		return
 	# A windshield thinner than its own margins has no room for a mark.
@@ -63,7 +68,8 @@ func _draw() -> void:
 		return
 	if figures:
 		_paint_figures(font)
-	_paint_contacts(font)
+	# The aim at the centre keeps its room: a label of a mark there moves under it.
+	_labels = [Rect2(centre, Vector2.ZERO).grow(AIM)]
 	var destination := str(sky.pilot.get("flight", {}).get("to_body", ""))
 	var margin := clear.grow(-24.0)
 	var height := _height()
@@ -85,9 +91,14 @@ func _draw() -> void:
 			var tip := at + corner * half
 			draw_polyline(PackedVector2Array([tip - Vector2(corner.x * 7, 0), tip,
 					tip - Vector2(0, corner.y * 7)]), colour, 1.6, true)
-		_write(font, at + Vector2(half + 8, -2), texts.text(placed.body), colour)
-		_write(font, at + Vector2(half + 8, height), texts.text("client.mfd.unit.km",
-				{"v": HudNav.grouped(placed.distance / 1000.0)}), colour)
+		var body: String = texts.text(placed.body)
+		var box := free_box(Rect2(at + Vector2(half + 8, -2 - height), Vector2(font.get_string_size(body,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, height).x, height * 2.4)), _labels, clear.end.y)
+		_labels.append(box)
+		_write(font, box.position + Vector2(0, height), body, colour)
+		_write(font, box.position + Vector2(0, height * 2.2), Figures.kilometres(texts, placed.distance),
+				colour)
+	_paint_contacts(font)
 
 
 func _height() -> int:
@@ -195,7 +206,6 @@ func _paint_contacts(font: Font) -> void:
 	var margin := clear.grow(-16.0)
 	var height := _height()
 	var framed := 0
-	var labels: Array[Rect2] = []
 	var seen := contacts(Time.get_ticks_msec()).filter(is_drawn)
 	# Those on a conflicting course are framed before the nearest ones.
 	var pressing := seen.filter(func(contact: Dictionary) -> bool:
@@ -223,20 +233,25 @@ func _paint_contacts(font: Font) -> void:
 				"class": texts.text(contact.blip.vessel_class),
 				"registration": radar.name_of(contact.blip)})
 		var box := free_box(Rect2(at + Vector2(24, -height), Vector2(font.get_string_size(label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, height).x, height * 2.4)), labels)
-		labels.append(box)
+				HORIZONTAL_ALIGNMENT_LEFT, -1, height).x, height * 2.4)), _labels, clear.end.y)
+		_labels.append(box)
 		draw_line(at + Vector2(arm, 0), box.position + Vector2(-4, height), Color(colour, 0.3), 1.0, true)
 		_write(font, box.position + Vector2(0, height), label, Color(colour, 0.8 if danger == 0 else 1.0))
-		_write(font, box.position + Vector2(0, height * 2.2), texts.text("client.mfd.unit.km",
-				{"v": HudNav.grouped(contact.distance / 1000.0)}), Color(colour, 0.6 if danger == 0 else 1.0))
+		_write(font, box.position + Vector2(0, height * 2.2), Figures.kilometres(texts, contact.distance),
+				Color(colour, 0.6 if danger == 0 else 1.0))
 
 
-## `box` moved down until it covers none of the `taken` ones.
-static func free_box(box: Rect2, taken: Array[Rect2]) -> Rect2:
-	for other: Rect2 in taken.duplicate():
-		for each: Rect2 in taken:
-			if box.intersects(each):
-				box.position.y = each.end.y + 2.0
+## `box` moved down until it covers none of the `taken` ones, or up when it would pass `foot`.
+static func free_box(box: Rect2, taken: Array[Rect2], foot: float) -> Rect2:
+	for down: bool in [true, false]:
+		var found := box
+		for other: Rect2 in taken:
+			for each: Rect2 in taken:
+				if found.intersects(each):
+					found.position.y = each.end.y + 2.0 if down else each.position.y - found.size.y - 2.0
+		if found.end.y <= foot:
+			return found
+		box.position.y = minf(box.position.y, foot - box.size.y)
 	return box
 
 

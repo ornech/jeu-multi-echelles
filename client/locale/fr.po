@@ -1323,8 +1323,8 @@ msgstr "{min} min {s} s"
 msgid "client.mfd.unit.deg"
 msgstr "{v}°"
 
-msgid "client.mfd.nav.route"
-msgstr "{from} > {to}"
+msgid "client.mfd.trip"
+msgstr "{from} → {to}"
 
 msgid "client.mfd.nav.arrived"
 msgstr "ARRIVÉ"
@@ -1683,8 +1683,8 @@ msgstr "PLAN"
 msgid "client.pilot.page.prog"
 msgstr "PROG"
 
-msgid "client.mfd.prog.title_flight"
-msgstr "{from} → {to}"
+msgid "client.mfd.trip_to"
+msgstr "→ {to}"
 
 msgid "client.mfd.prog.title_jump"
 msgstr "SAUT → {to}"
@@ -1777,7 +1777,7 @@ msgid "client.mfd.prog.check.cargo"
 msgstr "Cargaison"
 
 msgid "client.mfd.prog.fuel_left"
-msgstr "reste {v} kg"
+msgstr "reste {v}"
 
 msgid "client.mfd.prog.dry"
 msgstr "panne sèche en route"
@@ -1964,9 +1964,6 @@ msgstr "Pressé"
 
 msgid "client.mfd.plan.about"
 msgstr "≈ {v}"
-
-msgid "client.mfd.plan.kg"
-msgstr "{v} kg"
 
 msgid "client.mfd.plan.dry"
 msgstr "PANNE SÈCHE"
@@ -2528,7 +2525,7 @@ msgid "client.terminal.detail.net"
 msgstr "Net pour vous {net}, retenues {kept}"
 
 msgid "client.terminal.detail.due"
-msgstr "Échéance au tick {due}"
+msgstr "Échéance {due}"
 
 msgid "client.terminal.detail.taken"
 msgstr "Au panier : {quantity} / {remainder} {unit}"
@@ -2573,7 +2570,7 @@ msgid "client.mfd.cargo.destination"
 msgstr "DEST. {name}"
 
 msgid "client.mfd.cargo.goods"
-msgstr "{good} {kg} kg"
+msgstr "{good} {mass}"
 
 msgid "client.mfd.cargo.tasks"
 msgstr "Tâches"
@@ -2603,7 +2600,7 @@ msgid "client.datapad.contracts.line"
 msgstr "{good} de {origin} vers {destination} : reçu {received} sur {quantity} {unit}"
 
 msgid "client.datapad.contracts.due"
-msgstr "échéance {tick}"
+msgstr "échéance {due}"
 
 msgid "client.datapad.state.active"
 msgstr "actif"
@@ -3614,7 +3611,7 @@ msgid "client.turret.elevation"
 msgstr "SITE {v}°"
 
 msgid "client.turret.no_target"
-msgstr "Aucun contact"
+msgstr "Aucune cible"
 
 msgid "client.turret.no_radar"
 msgstr "Radar sans signal"
@@ -3862,9 +3859,6 @@ msgstr "SE RENDRE"
 msgid "client.alert.pay"
 msgstr "PAYER"
 
-msgid "client.alert.km"
-msgstr "{v} km"
-
 msgid "client.alert.km_s"
 msgstr "{v} km/s"
 
@@ -3876,9 +3870,6 @@ msgstr "{v} kg/h"
 
 msgid "client.alert.s"
 msgstr "{v} s"
-
-msgid "client.alert.kg"
-msgstr "{v} kg"
 
 msgid "client.alert.pct"
 msgstr "{v} %"

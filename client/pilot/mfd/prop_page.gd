@@ -6,6 +6,7 @@ extends RefCounted
 ## fuel, the flow at the ceiling, the ceiling and the flight; every figure here is derived by the
 ## client, with no extra data from the server.
 
+const Figures := preload("res://pilot/figures.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Circling := preload("res://pilot/circling.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
@@ -76,18 +77,18 @@ static func _fuel(screen: Control, now: Dictionary) -> void:
 				/ maxf(now.capacity, 1.0), 0.0, 1.0)
 		screen.draw_line(Vector2(x, TANK.position.y - 8), Vector2(x, TANK.end.y + 8),
 				screen.YELLOW, 4.0)
-	var y: float = screen.row(TANK.end.y + 46, screen.t("prop.fuel"), _tonnes(screen, now.fuel))
+	var y: float = screen.row(TANK.end.y + 46, screen.t("prop.fuel"), Figures.mass(screen.texts, now.fuel))
 	y = screen.row(y, screen.t("prop.level"), screen.t("unit.pct_value",
-			{"v": "%.1f" % (share * 100.0)}))
-	y = screen.row(y, screen.t("prop.delta_v"), screen.t("unit.km_s", {"v": "%.1f" % (
-			PlanPage.delta_v(now.fuel, now.ceiling * 1000.0, now.flow_ceiling * 1000.0) / 1000.0)}))
+			{"v": Figures.decimal(share * 100.0, 1)}))
+	y = screen.row(y, screen.t("prop.delta_v"), Figures.speed(screen.texts,
+			PlanPage.delta_v(now.fuel, now.ceiling * 1000.0, now.flow_ceiling * 1000.0)))
 	if now.flight.is_empty():
 		return
 	var margin: float = now.fuel - now.to_spend
 	y += 16.0
-	y = screen.row(y, screen.t("prop.spent"), _tonnes(screen, now.done))
-	y = screen.row(y, screen.t("prop.fuel_left"), _tonnes(screen, now.to_spend), screen.YELLOW)
-	y = screen.row(y, screen.t("prop.arrival_fuel"), _tonnes(screen, now.arrival_fuel),
+	y = screen.row(y, screen.t("prop.spent"), Figures.mass(screen.texts, now.done))
+	y = screen.row(y, screen.t("prop.fuel_left"), Figures.mass(screen.texts, now.to_spend), screen.YELLOW)
+	y = screen.row(y, screen.t("prop.arrival_fuel"), Figures.mass(screen.texts, now.arrival_fuel),
 			screen.YELLOW)
 	screen.row(y, screen.t("prop.trips_left"), str(
 			maxi(floori(margin / now.burn), 0) if now.burn > 0.0 else 0))
@@ -97,14 +98,17 @@ static func _engine(screen: Control, now: Dictionary) -> void:
 	var propulsion: Array = screen.vessel().get("propulsion", [])
 	var engine: Dictionary = propulsion[0] if not propulsion.is_empty() else {}
 	var y := 390.0
-	for line: Array in [
+	var lines := [
 		[screen.t("prop.acceleration"), _acceleration(screen, now.acceleration)],
 		[screen.t("prop.acceleration_max"), _acceleration(screen, now.ceiling)],
-		[screen.t("prop.flow"), screen.t("unit.kg_s", {"v": "%.3f" % now.flow})],
-		[screen.t("prop.setpoint"), screen.t("unit.pct_value",
-				{"v": "%d" % (int(engine.get("requested", 0)) / 100)})],
-		[screen.t("prop.engines"), "%d" % now.engines],
-	]:
+		[screen.t("prop.flow"), screen.t("unit.kg_s", {"v": Figures.decimal(now.flow, 3)})],
+	]
+	# A vessel that declares no engine has neither a setpoint nor a count of them to read.
+	if now.engines > 0:
+		lines.append([screen.t("prop.setpoint"), screen.t("unit.pct_value",
+				{"v": "%d" % (int(engine.get("requested", 0)) / 100)})])
+		lines.append([screen.t("prop.engines"), "%d" % now.engines])
+	for line: Array in lines:
 		y = screen.row(y, line[0], line[1])
 
 
@@ -118,7 +122,7 @@ static func _thrust(screen: Control, now: Dictionary) -> void:
 	screen.draw_arc(THRUST_AT, DIAL, from, from + sweep, 64, Color(colour, 0.25), 18.0, true)
 	if share > 0.0:
 		screen.draw_arc(THRUST_AT, DIAL, from, from + sweep * share, 64, colour, 18.0, true)
-	screen.centred(THRUST_AT.x, THRUST_AT.y + 12, "%.3f" % now.flow if screen.flow_in_kg_s
+	screen.centred(THRUST_AT.x, THRUST_AT.y + 12, Figures.decimal(now.flow, 3) if screen.flow_in_kg_s
 			else "%d" % roundi(share * 100.0), colour, screen.BIG)
 	screen.centred(THRUST_AT.x, THRUST_AT.y + 48, screen.t("unit.kg_s_short"
 			if screen.flow_in_kg_s else "unit.pct"), screen.LABEL)
@@ -137,7 +141,7 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 		var inwards := Circling.nose(screen.sky.circling(), screen.time_ms())
 		_needle(screen, inwards, colour, 5.0)
 		screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading",
-				{"v": "%.1f" % fposmod(rad_to_deg(inwards.angle()), 360.0)}), colour)
+				{"v": Figures.decimal(fposmod(rad_to_deg(inwards.angle()), 360.0), 1)}), colour)
 		return
 	if now.flight.is_empty() or not now.thrusting:
 		screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.engines_off"), colour)
@@ -151,7 +155,7 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 	_needle(screen, second if before else first, screen.GREY_DIM, 2.0)
 	_needle(screen, first if before else second, colour, 5.0)
 	var heading := fposmod(rad_to_deg((first if before else second).angle()), 360.0)
-	screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading", {"v": "%.1f" % heading}), colour)
+	screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading", {"v": Figures.decimal(heading, 1)}), colour)
 
 
 static func _needle(screen: Control, vector: Vector2, colour: Color, width: float) -> void:
@@ -162,12 +166,8 @@ static func _needle(screen: Control, vector: Vector2, colour: Color, width: floa
 		screen.draw_line(tip, tip + towards.rotated(turn) * 18.0, colour, width, true)
 
 
-static func _tonnes(screen: Control, kilograms: float) -> String:
-	return screen.t("unit.t_value", {"v": "%.3f" % (kilograms / 1000.0)})
-
-
 ## An acceleration in m/s², in the unit chosen with the ACC key.
 static func _acceleration(screen: Control, metres_per_second2: float) -> String:
 	if screen.acceleration_in_g:
-		return screen.t("unit.g_value", {"v": "%.3f" % (metres_per_second2 / Flight.STANDARD_G)})
-	return screen.t("unit.m_s2_value", {"v": "%.2f" % metres_per_second2})
+		return screen.t("unit.g_value", {"v": Figures.decimal(metres_per_second2 / Flight.STANDARD_G, 3)})
+	return screen.t("unit.m_s2_value", {"v": Figures.decimal(metres_per_second2, 2)})

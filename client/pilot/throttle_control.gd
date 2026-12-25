@@ -25,6 +25,14 @@ func configure(new_target: String, new_levels: Array, words: Array[String]) -> v
 	queue_redraw()
 
 
+## The handle at the share of their ceiling the engines give, unless a hand holds it.
+func follow(share: float) -> void:
+	if dragging or is_equal_approx(lever_position, share):
+		return
+	lever_position = clampf(share, 0.0, 1.0)
+	queue_redraw()
+
+
 func _rail() -> Rect2:
 	var margin := 34.0 * zoom
 	return Rect2(margin, 16.0 * zoom, size.x - 2.0 * margin, 14.0 * zoom)

@@ -57,7 +57,8 @@ Elle vaut pour toutes les pages, présentes et à venir. **La lisibilité passe 
 - **Touches** : une seule taille et une seule police, pour tous les écrans et pour la planche de bord ; un mot par ligne, deux lignes au plus. Sur une même page, deux touches n'ont jamais le même libellé.
 - **En haut et en bas** : les pages, quatre et quatre, dans l'ordre de `page_keys` (`client/data/pilote.json`) ; celle qui est affichée est allumée.
 - **À gauche** : les sous-pages de la page affichée, puis au besoin ses réglages. **À droite** : ses paramètres (marche ou arrêt, unité, défilement d'une liste). Un ordre (DÉPART, JOINDRE, DONNER, APPEL) est toujours à la même place, l'avant-dernière à droite. LUM − et LUM + sont en bas de chaque côté. Une touche sans effet n'est pas montrée.
-- **Bande d'état** au-dessus de la page : alertes en paramètres et valeurs (`radar-mfd.md`, 3.5) ; celle du dernier MFD porte aussi les messages du jeu (radio, amarrage).
+- **Bande d'état** au-dessus de la page : alertes en paramètres et valeurs (`radar-mfd.md`, 3.5) ; celle du dernier MFD porte aussi les messages du jeu (radio, amarrage), qui cèdent la place à une alerte pressante.
+- **Nombres** (`client/pilot/figures.gd`) : virgule décimale, espace entre les milliers, tonnes à partir de 100 t, échéance en jour et heure du monde.
 - **En-tête** : la page, la sous-page et l'heure du monde.
 
 | Page | Sous-pages |
@@ -75,7 +76,7 @@ Les deux écrans s'ouvrent sur NAV et PROP ; la liste est dans `client/data/pilo
 
 ### 3.3 NAV
 
-- **CARTE**, nord en haut, en trois vues (touche VUE : SYST, tout le système de l'astre central ; TRAJ, le trajet entier ; APPR, centrée sur la destination). ZOOM + et ZOOM − (agrandie, la carte suit le vaisseau) ; VECT pour les flèches de vitesse et de poussée ; ORB pour les orbites. Elle montre les astres, le trajet parcouru et à venir, la bascule, le départ, le point d'arrivée et une échelle ; dessous, l'étape en cours, son temps restant et la distance.
+- **CARTE**, nord en haut, ouverte sur le trajet en vol ou sur l'orbite en attente, en trois vues (touche VUE : SYST, tout le système de l'astre central ; TRAJ, le trajet entier ; APPR, centrée sur la destination). ZOOM + et ZOOM − (agrandie, la carte suit le vaisseau) ; VECT pour les flèches de vitesse et de poussée ; ORB pour les orbites. Elle montre les astres, le trajet parcouru et à venir, la bascule, le départ, le point d'arrivée et une échelle ; dessous, l'étape en cours, son temps restant et la distance.
 - **ROUTE** : écart de route et correction, distance, rapprochement, passage au plus près, prochaine étape et vitesse visée (`mfd-nav.md`).
 - **VAISSEAU** : vitesse, caps de la vitesse et de la poussée, accélération, distance au centre de l'astre, altitude, retard de la lumière vers l'astre de référence de `pilote.json`.
 - **HORAIRE** : départ, inversion, arrivée, temps restant ; puis **VEILLE** : l'astre, autre que ceux du départ et de l'arrivée, dont le trajet passe le plus près, sa distance, la distance au plus près et l'heure du passage.
@@ -87,9 +88,9 @@ La destination est l'astre `to_body` ; sa position vient du ciel (`vue-pilote.md
 Reprise de `prop_page.gd` et `propulsion.gd` :
 
 - **CARBURANT** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; carburant, niveau, Δv restant, dépensé, reste du vol, carburant à l'arrivée, nombre de trajets encore possibles.
-- **MOTEUR** : le cadran de débit et le cap de poussée ; accélération, accélération maximale, débit, consigne, nombre de moteurs. Les réacteurs s'inversent à la bascule (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas. Touches ACC, pour l'unité de l'accélération (g ou m/s²), et DÉB, pour celle du débit (% ou kg/s).
+- **MOTEUR** : le cadran de débit et le cap de poussée ; accélération, accélération maximale, débit, consigne et nombre de moteurs s'ils sont déclarés ; la manette des gaz suit la part du plafond. Les réacteurs s'inversent à la bascule (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas. Touches ACC, pour l'unité de l'accélération (g ou m/s²), et DÉB, pour celle du débit (% ou kg/s).
 
-Calculs d'affichage, sans conséquence sur le monde, tous faits par le client avec ce que le serveur envoie déjà (le serveur n'ajoute rien) :
+Calculs du client, sans conséquence sur le monde :
 
 - part du plafond = accélération ÷ plafond ;
 - débit = débit au plafond × part du plafond ;
@@ -184,6 +185,7 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 | MP-T10 | 3.8 | PORTÉE fait défiler toutes les échelles et revient à la première ; ÉTIQ. passe d'IMMAT à IMMAT et NOM, puis à IMMAT, NOM et VECTEUR, puis à rien ; chaque cran montre exactement ces éléments. | exemple |
 | MP-T11 | 3.9 | Chaque touche du HUD masque puis rend son élément ; la mini-carte est vide sans vol. | exemple |
 | MP-T12 | 3.4 | Le carburant à l'arrivée affiché par PROP est celui de la fin du vol, non zéro. | non-régression |
+| MP-T13 | 3.2, 3.4 | Sans appui, touches et manette suivent le vaisseau ; la réponse à un ordre s'efface. | non-régression |
 
 ## 6. Cas limites
 
@@ -194,7 +196,7 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 ## 7. Choix techniques (tranchés par Claude, signalés)
 
 - **Préfixe** MP (MFD du pilote).
-- **Une seule voie** : PROP et DATA se nourrissent du message poussé à chaque tick. La vue pilote n'envoie aucune requête ; quelques centaines d'octets de plus par tick et par session.
+- **Une seule voie** : PROP et DATA se nourrissent du message poussé à chaque tick.
 - **Reprise du code** : les scripts du prototype sont copiés dans `client/pilot/mfd/` et adaptés ; `tools/deck` reste inchangé.
 
 ## 8. Questions ouvertes

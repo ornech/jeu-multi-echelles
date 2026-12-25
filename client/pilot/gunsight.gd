@@ -13,6 +13,7 @@ signal target_nearest_asked
 signal lock_asked
 signal range_asked
 
+const Figures := preload("res://pilot/figures.gd")
 const Combat := preload("res://pilot/combat.gd")
 const HUD := Color("b9d3cd")
 const HOSTILE := Color("e0705a")
@@ -65,8 +66,8 @@ func _input(event: InputEvent) -> void:
 ## A distance in metres, in kilometres when it is long.
 func length_of(metres: float) -> String:
 	if metres < 10000.0:
-		return texts.text("client.combat.distance", {"v": roundi(metres)})
-	return texts.text("client.mfd.unit.km", {"v": roundi(metres / 1000.0)})
+		return texts.text("client.combat.distance", {"v": Figures.whole(metres)})
+	return Figures.kilometres(texts, metres)
 
 
 ## Where `point`, in the frame of the vessel, falls on the view, INF behind it.

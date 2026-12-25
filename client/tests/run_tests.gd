@@ -42,6 +42,7 @@ const Orbiting := preload("res://pilot/orbiting.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
 const HudNav := preload("res://pilot/hud_nav.gd")
+const Figures := preload("res://pilot/figures.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const ProgPage := preload("res://pilot/mfd/prog_page.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
@@ -3159,7 +3160,7 @@ func test_counter_desk() -> bool:
 	desk._offers()
 	var hint := desk._body.get_children().filter(
 			func(node: Node) -> bool: return node is Label and not node.is_queued_for_deletion())
-	expect(hint.size() == 2 and hint[1].text.contains("Canaveral (1250 km)"),
+	expect(hint.size() == 2 and hint[1].text.contains("Canaveral (1 250 km)"),
 			"the clerk does not name the nearest station with offers")
 	desk._contracts = contracts
 	desk._show_terminal(true)
@@ -4274,6 +4275,11 @@ func test_nav_opens_on_the_route() -> bool:
 	var place := Vector2.RIGHT * radius
 	var coming := _route_flight(place + Vector2.ONE * 2.0e7, place, 1800000.0, false)
 	var view := MfdView.new(Texts.new())
+	# Regression: a flight without a curved route opened on the whole system.
+	var straight := _sky(_pilot_message(9000000, 6000000, _flight()), 0)
+	expect(straight.planned(_flight()).is_empty(), "the flight has a curved route")
+	view.show_page("nav", straight, settings, "")
+	expect(NavPage.VIEWS[NavPage.view_of(view.screen)] == "route", "the trip is not shown first")
 	view.show_page("nav", _planned_sky(coming, settings.route), settings, "")
 	expect(NavPage.VIEWS[NavPage.view_of(view.screen)] == "route", "the route is not shown first")
 	view.screen.view = 0
@@ -4690,9 +4696,9 @@ func test_mfd_nav() -> bool:
 	var near := Flight.approach(view.sky, flight, shown)
 	var drawn := await _all_drawn(nav)
 	for expected: String in [
-		screen.t("nav.route", {"from": flight.from, "to": flight.to}),
-		screen.t("unit.km", {"v": "%.1f" % (near.distance / 1000.0)}),
-		screen.t("unit.km_s", {"v": "%.3f" % (state.velocity.length() / 1000.0)}),
+		screen.trip(flight.from, flight.to),
+		screen.t("unit.km", {"v": Figures.whole(near.distance / 1000.0)}),
+		screen.t("unit.km_s", {"v": Figures.decimal(state.velocity.length() / 1000.0, 3)}),
 		screen.clock(float(flight.switch_at_ms)), screen.clock(float(flight.arrival_ms)),
 		screen.t("nav.watch", {"body": view.texts.text(
 				Flight.closest_pass(view.sky, flight).body).to_upper()}),
@@ -4759,7 +4765,7 @@ func test_mfd_nav_berth() -> bool:
 		screen.t("nav.control_name", {"station": "Station d'essai"}),
 		screen.t("nav.clearance_value", {"km": PlanPage.clearance_distance(screen) / 1000,
 				"min": offered[0] / 1000}),
-		screen.t("nav.reserve_value", {"au": "4.00", "n": "50"}),
+		screen.t("nav.reserve_value", {"au": "4,00", "n": "50"}),
 	]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
 	expect(not drawn.has(view.texts.text("client.pilot.no_flight")), "berth is no flight")
@@ -4829,9 +4835,9 @@ func test_mfd_nav_route_error() -> bool:
 		"velocity": sight.normalized().rotated(deg_to_rad(10.0)) * 30.0}
 	var error := Flight.route_error(near)
 	expect(is_equal_approx(rad_to_deg(error), 10.0), "error %f" % rad_to_deg(error))
-	expect(NavPage._error(screen, error) == screen.t("nav.left", {"v": "10.0"}),
+	expect(NavPage._error(screen, error) == screen.t("nav.left", {"v": "10,0"}),
 			"error %s" % NavPage._error(screen, error))
-	expect(NavPage._error(screen, -error) == screen.t("nav.right", {"v": "10.0"}),
+	expect(NavPage._error(screen, -error) == screen.t("nav.right", {"v": "10,0"}),
 			"correction %s" % NavPage._error(screen, -error))
 	near.erase("closing")
 	expect(is_nan(Flight.route_error(near)), "no error without a line of sight")
@@ -4873,12 +4879,12 @@ func test_mfd_prop() -> bool:
 	expect(absf(reading.flow - 5.45 / 9.81) < 0.0001, "flow %f" % reading.flow)
 	var drawn := await _all_drawn(prop)
 	for expected: String in [
-		screen.t("unit.t_value", {"v": "%.3f" % (float(vessel.fuel_kg) / 1000.0)}),
-		screen.t("unit.g_value", {"v": "%.3f" % (reading.acceleration / Flight.STANDARD_G)}),
-		screen.t("unit.kg_s", {"v": "%.3f" % reading.flow}),
+		screen.t("unit.kg_value", {"v": Figures.whole(vessel.fuel_kg)}),
+		screen.t("unit.g_value", {"v": Figures.decimal(reading.acceleration / Flight.STANDARD_G, 3)}),
+		screen.t("unit.kg_s", {"v": Figures.decimal(reading.flow, 3)}),
 		# PT-T08: the Δv left, fuel × ceiling / flow at the ceiling, in km/s.
-		screen.t("unit.km_s", {"v": "%.1f" % (float(vessel.fuel_kg)
-				* float(vessel.max_acceleration_mm_s2) / float(vessel.fuel_flow_g_s) / 1000.0)}),
+		screen.t("unit.km_s", {"v": Figures.decimal(float(vessel.fuel_kg)
+				* float(vessel.max_acceleration_mm_s2) / float(vessel.fuel_flow_g_s) / 1000.0, 3)}),
 	]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
 	await _open(prop, "engine")
@@ -4887,7 +4893,7 @@ func test_mfd_prop() -> bool:
 		prop.press(at)
 		await _redrawn(view)
 		expect(prop.keys[at].text != label, "key %d does not change unit" % at)
-	expect(screen.drawn.has(screen.t("unit.m_s2_value", {"v": "%.2f" % reading.acceleration})),
+	expect(screen.drawn.has(screen.t("unit.m_s2_value", {"v": Figures.decimal(reading.acceleration, 2)})),
 			"ACC does not show m/s²: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
@@ -4929,7 +4935,7 @@ func test_mfd_prop_without_mass() -> bool:
 	var screen: MfdScreen = view.units[1].screen
 	var reading := PropPage.reading(screen)
 	expect(reading.flight.is_empty() and not reading.thrusting, "no flight, no thrust")
-	expect(screen.drawn.has(screen.t("unit.t_value", {"v": "20.000"})), "fuel: %s" % [screen.drawn])
+	expect(screen.drawn.has(screen.t("unit.kg_value", {"v": "20 000"})), "fuel: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -4996,7 +5002,7 @@ func test_mfd_cargo() -> bool:
 		expect(Array(screen.drawn).any(func(line: String) -> bool:
 				return line.ends_with(screen.t(key))), "CARGO lacks %s: %s" % [key, screen.drawn])
 	await _open(unit, "label")
-	for text: String in [screen.t("cargo.label.contract"), "7", "Polo", "Mars", "9000", "41"]:
+	for text: String in [screen.t("cargo.label.contract"), "7", "Polo", "Mars", "jour 6, 06:00:00", "41"]:
 		expect(screen.drawn.has(text), "CARGO lacks %s: %s" % [text, screen.drawn])
 	for more in 2:
 		unit.press(_whole_key(unit, "key.next_slot"))
@@ -5064,7 +5070,7 @@ func test_mfd_data() -> bool:
 	await _redrawn(view)
 	expect(Array(screen.drawn).any(func(line: String) -> bool:
 			return line.contains("415,900")), "the price: %s" % [screen.drawn])
-	expect(screen.drawn.has(screen.t("unit.kg_value", {"v": 4159})), "the quantity: %s" % [screen.drawn])
+	expect(screen.drawn.has(screen.t("unit.kg_value", {"v": "4 159"})), "the quantity: %s" % [screen.drawn])
 	data.press(_whole_key(data, "key.refuel"))
 	await _redrawn(view)
 	expect(calls[0] == 0 and screen.drawn.has(screen.t("data.refuel.cut")), "ordered unwarned")
@@ -5171,6 +5177,10 @@ func _check_page(where: String, unit: Control, drawing: Control, apart: bool) ->
 	var sizes: PackedInt32Array = drawing.drawn_sizes
 	var boxes: Array[Rect2] = drawing.drawn_boxes
 	expect(sizes.size() > 0, "%s: nothing is drawn" % where)
+	var figure := RegEx.create_from_string("\\d\\.\\d|\\d{4,} (kg|t|km|m)\\b")
+	for text: String in Array(drawing.drawn) + unit.keys.map(func(key: Button) -> String:
+			return key.text.replace("\n", " ")):
+		expect(figure.search(text) == null, "%s: another way of writing numbers: %s" % [where, text])
 	for at in sizes.size():
 		expect(sizes[at] in [MfdScreen.FONT_SIZE, MfdScreen.TITLE_SIZE, MfdScreen.BIG],
 				"%s: a text of %d" % [where, sizes[at]])
@@ -5257,6 +5267,114 @@ func test_hud_switches() -> bool:
 	return true
 
 
+## The one way the cockpit writes its numbers (mfd-pilote.md, 3.2).
+func test_figures() -> bool:
+	var texts := Texts.new()
+	var told := {
+		Figures.whole(1234567.0): "1 234 567", Figures.whole(-0.4): "0",
+		Figures.decimal(-1234.56, 1): "−1 234,6", Figures.decimal(5.0, 2, true): "+5,00",
+		Figures.short(2.0): "2", Figures.short(1.5): "1,5",
+		Figures.kilometres(texts, 99400.0): "99,4 km", Figures.kilometres(texts, 9264100.0): "9 264 km",
+		Figures.speed(texts, 612.0): "0,612 km/s", Figures.speed(texts, 1234567.0): "1 234,6 km/s",
+		Figures.mass(texts, 99999.0): "99 999 kg", Figures.mass(texts, 100000.0): "100,0 t",
+		Figures.mass(texts, -100.0, true): "−100 kg", Figures.due(texts, 9000.0): "jour 6, 06:00:00",
+	}
+	for written: String in told:
+		expect(written == told[written], "%s instead of %s" % [written, told[written]])
+	return true
+
+
+## The cockpit tells how to leave it for a while when it opens, and its two MFDs do not touch.
+## Regression: the line stayed over the windshield, the keys of the two units touched.
+func test_cockpit_board() -> bool:
+	var view := await _drawn_pilot(_pilot_message(0, 0))
+	expect(view.hint.visible, "nothing tells how to leave")
+	view._hint_until_ms = 0
+	await process_frame
+	expect(not view.hint.visible, "the way to leave stays over the windshield")
+	view.hide()
+	view.show()
+	expect(view.hint.visible, "nothing tells how to leave when the view opens again")
+	view.size = Vector2(1100, 700)
+	await _redrawn(view)
+	var first: Rect2 = view.units[0].page_keys[0].get_global_rect()
+	for key: Button in view.units[0].keys + view.units[0].page_keys:
+		first = first.merge(key.get_global_rect())
+	for key: Button in view.units[1].keys + view.units[1].page_keys:
+		expect(key.get_global_rect().position.x >= first.end.x + 8.0, "the MFDs touch: %s and %s"
+				% [first, key.get_global_rect()])
+	view.free()
+	return true
+
+
+## The cockpit follows the vessel without a key pressed: the keys of each page, the gas lever at what
+## the engines give, the answer to an order that goes after a while, no figure of an absent engine.
+func test_cockpit_follows_the_vessel() -> bool:
+	var view := await _drawn_pilot(_pilot_message(0, 0))
+	var shown_keys := func() -> Array:
+		var found := []
+		for unit: Control in view.units:
+			for slot in 12:
+				if unit.keys[slot].visible:
+					found.append([unit.screen.page, slot, unit.keys[slot].text])
+		return found
+	expect(view.throttle.lever_position == 0.0, "the lever is up with the engines off")
+	view.take_pilot(_pilot_message(9000000, 6000000, _flight()), Time.get_ticks_msec())
+	var before: Array = shown_keys.call()
+	view._refresh_keys()
+	expect(before == shown_keys.call(), "the keys are late on the vessel: %s then %s"
+			% [before, shown_keys.call()])
+	await process_frame
+	await process_frame
+	expect(view.throttle.lever_position > 0.0, "the lever stays down with the engines on")
+	view.throttle.dragging = true
+	view.throttle.follow(0.0)
+	expect(view.throttle.lever_position > 0.0, "the lever leaves the hand that holds it")
+	view.throttle.dragging = false
+	expect(view.units[0].screen.trip("A", "B") == view.texts.text("client.mfd.trip",
+			{"from": "A", "to": "B"}), "a short trip is not told whole")
+	expect(view.units[0].screen.trip("A".repeat(40), "B") == view.texts.text("client.mfd.trip_to",
+			{"to": "B"}), "a long trip hides where it goes")
+	# The systems still tell the vessel in flight when the berth is known.
+	view.take_systems({"type": "systems", "state": "on", "vessel": {"berth": null}}, 0)
+	var moored := _pilot_message(0, 0)
+	moored.vessel = moored.get("vessel", {}).merged({"berth": "A base"}, true)
+	view.take_pilot(moored, Time.get_ticks_msec())
+	expect(view._notice.contains("A base"), "the arrival names no place: %s" % view._notice)
+	view.depart_result({"type": "intent.result", "outcome": "accepted"})
+	expect(not view.radar.answer.is_empty(), "the order has no answer")
+	view._answer_until_ms = 1
+	await process_frame
+	await process_frame
+	expect(view.radar.answer.is_empty() and view.units[0].screen.answer.is_empty(),
+			"the answer to an order stays")
+	view.free()
+	return true
+
+
+## The label of a body dead ahead stays off the aim at the centre of the windshield.
+func test_label_off_the_aim() -> bool:
+	var view := await _drawn_pilot(_pilot_message(9000000, 6000000, _flight()))
+	view.turn_eyes()
+	await _redrawn(view)
+	view.set_process(false)
+	var glass := view.glass
+	var ahead: Dictionary = glass.scene.bodies[0].duplicate()
+	var way := -glass.camera.global_basis.z
+	ahead.offset = Vector2(way.x, -way.z) * 1000.0
+	glass.scene = glass.scene.merged({"bodies": [ahead]}, true)
+	glass.queue_redraw()
+	await process_frame
+	await process_frame
+	var centre := glass.size / 2.0
+	expect(glass._labels.size() > 1, "the body ahead has no label")
+	for label: Rect2 in glass._labels.slice(1):
+		expect(not label.intersects(Rect2(centre, Vector2.ZERO).grow(30.0)),
+				"a label over the aim: %s, centre %s" % [label, centre])
+	view.free()
+	return true
+
+
 ## The small NAV of the windshield tells where the flight goes, how far and how long; nothing at a
 ## berth, the emergence during a jump.
 func test_small_nav() -> bool:
@@ -5267,7 +5385,7 @@ func test_small_nav() -> bool:
 	var near := Flight.approach(sky, flight, 600000.0)
 	expect(told.to == texts.place(str(flight.to)), "towards %s" % told.to)
 	var values: Array = told.lines.map(func(line: Array) -> String: return line[1])
-	expect(values.slice(0, 2) == [HudNav.distance(texts, near.distance),
+	expect(values.slice(0, 2) == [Figures.kilometres(texts, near.distance),
 			MfdScreen.span(float(flight.end_ms) - 600000.0)], "the figures: %s" % [values])
 	expect(HudNav.read(_sky(_pilot_message(0, 0), 0), texts, 600000.0).is_empty(), "a way at rest")
 	var jumping := _pilot_message(0, 0)
@@ -5287,7 +5405,7 @@ func test_prop_fuel_at_arrival() -> bool:
 	expect(float(flight.end_fuel_kg) > 0.0, "the flight of the test arrives dry")
 	expect(PropPage.reading(screen).arrival_fuel == float(flight.end_fuel_kg), "fuel at arrival %s"
 			% PropPage.reading(screen).arrival_fuel)
-	var kept := screen.t("unit.t_value", {"v": "%.3f" % (float(flight.end_fuel_kg) / 1000.0)})
+	var kept := screen.t("unit.kg_value", {"v": Figures.whole(flight.end_fuel_kg)})
 	expect(screen.drawn.has(kept), "%s not in %s" % [kept, screen.drawn])
 	view.free()
 	return true
@@ -5307,7 +5425,7 @@ func test_mfd_radar_keys() -> bool:
 		unit.press(6)
 		seen.append(radar.scale_index)
 		expect(not radar.automatic and unit.keys[6].text == unit.screen.t("key.range",
-				{"km": int(radar.scales[step])}), "PORTÉE shows %s" % unit.keys[6].text)
+				{"km": Figures.whole(radar.scales[step])}), "PORTÉE shows %s" % unit.keys[6].text)
 	expect(seen == range(radar.scales.size()), "PORTÉE goes through %s" % [seen])
 	unit.press(6)
 	expect(radar.automatic, "PORTÉE does not come back to the automatic scale")
@@ -5471,8 +5589,8 @@ func test_radar_circle() -> bool:
 		view.show_page(page, 0)
 		await _redrawn(view)
 	await _open(view.units[0], "engine")
-	expect(view.units[0].screen.drawn.has(view.units[0].screen.t("prop.heading", {"v": "%.1f" %
-			fposmod(rad_to_deg((-out).angle()), 360.0)})), "PROP: %s" % [view.units[0].screen.drawn])
+	expect(view.units[0].screen.drawn.has(view.units[0].screen.t("prop.heading", {"v": Figures.decimal(
+			fposmod(rad_to_deg((-out).angle()), 360.0), 1)})), "PROP: %s" % [view.units[0].screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	fight.free()
@@ -5552,8 +5670,12 @@ func test_glass_contacts() -> bool:
 	glass.radar.receive({"type": "radar", "tick": 2, "state": "off", "blips": []}, 10)
 	expect(glass.contacts(10).is_empty(), "seen with the radar off")
 	var taken: Array[Rect2] = [Rect2(0, 40, 50, 30), Rect2(0, 0, 50, 30)]
-	expect(Glass.free_box(Rect2(10, 10, 50, 30), taken).position == Vector2(10, 72),
+	expect(Glass.free_box(Rect2(10, 10, 50, 30), taken, 200.0).position == Vector2(10, 72),
 			"a label covers another one")
+	# Regression: the distance of a body low on the windshield was cut by the dashboard.
+	taken = [Rect2(0, 160, 50, 30)]
+	expect(Glass.free_box(Rect2(10, 165, 50, 30), taken, 195.0).position == Vector2(10, 128),
+			"a label passes under the dashboard")
 	glass.radar.free()
 	glass.free()
 	return true
@@ -5652,7 +5774,7 @@ sleep 5
 	lines = main.loading_lines()
 	for body: Dictionary in sky.bodies:
 		var line: String = done.call(texts.text("client.loading.body", {"body": texts.text(body.body),
-				"km": roundi(float(body.radius_m) / 1000.0)}))
+				"km": Figures.whole(float(body.radius_m) / 1000.0)}))
 		expect(lines.count(line) == 1, "the body %s: %d lines" % [body.body, lines.count(line)])
 	var plan: String = done.call(texts.text("client.loading.plan", {"pieces": aboard.plan.pieces.size()}))
 	expect(lines.count(plan) == 1, "the plan: %s" % [lines])
@@ -6535,8 +6657,8 @@ func test_mfd_prog_fuel_balance() -> bool:
 	var view := await _prog(message)
 	var screen: MfdScreen = view.units[0].screen
 	await _open(view.units[0], "reserves")
-	for expected: String in [screen.t("plan.kg", {"v": "16000"}),
-			screen.t("plan.kg", {"v": "15900"}), screen.t("plan.kg", {"v": "-100"})]:
+	for expected: String in [screen.t("unit.kg_value", {"v": "16 000"}),
+			screen.t("unit.kg_value", {"v": "15 900"}), screen.t("unit.kg_value", {"v": "−100"})]:
 		expect(Array(screen.drawn).any(func(line: String) -> bool: return line.contains(expected)),
 				"%s not in %s" % [expected, screen.drawn])
 	view.free()
@@ -8759,8 +8881,8 @@ func test_turret_post() -> bool:
 			"the MFDs show the attack and may yield the cargo")
 	view.show_notice("Kesh")
 	view._tell_alerts(0)
-	expect(view.units[0].strip.level == 3 and view.units[1].strip._notice.text == "Kesh",
-			"a notice hides the attack")
+	expect(view.units.all(func(unit: Variant) -> bool:
+			return unit.strip.level == 3 and unit.strip._notice.text == ""), "a notice hides the attack")
 	view.show_notice("")
 	view.man_turret(true)
 	view._tell_alerts(0)

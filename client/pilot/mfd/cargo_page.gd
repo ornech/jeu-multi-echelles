@@ -5,6 +5,7 @@ extends RefCounted
 ## character believes.
 
 ## The list shows this many slots at once and scrolls with the choice.
+const Figures := preload("res://pilot/figures.gd")
 const LISTED := 9
 
 
@@ -37,7 +38,7 @@ static func lines_of(texts: Object, market: Array, item: Dictionary) -> PackedSt
 	if item.has("destination"):
 		lines.append(texts.text("client.mfd.cargo.destination", {"name": item.destination}))
 	lines.append(texts.text("client.mfd.cargo.goods", {"good": _designation(texts, market, item),
-			"kg": int(item.get("quantity_kg", 0))}))
+			"mass": Figures.mass(texts, float(item.get("quantity_kg", 0)))}))
 	return lines
 
 
@@ -99,12 +100,13 @@ static func _label(screen: Control, aboard: Object) -> void:
 		return
 	var y: float = screen.row(screen.TOP, screen.t("cargo.label.good"),
 			_designation(screen.texts, aboard.market, held))
-	y = screen.row(y, screen.t("cargo.label.quantity"), screen.t("unit.kg_value",
-			{"v": int(held.get("quantity_kg", 0))}))
+	y = screen.row(y, screen.t("cargo.label.quantity"), Figures.mass(screen.texts,
+			float(held.get("quantity_kg", 0))))
 	for field: Array in [["destination", "destination"], ["sender", "sender"],
 			["contract", "contract"], ["due_tick", "due"], ["id", "id"]]:
 		if held.has(field[0]):
-			y = screen.row(y, screen.t("cargo.label." + field[1]), str(held[field[0]]))
+			y = screen.row(y, screen.t("cargo.label." + field[1]), str(held[field[0]])
+					if field[0] != "due_tick" else Figures.due(screen.texts, float(held.due_tick)))
 	var locked := bool(held.get("locked", false))
 	screen.row(y, screen.t("cargo.label.lashing"), screen.t("cargo.locked" if locked
 			else "cargo.unlocked"), screen.GREEN if locked else screen.AMBER)

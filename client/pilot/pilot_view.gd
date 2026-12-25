@@ -57,6 +57,8 @@ const FRAME := Color("161c23")
 const BOARD_GLASS := 128.0
 ## The distance under which the radar shows a vessel as being alongside, in metres.
 const ALONGSIDE_M := 1000.0
+## Left on each side of an MFD.
+const GAP := 5.0
 
 var texts: RefCounted
 var settings: Dictionary
@@ -70,6 +72,7 @@ var radar: RadarPanel
 ## The proximity alarm, heard until the player silences it.
 var alarms := Alarms.new()
 var hint := Label.new()
+var _hint_until_ms := 0
 var _notice := ""
 ## Whether the pilot looks at the MFDs rather than outside.
 var at_board := false
@@ -102,6 +105,8 @@ var _images := 0
 var _images_s := 0.0
 ## The time the notice of an arrival stays shown.
 var _notice_until_ms := 0
+## When the answer to the last order leaves the pages; 0 without one.
+var _answer_until_ms := 0
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -162,6 +167,7 @@ func _init(catalogue: RefCounted) -> void:
 	hint.add_theme_color_override("font_color", Color("#7f9aab"))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(hint)
+	visibility_changed.connect(_show_hint)
 	dashboard = Dashboard.new(texts)
 	dashboard.gaze_asked.connect(turn_eyes)
 	dashboard.element_switched.connect(switch_element)
@@ -185,6 +191,12 @@ func _init(catalogue: RefCounted) -> void:
 
 func _ready() -> void:
 	_lay_out()
+
+
+## How to leave, told for a while when the view opens.
+func _show_hint() -> void:
+	hint.show()
+	_hint_until_ms = Time.get_ticks_msec() + int(settings.hint_ms)
 
 
 func _exit_tree() -> void:
@@ -273,7 +285,8 @@ func _lay_out() -> void:
 		var width := size.x / units.size()
 		units[index].size = size
 		units[index].visible = at_board and not manned
-		units[index].place(Rect2(width * index, top + 6.0, width, size.y - top - 10.0), zoom)
+		units[index].place(Rect2(width * index + GAP, top + 6.0, width - 2.0 * GAP,
+				size.y - top - 10.0), zoom)
 	dashboard.visible = not manned
 	gunner_strip.visible = manned
 	glass.visible = not manned
@@ -412,9 +425,18 @@ func depart_result(answer: Dictionary) -> void:
 	var accepted: bool = answer.get("type") == "intent.result" and answer.get("outcome") == "accepted"
 	radar.answer = {"refused": not accepted, "text": texts.text("client.mfd.plan.accepted") if accepted
 			else texts.text(str(answer.get("reason", "client.feed_failed")), answer.get("params", {}))}
+	_answer_until_ms = Time.get_ticks_msec() + int(settings.answer_ms)
 	for unit in units:
 		unit.screen.answer = answer
 		unit.refresh()
+
+
+func _clear_answer() -> void:
+	_answer_until_ms = 0
+	radar.answer = {}
+	for unit in units:
+		unit.screen.answer = {}
+	_refresh_keys()
 
 
 func take_sky(message: Dictionary) -> void:
@@ -438,6 +460,8 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 			_say("notice")
 	_refresh_throttle()
 	_follow_lever(now_ms)
+	# What a page can do changes with the berth and the flight.
+	_refresh_keys()
 	if message.get("state") != "on" and visible and not manned:
 		closed.emit()
 
@@ -445,7 +469,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 ## A flight ends by itself at the berth: whoever is at the controls or at the turret is told.
 func _tell_arrival(now_ms: int) -> void:
 	show_notice(texts.text("client.pilot.docked",
-			{"station": str(sky.operational().get("vessel", {}).get("berth", ""))}))
+			{"station": str(sky.pilot.vessel.berth)}))
 	_notice_until_ms = now_ms + int(settings.docked_notice_ms)
 
 
@@ -454,6 +478,7 @@ func take_systems(message: Dictionary, now_ms: int) -> void:
 		_resume_feed()
 	sky.take_systems(message, now_ms)
 	_follow_lever(now_ms)
+	_refresh_keys()
 
 
 func _resume_feed() -> void:
@@ -504,7 +529,8 @@ func _say(what: String) -> void:
 		sound.play(what)
 
 
-## The engines and the jump field heard at `now_ms`: nothing once the view is closed.
+## The engines and the jump field heard at `now_ms`, the gas lever at what the engines give:
+## nothing once the view is closed.
 func _hear(now_ms: int, delta: float) -> void:
 	var heard := visible and sky.on()
 	var vessel: Dictionary = sky.pilot.get("vessel", {})
@@ -516,6 +542,7 @@ func _hear(now_ms: int, delta: float) -> void:
 	var field: float = Hyperspace.intensity(hyperspace.phase, hyperspace.progress).warp \
 			if heard else 0.0
 	sound.follow(thrust, field, delta)
+	throttle.follow(thrust)
 
 
 ## The station of the jump chosen on PLAN, given to the lever.
@@ -559,9 +586,7 @@ func take_radar(message: Dictionary) -> bool:
 	radar.quiet = _converging_place(Time.get_ticks_msec())
 	var taken: bool = radar.receive(message, Time.get_ticks_msec())
 	# A vessel that appears or is lost changes what the page can do.
-	for unit in units:
-		if unit.screen.radar != null:
-			unit.refresh()
+	_refresh_keys()
 	return taken
 
 
@@ -688,15 +713,16 @@ func _watch(now: int) -> void:
 	radar.circle = {} if unit == null else unit.screen.circle()
 
 
-## Shows what presses on the strips and the lamp. The last MFD tells what the game has to tell; the
-## strip of the dashboard, alone in sight, tells it only when no alert is on.
+## Shows what presses on the strips and the lamp. The last MFD and the strip of the dashboard tell
+## what the game has to tell only when no alert is on.
 func _tell_alerts(now: int) -> void:
 	var said := annunciator.read(sky.ran_dry(now))
 	var pressing: bool = said.level >= Alarms.CAUTION
 	var sounds := alarms.sounding >= Alarms.CAUTION
 	var yielding := annunciator.yielding()
 	for index in units.size():
-		units[index].strip.tell(said, sounds, _notice if index == units.size() - 1 else "", yielding)
+		units[index].strip.tell(said, sounds, _notice if index == units.size() - 1
+				and not pressing else "", yielding)
 	dashboard.strip.tell(said, sounds, "" if pressing else _notice, yielding)
 	if manned:
 		gunner_strip.tell(said if pressing or not said.idle else {"level": 0, "cells": []}, sounds,
@@ -755,6 +781,9 @@ func _process(delta: float) -> void:
 	_follow_alarm(now)
 	if _notice_until_ms > 0 and now > _notice_until_ms:
 		show_notice("")
+	if _answer_until_ms > 0 and now > _answer_until_ms:
+		_clear_answer()
 	if visible:
+		hint.visible = now < _hint_until_ms
 		_tell_alerts(now)
 	_hear(now, delta)

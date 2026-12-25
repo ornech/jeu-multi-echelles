@@ -2,12 +2,12 @@ extends RefCounted
 ## The small NAV and the figures of the vessel drawn on the windshield (specs/noyau/vue-pilote.md,
 ## 3.5): the way of the flight with the vessel on it, where it goes, how far, how long and how fast.
 
+const Figures := preload("res://pilot/figures.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const STEPS := 90
 const MARK := Color("ffd84c")
-const FAR_M := 1.0e7
 
 
 ## What the small NAV says at `time`: {to, lines: [[name, value]]}. Empty at rest at a berth.
@@ -21,10 +21,10 @@ static func read(sky: SkyState, texts: RefCounted, time: float) -> Dictionary:
 	if flight.is_empty() or time >= float(flight.end_ms):
 		return {}
 	var near := Flight.approach(sky, flight, time)
-	var lines := [[texts.text("client.pilot.hud.distance"), distance(texts, near.distance)],
+	var lines := [[texts.text("client.pilot.hud.distance"), Figures.kilometres(texts, near.distance)],
 			[texts.text("client.pilot.hud.left"), MfdScreen.span(float(flight.end_ms) - time)]]
 	if near.has("closing"):
-		lines.append([texts.text("client.pilot.hud.closing"), speed(texts, near.closing)])
+		lines.append([texts.text("client.pilot.hud.closing"), Figures.speed(texts, near.closing)])
 	return {"to": texts.place(str(flight.to)), "lines": lines}
 
 
@@ -35,27 +35,9 @@ static func motion(sky: SkyState, texts: RefCounted, time: float) -> Array:
 	var orbited := str(sky.orbiting().get("body", ""))
 	if not orbited.is_empty():
 		velocity -= Flight.body_state(sky, orbited, time).velocity
-	return [[texts.text("client.pilot.hud.speed"), speed(texts, velocity.length())],
+	return [[texts.text("client.pilot.hud.speed"), Figures.speed(texts, velocity.length())],
 			[texts.text("client.pilot.hud.acceleration"), texts.text("client.mfd.unit.m_s2_value",
-			{"v": "%.2f" % (own.thrust as Vector2).length()})]]
-
-
-static func distance(texts: RefCounted, metres: float) -> String:
-	return texts.text("client.mfd.unit.km", {"v": "%.1f" % (metres / 1000.0)
-			if absf(metres) < FAR_M else grouped(metres / 1000.0)})
-
-
-static func speed(texts: RefCounted, metres_per_second: float) -> String:
-	return texts.text("client.mfd.unit.km_s", {"v": "%.3f" % (metres_per_second / 1000.0)})
-
-
-static func grouped(value: float) -> String:
-	var digits := str(roundi(value))
-	var i := digits.length() - 3
-	while i > 0:
-		digits = digits.insert(i, " ")
-		i -= 3
-	return digits
+			{"v": Figures.decimal((own.thrust as Vector2).length(), 2)})]]
 
 
 ## The map in `room`, north up, on `canvas`: the way done and the way left, the bodies there, the

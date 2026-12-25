@@ -6,6 +6,7 @@ extends Control
 
 signal closed
 
+const Figures := preload("res://pilot/figures.gd")
 const Texts := preload("res://scripts/texts.gd")
 
 const CommercialTerminal := preload("res://scripts/commercial_terminal.gd")
@@ -166,7 +167,7 @@ func _offers() -> void:
 				elsewhere.map(func(station: Dictionary) -> String:
 					return texts.text("client.counter.offers.station", {
 						"station": str(station.name),
-						"distance": int(station.distance) / 1000})))}))
+						"distance": Figures.whole(float(station.distance) / 1000.0)})))}))
 	_button(texts.text("client.counter.back"), _dialogue)
 
 
@@ -214,7 +215,7 @@ func _describe(contract: Dictionary) -> String:
 				int(_contracts.get("commission_rate", 0)))),
 		"deposit": _money(int(terms.get("deposit", 0))),
 		"due": int(terms.get("due_at", 0)),
-		"distance": int(contract.get("distance", 0)) / 1000,
+		"distance": Figures.whole(float(contract.get("distance", 0)) / 1000.0),
 		"status": texts.text("delivery.status." + str(contract.status)),
 	})
 

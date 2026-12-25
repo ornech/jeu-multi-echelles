@@ -2,6 +2,7 @@ extends RefCounted
 ## PROG: the progress of the trip and what is missing before leaving (specs/noyau/mfd-prog.md).
 ## Read-only: the route is chosen on PLAN.
 
+const Figures := preload("res://pilot/figures.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 
@@ -44,9 +45,8 @@ static func paint(screen: Control) -> void:
 		_checklist(screen)
 		return
 	var inserting: bool = not screen.sky.orbiting().is_empty()
-	screen.title(PlanPage.position(screen) if inserting else screen.t("prog.title_flight",
-			{"from": screen.texts.place(str(flight.get("from", ""))),
-			"to": screen.texts.place(str(flight.get("to", "")))}))
+	screen.title(PlanPage.position(screen) if inserting
+			else screen.trip(str(flight.get("from", "")), str(flight.get("to", ""))))
 	if screen.sub() == "reserves":
 		_reserve(screen, _fuel(screen, flight, now) + 24.0)
 	else:
@@ -146,11 +146,11 @@ static func _fuel(screen: Control, flight: Dictionary, now: float) -> float:
 	screen.text(12, screen.TOP, screen.t("prog.fuel"), screen.GREY)
 	var y: float = screen.TOP + screen.LINE
 	for line: Array in [
-		[screen.t("prog.at_departure"), _kg(screen, float(flight.get("departure_fuel_kg", 0)))],
-		[screen.t("prog.planned"), _kg(screen, planned)],
-		[screen.t("prog.current"), _kg(screen, real)],
-		[screen.t("prog.gap"), screen.t("plan.kg", {"v": "%+d" % roundi(real - planned)})],
-		[screen.t("prog.at_arrival"), _kg(screen, float(flight.get("end_fuel_kg", 0)))],
+		[screen.t("prog.at_departure"), Figures.mass(screen.texts, float(flight.get("departure_fuel_kg", 0)))],
+		[screen.t("prog.planned"), Figures.mass(screen.texts, planned)],
+		[screen.t("prog.current"), Figures.mass(screen.texts, real)],
+		[screen.t("prog.gap"), Figures.mass(screen.texts, real - planned, true)],
+		[screen.t("prog.at_arrival"), Figures.mass(screen.texts, float(flight.get("end_fuel_kg", 0)))],
 	]:
 		y = screen.row(y, line[0], line[1])
 	return y
@@ -160,8 +160,8 @@ static func _reserve(screen: Control, from: float) -> void:
 	screen.text(12, from, screen.t("prog.reserve"), screen.GREY)
 	var y: float = screen.row(from + screen.LINE, screen.t("prog.charge"), screen.t("plan.charge",
 			{"n": "%d" % floori(PlanPage.charge(screen) * 100.0)}))
-	screen.row(y, screen.t("prog.covers"), screen.t("prog.au", {"au": "%.2f"
-			% (float(screen.vessel().get("jump_reserve_m", 0)) / Flight.AU_M)}))
+	screen.row(y, screen.t("prog.covers"), screen.t("prog.au", {"au": Figures.decimal(
+			float(screen.vessel().get("jump_reserve_m", 0)) / Flight.AU_M, 2)}))
 
 
 ## The pre-departure checklist for the station chosen on PLAN (3.3).
@@ -229,12 +229,10 @@ static func _fuel_row(screen: Control, length_m: float) -> Dictionary:
 	if bool(trip.dry):
 		return _row(screen, "prog.check.fuel", screen.t("prog.dry"), "warn")
 	return _row(screen, "prog.check.fuel", screen.t("prog.fuel_left",
-			{"v": "%d" % roundi(float(trip.left_kg))}), "ok")
+			{"v": Figures.mass(screen.texts, float(trip.left_kg))}), "ok")
 
 
 static func _row(screen: Control, label: String, value: String, state: String) -> Dictionary:
 	return {"label": screen.t(label), "value": value, "state": state}
 
 
-static func _kg(screen: Control, value: float) -> String:
-	return screen.t("plan.kg", {"v": "%d" % roundi(value)})

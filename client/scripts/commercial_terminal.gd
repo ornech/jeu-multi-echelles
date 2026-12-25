@@ -11,6 +11,7 @@ signal submit_asked
 signal left
 
 ## The MFD's key mechanism (make); the look is the terminal's own (_style).
+const Figures := preload("res://pilot/figures.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 ## The screen is drawn on a square of this many units, then scaled.
 const SIDE := 600.0
@@ -382,7 +383,7 @@ func _paint_offers() -> void:
 		for index in elsewhere.size():
 			_say(26, 206 + index * 24, _fit(t("client.counter.offers.station", {
 					"station": str(elsewhere[index].name),
-					"distance": int(elsewhere[index].distance) / 1000}), 50), INK)
+					"distance": Figures.whole(float(elsewhere[index].distance) / 1000.0)}), 50), INK)
 		return
 	_heads([[26, "client.terminal.col.good"], [-250, "client.terminal.col.quantity"],
 			[262, "client.terminal.col.destination"], [-470, "client.terminal.col.distance"],
@@ -395,7 +396,7 @@ func _paint_offers() -> void:
 		_say(26, y, _fit(t(str(row.good_designation)), 11), ink)
 		_right(250, y, str(remainder(row)), ink)
 		_say(262, y, _fit(str(row.destination_name), 10), ink)
-		_right(470, y, str(int(row.get("distance", 0)) / 1000), ink)
+		_right(470, y, Figures.whole(float(row.get("distance", 0)) / 1000.0), ink)
 		_right(586, y, _money(int(row.payment)), ink))
 	var row := current()
 	var terms: Dictionary = row.get("terms", {})
@@ -403,14 +404,14 @@ func _paint_offers() -> void:
 	var y := 380.0
 	for line: String in [
 			t("client.terminal.detail.route", {"origin": str(row.get("origin_name", "")), "destination": row.destination_name,
-				"distance": int(row.get("distance", 0)) / 1000}),
+				"distance": Figures.whole(float(row.get("distance", 0)) / 1000.0)}),
 			t("client.terminal.detail.cargo", {"good": t(str(row.good_designation)),
 				"quantity": remainder(row), "unit": t(str(row.unit))}),
 			t("client.terminal.detail.money", {"payment": _money(int(row.payment)),
 				"deposit": _money(int(terms.get("deposit", 0)))}),
 			t("client.terminal.detail.net", {"net": _money(gain),
 				"kept": _money(int(row.payment) - gain)}),
-			t("client.terminal.detail.due", {"due": int(terms.get("due_at", 0))})]:
+			t("client.terminal.detail.due", {"due": Figures.due(texts, float(terms.get("due_at", 0)))})]:
 		for part: String in _wrap(line, 52):
 			_say(14, y, part, INK)
 			y += ROW - 2

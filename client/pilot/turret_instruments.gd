@@ -4,6 +4,7 @@ extends Control
 ## side what is known of the target selected. Everything has a dark edge to be read on a lit planet. It
 ## holds the selection; the targets themselves are given each frame by the pilot view.
 
+const Figures := preload("res://pilot/figures.gd")
 const INK := Color("b9d3cd")
 const DIM := Color("8fa6a0")
 const WARN := Color("e0705a")
@@ -194,7 +195,7 @@ func _paint_radar(centre: Vector2) -> void:
 	if not combat.radar_works():
 		return
 	_write(Vector2(centre.x, centre.y + RADIUS + 26.0), texts.text("client.turret.range",
-			{"v": roundi(range_km)}), INK, 0.5)
+			{"v": Figures.whole(range_km)}), INK, 0.5)
 	draw_arc(centre, RADIUS * 0.5, 0.0, TAU, 48, Color(DIM, 0.4), 1.0, true)
 	# The field seen through the sight.
 	for side: float in [-0.5, 0.5]:
@@ -261,7 +262,7 @@ func _paint_target(at: Vector2) -> void:
 	var reach: bool = distance <= float(combat.settings.range_m)
 	if reach:
 		rows.append(["client.turret.flight", texts.text("client.mfd.unit.s",
-				{"v": "%.1f" % (distance / float(combat.settings.bolt_m_s))})])
+				{"v": Figures.decimal(distance / float(combat.settings.bolt_m_s), 1)})])
 	_write(at, texts.text("client.radar.label",
 			{"class": texts.text(chosen.vessel_class), "registration": chosen.id}), _colour(chosen), 1.0, 15)
 	for index in rows.size():
@@ -280,15 +281,15 @@ func _no_target() -> String:
 
 func _length(metres: float) -> String:
 	if metres < 10000.0:
-		return texts.text("client.combat.distance", {"v": roundi(metres)})
-	return texts.text("client.mfd.unit.km", {"v": roundi(metres / 1000.0)})
+		return texts.text("client.combat.distance", {"v": Figures.whole(metres)})
+	return Figures.kilometres(texts, metres)
 
 
 ## Positive when the target comes closer.
 func _speed(metres_s: float) -> String:
 	if absf(metres_s) < 1000.0:
-		return texts.text("client.turret.unit.m_s", {"v": "%+d" % roundi(metres_s)})
-	return texts.text("client.mfd.unit.km_s", {"v": "%+.1f" % (metres_s / 1000.0)})
+		return texts.text("client.turret.unit.m_s", {"v": Figures.whole(metres_s, true)})
+	return texts.text("client.mfd.unit.km_s", {"v": Figures.decimal(metres_s / 1000.0, 1, true)})
 
 
 ## What keeps the gunner from firing or from seeing, under the line of sight, and the controls.

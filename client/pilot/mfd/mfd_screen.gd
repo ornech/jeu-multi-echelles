@@ -5,6 +5,7 @@ extends Control
 ## shown, and first which of its sub-pages: what does not fit at a size one can read goes to another
 ## sub-page, never to smaller characters. Every value of the world comes from the messages the sky state keeps.
 
+const Figures := preload("res://pilot/figures.gd")
 const Courses := preload("res://panels/courses.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
@@ -299,7 +300,7 @@ func _radar_keys(found: Dictionary) -> void:
 		found[9] = [t("key.next_vessel"), null, radar.choose.bind(1)]
 	if sub() == "circle":
 		found[6] = [t("key.range_auto") if radar.automatic else t("key.range",
-				{"km": int(radar.scales[radar.scale_index])}), null, radar.next_scale]
+				{"km": Figures.whole(radar.scales[radar.scale_index])}), null, radar.next_scale]
 		found[7] = [t("key.labels", {"shown": t("radar.labels.%d" % radar.labels)}), null,
 				radar.next_labels]
 	if not meeting().is_empty():
@@ -312,7 +313,7 @@ func _radar_keys(found: Dictionary) -> void:
 	if sub() == "target":
 		found[2] = [t("key.direction", {"v": t("key.retrograde" if circle_retrograde
 				else "key.prograde")}), null, _flip.bind("circle_retrograde")]
-		found[6] = [t("key.radius", {"v": _kilometres(plan.radius_m)}), null, _wider]
+		found[6] = [t("key.radius", {"v": Figures.short(plan.radius_m / 1000.0)}), null, _wider]
 		found[7] = [t("key.lap", {"min": int(plan.lap_ms / 60000.0)}), null, _longer]
 
 
@@ -467,10 +468,6 @@ func _longer() -> void:
 	lap_at = (lap_at + 1) % settings.circle_laps_min.size()
 
 
-static func _kilometres(metres: float) -> String:
-	return String.num(metres / 1000.0, 1).trim_suffix(".0").replace(".", ",")
-
-
 func _join_target() -> void:
 	answer = {}
 	radar.answer = {}
@@ -572,9 +569,7 @@ func _dim(by: float) -> void:
 
 ## A world time as day and hour.
 func clock(at_ms: float) -> String:
-	var seconds := int(maxf(at_ms, 0.0) / 1000.0)
-	return texts.text("client.pilot.clock", {"day": seconds / 86400,
-			"time": "%02d:%02d:%02d" % [seconds / 3600 % 24, seconds / 60 % 60, seconds % 60]})
+	return Figures.clock(texts, at_ms)
 
 
 ## A length of time as hh:mm:ss.
@@ -628,6 +623,13 @@ func centred(x: float, y: float, content: String, colour: Color, size := FONT_SI
 ## What the sub-page is about, on the line under the header.
 func title(content: String, colour := YELLOW) -> void:
 	text(MARGIN, 82, content, colour, TITLE_SIZE)
+
+
+## A flight named on the title line: where from and where to, or where to only when both do not hold.
+func trip(from: String, to: String) -> String:
+	var whole := t("trip", {"from": texts.place(from), "to": texts.place(to)})
+	return whole if width_of(whole, TITLE_SIZE) <= SIDE - 2.0 * MARGIN \
+			else t("trip_to", {"to": texts.place(to)})
 
 
 ## A parameter and its value on one line; gives the baseline of the next one. A name too long gives

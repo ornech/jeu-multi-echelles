@@ -9,6 +9,7 @@ extends Control
 ## body and the orbit to take around it, {altitude_m, retrograde} (specs/noyau/mise-en-orbite.md).
 signal fire_asked(to: String, overdrive_pct: int, orbit: Dictionary)
 
+const Figures := preload("res://pilot/figures.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 const READY := "ready"
 const NO_TARGET := "no_target"
@@ -172,8 +173,7 @@ func _disarm() -> void:
 
 func _show() -> void:
 	_target_label.text = texts.text("client.pilot.jump.target", {"name": texts.place(target),
-			"v": "%d" % (overdrive_pct / 100) if overdrive_pct % 100 == 0
-			else "%.1f" % (overdrive_pct / 100.0)}) \
+			"v": Figures.short(overdrive_pct / 100.0)}) \
 			if not target.is_empty() else texts.text("client.pilot.jump.no_target")
 	var colour := Color("#e0b040")
 	if not _refusal.is_empty():

@@ -3,6 +3,7 @@ extends Control
 ## the aboard view and nothing else (specs/noyau/bord-du-vaisseau.md, 3.4). At the console of the
 ## bridge, E opens the pilot view (vue-pilote.md, 3.5): the other views are its MFD pages.
 
+const Figures := preload("res://pilot/figures.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const TraceLog := preload("res://scripts/trace_log.gd")
 const Feed := preload("res://scripts/feed.gd")
@@ -1367,7 +1368,7 @@ func _sky_message(message: Dictionary) -> void:
 		var lines := []
 		for body: Dictionary in message.get("bodies", []):
 			lines.append(texts.text("client.loading.body", {"body": texts.text(str(body.body)),
-				"km": roundi(float(body.radius_m) / 1000.0)}))
+				"km": Figures.whole(float(body.radius_m) / 1000.0)}))
 		_received("sky", lines)
 
 

@@ -5,8 +5,8 @@ extends RefCounted
 ## flight: what it brings, when and for how much, then its approach and the filling
 ## (specs/noyau/service-de-depannage.md, section 3.11).
 
+const Figures := preload("res://pilot/figures.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
-const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 ## The list shows this many vessels at once and scrolls with the choice.
 const LISTED := 6
@@ -35,14 +35,14 @@ static func _paint_links(screen: Control) -> void:
 	var y: float = screen.TOP
 	for each in range(first, mini(first + LISTED, links.size())):
 		y = screen.choice(y, str(links[each].name),
-				NavPage.distance(screen, float(links[each].distance_m)), each == at)
+				Figures.kilometres(screen.texts, float(links[each].distance_m)), each == at)
 	y += 16.0
 	var link: Dictionary = links[at]
 	y = screen.row(y, screen.t("data.state"), screen.t("data.status." + str(link.status)))
-	y = screen.row(y, screen.t("data.fuel"), screen.t("unit.kg_value", {"v": int(link.fuel_kg)}))
-	y = screen.row(y, screen.t("data.room"), screen.t("unit.kg_value", {"v": int(link.room_kg)}))
+	y = screen.row(y, screen.t("data.fuel"), Figures.mass(screen.texts, link.fuel_kg))
+	y = screen.row(y, screen.t("data.room"), Figures.mass(screen.texts, link.room_kg))
 	if can_give(screen):
-		screen.row(y, screen.t("data.gift"), screen.t("unit.kg_value", {"v": gift_kg(screen)}),
+		screen.row(y, screen.t("data.gift"), Figures.mass(screen.texts, gift_kg(screen)),
 				screen.YELLOW)
 
 
@@ -62,8 +62,7 @@ static func _paint_refuel(screen: Control) -> void:
 			else "data.refuel.arrival"), left)
 	if tanker.status != "offered":
 		return
-	y = screen.row(y, screen.t("data.refuel.quantity"), screen.t("unit.kg_value",
-			{"v": int(tanker.fuel_kg)}))
+	y = screen.row(y, screen.t("data.refuel.quantity"), Figures.mass(screen.texts, tanker.fuel_kg))
 	y = screen.row(y, screen.t("data.refuel.price"), Amounts.credit(int(tanker.price),
 			int(tanker.price_decimals)))
 	if screen.refuel_armed:

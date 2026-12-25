@@ -9,6 +9,7 @@ extends Control
 ## A contact came within the traffic distance.
 signal traffic_entered
 
+const Figures := preload("res://pilot/figures.gd")
 const Texts := preload("res://scripts/texts.gd")
 const Courses := preload("res://panels/courses.gd")
 const Alarms := preload("res://pilot/alarms.gd")
@@ -85,6 +86,7 @@ var stations: Array[Dictionary] = []
 var meeting: Dictionary = {}
 var font: Font
 ## The size of each text of the last image, and its box on the drawing.
+var drawn := PackedStringArray()
 var drawn_sizes := PackedInt32Array()
 var drawn_boxes: Array[Rect2] = []
 ## The boxes of the names around the circle: none covers another.
@@ -529,6 +531,7 @@ static func level_colour(of: int) -> Color:
 func _draw() -> void:
 	if font == null:
 		font = get_theme_default_font()
+	drawn.clear()
 	drawn_sizes.clear()
 	drawn_boxes.clear()
 	_taken.clear()
@@ -549,7 +552,7 @@ func _draw() -> void:
 func _draw_circle_page(now: int) -> void:
 	for fraction: float in [0.25, 0.5, 1.0]:
 		draw_arc(CENTRE, RADIUS * fraction, 0.0, TAU, 96, COLOR_RING, 1.5, true)
-	var half := texts.text("client.radar.ring", {"km": grouped(scales[scale_index] * 0.5)})
+	var half := texts.text("client.radar.ring", {"km": Figures.whole(scales[scale_index] * 0.5)})
 	_name(CENTRE + Vector2(-_width(half) / 2.0, RADIUS * 0.5 - 6.0), half, Color(COLOR_TEXT, 0.9))
 	draw_colored_polygon(PackedVector2Array([CENTRE + Vector2(0, -12), CENTRE + Vector2(9, 9),
 			CENTRE + Vector2(-9, 9)]), COLOR_OWN)
@@ -564,11 +567,12 @@ func _draw_circle_page(now: int) -> void:
 	_draw_contacts(now)
 	_draw_stations(now)
 	if not target().is_empty():
-		var far := _unit("km", grouped(Courses.away(at(target(), now)) / 1000.0))
+		var far := Figures.kilometres(texts, Courses.away(at(target(), now)))
 		_say(Vector2(SIDE - MARGIN - _width(far), 80.0), far, COLOR_OWN)
 
 
 func _say(at_point: Vector2, words: String, colour: Color, height := FONT_SIZE) -> void:
+	drawn.append(words)
 	drawn_sizes.append(height)
 	drawn_boxes.append(Rect2(at_point.x, at_point.y - height, _width(words, height), height))
 	draw_string(font, at_point, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour)
@@ -665,7 +669,7 @@ func _draw_list(now_ms: int) -> void:
 		if danger > 0:
 			_say(Vector2(MARGIN, y + 27.0), "!", colour)
 		_say(Vector2(MARGIN + 20.0, y + 27.0), name_of(blip), colour)
-		var far := _unit("km", grouped(Courses.away(at(blip, now_ms)) / 1000.0))
+		var far := Figures.kilometres(texts, Courses.away(at(blip, now_ms)))
 		_say(Vector2(SIDE - MARGIN - _width(far), y + 27.0), far, colour)
 		y += ROW
 
@@ -704,19 +708,19 @@ func target_cells() -> Array:
 	if known.band != "":
 		who.append(_cell("band", known.band, COLOR_THREAT))
 	var rows := [who, _course_cells(known, now) if circle.is_empty() else [
-			_cell("circle", _unit("km", "%.1f" % (circle.radius_m / 1000.0)),
+			_cell("circle", Figures.kilometres(texts, circle.radius_m),
 					COLOR_TEXT),
 			_cell("lap", _span(circle.lap_ms), COLOR_TEXT),
-			_cell("thrust", _unit("m_s2", "%.2f" % circle.thrust_m_s2),
+			_cell("thrust", _unit("m_s2", Figures.decimal(circle.thrust_m_s2, 2)),
 					COLOR_TEXT if circle.get("possible", true) else COLOR_THREAT)]]
 	if answer.get("refused", false):
 		rows.append([_cell("order", answer.text, COLOR_THREAT)])
 	elif not circle.is_empty():
-		rows.append([_cell("flow", _unit("kg_h", grouped(circle.flow_kg_h)), COLOR_TEXT),
+		rows.append([_cell("flow", _unit("kg_h", Figures.whole(circle.flow_kg_h)), COLOR_TEXT),
 				_cell("left", _span(circle.left_ms), COLOR_TEXT)])
 	elif not meeting.is_empty():
 		rows.append([_cell("meeting", _span(meeting.duration_ms), COLOR_TEXT),
-				_cell("fuel", _unit("kg", grouped(meeting.fuel_kg)),
+				_cell("fuel", Figures.mass(texts, meeting.fuel_kg),
 				COLOR_THREAT if meeting.dry else COLOR_TEXT)])
 	return rows
 
@@ -734,18 +738,17 @@ func _course_cells(known: Dictionary, now_ms: int) -> Array:
 	var metres := at(known, now_ms)
 	var distance := maxf(Courses.away(metres), 1.0)
 	var colour := level_colour(level_of(known)) if level_of(known) > 0 else COLOR_TEXT
-	var cells := [_cell("distance", _unit("km", grouped(distance / 1000.0)), colour)]
+	var cells := [_cell("distance", Figures.kilometres(texts, distance), colour)]
 	if known.vector.is_empty():
 		return cells
 	var parting: float = (metres[0] * known.vector[0] + metres[1] * known.vector[1]) / distance \
 			/ (duration_ms / 1000.0 * time_rate)
 	var speed := snappedf(parting / 1000.0, 0.1)
-	cells.append(_cell("speed", _unit("km_s", ("0.0" if speed == 0.0 else "%+.1f" % speed)
-			.replace("-", "−")), colour))
+	cells.append(_cell("speed", _unit("km_s", Figures.decimal(speed, 1, true)), colour))
 	var from := _shown(now_ms) - 1.0
 	var passage := Courses.closest(known, from, from + IMAGES)
 	if parting < 0.0 and passage.n < from + IMAGES - 0.5:
-		cells.append(_cell("pass", _unit("km", grouped(passage.miss_m / 1000.0)), colour))
+		cells.append(_cell("pass", Figures.kilometres(texts, passage.miss_m), colour))
 		cells.append(_cell("time", _unit("s", str(ceili(_until(passage.n, now_ms)))), colour))
 	return cells
 
@@ -762,15 +765,7 @@ func _show_status() -> void:
 			status = texts.text("client.radar.feed_ended")
 		_:
 			status = texts.text("client.radar.scale_auto" if automatic
-					else "client.radar.scale", {"km": grouped(scales[scale_index])})
-
-
-## A whole number, its thousands apart.
-static func grouped(value: float) -> String:
-	var digits := String.num_int64(roundi(value))
-	for cut in range(digits.length() - 3, 0, -3):
-		digits = digits.insert(cut, " ")
-	return digits
+					else "client.radar.scale", {"km": Figures.whole(scales[scale_index])})
 
 
 ## World time as the other pages write it.

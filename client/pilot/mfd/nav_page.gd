@@ -2,6 +2,7 @@ extends RefCounted
 ## NAV (specs/noyau/mfd-pilote.md, 3.3, and specs/noyau/mfd-nav.md): in flight the map, the route
 ## in figures, the vessel and the schedule; in a jump, the transit; at a berth, the situation there.
 
+const Figures := preload("res://pilot/figures.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const VIEWS := ["system", "route", "approach"]
@@ -12,7 +13,6 @@ const DIAL_RADIUS := 66.0
 ## Below this route error, in degrees, the vessel is on course.
 const ON_COURSE_DEG := 0.05
 ## From this distance on, in metres, tenths of a kilometre tell nothing.
-const FAR_M := 10000000.0
 
 
 ## What the page can show as things stand.
@@ -50,7 +50,7 @@ static func paint(screen: Control) -> void:
 				var orbiting: bool = not screen.sky.orbiting().is_empty()
 				_map(screen, screen.sky.last_flight if waiting else flight, shown, "route" if waiting
 						or orbiting and view_of(screen) != 0 else "system")
-				screen.row(MAP.end.y + 34, screen.t("nav.speed"), _speed(screen,
+				screen.row(MAP.end.y + 34, screen.t("nav.speed"), Figures.speed(screen.texts,
 						_seen(screen, Flight.vessel(screen.sky, shown)).velocity.length()))
 				return
 			_map(screen, flight, shown, VIEWS[view_of(screen)])
@@ -58,7 +58,7 @@ static func paint(screen: Control) -> void:
 			var y: float = screen.row(MAP.end.y + 34, _status(screen, flight, shown),
 					screen.t("none") if next.point == "drift"
 					else screen.span(maxf(float(next.time_ms) - shown, 0.0)), screen.YELLOW)
-			screen.row(y, screen.t("nav.distance"), distance(screen,
+			screen.row(y, screen.t("nav.distance"), Figures.kilometres(screen.texts,
 					Flight.approach(screen.sky, flight, shown).distance))
 		"route":
 			screen.title(_title(screen, flight))
@@ -79,8 +79,7 @@ static func _title(screen: Control, flight: Dictionary) -> String:
 	if not screen.sky.orbiting().is_empty():
 		return PlanPage.position(screen)
 	if not flight.is_empty():
-		return screen.t("nav.route", {"from": screen.texts.place(flight.from),
-				"to": screen.texts.place(flight.to)})
+		return screen.trip(flight.from, flight.to)
 	if not _berth_of(screen).is_empty():
 		return PlanPage.position(screen)
 	var circle: Dictionary = screen.sky.circling()
@@ -88,13 +87,12 @@ static func _title(screen: Control, flight: Dictionary) -> String:
 			else screen.t("nav.circle", {"to": circle.registration})
 
 
-## The view a key chose; before that, the route of a departure, an approach or an orbit, a mere dot
-## at the scale of the system, or else the system.
+## The view a key chose; before that, the route of the flight or the orbit, or else the system.
 static func view_of(screen: Control) -> int:
 	if screen.view >= 0:
 		return screen.view
 	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
-	return 0 if screen.sky.planned(flight).is_empty() and screen.sky.orbiting().is_empty() \
+	return 0 if flight.is_empty() and screen.sky.orbiting().is_empty() \
 			else VIEWS.find("route")
 
 
@@ -133,7 +131,7 @@ static func _berth(screen: Control, station: String) -> void:
 				"km": PlanPage.clearance_distance(screen) / 1000,
 				"min": offered[0] / 1000}) if not offered.is_empty() else screen.t("none")],
 		[screen.t("nav.reserve"), screen.t("nav.reserve_value", {
-				"au": "%.2f" % (float(vessel.get("jump_reserve_m", 0)) / Flight.AU_M),
+				"au": Figures.decimal(float(vessel.get("jump_reserve_m", 0)) / Flight.AU_M, 2),
 				"n": "%d" % floori(PlanPage.charge(screen) * 100.0)})],
 	]:
 		y = screen.row(y, line[0], line[1])
@@ -166,10 +164,10 @@ static func _route(screen: Control, flight: Dictionary, shown: float) -> void:
 	var drifting: bool = next.point == "drift"
 	var y := 300.0
 	for line: Array in [
-		[screen.t("nav.distance"), distance(screen, near.distance)],
-		[screen.t("nav.closing"), _speed(screen, near.closing) if near.has("closing") else none],
+		[screen.t("nav.distance"), Figures.kilometres(screen.texts, near.distance)],
+		[screen.t("nav.closing"), Figures.speed(screen.texts, near.closing) if near.has("closing") else none],
 		[screen.t("nav.miss"), none if is_nan(error) else (screen.t("nav.receding")
-				if absf(error) >= PI / 2.0 else distance(screen, near.distance * sin(absf(error))))],
+				if absf(error) >= PI / 2.0 else Figures.kilometres(screen.texts, near.distance * sin(absf(error))))],
 		[screen.t("nav.next"), screen.t("dry") if drifting
 				else screen.t("nav.point." + str(next.point)), screen.YELLOW],
 	]:
@@ -178,8 +176,8 @@ static func _route(screen: Control, flight: Dictionary, shown: float) -> void:
 		return
 	y = screen.row(y, screen.t("nav.in"), screen.span(maxf(float(next.time_ms) - shown, 0.0)),
 			screen.YELLOW)
-	y = screen.row(y, screen.t("nav.distance"), distance(screen, next.distance), screen.YELLOW)
-	screen.row(y, screen.t("nav.aimed"), _speed(screen, next.speed), screen.YELLOW)
+	y = screen.row(y, screen.t("nav.distance"), Figures.kilometres(screen.texts, next.distance), screen.YELLOW)
+	screen.row(y, screen.t("nav.aimed"), Figures.speed(screen.texts, next.speed), screen.YELLOW)
 
 
 ## The route indicator: the line of sight to the target, up, and the relative velocity
@@ -202,7 +200,7 @@ static func _error(screen: Control, angle: float) -> String:
 	var degrees := rad_to_deg(absf(angle))
 	if degrees < ON_COURSE_DEG:
 		return screen.t("nav.on_course")
-	return screen.t("nav.left" if angle > 0.0 else "nav.right", {"v": "%.1f" % degrees})
+	return screen.t("nav.left" if angle > 0.0 else "nav.right", {"v": Figures.decimal(degrees, 1)})
 
 
 ## The vessel seen from the body it orbits, if any.
@@ -224,14 +222,14 @@ static func _vessel(screen: Control, state: Dictionary, shown: float) -> void:
 	var reference := str(screen.settings.get("light_reference", ""))
 	var y: float = screen.TOP
 	for line: Array in [
-		[screen.t("nav.speed"), _speed(screen, own.velocity.length())],
+		[screen.t("nav.speed"), Figures.speed(screen.texts, own.velocity.length())],
 		[screen.t("nav.velocity_heading"), _heading(screen, own.velocity)],
 		[screen.t("nav.thrust_heading"), _heading(screen, own.thrust)],
 		[screen.t("nav.acceleration"), screen.t("unit.m_s2_value",
-				{"v": "%.2f" % own.thrust.length()})],
+				{"v": Figures.decimal(own.thrust.length(), 2)})],
 		[screen.t("nav.centre", {"body": screen.texts.text(frame)}),
-				distance(screen, own.position.length())],
-		[screen.t("nav.altitude"), distance(screen, altitude) if altitude > 0.0
+				Figures.kilometres(screen.texts, own.position.length())],
+		[screen.t("nav.altitude"), Figures.kilometres(screen.texts, altitude) if altitude > 0.0
 				else screen.t("nav.below_ground")],
 		[screen.t("nav.light", {"body": screen.texts.text(reference)}), _delay(screen,
 				Flight.delay(screen.sky, state.position, reference, shown)), screen.YELLOW],
@@ -260,8 +258,8 @@ static func _schedule(screen: Control, flight: Dictionary, time: float) -> void:
 			screen.GREY)
 	y += screen.LINE
 	for line: Array in [
-		[screen.t("nav.distance"), distance(screen, now)],
-		[screen.t("nav.closest"), distance(screen, other.distance)],
+		[screen.t("nav.distance"), Figures.kilometres(screen.texts, now)],
+		[screen.t("nav.closest"), Figures.kilometres(screen.texts, other.distance)],
 		[screen.t("nav.pass"), screen.span(other.time_ms - time) if time < other.time_ms
 				else screen.t("nav.passed")],
 	]:
@@ -481,7 +479,7 @@ static func _scale_bar(screen: Control, factor: float, taken: Array[Rect2]) -> v
 	screen.draw_line(from, to, screen.GREY, 2.0)
 	for end in [from, to]:
 		screen.draw_line(end - Vector2(0, 6), end + Vector2(0, 6), screen.GREY, 2.0)
-	_label(screen, from - Vector2(0, 14), screen.t("unit.km", {"v": _grouped(length / 1000.0)}),
+	_label(screen, from - Vector2(0, 14), Figures.kilometres(screen.texts, length),
 			screen.GREY, taken)
 
 
@@ -496,20 +494,11 @@ static func _arrow(from: Vector2, vector: Vector2, length: float, colour: Color,
 		screen.draw_line(tip, tip + towards.rotated(turn) * 14.0, colour, 2.5, true)
 
 
-static func _speed(screen: Control, metres_per_second: float) -> String:
-	return screen.t("unit.km_s", {"v": "%.3f" % (metres_per_second / 1000.0)})
-
-
-static func distance(screen: Control, metres: float) -> String:
-	return screen.t("unit.km", {"v": "%.1f" % (metres / 1000.0) if absf(metres) < FAR_M
-			else _grouped(metres / 1000.0)})
-
-
 static func _delay(screen: Control, seconds: float) -> String:
 	if seconds < 0.0:
 		return screen.t("none")
 	if seconds < 60.0:
-		return screen.t("unit.s", {"v": "%.3f" % seconds})
+		return screen.t("unit.s", {"v": Figures.decimal(seconds, 3)})
 	return screen.t("unit.min_s", {"min": int(seconds) / 60, "s": "%02d" % (int(seconds) % 60)})
 
 
@@ -517,13 +506,7 @@ static func _delay(screen: Control, seconds: float) -> String:
 static func _heading(screen: Control, vector: Vector2) -> String:
 	if vector.is_zero_approx():
 		return screen.t("none")
-	return screen.t("unit.deg", {"v": "%.1f" % fposmod(rad_to_deg(vector.angle()), 360.0)})
+	return screen.t("unit.deg", {"v": Figures.decimal(
+			fposmod(rad_to_deg(vector.angle()), 360.0), 1)})
 
 
-static func _grouped(value: float) -> String:
-	var digits := str(roundi(value))
-	var i := digits.length() - 3
-	while i > 0:
-		digits = digits.insert(i, " ")
-		i -= 3
-	return digits

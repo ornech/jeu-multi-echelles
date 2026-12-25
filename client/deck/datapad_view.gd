@@ -5,6 +5,7 @@ extends PanelContainer
 ## holds the data; the order and labels of the pages come from the model's settings. It asks,
 ## through signals, for the one command of the Contracts page.
 
+const Figures := preload("res://pilot/figures.gd")
 const Datapad := preload("res://scripts/datapad.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const QuestTexts := preload("res://scripts/quest_texts.gd")
@@ -266,7 +267,7 @@ func _card(row: Dictionary) -> void:
 			"unit": texts.text(str(row.unit))}), INK))
 	var details := [Amounts.credit(int(row.payment), model.payment_decimals)]
 	if int(row.due_at) > 0:
-		details.append(texts.text("client.datapad.contracts.due", {"tick": row.due_at}))
+		details.append(texts.text("client.datapad.contracts.due", {"due": Figures.due(texts, float(row.due_at))}))
 	card.add_child(_label("%s — %s" % [texts.text("client.datapad.state." + str(row.state)),
 			"  ·  ".join(details)], state_color if ended or row.state == "closing" else DIM))
 	if row.closable:
@@ -292,7 +293,7 @@ func describe(row: Dictionary) -> String:
 			"unit": texts.text(str(row.unit))}),
 			texts.text("client.datapad.state." + str(row.state))]
 	if int(row.due_at) > 0:
-		parts.append(texts.text("client.datapad.contracts.due", {"tick": row.due_at}))
+		parts.append(texts.text("client.datapad.contracts.due", {"due": Figures.due(texts, float(row.due_at))}))
 	parts.append(Amounts.credit(int(row.payment), model.payment_decimals))
 	return " — ".join(parts)
 

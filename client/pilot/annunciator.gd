@@ -2,6 +2,7 @@ extends RefCounted
 ## What the alert strip of the MFDs shows (specs/noyau/radar-mfd.md, 3.5): one thing at a time, the
 ## most pressing, as names of parameters and their values, never as a sentence.
 
+const Figures := preload("res://pilot/figures.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const Combat := preload("res://pilot/combat.gd")
 const Alarms := preload("res://pilot/alarms.gd")
@@ -27,7 +28,7 @@ func read(dry := false) -> Dictionary:
 	if combat != null and combat.showing() and combat.outcome() != "":
 		return _said(0, _outcome())
 	if dry:
-		return _said(Alarms.DANGER, [_cell("fuel", _t("kg", "0"))])
+		return _said(Alarms.DANGER, [_cell("fuel", Figures.mass(texts, 0.0))])
 	if radar != null and not radar.alerts.is_empty():
 		var alert: Dictionary = radar.alerts[0]
 		return _said(alert.level, [_cell(str(int(alert.level)), alert.blip.registration),
@@ -96,7 +97,7 @@ func _t(key: String, value := "") -> String:
 
 
 func _km(metres: float) -> String:
-	return _t("km", RadarPanel.grouped(metres / 1000.0))
+	return Figures.kilometres(texts, metres)
 
 
 func _s(seconds: float) -> String:
