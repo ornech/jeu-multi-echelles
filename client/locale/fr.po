@@ -4401,3 +4401,66 @@ msgstr "REFUS · MANŒUVRE EN COURS"
 
 msgid "autopilot.no_feasible_plan"
 msgstr "REFUS · FREINAGE IMPOSSIBLE"
+
+msgid "client.mfd.key.radar"
+msgstr "RADAR\n{v}"
+
+msgid "client.mfd.key.active"
+msgstr "ACTIF"
+
+msgid "client.mfd.key.passive"
+msgstr "PASSIF"
+
+msgid "client.mfd.comm.radar"
+msgstr "Radar"
+
+msgid "client.mfd.comm.signature"
+msgstr "Signature"
+
+msgid "client.mfd.comm.summons"
+msgstr "Sommation {state}"
+
+msgid "client.mfd.comm.fine"
+msgstr "Amende"
+
+msgid "client.radar.passive"
+msgstr "RADAR PASSIF"
+
+msgid "client.combat.outcome.lost"
+msgstr "PIRATES · TRACE PERDUE"
+
+msgid "client.alert.outcome.lost"
+msgstr "TRACE PERDUE"
+
+msgid "client.alert.outcome.fled"
+msgstr "EN FUITE"
+
+msgid "client.alert.name.summons"
+msgstr "SOMMATION"
+
+msgid "client.alert.name.transponder"
+msgstr "TRANSP"
+
+msgid "client.alert.name.delay"
+msgstr "DÉLAI"
+
+msgid "client.alert.name.fine"
+msgstr "AMENDE"
+
+msgid "client.alert.name.radar"
+msgstr "RADAR"
+
+msgid "client.alert.off"
+msgstr "OFF"
+
+msgid "client.alert.passive"
+msgstr "PASSIF"
+
+msgid "client.pilot.summons"
+msgstr "SOMMATION {state} · TRANSPONDEUR OFF"
+
+msgid "client.pilot.fined"
+msgstr "MARINE {state} · AMENDE {due}"
+
+msgid "client.pilot.fined_debt"
+msgstr "MARINE {state} · AMENDE {due} · DETTE {rest}"

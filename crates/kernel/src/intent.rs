@@ -216,6 +216,11 @@ pub enum IntentBody {
     /// `vessel.nav.reset` v1: the pilot resets the nav computer; a vessel in flight cuts its
     /// thrust and drifts, ready for a new departure order.
     NavReset,
+    /// Lets the radar of the vessel of the character send, or only listen
+    /// (specs/noyau/interception.md, section 3 ter).
+    RadarSet {
+        on: bool,
+    },
     /// Switches the transponder of the vessel of the character (specs/noyau/interception.md).
     TransponderSet {
         on: bool,
@@ -386,6 +391,7 @@ impl IntentBody {
                 | IntentBody::ClearanceOrder { .. }
                 | IntentBody::NavReset
                 | IntentBody::TransponderSet { .. }
+                | IntentBody::RadarSet { .. }
                 | IntentBody::VesselJoin { .. }
                 | IntentBody::VesselCircle { .. }
                 | IntentBody::FuelGive { .. }

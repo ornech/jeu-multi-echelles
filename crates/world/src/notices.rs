@@ -426,6 +426,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "boutique",
             "prix",
             "delai_de_pose",
+            "a_l_unite",
             "statut",
             "source",
         ],

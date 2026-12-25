@@ -388,6 +388,7 @@ fn interception_policy(
     settlements: &[Settlement],
 ) -> Option<kernel::InterceptionPolicy> {
     let ticks = |name: &str| u32::try_from(row[name].as_u64()?).ok();
+    let share = |name: &str| u32::try_from(row["discretion"][name].as_u64()?).ok();
     let classes = row["classes"].as_array()?;
     // Each band with its seat, a place or a vessel.
     let bands: BTreeMap<u64, Option<u64>> = sources
@@ -472,6 +473,13 @@ fn interception_policy(
         approach: ticks("approche")?,
         surprise: ticks("surprise")?,
         flees: ticks("fuite_pour_mille")?,
+        discretion: kernel::Discretion {
+            engines: share("moteurs_coupes_pour_cent")?,
+            transponder: share("transpondeur_coupe_pour_cent")?,
+            radar: share("radar_coupe_pour_cent")?,
+        },
+        passes: ticks("passages_au_depart")?,
+        loses_track: ticks("perte_de_trace_pour_mille")?,
         onward: ticks("vol_apres_la_chasse")?,
         respite: ticks("repit")?,
         repair: ticks("reparation")?,
@@ -513,6 +521,8 @@ fn navy_policy(row: &Value, sources: &Sources) -> Option<kernel::NavyPolicy> {
         silent: number("transpondeur_coupe_pour_mille")?,
         warning: number("sommation")?,
         respite: number("repit")?,
+        answer: number("delai_de_rallumage")?,
+        fine: thousandths(&row["amende_credits"])?,
     })
 }
 

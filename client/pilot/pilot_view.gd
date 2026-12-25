@@ -21,6 +21,8 @@ signal auto_asked
 signal nav_reset_asked
 ## The transponder key of COMM: the state wanted.
 signal transponder_asked(on: bool)
+## The radar key of COMM and RADAR: whether it sends or only listens.
+signal radar_asked(on: bool)
 ## JOINDRE and DONNER on DATA: the vessel of another player, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
 ## CERCLE on RADAR: around the vessel alongside, under thrust.
@@ -172,6 +174,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.jump_target_chosen.connect(_aim)
 		unit.screen.nav_reset_asked.connect(_reset_nav)
 		unit.screen.transponder_asked.connect(transponder_asked.emit)
+		unit.screen.radar_asked.connect(radar_asked.emit)
 		unit.screen.join_asked.connect(join_asked.emit)
 		unit.screen.circle_asked.connect(circle_asked.emit)
 		unit.screen.fuel_gift_asked.connect(fuel_gift_asked.emit)
@@ -610,6 +613,7 @@ func take_radar(message: Dictionary) -> bool:
 	sky.take_radar(message)
 	radar.time_rate = sky.time_rate
 	radar.quiet = _converging_place(Time.get_ticks_msec())
+	radar.passive = combat != null and combat.passive
 	var taken: bool = radar.receive(message, Time.get_ticks_msec())
 	# A vessel that appears or is lost changes what the page can do.
 	_refresh_keys()

@@ -49,6 +49,19 @@
       "required": ["protection", "canon", "cadence", "detection", "esquive", "torpilles"],
       "additionalProperties": false
     },
+    "passages_au_depart": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Passages des pirates, espacés du délai, entre lesquels se répartit la chance de rencontre d'un départ ; une arrivée n'en a qu'un."},
+    "discretion": {
+      "type": "object",
+      "description": "Part du danger qui reste quand le vaisseau coupe quelque chose ; les parts se multiplient.",
+      "properties": {
+        "moteurs_coupes_pour_cent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Poussée nulle."},
+        "transpondeur_coupe_pour_cent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Transpondeur coupé."},
+        "radar_coupe_pour_cent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Radar en écoute seule."}
+      },
+      "required": ["moteurs_coupes_pour_cent", "transpondeur_coupe_pour_cent", "radar_coupe_pour_cent"],
+      "additionalProperties": false
+    },
+    "perte_de_trace_pour_mille": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Chance que des pirates en route perdent un vaisseau qui a tout coupé à leur arrivée à portée."},
     "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la détection de l'agresseur."},
     "approche": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre la détection de l'agresseur, au loin, et son arrivée à portée de tir ; vaut aussi pour une marine."},
     "surprise": {"type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Ticks avant que ripostent des pirates rejoints par un vaisseau au transpondeur coupé."},
@@ -65,6 +78,6 @@
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["type_d_organisation", "classes", "dangers", "proies", "effets_des_equipements", "delai", "approche", "surprise", "fuite_pour_mille", "duree", "delai_de_reponse", "vol_apres_la_chasse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["type_d_organisation", "classes", "dangers", "proies", "effets_des_equipements", "delai", "approche", "surprise", "fuite_pour_mille", "passages_au_depart", "discretion", "perte_de_trace_pour_mille", "duree", "delai_de_reponse", "vol_apres_la_chasse", "repit", "reparation", "prime_credits", "blesses_pour_mille", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

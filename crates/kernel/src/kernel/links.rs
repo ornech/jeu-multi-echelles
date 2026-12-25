@@ -268,7 +268,13 @@ impl Kernel {
         }
     }
 
-    /// Whether the radar of `vessel` reaches `other`.
+    /// Whether the transponder of a vessel is on: pirates never let theirs send.
+    pub(super) fn names_itself(&self, vessel: EntityId) -> bool {
+        let interceptions = &self.log.state().interceptions;
+        !interceptions.is_silent(vessel) && interceptions.band_of(vessel).is_none()
+    }
+
+    /// Whether the radar of `vessel` reaches `other`; one that only listens needs its transponder.
     pub(super) fn sees(&self, vessel: EntityId, other: EntityId, time_ms: i64, tick: u64) -> bool {
         let state = self.log.state();
         let blind =
@@ -276,6 +282,7 @@ impl Kernel {
         let around = state.around_flight();
         let position = |of| state.flight.position(of, time_ms, &around).ok();
         !blind
+            && (!state.interceptions.is_passive(vessel) || self.names_itself(other))
             && state.flight.is_underway(vessel)
             && position(vessel)
                 .zip(position(other))

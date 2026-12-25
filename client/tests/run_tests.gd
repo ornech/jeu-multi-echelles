@@ -4343,7 +4343,7 @@ func test_pilot_no_step() -> bool:
 		var cuts := sky.cuts
 		var windshield := Windshield.new(settings)
 		root.add_child(windshield)
-		var rate := sky.place_rate(from)
+		var rate: float = SkyState.Route.place_rate(sky.bodies[_frame()], from, settings.route)
 		var last: Vector2 = windshield.show_sky(sky, 1).camera.position
 		var turned := windshield.camera.global_basis.get_rotation_quaternion()
 		var due := 1
@@ -4575,6 +4575,56 @@ func test_globe_under_base() -> bool:
 	var reached: Vector3 = sky.lean("body.earth", arrival).inverse() * shown.in_scene(end).normalized()
 	expect(absf(rad_to_deg(asin(reached.y)) - 45.965) < 0.1, "the flight does not lead over the base")
 	shown.free()
+	return true
+
+
+# Regression: at a berth on a moon, the nose pointed at the planet, and the ground of the base left
+# was drawn under the vessel, there as at a station. The ground is that of the body it stands on.
+func test_berth_on_a_moon() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var time := 7200000.0
+	var world := {"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000,
+			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366},
+			{"body": "body.moon", "radius_m": 1737400, "centre": "body.earth",
+			"orbit_radius_m": 385682357, "mean_motion_ndeg_per_day": 13128503567,
+			"initial_phase_ndeg": 118936969507, "rotation_initial_ndeg": 298963562782,
+			"rotation_ndeg_per_day": 13176358150}],
+			"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000},
+			{"name": "Crater", "body": "body.moon", "latitude_ndeg": -43300000000}]}
+	var moored := func(name: String, at: Vector2) -> SkyState:
+		var sky := SkyState.new()
+		sky.route_settings = settings.route
+		sky.take_sky(world)
+		var flight := _flight()
+		flight.merge({"from": "North", "to": name, "departure_ms": 0, "switch_at_ms": time / 2.0,
+				"arrival_ms": time, "end_ms": time, "departure_x_m": 6371000,
+				"arrival_x_m": at.x, "arrival_y_m": at.y}, true)
+		sky.take_pilot({"state": "on", "time_ms": time - 1000.0, "frame": "body.earth", "x_m": at.x,
+				"y_m": at.y, "flight": flight, "vessel": {"berth": null}}, 0)
+		sky.take_pilot({"state": "on", "time_ms": time, "frame": "body.earth", "x_m": at.x,
+				"y_m": at.y, "velocity_mm_s": [0, 0], "vessel": {"berth": name}}, 1)
+		return sky
+	for degrees: float in [-22.0, 90.0, 200.0]:
+		var out := Vector2.from_angle(deg_to_rad(degrees)) * 1737400.0
+		var at := SkyState.orbit_point({"centre": "body.earth", "orbit_radius_m": 385682357.0,
+				"mean_motion_ndeg_per_day": 13128503567.0, "initial_phase_ndeg": 118936969507.0},
+				time) + out
+		var sky: SkyState = moored.call("Crater", at)
+		var scene := sky.scene(1, 1.0e4, 25.0, settings.route)
+		expect(scene.ground.body == "body.moon" and scene.ground.base == "Crater"
+				and float(scene.ground.height_m) < 26.0, "the ground is not that of the moon")
+		expect(absf(out.normalized().dot(scene.camera.aim)) < 0.01, "the nose is not level")
+		expect((scene.down as Vector2).normalized().dot(out.normalized()) < -0.99,
+				"the moon is not below")
+		var later := time + 3600000.0
+		var there: Vector2 = sky.motion(later).position
+		var centre := SkyState.orbit_point(sky.bodies["body.moon"], later)
+		var turned := sky.spin(sky.bodies["body.moon"], later) - sky.spin(sky.bodies["body.moon"], time)
+		expect(there.distance_to(centre + out.rotated(turned)) < 100.0, "the place leaves the moon")
+	var station: SkyState = moored.call("Ring", Vector2(-6371000.0 * 1.06, 0.0))
+	var seen := station.scene(1, 1.0e4, 25.0, settings.route).ground as Dictionary
+	expect(seen.body == "body.earth" and float(seen.height_m) > 300000.0,
+			"the ground of the base left is under the station")
 	return true
 
 
@@ -5255,6 +5305,9 @@ func test_mfd_convention() -> bool:
 		view.sky.stopped = true
 		var hold := FakeHold.new()
 		hold.wanted = [{"authority": "Tharsis", "bail": 2500000, "decimals": 3, "navy": true}]
+		hold.interception = {"signature": 25, "mute": true, "passive": true, "kept_out": true,
+				"summons": {"state": "Tharsis", "until_ms": 9000000}, "fined": {"state": "Tharsis",
+				"due": 300000, "paid": 0, "decimals": 3}}
 		hold.cargo = [{"id": 41, "slot": 1, "locked": true, "good": 5, "quantity_kg": 800,
 				"contract": 7, "sender": "Polo", "destination": "Mars", "due_tick": 9000}]
 		view.take_radar(_radar_message(1, [_blip(0, 0, "A"), _blip(300000, 8000, "BP-1200")]))
@@ -6264,6 +6317,55 @@ func test_comm_transponder() -> bool:
 	await _redrawn(view)
 	expect(shown.call("comm.kept_out_navy"), "the check of the navy: %s" % [screen.drawn])
 	view.queue_free()
+	return true
+
+
+## COMM tells what the vessel shows of itself, the summons of a navy and the fine that follows; the
+## radar key, the same on COMM and RADAR, asks for the other state.
+func test_radar_passive() -> bool:
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.turn_eyes()
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
+	view.sky.stopped = true
+	var fight := Combat.new()
+	view.watch_combat(fight)
+	var source := FakeHold.new()
+	var unit: Control = view.units[0]
+	var screen: MfdScreen = unit.screen
+	screen.aboard = source
+	var asked := []
+	view.radar_asked.connect(func(on: bool) -> void: asked.append(on))
+	for passive: bool in [false, true]:
+		source.interception = {"signature": 25 if passive else 100, "passive": passive}
+		fight.take({"world_time_ms": 1000, "interception": source.interception}, 24.0)
+		view.take_radar(_radar_message(2 if passive else 1, [_blip(0, 0, "A")]))
+		for page: String in ["comm", "radar"]:
+			view.show_page(page, 0)
+			unit.refresh()
+			await _redrawn(view)
+			var key := _key(unit, "key.radar")
+			expect(key >= 0 and _lit(unit, key) != passive, "%s, passive %s: key %d" % [page, passive, key])
+			unit.press(key)
+		expect((view.radar.status == "RADAR PASSIF") == passive, "status %s" % view.radar.status)
+	expect(asked == [false, false, true, true], "asked %s" % [asked])
+	source.interception.merge({"mute": true, "summons": {"state": "Tharsis",
+			"until_ms": screen.time_ms() + 24 * 60000}})
+	view.show_page("comm", 0)
+	unit.refresh()
+	await _redrawn(view)
+	for told: String in ["25 %", "Sommation Tharsis", "60 s"]:
+		expect(told in screen.drawn, "%s is not told: %s" % [told, screen.drawn])
+	source.interception.erase("summons")
+	source.interception.fined = {"state": "Tharsis", "due": 300000, "paid": 0, "decimals": 3}
+	unit.refresh()
+	await _redrawn(view)
+	expect(Amounts.credit(300000, 3) in screen.drawn, "the fine is not told: %s" % [screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	fight.free()
 	return true
 
 
@@ -9224,6 +9326,54 @@ func test_attack_fled_by_a_jump() -> bool:
 	fight.take(message, 24.0)
 	expect(not fight.fighting() and ends == ["escaped"], "a jump away ends by %s" % [ends])
 	fight.free()
+	return true
+
+
+## Pirates who lose track of a vessel that went dark end their attack without a fight.
+func test_attack_lost_track() -> bool:
+	var message := _attacked_message()
+	message.interception.attack.contact_ms = 1000000 + 24 * 60000
+	var fight := Combat.new()
+	fight.take(message, 24.0)
+	var ends := []
+	fight.concluded.connect(func(ending: String) -> void: ends.append(ending))
+	message.world_time_ms += 5 * 60000
+	message.interception = {"aftermath": {"ended_ms": message.world_time_ms, "outcome": "lost"}}
+	fight.take(message, 24.0)
+	expect(ends == ["lost"], "ends by %s" % [ends])
+	var texts := Texts.new()
+	var told := Annunciator.new(texts)
+	told.combat = fight
+	expect(told.read().cells == [["COMBAT", "TRACE PERDUE"]], "%s" % [told.read()])
+	texts.text(fight.wording("outcome.lost"))
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
+	fight.free()
+	return true
+
+
+## The strip counts down the summons of a navy, then tells the fine; a passive radar is told while
+## nothing else is.
+func test_strip_summons() -> bool:
+	var fight := Combat.new()
+	var radar := RadarPanel.new()
+	radar.state = "on"
+	radar.passive = true
+	var told := Annunciator.new(Texts.new())
+	told.combat = fight
+	told.radar = radar
+	expect(told.read().cells == [["RADAR", "PASSIF"]] and told.read().idle, "%s" % [told.read()])
+	fight.take({"world_time_ms": 1000, "interception": {"mute": true, "summons": {
+			"state": "Tharsis", "until_ms": 1000 + 24 * 60000}}}, 24.0)
+	fight.step(10.0)
+	expect(told.read().level == 2 and told.read().cells == [["SOMMATION", "Tharsis"],
+			["TRANSP", "OFF"], ["DÉLAI", "50 s"]], "%s" % [told.read()])
+	fight.take({"world_time_ms": 1000, "interception": {"mute": true, "fined": {
+			"state": "Tharsis", "due": 300000, "paid": 0, "decimals": 3}}}, 24.0)
+	expect(told.read().level == 0 and told.read().cells[0] == ["AMENDE", Amounts.credit(300000, 3)],
+			"%s" % [told.read()])
+	expect(told.texts.missing.is_empty(), "missing: %s" % [told.texts.missing])
+	fight.free()
+	radar.free()
 	return true
 
 

@@ -71,8 +71,18 @@ Choix de JF du 2026-12-24.
 - La page COMM dit l'état du transpondeur, son effet, la cause d'un dock refusé et la façon de mettre fin à un avis.
 - `@simplification` : la position des vaisseaux de la marine n'est pas prise en compte. Remplacée par leurs patrouilles réelles.
 
+## 3 ter. Discrétion
+Choix de JF du 2026-12-25 : l'équipage décide de ce qu'il montre. Tout couper divise le danger par quatre environ.
+
+- **Signature** : ce que le vaisseau montre, en pour cent. Moteurs, transpondeur et radar en laissent chacun une part une fois coupés (`discretion`) ; un radar en panne compte comme coupé. Elle multiplie le danger des pirates.
+- **Passages** : le danger d'un départ se partage entre plusieurs passages (`passages_au_depart`), une arrivée n'en a qu'un.
+- **Moteurs** : coupés à la dérive, en orbite ou manette à zéro ; allumés pendant un dégagement. L'approche automatique après un saut les allume, sauf transpondeur et radar coupés.
+- **Radar passif** (`vessel.radar.set`) : il ne voit que les vaisseaux au transpondeur allumé. Des pirates en approche, qui n'émettent rien, ne sont alors connus qu'une fois à portée.
+- **Perdre des pirates en approche** : si tout est coupé quand ils arrivent à portée, ils perdent la trace une fois sur deux (`perte_de_trace_pour_mille`) (issue `lost`). Sinon le combat commence.
+- **Vaisseau muet et marine** : un vaisseau muet trouvé près d'un lieu d'un État, sans personne de recherché à bord, est sommé de rallumer son transpondeur. Passé le délai (`delai_de_rallumage`), celui qui commande doit une amende (`amende_credits`) ; le reste devient une dette. Partir par un saut n'annule pas la sommation.
+
 ## 4. Ce que sait l'équipage
-Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début de l'attaque, l'heure où il sera à portée et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
+Le message `aboard` donne la signature, l'état du radar, la sommation et son échéance, puis l'amende. Il donne la classe et l'immatriculation de l'agresseur, le début de l'attaque, l'heure où il sera à portée et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
 
 L'agresseur suit les niveaux d'alerte de proximité (`radar-mfd.md`, 3.5), avec le mot AGRESSEUR : « attention » pendant son approche, avec DIST et TIR (temps avant qu'il soit à portée), « danger » dès qu'il peut tirer, avec COQUE, ENNEMI et FUITE. La touche SE RENDRE (PAYER face à une marine) est sur la bande d'état des MFD. Son alarme s'entend dans tout le vaisseau, et radar en panne aussi. Après les trois appels du danger, l'éclairage passe au rouge dans le cockpit comme sur le pont, jusqu'à la fin du danger ; les écrans et les touches gardent leurs couleurs.
 
@@ -138,6 +148,11 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T33 : le radar nomme la bande des pirates ; rejoints transpondeur coupé, ils sont à portée et ne tirent qu'après la surprise ; pas de deuxième prime pendant le répit ; le vaisseau reste ensuite à la dérive.
 - IN-T34 : rejoints transpondeur allumé, ils fuient ou tirent aussitôt.
 - IN-T35 : une torpille se lance pendant une attaque seulement ; chaque tir en retire une, et sans torpille il est refusé (`crates/world/tests/shipyard.rs`).
+- IN-T36 : moteurs, transpondeur et radar coupés divisent par quatre le danger d'un départ.
+- IN-T37 : un radar passif ne montre que les transpondeurs allumés, jamais les pirates en approche.
+- IN-T38 : tout coupé avant qu'ils soient à portée, les pirates perdent parfois la trace ; sinon ils attaquent.
+- IN-T39 : une sommation obéie n'a pas de suite ; ignorée, elle coûte une amende, le reste en dette ; elle survit à un instantané.
+- IN-T40 : l'approche qui suit un saut montre les moteurs, sauf transpondeur et radar coupés.
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

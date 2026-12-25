@@ -423,6 +423,14 @@ enum Command {
         #[arg(long)]
         off: bool,
     },
+    /// Lets the radar of the vessel of the character send, or only listen with `--off`. Writes
+    /// the result as one JSON line.
+    Radar {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        off: bool,
+    },
     /// Resets the nav computer of the vessel of the character: in flight it cuts the thrust and
     /// drifts, ready for a new departure order. Writes the result as one JSON line.
     NavReset {
@@ -1176,13 +1184,13 @@ async fn clearance_agent(
     }
 }
 
-/// The transponder agent: the result of the switch as one line.
-async fn transponder_agent(key: &KeyChoice, link: &Link, on: bool) -> ExitCode {
+/// The transponder and radar agents: the result of the switch as one line.
+async fn switch_agent(key: &KeyChoice, link: &Link, kind: &str, on: bool) -> ExitCode {
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
     };
-    match session.transponder(on).await {
+    match session.switch(kind, on).await {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -1929,7 +1937,10 @@ async fn main() -> ExitCode {
             to,
             acceleration,
         } => depart_agent(&key, &link, &to, acceleration).await,
-        Command::Transponder { link, off } => transponder_agent(&key, &link, !off).await,
+        Command::Transponder { link, off } => {
+            switch_agent(&key, &link, "vessel.transponder.set", !off).await
+        }
+        Command::Radar { link, off } => switch_agent(&key, &link, "vessel.radar.set", !off).await,
         Command::NavReset { link } => nav_reset_agent(&key, &link).await,
         Command::VesselJoin {
             link,

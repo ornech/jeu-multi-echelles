@@ -356,7 +356,8 @@ async fn main() {
     }
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
     std::fs::create_dir_all(dir).expect("scratch directory");
-    let path = dir.join("m12.feature");
+    // One copy per process: `harness_options` launches this harness several times at once.
+    let path = dir.join(format!("m12-{}.feature", std::process::id()));
     std::fs::write(&path, split.feature).expect("feature copy");
     StorageWorld::cucumber()
         .after(|_, _, _, finished, world| {
@@ -376,6 +377,7 @@ async fn main() {
         })
         .fail_on_skipped()
         .with_cli(cli)
-        .run_and_exit(path)
+        .run_and_exit(path.clone())
         .await;
+    let _ = std::fs::remove_file(path);
 }

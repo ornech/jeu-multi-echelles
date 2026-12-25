@@ -1177,3 +1177,7 @@ Un **objet réparable** (`repairable object`) est un meuble dont la scène autor
 | invitation (à entrer dans l'équipage d'un joueur) | `Invitation` |
 | invitation de serveur (adresse et certificat, à donner à un joueur) | `server invitation` |
 | signal (ce qu'un client dit aux joueurs proches, relayé sans être enregistré) | `Signal` |
+| signature d'un vaisseau (part de lui-même qu'il montre à ceux qui le cherchent, en pour cent) | `signature` |
+| radar passif (radar qui écoute sans émettre et ne voit que les transpondeurs allumés) | `passive radar` |
+| sommation (ordre d'une marine à un vaisseau muet de rallumer son transpondeur) | `Summons` |
+| amende (somme due par celui qui commande un vaisseau resté muet) | `fine` |

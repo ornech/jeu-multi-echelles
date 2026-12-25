@@ -1458,14 +1458,17 @@ fn submit(
             }
         }
         "vessel.nav.reset" => kernel::IntentBody::NavReset,
-        "vessel.transponder.set" => {
+        "vessel.transponder.set" | "vessel.radar.set" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]
-            struct TransponderPayload {
+            struct SwitchPayload {
                 on: bool,
             }
             match serde_json::from_value(body.intent.payload.clone()) {
-                Ok(TransponderPayload { on }) => kernel::IntentBody::TransponderSet { on },
+                Ok(SwitchPayload { on }) if body.intent.kind == "vessel.radar.set" => {
+                    kernel::IntentBody::RadarSet { on }
+                }
+                Ok(SwitchPayload { on }) => kernel::IntentBody::TransponderSet { on },
                 Err(_) => return malformed(),
             }
         }

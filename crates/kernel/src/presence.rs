@@ -135,6 +135,14 @@ impl Presence {
             && self.routine.commands(character)
     }
 
+    /// The played character who commands a vessel.
+    pub(crate) fn commander_of(&self, vessel: EntityId) -> Option<EntityId> {
+        self.crew_vessel
+            .keys()
+            .copied()
+            .find(|character| self.commands_vessel(*character, vessel))
+    }
+
     /// The vessels the played characters command, each once, by identifier.
     pub(crate) fn commanded_vessels(&self) -> impl Iterator<Item = EntityId> + '_ {
         self.crew_vessel

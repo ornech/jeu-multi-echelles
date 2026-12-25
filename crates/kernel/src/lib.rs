@@ -112,8 +112,8 @@ pub use intent::{
     CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection, ManualCommand,
 };
 pub use interception::{
-    AftermathView, Attacker, Damage, Encounter, FittingProperties, Fittings, InterceptionPolicy,
-    InterceptionView, Interceptions, NavyPolicy, Outcome, Territory,
+    AftermathView, Attacker, Damage, Discretion, Encounter, FittingProperties, Fittings,
+    InterceptionPolicy, InterceptionView, Interceptions, NavyPolicy, Outcome, Territory,
 };
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{

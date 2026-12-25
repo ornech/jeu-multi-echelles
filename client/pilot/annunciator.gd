@@ -5,6 +5,7 @@ extends RefCounted
 const Figures := preload("res://pilot/figures.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const Combat := preload("res://pilot/combat.gd")
+const Amounts := preload("res://scripts/amounts.gd")
 const Alarms := preload("res://pilot/alarms.gd")
 const SYSTEMS: Array[String] = ["propulsion", "turret", "radar"]
 ## An outcome that leaves the vessel wanted by the State whose navy it met.
@@ -38,6 +39,9 @@ func read(dry := false, braking := {}) -> Dictionary:
 	if not braking.is_empty():
 		return _said(Alarms.CAUTION, [_cell("braking", _t("missed") if braking.missed
 				else _s(braking.in_s))])
+	if combat != null and combat.summoned_by != "":
+		return _said(Alarms.CAUTION, [_cell("summons", combat.summoned_by),
+				_cell("transponder", _t("off")), _cell("delay", _s(combat.summons_s))])
 	var broken := broken_systems()
 	if not broken.is_empty():
 		var cells := []
@@ -51,6 +55,11 @@ func read(dry := false, braking := {}) -> Dictionary:
 		if not near.is_empty():
 			return _said(Alarms.TRAFFIC, [_cell("1", near.registration),
 					_cell("distance", _km(near.distance_m))])
+	if combat != null and not combat.fined.is_empty():
+		return _said(0, [_cell("fine", Amounts.credit(int(combat.fined.due),
+				int(combat.fined.decimals))), _cell("navy", str(combat.fined.state))])
+	if radar != null and radar.passive and radar.state == "on":
+		return _said(0, [_cell("radar", _t("passive"))], true)
 	return _said(0, [_cell("0", _t("none"))], true)
 
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.interception.drawn.v1.schema.json",
   "title": "vessel.interception.drawn",
-  "description": "The draw of a watched vessel: with an attacker and a deadline when pirates or a navy close in.",
+  "description": "The draw of a watched vessel: with an attacker and a deadline when pirates or a navy close in, with the next pass when nobody came yet, with a time to answer when a navy summons a mute vessel.",
   "x-kinds": [
     "world"
   ],
@@ -29,7 +29,7 @@
     },
     "authority": {
       "type": "integer",
-      "description": "State whose navy stops the vessel, absent for pirates."
+      "description": "State whose navy stops or summons the vessel, absent for pirates."
     },
     "fires": {
       "type": "integer",
@@ -38,6 +38,24 @@
     "fled": {
       "type": "integer",
       "description": "Pirates the vessel came to and that leave, absent otherwise."
+    },
+    "answer_by": {
+      "type": "integer",
+      "description": "Tick before which a mute vessel must switch its transponder on, absent without a summons."
+    },
+    "next": {
+      "type": "integer",
+      "description": "Tick of the next pass, absent after the last."
+    },
+    "shown_to_pirates": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "What the vessel showed pirates over the passes behind, present with the next one."
+    },
+    "shown_to_navy": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "What it showed the navy over them, present with the next one."
     }
   }
 }

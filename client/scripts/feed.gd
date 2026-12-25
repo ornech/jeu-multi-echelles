@@ -279,6 +279,12 @@ func transponder(on: bool) -> Dictionary:
 	return _intent(PackedStringArray(["transponder"] if on else ["transponder", "--off"]))
 
 
+## Lets the radar of the vessel send, or only listen (`client radar`). The result of the intent, or a
+## refusal. Blocks: call it off the main thread.
+func radar(on: bool) -> Dictionary:
+	return _intent(PackedStringArray(["radar"] if on else ["radar", "--off"]))
+
+
 ## Leaves to join the drifting vessel of another player. Blocks: call it off the main thread.
 func vessel_join(registration: String, acceleration_mm_s2: int) -> Dictionary:
 	return _intent(PackedStringArray(["vessel-join", "--registration", registration,

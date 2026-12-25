@@ -147,8 +147,9 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
   - **PORTÉE** : un appui passe de l'échelle automatique aux échelles fixes de `client/data/radar.json`, puis revient à l'automatique ; la touche affiche l'échelle en cours ;
   - **ÉTIQ** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04) ;
   - **VAISS ↑ / ↓** : choisit un vaisseau nommé, les dangers d'abord puis du plus proche au plus lointain, à toute échelle ;
-  - **JOINDRE** : ordonne de rejoindre ce vaisseau (`rendez-vous.md`, 3.4 bis) ; l'accord ou la raison du refus s'affiche sur la page (choix de JF du 2026-12-24).
-- **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`.
+  - **JOINDRE** : ordonne de rejoindre ce vaisseau (`rendez-vous.md`, 3.4 bis) ; l'accord ou la raison du refus s'affiche sur la page (choix de JF du 2026-12-24) ;
+  - **RADAR** : ACTIF ou PASSIF (`interception.md`, 3 ter). La même touche est sur COMM. Passif, la page dit RADAR PASSIF à la place de l'échelle.
+- **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`. La page donne aussi la signature du vaisseau, la sommation d'une marine et son temps restant, puis l'amende.
 
 ### 3.9 Lampe d'alarme, planche et pare-brise
 

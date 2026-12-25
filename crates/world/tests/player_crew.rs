@@ -237,6 +237,7 @@ fn only_the_captain_decides_for_the_vessel() {
     for (id, body) in [
         ("nav", IntentBody::NavReset),
         ("transponder", IntentBody::TransponderSet { on: false }),
+        ("radar", IntentBody::RadarSet { on: false }),
         (
             "join",
             IntentBody::VesselJoin {
@@ -431,17 +432,23 @@ fn a_mute_vessel_is_a_bare_echo() {
     let registration = crew.link(captain, 60).registration;
     let join = crew.join_order(captain, 60);
     crew.submit_at(60, captain, "join", join).unwrap();
-    let blips = |crew: &Crew| match crew.kernel.radar(captain, crew.time_ms(61)) {
+    let blips = |crew: &Crew, tick| match crew.kernel.radar(captain, crew.time_ms(tick)) {
         RadarImage::On { blips } => blips,
         other => panic!("the radar is on: {other:?}"),
     };
-    crew.kernel.advance_to(61).unwrap();
-    let named = blips(&crew);
-    let own = named.iter().find(|b| b.registration == registration);
-    let own = own.expect("in range").clone();
+    // On its way to the other one, the captain ends up having it within the range of the radar.
+    let (near, named, own) = (61..200_061)
+        .step_by(10)
+        .find_map(|tick| {
+            crew.kernel.advance_to(tick).unwrap();
+            let named = blips(&crew, tick);
+            let own = named.iter().find(|b| b.registration == registration);
+            own.cloned().map(|own| (tick, named, own))
+        })
+        .expect("in range");
     let mute = IntentBody::TransponderSet { on: false };
-    crew.submit_at(61, guest, "mute", mute).unwrap();
-    let seen = blips(&crew);
+    crew.submit_at(near, guest, "mute", mute).unwrap();
+    let seen = blips(&crew, near);
     assert_eq!(seen.len(), named.len());
     let echo = seen
         .iter()

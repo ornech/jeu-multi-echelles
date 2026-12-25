@@ -16,8 +16,8 @@ use protocol::message::{
     HandlingTask, Hello, Interception, LostGoods, NavyHail, Need, PilotContainer,
     PilotEstablishment, PilotFlight, PilotModule, PilotState, PilotStock, PilotVessel,
     PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty, SignalBody, Signed,
-    StationPasser, StationPolice, StationShot, StationTradeCounter, SystemDamage, WantedNotice,
-    Whereabouts, reason,
+    StationPasser, StationPolice, StationShot, StationTradeCounter, Summons, SystemDamage,
+    WantedNotice, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::{broadcast, watch};
@@ -2051,8 +2051,21 @@ fn interception(
     let ms = |tick: u64| tick.saturating_mul(tick_ms);
     let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
     let navy = view.navy;
+    let settled = |(state, due, paid)| SettledBounty {
+        state,
+        due,
+        paid,
+        decimals,
+    };
     Interception {
         mute: view.mute,
+        passive: view.passive,
+        signature: view.signature,
+        summons: view.summons.map(|(state, until)| Summons {
+            state,
+            until_ms: ms(until),
+        }),
+        fined: view.fined.map(settled),
         kept_out: view.kept_out,
         attack: view.encounter.zip(view.attacker).map(
             |(encounter, (vessel_class, registration))| Attack {
@@ -2078,22 +2091,12 @@ fn interception(
         aftermath: view.aftermath.map(|aftermath| Aftermath {
             ended_ms: ms(aftermath.ended),
             outcome: aftermath.outcome.name().into(),
-            bounty: aftermath.bounty.map(|(state, due, paid)| SettledBounty {
-                state,
-                due,
-                paid,
-                decimals,
-            }),
+            bounty: aftermath.bounty.map(settled),
             bail: aftermath
                 .navy
                 .clone()
                 .zip(aftermath.bail)
-                .map(|(state, (due, paid))| SettledBounty {
-                    state,
-                    due,
-                    paid,
-                    decimals,
-                }),
+                .map(|(state, (due, paid))| settled((state, due, paid))),
             navy: aftermath.navy,
             wounded: aftermath.wounded,
             self_wounded: aftermath.self_wounded,

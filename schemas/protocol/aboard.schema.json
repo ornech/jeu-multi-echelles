@@ -716,8 +716,33 @@
       "type": "object",
       "description": "The attack the vessel undergoes and its systems out of order (specs/noyau/interception.md, section 4).",
       "additionalProperties": false,
+      "required": ["signature"],
       "properties": {
         "mute": {"type": "boolean", "description": "The transponder is off: the others only have an echo."},
+        "passive": {"type": "boolean", "description": "The radar only listens: its blips are the vessels whose transponder is on."},
+        "signature": {"type": "integer", "minimum": 0, "maximum": 100, "description": "What the vessel shows of itself to those who look for it, in percent."},
+        "summons": {
+          "type": "object",
+          "description": "The order of a navy to switch the transponder on again: its commander is fined at until_ms.",
+          "additionalProperties": false,
+          "required": ["state", "until_ms"],
+          "properties": {
+            "state": {"type": "string"},
+            "until_ms": {"type": "integer", "minimum": 0}
+          }
+        },
+        "fined": {
+          "type": "object",
+          "description": "What the commander owed for not obeying, and paid.",
+          "additionalProperties": false,
+          "required": ["state", "due", "paid", "decimals"],
+          "properties": {
+            "state": {"type": "string"},
+            "due": {"type": "integer", "minimum": 0},
+            "paid": {"type": "integer", "minimum": 0},
+            "decimals": {"type": "integer", "minimum": 0}
+          }
+        },
         "kept_out": {"type": "boolean", "description": "The station refuses its docks to a mute vessel, or while its navy looks for it."},
         "attack": {
           "type": "object",

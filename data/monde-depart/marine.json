@@ -4,8 +4,10 @@
   "transpondeur_coupe_pour_mille": 300,
   "sommation": 4,
   "repit": 120,
+  "delai_de_rallumage": 24,
+  "amende_credits": 300,
   "statut": "DÉCISION DE CONCEPTION",
-  "source": "JF, 2026-12-24 (la marine de l'État poursuit la personne recherchée ; transpondeur allumé : position connue ; coupé : simple écho radar à trouver) ; valeurs choisies par Claude le 2026-12-24, à confirmer par JF",
+  "source": "JF, 2026-12-24 (la marine de l'État poursuit la personne recherchée ; transpondeur allumé : position connue ; coupé : simple écho radar à trouver) et 2026-12-25 (transpondeur coupé sans autre faute : sommation de le rallumer, puis amende) ; valeurs choisies par Claude les 2026-12-24 et 2026-12-25, à confirmer par JF",
   "provisoire": true,
   "remplace_par": "Patrouilles réelles des vaisseaux des marines"
 }

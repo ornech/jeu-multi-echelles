@@ -303,7 +303,7 @@ func _based(name: String, key: String, at: Vector2, time_ms: float) -> Dictionar
 ## of that ground, in metres along the plane then aside, the turn of that ground about the
 ## vertical, and the base. `gap` is what `scene` adds to the place of the vessel.
 func ground(at: Vector2, time_ms: float, eye_m: float, route: Dictionary, gap: Vector2) -> Dictionary:
-	var key := _below()
+	var key := _below(at, time_ms)
 	if not bodies.has(key):
 		return {}
 	var radius := float(bodies[key].radius_m)
@@ -324,7 +324,7 @@ func ground(at: Vector2, time_ms: float, eye_m: float, route: Dictionary, gap: V
 		var ahead := own.inverse() * Vector3.UP.cross(there).normalized()
 		turned = Vector3.UP.cross(up).signed_angle_to(ahead, up)
 		var fine: Dictionary = {} if moored() else shown(time_ms, route).get("ground", {})
-		if moored():
+		if moored() and base.name == str(pilot.vessel.berth):
 			height = 0.0
 			place = Vector2.ZERO
 		elif not fine.is_empty() and leant.whole == 1.0 \
@@ -422,8 +422,13 @@ func motion(time_ms: float) -> Dictionary:
 		if out != at:
 			at = out
 			velocity = velocity.project(at.rotated(angle).orthogonal())
-	if moored() and velocity.is_zero_approx():
-		angle = place_rate(at) * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
+	if moored() and velocity.is_zero_approx() and bodies.has(_frame) and not route_settings.is_empty():
+		var told := float(pilot.get("time_ms", 0))
+		var body: Dictionary = bodies[_below(at, told)]
+		var out := at - orbit_point(body, told)
+		angle = Route.place_rate(body, out, route_settings) * (time_ms - told) / 1000.0
+		return {"position": orbit_point(body, time_ms) + out.rotated(angle), "velocity": velocity,
+				"nose": Vector2.ZERO}
 	return {"position": at.rotated(angle), "velocity": velocity, "nose": velocity.normalized()}
 
 
@@ -468,18 +473,21 @@ func _orbit_motion(time_ms: float) -> Dictionary:
 			"nose": (own.velocity as Vector2).normalized()}
 
 
-## The body whose horizon the windshield keeps: the one orbited, otherwise the central body.
-func _below() -> String:
+## The body whose horizon the windshield keeps for the vessel at `at` at `time_ms`: the one orbited,
+## otherwise the one that looks the largest, the central body or one of its moons.
+func _below(at: Vector2, time_ms: float) -> String:
 	var body := str(orbiting().get("body", ""))
-	return body if bodies.has(body) else _frame
-
-
-## The rate, in radians a second, at which a place at `at` turns around the central body: with its
-## rotation near it, with its orbit at a balance point, as at the end of a route.
-func place_rate(at: Vector2) -> float:
-	if not bodies.has(_frame) or route_settings.is_empty():
-		return 0.0
-	return Route.place_rate(bodies[_frame], at, route_settings)
+	if bodies.has(body):
+		return body
+	var found := _frame
+	var widest := 0.0
+	for key in around():
+		var width := float(bodies[key].radius_m) \
+				/ maxf(at.distance_to(orbit_point(bodies[key], time_ms)), 1.0)
+		if width > widest:
+			widest = width
+			found = key
+	return found
 
 
 ## Whether the flight places the vessel at `time_ms`: from its departure to its end, and past it
@@ -503,9 +511,9 @@ func around() -> Array[String]:
 ## Where the camera looks, in the common plane: along the nose of the vessel shown in flight; the way
 ## it looked when its flight was cut, as long as it drifts; at
 ## rest off a berth after a flight, along the heading that flight ended on, so the end of a
-## clearance does not turn the vessel; otherwise along the nose, then along the horizon, the way the
-## place turns, at a berth its last route led to or within `near_radii` of the central body,
-## otherwise towards that body;
+## clearance does not turn the vessel; otherwise along the nose, then along the horizon of the body
+## below, the way the place turns, at a berth its last route led to or within `near_radii` of that
+## body, otherwise towards that body;
 ## along the x axis when the vessel stands at its centre. In orbit, along the orbit; around another
 ## vessel, towards it; in a jump, the way it looked at its start.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
@@ -526,16 +534,18 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 			return heading
 	if not (shown_now.nose as Vector2).is_zero_approx():
 		return shown_now.nose
-	if from.length() <= 1.0:
+	var below := _below(from, time_ms)
+	var out := from - orbit_point(bodies[below], time_ms) if bodies.has(below) else from
+	if out.length() <= 1.0:
 		return Vector2.RIGHT
-	if route.is_empty() or not bodies.has(_frame):
-		return -from.normalized()
-	var led := Route.kind(bodies, _frame, last_flight, route)
-	if from.length() > float(bodies[_frame].radius_m) * float(route.near_radii) \
+	if route.is_empty() or not bodies.has(below):
+		return -out.normalized()
+	var led := Route.kind(bodies, below, last_flight, route) if below == _frame else ""
+	if out.length() > float(bodies[below].radius_m) * float(route.near_radii) \
 			and (led.is_empty() or led == "clearance"):
-		return -from.normalized()
-	var turn := -1.0 if Route.place_rate(bodies[_frame], from, route) < 0.0 else 1.0
-	return from.normalized().rotated(turn * PI / 2.0)
+		return -out.normalized()
+	var turn := -1.0 if Route.place_rate(bodies[below], out, route) < 0.0 else 1.0
+	return out.normalized().rotated(turn * PI / 2.0)
 
 
 ## The heading `flight` ends on: along the route shown at its end for a hop, otherwise from its
@@ -560,17 +570,18 @@ func camera(at: Vector2, time_ms: float, eye_m: float, route := {}) -> Dictionar
 		if out.length() < reach:
 			var side := out.normalized() if out.length() > 1.0 else -looking
 			position = centre + side * reach
-	if bodies.has(_below()) and route.has("horizon_deg"):
-		looking = _framed(looking, position - orbit_point(bodies[_below()], time_ms),
-				float(route.horizon_deg))
+	var below := _below(position, time_ms)
+	if bodies.has(below) and route.has("horizon_deg"):
+		looking = _framed(looking, position - orbit_point(bodies[below], time_ms),
+				float(bodies[below].radius_m), float(route.horizon_deg))
 	return {"position": position, "aim": looking}
 
 
-## `looking` lowered towards the body below, seen from `position` from its centre, until its horizon
-## is at most `margin_deg` under the middle of the image. Only near the body, fading as it gets
-## smaller, but always in orbit, so the body orbited stays in sight.
-func _framed(looking: Vector2, position: Vector2, margin_deg: float) -> Vector2:
-	var half := asin(minf(float(bodies[_below()].radius_m) / maxf(position.length(), 1.0), 1.0))
+## `looking` lowered towards the body below, of `radius_m`, seen from `position` from its centre,
+## until its horizon is at most `margin_deg` under the middle of the image. Only near the body,
+## fading as it gets smaller, but always in orbit, so the body orbited stays in sight.
+func _framed(looking: Vector2, position: Vector2, radius_m: float, margin_deg: float) -> Vector2:
+	var half := asin(minf(radius_m / maxf(position.length(), 1.0), 1.0))
 	var down := looking.angle_to(-position)
 	var over := absf(down) - half - deg_to_rad(margin_deg)
 	if over <= 0.0:
@@ -590,6 +601,7 @@ func scene(now_ms: int, bounded: float, eye_m: float, route := {}) -> Dictionary
 	var eye := camera(stands, time, eye_m, route)
 	var placed: Array[Dictionary] = []
 	var down := Vector2.ZERO
+	var below := _below(eye.position, time)
 	for key in around():
 		var offset: Vector2 = orbit_point(bodies[key], time) - eye.position
 		var distance := maxf(offset.length(), 1.0)
@@ -598,7 +610,7 @@ func scene(now_ms: int, bounded: float, eye_m: float, route := {}) -> Dictionary
 		placed.append({"body": key, "offset": offset * ratio,
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance,
 				"spin": spin(bodies[key], time), "lean": lean(key, time), "ratio": ratio})
-		if key == _below():
+		if key == below:
 			down = offset * ratio
 	return {"camera": eye, "bodies": placed, "down": down,
 			"ground": ground(stands, time, eye_m, route, gap),

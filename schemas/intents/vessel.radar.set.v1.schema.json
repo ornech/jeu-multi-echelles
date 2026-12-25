@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/vessel.radar.set.v1.schema.json",
+  "title": "vessel.radar.set",
+  "description": "The commander lets the radar of the vessel send, or only listen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "on"
+  ],
+  "properties": {
+    "on": {
+      "type": "boolean",
+      "description": "Whether the radar sends."
+    }
+  }
+}

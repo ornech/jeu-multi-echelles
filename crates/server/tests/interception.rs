@@ -1,4 +1,4 @@
-//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T34).
+//! Pirates' interception on the starting world (`specs/noyau/interception.md`, IN-T01 to IN-T40).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -395,12 +395,8 @@ fn a_defeated_vessel_drifts_until_its_engines_are_repaired() {
         Err("departure.propulsion_damaged".to_owned())
     );
     voyage.kernel.advance_to(repaired).unwrap();
-    assert!(
-        voyage
-            .kernel
-            .interception_of(voyage.player, repaired)
-            .is_none()
-    );
+    let view = voyage.kernel.interception_of(voyage.player, repaired);
+    assert!(view.is_none_or(|view| view.damage.is_none() && view.aftermath.is_none()));
     // Still on the flight it was attacked on: only that one holds it back now.
     assert_eq!(
         voyage.order_clearance(repaired),
@@ -1448,4 +1444,201 @@ fn pirates_who_see_a_vessel_come_fight_or_leave() {
             voyage.kernel.advance_to(met + 5_000).unwrap();
         }
     }
+}
+
+/// What a vessel shows of itself (specs/noyau/interception.md, section 3 ter).
+impl Voyage {
+    /// Cuts the transponder, the radar and the thrust of a flight.
+    fn hide(&mut self, tick: u64) {
+        self.transponder(tick, false);
+        self.radar(tick, false);
+        self.thrust(tick, 0);
+    }
+
+    fn radar(&mut self, tick: u64, on: bool) {
+        self.submit(tick, IntentBody::RadarSet { on })
+            .expect("switched");
+    }
+
+    fn thrust(&mut self, tick: u64, setpoint: i64) {
+        let manual = Some(kernel::ManualCommand {
+            setpoint,
+            backward: false,
+        });
+        self.submit(tick, IntentBody::ThrustCommand { manual })
+            .expect("commanded");
+    }
+
+    fn signature(&self, tick: u64) -> u32 {
+        self.kernel
+            .interception_of(self.player, tick)
+            .map_or(100, |view| view.signature)
+    }
+
+    /// On an ordinary flight from `departure`, for a loaded vessel.
+    fn leaving(departure: u64, change: impl Fn(&mut InterceptionPolicy)) -> Self {
+        let mut voyage = Self::under(change, true);
+        let destination = voyage.elsewhere();
+        voyage.kernel.advance_to(departure).unwrap();
+        voyage.order_departure(departure, destination).unwrap();
+        voyage
+    }
+}
+
+/// IN-T36: a vessel that cuts its engines, its transponder and its radar divides the danger of a
+/// departure by four; one that cuts nothing runs the danger of the place.
+#[test]
+fn a_vessel_that_shows_nothing_divides_the_danger_by_four() {
+    let attacked = |departure: u64, hidden: bool, chance: u32| {
+        let mut voyage = Voyage::leaving(departure, |policy| {
+            everywhere(chance)(policy);
+            policy.loses_track = 0;
+            policy.navy.as_mut().unwrap().silent = 0;
+        });
+        assert_eq!(voyage.signature(departure), 100);
+        if hidden {
+            voyage.hide(departure);
+            assert_eq!(voyage.signature(departure), 25);
+        }
+        voyage.attack_within(departure, 60).is_some()
+    };
+    let departure = (DEPARTURE..DEPARTURE + 40)
+        .step_by(4)
+        .find(|departure| attacked(*departure, false, 240))
+        .expect("a departure in danger");
+    // The highest chance of the place that brings nobody: what the draw of the departure asks.
+    let (mut quiet, mut met) = (0, 240);
+    while met - quiet > 1 {
+        let middle = (quiet + met) / 2;
+        if attacked(departure, false, middle) {
+            met = middle;
+        } else {
+            quiet = middle;
+        }
+    }
+    assert!(!attacked(departure, true, quiet * 4));
+    assert!(attacked(departure, true, quiet * 4 + 1));
+}
+
+/// IN-T37: a radar that only listens names the vessels whose transponder is on, and never tells
+/// of the pirates before they are in range.
+#[test]
+fn a_radar_that_listens_does_not_see_pirates_come() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let approach = u64::from(policy.approach);
+    let mut voyage = Voyage::leaving(DEPARTURE, everywhere(1000));
+    let since = voyage.attack_within(DEPARTURE, 30).expect("an attack");
+    let mut blind = Voyage::leaving(DEPARTURE, everywhere(1000));
+    blind.radar(DEPARTURE, false);
+    assert!(
+        blind
+            .kernel
+            .interception_of(blind.player, DEPARTURE)
+            .is_some_and(|view| view.passive)
+    );
+    let contact = blind.attack_within(DEPARTURE, 60).expect("an attack");
+    let open = |voyage: &Voyage, tick| {
+        let view = voyage.kernel.interception_of(voyage.player, tick);
+        view.and_then(|view| view.encounter)
+    };
+    assert_eq!(open(&blind, contact).unwrap().since + approach, contact);
+    assert!(contact >= since + approach);
+
+    let (mut near, _, there) = Voyage::near_pirates(|_| {}, true);
+    let before = near.blips(there);
+    near.radar(there, false);
+    let heard = near.blips(there);
+    assert!(before.iter().any(|blip| !blip.band.is_empty()));
+    assert!(heard.len() < before.len());
+    assert!(heard.iter().all(|blip| blip.band.is_empty()));
+}
+
+/// IN-T38: pirates on their way may lose a vessel that cuts everything before they are in range;
+/// not one whose engines still burn.
+#[test]
+fn a_vessel_that_hides_in_time_may_be_lost() {
+    for (loses_track, cuts_thrust) in [(1000, true), (0, true), (1000, false)] {
+        let mut voyage = Voyage::leaving(DEPARTURE, |policy| {
+            everywhere(1000)(policy);
+            policy.loses_track = loses_track;
+        });
+        let since = voyage.attack_within(DEPARTURE, 30).expect("an attack");
+        let view = voyage.kernel.interception_of(voyage.player, since).unwrap();
+        let contact = view.contact.unwrap();
+        let cargo = voyage.cargo();
+        voyage.hide(since + 1);
+        if !cuts_thrust {
+            voyage.thrust(since + 1, 5_000);
+        }
+        voyage.kernel.advance_to(contact - 1).unwrap();
+        assert!(!voyage.under_attack(contact - 1));
+        voyage.kernel.advance_to(contact).unwrap();
+        let lost = loses_track == 1000 && cuts_thrust;
+        assert_eq!(voyage.under_attack(contact), !lost);
+        let outcome = voyage.aftermath(contact).map(|told| told.outcome);
+        assert_eq!(outcome, lost.then_some(Outcome::Lost));
+        assert_eq!(voyage.cargo(), cargo);
+    }
+}
+
+/// IN-T39: a navy that finds a mute vessel summons it to name itself; its commander owes a fine
+/// past the time given, and nothing before.
+#[test]
+fn a_mute_vessel_is_summoned_then_fined() {
+    let policy = source().sources.interception.as_ref().unwrap();
+    let navy = policy.navy.as_ref().unwrap();
+    for obeys in [true, false] {
+        let mut voyage = Voyage::leaving(DEPARTURE, |policy| {
+            everywhere(0)(policy);
+            policy.navy.as_mut().unwrap().silent = 1000;
+        });
+        let (state, held) = (voyage.payer(), voyage.balance(voyage.player));
+        voyage.transponder(DEPARTURE, false);
+        let view = |voyage: &Voyage, tick| voyage.kernel.interception_of(voyage.player, tick);
+        let summoned = (DEPARTURE..DEPARTURE + 30)
+            .find(|&tick| {
+                voyage.kernel.advance_to(tick).unwrap();
+                view(&voyage, tick).unwrap().summons.is_some()
+            })
+            .expect("a summons");
+        let (name, until) = view(&voyage, summoned).unwrap().summons.unwrap();
+        assert_eq!(until, summoned + u64::from(navy.answer));
+        let snapshot = voyage.kernel.snapshot(summoned).unwrap();
+        let log = voyage.kernel.fact_log().clone();
+        let restored = Kernel::restore(&snapshot, log.clone(), log.head()).unwrap();
+        assert_eq!(
+            restored.interception_of(voyage.player, summoned),
+            view(&voyage, summoned)
+        );
+        if obeys {
+            voyage.transponder(until - 1, true);
+        }
+        voyage.kernel.advance_to(until).unwrap();
+        let told = view(&voyage, until);
+        if obeys {
+            assert!(told.is_none_or(|view| view.summons.is_none() && view.fined.is_none()));
+            assert_eq!(voyage.balance(voyage.player), held);
+            continue;
+        }
+        let paid = navy.fine.min(held);
+        assert_eq!(told.unwrap().fined, Some((name, navy.fine, paid)));
+        assert_eq!(voyage.balance(voyage.player), held - paid);
+        assert_eq!(voyage.kernel.fines_owed(voyage.player), navy.fine - paid);
+        assert!(voyage.balance(state) >= paid);
+        assert!(!voyage.under_attack(until));
+    }
+}
+
+/// IN-T40: the automatic approach that follows a jump burns the engines, unless the vessel sends
+/// nothing: it then glides unseen.
+#[test]
+fn an_approach_is_quiet_for_a_vessel_that_sends_nothing() {
+    let mut voyage = Voyage::at_berth(0, false);
+    let jumped = voyage.jump(|_| true) + 1;
+    voyage.kernel.advance_to(jumped).unwrap();
+    assert_eq!(voyage.signature(jumped), 100);
+    voyage.transponder(jumped, false);
+    assert_eq!(voyage.signature(jumped), 70);
+    voyage.radar(jumped, false);
+    assert_eq!(voyage.signature(jumped), 25);
 }
