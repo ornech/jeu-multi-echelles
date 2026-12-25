@@ -15,6 +15,8 @@ uniform float strength = 10.0;
 uniform float thickness = 0.03;
 // Towards the root of the sky, in the scene.
 uniform vec3 sunward = vec3(0.0, 0.0, 1.0);
+// How far, in the scene, what stands on the ground is before the haze.
+uniform float clear = 0.0;
 
 const int STEPS = 24;
 // Heights over which the air thins by a factor e, in the thickness of the shell.
@@ -105,7 +107,7 @@ void fragment() {
 
 	// The far side of the shell is drawn, at the depth where the air begins.
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX
-			* vec4(eye + ray * max(start * radius, 0.02), 1.0);
+			* vec4(eye + ray * max(start * radius, max(clear, 0.02)), 1.0);
 	// The compatibility renderer gives the clip space from -1 to 1, and the depth from 0 to 1.
 	DEPTH = clip.z / clip.w * 0.5 + 0.5;
 }

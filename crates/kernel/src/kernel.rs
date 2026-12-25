@@ -46,8 +46,8 @@ use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::pilot::{
-    PilotCircle, PilotContainer, PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel,
-    PilotView, PropulsionEngineView, PropulsionLevelView,
+    PilotCircle, PilotContainer, PilotEstablishment, PilotFlight, PilotImage, PilotJump,
+    PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
 };
 use crate::population::{Population, PopulationError};
 use crate::port_incident::{Gravity, PortPolice, Struck};
@@ -8438,7 +8438,42 @@ impl Kernel {
                 braking: p.braking,
             }),
             vessel: self.pilot_vessel(vessel, time_ms),
+            establishments: place
+                .into_iter()
+                .chain(
+                    progress
+                        .map(|p| p.destination)
+                        .filter(|to| Some(*to) != place),
+                )
+                .filter_map(|place| self.establishment(place))
+                .collect(),
         }))
+    }
+
+    /// What shows of a station from outside: `None` for a place without inhabitants.
+    fn establishment(&self, station: EntityId) -> Option<PilotEstablishment> {
+        let inhabitants: i64 = self
+            .population()
+            .cohorts()
+            .filter(|(_, cohort)| cohort.station == station)
+            .map(|(_, cohort)| cohort.headcount)
+            .sum();
+        if inhabitants == 0 {
+            return None;
+        }
+        Some(PilotEstablishment {
+            name: self.entities().place_name(station)?.to_string(),
+            inhabitants,
+            docks: self.entities().docks_of(station).unwrap_or(0),
+            stocks: self
+                .market()
+                .lines_of(i64::try_from(station.0).ok()?)
+                .filter(|(_, line)| line.stock > 0)
+                .filter_map(|(good, line)| {
+                    Some((String::from(self.good_designation(good)?), line.stock))
+                })
+                .collect(),
+        })
     }
 
     /// What PROP and DATA show of a vessel (specs/noyau/mfd-pilote.md, section 3.1).

@@ -13,10 +13,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, Aftermath, Armament, Attack, AuthBody,
     CounterClerk, CrewInvitation, CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges,
-    HandlingTask, Hello, Interception, LostGoods, NavyHail, Need, PilotContainer, PilotFlight,
-    PilotModule, PilotState, PilotVessel, PlayerInPort, Players, RadarBlip, RadarState,
-    ServerMessage, SettledBounty, SignalBody, Signed, StationPasser, StationPolice, StationShot,
-    StationTradeCounter, SystemDamage, WantedNotice, Whereabouts, reason,
+    HandlingTask, Hello, Interception, LostGoods, NavyHail, Need, PilotContainer,
+    PilotEstablishment, PilotFlight, PilotModule, PilotState, PilotStock, PilotVessel,
+    PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty, SignalBody, Signed,
+    StationPasser, StationPolice, StationShot, StationTradeCounter, SystemDamage, WantedNotice,
+    Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::{broadcast, watch};
@@ -1007,6 +1008,7 @@ impl Connection {
             velocity_mm_s: None,
             flight: None,
             vessel: None,
+            establishments: Vec::new(),
         };
         let kernel::PilotView::On(image) = port.pilot_view(character, time_ms) else {
             return Some(unavailable);
@@ -1047,6 +1049,20 @@ impl Connection {
                     braking: f.braking,
                 })
             }),
+            establishments: image
+                .establishments
+                .into_iter()
+                .map(|place| PilotEstablishment {
+                    name: place.name,
+                    inhabitants: place.inhabitants,
+                    docks: place.docks,
+                    stocks: place
+                        .stocks
+                        .into_iter()
+                        .map(|(good, stock_kg)| PilotStock { good, stock_kg })
+                        .collect(),
+                })
+                .collect(),
             vessel: image.vessel.map(|v| PilotVessel {
                 links: v.links.into_iter().map(vessel_link).collect(),
                 refuel: v.refuel.map(|view| refuel(view, decimals)),

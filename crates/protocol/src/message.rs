@@ -848,6 +848,9 @@ pub enum ServerMessage {
         /// What PROP and DATA show (specs/noyau/mfd-pilote.md, section 3.1).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         vessel: Option<PilotVessel>,
+        /// The establishment left and the one reached, as the windshield shows them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        establishments: Vec<PilotEstablishment>,
     },
     /// The onboard systems projection at a tick. It is independent of the room in which the
     /// character stands; the pilot view remains restricted to its own access rule.
@@ -873,6 +876,24 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         blips: Vec<RadarBlip>,
     },
+}
+
+/// What shows of an establishment from outside (specs/noyau/vue-pilote.md, section 3.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotEstablishment {
+    pub name: String,
+    pub inhabitants: i64,
+    pub docks: u32,
+    pub stocks: Vec<PilotStock>,
+}
+
+/// A good in store: its label key and how much of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotStock {
+    pub good: String,
+    pub stock_kg: i64,
 }
 
 /// The vessel of the character: masses in kg, thrust in N, exhaust velocity in m/s.

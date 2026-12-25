@@ -130,6 +130,40 @@ fn vp_t05_a_session_gets_the_pilot_image_at_each_tick() {
     }
 }
 
+/// VP-T15 (3.3): the image names the establishment the vessel is at, with its inhabitants and what it
+/// holds in store, for the windshield to show it.
+#[test]
+fn vp_t15_the_image_shows_the_establishment_and_its_stocks() {
+    let rig = rig_for(crews().players[0].0);
+    let client = open(&rig.server, 1);
+    let Some(ServerMessage::Pilot {
+        vessel: Some(vessel),
+        establishments,
+        ..
+    }) = client.conn.pilot(1)
+    else {
+        panic!("a pilot message with a vessel");
+    };
+    let [shown] = establishments.as_slice() else {
+        panic!("one establishment, moored: {establishments:?}");
+    };
+    assert_eq!(Some(&shown.name), vessel.berth.as_ref());
+    assert!(shown.inhabitants > 0 && shown.docks > 0 && !shown.stocks.is_empty());
+    let kernel = &world().kernel;
+    let (station, ..) = kernel
+        .docks()
+        .into_iter()
+        .find(|(_, name, _)| name == &shown.name)
+        .expect("a station with docks");
+    let held: i64 = (0..100)
+        .map(|good| kernel.station_stock(station, good))
+        .sum();
+    assert_eq!(
+        shown.stocks.iter().map(|one| one.stock_kg).sum::<i64>(),
+        held
+    );
+}
+
 /// VP-T05, negative: a character off any vessel gets the state `unavailable` and nothing else.
 #[test]
 fn vp_t05_a_character_ashore_gets_unavailable() {

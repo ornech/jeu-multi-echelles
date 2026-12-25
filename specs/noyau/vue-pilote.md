@@ -75,6 +75,8 @@ Il porte chaque astre du catalogue, avec sa clé de désignation, son rayon et, 
 
 Un vaisseau amarré ou en attente reçoit aussi `On`, sans `flight`.
 
+`establishments` décrit, vus de l'extérieur, l'établissement quitté ou d'amarrage et celui de destination, s'ils sont habités : `name`, `inhabitants`, `docks` et `stocks` (`good`, clé de libellé, et `stock_kg`). Le pare-brise en dessine la base (3.5).
+
 À chaque tick atteint, à côté des messages `radar` et `aboard`, chaque session authentifiée reçoit :
 
 ```json
@@ -112,7 +114,13 @@ Direction de la caméra (réponse de JF) :
 
 Près d'un astre, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
 
-La caméra ne descend jamais sous 1,0005 rayon du centre d'un astre (`lowest`) : à une base au sol, elle est juste au-dessus de la surface.
+La caméra ne descend jamais sous `eye_m` (25 m) au-dessus du sol d'un astre.
+
+**Arrivée au sol** (demande de JF du 2026-12-25 : « on n'a plus l'impression d'avancer ») :
+
+- **Trajectoire.** Une longue descente en pente douce, toujours vers la base, dans le repère du sol qui tourne ; aucun glissement de côté. Le changement de latitude du globe se fait plus haut, en route.
+- **Sol de près.** Sous 8 % du rayon, le sol est calculé au mètre et non plus peint sur la sphère : relief, parcelles là où la carte est verte, houle en mer, brume. Grain : `carte-textures.md`, 3.4.
+- **Base.** À moins de 60 km, la base se dessine en volume : aires d'atterrissage (une par quai), aérogare, tour, hangars, balisage, logements selon le nombre d'habitants, sous dômes là où l'air manque. Ses **stocks réels** se comptent : un conteneur par tranche entamée de 10 t d'une marchandise, à sa couleur, une cuve par tranche de 40 t pour ce qui coule, 600 conteneurs et 24 cuves au plus. Disposition et aspect : CHOIX FICTIF, réglages `bases` de `client/data/pilote.json`.
 
 **MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages, sous-pages et convention des touches.
 
@@ -166,6 +174,8 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T12 | 3.6 | Une suite de messages donnée fait avancer la barre d'un cran par type reçu pour la première fois, affiche le libellé du dernier type reçu, et montre la vue du bord après le dernier type attendu, pas avant. | exemple |
 | VP-T13 | 3.6 | La ligne du chargé affiche un seul élément à la fois ; la suite des éléments porte un par fichier local, une par astre du ciel, et les lignes du bord, du pilote et du radar, chacune une seule fois même si le type revient ; la ligne d'attente nomme les types manquants ; aucun appel à l'agent de vues n'est fait pendant le chargement. | exemple |
 | VP-T14 | 3.6 | Un serveur qui n'envoie que `aboard` et `radar` laisse la barre en place et, passé le délai, affiche le motif nommant le ciel et le pilote. | négatif |
+| VP-T15 | 3.3 | L'image porte l'établissement de départ et sa destination, avec habitants, quais et stocks. | exemple |
+| VP-T16 | 3.5 | Sur plusieurs trajets vers une base au sol, sous 100 km le vaisseau avance toujours vers elle, sans dérive de côté, sur une pente de moins de 35 % ; la base apparaît avec le nombre de conteneurs et de cuves de ses stocks. | propriété |
 | VP-T11 | VP-I4, A12 | Les scripts de la vue pilote ne contiennent aucun astre, classe ni genre du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 
 ## 6. Cas limites

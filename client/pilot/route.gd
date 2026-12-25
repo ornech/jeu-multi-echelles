@@ -15,13 +15,25 @@ const DAY_S := 86400.0
 const GROUND_SHARE := 1.01
 ## The most of an orbit a departure covers, in radians, and the least, in climbs.
 const LONGEST_LEAVING := PI / 2.0
-const LEAVING_CLIMBS := 3.0
+const LEAVING_CLIMBS := 1.5
 ## The most of an orbit the turn of an end carries on for, in radians times 27/4.
 const MOST_CAUGHT := 1.5
+## The same for an end on the ground, in radians, and the share of it over which the path goes with
+## the ground, no drift adding to the way made: the whole descent of an approach.
+const MOST_HELD := 1.6
+const HELD := 0.45
+## How far from its turn, in radians over the flight, an end still turns with the ground.
+const SAME_TURN := 0.05
+## How steeply a descent ends, and a climb starts, against its mean slope.
+const GLIDE := 0.8
+## The last share of a descent, over which the nose comes back level.
+const FLARE := 0.002
 ## A departure that goes up or down faster than this is not that of a place.
 const PLACE_RISES_M_S := 1.0
 ## The points at which the length of a curve is measured.
 const CURVE_STEPS := 128
+## The most the curve of a hop that joins an orbit from above goes along it, in radii of the orbit.
+const JOINING := 1.15
 
 
 ## The kind of route `flight` is shown on around `frame`: "approach" after a jump, "clearance"
@@ -111,10 +123,17 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 		if sort == "approach":
 			from = _emerging(from, to, orbit, float(body.radius_m) * float(settings.near_radii))
 		made.backwards = from.length() <= orbit * GROUND_SHARE and to.length() > orbit * GROUND_SHARE
-		made.pieces = _path(to, from, orbit, climb) if made.backwards \
-				else _path(from, to, orbit, climb)
+		var joining := INF if sort == "approach" else orbit * JOINING
+		made.pieces = _path(to, from, orbit, climb, joining) if made.backwards \
+				else _path(from, to, orbit, climb, joining)
 		if made.pieces.any(func(piece: Dictionary) -> bool: return piece.sort == "round"):
 			made.orbit_radius = orbit
+	for end: Array in [["start", from], ["end", to]]:
+		var place: Vector2 = end[1]
+		var with_place := place_rate(body, place, settings) * span
+		made[end[0] + "_place"] = with_place
+		made[end[0] + "_held"] = place.length() <= orbit * GROUND_SHARE \
+				and absf(made[end[0] + "_rate"] - with_place) < SAME_TURN
 	made.length = made.pieces.reduce(
 			func(sum: float, piece: Dictionary) -> float: return sum + piece.length, 0.0)
 	return made
@@ -135,8 +154,10 @@ static func _emerging(from: Vector2, to: Vector2, orbit: float, near: float) -> 
 
 
 ## The pieces of the shortest path from `from` to `to` out of `orbit`, `from` on the ground only when
-## `to` is; `climb` is the arc a climb or a descent takes.
-static func _path(from: Vector2, to: Vector2, orbit: float, climb: float) -> Array[Dictionary]:
+## `to` is; `climb` is the arc a climb or a descent takes,
+## `joining` the most a curve that joins the orbit from above goes along it.
+static func _path(from: Vector2, to: Vector2, orbit: float, climb: float,
+		joining := INF) -> Array[Dictionary]:
 	var turn := from.angle_to(to)
 	var sense := -1.0 if turn < 0.0 else 1.0
 	var arc := absf(turn)
@@ -165,7 +186,7 @@ static func _path(from: Vector2, to: Vector2, orbit: float, climb: float) -> Arr
 	# From above the place: a curve that joins the orbit just before the descent.
 	var joins := Vector2.from_angle(landing.angle) * orbit
 	var along := joins.normalized().orthogonal() * -sense
-	return [_curve(from, joins - along * from.distance_to(joins) * 0.5, joins), landing]
+	return [_curve(from, joins - along * minf(from.distance_to(joins) * 0.5, joining), joins), landing]
 
 
 static func _line(from: Vector2, to: Vector2) -> Dictionary:
@@ -174,7 +195,8 @@ static func _line(from: Vector2, to: Vector2) -> Dictionary:
 
 
 ## A piece round the body from `angle` over `arc`: at `radius`, but for `rise` below it at its start
-## and `fall` below it at its end, level at the other. Its length is that of the arc at `radius`.
+## and `fall` below it at its end, level at the other: a descent leaves the orbit without a break and
+## keeps an almost even slope to the ground. Its length is that of the arc at `radius`.
 static func _round(angle: float, sense: float, radius: float, arc: float, rise := 0.0,
 		fall := 0.0) -> Dictionary:
 	return {"sort": "round", "angle": angle, "sense": sense, "radius": radius, "rise": rise,
@@ -209,7 +231,8 @@ static func _near(body: Dictionary, at: Vector2, settings: Dictionary) -> bool:
 
 ## The vessel on the route at `time_ms`: {"position", "velocity", "nose"}. Before the departure, it
 ## turns with the place it leaves; past the arrival, it goes on along its orbit, or with the place
-## it reached.
+## it reached. On a climb from the ground or a descent to it, "ground" tells, finer than the position
+## can, how high it is and how far from the place: see `_over_ground`.
 static func at(made: Dictionary, time_ms: float) -> Dictionary:
 	var u: float = (time_ms - made.departure_ms) / 1000.0 / made.span_s
 	if made.kind == "approach":
@@ -226,16 +249,27 @@ static func at(made: Dictionary, time_ms: float) -> Dictionary:
 			covered = 1.0 - pow(1.0 - x, 4.0)
 			pace = 4.0 * pow(1.0 - x, 3.0)
 		_:
-			covered = _climbed(x)
-			pace = _climbing(x)
+			covered = x * x * x * (10.0 + x * (-15.0 + 6.0 * x))
+			pace = 30.0 * pow(x * (1.0 - x), 2.0)
 	var there := _along(made, covered * made.length)
 	var turned := _turned(made, u)
 	var risen := _caught(made.get("rise_rate", 0.0), x, made.get("rise_most", 0.0), 0.5)
 	var position: Vector2 = there.position.rotated(turned.x) * (1.0 + risen.x)
 	var velocity: Vector2 = there.slope.rotated(turned.x) * (pace * made.length * (1.0 + risen.x)) \
 			- position.orthogonal() * turned.y + position / (1.0 + risen.x) * risen.y
-	return {"position": position, "velocity": velocity / made.span_s,
+	var found := {"position": position, "velocity": velocity / made.span_s,
 			"nose": there.nose.rotated(turned.x)}
+	if there.has("gone") and is_zero_approx(risen.x):
+		found.ground = _over_ground(made, there, u, turned.x)
+	return found
+
+
+## Where the vessel is from the place its climb starts from, or its descent leads to ("end"): its
+## distance to the centre, in metres, and the angle from the place, in radians, the way angles grow.
+static func _over_ground(made: Dictionary, there: Dictionary, u: float, turned: float) -> Dictionary:
+	var ends: bool = there.last != made.backwards
+	var place: float = made.end_place * (1.0 - u) if ends else -made.start_place * u
+	return {"end": ends, "radius_m": there.radius, "angle": there.gone + turned + place}
 
 
 ## The point of the path at `distance` from its start, before it turns: its position, the change of
@@ -268,11 +302,30 @@ static func _along(made: Dictionary, distance: float) -> Dictionary:
 			var radius: float = piece.radius
 			var climbing := 0.0
 			if piece.rise != 0.0 or piece.fall != 0.0:
-				radius -= piece.rise * (1.0 - x) * (1.0 - x) + piece.fall * x * x
-				climbing = 2.0 * (piece.rise * (1.0 - x) - piece.fall * x) / piece.length
-			return {"position": out * radius, "nose": side * way,
-					"slope": (out * climbing + side * (radius / piece.radius)) * way}
+				var up := _glide(x)
+				var down := _glide(1.0 - x)
+				radius -= piece.rise * (1.0 - up.x) + piece.fall * (1.0 - down.x)
+				climbing = (piece.rise * up.y - piece.fall * down.y) / piece.length
+			slope = (out * climbing + side * (radius / piece.radius)) * way
+			var level := side * way
+			if piece.rise != 0.0:
+				level = level.slerp(slope.normalized(), smoothstep(0.0, FLARE, x))
+			elif piece.fall != 0.0:
+				level = level.slerp(slope.normalized(), smoothstep(0.0, FLARE, 1.0 - x))
+			var on := {"position": out * radius, "nose": level, "slope": slope}
+			if piece.rise != 0.0 or piece.fall != 0.0:
+				on.radius = radius
+				on.last = piece.fall != 0.0
+				on.gone = piece.sense * (left - piece.length if on.last else left) / piece.radius
+			return on
 	return {"position": position, "slope": slope, "nose": slope}
+
+
+## The share of its height a climb has gained at the share `x` of its way, and its rate: an even
+## slope off the ground, level at the top.
+static func _glide(x: float) -> Vector2:
+	return Vector2(x * (GLIDE + x * (3.0 - 2.0 * GLIDE + x * (GLIDE - 2.0))),
+			GLIDE + x * (6.0 - 4.0 * GLIDE + x * (3.0 * GLIDE - 6.0)))
 
 
 ## The angle the path has turned by at `u` durations, and its rate: the path leaves with the place
@@ -282,9 +335,26 @@ static func _turned(made: Dictionary, u: float) -> Vector2:
 		return Vector2(made.start_rate * u, made.start_rate)
 	if u > 1.0:
 		return Vector2(made.end_rate * (u - 1.0), made.end_rate)
-	var leaving := _caught(made.start_rate, u)
-	var reaching := _caught(made.end_rate, 1.0 - u)
+	var leaving := _followed(made.start_rate, u) if made.start_held else _caught(made.start_rate, u)
+	var reaching := _followed(made.end_rate, 1.0 - u) if made.end_held \
+			else _caught(made.end_rate, 1.0 - u)
 	return Vector2(leaving.x - reaching.x, leaving.y + reaching.y)
+
+
+## A turn at `rate` for the share `HELD` of at most one duration, then back to nothing: the higher the
+## rate, the shorter.
+static func _followed(rate: float, u: float) -> Vector2:
+	if is_zero_approx(rate):
+		return Vector2.ZERO
+	var over := minf(1.0, MOST_HELD / absf(rate))
+	var x := minf(u / over, 1.0)
+	if x <= HELD:
+		return Vector2(rate * over * x, rate)
+	var left := 1.0 - HELD
+	var t := (x - HELD) / left
+	var back := (1.0 - t) * (1.0 - t)
+	return Vector2(rate * over * back * (HELD * (1.0 + 2.0 * t) + left * t),
+			rate * (1.0 - t) * (1.0 - 3.0 * t - 6.0 * t * HELD / left))
 
 
 ## A turn that starts at `rate` and comes back to nothing, over at most `longest` durations: the
@@ -314,10 +384,6 @@ static func _rate(from: Vector2, velocity: Array) -> float:
 ## From 0 to 1, starting and ending level, without a jump of the rate nor of its change.
 static func _climbed(x: float) -> float:
 	return x * x * x * x * (35.0 + x * (-84.0 + x * (70.0 - 20.0 * x)))
-
-
-static func _climbing(x: float) -> float:
-	return 140.0 * pow(x * (1.0 - x), 3.0)
 
 
 ## The integral of `_climbed` from 0.

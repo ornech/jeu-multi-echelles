@@ -15,6 +15,8 @@ const GAP_FADE_MS := 10000.0
 ## The half angle, in radians, a body is seen under from where the camera starts looking for its
 ## horizon, and from where it always shows it.
 const HORIZON_FADE := Vector2(PI / 6.0, PI / 3.0)
+## The share of a hop over which the globe turns from the base left to the one of arrival.
+const HOP_LEAN := Vector2(0.15, 0.65)
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Route := preload("res://pilot/route.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
@@ -39,9 +41,9 @@ var cut_short := false
 ## The way the vessel looked when its flight was cut, or when its jump started: with its engines
 ## stopped, it does not turn.
 var _held := Vector2.ZERO
-## Body label key to the latitude, in radians, the vessel was over when its last flight started, or
-## when it was cut (see `latitude`).
-var _latitudes: Dictionary = {}
+## Body label key to the lean of its globe when the last flight started, or when it was cut (see
+## `lean`), in the frame that turns with the body.
+var _leans: Dictionary = {}
 ## The `route` parameters of pilote.json, for the pages of the NAV; without them they show the
 ## trajectory of the kernel.
 var route_settings: Dictionary = {}
@@ -102,7 +104,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	var looked := aim(before, time, route_settings) if on() else Vector2.ZERO
 	var over := {}
 	for key in around():
-		over[key] = latitude(key, time)
+		over[key] = _leaning(key, time).lean
 	var left := _frame
 	var circled := not circling().is_empty()
 	var jumped := _jumping(pilot) and not _jumping(message)
@@ -121,17 +123,20 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 		pilot.y_m = before.y
 	if message.has("flight"):
 		if message.flight.get("departure_ms") != last_flight.get("departure_ms"):
-			_latitudes = over
+			_leans = over
 			if first:
 				for key: String in bodies:
-					_latitudes[key] = _ground_latitude(str(message.flight.get("from", "")), key)
+					_leans[key] = _based(str(message.flight.get("from", "")), key, Vector2(
+							float(message.flight.get("departure_x_m", 0)),
+							float(message.flight.get("departure_y_m", 0))),
+							float(message.flight.get("departure_ms", 0))).get("lean", Basis.IDENTITY)
 		last_flight = message.flight
 		cut_short = false
 	elif not last_flight.is_empty() \
 			and float(message.get("time_ms", 0)) < float(last_flight.get("arrival_ms", 0)):
 		if not cut_short:
 			_held = looked
-			_latitudes = over
+			_leans = over
 		cut_short = true
 	if circled and circling().is_empty() and not message.has("flight"):
 		# Out of the circle, the vessel goes straight on, its nose where it was.
@@ -196,28 +201,137 @@ static func spin(body: Dictionary, time_ms: float) -> float:
 	return deg_to_rad(angle / 1.0e9)
 
 
-## The latitude of `key` shown under the vessel at `time_ms`, in radians. The kernel's world is a plane
-## that crosses each body at its equator; the bases on the ground keep their longitude alone in
-## it. The globe is turned to put the real latitude of the base under the vessel, from that of
-## the start to that of the destination along the flight.
-func latitude(key: String, time_ms: float) -> float:
+## The turn of the globe of `key` at `time_ms`, before that of its meridians, in the scene of the
+## windshield. The kernel's world is a plane that crosses each body at its equator; the bases on the
+## ground keep their longitude alone in it. The globe leans to put the base the vessel leaves, then
+## the one it goes to, on that plane, at its real latitude. It keeps that lean all along the climb
+## and the descent, the ground sliding straight back; between the two, on the way round, it turns.
+func lean(key: String, time_ms: float) -> Basis:
+	var turned := _meridians(key, time_ms)
+	return turned * (_leaning(key, time_ms).lean as Basis) * turned.inverse()
+
+
+func _meridians(key: String, time_ms: float) -> Basis:
+	var angle := spin(bodies[key], time_ms)
+	return Basis(Vector3.UP, 0.0 if is_nan(angle) else angle)
+
+
+## The lean of `key` in the frame that turns with it: {"lean"}, and, over a base, or before and after
+## the turn between two, that base: {"base"}, as `_based`. `whole` goes from 1 to 0 in the turn.
+func _leaning(key: String, time_ms: float) -> Dictionary:
 	if moored():
-		return _ground_latitude(str(pilot.vessel.berth), key)
-	var from := float(_latitudes.get(key, 0.0))
-	if last_flight.is_empty() or cut_short:
-		return from
-	var to := 0.0 if bool(last_flight.get("clearance", false)) \
-			else _ground_latitude(str(last_flight.get("to", "")), key)
-	return lerpf(from, to, smoothstep(float(last_flight.departure_ms),
-			float(last_flight.arrival_ms), time_ms))
+		var here := _based(str(pilot.vessel.berth), key, Vector2(float(pilot.get("x_m", 0)),
+				float(pilot.get("y_m", 0))), float(pilot.get("time_ms", 0)))
+		if not here.is_empty():
+			return {"lean": here.lean, "base": here, "whole": 1.0}
+	var from: Basis = _leans.get(key, Basis.IDENTITY)
+	if last_flight.is_empty():
+		return {"lean": from, "base": {}, "whole": 1.0}
+	var left := _based(str(last_flight.get("from", "")), key, Vector2(
+			float(last_flight.get("departure_x_m", 0)), float(last_flight.get("departure_y_m", 0))),
+			float(last_flight.departure_ms))
+	var to := {} if bool(last_flight.get("clearance", false)) else _based(
+			str(last_flight.get("to", "")), key, Vector2(float(last_flight.get("arrival_x_m", 0)),
+			float(last_flight.get("arrival_y_m", 0))), float(last_flight.arrival_ms))
+	if cut_short or to.is_empty():
+		return {"lean": from, "base": left, "whole": 1.0}
+	var share := _leaned(time_ms)
+	var half := _between(from, to.lean, share)
+	var around_vessel := _straight(key, time_ms, from, to.lean) if share > 0.0 and share < 1.0 \
+			else Basis.IDENTITY
+	return {"lean": around_vessel * half, "base": left if share < 0.5 else to,
+			"whole": absf(share * 2.0 - 1.0)}
 
 
-## The latitude of the station `name` if it stands on the ground of `key`; otherwise 0.
-func _ground_latitude(name: String, key: String) -> float:
+## How far the globe has turned at `time_ms` from its lean at the departure to that at the arrival.
+func _leaned(time_ms: float) -> float:
+	var span := float(last_flight.arrival_ms) - float(last_flight.departure_ms)
+	var x := (time_ms - float(last_flight.departure_ms)) / maxf(span, 1.0)
+	match str(_plan(last_flight, route_settings).get("kind", "")):
+		"approach":
+			# The jump hid the turn.
+			return 1.0
+		"hop":
+			return smoothstep(HOP_LEAN.x, HOP_LEAN.y, x)
+	return smoothstep(0.0, 1.0, x)
+
+
+static func _between(from: Basis, to: Basis, share: float) -> Basis:
+	return Basis(from.get_rotation_quaternion().slerp(to.get_rotation_quaternion(), share))
+
+
+## The turn about the vertical of the vessel that makes the ground of `key` slide straight back while
+## its lean changes from `from` to `to`, in the frame that turns with the body.
+func _straight(key: String, time_ms: float, from: Basis, to: Basis) -> Basis:
+	if str(_plan(last_flight, route_settings).get("kind", "")) != "hop" or key != _frame:
+		return Basis.IDENTITY
+	var step := (float(last_flight.arrival_ms) - float(last_flight.departure_ms)) * 0.002
+	var under: Array[Vector3] = []
+	for time: float in [time_ms - step, time_ms + step]:
+		under.append(_between(from, to, _leaned(time)).inverse()
+				* (_meridians(key, time).inverse() * _above(key, time)))
+	var moved := _between(from, to, _leaned(time_ms)) * (under[1] - under[0])
+	var up := _meridians(key, time_ms).inverse() * _above(key, time_ms)
+	var east := moved.dot(Vector3.UP.cross(up))
+	return Basis(up, -(-1.0 if east < 0.0 else 1.0) * atan2(moved.y, absf(east)))
+
+
+## The way from the centre of `key` to the vessel, in the scene of the windshield.
+func _above(key: String, time_ms: float) -> Vector3:
+	var at: Vector2 = shown(time_ms, route_settings).position - orbit_point(bodies[key], time_ms)
+	return Vector3(at.x, 0.0, -at.y).normalized() if at.length() > 1.0 else Vector3.RIGHT
+
+
+## The base `name` standing at `at`, at `time_ms`, on the ground of `key`: its name, the angle of its
+## meridian in the frame that turns with the body, and the lean that puts it on the plane. Empty when
+## it is not on that ground.
+func _based(name: String, key: String, at: Vector2, time_ms: float) -> Dictionary:
 	for dock: Dictionary in docks:
-		if dock.name == name and dock.body == key:
-			return deg_to_rad(float(dock.get("latitude_ndeg", 0)) / 1.0e9)
-	return 0.0
+		if dock.name == name and dock.body == key and dock.has("latitude_ndeg"):
+			var turned := spin(bodies[key], time_ms)
+			var meridian := (at - orbit_point(bodies[key], time_ms)).angle() \
+					- (0.0 if is_nan(turned) else turned)
+			var out := Vector3(cos(meridian), 0.0, -sin(meridian))
+			return {"name": name, "meridian": meridian, "lean": Basis(Vector3.UP.cross(out),
+					deg_to_rad(float(dock.latitude_ndeg) / 1.0e9))}
+	return {}
+
+
+## What the windshield draws the ground under the vessel from, for the vessel at `at` seen at
+## `time_ms`: the body, the height of the eye, at least `eye_m`, how far the vessel is from the base
+## of that ground, in metres along the plane then aside, the turn of that ground about the
+## vertical, and the base. `gap` is what `scene` adds to the place of the vessel.
+func ground(at: Vector2, time_ms: float, eye_m: float, route: Dictionary, gap: Vector2) -> Dictionary:
+	var key := _below()
+	if not bodies.has(key):
+		return {}
+	var radius := float(bodies[key].radius_m)
+	var out := at - orbit_point(bodies[key], time_ms)
+	var height := out.length() - radius
+	var leant := _leaning(key, time_ms)
+	var base: Dictionary = leant.base
+	var place := Vector2.ZERO
+	var turned := 0.0
+	if not base.is_empty():
+		var up := _meridians(key, time_ms).inverse() * Vector3(out.x, 0.0, -out.y).normalized()
+		var own: Basis = (base.lean as Basis) * (leant.lean as Basis).inverse()
+		var there := own * up
+		var facing := Vector3(cos(base.meridian), 0.0, -sin(base.meridian))
+		var east := Vector3.UP.cross(facing)
+		place = Vector2(atan2(there.dot(east), there.dot(facing)), asin(clampf(there.y, -1.0, 1.0))) \
+				* radius
+		var ahead := own.inverse() * Vector3.UP.cross(there).normalized()
+		turned = Vector3.UP.cross(up).signed_angle_to(ahead, up)
+		var fine: Dictionary = {} if moored() else shown(time_ms, route).get("ground", {})
+		if moored():
+			height = 0.0
+			place = Vector2.ZERO
+		elif not fine.is_empty() and leant.whole == 1.0 \
+				and base.name == str(last_flight.get("to" if fine.end else "from", "")):
+			height = fine.radius_m * exp(gap.y) - radius
+			place = Vector2((fine.angle + gap.x) * radius, 0.0)
+	return {"body": key, "radius_m": radius, "height_m": sqrt(pow(maxf(height, 0.0), 2.0) + eye_m * eye_m),
+			"from_base": place, "turned": turned, "whole": leant.whole, "base": base.get("name", "")}
 
 
 ## The position of a body from the frame of the vessel at `time_ms`, in metres. The way common to
@@ -420,14 +534,14 @@ func ended_heading(flight: Dictionary, route: Dictionary) -> Vector2:
 			- Vector2(float(flight.departure_x_m), float(flight.departure_y_m))).normalized()
 
 
-## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Within `lowest`
-## radii of a body, it is pushed out along the radius to that distance, so it never jumps.
-func camera(at: Vector2, time_ms: float, lowest: float, route := {}) -> Dictionary:
+## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Lower than `eye_m`
+## metres over a body, it is pushed out along the radius to that height, so it never jumps.
+func camera(at: Vector2, time_ms: float, eye_m: float, route := {}) -> Dictionary:
 	var looking := aim(at, time_ms, route)
 	var position := at
 	for key in around():
 		var centre := orbit_point(bodies[key], time_ms)
-		var reach := float(bodies[key].radius_m) * lowest
+		var reach := float(bodies[key].radius_m) + eye_m
 		var out := position - centre
 		if out.length() < reach:
 			var side := out.normalized() if out.length() > 1.0 else -looking
@@ -454,12 +568,12 @@ func _framed(looking: Vector2, position: Vector2, margin_deg: float) -> Vector2:
 ## The scene of the windshield: each body around, in its direction from the camera, at most
 ## `bounded` metres away, its radius reduced in the same proportion. Its apparent size is exact.
 ## `down` is the offset of the body below, the camera keeping it below; `light` the way the light
-## of the root of the sky travels at that body, zero when it is the root.
-func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionary:
+## of the root of the sky travels at that body, zero when it is the root; `ground` as `ground`.
+func scene(now_ms: int, bounded: float, eye_m: float, route := {}) -> Dictionary:
 	var time := world_ms(now_ms)
 	var gap := _gap_left(now_ms)
 	var stands: Vector2 = shown(time, route).position.rotated(gap.x) * exp(gap.y)
-	var eye := camera(stands, time, lowest, route)
+	var eye := camera(stands, time, eye_m, route)
 	var placed: Array[Dictionary] = []
 	var down := Vector2.ZERO
 	for key in around():
@@ -469,10 +583,11 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 		var ratio := reduced / distance
 		placed.append({"body": key, "offset": offset * ratio,
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance,
-				"spin": spin(bodies[key], time), "latitude": latitude(key, time)})
+				"spin": spin(bodies[key], time), "lean": lean(key, time), "ratio": ratio})
 		if key == _below():
 			down = offset * ratio
 	return {"camera": eye, "bodies": placed, "down": down,
+			"ground": ground(stands, time, eye_m, route, gap),
 			"light": absolute(_frame, time).normalized() if bodies.has(_frame) else Vector2.ZERO}
 
 

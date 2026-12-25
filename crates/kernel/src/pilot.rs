@@ -30,6 +30,18 @@ pub struct PilotImage {
     /// `None` when the class of the vessel lacks a property of the convention of the flight
     /// (specs/noyau/mfd-pilote.md, section 3.1).
     pub vessel: Option<PilotVessel>,
+    /// The establishment left and the one reached, seen from the vessel.
+    pub establishments: Vec<PilotEstablishment>,
+}
+
+/// What shows of an establishment from outside (specs/noyau/vue-pilote.md, section 3.5).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PilotEstablishment {
+    pub name: String,
+    pub inhabitants: i64,
+    pub docks: u32,
+    /// Label key of each good in store and its quantity, by ascending identifier of the good.
+    pub stocks: Vec<(String, i64)>,
 }
 
 /// The vessel of the character: what PROP and DATA show. Masses, thrust and speeds in the

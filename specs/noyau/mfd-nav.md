@@ -86,7 +86,7 @@ Les deux sont déduits de l'état du moteur (cours du vaisseau). Ce sont des cro
 
 Pour l'affichage seul, au pare-brise comme sur NAV, le client remplace la droite du noyau, qui traverse l'astre, par une trajectoire continue en position, en vitesse et en orientation. Elle vaut pour les départs, les approches et les trajets entre deux lieux du même astre.
 
-- **Chemin** : le plus court. En ligne droite tant que l'astre ne gêne pas ; sinon le long d'une orbite basse, dans le sens le plus court ; montée depuis une base ou descente vers elle sur un petit arc.
+- **Chemin** : le plus court. En ligne droite tant que l'astre ne gêne pas ; sinon le long d'une orbite basse, dans le sens le plus court ; montée depuis une base ou descente vers elle sur un arc de 40° (`landing_arc_deg`), en pente douce.
 - **Vitesse** : un départ accélère puis garde son orbite jusqu'au saut ; une approche ralentit du début à la fin ; un trajet autour du même astre accélère jusqu'à mi-parcours, puis ralentit. L'arrivée se fait toujours à vitesse nulle.
 
 - **Reprise depuis une dérive** : un vol repris près de l'astre suit ce même chemin dès que la trajectoire du noyau traverse l'astre, courbe d'approche comprise. Il part au plus bas de l'orbite basse. Un vaisseau à la dérive que le noyau place sous cette orbite est montré sur elle.

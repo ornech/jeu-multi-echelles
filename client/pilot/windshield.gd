@@ -12,8 +12,19 @@ const GROUNDS := {
 ## under what a generic surface does.
 const WIDEST := 60.0
 const WIDEST_GENERIC := 9.0
+const GroundBase := preload("res://pilot/ground_base.gd")
 const Rings := preload("res://pilot/rings.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
+## Under this height, in radii, the ground of a body is drawn on a pane before the camera, exact,
+## instead of the facets of its sphere; the nearest the camera sees then, in the scene.
+const LOW := 0.08
+const NEAR := 0.01
+const NEAR_LOW := 0.0005
+## How far from the camera, in metres, all that stands on a base is nearer than: the ground and the
+## haze over it are drawn behind.
+const STANDING_M := 90000.0
+## How far the base below is drawn from, in metres.
+const BASE_SEEN_M := 60000.0
 ## How fast the camera gathers and loses its turn, in degrees a second squared.
 const TURN_GAIN_DEG_S2 := 20.0
 ## The real time between two images past which the camera takes its aim at once.
@@ -43,6 +54,11 @@ var _ringed: Dictionary = JSON.parse_string(
 ## Body label key to the light surface of its sphere.
 var _light_surfaces: Dictionary = {}
 var _world := Node3D.new()
+## The pane the ground is drawn on from near, and the body it shows, empty from afar.
+var _pane := MeshInstance3D.new()
+var low := ""
+## The base the vessel leaves or reaches, on the ground below.
+var base: GroundBase
 var _light := DirectionalLight3D.new()
 ## The turn of the camera from the nose of the vessel, for a view from the turret.
 var turn := Basis.IDENTITY
@@ -88,9 +104,18 @@ func _init(display: Dictionary) -> void:
 	# The windshield is a wide band: a vertical angle would stretch its sides.
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = float(settings.get("field_of_view", 80))
-	camera.near = 0.01
+	camera.near = NEAR
 	camera.far = float(settings.bounded_m) * 4.0
 	_world.add_child(camera)
+	var pane := QuadMesh.new()
+	pane.size = Vector2.ONE * 8.0
+	_pane.mesh = pane
+	_pane.position.z = -1.0
+	_pane.visible = false
+	_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	camera.add_child(_pane)
+	base = GroundBase.new(settings.bases)
+	_world.add_child(base)
 
 
 ## A point of the common plane in the scene: x along x, y away from the viewer, the normal up.
@@ -111,22 +136,19 @@ func facing(key: String, spin: float) -> float:
 
 
 ## The turn of the globe of `key`, `placed` in the scene (sky_state.gd): its meridians by its rotation,
-## then its latitude under the camera, about the axis level there from west to east; a body with rings
-## keeps its true pole, which no ground hides.
+## then the lean that puts its bases on the common plane; a body with rings keeps its true pole,
+## which no ground hides.
 func globe(key: String, placed: Dictionary) -> Basis:
 	var turned := Basis(Vector3.UP, facing(key, float(placed.spin)))
 	if _ringed.bodies.has(key):
 		var pole: Array = _ringed.bodies[key].pole
 		return Rings.tilt(float(pole[0]), float(pole[1])) * turned
-	var over := in_scene(-(placed.offset as Vector2))
-	if over.is_zero_approx():
-		return turned
-	return Basis(Vector3.UP.cross(over).normalized(), float(placed.latitude)) * turned
+	return (placed.lean as Basis) * turned
 
 
 ## Places the camera and the spheres for the sky at `now_ms`; returns the scene placed.
 func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
-	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest),
+	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.eye_m),
 			settings.get("route", {}))
 	var seen := {}
 	var distances := {}
@@ -166,7 +188,68 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	camera.look_at_from_position(Vector3.ZERO, in_scene(_shown_aim), upright(_shown_aim, _roll))
 	sunlight = camera.basis.inverse() * -_light.global_basis.z
 	camera.basis = camera.basis * turn
+	_show_ground(scene, sky.pilot.get("establishments", []))
 	return scene
+
+
+## Draws the ground of the body below on the pane, when it is near, and the base that stands there, as
+## `establishments` tells it.
+func _show_ground(scene: Dictionary, establishments: Array) -> void:
+	var ground: Dictionary = scene.ground
+	var near := not ground.is_empty() and spheres.has(ground.body) and not rings.has(ground.body) \
+			and float(ground.height_m) < float(ground.radius_m) * LOW
+	if low != "" and spheres.has(low):
+		spheres[low].layers = 1
+		spheres[low].mesh.material.set_shader_parameter("low", false)
+	if atmospheres.has(low):
+		atmospheres[low].set_shader_parameter("clear", 0.0)
+	low = str(ground.body) if near else ""
+	_pane.visible = near
+	base.visible = false
+	camera.near = NEAR_LOW if near else NEAR
+	if not near:
+		return
+	var placed: Dictionary = scene.bodies.filter(
+			func(one: Dictionary) -> bool: return one.body == low)[0]
+	var unit := float(placed.ratio)
+	var up := in_scene(-(placed.offset as Vector2)).normalized()
+	var east := Vector3.UP.cross(up).rotated(up, float(ground.turned))
+	var land := Basis(east, up, east.cross(up))
+	var sphere: MeshInstance3D = spheres[low]
+	sphere.layers = 0
+	var material: ShaderMaterial = sphere.mesh.material
+	_pane.material_override = material
+	material.set_shader_parameter("low", true)
+	material.set_shader_parameter("to_land", land.inverse() * camera.basis)
+	material.set_shader_parameter("to_body", sphere.basis.orthonormalized().inverse() * land)
+	material.set_shader_parameter("height_m", float(ground.height_m))
+	material.set_shader_parameter("radius_m", float(ground.radius_m))
+	material.set_shader_parameter("from_base", ground.from_base)
+	material.set_shader_parameter("whole", smoothstep(0.0, 0.3, float(ground.whole)))
+	material.set_shader_parameter("behind", STANDING_M * 1.2 * unit)
+	if atmospheres.has(low):
+		atmospheres[low].set_shader_parameter("clear", STANDING_M * unit)
+	var away := Vector3(-ground.from_base.x, 0.0, ground.from_base.y)
+	if str(ground.base).is_empty() or float(ground.whole) < 1.0 or away.length() > BASE_SEEN_M:
+		return
+	var known: Dictionary = {}
+	for one: Dictionary in establishments:
+		if one.name == ground.base:
+			known = one
+	base.build(str(ground.base), low, known)
+	base.stand(Transform3D(land, Vector3.ZERO) * on_ground(away, float(ground.radius_m),
+			float(ground.height_m)).scaled(Vector3.ONE * unit), _light.global_basis.z)
+
+
+## Where the ground `away` metres from the vessel, on the horizontal, stands on a body of `radius_m`,
+## for an eye at `height_m`, in the axes of the land under the vessel: farther, it dips and leans.
+static func on_ground(away: Vector3, radius_m: float, height_m: float) -> Transform3D:
+	var angle := away.length() / radius_m
+	var towards := away.normalized()
+	var turned := Basis.IDENTITY if towards.is_zero_approx() \
+			else Basis(Vector3.UP.cross(towards), angle)
+	return Transform3D(turned, towards * radius_m * sin(angle)
+			+ Vector3.UP * (-2.0 * radius_m * pow(sin(angle / 2.0), 2.0) - height_m))
 
 
 ## Turns the aim shown towards `wanted` and rolls the vessel so the body at offset `down` stays
@@ -239,6 +322,7 @@ func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 		var known: bool = surfaces.get("bodies", {}).has(key.trim_prefix("body."))
 		material.set_shader_parameter("widest", WIDEST if known else WIDEST_GENERIC)
 		material.set_shader_parameter("water", bool(ground.get("water", false)))
+		material.set_shader_parameter("parcels", bool(ground.get("parcels", false)))
 	var surface := surface_of(key)
 	if surface != null:
 		material.set_shader_parameter("map", surface)

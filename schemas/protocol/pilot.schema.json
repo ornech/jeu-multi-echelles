@@ -588,6 +588,57 @@
           "description": "Fuel burnt per second at the class ceiling, in g/s."
         }
       }
+    },
+    "establishments": {
+      "type": "array",
+      "description": "The establishment left and the one reached, as the windshield shows them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "inhabitants",
+          "docks",
+          "stocks"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Proper noun of the establishment."
+          },
+          "inhabitants": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "docks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "good",
+                "stock_kg"
+              ],
+              "properties": {
+                "good": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label key of the good."
+                },
+                "stock_kg": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "if": {
