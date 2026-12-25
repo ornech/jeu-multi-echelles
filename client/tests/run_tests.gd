@@ -4343,7 +4343,7 @@ func test_pilot_no_step() -> bool:
 		var cuts := sky.cuts
 		var windshield := Windshield.new(settings)
 		root.add_child(windshield)
-		var rate := sky.place_rate(from)
+		var rate: float = SkyState.Route.place_rate(sky.bodies[_frame()], from, settings.route)
 		var last: Vector2 = windshield.show_sky(sky, 1).camera.position
 		var turned := windshield.camera.global_basis.get_rotation_quaternion()
 		var due := 1
@@ -4575,6 +4575,56 @@ func test_globe_under_base() -> bool:
 	var reached: Vector3 = sky.lean("body.earth", arrival).inverse() * shown.in_scene(end).normalized()
 	expect(absf(rad_to_deg(asin(reached.y)) - 45.965) < 0.1, "the flight does not lead over the base")
 	shown.free()
+	return true
+
+
+# Regression: at a berth on a moon, the nose pointed at the planet, and the ground of the base left
+# was drawn under the vessel, there as at a station. The ground is that of the body it stands on.
+func test_berth_on_a_moon() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var time := 7200000.0
+	var world := {"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000,
+			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366},
+			{"body": "body.moon", "radius_m": 1737400, "centre": "body.earth",
+			"orbit_radius_m": 385682357, "mean_motion_ndeg_per_day": 13128503567,
+			"initial_phase_ndeg": 118936969507, "rotation_initial_ndeg": 298963562782,
+			"rotation_ndeg_per_day": 13176358150}],
+			"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000},
+			{"name": "Crater", "body": "body.moon", "latitude_ndeg": -43300000000}]}
+	var moored := func(name: String, at: Vector2) -> SkyState:
+		var sky := SkyState.new()
+		sky.route_settings = settings.route
+		sky.take_sky(world)
+		var flight := _flight()
+		flight.merge({"from": "North", "to": name, "departure_ms": 0, "switch_at_ms": time / 2.0,
+				"arrival_ms": time, "end_ms": time, "departure_x_m": 6371000,
+				"arrival_x_m": at.x, "arrival_y_m": at.y}, true)
+		sky.take_pilot({"state": "on", "time_ms": time - 1000.0, "frame": "body.earth", "x_m": at.x,
+				"y_m": at.y, "flight": flight, "vessel": {"berth": null}}, 0)
+		sky.take_pilot({"state": "on", "time_ms": time, "frame": "body.earth", "x_m": at.x,
+				"y_m": at.y, "velocity_mm_s": [0, 0], "vessel": {"berth": name}}, 1)
+		return sky
+	for degrees: float in [-22.0, 90.0, 200.0]:
+		var out := Vector2.from_angle(deg_to_rad(degrees)) * 1737400.0
+		var at := SkyState.orbit_point({"centre": "body.earth", "orbit_radius_m": 385682357.0,
+				"mean_motion_ndeg_per_day": 13128503567.0, "initial_phase_ndeg": 118936969507.0},
+				time) + out
+		var sky: SkyState = moored.call("Crater", at)
+		var scene := sky.scene(1, 1.0e4, 25.0, settings.route)
+		expect(scene.ground.body == "body.moon" and scene.ground.base == "Crater"
+				and float(scene.ground.height_m) < 26.0, "the ground is not that of the moon")
+		expect(absf(out.normalized().dot(scene.camera.aim)) < 0.01, "the nose is not level")
+		expect((scene.down as Vector2).normalized().dot(out.normalized()) < -0.99,
+				"the moon is not below")
+		var later := time + 3600000.0
+		var there: Vector2 = sky.motion(later).position
+		var centre := SkyState.orbit_point(sky.bodies["body.moon"], later)
+		var turned := sky.spin(sky.bodies["body.moon"], later) - sky.spin(sky.bodies["body.moon"], time)
+		expect(there.distance_to(centre + out.rotated(turned)) < 100.0, "the place leaves the moon")
+	var station: SkyState = moored.call("Ring", Vector2(-6371000.0 * 1.06, 0.0))
+	var seen := station.scene(1, 1.0e4, 25.0, settings.route).ground as Dictionary
+	expect(seen.body == "body.earth" and float(seen.height_m) > 300000.0,
+			"the ground of the base left is under the station")
 	return true
 
 
