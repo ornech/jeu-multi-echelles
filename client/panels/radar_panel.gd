@@ -3,7 +3,7 @@ extends Control
 ## the character at the centre of a circle, the contacts within the scale around it,
 ## those whose course conflicts always, on its rim if need be; beside it the list of the contacts, the most dangerous first; under it the vessel chosen,
 ## how it passes and what it takes to join it. A click chooses. Positions are kept as pairs of
-## floats (64 bits): a two-dimensional vector holds 32 bits only, too coarse at 100 000 km.
+## floats (64 bits): a two-dimensional vector holds 32 bits only, too coarse at 30 000 km.
 
 signal join_pressed
 ## A contact came within the traffic distance.

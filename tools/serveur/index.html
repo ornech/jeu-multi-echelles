@@ -7,6 +7,7 @@
 <style>
 :root { color-scheme: dark; --fond: #101924; --carte: #192737; --trait: #354c60; --texte: #e6eef5; --doux: #b7c9da; --accent: #70d7bd; --alerte: #ffb3a0; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.5 system-ui, sans-serif; }
 main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; display: grid; gap: 1.25rem; }
 h1 { margin: 0; font-size: 1.6rem; }
@@ -27,9 +28,15 @@ label.case input { width: auto; }
 textarea { font: .85rem/1.4 ui-monospace, monospace; resize: vertical; }
 .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; margin-bottom: .75rem; }
 .defile { overflow-x: auto; }
+h3 { margin: 1.4rem 0 .4rem; font-size: 1rem; font-weight: 600; }
+.moment { font-size: 1.35rem; font-weight: 600; margin: 0; }
+.encart { border: 1px solid var(--alerte); border-radius: 8px; padding: .7rem .9rem; margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; }
+.encart p { margin: 0; flex: 1 1 20rem; }
+button.danger { border-color: var(--alerte); color: var(--alerte); }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: .45rem .75rem .45rem 0; border-top: 1px solid var(--trait); vertical-align: top; }
+th, td { text-align: left; padding: .45rem .75rem .45rem 0; border-top: 1px solid var(--trait); }
 th { color: var(--doux); font-weight: 500; border-top: 0; }
+td { vertical-align: middle; }
 td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
 #avis { min-height: 1.5rem; }
 #avis.refus { color: var(--alerte); }
@@ -62,13 +69,17 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
 </section>
 
 <section>
-  <h2>Partie</h2>
-  <p id="partie" class="doux">Lecture…</p>
+  <h2>Partie en cours</h2>
+  <p id="partie" class="moment">Lecture…</p>
+  <p id="partie-detail" class="doux"></p>
   <div class="rangee">
     <button id="sauver" disabled>Sauvegarder maintenant</button>
     <button id="nouvelle" disabled>Nouvelle partie</button>
+    <span id="partie-attente" class="doux" hidden>Arrête le serveur pour changer de partie.</span>
   </div>
+  <h3 id="titre-sauvegardes" hidden>Sauvegardes</h3>
   <div id="sauvegardes" class="defile"></div>
+  <div id="perdues" class="encart" hidden><p></p></div>
 </section>
 
 <section>
@@ -101,6 +112,7 @@ const REFUS = {
   "world.persistence_missing": "Aucune partie à sauvegarder pour l’instant.",
   "world.zero_state_mismatch": "Cette partie vient d’une version précédente du monde : elle ne peut plus être reprise. Commence une nouvelle partie.",
   "world.persistence_io": "Le dossier de la partie est illisible.",
+  "world.persistence_save_unknown": "Cette sauvegarde n’existe plus.",
   "world.persistence_format": "Le fichier de la partie est abîmé.",
   "manager.not_running": "Le serveur n’est pas lancé.",
   "manager.stop_pending": "Le serveur enregistre encore le monde. Attends quelques instants.",
@@ -144,8 +156,10 @@ function boutons() {
   $("lancer").disabled = occupe || s !== "stopped" || !partie || (partie.current !== null && !partie.current.fits);
   $("arreter").disabled = occupe || !["running", "starting"].includes(s);
   $("reseau").disabled = occupe || s !== "stopped";
-  $("sauver").disabled = occupe || !(partie && partie.current);
-  $("nouvelle").disabled = occupe || s !== "stopped";
+  $("sauver").disabled = occupe || !(partie && partie.current && partie.current.fits);
+  $("nouvelle").disabled = occupe || s !== "stopped" || !partie;
+  $("partie-attente").hidden = !["running", "starting", "elsewhere"].includes(s);
+  for (const b of document.querySelectorAll(".supprimer")) b.disabled = occupe;
   $("enregistrer").disabled = occupe;
   for (const b of document.querySelectorAll(".restaurer")) b.disabled = occupe || s !== "stopped";
 }
@@ -191,27 +205,37 @@ function bouton(texte, action, classe = "") {
   b.type = "button"; b.textContent = texte; b.className = classe; b.onclick = action;
   return b;
 }
+const taille = (octets) => octets < 1e6 ? "moins de 1 Mo" : `${Math.round(octets / 1e6).toLocaleString("fr-FR")} Mo`;
+const joueurs = (p) => p.users.map((u) => u.account).join(", ") || "cette machine seule";
+function supprimer(parties, question) {
+  if (confirm(`${question} Cette suppression est définitive.`))
+    agir("Suppression…", "/save/remove", { runs: parties.map((s) => s.run) }, parties.length > 1 ? "Sauvegardes supprimées." : "Sauvegarde supprimée.");
+}
 async function lirePartie() {
-  try { partie = await demander("/saves"); } catch (e) { $("partie").textContent = e.message; return; }
-  const p = partie.current;
-  $("partie").textContent = !p ? "Aucune partie : le premier lancement en crée une."
-    : p.fits ? `Partie en cours : ${moment(p)}, enregistrée le ${quand(p)}.`
-    : `La partie enregistrée le ${quand(p)} vient d’une version précédente du monde : commence une nouvelle partie.`;
-  const bonnes = partie.saves.filter((s) => s.fits), perdues = partie.saves.length - bonnes.length;
-  const zone = $("sauvegardes");
-  zone.replaceChildren();
-  if (bonnes.length) zone.append(tableau(["Sauvegarde", "Enregistrée le", "Utilisateurs", ""], bonnes.map((s) => [
-    moment(s), quand(s), s.users.map((u) => u.account).join(", ") || "Compte de cette machine",
+  try { partie = await demander("/saves"); }
+  catch (e) { $("partie").textContent = "Partie illisible"; $("partie-detail").textContent = e.message; return; }
+  const p = partie.current, perimee = p !== null && !p.fits;
+  $("partie").textContent = !p ? "Aucune partie" : perimee ? "Partie impossible à reprendre" : moment(p)[0].toUpperCase() + moment(p).slice(1);
+  $("partie-detail").textContent = !p ? "Le premier lancement en crée une."
+    : perimee ? `Le monde du jeu a changé depuis son enregistrement, le ${quand(p)}. Commence une nouvelle partie : tes utilisateurs et leurs vaisseaux sont conservés.`
+    : `Enregistrée le ${quand(p)}. Joueurs : ${joueurs(p)}.`;
+  $("nouvelle").className = perimee ? "principal" : "";
+  const bonnes = partie.saves.filter((s) => s.fits), perdues = partie.saves.filter((s) => !s.fits);
+  $("titre-sauvegardes").hidden = !bonnes.length;
+  $("sauvegardes").replaceChildren(...(bonnes.length ? [tableau(["Moment du jeu", "Enregistrée le", "Joueurs", "Taille", ""], bonnes.map((s) => [
+    moment(s), quand(s), joueurs(s), taille(s.bytes),
     [bouton("Restaurer", () => {
       if (confirm(`Restaurer la partie du ${quand(s)} (${moment(s)}) ? La partie en cours rejoint les sauvegardes.`))
         agir("Restauration…", "/restore", { run: s.run }, "Partie restaurée. Tu peux lancer le serveur.");
-    }, "restaurer")],
-  ])));
-  if (perdues) {
-    const note = document.createElement("p"), n = perdues > 1;
-    note.className = "doux";
-    note.textContent = `${perdues} sauvegarde${n ? "s" : ""} d’une version précédente du monde, qui ne ${n ? "peuvent" : "peut"} plus être reprise${n ? "s" : ""}.`;
-    zone.append(note);
+    }, "restaurer"), " ", bouton("Supprimer", () => supprimer([s], `Supprimer la sauvegarde du ${quand(s)} (${moment(s)}) ?`), "supprimer")],
+  ]))] : []));
+  const zone = $("perdues"), n = perdues.length;
+  zone.hidden = !n;
+  if (n) {
+    const place = taille(perdues.reduce((somme, s) => somme + s.bytes, 0)), nom = n > 1 ? `ces ${n} sauvegardes` : "cette sauvegarde";
+    const texte = document.createElement("p");
+    texte.textContent = `${n > 1 ? `${n} anciennes sauvegardes ne peuvent` : "1 ancienne sauvegarde ne peut"} plus être reprise${n > 1 ? "s" : ""} : le monde du jeu a changé depuis. Place occupée : ${place}.`;
+    zone.replaceChildren(texte, bouton(`Supprimer ${nom}`, () => supprimer(perdues, `Supprimer ${nom} (${place}) ? La partie en cours et les sauvegardes utilisables sont conservées.`), "danger supprimer"));
   }
   utilisateurs(); boutons();
 }
@@ -298,8 +322,9 @@ $("lancer").onclick = () => agir("Lancement…", "/start", { network: $("reseau"
 $("arreter").onclick = () => agir("Arrêt, enregistrement du monde…", "/stop", {}, "Serveur arrêté, partie enregistrée.");
 $("sauver").onclick = () => agir("Sauvegarde…", "/copy", {}, "Partie sauvegardée.");
 $("nouvelle").onclick = () => {
-  if (confirm("Commencer une nouvelle partie ? La partie en cours rejoint les sauvegardes."))
-    agir("Création du monde…", "/reset", {}, "Nouvelle partie prête. Tu peux lancer le serveur.");
+  const perimee = partie.current !== null && !partie.current.fits;
+  if (confirm(`Commencer une nouvelle partie ? ${perimee ? "L’ancienne, qui ne peut plus être reprise, sera effacée." : partie.current ? "La partie en cours rejoint les sauvegardes." : ""}`))
+    agir("Création du monde…", "/reset", { discard: perimee }, "Nouvelle partie prête. Tu peux lancer le serveur.");
 };
 $("reseau").onchange = portee;
 $("type").onchange = () => choix();

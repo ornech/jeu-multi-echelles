@@ -33,7 +33,7 @@ Une table du catalogue `convention_de_radar.json` (vue `specs/noyau/mcd/20-radar
 | Colonne | Valeur | Statut |
 | --- | --- | --- |
 | `genre_de_consultation` | `bridge` : genre de la pièce d'où se voit le radar (RB1) | DÉCISION DE CONCEPTION |
-| `portee` | 100 000 000 m (RB2) | CHOIX FICTIF, `provisoire` : portée unique, tout vaisseau équipé (RB4) ; `remplace_par` : portée de l'équipement radar et taille de la cible |
+| `portee` | 30 000 000 m (RB2, ramenée de 100 000 km à 30 000 km par JF le 2026-12-25) | CHOIX FICTIF, `provisoire` : portée unique, tout vaisseau équipé (RB4) ; `remplace_par` : portée de l'équipement radar et taille de la cible |
 
 ### 3.2 Image du radar
 

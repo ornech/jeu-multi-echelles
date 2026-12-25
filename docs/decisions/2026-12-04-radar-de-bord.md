@@ -15,7 +15,7 @@ Le radar du cockpit demandé par JF est un radar **de bord** : il montre les vai
 | N° | Choix | Statut |
 |---|---|---|
 | RB1 | Le radar de bord n'est vu que par les personnages qui se trouvent **sur la passerelle** de leur vaisseau. | DÉCISION DE CONCEPTION |
-| RB2 | Sa portée est de **100 000 km** autour du vaisseau. | CHOIX FICTIF, provisoire |
+| RB2 | Sa portée est de **30 000 km** autour du vaisseau (100 000 km avant la réponse de JF du 2026-12-25). | CHOIX FICTIF, provisoire |
 | RB3 | Le radar de bord passe **avant** le module du transpondeur : en attendant ce module, tous les transpondeurs émettent, et chaque voisin apparaît avec sa classe et son immatriculation (PR3) ; le format prévoit déjà le plot seul. | DÉCISION DE CONCEPTION |
 | RB4 | **Tout vaisseau** a un radar de bord. | DÉCISION DE CONCEPTION, simplification provisoire |
 | RB5 | Un vaisseau **amarré** a son radar éteint : rien n'apparaît tant qu'il est à quai. | DÉCISION DE CONCEPTION |

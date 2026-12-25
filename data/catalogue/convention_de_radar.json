@@ -2,7 +2,7 @@
   {
     "id": "radar",
     "genre_de_consultation": "bridge",
-    "portee": 100000000,
+    "portee": 30000000,
     "statut": "CHOIX FICTIF",
     "source": "aucune",
     "provisoire": "single_radar_range",

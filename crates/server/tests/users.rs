@@ -84,6 +84,63 @@ fn a_restored_save_brings_its_users_back() {
     std::fs::remove_dir_all(&folder).expect("test folder removed");
 }
 
+/// A save is deleted on demand, also while the server runs, and a game the present data no longer
+/// lets anyone resume does not become a save when a new one replaces it.
+#[test]
+fn saves_nobody_can_restore_do_not_pile_up() {
+    let folder = folder("saves");
+    let state = folder.join("world");
+    let mut manager = manager(&folder);
+    let first = starting::load(&root()).expect("starting world");
+    let (store, _, _) = Store::open(&state, first.kernel, &first.zero_snapshot).expect("first run");
+    let runs = |manager: &mut Manager| -> Vec<u64> {
+        let told = ask(manager, "/saves", &Value::Null).expect("saves");
+        let saves = told["saves"].as_array().expect("saves");
+        assert!(saves.iter().all(|save| save["bytes"].as_u64() > Some(0)));
+        saves.iter().filter_map(|s| s["run"].as_u64()).collect()
+    };
+    for _ in 0..3 {
+        ask(&mut manager, "/copy", &json!({})).expect("copy");
+    }
+    assert_eq!(runs(&mut manager), [4, 3, 2]);
+    ask(&mut manager, "/save/remove", &json!({ "runs": [4, 2] })).expect("deleted");
+    assert_eq!(runs(&mut manager), [3]);
+    assert!(state.join("current.json").exists());
+    for (body, reason) in [
+        (json!({ "runs": [4] }), "world.persistence_save_unknown"),
+        (
+            json!({ "runs": ["../current"] }),
+            "manager.request_malformed",
+        ),
+        (json!({}), "manager.request_malformed"),
+    ] {
+        assert_eq!(
+            ask(&mut manager, "/save/remove", &body),
+            Err(reason.to_owned())
+        );
+    }
+    drop(store);
+
+    // A game that can still be resumed is kept, whatever the page asks.
+    ask(&mut manager, "/reset", &json!({ "discard": true })).expect("new game");
+    assert_eq!(runs(&mut manager), [3, 1]);
+    let outdate = || {
+        let current = state.join("current.json");
+        let mut run: Value =
+            serde_json::from_slice(&std::fs::read(&current).expect("read")).expect("run");
+        run["zero_hash"] = json!("0".repeat(64));
+        std::fs::write(&current, run.to_string()).expect("written");
+    };
+    outdate();
+    ask(&mut manager, "/reset", &json!({ "discard": true })).expect("new game");
+    assert_eq!(runs(&mut manager), [3, 1]);
+    // Without that word, it is kept.
+    outdate();
+    ask(&mut manager, "/reset", &json!({})).expect("new game");
+    assert_eq!(runs(&mut manager).len(), 3);
+    std::fs::remove_dir_all(&folder).expect("test folder removed");
+}
+
 /// Two users have neither the same vessel nor the same invitation.
 #[test]
 fn users_share_neither_vessel_nor_invitation() {

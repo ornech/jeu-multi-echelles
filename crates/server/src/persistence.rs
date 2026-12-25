@@ -46,6 +46,8 @@ pub struct Save {
     pub users: Vec<Seat>,
     /// The date of its file, in seconds of the Unix time.
     pub written_s: u64,
+    /// The size of its file.
+    pub bytes: u64,
 }
 
 pub struct Store {
@@ -292,6 +294,15 @@ impl Store {
         Ok(runs)
     }
 
+    /// Deletes the save `run`; the current run is no save. The server may be running: it reads
+    /// no save.
+    pub fn remove(root: &Path, run: u64) -> Result<(), String> {
+        fs::remove_file(archive_of(root, run)).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => "world.persistence_save_unknown".to_owned(),
+            _ => "world.persistence_io".to_owned(),
+        })
+    }
+
     /// Whether a server holds the run folder.
     pub fn in_use(root: &Path) -> bool {
         root.exists() && lock_run(root).is_err_and(|e| e == "world.persistence_in_use")
@@ -351,8 +362,9 @@ fn replace_run(root: &Path, old: &SavedRun, next: &SavedRun) -> Result<(), Strin
 }
 
 fn describe(path: &Path) -> Result<Save, String> {
-    let written_s = fs::metadata(path)
-        .and_then(|data| data.modified())
+    let file = fs::metadata(path).map_err(|_| "world.persistence_io")?;
+    let written_s = file
+        .modified()
         .map_err(|_| "world.persistence_io")?
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -364,6 +376,7 @@ fn describe(path: &Path) -> Result<Save, String> {
         zero_hash: saved.zero_hash,
         users: saved.users,
         written_s,
+        bytes: file.len(),
     })
 }
 

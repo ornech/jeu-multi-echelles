@@ -1,5 +1,5 @@
 //! The manager of the server (`server manage`): a page on this machine that starts and stops
-//! `server run`, opens a new game, copies or restores a save, and keeps the list of the users
+//! `server run`, opens a new game, copies, restores or deletes a save, and keeps the list of the users
 //! with their vessels. The texts of the page are in `tools/serveur/index.html`; what is answered
 //! here is data and stable reasons.
 
@@ -75,22 +75,7 @@ impl Manager {
             ("GET", "/vessels") => self.vessels(),
             ("POST", "/start") => self.start(body["network"] == true),
             ("POST", "/stop") => self.stop(),
-            ("POST", "/reset") => {
-                self.stopped()?;
-                let users = users::for_new_run(&self.places.state)?;
-                let world = starting::load_with(&self.places.data, &users)?;
-                if Store::current(&self.places.state).is_ok_and(|run| run.is_none()) {
-                    // No game yet: the first start opens it with these users.
-                    return Ok(json!({ "run": 1 }));
-                }
-                Store::reset_with(
-                    &self.places.state,
-                    world.kernel,
-                    &world.zero_snapshot,
-                    &users,
-                )
-                .map(|run| json!({ "run": run }))
-            }
+            ("POST", "/reset") => self.reset(body["discard"] == true),
             ("POST", "/copy") => Store::copy(&self.places.state).map(|run| json!({ "run": run })),
             ("POST", "/restore") => {
                 self.stopped()?;
@@ -99,6 +84,17 @@ impl Manager {
                 let world = starting::load_with(&self.places.data, &save.users)?;
                 Store::restore(&self.places.state, run, &world.zero_snapshot)
                     .map(|run| json!({ "run": run }))
+            }
+            ("POST", "/save/remove") => {
+                let runs: Option<Vec<u64>> = body["runs"]
+                    .as_array()
+                    .and_then(|runs| runs.iter().map(Value::as_u64).collect());
+                for run in runs.ok_or("manager.request_malformed")? {
+                    Store::remove(&self.places.state, run)?;
+                    // Its number may serve again.
+                    self.saves.remove(&run);
+                }
+                Ok(json!({}))
             }
             ("POST", "/user") => users::set(
                 &self.places.state,
@@ -116,6 +112,28 @@ impl Manager {
             }
             _ => Err("manager.request_unknown".to_owned()),
         }
+    }
+
+    /// Opens a new game. The one it replaces joins the saves, unless the page discards it and
+    /// the present data no longer lets it be resumed: it would only be a save nobody can restore.
+    fn reset(&mut self, discard: bool) -> Result<Value, String> {
+        self.stopped()?;
+        let state = self.places.state.clone();
+        let users = users::for_new_run(&state)?;
+        let world = starting::load_with(&self.places.data, &users)?;
+        let current = Store::current(&state);
+        if current.as_ref().is_ok_and(Option::is_none) {
+            // No game yet: the first start opens it with these users.
+            return Ok(json!({ "run": 1 }));
+        }
+        let run = Store::reset_with(&state, world.kernel, &world.zero_snapshot, &users)?;
+        if let Ok(Some(old)) = current
+            && discard
+            && !self.fits(&old)
+        {
+            Store::remove(&state, old.run)?;
+        }
+        Ok(json!({ "run": run }))
     }
 
     /// Whether the server this manager started still runs.
@@ -265,6 +283,7 @@ impl Manager {
             "run": save.run,
             "world_ms": save.tick.saturating_mul(time.region_tick_ms),
             "written": save.written_s,
+            "bytes": save.bytes,
             "users": save.users,
             "fits": self.fits(save),
         }))

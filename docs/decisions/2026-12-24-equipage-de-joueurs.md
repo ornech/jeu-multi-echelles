@@ -32,6 +32,7 @@
 ### Serveur
 - `server manage` sert une page sur la machine du serveur seulement. Elle lance et arrête le serveur, garde ou restaure une partie, et inscrit les utilisateurs.
 - Restaurer garde la sauvegarde ; la partie en cours rejoint les sauvegardes.
+- La page supprime une sauvegarde, ou d'un coup toutes celles qu'une évolution des données du monde a rendues impossibles à reprendre. Une partie devenue impossible à reprendre n'est pas gardée quand une nouvelle la remplace ; la page l'annonce avant.
 - Un utilisateur a un nom, un vaisseau de départ et une invitation personnelle, créée par le serveur. Le vaisseau prend effet à la prochaine nouvelle partie, une nouvelle invitation au prochain lancement.
 - Les types de vaisseaux proposés sont une donnée : `vaisseaux_proposes` dans `data/monde-depart/partie.toml`.
 - Un utilisateur peut partir seul à bord : les autres places du vaisseau restent libres pour des joueurs.

@@ -8289,7 +8289,7 @@ func test_radar_page_clicked() -> bool:
 	radar.set_process(false)
 	for tick: int in [1, 2]:
 		view.take_radar(_radar_message(tick, [_blip(2000, 0, "A"), _blip(0, 8000, "B"),
-				_blip(50000000 - tick * 1000000, 0, "FAR")]))
+				_blip(25000000 - tick * 1000000, 0, "FAR")]))
 	radar._follow_scale(Time.get_ticks_msec())
 	expect(radar.scale_index == radar.scales.size() - 2 + 1, "shows %d" % radar.scale_index)
 	radar.pick(radar.LIST.position + Vector2(20.0, radar.ROW * 0.5))
@@ -8300,7 +8300,7 @@ func test_radar_page_clicked() -> bool:
 	expect(radar.chosen == "B", "the click on the circle chooses %s" % radar.chosen)
 	# Regression: contacts beyond the scale filled its rim and the list.
 	radar.set_scale_index(0)
-	radar.pick(radar.spot([5.0e7, 0.0]))
+	radar.pick(radar.spot([2.5e7, 0.0]))
 	expect(radar.chosen == "B", "a contact beyond the scale is chosen: %s" % radar.chosen)
 	expect(radar.rows().size() == 2, "the list shows %s beyond the scale" % [radar.rows()])
 	radar.automatic = true
@@ -8818,7 +8818,7 @@ func test_turret_targets() -> bool:
 	var instruments: Control = view.instruments
 	expect(instruments.visible, "the gunner has instruments")
 	view.radar.receive(_radar_message(1, [_blip(3.0e6, 4.0e6, "R01"), _blip(-2.0e7, 0.0, "R02"),
-			_blip(-4.0e7, 0.0, "")]), Time.get_ticks_msec())
+			_blip(-2.5e7, 0.0, "")]), Time.get_ticks_msec())
 	view._process(0.016)
 	expect(view.near_field.visible, "the barrels are seen without an attack")
 	expect(instruments.target().is_empty(), "nothing is selected at first")
@@ -8829,7 +8829,7 @@ func test_turret_targets() -> bool:
 	expect(instruments._targets.size() == 1, "%d echoes in range" % instruments._targets.size())
 	view.gunsight.range_asked.emit()
 	view._process(0.016)
-	expect(is_equal_approx(instruments.range_km, 100000.0) and instruments._targets.size() == 3,
+	expect(is_equal_approx(instruments.range_km, 30000.0) and instruments._targets.size() == 3,
 			"%d echoes at %.0f km" % [instruments._targets.size(), instruments.range_km])
 	instruments.step_target(1)
 	expect(instruments.selected == "R02", "then the next one, not %s" % instruments.selected)
