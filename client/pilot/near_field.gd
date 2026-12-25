@@ -4,7 +4,10 @@ extends SubViewportContainer
 ## and our own hull below.
 
 const Hull := preload("res://pilot/hull.gd")
+const Structure := preload("res://pilot/structure.gd")
 const Impact := preload("res://pilot/impact.gd")
+## The light the hulls get in the shade, times that of the sky.
+const SHADE := 1.7
 const OWN_LIVERY := Color(0.17, 0.33, 0.50)
 const BOLT := preload("res://pilot/bolt.gdshader")
 ## The light of the molten metal around its white heart.
@@ -16,6 +19,8 @@ const TORPEDO_WIDTH := 2.2
 const BLAST_M := 9.0
 const IMPACTS := 10
 const DECK_IMPACTS := 4
+## The shadows of what is close are drawn up to this far, and no nearer than the first of these.
+const SHADOWS_M := Vector2(60.0, 1500.0)
 const BOLTS := 48
 ## The gap between our hull and that of a vessel alongside, sideways and lengthways: far enough
 ## ahead to be whole in the windshield.
@@ -65,7 +70,6 @@ var _barrels: Array[Node3D] = []
 var _muzzle_flash: MeshInstance3D
 var _muzzle_light := OmniLight3D.new()
 var _canopy := Node3D.new()
-var _steel := StandardMaterial3D.new()
 
 
 func _init(ambient: Color) -> void:
@@ -84,11 +88,15 @@ func _init(ambient: Color) -> void:
 	environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = ambient
+	environment.ambient_light_energy = SHADE
 	camera.environment = environment
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.near = 0.3
 	camera.far = 20000.0
 	viewport.add_child(camera)
+	_light.shadow_enabled = true
+	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_light.shadow_blur = 0.6
 	viewport.add_child(_light)
 	var over_view := QuadMesh.new()
 	over_view.size = Vector2(2.0, 2.0)
@@ -112,9 +120,6 @@ func _init(ambient: Color) -> void:
 	_muzzle_light.light_color = Color(1.0, 0.76, 0.48)
 	_muzzle_light.omni_range = 3.0
 	camera.add_child(_muzzle_light)
-	_steel.albedo_color = Color(0.20, 0.22, 0.25)
-	_steel.metallic = 0.4
-	_steel.roughness = 0.5
 	camera.add_child(_canopy)
 	resized.connect(_build_canopy)
 	hide()
@@ -193,6 +198,7 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 		_hull.hide()
 	_place_own(combat)
 	_place_barrels(combat)
+	_light.directional_shadow_max_distance = _shaded_m()
 	for index in BOLTS:
 		var shown: bool = index < combat.bolts.size()
 		_bolts[index].visible = shown
@@ -209,6 +215,16 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 			molten.set_shader_parameter("light", tracer_light(away))
 			molten.set_shader_parameter("hot", TORPEDO if bolt.torpedo
 					else OUR_TRACER if bolt.ours else THEIR_TRACER)
+
+
+## How far the shadows are drawn, to the far end of the hulls shown.
+func _shaded_m() -> float:
+	var far := SHADOWS_M.x
+	for part: Array in [[_own, _own_of], [_hull, _hull_of], [_beside, _beside_of]]:
+		var hull: Node3D = part[0]
+		if hull != null and hull.visible:
+			far = maxf(far, hull.position.length() + Hull.dimensions(part[1]).z * 0.6)
+	return minf(far, SHADOWS_M.y)
 
 
 ## The half angle a tracer is seen under from `away` metres.
@@ -251,41 +267,47 @@ func _build_canopy() -> void:
 		return
 	var half := CANOPY_M * tan(deg_to_rad(camera.fov) / 2.0)
 	var reach := Vector2(half, half * size.y / size.x)
+	var kit := Structure.new(3)
+	kit.tiles = [0.8, 0.6, 48.0, 1.0, 12.0, 32.0]
 	for line: Array in CANOPY:
 		for index in line.size() - 1:
 			var from := Vector3(line[index].x * reach.x, line[index].y * reach.y, -CANOPY_M)
 			var to := Vector3(line[index + 1].x * reach.x, line[index + 1].y * reach.y, -CANOPY_M)
-			var bar := BoxMesh.new()
-			bar.size = Vector3(0.05, 0.075, from.distance_to(to) + 0.03)
-			var instance := MeshInstance3D.new()
-			instance.mesh = bar
-			instance.material_override = _steel
-			instance.transform = Transform3D(Basis.looking_at(to - from, Vector3.BACK), (from + to) / 2.0)
-			_canopy.add_child(instance)
+			kit.frame = Transform3D(Basis.looking_at(to - from, Vector3.BACK), (from + to) / 2.0)
+			kit.block(Vector3.ZERO, Vector3(0.05, 0.075, from.distance_to(to) + 0.03), Structure.PLATING,
+					Color(0.24, 0.25, 0.27), 0.008)
+			for bolt in 5:
+				kit.block(Vector3(0, 0.039, (bolt / 4.0 - 0.5) * from.distance_to(to) * 0.92), Vector3(0.012, 0.006, 0.012),
+						Structure.PLATING, Color(0.45, 0.45, 0.45))
+	_canopy.add_child(_made_of(kit))
 
 
-## A gun barrel whose mouth is at `mouth`: the tube, its sleeve and its muzzle brake.
+## A gun barrel whose mouth is at `mouth`: the tube, its sleeves, its rings and its muzzle brake.
 func _barrel(mouth: Vector3) -> Node3D:
-	var holder := Node3D.new()
+	var kit := Structure.new(7)
+	kit.tiles = [1.6, 1.1, 48.0, 1.0, 12.0, 32.0]
+	var steel := Color(0.42, 0.44, 0.47)
+	# The radius, then where the part begins and ends behind the mouth.
+	for part: Vector3 in [Vector3(0.075, 0.0, 6.0), Vector3(0.115, 0.0, 0.5), Vector3(0.10, 0.62, 0.68),
+			Vector3(0.095, 1.6, 1.66), Vector3(0.13, 2.2, 6.0), Vector3(0.155, 2.2, 2.3), Vector3(0.155, 3.0, 3.1)]:
+		kit.tube(mouth + Vector3(0, 0, part.z), mouth + Vector3(0, 0, part.y), part.x, part.x, Structure.PLATING,
+				steel, 20)
+	kit.tube(mouth - Vector3(0, 0, 0.004), mouth + Vector3(0, 0, 0.3), 0.07, 0.06, Structure.CELLS,
+			Structure.DARK * 0.3, 16)
+	for side: float in [-1.0, 1.0]:
+		kit.tube(mouth + Vector3(side * 0.12, -0.09, 6.0), mouth + Vector3(side * 0.12, -0.09, 1.7), 0.028, 0.028,
+				Structure.PLATING, steel * 0.7, 8)
+	kit.block(mouth + Vector3(0, 0.14, 3.6), Vector3(0.10, 0.10, 0.8), Structure.MACHINERY, steel, 0.02)
+	var holder := _made_of(kit)
 	camera.add_child(holder)
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.42, 0.45, 0.49)
-	steel.metallic = 0.3
-	steel.roughness = 0.55
-	# Radius, then where the part begins and ends behind the mouth.
-	for part: Vector3 in [Vector3(0.075, 0.0, 6.0), Vector3(0.115, 0.0, 0.55), Vector3(0.14, 2.2, 6.0)]:
-		var tube := CylinderMesh.new()
-		tube.top_radius = part.x
-		tube.bottom_radius = part.x
-		tube.height = part.z - part.y
-		tube.radial_segments = 20
-		var instance := MeshInstance3D.new()
-		instance.mesh = tube
-		instance.material_override = steel
-		instance.rotation.x = PI / 2.0
-		instance.position = mouth + Vector3(0, 0, (part.y + part.z) / 2.0)
-		holder.add_child(instance)
 	return holder
+
+
+func _made_of(kit: Structure) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = kit.mesh()
+	instance.material_override = Structure.paint()
+	return instance
 
 
 ## Our hull under the turret; at a berth its engines are out and its radiators folded.
@@ -295,8 +317,7 @@ func _place_own(combat: Node) -> void:
 		if _own != null:
 			_own.queue_free()
 		_own_of = combat.our_class
-		_own = Hull.build(Hull.dimensions(_own_of), OWN_LIVERY, hash(_own_of))
-		Hull.fit_deck(_own, Hull.dimensions(_own_of), Hull.post(_own_of), hash(_own_of))
+		_own = Hull.build(_own_of, OWN_LIVERY, hash(_own_of))
 		viewport.add_child(_own)
 	if _own == null:
 		return
@@ -318,7 +339,7 @@ func _place_beside(combat: Node) -> void:
 		if _beside != null:
 			_beside.queue_free()
 		_beside_of = beside
-		_beside = Hull.build(theirs, OWN_LIVERY, hash(beside))
+		_beside = Hull.build(beside, OWN_LIVERY, hash(beside))
 		Hull.moor(_beside, true)
 		viewport.add_child(_beside)
 	var ours := Hull.dimensions(combat.our_class)
@@ -342,7 +363,7 @@ func _place_hull(combat: Node, delta: float) -> void:
 				impact.reparent(viewport, false)
 				impact.hide()
 			_hull.queue_free()
-		_hull = Hull.build(combat.their_size(), Color(0.62, 0.16, 0.12), hash(of))
+		_hull = Hull.build(of, Color(0.62, 0.16, 0.12), hash(of))
 		_hull_of = of
 		viewport.add_child(_hull)
 		_hull.basis = Basis.looking_at(-combat.attacker.normalized())

@@ -290,8 +290,13 @@ func their_size() -> Vector3:
 
 ## The middle of our hull seen from the turret, whose eye stands above the deck.
 func hull_from_turret() -> Vector3:
-	var post := Hull.post(our_class)
-	return -Hull.on_deck(_our_size, post.x, post.y) - Vector3(0, float(settings.player.eye_m), 0)
+	return -Hull.mount(our_class) - Vector3(0, eye_m(), 0)
+
+
+## How high the eye of our gunner is over the foot of the turret, lower on a small craft, whose hull
+## would else be out of sight.
+func eye_m() -> float:
+	return minf(settings.player.eye_m, _our_size.y * 0.3)
 
 
 func turret_works() -> bool:
@@ -597,7 +602,7 @@ func _attacker_fires(delta: float) -> void:
 	var target := around * _our_size * 0.3 if hits \
 			else around.normalized() * (_our_size.z * 0.5 + rng.randf_range(8.0, 30.0))
 	if hits and at_turret and _armed:
-		target = hull_from_turret() + Hull.on_deck(_our_size, around.x * _our_size.x * 0.22,
+		target = hull_from_turret() + Hull.on_deck(our_class, around.x * _our_size.x * 0.22,
 				around.z * _our_size.z * 0.42)
 	var bolt := _shoot(false, attacker, target)
 	if hits:

@@ -16,5 +16,5 @@ void vertex() {
 void fragment() {
 	float thick = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	ALBEDO = colour;
-	ALPHA = min(strength * 2.5 * pow(1.0 - share, 1.5) * thick, 1.0);
+	ALPHA = min(strength * 2.0 * pow(1.0 - share, 2.0) * thick * thick, 1.0);
 }

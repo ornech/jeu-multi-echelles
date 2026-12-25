@@ -9689,13 +9689,16 @@ func test_turret_own_hull() -> bool:
 	view.man_turret(true)
 	view._process(0.016)
 	expect(near._own != null and near._own.visible, "our hull is seen from the turret")
-	var post := Hull.post(fight.our_class)
 	var size := Hull.dimensions(fight.our_class)
-	var under: Vector3 = fight.hull_from_turret() + Hull.on_deck(size, post.x, post.y)
-	expect(under.distance_to(Vector3(0, -float(fight.settings.player.eye_m), 0)) < 0.01,
-			"the deck is right below the eye, not at %s" % under)
+	var under: Vector3 = fight.hull_from_turret() + Hull.mount(fight.our_class)
+	expect(under.distance_to(Vector3(0, -fight.eye_m(), 0)) < 0.01,
+			"the turret is right below the eye, not at %s" % under)
+	for armed: String in ["light_freighter", "hopper", "hellas", "terechkova"]:
+		var by := Hull.mount("vessel_class." + armed)
+		var beside := Hull.on_deck("vessel_class." + armed, by.x + 4.0, by.z)
+		expect(beside.y <= by.y + 0.01, "nothing of a %s stands beside the eye of its gunner" % armed)
 	# The nose enters the view of a turret lowered as far as it goes.
-	var nose: Vector3 = fight.hull_from_turret() + Hull.on_deck(size, 0.0, -size.z * 0.4)
+	var nose: Vector3 = fight.hull_from_turret() + Hull.on_deck(fight.our_class, 0.0, -size.z * 0.4)
 	var lowest := float(fight.settings.player.pitch_deg[0])
 	var half_height := rad_to_deg(atan(tan(deg_to_rad(view.field_of_view() / 2.0)) * 9.0 / 16.0))
 	var below := rad_to_deg(atan2(nose.y, -nose.z))
@@ -9712,7 +9715,7 @@ func test_turret_own_hull() -> bool:
 	expect(not hits.is_empty(), "the attacker hits us")
 	for at: Vector3 in hits:
 		var on: Vector3 = at - fight.hull_from_turret()
-		expect(on.distance_to(Hull.on_deck(size, on.x, on.z)) < 0.05, "a hit lands on the deck, not at %s" % on)
+		expect(on.distance_to(Hull.on_deck(fight.our_class, on.x, on.z)) < 0.05, "a hit lands on the deck, not at %s" % on)
 	view.man_turret(false)
 	view._process(0.016)
 	expect(not near._own.visible, "our hull stays at the turret")
@@ -9762,7 +9765,7 @@ func test_vessel_hulls() -> bool:
 	for vessel_class: String in ["slocum", "nansen", "polo", "hopper"]:
 		var size := Hull.dimensions("vessel_class." + vessel_class)
 		expect(size.z > size.x and size.x > 1.0, "%s measures %s" % [vessel_class, size])
-		var hull: Node3D = Hull.build(size, Color.RED, 3)
+		var hull: Node3D = Hull.build("vessel_class." + vessel_class, Color.RED, 3)
 		expect(hull.get_child_count() > 0, "%s has a hull" % vessel_class)
 		hull.free()
 	return true
