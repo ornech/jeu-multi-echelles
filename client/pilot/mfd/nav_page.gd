@@ -33,7 +33,9 @@ static func paint(screen: Control) -> void:
 			screen.text(8, 38, PlanPage.position(screen), screen.YELLOW)
 			_vessel(screen, Flight.vessel(screen.sky, shown))
 		elif berth == null or str(berth).is_empty():
-			screen.text(8, 38, screen.texts.text("client.pilot.no_flight"), screen.YELLOW)
+			var circle: Dictionary = screen.sky.circling()
+			screen.text(8, 38, screen.texts.text("client.pilot.no_flight") if circle.is_empty()
+					else screen.t("nav.circle", {"to": circle.registration}), screen.YELLOW)
 			_vessel(screen, Flight.vessel(screen.sky, shown))
 		else:
 			screen.text(8, 38, PlanPage.position(screen), screen.YELLOW)

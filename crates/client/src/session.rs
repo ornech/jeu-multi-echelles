@@ -328,6 +328,17 @@ impl Session {
         self.submit_kind("vessel.join", payload).await
     }
 
+    /// Goes around the vessel joined, under thrust.
+    pub async fn vessel_circle(
+        &mut self,
+        radius_m: i64,
+        lap_s: i64,
+        retrograde: bool,
+    ) -> Result<ServerMessage, ClientError> {
+        let payload = json!({"radius_m": radius_m, "lap_s": lap_s, "retrograde": retrograde});
+        self.submit_kind("vessel.circle", payload).await
+    }
+
     /// Calls a tanker to the vessel in flight.
     pub async fn refuel_request(&mut self) -> Result<ServerMessage, ClientError> {
         self.submit_kind("vessel.refuel.request", json!({})).await

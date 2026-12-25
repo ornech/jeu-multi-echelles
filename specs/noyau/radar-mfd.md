@@ -55,7 +55,7 @@ La page RADAR dessine :
 - chaque plot à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ; un plot connu hors échelle est un trait sur le bord du cercle, dans sa direction ;
 - pour chacun des 20 plus proches à l'échelle, une étiquette ; les stations en orbite, comme repères ;
 - à côté, la **liste** des contacts et leur distance, les plus dangereux d'abord, marqués « ! » ;
-- dessous, la **cible**, en paramètres et valeurs : CIBLE, CLASSE, DIST, VIT, PASSE (passage au plus près), T, RENDEZ-VOUS et CARBURANT estimés, bouton JOINDRE ;
+- dessous, la **cible**, en paramètres et valeurs : CIBLE, CLASSE, DIST, VIT, PASSE (passage au plus près), T, RENDEZ-VOUS et CARBURANT estimés, bouton JOINDRE ; bord à bord ou pendant un cercle (`rendez-vous.md`, 3.4 ter) : CERCLE (rayon), TOUR, POUSSÉE, CONSO, AUTONOMIE, touches RAYON, TOUR, SENS et bouton CERCLE. Le vaisseau rejoint ou entouré n'est ni trafic ni danger ;
 - l'état : `client.radar.off` (vaisseau amarré) ou `client.radar.unavailable` (hors de la passerelle), sans plot.
 
 Un clic sur un plot, un trait du bord ou une ligne de la liste choisit la cible. L'échelle est **automatique** : elle montre l'agresseur ou le premier danger, la cible, sinon les trois contacts les plus proches. La touche PORTÉE passe aux échelles fixes, puis revient à l'automatique.

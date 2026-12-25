@@ -1066,6 +1066,7 @@ impl Connection {
                     to: j.to,
                 }),
                 orbit: v.orbit.map(pilot_orbit),
+                circle: v.circle.map(pilot_circle),
                 propulsion: v
                     .propulsion
                     .into_iter()
@@ -1213,6 +1214,7 @@ impl Connection {
                     to: j.to,
                 }),
                 orbit: v.orbit.map(pilot_orbit),
+                circle: v.circle.map(pilot_circle),
                 propulsion: v
                     .propulsion
                     .into_iter()
@@ -2199,6 +2201,23 @@ fn pilot_orbit(orbit: kernel::PilotOrbit) -> protocol::message::PilotOrbit {
         x_m: orbit.x_m,
         y_m: orbit.y_m,
         mean_motion_ndeg_per_day: orbit.mean_motion_ndeg_per_day,
+    }
+}
+
+fn pilot_circle(circle: kernel::PilotCircle) -> protocol::message::PilotCircle {
+    protocol::message::PilotCircle {
+        registration: circle.registration,
+        name: circle.name,
+        start_ms: circle.start_ms,
+        centre_x_m: circle.centre.x_m,
+        centre_y_m: circle.centre.y_m,
+        centre_velocity_x_mm_s: circle.centre_velocity_mm_s.0,
+        centre_velocity_y_mm_s: circle.centre_velocity_mm_s.1,
+        radius_m: circle.radius_m,
+        mean_motion_ndeg_per_day: circle.mean_motion_ndeg_per_day,
+        lap_ms: circle.lap_ms,
+        acceleration_mm_s2: circle.acceleration_mm_s2,
+        dry_ms: circle.dry_ms,
     }
 }
 

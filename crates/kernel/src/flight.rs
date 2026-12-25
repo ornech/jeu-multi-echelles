@@ -21,8 +21,11 @@ use crate::space::{OrbitalPoint, Ring, Space, SpaceError, orbital_motion};
 use crate::time::TickDuration;
 use crate::trajectory::{Motion, Trajectory, TurnEnd, whole};
 
+mod circling;
 mod mission;
 
+pub(crate) use circling::CIRCLING_PROGRAMMED;
+use circling::Circling;
 pub(crate) use mission::{Answer, Approach, Order, Pair};
 
 const TANK_FILLED: &str = "vessel.tank.filled";
@@ -243,6 +246,10 @@ pub enum VesselState {
     Adrift,
     /// With the drifting vessel it has joined.
     Alongside {
+        target: EntityId,
+    },
+    /// Around the vessel it has joined, under thrust (specs/noyau/rendez-vous.md, 3.4 ter).
+    Circling {
         target: EntityId,
     },
     /// Taken along by a vessel in flight.
@@ -633,6 +640,8 @@ enum Course {
         target: EntityId,
         drift: Drift,
     },
+    /// Around the vessel it has joined, under thrust.
+    Circling(Box<Circling>),
     /// Along with the flight of a tug.
     Towed {
         tug: EntityId,
@@ -909,7 +918,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 18] {
+    pub fn fact_types() -> [TypeRef; 19] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -929,6 +938,7 @@ impl Flight {
             CLEARANCE_PROGRAMMED,
             CLEARANCE_COMPLETED,
             JUMP_PROGRAMMED,
+            CIRCLING_PROGRAMMED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -1065,6 +1075,7 @@ impl Flight {
             RENDEZVOUS_PROGRAMMED => self.plan_rendezvous(fact, around, tick, "").map(drop),
             RESUMPTION_PROGRAMMED => self.plan_resumption(fact, around, tick, "").map(drop),
             FUEL_TRANSFERRED => self.check_transfer(fact, around).map(drop),
+            CIRCLING_PROGRAMMED => self.plan_circling(fact, around, tick, "").map(drop),
             TOW_PROGRAMMED => self.plan_tow(fact, around, tick, "").map(drop),
             CLEARANCE_PROGRAMMED => self.plan_clearance(fact, around, tick, "").map(drop),
             JUMP_PROGRAMMED => self.plan_braking(fact, around, tick, "").map(drop),
@@ -1117,6 +1128,7 @@ impl Flight {
                 }
                 _ => self.if_cut(vessel, tick),
             },
+            Some(Course::Circling(_)) => self.if_cut(vessel, tick),
             Some(Course::Holding { .. }) => Err(FlightError::TooClose),
             None if around.entities.moored_at(vessel).is_some() => Err(FlightError::TooClose),
             _ => Err(FlightError::NotAdrift),
@@ -1690,6 +1702,8 @@ impl Flight {
         let mut orbit = None;
         let (trip, after) = match self.courses.get(&target) {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => (None, Err(*drift)),
+            // Its circle is small: the flight aims at the centre.
+            Some(Course::Circling(circling)) => (None, Err(circling.centre)),
             Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => {
                 (None, Ok(*station))
             }
@@ -2051,18 +2065,23 @@ impl Flight {
         match self.courses.get(&vessel)? {
             Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
             Course::Orbiting(orbit) => Some(orbit.place),
+            Course::Circling(circling) => Some(circling.centre.from),
             _ => None,
         }
     }
 
-    /// The velocity of a vessel adrift or in orbit at `time_ms`, in millimetres a second.
+    /// The velocity of a vessel adrift, in orbit or on its circle at `time_ms`, in millimetres a second.
     pub(crate) fn drift_velocity(
         &self,
         vessel: EntityId,
         time_ms: i64,
         around: &Around,
     ) -> Option<(i64, i64)> {
-        self.drifting(vessel, around, time_ms)
+        let drift = match self.courses.get(&vessel) {
+            Some(Course::Circling(circling)) => circling.drift_at(time_ms).map(Some),
+            _ => self.drifting(vessel, around, time_ms),
+        };
+        drift
             .ok()?
             .map(|drift| (drift.velocity_x_mm_s, drift.velocity_y_mm_s))
     }
@@ -2227,11 +2246,14 @@ impl Flight {
 
     /// The fuel a vessel in flight has burned at `tick`, and the drift it would take there.
     fn if_cut(&self, vessel: EntityId, tick: u64) -> Result<(i64, Drift), FlightError> {
-        let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
-            return Err(FlightError::NotFlying);
-        };
         let time_ms = time_of(tick)?;
-        Ok((trip.burned(time_ms)?, trip.drift_at(time_ms)?))
+        match self.courses.get(&vessel) {
+            Some(Course::Flying(trip)) => Ok((trip.burned(time_ms)?, trip.drift_at(time_ms)?)),
+            Some(Course::Circling(circling)) => {
+                Ok((circling.burned(time_ms), circling.drift_at(time_ms)?))
+            }
+            _ => Err(FlightError::NotFlying),
+        }
     }
 
     /// A flight starts: the vessel leaves, and the engine will write how it ends at the first
@@ -2409,7 +2431,10 @@ impl Flight {
                     .plan_rendezvous(declared, around, tick, fact.id())
                     .ok()?;
                 // One that leaves a flight has burned what it flew.
-                if matches!(self.courses.get(&vessel), Some(Course::Flying(_))) {
+                if matches!(
+                    self.courses.get(&vessel),
+                    Some(Course::Flying(_) | Course::Circling(_))
+                ) {
                     let (burned, _) = self.launched(vessel, around, tick).ok()?;
                     self.destroy(vessel, burned);
                 }
@@ -2497,6 +2522,10 @@ impl Flight {
                     .transfer(unit, vessel, receiver, quantity.unsigned_abs())
                     .expect("only accepted facts are recorded");
             }
+            CIRCLING_PROGRAMMED => {
+                let circling = self.plan_circling(declared, around, tick, fact.id()).ok()?;
+                self.start_circling(vessel, circling, tick)?;
+            }
             TOW_PROGRAMMED => {
                 let trip = self.plan_tow(declared, around, tick, fact.id()).ok()?;
                 let towed = trip.towed?;
@@ -2532,12 +2561,14 @@ impl Flight {
             }
             FLIGHT_EXHAUSTED => {
                 self.destroy(vessel, read("burned")?);
-                let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
-                    return None;
+                let from = match self.courses.get(&vessel)? {
+                    Course::Flying(trip) => trip.origin,
+                    Course::Circling(circling) => circling.centre.from,
+                    _ => return None,
                 };
                 let drift = Drift {
                     start_ms: read("dry_at")?,
-                    from: trip.origin,
+                    from,
                     x_m: read("x")?,
                     y_m: read("y")?,
                     velocity_x_mm_s: read("velocity_x")?,
@@ -2673,6 +2704,19 @@ impl Flight {
                 ];
                 (FLIGHT_EXHAUSTED, &trip.cause, fields)
             }
+            Some(Course::Circling(circling)) => {
+                let end = circling.drift_at(circling.end_ms)?;
+                let fields = alloc::vec![
+                    ("vessel_id", id),
+                    ("dry_at", circling.end_ms),
+                    ("burned", circling.fuel),
+                    ("x", end.x_m),
+                    ("y", end.y_m),
+                    ("velocity_x", end.velocity_x_mm_s),
+                    ("velocity_y", end.velocity_y_mm_s),
+                ];
+                (FLIGHT_EXHAUSTED, &circling.cause, fields)
+            }
             Some(Course::Flying(trip))
                 if let Some((overdrive_pct, emerges_at)) =
                     self.jump_after(vessel, trip, around, tick) =>
@@ -2750,7 +2794,7 @@ impl Flight {
                 let fields = alloc::vec![("vessel_id", id), ("station", integer(*destination))];
                 (JUMP_EMERGED, cause, fields)
             }
-            // Only a flight and an approach are due.
+            // Only a flight, a circle and an approach are due.
             _ => return Err(FlightError::NotMoored),
         };
         let fields = fields
@@ -2815,6 +2859,9 @@ impl Flight {
             Some(Course::Orbiting(orbit)) => VesselState::Orbiting { place: orbit.place },
             Some(Course::Adrift(_)) => VesselState::Adrift,
             Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
+            Some(Course::Circling(circling)) => VesselState::Circling {
+                target: circling.target,
+            },
             Some(Course::Towed { tug }) => VesselState::Towed { tug: *tug },
             None => VesselState::Moored {
                 station: around
@@ -2860,6 +2907,7 @@ impl Flight {
             Some(Course::Flying(trip)) => {
                 self.tank(vessel) - trip.burned(time_ms.min(trip.end_ms))?
             }
+            Some(Course::Circling(circling)) => self.tank(vessel) - circling.burned(time_ms),
             _ => self.tank(vessel),
         })
     }
@@ -2999,6 +3047,7 @@ impl Flight {
             Course::Holding { station, .. } => Some(*station),
             Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
             Course::Orbiting(orbit) => Some(orbit.place),
+            Course::Circling(circling) => Some(circling.centre.from),
             _ => None,
         }
     }
@@ -3025,6 +3074,7 @@ impl Flight {
             Some(Course::Approaching {
                 glide: Some(glide), ..
             }) if time_ms < glide.end_ms => return glide.at(time_ms),
+            Some(Course::Circling(circling)) => return circling.at(time_ms),
             Some(Course::Orbiting(orbit)) => {
                 let at = orbit.motion(time_ms, around)?.position_nm;
                 return Ok(OrbitalPoint {

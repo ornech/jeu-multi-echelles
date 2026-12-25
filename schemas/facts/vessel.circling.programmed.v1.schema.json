@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.circling.programmed.v1.schema.json",
+  "title": "vessel.circling.programmed",
+  "description": "A vessel goes around the vessel it has joined, under the thrust of its engines (specs/noyau/rendez-vous.md, section 3.4 ter).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "radius_m",
+    "lap_s",
+    "retrograde"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "radius_m": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Radius of the circle, in metres."
+    },
+    "lap_s": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Time of a lap, in seconds."
+    },
+    "retrograde": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "1 for a clockwise circle, 0 otherwise."
+    }
+  }
+}

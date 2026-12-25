@@ -7,6 +7,7 @@ extends RefCounted
 ## client, with no extra data from the server.
 
 const Flight := preload("res://pilot/mfd/flight.gd")
+const Circling := preload("res://pilot/circling.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const TANK := Rect2(52, 94, 70, 140)
 const THRUST_AT := Vector2(285, 170)
@@ -24,7 +25,8 @@ static func reading(screen: Control) -> Dictionary:
 	var flow_ceiling := float(vessel.get("fuel_flow_g_s", 0)) / 1000.0
 	var thrusting := not flight.is_empty() and time < float(flight.end_ms) \
 			and time < float(flight.arrival_ms)
-	var acceleration: float = Flight.state(flight, time).thrust.length() if thrusting else 0.0
+	var acceleration: float = Flight.state(flight, time).thrust.length() if thrusting \
+			else Flight.circling_thrust(screen.sky, time)
 	var share := clampf(acceleration / ceiling, 0.0, 1.0) if ceiling > 0.0 else 0.0
 	var found := {"fuel": fuel, "capacity": float(vessel.get("tank_capacity_kg", 0)),
 			"flight": flight, "thrusting": thrusting, "acceleration": acceleration,
@@ -144,6 +146,12 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 		var towards := Vector2.from_angle(TAU * eighth / 8.0)
 		screen.draw_line(ATTITUDE_AT + towards * 60.0, ATTITUDE_AT + towards * 66.0, colour, 1.0,
 				true)
+	if now.acceleration > 0.0 and not now.thrusting:
+		var inwards := Circling.nose(screen.sky.circling(), screen.time_ms())
+		_needle(screen, inwards, colour, 3.0)
+		screen.centred(ATTITUDE_AT.x, 254, screen.t("prop.heading",
+				{"v": "%.1f" % fposmod(rad_to_deg(inwards.angle()), 360.0)}), colour, 14)
+		return
 	if now.flight.is_empty() or not now.thrusting:
 		screen.centred(ATTITUDE_AT.x, 254, screen.t("prop.engines_off"), colour, 14)
 		return

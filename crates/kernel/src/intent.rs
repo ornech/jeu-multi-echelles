@@ -222,6 +222,12 @@ pub enum IntentBody {
         registration: String,
         acceleration_mm_s2: i64,
     },
+    /// `vessel.circle` v1: the pilot goes around the vessel joined, under thrust.
+    VesselCircle {
+        radius_m: i64,
+        lap_s: i64,
+        retrograde: bool,
+    },
     /// `vessel.refuel.request` v1: the captain asks for a tanker to come and fill the tank.
     RefuelRequest,
     /// `vessel.fuel.give` v1: the pilot gives fuel to the vessel alongside.
@@ -380,6 +386,7 @@ impl IntentBody {
                 | IntentBody::NavReset
                 | IntentBody::TransponderSet { .. }
                 | IntentBody::VesselJoin { .. }
+                | IntentBody::VesselCircle { .. }
                 | IntentBody::FuelGive { .. }
                 | IntentBody::RefuelRequest
                 | IntentBody::DeliveryContractAccept { .. }

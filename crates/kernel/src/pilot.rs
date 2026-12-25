@@ -58,6 +58,8 @@ pub struct PilotVessel {
     pub jump_reserve_capacity: i64,
     /// The circle it travels around a body, even before it reaches it.
     pub orbit: Option<PilotOrbit>,
+    /// The circle it travels around a vessel under thrust, from its first lap.
+    pub circle: Option<PilotCircle>,
     /// The jump under way (specs/noyau/mfd-nav.md, section 3.5).
     pub jump: Option<PilotJump>,
     /// Propulsion engines installed aboard, by definition identifier.
@@ -80,6 +82,26 @@ pub struct PilotOrbit {
     pub y_m: i64,
     /// Negative for a retrograde orbit.
     pub mean_motion_ndeg_per_day: i64,
+}
+
+/// The circle a vessel holds around the one it joined, under the thrust of its engines
+/// (specs/noyau/rendez-vous.md, section 3.4 ter).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PilotCircle {
+    /// The vessel it goes around; empty when it has none.
+    pub registration: String,
+    pub name: String,
+    pub start_ms: i64,
+    /// Where the centre is at `start_ms`, and its constant velocity as (x, y) in mm/s.
+    pub centre: crate::space::OrbitalPoint,
+    pub centre_velocity_mm_s: (i64, i64),
+    /// The circle starts along the x axis; the first lap widens up to it.
+    pub radius_m: i64,
+    pub mean_motion_ndeg_per_day: i64,
+    pub lap_ms: i64,
+    pub acceleration_mm_s2: i64,
+    /// When the tank runs dry.
+    pub dry_ms: i64,
 }
 
 /// A jump under way: when it started and when the vessel emerges, world milliseconds, and the

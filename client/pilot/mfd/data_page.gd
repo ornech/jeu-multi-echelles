@@ -79,7 +79,7 @@ static func chosen(screen: Control) -> Dictionary:
 
 
 static func can_join(screen: Control) -> bool:
-	return chosen(screen).get("status") in ["adrift", "underway", "joining"] \
+	return chosen(screen).get("status") in ["adrift", "underway", "joining", "circling"] \
 			and PlanPage.acceleration(screen) > 0
 
 

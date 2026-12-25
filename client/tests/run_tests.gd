@@ -1722,6 +1722,9 @@ func test_vessel_beside() -> bool:
 	var filling := _pilot_message(-6.0e7, 0)
 	view.take_pilot(filling, Time.get_ticks_msec())
 	view._process(0.016)
+	expect(view.near_field.visible, "a vessel without a player, drifting with ours, is not seen")
+	view.radar.receive(_radar_message(2, [_blip(600.0, 0.0, "R01")]), Time.get_ticks_msec())
+	view._process(0.016)
 	expect(not view.near_field.visible, "a vessel gone is still seen")
 	filling.vessel["refuel"] = {"status": "filling", "name": "Ravitailleur"}
 	view.take_pilot(filling, Time.get_ticks_msec())
@@ -5098,6 +5101,117 @@ func test_radar_target_joined() -> bool:
 	expect("B" in str(radar.target_cells()), "the loss of the target is hidden")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
+	return true
+
+
+## The vessel on a circle of 1 km in laps of 10 minutes around "A", which drifts.
+func _circle_message(time_ms: int, retrograde := false) -> Dictionary:
+	var message := _pilot_message(5.0e7, 0)
+	message.time_ms = time_ms
+	message.vessel.erase("berth")
+	message.vessel.circle = {"registration": "A", "name": "Cible", "start_ms": 600000,
+		"centre_x_m": 50000000, "centre_y_m": 0, "centre_velocity_x_mm_s": 20000,
+		"centre_velocity_y_mm_s": 0, "radius_m": 1000, "lap_ms": 600000,
+		"mean_motion_ndeg_per_day": (-1.0 if retrograde else 1.0) * 360.0e9 * 144.0,
+		"acceleration_mm_s2": 110, "dry_ms": 6000000}
+	return message
+
+
+# RV-T12 (rendez-vous.md, 3.4 ter): the circle widens from the vessel joined, keeps its radius, and
+# goes straight on once dry; its speed is that of its places, its nose points at the centre.
+func test_circle_motion() -> bool:
+	var Circling := preload("res://pilot/circling.gd")
+	for retrograde: bool in [false, true]:
+		var circle: Dictionary = _circle_message(600000, retrograde).vessel.circle
+		expect((Circling.state(circle, 600000.0).out as Vector2).is_zero_approx(), "starts apart")
+		for time_ms: float in [700000.0, 900000.0, 1500000.0, 5000000.0, 6500000.0]:
+			var before: Vector2 = Circling.state(circle, time_ms - 1000.0).out
+			var after: Vector2 = Circling.state(circle, time_ms + 1000.0).out
+			var now: Dictionary = Circling.state(circle, time_ms)
+			var pace: Vector2 = now.velocity - Vector2(20.0, 0.0)
+			expect(((after - before) / 2.0).distance_to(pace) < 0.02,
+					"speed at %d: %s, not %s" % [time_ms, pace, (after - before) / 2.0])
+			if time_ms > 1200000.0 and time_ms < 6000000.0:
+				expect(absf(now.out.length() - 1000.0) < 0.1, "radius %f" % now.out.length())
+				expect(Circling.nose(circle, time_ms).dot(-now.out.normalized()) > 0.9999, "nose")
+				expect((now.out.cross(pace) < 0.0) == retrograde, "wrong way round")
+		expect(Circling.state(circle, 6500000.0).out.length() > 1500.0, "dry, it still turns")
+	expect(Circling.acceleration(1000.0, 600.0) == 110, "1 km in 10 min takes 110 mm/s²")
+	var sky := _sky(_circle_message(1500000), 0)
+	expect(not sky.adrift() and sky.followed(1500000.0, sky.route_settings).is_empty(), "adrift")
+	var looked := sky.aim(sky.vessel(0), sky.world_ms(0), sky.route_settings)
+	sky.take_pilot(_pilot_message(5.0e7, 0).merged({"time_ms": 1500000}, true), 0)
+	expect(sky.adrift(), "not adrift after the cut")
+	expect(sky.aim(sky.vessel(0), sky.world_ms(0), sky.route_settings).dot(looked) > 0.999,
+			"the cut turns the vessel")
+	return true
+
+
+# RV-T12: alongside, RADAR offers CERCLE instead of JOINDRE, with its radius, its lap and its
+# direction, and tells its thrust and what it burns; around the vessel, it is seen ahead, at its
+# distance, without an alert, and JOINDRE comes back.
+func test_radar_circle() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var alongside := _pilot_message(5.0e7, 0)
+	alongside.vessel.erase("berth")
+	var view: PilotView = await _drawn_pilot(alongside)
+	view.watch_combat(fight)
+	view.set_process(false)
+	view.show_page(MfdScreen.RADAR, 0)
+	var unit: Control = view.units[0]
+	var radar: RadarPanel = view.radar
+	view.take_radar(_radar_message(1, [_blip(0, 0, "A"), _blip(9000, 0, "B")]))
+	radar.chosen = "B"
+	unit.refresh()
+	expect(_key(unit, "key.join") >= 0 and _key(unit, "key.circle") < 0, "B is not beside us")
+	radar.chosen = "A"
+	unit.refresh()
+	expect(_key(unit, "key.join") < 0, "a vessel alongside is joined again")
+	expect(radar.traffic().get("registration", "") == "B", "alongside, A is traffic")
+	var asked := []
+	view.circle_asked.connect(func(radius: int, lap: int, back: bool) -> void:
+		asked.append([radius, lap, back]))
+	unit.press(4)
+	unit.press(6)
+	unit.press(7)
+	view._process(0.016)
+	var told := str(radar.target_cells())
+	expect("POUSSÉE" in told and "CONSO" in told and "AUTONOMIE" in told, "told as %s" % told)
+	unit.press(_key(unit, "key.circle"))
+	radar.pick(radar.JOIN.get_center())
+	var settings: Dictionary = view.settings
+	var wanted := [int(settings.circle_radii_m[1]), int(settings.circle_laps_min[1]) * 60, true]
+	expect(asked == [wanted, wanted], "asked %s, not %s" % [asked, wanted])
+	alongside.vessel.max_acceleration_mm_s2 = 1
+	view.take_pilot(alongside, Time.get_ticks_msec())
+	unit.refresh()
+	expect(_key(unit, "key.circle") < 0, "a circle the engines cannot hold is offered")
+	view.take_pilot(_circle_message(1500000), Time.get_ticks_msec())
+	view.sky.stopped = true
+	view.take_radar(_radar_message(2, [_blip(-700, 700, "A")]))
+	view._process(0.016)
+	unit.refresh()
+	expect(_key(unit, "key.circle") < 0 and _key(unit, "key.join") >= 0, "JOINDRE is not back")
+	expect(view.near_field.visible, "the vessel we go around is not seen")
+	var at: Vector3 = view.near_field._beside.position
+	expect(at.distance_to(Vector3(0, 0, -1000)) < 1.0, "seen at %s" % at)
+	var out: Vector2 = preload("res://pilot/circling.gd").state(view.sky.circling(),
+			view.sky.world_ms(Time.get_ticks_msec())).out
+	var shown := radar.at(radar.target(), 0)
+	expect(Vector2(shown[0], shown[1]).distance_to(-out) < 5.0, "on the radar at %s" % [shown])
+	expect(radar.conflicts(Time.get_ticks_msec()).is_empty(), "the vessel we go around alerts")
+	view.take_radar(_radar_message(3, [_blip(-800, 600, "A")]))
+	expect(radar.traffic().is_empty(), "the vessel we go around is traffic")
+	expect("CONSO" in str(radar.target_cells()), "the circle is not told")
+	for page: String in ["nav", "prop"]:
+		view.show_page(page, 0)
+		await _redrawn(view)
+	expect(view.units[0].screen.drawn.has(view.units[0].screen.t("prop.heading", {"v": "%.1f" %
+			fposmod(rad_to_deg((-out).angle()), 360.0)})), "PROP: %s" % [view.units[0].screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	fight.free()
 	return true
 
 

@@ -19,6 +19,8 @@ signal nav_reset_asked
 signal transponder_asked(on: bool)
 ## JOINDRE and DONNER on DATA: the vessel of another player, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
+## CERCLE on RADAR: around the vessel alongside, under thrust.
+signal circle_asked(radius_m: int, lap_s: int, retrograde: bool)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
 ## RAVIT confirmed on DATA: a tanker is called to the vessel in flight.
 signal refuel_asked
@@ -38,6 +40,7 @@ const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
+const Circling := preload("res://pilot/circling.gd")
 const Combat := preload("res://pilot/combat.gd")
 const NearField := preload("res://pilot/near_field.gd")
 const Gunsight := preload("res://pilot/gunsight.gd")
@@ -149,6 +152,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.nav_reset_asked.connect(_reset_nav)
 		unit.screen.transponder_asked.connect(transponder_asked.emit)
 		unit.screen.join_asked.connect(join_asked.emit)
+		unit.screen.circle_asked.connect(circle_asked.emit)
 		unit.screen.fuel_gift_asked.connect(fuel_gift_asked.emit)
 		unit.screen.refuel_asked.connect(refuel_asked.emit)
 		unit.strip.silence_asked.connect(silence_alarm)
@@ -333,20 +337,47 @@ func linked_vessels() -> Array:
 	return sky.operational().get("vessel", {}).get("links", [])
 
 
-## The class of the vessel held alongside ours, that of another player or the tanker filling our
-## tank; empty without one, or when the radar does not show it.
+## The class of the vessel held alongside ours, the tanker filling our tank or the one we go around;
+## empty without one, or when the radar does not show it.
 func _class_beside() -> String:
 	var held: Array[String] = []
+	var apart: Array[String] = []
 	for link: Dictionary in linked_vessels():
-		if link.status in ["alongside", "joined"]:
-			held.append(str(link.registration))
+		(held if link.status in ["alongside", "joined"] else apart).append(str(link.registration))
 	# The message names the tanker by its name, the radar by its registration: it is the one here.
 	var filling: bool = sky.operational().get("vessel", {}).get("refuel", {}).get("status") == "filling"
 	for blip: Dictionary in radar.blips:
-		var here: bool = Vector2(blip.to[0], blip.to[1]).length() < ALONGSIDE_M
-		if str(blip.registration) in held or filling and here:
+		var away := Vector2(blip.to[0], blip.to[1]).length()
+		# A vessel without a player is in no link: it drifts with ours.
+		var joined: bool = sky.adrift() and not combat.showing() and away <= RadarPanel.HELD_M \
+				and not str(blip.registration) in apart
+		if str(blip.registration) in held or filling and away < ALONGSIDE_M or joined \
+				or _centre_of(blip, away):
 			return str(blip.vessel_class)
 	return ""
+
+
+## Whether `blip`, `away` metres from ours, is the vessel we go around and is still at the centre.
+func _centre_of(blip: Dictionary, away: float) -> bool:
+	var circle := sky.circling()
+	return not circle.is_empty() and str(blip.registration) == str(circle.registration) \
+			and away <= 2.0 * float(circle.radius_m)
+
+
+## Where the vessel we go around is seen from ours, for the radar and the near field.
+func _follow_circle(now: int) -> void:
+	var circle := sky.circling()
+	radar.companion = {}
+	near_field.around = {}
+	if circle.is_empty():
+		return
+	var time := sky.world_ms(now)
+	var out: Vector2 = Circling.state(circle, time).out
+	near_field.around = {"distance": out.length(), "radius": float(circle.radius_m),
+			"turned": Circling.turned(circle, time)}
+	for blip: Dictionary in radar.blips:
+		if blip.registration != "" and _centre_of(blip, Vector2(blip.to[0], blip.to[1]).length()):
+			radar.companion = {"registration": str(circle.registration), "at": [-out.x, -out.y]}
 
 
 ## What the game has to tell, shown on the strip of an MFD until `clear_notice`.
@@ -474,6 +505,9 @@ func _hear(now_ms: int, delta: float) -> void:
 	var vessel: Dictionary = sky.pilot.get("vessel", {})
 	var thrust := Flight.thrust_share(sky.pilot.get("flight", {}), sky.world_ms(now_ms),
 			float(vessel.get("max_acceleration_mm_s2", 0))) if heard else 0.0
+	if heard:
+		thrust = maxf(thrust, Flight.circling_thrust(sky, sky.world_ms(now_ms)) * 1000.0
+				/ maxf(float(vessel.get("max_acceleration_mm_s2", 0)), 1.0))
 	var field: float = Hyperspace.intensity(hyperspace.phase, hyperspace.progress).warp \
 			if heard else 0.0
 	sound.follow(thrust, field, delta)
@@ -653,6 +687,7 @@ func _watch(now: int) -> void:
 		radar.alerts = radar.conflicts(now)
 	var unit := _radar_unit()
 	radar.meeting = {} if unit == null else unit.screen.meeting()
+	radar.circle = {} if unit == null else unit.screen.circle()
 
 
 ## Shows what presses on the strips and the lamp. The last MFD tells what the game has to tell; one
@@ -701,6 +736,7 @@ func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	var look := combat.aim() if manned else Basis.IDENTITY
 	var angle := field_of_view()
+	_follow_circle(now)
 	if visible and sky.on():
 		windshield.turn = look
 		windshield.camera.fov = angle

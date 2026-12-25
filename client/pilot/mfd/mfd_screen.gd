@@ -5,6 +5,7 @@ extends Control
 ## page shows. Every value of the world comes from the messages the sky state keeps.
 
 const Courses := preload("res://panels/courses.gd")
+const RadarPanel := preload("res://panels/radar_panel.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
@@ -13,6 +14,7 @@ const CommPage := preload("res://pilot/mfd/comm_page.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const ProgPage := preload("res://pilot/mfd/prog_page.gd")
 const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
+const Circling := preload("res://pilot/circling.gd")
 
 ## DÉPART was pressed on PLAN (specs/noyau/ordre-de-depart.md, 3.4): the station and the step.
 signal depart_asked(to: String, acceleration_mm_s2: int)
@@ -29,6 +31,8 @@ signal nav_reset_asked
 signal transponder_asked(on: bool)
 ## JOINDRE pressed on DATA or RADAR, and DONNER on DATA: the other vessel, by its registration.
 signal join_asked(registration: String, acceleration_mm_s2: int)
+## CERCLE pressed on RADAR: around the vessel alongside, under thrust.
+signal circle_asked(radius_m: int, lap_s: int, retrograde: bool)
 signal fuel_gift_asked(registration: String, quantity_kg: int)
 ## RAVIT confirmed on DATA: a tanker is called to the vessel in flight.
 signal refuel_asked
@@ -39,7 +43,7 @@ const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": Comm
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
-## The key that sends the order of the page: JOINDRE on RADAR.
+## The key that sends the order of the page: JOINDRE or CERCLE on RADAR.
 const JOIN_KEY := 8
 const LINE := 18.0
 const FONT_SIZE := 14
@@ -89,6 +93,11 @@ var overdrive_at := 0
 var altitude_at := PlanPage.ALTITUDES - 1
 var retrograde := false
 var answer: Dictionary = {}
+## The circle set on RADAR, around the vessel alongside: the ranks of its radius and of the time of
+## a lap in `pilote.json`, and its direction.
+var radius_at := 0
+var lap_at := 0
+var circle_retrograde := false
 ## What DATA has chosen: the registration of a vessel and the rank of the share of fuel to give.
 var linked := ""
 var gift_at := 0
@@ -220,6 +229,14 @@ func keys() -> Dictionary:
 					found[3] = [t("key.next_vessel"), null, radar.choose.bind(1)]
 				if not meeting().is_empty():
 					found[JOIN_KEY] = [t("key.join"), null, _join_target]
+				var plan := circle()
+				if plan.has("possible"):
+					found[4] = [t("key.radius", {"v": _kilometres(plan.radius_m)}), null, _wider]
+					found[6] = [t("key.lap", {"min": int(plan.lap_ms / 60000.0)}), null, _longer]
+					found[7] = [t("key.direction", {"v": t("plan.retrograde" if circle_retrograde
+							else "plan.prograde")}), null, _flip.bind("circle_retrograde")]
+					if plan.possible:
+						found[JOIN_KEY] = [t("key.circle"), null, _circle]
 	return found
 
 
@@ -302,7 +319,7 @@ func _join() -> void:
 func meeting() -> Dictionary:
 	var known: Dictionary = radar.target() if radar != null else {}
 	var thrust := PlanPage.acceleration(self)
-	if known.is_empty() or thrust <= 0:
+	if known.is_empty() or thrust <= 0 or _alongside(known):
 		return {}
 	var image_s: float = radar.duration_ms / 1000.0 * sky.time_rate
 	var velocity := [0.0, 0.0]
@@ -313,6 +330,64 @@ func meeting() -> Dictionary:
 	var burned := ceilf(float(vessel().get("fuel_flow_g_s", 0)) / 1000.0 * share * seconds)
 	return {"duration_ms": seconds * 1000.0, "fuel_kg": burned,
 			"dry": burned > float(vessel().get("fuel_kg", 0))}
+
+
+## Whether `known`, a contact of the radar, is the vessel ours has joined and drifts with.
+func _alongside(known: Dictionary) -> bool:
+	if known.is_empty() or known.registration.is_empty() or not sky.adrift():
+		return false
+	for link: Dictionary in DataPage.found(self):
+		if link.registration == known.registration:
+			return link.status == "alongside"
+	return Courses.away(known.to) <= RadarPanel.HELD_M
+
+
+## The circle around the vessel chosen on RADAR: {radius_m, lap_ms, thrust_m_s2, flow_kg_h, left_ms},
+## the last being how long the fuel lasts. The one under way or, alongside, the one set, whose
+## `possible` tells whether the engines can hold it. Empty otherwise.
+func circle() -> Dictionary:
+	var known: Dictionary = radar.target() if radar != null else {}
+	var held := sky.circling()
+	var found := {}
+	if not held.is_empty() and str(held.registration) == radar.chosen:
+		found = {"radius_m": float(held.radius_m), "lap_ms": float(held.lap_ms),
+				"thrust": float(held.acceleration_mm_s2)}
+	elif _alongside(known):
+		var radius_m := float(settings.circle_radii_m[radius_at])
+		var lap_s := float(settings.circle_laps_min[lap_at]) * 60.0
+		var thrust := Circling.acceleration(radius_m, lap_s)
+		found = {"radius_m": radius_m, "lap_ms": lap_s * 1000.0, "thrust": float(thrust),
+				"possible": thrust <= int(vessel().get("max_acceleration_mm_s2", 0))
+						and float(vessel().get("fuel_kg", 0)) > 0.0}
+	if found.is_empty():
+		return {}
+	var burned_kg_h: float = float(vessel().get("fuel_flow_g_s", 0)) * 3.6 * found.thrust \
+			/ maxf(float(vessel().get("max_acceleration_mm_s2", 0)), 1.0)
+	found.merge({"thrust_m_s2": found.thrust / 1000.0, "flow_kg_h": burned_kg_h,
+			"left_ms": float(vessel().get("fuel_kg", 0)) / maxf(burned_kg_h, 0.001) * 3600000.0})
+	if not found.has("possible"):
+		found.left_ms = maxf(float(held.dry_ms) - time_ms(), 0.0)
+	return found
+
+
+func _circle() -> void:
+	var plan := circle()
+	answer = {}
+	radar.answer = {}
+	circle_asked.emit(int(plan.radius_m), int(plan.lap_ms / 1000.0), circle_retrograde)
+
+
+## RAYON and TOUR: the next value offered, back to the first after the last.
+func _wider() -> void:
+	radius_at = (radius_at + 1) % settings.circle_radii_m.size()
+
+
+func _longer() -> void:
+	lap_at = (lap_at + 1) % settings.circle_laps_min.size()
+
+
+static func _kilometres(metres: float) -> String:
+	return String.num(metres / 1000.0, 1).trim_suffix(".0").replace(".", ",")
 
 
 func _join_target() -> void:
@@ -392,6 +467,9 @@ func clear_plan() -> void:
 	overdrive_at = 0
 	altitude_at = PlanPage.ALTITUDES - 1
 	retrograde = false
+	radius_at = 0
+	lap_at = 0
+	circle_retrograde = false
 	answer = {}
 
 

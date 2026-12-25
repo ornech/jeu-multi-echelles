@@ -44,6 +44,9 @@ var _own: Node3D
 var _own_of := ""
 ## The class of the vessel held alongside ours, empty without one, and its hull.
 var beside := ""
+## While we go around it: how far it is ahead, in metres, the radius of the circle, and how far we
+## have turned, in radians, counter-clockwise; empty when it is held alongside.
+var around := {}
 var _beside: Node3D
 var _beside_of := ""
 var _bolts: Array[MeshInstance3D] = []
@@ -289,7 +292,8 @@ func _place_own(combat: Node) -> void:
 		Hull.moor(_own, combat.moored)
 
 
-## The vessel alongside keeps its place, ahead on our starboard side, its engines out.
+## The vessel alongside keeps its place, ahead on our starboard side, its engines out; the one we go
+## around is right ahead.
 func _place_beside(combat: Node) -> void:
 	if beside.is_empty():
 		if _beside != null:
@@ -304,8 +308,15 @@ func _place_beside(combat: Node) -> void:
 		Hull.moor(_beside, true)
 		viewport.add_child(_beside)
 	var ours := Hull.dimensions(combat.our_class)
-	_beside.position = Vector3((ours.x + theirs.x) / 2.0 + BESIDE_GAP_M, 0.0,
+	var held := Vector3((ours.x + theirs.x) / 2.0 + BESIDE_GAP_M, 0.0,
 			-(ours.z + theirs.z) / 2.0 - BESIDE_AHEAD_M)
+	_beside.position = held
+	_beside.rotation = Vector3.ZERO
+	if not around.is_empty():
+		# From its side to right ahead, as the circle widens; we turn, it does not.
+		_beside.position = held.lerp(Vector3.FORWARD * float(around.distance),
+				clampf(float(around.distance) / float(around.radius), 0.0, 1.0))
+		_beside.rotation.y = -float(around.turned)
 	_beside.show()
 
 

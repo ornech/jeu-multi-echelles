@@ -279,6 +279,7 @@ func _enter_aboard() -> void:
 	pilot.nav_reset_asked.connect(_nav_reset)
 	pilot.transponder_asked.connect(_switch_transponder)
 	pilot.join_asked.connect(_join_vessel)
+	pilot.circle_asked.connect(_circle_vessel)
 	pilot.fuel_gift_asked.connect(_give_fuel)
 	pilot.refuel_asked.connect(_request_refuel)
 	pilot.propulsion_set_asked.connect(_propulsion_set)
@@ -1231,6 +1232,15 @@ func _join_vessel(registration: String, acceleration_mm_s2: int) -> void:
 	_depart_thread = Thread.new()
 	_depart_thread.start(func() -> void:
 		_depart_done.call_deferred(feed.vessel_join(registration, acceleration_mm_s2)))
+
+
+## Sends the order to go around the vessel joined, off the main thread; the answer goes to the pages.
+func _circle_vessel(radius_m: int, lap_s: int, retrograde: bool) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.vessel_circle(radius_m, lap_s, retrograde)))
 
 
 ## Sends fuel to the vessel alongside, off the main thread; the answer goes to the pages.

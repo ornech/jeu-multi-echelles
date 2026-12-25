@@ -541,6 +541,94 @@ fn a_vessel_adrift_joins_another_and_each_goes_its_way() {
     crew.kernel.check_live_state().unwrap();
 }
 
+/// Specs/noyau/rendez-vous.md, section 3.4 ter: the one that joined goes around the other under
+/// thrust; RESET NAV ends it, and JOINDRE brings it back.
+#[test]
+fn a_vessel_goes_around_the_one_it_joined() {
+    let mut crew = at_the_consoles();
+    let (captain, guest) = (crew.captain, crew.guest);
+    let around = |retrograde| IntentBody::VesselCircle {
+        radius_m: 1_000,
+        lap_s: 600,
+        retrograde,
+    };
+    crew.drifts(guest, 3, 60);
+    assert_eq!(
+        crew.submit_at(60, captain, "early", around(false)),
+        Err("departure.not_alongside")
+    );
+    let join = crew.join_order(captain, 60);
+    crew.submit_at(60, captain, "join", join).unwrap();
+    let met = crew.alongside(captain, 61);
+    let wide = IntentBody::VesselCircle {
+        radius_m: 50_000,
+        lap_s: 600,
+        retrograde: false,
+    };
+    assert_eq!(
+        crew.submit_at(met, captain, "wide", wide),
+        Err("departure.bad_orbit")
+    );
+    crew.submit_at(met, captain, "around", around(true))
+        .unwrap();
+    let resent = |retrograde| Intent {
+        intent_id: "around".into(),
+        character: captain,
+        session_character: captain,
+        body: around(retrograde),
+    };
+    let recorded = |retrograde| {
+        matches!(
+            crew.kernel.intent_status(&resent(retrograde)),
+            IntentStatus::Same(_)
+        )
+    };
+    assert!(recorded(true));
+    assert!(!recorded(false));
+
+    let later = met + 30;
+    crew.kernel.advance_to(later).unwrap();
+    for who in [captain, guest] {
+        assert_eq!(crew.link(who, later).status, LinkStatus::Circling);
+        assert!((900..=1_100).contains(&crew.link(who, later).distance_m));
+    }
+    let other = crew.link(captain, later);
+    let console = crew.console(captain, later);
+    let circle = console.circle.expect("on its circle");
+    assert_eq!(circle.registration, other.registration);
+    assert_eq!((circle.radius_m, circle.lap_ms), (1_000, 600_000));
+    assert!(circle.mean_motion_ndeg_per_day < 0);
+    assert!(circle.dry_ms > crew.time_ms(later));
+    assert_eq!(crew.console(guest, later).circle, None);
+    assert!(console.fuel < crew.console(captain, met).fuel);
+    assert!(refuel(&crew, captain, later).is_none(), "under thrust");
+    let gift = crew.gift(captain, later, 1);
+    assert_eq!(
+        crew.submit_at(later, captain, "give", gift),
+        Err("departure.not_alongside")
+    );
+    crew.kernel.check_live_state().unwrap();
+    let log = crew.kernel.fact_log().clone();
+    let head = log.head();
+    let restored = Kernel::restore(&crew.start, log, head).expect("replayed");
+    let now = crew.time_ms(later);
+    assert_eq!(
+        restored.pilot_view(captain, now),
+        crew.kernel.pilot_view(captain, now)
+    );
+
+    let join = crew.join_order(captain, later);
+    crew.submit_at(later, captain, "back", join).unwrap();
+    let met = crew.alongside(captain, later + 1);
+    crew.submit_at(met, captain, "again", around(false))
+        .unwrap();
+    crew.kernel.advance_to(met + 5).unwrap();
+    crew.submit_at(met + 5, captain, "stop", IntentBody::NavReset)
+        .unwrap();
+    assert_eq!(crew.console(captain, met + 5).circle, None);
+    assert_eq!(crew.link(guest, met + 5).status, LinkStatus::Adrift);
+}
+
 impl Crew {
     /// `who` leaves for another port of the same central body; the first the vessel can reach.
     fn departs(&mut self, who: EntityId, tick: u64) -> Result<(), &'static str> {

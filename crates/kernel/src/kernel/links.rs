@@ -29,6 +29,8 @@ pub enum LinkStatus {
     Joining,
     /// The reader joined it, and can give it fuel.
     Alongside,
+    /// One goes around the other under thrust.
+    Circling,
     /// Held together too, but the reader did not join it.
     Joined,
 }
@@ -41,6 +43,7 @@ impl LinkStatus {
             LinkStatus::Underway => "underway",
             LinkStatus::Joining => "joining",
             LinkStatus::Alongside => "alongside",
+            LinkStatus::Circling => "circling",
             LinkStatus::Joined => "joined",
         }
     }
@@ -141,6 +144,10 @@ impl Kernel {
         if joined(own) == joined(other) {
             return LinkStatus::Joined;
         }
+        let around = |vessel, centre| matches!(self.vessel_state(vessel), Ok(VesselState::Circling { target }) if target == centre);
+        if around(own, other) || around(other, own) {
+            return LinkStatus::Circling;
+        }
         match self.vessel_state(other) {
             Ok(VesselState::Moored { .. } | VesselState::Holding { .. }) => LinkStatus::InPort,
             Ok(VesselState::Adrift) => LinkStatus::Adrift,
@@ -167,7 +174,10 @@ impl Kernel {
                 !state.interceptions.is_silent(other)
                     || matches!(
                         self.link_status(vessel, other),
-                        LinkStatus::Joining | LinkStatus::Alongside | LinkStatus::Joined
+                        LinkStatus::Joining
+                            | LinkStatus::Alongside
+                            | LinkStatus::Circling
+                            | LinkStatus::Joined
                     )
             })
             .filter_map(|other| {
@@ -279,7 +289,11 @@ impl Kernel {
                 | VesselState::Orbiting { .. }
                 | VesselState::Adrift,
             ) => {}
-            Ok(VesselState::InFlight { .. } | VesselState::Approaching { .. }) => leaves = false,
+            Ok(
+                VesselState::InFlight { .. }
+                | VesselState::Approaching { .. }
+                | VesselState::Circling { .. },
+            ) => leaves = false,
             Ok(VesselState::Alongside { target: joined }) if joined != target => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
             Err(_) => return Err(refused(DepartureRefusal::Refused)),
@@ -315,6 +329,35 @@ impl Kernel {
             .map_err(IntentRejection::Log)?;
         self.store_departed_containers(tick, vessel)
             .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
+    }
+
+    /// The pilot goes around the vessel it joined: `[radius_m, lap_s]`, then the sense
+    /// (specs/noyau/rendez-vous.md, section 3.4 ter).
+    pub(super) fn order_circle(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        [radius_m, lap_s]: [i64; 2],
+        retrograde: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        self.propulsion_works(vessel, tick)?;
+        let circling = declared(
+            flight::CIRCLING_PROGRAMMED,
+            [
+                ("vessel_id", field(vessel)?),
+                ("radius_m", radius_m),
+                ("lap_s", lap_s),
+                ("retrograde", i64::from(retrograde)),
+            ],
+        );
+        self.record_between(tick, intent, circling)?;
         self.intent_fact(intent)
     }
 
@@ -414,6 +457,10 @@ impl Kernel {
                     FlightError::EmptyTank => DepartureRefusal::EmptyTank,
                     FlightError::NotAdrift => DepartureRefusal::InFlight,
                     FlightError::FuelTooLow => DepartureRefusal::FuelTooLow,
+                    FlightError::BadOrbit => DepartureRefusal::BadOrbit,
+                    FlightError::BadAcceleration | FlightError::AccelerationTooHigh => {
+                        DepartureRefusal::BadAcceleration
+                    }
                     FlightError::Space(SpaceError::DifferentCenter) => DepartureRefusal::OutOfReach,
                     _ => DepartureRefusal::Refused,
                 }),
@@ -449,6 +496,16 @@ impl Kernel {
                 fact.fact.name == flight::FUEL_TRANSFERRED
                     && registered("receiver", registration)
                     && value("quantity") == Some(*quantity)
+            }
+            IntentBody::VesselCircle {
+                radius_m,
+                lap_s,
+                retrograde,
+            } => {
+                fact.fact.name == flight::CIRCLING_PROGRAMMED
+                    && value("radius_m") == Some(*radius_m)
+                    && value("lap_s") == Some(*lap_s)
+                    && value("retrograde") == Some(i64::from(*retrograde))
             }
             IntentBody::RefuelRequest => fact.fact.name == REFUEL_REQUESTED,
             _ => false,

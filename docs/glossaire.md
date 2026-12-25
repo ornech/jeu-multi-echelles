@@ -898,6 +898,8 @@ Statut : provisoire, introduits avec `specs/noyau/rendez-vous.md`.
 | rendez-vous (vol vers un vaisseau à la dérive, qui s'achève à sa position et à sa vitesse) | `rendezvous` |
 | à couple (état d'un vaisseau qui accompagne la cible qu'il a rejointe) | `alongside` |
 | cible (vaisseau qu'un rendez-vous vise) | `target` |
+| trajectoire circulaire propulsée, cercle (boucle tenue par les moteurs autour du vaisseau rejoint, là où la gravité est trop faible ; `specs/noyau/rendez-vous.md`, 3.4 ter) | `circling`, `circle` |
+| tour (durée d'un cercle complet) | `lap` |
 
 ## Reprise de vol et remorquage
 

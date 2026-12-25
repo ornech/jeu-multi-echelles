@@ -340,6 +340,12 @@ fn two_vessels_know_each_other_and_talk_by_radio() {
             json!({"registration": link.registration, "quantity_kg": 1}),
             "departure.not_alongside",
         ),
+        (
+            "vessel.circle",
+            json!({"radius_m": 1_000, "lap_s": 600, "retrograde": true}),
+            "departure.not_alongside",
+        ),
+        ("vessel.circle", json!({}), "protocol.malformed"),
         ("vessel.join", json!({}), "protocol.malformed"),
         ("vessel.fuel.give", json!({}), "protocol.malformed"),
     ] {

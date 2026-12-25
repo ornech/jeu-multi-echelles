@@ -303,6 +303,70 @@
             }
           }
         },
+        "circle": {
+          "description": "The circle the vessel holds under thrust around the vessel it joined: it starts from the centre at `start_ms`, along the x axis, and widens over the first lap (specs/noyau/rendez-vous.md, section 3.4 ter).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "registration",
+            "name",
+            "start_ms",
+            "centre_x_m",
+            "centre_y_m",
+            "centre_velocity_x_mm_s",
+            "centre_velocity_y_mm_s",
+            "radius_m",
+            "mean_motion_ndeg_per_day",
+            "lap_ms",
+            "acceleration_mm_s2",
+            "dry_ms"
+          ],
+          "properties": {
+            "registration": {
+              "type": "string",
+              "description": "Registration of the vessel it goes around; empty when it has none."
+            },
+            "name": {
+              "type": "string"
+            },
+            "start_ms": {
+              "type": "integer"
+            },
+            "centre_x_m": {
+              "type": "integer",
+              "description": "The centre at `start_ms`; it then moves at a constant velocity."
+            },
+            "centre_y_m": {
+              "type": "integer"
+            },
+            "centre_velocity_x_mm_s": {
+              "type": "integer"
+            },
+            "centre_velocity_y_mm_s": {
+              "type": "integer"
+            },
+            "radius_m": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "mean_motion_ndeg_per_day": {
+              "type": "integer",
+              "description": "Negative for a retrograde circle."
+            },
+            "lap_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "acceleration_mm_s2": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "dry_ms": {
+              "type": "integer",
+              "description": "When the tank runs dry: the vessel then goes straight on."
+            }
+          }
+        },
         "refuel": {
           "description": "In flight, the fuel a tanker can bring, or brings (specs/noyau/service-de-depannage.md, section 3.11); absent when no tanker can.",
           "type": "object",
@@ -373,6 +437,7 @@
                   "underway",
                   "joining",
                   "alongside",
+                  "circling",
                   "joined"
                 ]
               },

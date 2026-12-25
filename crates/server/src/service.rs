@@ -1485,6 +1485,28 @@ fn submit(
                 Err(_) => return malformed(),
             }
         }
+        "vessel.circle" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct CirclePayload {
+                radius_m: i64,
+                lap_s: i64,
+                #[serde(default)]
+                retrograde: bool,
+            }
+            match serde_json::from_value(body.intent.payload.clone()) {
+                Ok(CirclePayload {
+                    radius_m,
+                    lap_s,
+                    retrograde,
+                }) => kernel::IntentBody::VesselCircle {
+                    radius_m,
+                    lap_s,
+                    retrograde,
+                },
+                Err(_) => return malformed(),
+            }
+        }
         "vessel.fuel.give" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

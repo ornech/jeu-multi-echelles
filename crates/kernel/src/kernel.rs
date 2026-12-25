@@ -46,8 +46,8 @@ use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::pilot::{
-    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel, PilotView,
-    PropulsionEngineView, PropulsionLevelView,
+    PilotCircle, PilotContainer, PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel,
+    PilotView, PropulsionEngineView, PropulsionLevelView,
 };
 use crate::population::{Population, PopulationError};
 use crate::port_incident::{Gravity, PortPolice, Struck};
@@ -1715,6 +1715,7 @@ impl Kernel {
                     if declared.fact.name == crate::interception::ENDED
             ),
             body @ (IntentBody::VesselJoin { .. }
+            | IntentBody::VesselCircle { .. }
             | IntentBody::FuelGive { .. }
             | IntentBody::RefuelRequest) => self.records_between(fact.payload(), body),
             IntentBody::TransponderSet { .. } => matches!(
@@ -2180,6 +2181,11 @@ impl Kernel {
                 registration,
                 acceleration_mm_s2,
             } => return self.order_join(tick, intent, registration, *acceleration_mm_s2),
+            IntentBody::VesselCircle {
+                radius_m,
+                lap_s,
+                retrograde,
+            } => return self.order_circle(tick, intent, [*radius_m, *lap_s], *retrograde),
             IntentBody::RefuelRequest => return self.request_refuel(tick, intent),
             IntentBody::FuelGive {
                 registration,
@@ -8495,6 +8501,26 @@ impl Kernel {
                     y_m: ring.y_m,
                     mean_motion_ndeg_per_day: ring.mean_motion_ndeg_per_day,
                 })
+            }),
+            circle: state.flight.circle(vessel).map(|circle| PilotCircle {
+                registration: state
+                    .radar
+                    .registration_of(circle.target)
+                    .map(String::from)
+                    .unwrap_or_default(),
+                name: self
+                    .entities()
+                    .name_of(circle.target)
+                    .map(String::from)
+                    .unwrap_or_default(),
+                start_ms: circle.ring.start_ms,
+                centre: circle.centre,
+                centre_velocity_mm_s: circle.velocity_mm_s,
+                radius_m: circle.ring.radius_m,
+                mean_motion_ndeg_per_day: circle.ring.mean_motion_ndeg_per_day,
+                lap_ms: circle.lap_ms,
+                acceleration_mm_s2: circle.acceleration_mm_s2,
+                dry_ms: circle.dry_ms,
             }),
             jump: state
                 .flight

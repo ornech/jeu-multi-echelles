@@ -280,6 +280,12 @@ func vessel_join(registration: String, acceleration_mm_s2: int) -> Dictionary:
 			"--acceleration", str(acceleration_mm_s2)]))
 
 
+## Goes around the vessel joined, under thrust. Blocks: call it off the main thread.
+func vessel_circle(radius_m: int, lap_s: int, retrograde: bool) -> Dictionary:
+	return _intent(PackedStringArray(["vessel-circle", "--radius", str(radius_m),
+			"--lap", str(lap_s)] + (["--retrograde"] if retrograde else [])))
+
+
 ## Gives fuel to the vessel of another player alongside. Blocks: call it off the main thread.
 func fuel_give(registration: String, quantity_kg: int) -> Dictionary:
 	return _intent(PackedStringArray(["fuel-give", "--registration", registration,

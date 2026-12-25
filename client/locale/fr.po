@@ -1731,6 +1731,9 @@ msgstr "VOUS REJOINT"
 msgid "client.mfd.data.status.alongside"
 msgstr "BORD À BORD"
 
+msgid "client.mfd.data.status.circling"
+msgstr "EN CERCLE"
+
 msgid "client.mfd.data.status.joined"
 msgstr "BORD À BORD, VOUS A REJOINT"
 
@@ -1742,6 +1745,18 @@ msgstr "VAISS\n▼"
 
 msgid "client.mfd.key.join"
 msgstr "JOINDRE"
+
+msgid "client.mfd.key.circle"
+msgstr "CERCLE"
+
+msgid "client.mfd.key.radius"
+msgstr "RAYON\n{v} km"
+
+msgid "client.mfd.key.lap"
+msgstr "TOUR\n{min} min"
+
+msgid "client.mfd.nav.circle"
+msgstr "CERCLE · {to}"
 
 msgid "client.mfd.key.quantity"
 msgstr "QUANT."
@@ -2311,7 +2326,7 @@ msgid "departure.not_detected"
 msgstr "Ordre refusé : cible hors radar ou muette."
 
 msgid "departure.not_alongside"
-msgstr "Transfert refusé : les deux vaisseaux ne sont pas bord à bord."
+msgstr "Ordre refusé : les deux vaisseaux ne sont pas bord à bord."
 
 msgid "departure.full_tank"
 msgstr "Demande refusée : le réservoir est plein."
@@ -2341,7 +2356,7 @@ msgid "departure.too_close"
 msgstr "Saut refusé : trop près de la station."
 
 msgid "departure.bad_orbit"
-msgstr "Saut refusé : orbite impossible."
+msgstr "Ordre refusé : orbite impossible."
 
 msgid "departure.too_fast"
 msgstr "Saut refusé : vitesse trop élevée."
@@ -4177,6 +4192,12 @@ msgstr "{v} km"
 msgid "client.alert.km_s"
 msgstr "{v} km/s"
 
+msgid "client.alert.m_s2"
+msgstr "{v} m/s²"
+
+msgid "client.alert.kg_h"
+msgstr "{v} kg/h"
+
 msgid "client.alert.s"
 msgstr "{v} s"
 
@@ -4287,6 +4308,21 @@ msgstr "RENDEZ-VOUS"
 
 msgid "client.radar.name.fuel"
 msgstr "CARBURANT"
+
+msgid "client.radar.name.circle"
+msgstr "CERCLE"
+
+msgid "client.radar.name.lap"
+msgstr "TOUR"
+
+msgid "client.radar.name.thrust"
+msgstr "POUSSÉE"
+
+msgid "client.radar.name.flow"
+msgstr "CONSO"
+
+msgid "client.radar.name.left"
+msgstr "AUTONOMIE"
 
 msgid "client.radar.name.distance"
 msgstr "DIST"

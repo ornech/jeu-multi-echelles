@@ -904,6 +904,9 @@ pub struct PilotVessel {
     /// The circle the vessel travels around a body, even before it reaches it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orbit: Option<PilotOrbit>,
+    /// The circle the vessel holds around another under thrust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub circle: Option<PilotCircle>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub propulsion: Vec<PropulsionEngine>,
     /// The vessels of the other players the data link reaches, nearest first.
@@ -942,7 +945,7 @@ pub struct VesselLink {
     pub registration: String,
     pub name: String,
     pub distance_m: i64,
-    /// `in_port`, `adrift`, `underway`, `joining` or `alongside`.
+    /// `in_port`, `adrift`, `underway`, `joining`, `circling` or `alongside`.
     pub status: String,
     pub fuel_kg: i64,
     /// What its tank can still take.
@@ -962,6 +965,29 @@ pub struct PilotOrbit {
     pub y_m: i64,
     /// Negative for a retrograde orbit.
     pub mean_motion_ndeg_per_day: i64,
+}
+
+/// The powered circle of a vessel around the one it joined (specs/noyau/rendez-vous.md, section
+/// 3.4 ter): it starts from the centre at `start_ms`, along the x axis, and widens over the first
+/// lap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotCircle {
+    pub registration: String,
+    pub name: String,
+    pub start_ms: i64,
+    /// The centre at `start_ms`, and its constant velocity.
+    pub centre_x_m: i64,
+    pub centre_y_m: i64,
+    pub centre_velocity_x_mm_s: i64,
+    pub centre_velocity_y_mm_s: i64,
+    pub radius_m: i64,
+    /// Negative for a retrograde circle.
+    pub mean_motion_ndeg_per_day: i64,
+    pub lap_ms: i64,
+    pub acceleration_mm_s2: i64,
+    /// When the tank runs dry, and the vessel goes straight on.
+    pub dry_ms: i64,
 }
 
 /// When a jump started and when the vessel emerges, in world milliseconds.

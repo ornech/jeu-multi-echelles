@@ -114,13 +114,20 @@ static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 		flight = sky.last_flight
 	if not flight.is_empty():
 		return along(sky, flight, time_ms)
-	if sky.adrift() or not sky.orbiting().is_empty():
+	if sky.adrift() or not sky.orbiting().is_empty() or not sky.circling().is_empty():
 		var drifting := sky.motion(time_ms)
 		return {"position": drifting.position, "velocity": drifting.velocity,
 				"thrust": Vector2.ZERO}
 	return {"position": Vector2(float(operational.get("x_m", 0)),
 			float(operational.get("y_m", 0))),
 			"velocity": Vector2.ZERO, "thrust": Vector2.ZERO}
+
+
+## The thrust that holds the vessel on its circle at `time_ms`, in m/s²; zero without one or once dry.
+static func circling_thrust(sky: SkyState, time_ms: float) -> float:
+	var circle := sky.circling()
+	return 0.0 if circle.is_empty() or time_ms >= float(circle.dry_ms) \
+			else float(circle.acceleration_mm_s2) / 1000.0
 
 
 ## The destination of the flight at `time_ms`: the end of the route of a departure or an approach

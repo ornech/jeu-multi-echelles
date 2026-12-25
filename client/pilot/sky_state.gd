@@ -18,6 +18,7 @@ const HORIZON_FADE := Vector2(PI / 6.0, PI / 3.0)
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Route := preload("res://pilot/route.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
+const Circling := preload("res://pilot/circling.gd")
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
@@ -103,6 +104,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	for key in around():
 		over[key] = latitude(key, time)
 	var left := _frame
+	var circled := not circling().is_empty()
 	var jumped := _jumping(pilot) and not _jumping(message)
 	if _jumping(message) and not _jumping(pilot):
 		_held = looked
@@ -130,6 +132,10 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 		if not cut_short:
 			_held = looked
 			_latitudes = over
+		cut_short = true
+	if circled and circling().is_empty() and not message.has("flight"):
+		# Out of the circle, the vessel goes straight on, its nose where it was.
+		_held = looked
 		cut_short = true
 	if anew or _frame != left:
 		cuts += 1
@@ -264,6 +270,10 @@ func motion(time_ms: float) -> Dictionary:
 	var flight: Dictionary = pilot.get("flight", {})
 	if not orbiting().is_empty():
 		return _orbit_motion(time_ms)
+	if not circling().is_empty():
+		var held := Circling.state(circling(), time_ms)
+		return {"position": held.position, "velocity": held.velocity,
+				"nose": Circling.nose(circling(), time_ms)}
 	if _flying(flight, time_ms):
 		var along := Flight.state(flight, time_ms)
 		var nose: Vector2 = along.velocity
@@ -303,6 +313,12 @@ func motion(time_ms: float) -> Dictionary:
 func orbiting() -> Dictionary:
 	var vessel_now = pilot.get("vessel")
 	return vessel_now.get("orbit", {}) if vessel_now is Dictionary else {}
+
+
+## The circle the vessel holds around the one it joined, from the last message; empty without one.
+func circling() -> Dictionary:
+	var vessel_now = pilot.get("vessel")
+	return vessel_now.get("circle", {}) if vessel_now is Dictionary else {}
 
 
 ## The vessel on its orbit, or on the line that leads to it, at `time_ms`: as `motion`. The nose
@@ -362,11 +378,11 @@ func around() -> Array[String]:
 ## clearance does not turn the vessel; otherwise along the nose, then along the horizon, the way the
 ## place turns, at a berth its last route led to or within `near_radii` of the central body,
 ## otherwise towards that body;
-## along the x axis when the vessel stands at its centre. In orbit, along the orbit; in a jump, the
-## way it looked at its start.
+## along the x axis when the vessel stands at its centre. In orbit, along the orbit; around another
+## vessel, towards it; in a jump, the way it looked at its start.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 	var shown_now: Dictionary = shown(time_ms, route)
-	if not orbiting().is_empty():
+	if not orbiting().is_empty() or not circling().is_empty():
 		return shown_now.nose
 	if _jumping(pilot) and not _held.is_zero_approx():
 		return _held
@@ -472,12 +488,12 @@ func moored() -> bool:
 	return berth != null and not str(berth).is_empty()
 
 
-## Whether the vessel is out of a berth, of a flight, of a jump and of an orbit.
+## Whether the vessel is out of a berth, of a flight, of a jump, of an orbit and of a circle.
 func adrift() -> bool:
 	var vessel_now = pilot.get("vessel")
 	return on() and vessel_now is Dictionary and vessel_now.get("berth") == null \
 			and pilot.get("flight", {}).is_empty() and not _jumping(pilot) \
-			and orbiting().is_empty()
+			and orbiting().is_empty() and circling().is_empty()
 
 
 ## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts, whether the
@@ -505,7 +521,7 @@ func planned(flight: Dictionary) -> Dictionary:
 
 ## The plan of the route the vessel is on at `time_ms`; empty when it is on none.
 func followed(time_ms: float, route: Dictionary) -> Dictionary:
-	if not orbiting().is_empty():
+	if not orbiting().is_empty() or not circling().is_empty():
 		return {}
 	var flight: Dictionary = pilot.get("flight", {})
 	if flight.is_empty():

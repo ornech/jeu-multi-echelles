@@ -35,6 +35,7 @@ Genre `world`, émetteur : moteur du monde, version 1, champs entiers.
 | --- | --- | --- |
 | `vessel.engine.cut` | vaisseau | source |
 | `vessel.rendezvous.programmed` | vaisseau, cible, accélération (mm/s²) | source |
+| `vessel.circling.programmed` | vaisseau, rayon (m), durée d'un tour (s), sens rétrograde (0 ou 1) | source |
 | `vessel.rendezvous.completed` | vaisseau, cible, heure d'arrivée (ms), carburant brûlé | écrit par le moteur ; cause : la programmation |
 
 Un monde qui définit les types de faits du vol définit ceux-ci. Aucune règle n'émet ces faits ; le fait du moteur ne peut pas être injecté.
@@ -82,6 +83,20 @@ Choix de JF du 2026-12-24 : un joueur rejoint **tout vaisseau que son radar dét
 - Cible à la dérive : le vaisseau finit à couple (3.4). Sinon, il finit **à la dérive près d'elle**, sans demander de dock.
 - `@simplification` : le trajet de la cible est celui connu au départ. Si elle en change, le rendez-vous la manque ; encore sous poussée, elle s'éloigne ensuite. Remplacée par une correction du trajet en route.
 
+### 3.4 ter Trajectoire circulaire autour du vaisseau rejoint
+
+Demande de JF du 2026-12-25 : après un rendez-vous, tourner autour de l'autre vaisseau, dont la gravité est trop faible pour tenir une orbite. Les moteurs font ce que la gravité ne fait pas : une poussée constante vers le centre, a = 4π²·r / T² pour un rayon r et un tour de durée T.
+
+Exemple : à 1 km, un tour en 10 minutes demande 0,11 m/s² ; à 5 km, en 5 minutes, 2,2 m/s².
+
+- Le vaisseau est **à couple** (3.4), son réservoir n'est pas vide. Le pilote choisit le rayon, la durée du tour et le sens.
+- Le premier tour s'écarte en spirale du vaisseau rejoint jusqu'au rayon choisi ; ensuite le cercle est exact.
+- Le centre suit la dérive du vaisseau rejoint. S'il part, le cercle continue autour du point où il aurait dérivé.
+- Le carburant brûle sans arrêt, au débit d'un vol à la même accélération.
+- On en sort par une coupure (3.3), un nouveau rendez-vous ou un saut. Une coupure et la panne sèche laissent partir le vaisseau en ligne droite, à la vitesse du moment ; la panne écrit `vessel.flight.exhausted`.
+- Pendant le cercle, ni programmation d'une destination, ni don de carburant, ni ravitailleur : couper d'abord.
+- Au client, l'ordre se donne sur RADAR (`radar-mfd.md`, 3.3), avec des tours de 10 minutes au moins : plus vite, la vue tournerait trop. Le nez reste vers le centre ; NAV et PROP montrent le cercle, la poussée et le débit.
+
 ### 3.5 Requêtes
 
 L'état rend « en vol » avec pour destination la cible, puis « à couple » avec la cible. La progression d'un vol et la position à l'heure *t* valent pour un rendez-vous ; à couple, la position est celle de la cible.
@@ -96,6 +111,10 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol, q
 | `flight_not_moored` | rendez-vous | vaisseau ni à quai, ni à la dérive, ni à couple |
 | `flight_target_not_adrift` | rendez-vous | cible pas à la dérive |
 | `flight_empty_tank` | rendez-vous | réservoir vide |
+| `flight_not_alongside` | cercle | vaisseau pas à couple |
+| `flight_bad_orbit` | cercle | rayon ou durée du tour hors des bornes (section 4) |
+| `flight_acceleration_too_high` | cercle | accélération au-delà de celle du vaisseau |
+| `flight_empty_tank` | cercle | réservoir vide |
 | `travel_different_center` | rendez-vous | cible autour d'un autre corps central |
 
 ### 3.7 Précision et valeurs de contrôle
@@ -118,7 +137,11 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol, q
 | `endless_alongside` | un vaisseau à couple y reste | intervention, retour et remorquage (secours) |
 | `free_rendezvous` | on rejoint tout vaisseau, sans manœuvre d'approche ni collision | manœuvres d'approche, abordage et droits |
 
+| `constant_circle` | la poussée du cercle est constante dès le départ, spirale comprise, et la masse brûlée n'en change pas le débit | pilotage de la poussée |
+
 S'ajoutent celles du vol et du trajet.
+
+Bornes du cercle, CHOIX FICTIF provisoire : rayon de 500 m à 5 km, tour de 5 à 30 minutes.
 
 ## 5. Invariants
 
@@ -142,6 +165,8 @@ S'ajoutent celles du vol et du trajet.
 | RV-T08 | RV-I5 | Les empreintes de référence existantes sont inchangées. | porte |
 | RV-T09 | 3.4 bis | Un vaisseau sous poussée est rejoint là où il se trouve à l'arrivée ; celui qui le rejoint reste à la dérive. | exemple |
 | RV-T10 | 3.4 bis | Un vaisseau en vol se détourne vers celui qu'il rejoint ; une cible à quai est refusée. | exemple |
+| RV-T11 | 3.4 ter | Le cercle tient son rayon, brûle au débit de son accélération et finit en ligne droite, à la coupure comme à la panne sèche ; chaque refus est obtenu et le rejeu est identique. | exemple |
+| RV-T12 | 3.4 ter | Au client, le cercle n'est proposé que bord à bord et si les moteurs le tiennent ; le vaisseau entouré est vu à sa distance et n'est jamais signalé comme trafic. | exemple |
 
 ## 7. Scénarios d'acceptation
 
@@ -161,6 +186,7 @@ S'ajoutent celles du vol et du trajet.
 | rendez-vous | `rendezvous` |
 | à couple | `alongside` |
 | cible | `target` |
+| trajectoire circulaire propulsée | `circling` |
 
 ## 9. Sources
 

@@ -28,6 +28,8 @@ const REACH := 13.0
 const SHOWN_AT_LEAST := 3
 ## The images a course is prolonged over at most, and the farthest passage told of the vessel chosen.
 const IMAGES := 60.0
+## A vessel joined is this close at most, in metres: both drift together.
+const HELD_M := 50.0
 const BLIP_RADIUS := 3.0
 const COLOR_SCREEN := Color("#08130f")
 const COLOR_RING := Color("#3f8f74")
@@ -72,6 +74,11 @@ var stations: Array[Dictionary] = []
 ## What it takes to join the vessel chosen: {duration_ms, fuel_kg, dry}; empty when it cannot be.
 var meeting: Dictionary = {}
 var font: Font
+## The circle around the vessel chosen, as `circle` of the MFD screen gives it; empty without one.
+var circle: Dictionary = {}
+## The vessel ours goes around: {registration, at}, `at` in metres from ours; empty without one. It
+## is where the circle puts it, not one image late, and its course is no conflict.
+var companion: Dictionary = {}
 ## The registration of the vessel chosen, empty when there is none, and the answer to the order to
 ## join it: {text, refused}.
 var chosen := ""
@@ -202,10 +209,11 @@ func level() -> int:
 
 ## The nearest contact within the traffic distance: {registration, distance_m}; empty without one.
 func traffic() -> Dictionary:
-	if _traffic.is_empty() or _nearest.is_empty():
-		return {}
-	return {"registration": _nearest[0].registration,
-			"distance_m": Courses.away(at(_nearest[0], Time.get_ticks_msec()))}
+	for blip: Dictionary in _nearest:
+		if _traffic.has(blip.registration):
+			return {"registration": blip.registration,
+					"distance_m": Courses.away(at(blip, Time.get_ticks_msec()))}
+	return {}
 
 
 ## The vessel chosen as last seen, empty when the radar has lost it.
@@ -300,13 +308,16 @@ func _sort_out(opening: bool) -> void:
 	var near := {}
 	var entered := false
 	for blip: Dictionary in _nearest:
+		var slow: bool = blip.vector.is_empty() or Courses.away(blip.vector) < slow_m
+		if blip.registration == companion.get("registration", "") \
+				or slow and _away(blip) <= HELD_M:
+			continue
 		# One that leaves is forgotten a little farther than where it came in.
 		var known: bool = _traffic.has(blip.registration)
 		if _away(blip) <= float(limits.traffic_km) * 1000.0 * (1.1 if known else 1.0):
 			near[blip.registration] = true
 			entered = entered or not known
-		if blip.vector.is_empty() or Courses.away(blip.vector) < slow_m \
-				or not Courses.may_reach(blip, miss_m, last):
+		if slow or not Courses.may_reach(blip, miss_m, last):
 			continue
 		var passage := Courses.closest(blip, -1.0, last)
 		if passage.miss_m <= miss_m:
@@ -369,6 +380,8 @@ func take_stations(near: Array[Dictionary]) -> void:
 
 ## Where `blip` is shown at `now_ms`, in metres: on the straight line from its start to its end.
 func at(blip: Dictionary, now_ms: int) -> Array:
+	if not companion.is_empty() and blip.get("registration", "") == companion.registration:
+		return companion.at
 	var t := _shown(now_ms)
 	return [
 		blip.from[0] + (blip.to[0] - blip.from[0]) * t,
@@ -432,12 +445,18 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## A click at `point` of the drawing: joins the vessel chosen, or chooses that of the row or of the
+## The order the button of the page gives: to join the vessel chosen or, alongside, to go around it;
+## empty when there is none.
+func order() -> String:
+	return "join" if not meeting.is_empty() else "circle" if circle.get("possible", false) else ""
+
+
+## A click at `point` of the drawing: gives the order about the vessel chosen, or chooses that of the row or of the
 ## blip under it.
 func pick(point: Vector2) -> void:
 	if state != "on":
 		return
-	if JOIN.has_point(point) and not meeting.is_empty():
+	if JOIN.has_point(point) and not order().is_empty():
 		join_pressed.emit()
 		return
 	var found := ""
@@ -601,10 +620,10 @@ func _draw_target() -> void:
 			_say(Vector2(x, y + 14.0), cell[1], cell[2], 12)
 			x += maxf(_width(cell[0], 8), _width(cell[1], 12)) + 16.0
 		y += 33.0
-	if not meeting.is_empty():
+	if not order().is_empty():
 		draw_rect(JOIN, Color(COLOR_OWN, 0.18))
 		draw_rect(JOIN, COLOR_OWN, false, 1.5)
-		_say(Vector2(JOIN.position.x, JOIN.position.y + 18.0), texts.text("client.mfd.key.join"),
+		_say(Vector2(JOIN.position.x, JOIN.position.y + 18.0), texts.text("client.mfd.key." + order()),
 				COLOR_OWN, 12, HORIZONTAL_ALIGNMENT_CENTER, JOIN.size.x)
 
 
@@ -614,7 +633,8 @@ func _width(words: String, height: int) -> float:
 
 ## What is written of the vessel chosen, in rows of cells [name of the parameter, value, colour]:
 ## who it is; how far, how fast it comes closer (a negative speed) or goes away and how it passes;
-## what it takes to join it, or the refusal of the order to join it.
+## what it takes to join it, or the refusal of the order. Alongside or around it, the circle, its
+## thrust and what it burns instead.
 func target_cells() -> Array:
 	var known := target()
 	if known.is_empty():
@@ -625,9 +645,17 @@ func target_cells() -> Array:
 			_cell("class", texts.text(known.vessel_class), COLOR_TEXT)]
 	if known.band != "":
 		who.append(_cell("band", known.band, COLOR_THREAT))
-	var rows := [who, _course_cells(known, now)]
+	var rows := [who, _course_cells(known, now) if circle.is_empty() else [
+			_cell("circle", _unit("km", ("%.1f" % (circle.radius_m / 1000.0)).replace(".", ",")),
+					COLOR_TEXT),
+			_cell("lap", _span(circle.lap_ms), COLOR_TEXT),
+			_cell("thrust", _unit("m_s2", ("%.2f" % circle.thrust_m_s2).replace(".", ",")),
+					COLOR_TEXT if circle.get("possible", true) else COLOR_THREAT)]]
 	if answer.get("refused", false):
 		rows.append([_cell("order", answer.text, COLOR_THREAT)])
+	elif not circle.is_empty():
+		rows.append([_cell("flow", _unit("kg_h", grouped(circle.flow_kg_h)), COLOR_TEXT),
+				_cell("left", _span(circle.left_ms), COLOR_TEXT)])
 	elif not meeting.is_empty():
 		rows.append([_cell("meeting", _span(meeting.duration_ms), COLOR_TEXT),
 				_cell("fuel", _unit("kg", grouped(meeting.fuel_kg)),

@@ -434,6 +434,19 @@ enum Command {
         #[arg(long)]
         acceleration: i64,
     },
+    /// Goes around the vessel joined, under thrust, and writes the result as one JSON line.
+    VesselCircle {
+        #[command(flatten)]
+        link: Link,
+        /// Radius of the circle, in metres.
+        #[arg(long)]
+        radius: i64,
+        /// Time of a lap, in seconds.
+        #[arg(long)]
+        lap: i64,
+        #[arg(long)]
+        retrograde: bool,
+    },
     /// Gives fuel to the vessel of another player alongside, and writes the result as one JSON line.
     FuelGive {
         #[command(flatten)]
@@ -935,6 +948,7 @@ enum PlayerStep {
     Leave,
     Dismiss(u64),
     Join(String, i64),
+    Circle(i64, i64, bool),
     Give(String, i64),
     Refuel,
 }
@@ -951,6 +965,9 @@ async fn player_agent(key: &KeyChoice, link: &Link, step: PlayerStep) -> ExitCod
         PlayerStep::Dismiss(member) => session.crew_dismiss(member).await,
         PlayerStep::Join(registration, acceleration) => {
             session.vessel_join(&registration, acceleration).await
+        }
+        PlayerStep::Circle(radius, lap, retrograde) => {
+            session.vessel_circle(radius, lap, retrograde).await
         }
         PlayerStep::Give(registration, quantity) => {
             session.fuel_give(&registration, quantity).await
@@ -1917,6 +1934,12 @@ async fn main() -> ExitCode {
             registration,
             acceleration,
         } => player_agent(&key, &link, PlayerStep::Join(registration, acceleration)).await,
+        Command::VesselCircle {
+            link,
+            radius,
+            lap,
+            retrograde,
+        } => player_agent(&key, &link, PlayerStep::Circle(radius, lap, retrograde)).await,
         Command::FuelGive {
             link,
             registration,
