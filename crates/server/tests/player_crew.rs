@@ -395,3 +395,61 @@ fn a_vessel_in_flight_sees_the_tanker_it_calls() {
     assert_eq!(coming.status, "coming");
     assert!(coming.name.is_some() && coming.price.is_none());
 }
+
+/// MO-T08 (`specs/noyau/mise-en-orbite.md`): on the starting world, the sky offers bodies to
+/// orbit; a jump order to one, with its orbit, ends on that orbit, which the console shows.
+#[test]
+fn mo_t08_a_player_goes_into_orbit_around_a_body_without_station() {
+    let mut quay = met();
+    let away = json!({"module": 0, "x_mm": 0, "y_mm": 0, "armed": false, "present": false});
+    quay.submit(true, "station.presence.report", away).unwrap();
+    let schema: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("schemas/protocol/pilot.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let schema = jsonschema::draft202012::new(&schema["properties"]["vessel"]).unwrap();
+    let console = |quay: &Quay| {
+        let tick = quay.server.current_tick().unwrap();
+        let Some(ServerMessage::Systems {
+            vessel: Some(own), ..
+        }) = quay.guest.conn.systems(tick)
+        else {
+            panic!("aboard")
+        };
+        assert!(schema.is_valid(&serde_json::to_value(&own).unwrap()));
+        own
+    };
+    let Some(ServerMessage::Sky { orbits, .. }) = quay.guest.conn.sky() else {
+        panic!("a sky")
+    };
+    let acceleration = console(&quay).max_acceleration_mm_s2;
+    let clearance = json!({
+        "destination": orbits[0].body, "acceleration_mm_s2": acceleration, "distance_m": 100_000,
+    });
+    quay.submit(true, "vessel.clearance.order", clearance)
+        .unwrap();
+    // Out of the reach of the reserve, or in it: the first in reach.
+    let ordered = (0..40).find_map(|_| {
+        quay.clock.advance(5 * quay.step);
+        while !quay.server.advance_step().unwrap().caught_up {}
+        orbits.iter().find(|orbit| {
+            let order = json!({
+                "destination": orbit.body, "altitude_m": orbit.highest_m, "retrograde": true,
+            });
+            quay.submit(true, "vessel.jump.order", order).is_ok()
+        })
+    });
+    let ordered = ordered.expect("no body within reach");
+    let orbit = (0..400)
+        .find_map(|_| {
+            quay.clock.advance(20 * quay.step);
+            while !quay.server.advance_step().unwrap().caught_up {}
+            console(&quay).orbit
+        })
+        .expect("never in orbit");
+    assert_eq!(
+        (&orbit.body, orbit.altitude_m),
+        (&ordered.body, ordered.highest_m)
+    );
+    assert!(orbit.mean_motion_ndeg_per_day < 0);
+}

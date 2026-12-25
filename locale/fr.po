@@ -52,7 +52,7 @@ msgid "protocol.intent_id_reused"
 msgstr "Cet identifiant d'intention a déjà servi pour une autre demande."
 
 msgid "auth.unknown_device"
-msgstr "Cet appareil n'est pas enrôlé auprès du serveur."
+msgstr "Le serveur ne te connaît pas. Le joueur qui le tient doit commencer une nouvelle partie après t’avoir ajouté, ou t’envoyer une nouvelle invitation."
 
 msgid "auth.bad_challenge"
 msgstr "Le défi d'authentification est invalide ou expiré."
@@ -1048,7 +1048,7 @@ msgid "police.bail_insufficient_funds"
 msgstr "Fonds insuffisants pour payer la caution. Vous restez sous garde."
 
 msgid "client.police.detained"
-msgstr "Vous êtes au poste. Le paiement de la caution permettra votre libération."
+msgstr "Vous êtes au poste. Payez la caution : si vous n'avez pas assez, le reste devient une dette et vous serez expulsé."
 
 msgid "onboard_system.thruster_race"
 msgstr "Propulseur de course"

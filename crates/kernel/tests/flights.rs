@@ -405,6 +405,7 @@ fn check_fleet(kernel: &Kernel, tick: u64) -> Tally {
                 assert_eq!(fuel(kernel, vessel, now), 0);
             }
             VesselState::Jumping { .. } => panic!("vessel {vessel} jumped without an order"),
+            VesselState::Orbiting { .. } => panic!("vessel {vessel} orbits without a jump"),
             // The engine docks in the tick of the arrival.
             VesselState::Approaching { .. } => panic!("vessel {vessel} left approaching"),
             VesselState::Alongside { .. } => panic!("vessel {vessel} joined without rendezvous"),
@@ -962,6 +963,7 @@ fn bl_t07_a_programming_without_a_feasible_duration_is_refused() {
                 reason: common::reason(),
                 rotation_initial_ndeg: None,
                 rotation_ndeg_per_day: None,
+                gm_micro_km3_s2: None,
             },
             place(remote),
             FactPayload::PlaceBodyDeclared {

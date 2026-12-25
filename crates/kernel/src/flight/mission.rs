@@ -174,7 +174,8 @@ impl Flight {
         tick: u64,
         around: &Around,
     ) -> Option<Return> {
-        let drift = self.drifting(pair.target)?;
+        let time_ms = time_of(tick).ok()?;
+        let drift = self.drifting(pair.target, around, time_ms).ok()??;
         let on_board = (drift, self.tank(pair.rescuer), self.tank(pair.target));
         self.way_back(pair, answer, order, on_board, tick, around)
     }

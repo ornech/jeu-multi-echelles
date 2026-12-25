@@ -35,6 +35,8 @@ pub(crate) struct World {
     pub(crate) sky: Vec<protocol::message::SkyBody>,
     /// The stations with a dock, read once (specs/noyau/ordre-de-depart.md, 3.3).
     pub(crate) docks: Vec<protocol::message::SkyDock>,
+    /// The bodies to orbit, read once (specs/noyau/mise-en-orbite.md, section 3.1).
+    pub(crate) orbits: Vec<protocol::message::SkyOrbit>,
     /// The encounters each vessel where a player stands remembers
     /// (specs/noyau/paroles-de-l-equipage.md, section 3.4): lost when the server stops.
     pub(crate) speech: crate::speech::Memories,
@@ -314,6 +316,11 @@ struct JumpPayload {
     destination: String,
     #[serde(default = "full_overdrive")]
     overdrive_pct: i64,
+    /// The orbit to take around a body without establishment (specs/noyau/mise-en-orbite.md).
+    #[serde(default)]
+    altitude_m: Option<i64>,
+    #[serde(default)]
+    retrograde: bool,
 }
 
 /// The overdrive of a jump order that names none: overdrive 1.
@@ -1543,9 +1550,15 @@ fn submit(
                 Ok(JumpPayload {
                     destination,
                     overdrive_pct,
+                    altitude_m,
+                    retrograde,
                 }) if !destination.is_empty() => kernel::IntentBody::JumpOrder {
                     destination,
                     overdrive_pct,
+                    orbit: altitude_m.map(|altitude_m| kernel::OrbitOrder {
+                        altitude_m,
+                        retrograde,
+                    }),
                 },
                 _ => return malformed(),
             }

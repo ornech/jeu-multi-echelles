@@ -40,12 +40,24 @@ fn po_t11_the_reference_world_loads_its_bodies_and_attaches_its_stations() {
             ("ceres", Some("sun")),
             ("earth", Some("sun")),
             ("hygiea", Some("sun")),
+            ("jupiter", Some("sun")),
             ("mars", Some("sun")),
+            ("mercury", Some("sun")),
+            ("neptune", Some("sun")),
             ("pallas", Some("sun")),
+            ("saturn", Some("sun")),
+            ("uranus", Some("sun")),
+            ("venus", Some("sun")),
             ("vesta", Some("sun")),
             ("deimos", Some("mars")),
             ("moon", Some("earth")),
-            ("phobos", Some("mars"))
+            ("phobos", Some("mars")),
+            ("sat-501", Some("jupiter")),
+            ("sat-502", Some("jupiter")),
+            ("sat-503", Some("jupiter")),
+            ("sat-504", Some("jupiter")),
+            ("sat-606", Some("saturn")),
+            ("sat-801", Some("neptune"))
         ]
     );
     let attached: Vec<(EntityId, &str)> = kernel

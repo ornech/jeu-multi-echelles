@@ -103,7 +103,7 @@ pub use fact::{
     SystemSpec, Workplace,
 };
 pub use fact_log::{FactLog, FactLogError};
-pub use flight::{Flight, FlightError, FlightProgress, VesselState};
+pub use flight::{Flight, FlightError, FlightProgress, OrbitOrder, VesselState};
 pub use incident::{
     IncidentContext, IncidentObservation, IncidentResponse, LocalResponse, assess_injury,
 };
@@ -130,7 +130,7 @@ pub use personal_items::{
     PersonalItemInstance, PersonalItemType, PersonalItems, initial_uniform_item,
 };
 pub use pilot::{
-    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotVessel, PilotView,
+    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel, PilotView,
     PropulsionEngineView, PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};

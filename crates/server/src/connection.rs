@@ -460,6 +460,7 @@ impl Server {
             challenge_ttl_ms: CHALLENGE_TTL_MS,
             world: Some(World {
                 sky: world.sky(),
+                orbits: world.orbits(),
                 docks: world
                     .docks()
                     .into_iter()
@@ -980,6 +981,7 @@ impl Connection {
             time_rate: world.time.k,
             bodies: world.sky.clone(),
             docks: world.docks.clone(),
+            orbits: world.orbits.clone(),
         })
     }
 
@@ -1063,6 +1065,7 @@ impl Connection {
                     emerges_ms: j.emerges_ms,
                     to: j.to,
                 }),
+                orbit: v.orbit.map(pilot_orbit),
                 propulsion: v
                     .propulsion
                     .into_iter()
@@ -1209,6 +1212,7 @@ impl Connection {
                     emerges_ms: j.emerges_ms,
                     to: j.to,
                 }),
+                orbit: v.orbit.map(pilot_orbit),
                 propulsion: v
                     .propulsion
                     .into_iter()
@@ -2184,6 +2188,17 @@ fn refuel(view: kernel::RefuelView, decimals: i64) -> protocol::message::Refuel 
         fuel_kg: offer.map(|(fuel, _)| fuel),
         price: offer.map(|(_, price)| price),
         price_decimals: offer.map(|_| decimals),
+    }
+}
+
+fn pilot_orbit(orbit: kernel::PilotOrbit) -> protocol::message::PilotOrbit {
+    protocol::message::PilotOrbit {
+        body: orbit.body,
+        altitude_m: orbit.altitude_m,
+        start_ms: orbit.start_ms,
+        x_m: orbit.x_m,
+        y_m: orbit.y_m,
+        mean_motion_ndeg_per_day: orbit.mean_motion_ndeg_per_day,
     }
 }
 

@@ -28,7 +28,7 @@ CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de rep
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, débit de carburant, capacité du réservoir, capacité de caisson, plafond d'accélération, statut, source
 CONVENTION_D_OBJETS: id convention d'objets, objets portés, objets au casier, statut, source, provisoire, remplacé par
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
-CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
+CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, paramètre gravitationnel, statut, source, provisoire, remplacé par
 CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
 CRAN_DE_PROPULSION: clé de cran, ordre, consigne normalisée
 DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source

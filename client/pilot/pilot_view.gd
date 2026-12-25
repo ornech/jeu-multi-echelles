@@ -9,7 +9,7 @@ signal closed
 signal depart_asked(to: String, acceleration_mm_s2: int)
 ## TIRER was pressed on the lever: the station and the overdrive, in percent
 ## (specs/noyau/saut-et-emergence.md).
-signal jump_asked(to: String, overdrive_pct: int)
+signal jump_asked(to: String, overdrive_pct: int, orbit: Dictionary)
 ## DÉGAGER on PLAN: the vessel leaves its berth for a point far enough to jump.
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 signal propulsion_set_asked(target: String, value: String)
@@ -453,7 +453,9 @@ func _follow_lever(now_ms: int) -> void:
 		flight = {}
 	var charging := jump_lever.state == JumpLever.CHARGING
 	var speed: Array = sky.pilot.get("velocity_mm_s", [0, 0])
-	var too_fast := Vector2(float(speed[0]), float(speed[1])).length() / 1000.0 \
+	# From an orbit the vessel jumps as it is: no braking.
+	var too_fast := sky.orbiting().is_empty() \
+			and Vector2(float(speed[0]), float(speed[1])).length() / 1000.0 \
 			> float(settings.jump_entry_speed_m_s)
 	jump_lever.follow(sky.operational().get("vessel", {}), flight, too_fast)
 	if charging and jump_lever.state == JumpLever.READY:
@@ -478,8 +480,8 @@ func _hear(now_ms: int, delta: float) -> void:
 
 
 ## The station of the jump chosen on PLAN, given to the lever.
-func _aim(to: String, distance_m: float, overdrive_pct: int) -> void:
-	jump_lever.aim(to, distance_m, overdrive_pct)
+func _aim(to: String, distance_m: float, overdrive_pct: int, orbit: Dictionary) -> void:
+	jump_lever.aim(to, distance_m, overdrive_pct, orbit)
 
 
 ## RESET NAV: the lever loses its target and every PLAN page its programming.
@@ -491,9 +493,9 @@ func _reset_nav() -> void:
 	nav_reset_asked.emit()
 
 
-func _fire(to: String, overdrive_pct: int) -> void:
+func _fire(to: String, overdrive_pct: int, orbit: Dictionary) -> void:
 	_jump_pending = true
-	jump_asked.emit(to, overdrive_pct)
+	jump_asked.emit(to, overdrive_pct, orbit)
 
 
 ## The passage over the windshield from the jump of the last `pilot` message, played until

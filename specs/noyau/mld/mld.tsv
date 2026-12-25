@@ -211,6 +211,7 @@ CORPS	rotation par jour			normal_attribute	False
 CORPS	rayon synchrone			normal_attribute	False					
 CORPS	distance l1			normal_attribute	False					
 CORPS	distance l2			normal_attribute	False					
+CORPS	paramètre gravitationnel			normal_attribute	False					
 CORPS	statut			normal_attribute	False					
 CORPS	source			normal_attribute	False					
 CORPS	provisoire			normal_attribute	False					

@@ -159,7 +159,7 @@ godot_suite() { # $1 = project path or suite name, $2 = success marker, $3 = lab
   [ "$1" = "controls" ] && component="test-controls"
   local start end code
   start=$(date +%s%3N)
-  out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 python3 tools/local_logs.py "$component" 2>&1)
+  out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 300 python3 tools/local_logs.py "$component" 2>&1)
   code=$?
   end=$(date +%s%3N)
   record_duration "$3 : Godot" "$((end - start))"

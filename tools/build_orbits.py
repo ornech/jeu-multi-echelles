@@ -14,7 +14,8 @@ ramenés à cette date par le mouvement moyen.
 
 Sont aussi écrites ou comparées, quand l'export le permet : la rotation propre (`rotation_initiale`,
 `rotation_par_jour`), le rayon de l'orbite synchrone (`rayon_synchrone`, s'il est au-dessus de la surface) et les
-distances des points de Lagrange L1 et L2 (`distance_l1`, `distance_l2`, idem). Une colonne absente est ajoutée avant
+distances des points de Lagrange L1 et L2 (`distance_l1`, `distance_l2`, idem) ; pour un corps en orbite, son paramètre
+gravitationnel (`parametre_gravitationnel`, en millionièmes de km³/s²). Une colonne absente est ajoutée avant
 `statut` ; le fichier est réécrit avec une indentation de deux espaces. Les corps traités
 sont ceux de `data/catalogue/corps.json` qui sont en orbite ; seules les trois valeurs de leur orbite sont écrites ou
 comparées. Le rayon moyen de chaque corps (`rayon_moyen`, en mètres, `specs/noyau/vue-pilote.md`, section 3.1) est aussi
@@ -36,7 +37,7 @@ J2000_JD = 2451545.0
 DAYS_PER_CENTURY = 36525.0
 ECLIPTIC_AXES = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
 COLUMNS = ("rayon_moyen", "rayon_d_orbite", "mouvement_moyen", "phase_initiale", "rotation_initiale",
-           "rotation_par_jour", "rayon_synchrone", "distance_l1", "distance_l2")
+           "rotation_par_jour", "rayon_synchrone", "distance_l1", "distance_l2", "parametre_gravitationnel")
 
 
 class OrbitError(Exception):
@@ -143,7 +144,8 @@ def obliquity_rad(export):
 
 
 def rotation(export, body, axes, date):
-    """(angle du méridien d'origine dans le plan commun à `date`, en ndeg ; rotation en ndeg par jour), ou None.
+    """(angle du méridien d'origine dans le plan commun à `date`, en ndeg ; rotation en ndeg par jour, négative quand elle
+    va contre le sens des angles du plan), ou None.
 
     Sans méridien publié, l'angle vaut 0 et la rotation vient de la période (simplification `unknown_orientation`)."""
     spin = entry_of(export, body).get("rotation")
@@ -165,12 +167,20 @@ def rotation(export, body, axes, date):
         ecliptic = (meridian[0], math.cos(eps) * meridian[1] + math.sin(eps) * meridian[2],
                     -math.sin(eps) * meridian[1] + math.cos(eps) * meridian[2])
         x, y = (sum(p * a for p, a in zip(ecliptic, axis)) for axis in axes)
+        along, across = axes
+        normal = (along[1] * across[2] - along[2] * across[1], along[2] * across[0] - along[0] * across[2],
+                  along[0] * across[1] - along[1] * across[0])
+        north = (pole[0], math.cos(eps) * pole[1] + math.sin(eps) * pole[2],
+                 -math.sin(eps) * pole[1] + math.cos(eps) * pole[2])
+        # Seen from the side the angles of the plane are counted on.
+        if sum(p * n for p, n in zip(north, normal)) < 0:
+            rate = -rate
         initial = round(math.degrees(math.atan2(y, x)) * 1e9) % FULL_TURN_NDEG
     else:
         rate = 360.0 * 24.0 / spin["period_hours"]
         initial = 0
-    if rate <= 0:
-        raise OrbitError(f"{body} : rotation rétrograde, hors de ce que traite cet outil")
+    if rate == 0:
+        raise OrbitError(f"{body} : sans rotation propre")
     return initial, round(rate * 1e9)
 
 
@@ -186,7 +196,7 @@ def synchronous_radius_m(export, body, rate_ndeg_per_day):
     gm = gm_km3_s2(export, body)
     if gm is None:
         return None
-    period_s = 86400.0 * FULL_TURN_NDEG / rate_ndeg_per_day
+    period_s = 86400.0 * FULL_TURN_NDEG / abs(rate_ndeg_per_day)
     return round((gm * period_s ** 2 / (4 * math.pi ** 2)) ** (1 / 3) * 1000)
 
 
@@ -250,6 +260,8 @@ def computed(rows, export, plane):
                 values_of["rayon_synchrone"] = synchronous
         if "orbiter" in row:
             gm, centre = gm_km3_s2(export, row["id"]), gm_km3_s2(export, row["orbiter"])
+            if gm is not None and round(gm * 1e6) > 0:
+                values_of["parametre_gravitationnel"] = round(gm * 1e6)
             if gm is not None and centre is not None:
                 l1, l2 = lagrange_m(gm / (gm + centre), values_of["rayon_d_orbite"])
                 if l1 > radius:

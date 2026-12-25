@@ -55,6 +55,11 @@ CATALOGUE_TABLES = {
     "OBJET_TROUVABLE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
+# Whole numbers that may be negative: a body that turns backwards.
+SIGNED_ATTRIBUTES = {
+    ("CORPS", "rotation par jour"),
+}
+
 INTEGER_ATTRIBUTES = {
     *(("PROCESSUS_INDUSTRIEL", attr) for attr in ("activité", "bien", "capacité nominale", "durée de période", "première échéance")),
     *(("INTRANT_INDUSTRIEL", attr) for attr in ("bien", "quantité par cycle")),
@@ -153,6 +158,7 @@ INTEGER_ATTRIBUTES = {
     ("CORPS", "rayon synchrone"),
     ("CORPS", "distance l1"),
     ("CORPS", "distance l2"),
+    ("CORPS", "paramètre gravitationnel"),
     ("LIGNE_DE_MARCHÉ", "stock initial"),
     ("LIGNE_DE_MARCHÉ", "prix initial"),
     ("LIGNE_DE_MARCHÉ", "production par période"),
@@ -612,6 +618,8 @@ def build_schema(table, rows):
                 add(key, {"type": "boolean"}, False)
             elif (table, r["attribute"]) in LIST_ATTRIBUTES:
                 add(key, {"type": "array", "items": LIST_ATTRIBUTES[table, r["attribute"]]}, False)
+            elif (table, r["attribute"]) in SIGNED_ATTRIBUTES:
+                add(key, {"type": "integer"}, False)
             else:
                 add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
             if r["unicities"] and nature == "normal_attribute":

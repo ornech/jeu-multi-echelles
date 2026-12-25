@@ -1252,12 +1252,12 @@ func _request_refuel() -> void:
 
 
 ## Sends the jump order, off the main thread; the answer goes to the PLAN pages as a departure's.
-func _jump(to: String, overdrive_pct: int) -> void:
+func _jump(to: String, overdrive_pct: int, orbit: Dictionary) -> void:
 	if _depart_thread != null:
 		return
 	_depart_thread = Thread.new()
 	_depart_thread.start(func() -> void:
-		_depart_done.call_deferred(feed.jump(to, overdrive_pct)))
+		_depart_done.call_deferred(feed.jump(to, overdrive_pct, orbit)))
 
 
 var _propulsion_thread: Thread
@@ -1415,7 +1415,8 @@ func _pilot_details(message: Dictionary) -> Array:
 	var flight: Dictionary = message.get("flight", {})
 	return [
 		texts.text("client.loading.frame", {"body": texts.text(str(message.get("frame", "")))}),
-		texts.text("client.loading.flight", {"from": flight.from, "to": flight.to})
+		texts.text("client.loading.flight", {"from": texts.place(flight.from),
+				"to": texts.place(flight.to)})
 				if not flight.is_empty() else texts.text("client.pilot.no_flight"),
 	]
 

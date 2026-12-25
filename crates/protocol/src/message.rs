@@ -820,6 +820,9 @@ pub enum ServerMessage {
         bodies: Vec<SkyBody>,
         /// The stations with a dock, by name (specs/noyau/ordre-de-depart.md, section 3.3).
         docks: Vec<SkyDock>,
+        /// The bodies without establishment a vessel can orbit (specs/noyau/mise-en-orbite.md).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        orbits: Vec<SkyOrbit>,
     },
     /// The pilot's image at a tick, sent without request (specs/noyau/vue-pilote.md, section
     /// 3.3). No entity identifier.
@@ -898,6 +901,9 @@ pub struct PilotVessel {
     /// The jump under way, played over the windshield (specs/noyau/saut-et-emergence.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jump: Option<PilotJump>,
+    /// The circle the vessel travels around a body, even before it reaches it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orbit: Option<PilotOrbit>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub propulsion: Vec<PropulsionEngine>,
     /// The vessels of the other players the data link reaches, nearest first.
@@ -943,6 +949,21 @@ pub struct VesselLink {
     pub room_kg: i64,
 }
 
+/// The circle of a vessel around a body (specs/noyau/mise-en-orbite.md, section 3.3): where it
+/// is on it at `start_ms`, from the centre of the body, and its angular rate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotOrbit {
+    /// Label key of the body.
+    pub body: String,
+    pub altitude_m: i64,
+    pub start_ms: i64,
+    pub x_m: i64,
+    pub y_m: i64,
+    /// Negative for a retrograde orbit.
+    pub mean_motion_ndeg_per_day: i64,
+}
+
 /// When a jump started and when the vessel emerges, in world milliseconds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -981,6 +1002,17 @@ pub struct SkyDock {
     /// The latitude of a station on the ground, for the display.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latitude_ndeg: Option<i64>,
+}
+
+/// A body a vessel can orbit: its label key, the lowest and the highest altitude, and its
+/// gravitational parameter, which gives the time of a lap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkyOrbit {
+    pub body: String,
+    pub lowest_m: i64,
+    pub highest_m: i64,
+    pub gm_micro_km3_s2: i64,
 }
 
 /// A handling task running on the vessel.

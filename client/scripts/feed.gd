@@ -299,10 +299,20 @@ func clearance(to: String, acceleration_mm_s2: int, distance_m: int) -> Dictiona
 
 
 ## Orders the vessel to jump to the station `to` at the overdrive `overdrive_pct`, in percent
-## (`client jump`, specs/noyau/saut-et-emergence.md): the result of the intent, or a refusal.
+## (`client jump`, specs/noyau/saut-et-emergence.md), or to a body to orbit as `orbit` says,
+## {altitude_m, retrograde}: the result of the intent, or a refusal.
 ## Blocks while the agent runs: call it off the main thread.
-func jump(to: String, overdrive_pct: int) -> Dictionary:
-	return _intent(PackedStringArray(["jump", "--to", to, "--overdrive", str(overdrive_pct)]))
+func jump(to: String, overdrive_pct: int, orbit: Dictionary) -> Dictionary:
+	return _intent(jump_options(to, overdrive_pct, orbit))
+
+
+static func jump_options(to: String, overdrive_pct: int, orbit: Dictionary) -> PackedStringArray:
+	var options := PackedStringArray(["jump", "--to", to, "--overdrive", str(overdrive_pct)])
+	if not orbit.is_empty():
+		options.append_array(["--altitude", str(int(orbit.altitude_m))])
+		if bool(orbit.retrograde):
+			options.append("--retrograde")
+	return options
 
 
 func system_set(subject: String, operation: String, target: String, value: String) -> Dictionary:

@@ -265,6 +265,44 @@
             }
           }
         },
+        "orbit": {
+          "description": "The circle the vessel travels around a body without establishment, even before it reaches it: where it is on it at `start_ms`, from the centre of the body, and its angular rate (specs/noyau/mise-en-orbite.md, section 3.3).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "body",
+            "altitude_m",
+            "start_ms",
+            "x_m",
+            "y_m",
+            "mean_motion_ndeg_per_day"
+          ],
+          "properties": {
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Label key of the body."
+            },
+            "altitude_m": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Above the mean radius of the body."
+            },
+            "start_ms": {
+              "type": "integer"
+            },
+            "x_m": {
+              "type": "integer"
+            },
+            "y_m": {
+              "type": "integer"
+            },
+            "mean_motion_ndeg_per_day": {
+              "type": "integer",
+              "description": "Negative for a retrograde orbit."
+            }
+          }
+        },
         "refuel": {
           "description": "In flight, the fuel a tanker can bring, or brings (specs/noyau/service-de-depannage.md, section 3.11); absent when no tanker can.",
           "type": "object",

@@ -497,6 +497,7 @@ fn an_arrival_depends_on_the_place_reached() {
         let order = IntentBody::JumpOrder {
             destination: destination.clone(),
             overdrive_pct: 100,
+            orbit: None,
         };
         if voyage.submit(tick, order).is_ok() {
             jumped = Some(tick);
@@ -859,6 +860,7 @@ impl Voyage {
                 let order = IntentBody::JumpOrder {
                     destination: destination.clone(),
                     overdrive_pct: 100,
+                    orbit: None,
                 };
                 self.submit(*tick, order).is_ok()
             })
@@ -1287,6 +1289,7 @@ fn a_vessel_jumps_away_before_the_attacker_is_in_range() {
             let order = IntentBody::JumpOrder {
                 destination: destination.clone(),
                 overdrive_pct: 100,
+                orbit: None,
             };
             let answer = voyage.submit(tick, order);
             refusal = answer.clone().err().unwrap_or(refusal.clone());

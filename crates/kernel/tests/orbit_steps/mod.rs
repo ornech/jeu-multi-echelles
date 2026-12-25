@@ -59,6 +59,7 @@ pub(crate) fn define_bodies(world: &mut KernelWorld, rows: &[Vec<String>]) {
                 reason: common::reason(),
                 rotation_initial_ndeg: None,
                 rotation_ndeg_per_day: None,
+                gm_micro_km3_s2: None,
             },
         );
     }

@@ -19,17 +19,20 @@ static func paint(screen: Control) -> void:
 	var now: float = screen.time_ms()
 	var jump: Dictionary = screen.vessel().get("jump", {})
 	if not jump.is_empty() and now < float(jump.get("emerges_ms", 0)):
-		screen.text(8, 38, screen.t("prog.title_jump", {"to": str(jump.get("to", ""))}),
-				screen.YELLOW)
+		screen.text(8, 38, screen.t("prog.title_jump",
+				{"to": screen.texts.place(str(jump.get("to", "")))}), screen.YELLOW)
 		_reserve(screen, 8, _stages(screen, jump_stages(screen, jump), now))
 		return
 	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
 	if flight.is_empty():
 		_checklist(screen)
 		return
-	screen.text(8, 38, screen.t("prog.title_flight", {"from": str(flight.get("from", "")),
-			"to": str(flight.get("to", ""))}), screen.YELLOW)
-	var y := _stages(screen, flight_stages(screen, flight), now)
+	var inserting: bool = not screen.sky.orbiting().is_empty()
+	screen.text(8, 38, PlanPage.position(screen) if inserting else screen.t("prog.title_flight",
+			{"from": screen.texts.place(str(flight.get("from", ""))),
+			"to": screen.texts.place(str(flight.get("to", "")))}), screen.YELLOW)
+	var y := _stages(screen, insertion_stages(screen, flight) if inserting
+			else flight_stages(screen, flight), now)
 	_fuel(screen, flight, now, 8, y)
 	_reserve(screen, 314, y)
 
@@ -62,6 +65,14 @@ static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictiona
 	else:
 		stages.append({"name": screen.t("prog.arrival"), "at": arrival})
 	return stages
+
+
+## The stages of the way from an emergence to an orbit (specs/noyau/mise-en-orbite.md, 3.3).
+static func insertion_stages(screen: Control, flight: Dictionary) -> Array[Dictionary]:
+	return [
+		{"name": screen.t("prog.emergence"), "at": float(flight.departure_ms)},
+		{"name": screen.t("prog.orbit"), "at": float(flight.arrival_ms)},
+	]
 
 
 ## The stages of a jump: its start and its emergence (3.2).
@@ -144,8 +155,7 @@ static func _checklist(screen: Control) -> void:
 	if dock.is_empty():
 		screen.text(8, STAGES_Y, screen.t("prog.choose_station"), screen.GREY)
 		return
-	screen.text(8, 64, screen.t("prog.to", {"name": dock.name,
-			"body": screen.texts.text(dock.body)}), screen.GREY)
+	screen.text(8, 64, screen.t("prog.to", PlanPage.title(screen, dock)), screen.GREY)
 	var rows := checklist(screen, dock)
 	var warnings := rows.filter(func(row: Dictionary) -> bool: return row.state == "warn").size()
 	screen.text(8, 96, screen.t("prog.ready") if warnings == 0

@@ -1110,6 +1110,42 @@ msgstr "Le lien avec le serveur est coupé."
 msgid "body.sun"
 msgstr "Soleil"
 
+msgid "body.mercury"
+msgstr "Mercure"
+
+msgid "body.venus"
+msgstr "Vénus"
+
+msgid "body.jupiter"
+msgstr "Jupiter"
+
+msgid "body.io"
+msgstr "Io"
+
+msgid "body.europa"
+msgstr "Europe"
+
+msgid "body.ganymede"
+msgstr "Ganymède"
+
+msgid "body.callisto"
+msgstr "Callisto"
+
+msgid "body.saturn"
+msgstr "Saturne"
+
+msgid "body.titan"
+msgstr "Titan"
+
+msgid "body.uranus"
+msgstr "Uranus"
+
+msgid "body.neptune"
+msgstr "Neptune"
+
+msgid "body.triton"
+msgstr "Triton"
+
 msgid "body.mars"
 msgstr "Mars"
 
@@ -1317,11 +1353,17 @@ msgstr "ARRIVÉ"
 msgid "client.mfd.nav.turning"
 msgstr "VIRAGE"
 
+msgid "client.mfd.nav.insertion"
+msgstr "MISE EN ORBITE"
+
 msgid "client.mfd.nav.first_thrust"
 msgstr "POUSSÉE 1"
 
 msgid "client.mfd.nav.second_thrust"
 msgstr "POUSSÉE 2"
+
+msgid "client.mfd.nav.orbit_title"
+msgstr "ORBITE : {body} · {altitude}"
 
 msgid "client.mfd.nav.berth_title"
 msgstr "À QUAI : {station}"
@@ -1845,6 +1887,9 @@ msgstr "Début du saut"
 msgid "client.mfd.prog.emergence"
 msgstr "Émergence"
 
+msgid "client.mfd.prog.orbit"
+msgstr "En orbite"
+
 msgid "client.mfd.prog.thrust_end"
 msgstr "Fin de poussée"
 
@@ -1888,7 +1933,7 @@ msgid "client.mfd.prog.checklist"
 msgstr "AVANT DÉPART"
 
 msgid "client.mfd.prog.choose_station"
-msgstr "Choisir une station sur PLAN"
+msgstr "Destination : aucune"
 
 msgid "client.mfd.prog.to"
 msgstr "Vers {name} · {body}"
@@ -1971,6 +2016,12 @@ msgstr "DIST\n{km} km"
 msgid "client.mfd.key.overdrive"
 msgstr "SURCH\n{v}"
 
+msgid "client.mfd.key.altitude"
+msgstr "ALT"
+
+msgid "client.mfd.key.direction"
+msgstr "SENS {v}"
+
 msgid "client.mfd.key.target"
 msgstr "CIBLE"
 
@@ -1995,6 +2046,30 @@ msgstr "{v} Mkm"
 msgid "client.mfd.plan.days"
 msgstr "{d} j {time}"
 
+msgid "client.mfd.plan.orbit"
+msgstr "orbite"
+
+msgid "client.mfd.plan.orbit_mode"
+msgstr "MISE EN ORBITE : SAUT"
+
+msgid "client.mfd.plan.altitude"
+msgstr "Altitude"
+
+msgid "client.mfd.plan.direction"
+msgstr "Sens"
+
+msgid "client.mfd.plan.prograde"
+msgstr "DIRECT"
+
+msgid "client.mfd.plan.retrograde"
+msgstr "RÉTROGRADE"
+
+msgid "client.mfd.plan.lap"
+msgstr "Tour"
+
+msgid "client.mfd.plan.mode.out"
+msgstr "HORS PORTÉE"
+
 msgid "client.mfd.plan.jump_mode"
 msgstr "HORS DU SYSTÈME : SAUT"
 
@@ -2017,7 +2092,7 @@ msgid "client.mfd.plan.control_edge"
 msgstr "limite de la zone de contrôle"
 
 msgid "client.mfd.plan.reserve"
-msgstr "Réserve de saut"
+msgstr "Réserve"
 
 msgid "client.mfd.plan.charge"
 msgstr "{n} %"
@@ -2032,7 +2107,7 @@ msgid "client.mfd.plan.reserve_short"
 msgstr "en charge"
 
 msgid "client.mfd.plan.reserve_never"
-msgstr "jamais suffisante"
+msgstr "{need} UA > {max} UA"
 
 msgid "client.mfd.plan.clearance"
 msgstr "Dégagement"
@@ -2047,7 +2122,7 @@ msgid "client.mfd.plan.search"
 msgstr "RECHERCHE : {text}"
 
 msgid "client.mfd.plan.none"
-msgstr "Aucune station"
+msgstr "Aucune destination"
 
 msgid "client.mfd.plan.station"
 msgstr "{name} ({body})"
@@ -2264,6 +2339,9 @@ msgstr "Ordre refusé par le noyau."
 
 msgid "departure.too_close"
 msgstr "Saut refusé : trop près de la station."
+
+msgid "departure.bad_orbit"
+msgstr "Saut refusé : orbite impossible."
 
 msgid "departure.too_fast"
 msgstr "Saut refusé : vitesse trop élevée."

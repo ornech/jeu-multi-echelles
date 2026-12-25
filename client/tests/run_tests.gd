@@ -38,6 +38,7 @@ const Hyperspace := preload("res://pilot/hyperspace.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
+const Orbiting := preload("res://pilot/orbiting.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
@@ -5673,10 +5674,11 @@ func test_plan_page() -> bool:
 			% view.jump_lever.overdrive_pct)
 	# The lever fires the jump at the overdrive, and the refusal of the kernel goes to it.
 	var jumps := []
-	view.jump_asked.connect(func(to: String, overdrive: int) -> void: jumps.append([to, overdrive]))
+	view.jump_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
+		jumps.append([to, overdrive, orbit]))
 	view.jump_lever.armed = true
 	view.jump_lever._fired()
-	expect(jumps == [["Quai Lointain", 150]], "TIRER asked %s" % [jumps])
+	expect(jumps == [["Quai Lointain", 150, {}]], "TIRER asked %s" % [jumps])
 	view.depart_result({"type": "intent.result", "outcome": "rejected",
 		"reason": "departure.too_fast"})
 	expect(view.jump_lever._lamp.text == view.texts.text("departure.too_fast"),
@@ -5699,6 +5701,203 @@ func test_plan_page() -> bool:
 			"CORPS does not come back to every body: %s" % screen.body_filter)
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
+	return true
+
+
+# Orbits around a body without station (specs/noyau/mise-en-orbite.md, section 6).
+
+## The `orbits` of the `sky` message: the bodies of the catalogue that carry a gravity and have no
+## station in `_docks`.
+func _orbits() -> Array:
+	var orbits := []
+	for row: Dictionary in _corps():
+		if row.has("orbiter") and row.has("parametre_gravitationnel") \
+				and _docks().all(func(dock: Dictionary) -> bool: return dock.body != row.designation):
+			orbits.append({"body": row.designation, "lowest_m": int(row.rayon_moyen / 2),
+				"highest_m": int(row.rayon_moyen * 3 / 2),
+				"gm_micro_km3_s2": row.parametre_gravitationnel})
+	return orbits
+
+
+## A body to orbit: around the centre of the system, or around a planet to orbit too.
+func _orbited(moon: bool) -> Dictionary:
+	var centres := {}
+	for row: Dictionary in _corps():
+		centres[row.id] = row
+	for orbit: Dictionary in _orbits():
+		for row: Dictionary in _corps():
+			if row.designation == orbit.body \
+					and centres[row.orbiter].has("orbiter") == moon:
+				return orbit
+	return {}
+
+
+## The vessel that takes, then follows, the highest orbit around `body`: the line lasts half an hour
+## from the emergence, at rest from the body.
+func _orbit_message(body: Dictionary, retrograde: bool, time_ms: int) -> Dictionary:
+	var sky := SkyState.new()
+	sky.take_sky(_sky_message())
+	var message := _pilot_message(0, 0)
+	message.time_ms = time_ms
+	message.frame = sky.bodies[body.body].get("centre", body.body)
+	var radius := float(sky.bodies[body.body].radius_m) + float(body.highest_m)
+	var lap_s := Orbiting.lap_ms(radius, float(body.gm_micro_km3_s2)) / 1000.0
+	message.vessel.orbit = {"body": body.body, "altitude_m": body.highest_m, "start_ms": 1800000,
+		"x_m": radius, "y_m": 0,
+		"mean_motion_ndeg_per_day": (-1.0 if retrograde else 1.0) * 360.0e9 * 86400.0 / lap_s}
+	message.vessel.erase("berth")
+	if time_ms < 1800000:
+		var from := SkyState.orbit_point(sky.bodies[body.body], 0.0) if message.frame != body.body \
+				else Vector2.ZERO
+		from += Vector2(radius, (1.0 if retrograde else -1.0) * 2.0e7)
+		message.flight = _flight()
+		message.flight.merge({"from": body.body, "to": body.body, "from_body": message.frame,
+			"to_body": body.body, "switch_at_ms": 0, "end_ms": 1800000, "arrival_ms": 1800000,
+			"departure_x_m": from.x, "departure_y_m": from.y, "thrust_nm_s2": [[0, 0], [0, 0]],
+			"end_fuel_kg": 20000}, true)
+	return message
+
+
+# MO-T09: the line meets the circle without a break of place, speed or nose, both ways round, and
+# around a moon as around a planet; the vessel then stays at its altitude, the body below it.
+func test_orbit_motion() -> bool:
+	for moon: bool in [false, true]:
+		for retrograde: bool in [false, true]:
+			var body := _orbited(moon)
+			expect(not body.is_empty(), "no body to orbit, moon %s" % moon)
+			var what := "%s, retrograde %s" % [body.body, retrograde]
+			var sky := _sky(_orbit_message(body, retrograde, 600000), 0)
+			var before := sky.motion(1799000.0)
+			var joined := sky.motion(1800000.0)
+			expect((before.position as Vector2).distance_to(joined.position)
+					< (joined.velocity as Vector2).length() * 1.0 + 200.0, "break of place: " + what)
+			expect((before.velocity as Vector2).distance_to(joined.velocity) < 20.0,
+					"break of speed: %s, %s then %s" % [what, before.velocity, joined.velocity])
+			expect((before.nose as Vector2).dot(joined.nose) > 0.999, "the nose swings: " + what)
+			sky = _sky(_orbit_message(body, retrograde, 7200000), 0)
+			var orbit: Dictionary = sky.orbiting()
+			var first := {}
+			for minute in 60:
+				var time := 7200000.0 + minute * 60000.0
+				var now := sky.motion(time)
+				var centre := Flight.body_state(sky, body.body, time)
+				var out: Vector2 = now.position - centre.position
+				var pace: Vector2 = now.velocity - centre.velocity
+				expect(absf(out.length() / Orbiting.radius(orbit) - 1.0) < 1e-4,
+						"off the circle: " + what)
+				expect(absf(pace.normalized().dot(out.normalized())) < 1e-3, "speed: " + what)
+				expect((out.cross(pace) < 0.0) == retrograde, "wrong way round: " + what)
+				first = now if first.is_empty() else first
+			var settings: Dictionary = JSON.parse_string(
+					FileAccess.get_file_as_string(PilotView.SETTINGS))
+			var scene := sky.scene(0, float(settings.bounded_m), float(settings.lowest), settings.route)
+			expect(not scene.down.is_zero_approx(), "no body below: " + what)
+			expect(not sky.adrift(), "told adrift: " + what)
+	return true
+
+
+# MO-T10: PLAN lists a body without station as an orbit; ALT and SENS set it, the lap follows; the
+# lever takes it with the target, and the order carries it. A body too far is told in the list.
+func test_plan_orbit() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.berth = null
+	message.vessel.jump_reserve_m = 1e15
+	message.vessel.jump_reserve_capacity_m = 1e15
+	var sky := _sky_message()
+	sky.docks = _docks()
+	sky.orbits = _orbits()
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.take_sky(sky)
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	view.show_page("plan", 0)
+	var unit: Control = view.units[0]
+	var screen: MfdScreen = unit.screen
+	await _redrawn(view)
+	var listed := PlanPage.matches(screen).filter(PlanPage.is_orbit)
+	expect(listed.size() == _orbits().size(), "%d orbits listed" % listed.size())
+	var body := _orbited(false)
+	unit.press(_key(unit, "key.search"))
+	_typed(view, view.texts.text(body.body))
+	_pressed(view, KEY_ENTER)
+	var chosen := PlanPage.chosen(screen)
+	expect(chosen.name == body.body, "the search finds %s" % chosen)
+	await _redrawn(view)
+	expect(_whole_key(unit, "key.faster") < 0, "a profile for a jump to an orbit")
+	expect(screen.drawn.has(screen.t("plan.orbit_mode")), "no orbit: %s" % [screen.drawn])
+	expect(PlanPage.altitude(screen, chosen) == int(body.highest_m), "does not open on the highest")
+	var alt := _key(unit, "key.altitude")
+	expect(alt >= 0, "no ALT key")
+	unit.press(alt)
+	expect(PlanPage.altitude(screen, chosen) == int(body.lowest_m), "ALT does not turn to the lowest")
+	unit.press(alt)
+	var set_at := PlanPage.altitude(screen, chosen)
+	expect(set_at > int(body.lowest_m) and set_at < int(body.highest_m), "ALT gives %d" % set_at)
+	unit.press(alt + 1)
+	expect(screen.retrograde and unit.keys[alt + 1].text.contains(screen.t("plan.retrograde")),
+			"SENS gives %s" % unit.keys[alt + 1].text)
+	await _redrawn(view)
+	expect(screen.drawn.has(screen.t("plan.retrograde")), "SENS is not shown: %s" % [screen.drawn])
+	var jumps := []
+	view.jump_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
+		jumps.append([to, overdrive, orbit]))
+	view.jump_lever.armed = true
+	view.jump_lever._fired()
+	var asked := {"altitude_m": set_at, "retrograde": true}
+	expect(jumps == [[body.body, 100, asked]], "TIRER asked %s" % [jumps])
+	expect(Array(Feed.jump_options(body.body, 100, asked)) == ["jump", "--to", body.body,
+			"--overdrive", "100", "--altitude", str(set_at), "--retrograde"], "the order: %s"
+			% [Feed.jump_options(body.body, 100, asked)])
+	expect(not Feed.jump_options("Quai Lointain", 100, {}).has("--altitude"), "orbit of a station")
+	expect(LogbookPanel._sentence("trajet.saut", {"destination": {"id": 1, "name": body.body}},
+			view.texts).contains(view.texts.text(body.body)), "the Logbook tells a label key")
+	# Too far for a full reserve.
+	message.vessel.jump_reserve_m = 1e6
+	message.vessel.jump_reserve_capacity_m = 1e6
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	await _redrawn(view)
+	expect(screen.drawn.has(screen.t("plan.mode.out")), "out of reach not told: %s" % [screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# MO-T11: in orbit PLAN and NAV tell the orbit, its body is no longer offered, and NAV gives the
+# altitude above it.
+func test_nav_orbit() -> bool:
+	for time: int in [600000, 7200000]:
+		for moon: bool in [false, true]:
+			var body := _orbited(moon)
+			var view: PilotView = await _drawn_pilot(_orbit_message(body, false, time))
+			var sky := _sky_message()
+			sky.docks = _docks()
+			sky.orbits = _orbits()
+			view.take_sky(sky)
+			var screen: MfdScreen = view.units[0].screen
+			view.show_page("nav", 0)
+			await _redrawn(view)
+			var name: String = view.texts.text(body.body)
+			expect(" ".join(screen.drawn).contains(name), "%s not on NAV: %s" % [name, screen.drawn])
+			expect(not screen.drawn.has(view.texts.text("client.pilot.no_flight")), "told no flight")
+			view.show_page("prog", 0)
+			await _redrawn(view)
+			expect(screen.drawn.has(screen.t("prog.orbit")) == (time < 1800000),
+					"PROG at %d: %s" % [time, screen.drawn])
+			view.show_page("plan", 0)
+			await _redrawn(view)
+			expect(screen.drawn.has(PlanPage.position(screen)) and PlanPage.position(screen)
+					.contains(name), "PLAN does not tell the orbit: %s" % [screen.drawn])
+			expect(PlanPage.matches(screen).all(func(dock: Dictionary) -> bool:
+				return dock.name != body.body), "the body orbited is offered")
+			for view_at in 3:
+				screen.view = view_at
+				view.show_page("nav", 0)
+				await _redrawn(view)
+			expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+			view.free()
 	return true
 
 
@@ -5730,7 +5929,8 @@ func test_jump_lever() -> bool:
 	var lever := JumpLever.new(Texts.new())
 	root.add_child(lever)
 	var fired := []
-	lever.fire_asked.connect(func(to: String, overdrive: int) -> void: fired.append([to, overdrive]))
+	lever.fire_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
+		fired.append([to, overdrive, orbit]))
 	lever._fired()
 	expect(fired.is_empty(), "TIRER fired without a target")
 	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.how"),
@@ -5742,7 +5942,7 @@ func test_jump_lever() -> bool:
 	lever._arm.button_pressed = true
 	expect(lever.armed, "ARMER does not arm")
 	lever._fired()
-	expect(fired == [["Quai Lointain", 100]] and not lever.armed and not lever._arm.button_pressed,
+	expect(fired == [["Quai Lointain", 100, {}]] and not lever.armed and not lever._arm.button_pressed,
 			"TIRER gives %s, armed %s" % [fired, lever.armed])
 	# The overdrive doubles the reserve the jump burns: 6e11 m, more than the 4e11 m held.
 	lever.aim("Quai Lointain", 3e11, 200)

@@ -6,8 +6,14 @@ extends RefCounted
 ## for a jump, DÉGAGER sends the clearance from the berth and CIBLE gives the station to the jump
 ## lever of the cockpit, which fires the jump. The estimate is a display computation; the kernel alone decides, at the order.
 ## Active-flight progress is displayed on PROG; PLAN only prepares a departure.
+## A body without station is listed too, always reached by a jump that ends on the orbit set with
+## ALT and SENS (specs/noyau/mise-en-orbite.md).
 
 const Flight := preload("res://pilot/mfd/flight.gd")
+const Orbiting := preload("res://pilot/orbiting.gd")
+
+## The altitudes ALT goes through, from the lowest to the highest of the body.
+const ALTITUDES := 5
 
 ## At most this many stations shown at once; the list scrolls with the choice.
 const LISTED := 12
@@ -43,8 +49,12 @@ static func distance(screen: Control, dock: Dictionary) -> float:
 	return _here(screen).distance_to(screen.sky.absolute(str(dock.body), screen.time_ms()))
 
 
-## Where the vessel is: moored at its berth or holding near it; empty without a berth.
+## Where the vessel is: on its orbit, moored at its berth or holding near it; otherwise empty.
 static func position(screen: Control) -> String:
+	var orbit: Dictionary = screen.sky.orbiting()
+	if not orbit.is_empty():
+		return screen.t("nav.orbit_title", {"body": screen.texts.text(orbit.body),
+				"altitude": _km(screen, float(orbit.altitude_m))})
 	var vessel: Dictionary = screen.vessel()
 	var berth := str(vessel.get("berth", "")) if vessel.get("berth") != null else ""
 	if berth.is_empty():
@@ -53,7 +63,18 @@ static func position(screen: Control) -> String:
 	return screen.t(key, {"station": berth})
 
 
-## Every station but the berth, nearest first, then by name: {name, body, distance_m}.
+## The name shown for `dock` and its body, or that it is an orbit.
+static func title(screen: Control, dock: Dictionary) -> Dictionary:
+	return {"name": screen.texts.place(str(dock.name)), "body": screen.t("plan.orbit")
+			if is_orbit(dock) else screen.texts.text(dock.body)}
+
+
+static func is_orbit(dock: Dictionary) -> bool:
+	return dock.has("lowest_m")
+
+
+## Every station but the berth and every body to orbit but the one orbited, nearest first, then by
+## name: {name, body, distance_m}, with {lowest_m, highest_m, gm_micro_km3_s2} for a body.
 static func _all(screen: Control) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var berth := str(screen.vessel().get("berth", ""))
@@ -64,13 +85,20 @@ static func _all(screen: Control) -> Array[Dictionary]:
 		var entry := dock.duplicate()
 		entry.distance_m = here.distance_to(screen.sky.absolute(str(dock.body), screen.time_ms()))
 		found.append(entry)
+	for orbit: Dictionary in screen.sky.orbits:
+		if orbit.body == screen.sky.orbiting().get("body"):
+			continue
+		var entry := orbit.duplicate()
+		entry.name = orbit.body
+		entry.distance_m = here.distance_to(screen.sky.absolute(str(orbit.body), screen.time_ms()))
+		found.append(entry)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.distance_m < b.distance_m or (a.distance_m == b.distance_m
 				and str(a.name) < str(b.name)))
 	return found
 
 
-## The bodies with a station, nearest first: what the body filter goes through.
+## The bodies with a station or an orbit, nearest first: what the body filter goes through.
 static func bodies(screen: Control) -> Array[String]:
 	var found: Array[String] = []
 	for dock in _all(screen):
@@ -87,7 +115,7 @@ static func matches(screen: Control) -> Array[Dictionary]:
 		if not screen.body_filter.is_empty() and dock.body != screen.body_filter:
 			continue
 		# An empty search keeps every station: `contains` finds no empty text.
-		if wanted.is_empty() or fold(dock.name).contains(wanted) \
+		if wanted.is_empty() or fold(screen.texts.place(dock.name)).contains(wanted) \
 				or fold(screen.texts.text(dock.body)).contains(wanted):
 			found.append(dock)
 	return found
@@ -162,8 +190,10 @@ static func trip(length_m: float, a_mm_s2: float, fuel_kg: float, ceiling_mm_s2:
 
 
 ## Whether a flight reaches the station: it turns around the central body of the vessel.
-## Another station is reached by a jump.
+## Another station, or an orbit, is reached by a jump.
 static func reachable(screen: Control, dock: Dictionary) -> bool:
+	if is_orbit(dock):
+		return false
 	var body: Dictionary = screen.sky.bodies.get(dock.body, {})
 	var centre := str(body.get("centre", dock.body))
 	return centre == str(screen.sky.operational(screen.subject).get("frame", ""))
@@ -222,6 +252,25 @@ static func factor(screen: Control, pct: int) -> String:
 			else "%.1f" % (pct / 100.0)})
 
 
+## The altitude set for the orbit chosen, in metres: the highest at the opening, clear of the rings
+## of the body.
+static func altitude(screen: Control, dock: Dictionary) -> int:
+	var lowest := int(dock.lowest_m)
+	return lowest + (int(dock.highest_m) - lowest) * screen.altitude_at / (ALTITUDES - 1)
+
+
+## What the jump asks for at the emergence: {altitude_m, retrograde}; empty for a station.
+static func orbit(screen: Control, dock: Dictionary) -> Dictionary:
+	return {"altitude_m": altitude(screen, dock), "retrograde": screen.retrograde} \
+			if is_orbit(dock) else {}
+
+
+## Whether a full reserve is not enough for the jump over `length_m` at `pct` percent; false when
+## the vessel does not tell what it holds.
+static func out_of_reach(screen: Control, length_m: float, pct: int) -> bool:
+	return float(screen.vessel().get("jump_reserve_capacity_m", INF)) < length_m * pct / 100.0
+
+
 ## Whether DÉGAGER can send a clearance order towards the chosen station of a jump.
 static func can_clear(screen: Control) -> bool:
 	return can_jump(screen) and moored(screen) and acceleration(screen) > 0 \
@@ -259,6 +308,14 @@ static func _length(screen: Control, metres: float) -> String:
 	return screen.t("unit.km", {"v": "%d" % roundi(metres / 1000.0)})
 
 
+## A distance in whole km, its digits in threes.
+static func _km(screen: Control, metres: float) -> String:
+	var digits := str(roundi(metres / 1000.0))
+	for at in range(digits.length() - 3, 0, -3):
+		digits = digits.insert(at, " ")
+	return screen.t("unit.km", {"v": digits})
+
+
 ## A length of time, in days past a day.
 static func _duration(screen: Control, length_s: float) -> String:
 	var days := int(length_s / 86400.0)
@@ -267,7 +324,7 @@ static func _duration(screen: Control, length_s: float) -> String:
 
 
 static func paint(screen: Control) -> void:
-	var y := 46.0
+	var y := 51.0
 	screen.text(8, 34, position(screen), screen.GREY, 12)
 	var cursor := "_" if screen.typing else ""
 	screen.text(8, y, screen.t("plan.search", {"text": screen.search + cursor}),
@@ -285,14 +342,15 @@ static func paint(screen: Control) -> void:
 		y += screen.LINE
 		var colour: Color = screen.YELLOW if index == at else screen.GREEN_DIM
 		screen.text(16, y + 6, (">" if index == at else " ") + screen.t("plan.station",
-				{"name": listed.name, "body": screen.texts.text(listed.body)}), colour)
+				title(screen, listed)), colour)
 		screen.right(500, y + 6, _length(screen, float(listed.distance_m)), colour, 12)
-		screen.right(screen.SIDE - 8, y + 6, screen.t("plan.mode." + ("flight"
-				if reachable(screen, listed) else "jump")), colour, 12)
+		var mode := "flight" if reachable(screen, listed) else ("out"
+				if out_of_reach(screen, listed.distance_m, 100) else "jump")
+		screen.right(screen.SIDE - 8, y + 6, screen.t("plan.mode." + mode), colour, 12)
 	if first > 0:
-		screen.right(screen.SIDE - 8, 58, "▲", screen.GREEN_DIM, 12)
+		screen.right(screen.SIDE - 8, 63, "▲", screen.GREEN_DIM, 12)
 	if first + LISTED < found.size():
-		screen.right(screen.SIDE - 8, 46 + screen.LINE * (LISTED + 1), "▼", screen.GREEN_DIM, 12)
+		screen.right(screen.SIDE - 8, 51 + screen.LINE * (LISTED + 1), "▼", screen.GREEN_DIM, 12)
 	var dock := {} if found.is_empty() else found[at]
 	if not dock.is_empty() and not reachable(screen, dock):
 		_jump_estimate(screen, dock)
@@ -321,8 +379,7 @@ static func _estimate(screen: Control, dock: Dictionary) -> void:
 	if dock.is_empty():
 		return
 	y += screen.LINE + 6
-	screen.text(8, y, screen.t("plan.destination", {"name": dock.name,
-			"body": screen.texts.text(dock.body)}), screen.GREY)
+	screen.text(8, y, screen.t("plan.destination", title(screen, dock)), screen.GREY)
 	var length := float(dock.distance_m)
 	y += screen.LINE
 	screen.text(8, y, screen.t("plan.distance"), screen.GREEN_DIM, 12)
@@ -381,12 +438,13 @@ static func _km_s(screen: Control, m_s: float) -> String:
 ## The chosen station out of the system of the vessel, and the jump to it: the distance and the
 ## time in transit at the overdrive set, the emergence at the edge of its control zone, and the
 ## reserve the jump burns, the distance times the overdrive (specs/noyau/saut-et-emergence.md, rule 4).
+## For an orbit, its altitude, its direction and its lap in place of the emergence.
 static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
 	var y := 300.0
-	screen.text(8, y, screen.t("plan.jump_mode"), screen.YELLOW)
+	screen.text(8, y, screen.t("plan.orbit_mode" if is_orbit(dock) else "plan.jump_mode"),
+			screen.YELLOW)
 	y += screen.LINE + 6
-	screen.text(8, y, screen.t("plan.destination", {"name": dock.name,
-			"body": screen.texts.text(dock.body)}), screen.GREY)
+	screen.text(8, y, screen.t("plan.destination", title(screen, dock)), screen.GREY)
 	var length := float(dock.distance_m)
 	var rows := [[screen.t("plan.distance"), _length(screen, length)]]
 	var pct := overdrive(screen)
@@ -396,21 +454,34 @@ static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
 		rows.append([screen.t("plan.transit"), screen.t("plan.about",
 				{"v": _duration(screen, length / (speed * pct / 100.0))})])
 	var need := length * pct / 100.0
-	rows.append([screen.t("plan.emergence"), screen.t("plan.control_edge")])
+	if is_orbit(dock):
+		var height := float(altitude(screen, dock))
+		rows.append([screen.t("plan.altitude"), _km(screen, height)])
+		rows.append([screen.t("plan.direction"), direction(screen)])
+		rows.append([screen.t("plan.lap"), _duration(screen, Orbiting.lap_ms(height
+				+ Flight.radius(screen.sky, dock.body), float(dock.gm_micro_km3_s2)) / 1000.0)])
+	else:
+		rows.append([screen.t("plan.emergence"), screen.t("plan.control_edge")])
 	var vessel: Dictionary = screen.vessel()
 	var reserve := float(vessel.get("jump_reserve_m", 0))
 	rows.append([screen.t("plan.reserve"), screen.t("plan.charge",
 			{"n": "%d" % floori(charge(screen) * 100.0)})])
-	rows.append([screen.t("plan.reserve_need"), screen.t("plan.reserve_enough"
-			if reserve >= need else ("plan.reserve_short"
-			if float(vessel.get("jump_reserve_capacity_m", 0)) >= need
-			else "plan.reserve_never"))])
+	rows.append([screen.t("plan.reserve_need"), screen.t("plan.reserve_never", {
+			"need": "%.1f" % (need / Flight.AU_M),
+			"max": "%.1f" % (float(vessel.get("jump_reserve_capacity_m", 0)) / Flight.AU_M)})
+			if out_of_reach(screen, length, pct) else screen.t("plan.reserve_enough"
+			if reserve >= need else "plan.reserve_short")])
 	rows.append([screen.t("plan.clearance"), screen.t("plan.clear_first",
 			{"km": clearance_distance(screen) / 1000}) if moored(screen)
 			else screen.t("plan.clear_done")])
 	y += screen.LINE + 6
 	screen.column(8, y, screen.t("plan.jump"), screen.GREEN, rows)
 	_profile_line(screen, y + (rows.size() + 1) * (screen.LINE + 4))
+
+
+## The direction set for the orbit: that of the turn of the bodies, or against it.
+static func direction(screen: Control) -> String:
+	return screen.t("plan.retrograde" if screen.retrograde else "plan.prograde")
 
 
 ## The active flight plan, rendered from the server flight projection. No state is sent back.

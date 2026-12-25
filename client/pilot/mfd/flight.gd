@@ -5,6 +5,7 @@ extends RefCounted
 ## Lengths in metres, speeds in m/s, accelerations in m/s², times in world ms.
 
 const SkyState := preload("res://pilot/sky_state.gd")
+const Orbiting := preload("res://pilot/orbiting.gd")
 const DAY_S := 86400.0
 const LIGHT_M_S := 299792458.0
 ## The astronomical unit, m (exact by definition, IAU 2012).
@@ -59,6 +60,10 @@ static func state(flight: Dictionary, time_ms: float) -> Dictionary:
 ## The vessel along `flight` as the windshield shows it: on its route near the central body
 ## (specs/noyau/vue-pilote.md, 3.4), the thrust of the kernel turned along it; otherwise `state`.
 static func along(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	if not sky.orbiting().is_empty():
+		var orbiting := sky.motion(time_ms)
+		return {"position": orbiting.position, "velocity": orbiting.velocity,
+				"thrust": Vector2.ZERO}
 	var found := state(flight, time_ms)
 	var made := sky.planned(flight)
 	if made.is_empty() or time_ms < float(flight.departure_ms):
@@ -109,7 +114,7 @@ static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 		flight = sky.last_flight
 	if not flight.is_empty():
 		return along(sky, flight, time_ms)
-	if sky.adrift():
+	if sky.adrift() or not sky.orbiting().is_empty():
 		var drifting := sky.motion(time_ms)
 		return {"position": drifting.position, "velocity": drifting.velocity,
 				"thrust": Vector2.ZERO}
@@ -120,9 +125,15 @@ static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 
 ## The destination of the flight at `time_ms`: the end of the route of a departure or an approach
 ## (specs/noyau/mfd-nav.md, 3.1); the arrival point for any other clearance, whose named
-## destination is the station of the jump; otherwise its body when placed in the frame, the arrival
+## destination is the station of the jump; where the vessel joins its orbit, turning with the body,
+## for an insertion; otherwise its body when placed in the frame, the arrival
 ## point when not.
 static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var orbit := sky.orbiting()
+	if not orbit.is_empty():
+		var centre := body_state(sky, str(orbit.body), time_ms)
+		return {"position": centre.position + Orbiting.start(orbit),
+				"velocity": centre.velocity}
 	var made := sky.planned(flight)
 	if not made.is_empty():
 		return {"position": SkyState.Route.at(made, made.arrival_ms).position,

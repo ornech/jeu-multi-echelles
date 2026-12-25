@@ -692,6 +692,9 @@ enum Position {
 
 /// First id of the counters, one per establishment (CHOIX FICTIF, outside the sequence of ids).
 pub const COUNTER_ID_BASE: usize = 800_000_000_000;
+/// First id of the places that stand for the bodies without establishment, for the orbits around
+/// them (CHOIX FICTIF, outside the sequence of ids; specs/noyau/mise-en-orbite.md).
+pub const ORBIT_ID_BASE: usize = 810_000_000_000;
 /// Archetype of a counter place.
 pub const COUNTER_ARCHETYPE: &str = "comptoir";
 
@@ -1736,6 +1739,20 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "archetype": COUNTER_ARCHETYPE,
             "contenir_lieu": id,
             "organisation_au_pouvoir": authority,
+        }));
+    }
+    // One place at the centre of each body that can be orbited and has no establishment, named by
+    // the label key of the body.
+    let settled = |body: &str| places.establishments.iter().any(|e| e.body == body);
+    for (index, (body, key)) in catalogue::orbited(&src.catalogue)?
+        .iter()
+        .filter(|(body, _)| !settled(body))
+        .enumerate()
+    {
+        rows.entry("lieu").or_default().push(json!({
+            "id": ORBIT_ID_BASE + index,
+            "nom": key,
+            "se_rattacher": body,
         }));
     }
     for (o, id) in owners.iter().zip(&owner_ids) {

@@ -1019,12 +1019,19 @@ impl Session {
     }
 
     /// Orders the vessel of the character to jump to the station `to`, out of its system
-    /// (`vessel.jump.order` v1, specs/noyau/saut-et-emergence.md).
+    /// (`vessel.jump.order` v1, specs/noyau/saut-et-emergence.md), or to the body `to` and an
+    /// `orbit` around it: its altitude in metres, and whether it is retrograde.
     pub async fn jump(
         &mut self,
         to: &str,
         overdrive_pct: i64,
+        orbit: Option<(i64, bool)>,
     ) -> Result<ServerMessage, ClientError> {
+        let mut payload = json!({"destination": to, "overdrive_pct": overdrive_pct});
+        if let Some((altitude_m, retrograde)) = orbit {
+            payload["altitude_m"] = altitude_m.into();
+            payload["retrograde"] = retrograde.into();
+        }
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {
             request,
@@ -1032,7 +1039,7 @@ impl Session {
             intent: IntentBody {
                 kind: "vessel.jump.order".into(),
                 type_version: 1,
-                payload: json!({"destination": to, "overdrive_pct": overdrive_pct}),
+                payload,
             },
         }))
         .await

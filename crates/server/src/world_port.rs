@@ -10,7 +10,7 @@ use kernel::{
     EntityId, FactPayload, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PilotView,
     PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
 };
-use protocol::message::{OfferingStation, SkyBody, SkyDock};
+use protocol::message::{OfferingStation, SkyBody, SkyDock, SkyOrbit};
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -461,6 +461,11 @@ pub trait WorldPort: Send {
     /// The stations with a dock (`specs/noyau/ordre-de-depart.md`, section 3.3), read once when
     /// the server starts. A world without docks lists none.
     fn docks(&self) -> Vec<SkyDock> {
+        Vec::new()
+    }
+    /// The bodies without establishment a vessel can orbit (`specs/noyau/mise-en-orbite.md`,
+    /// section 3.1), read once when the server starts.
+    fn orbits(&self) -> Vec<SkyOrbit> {
         Vec::new()
     }
 }
@@ -1052,6 +1057,18 @@ impl WorldPort for Kernel {
                 name,
                 body,
                 latitude_ndeg: None,
+            })
+            .collect()
+    }
+
+    fn orbits(&self) -> Vec<SkyOrbit> {
+        Kernel::orbits(self)
+            .into_iter()
+            .map(|(_, body, [lowest_m, highest_m, gm])| SkyOrbit {
+                body,
+                lowest_m,
+                highest_m,
+                gm_micro_km3_s2: gm,
             })
             .collect()
     }

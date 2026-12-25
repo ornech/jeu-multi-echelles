@@ -19,7 +19,8 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import build_orbits  # noqa: E402
 
-PLANES = {"mars": "deimos", "earth": "moon", "sun": "sun"}
+PLANES = {"mars": "deimos", "earth": "moon", "sun": "sun",
+          "jupiter": "sat-503", "saturn": "sat-606", "neptune": "sat-801"}
 PLANE_ARGUMENTS = [argument for plane in PLANES.values() for argument in ("--plane", plane)]
 NO_EXPORT = "astronomical export absent (data/astronomy/map_export.json): PO-T12/PO-T13 not run"
 
@@ -133,6 +134,21 @@ class FictitiousOrbits(unittest.TestCase):
         self.assertEqual(rows[0]["rotation_initiale"], 0)
         self.assertIn("distance_l1", rows[1])
         self.assertLess(rows[1]["distance_l1"], rows[1]["distance_l2"])
+
+    def test_a_body_that_turns_backwards_has_a_negative_rotation_and_a_synchronous_orbit(self):
+        self.export["corps"][0].update(gm={"km3_s2": 1.0e6}, rotation={"period_hours": -24.0})
+        rows = [{"id": "zed"}, {"id": "zedother", "orbiter": "zed"}]
+        values = build_orbits.computed(rows, self.export, "zedplane")["zed"]
+        self.assertEqual(values["rotation_par_jour"], -360_000_000_000)
+        self.assertGreater(values["rayon_synchrone"], 0)
+
+    def test_only_a_body_in_orbit_carries_its_gravitational_parameter(self):
+        self.export["corps"][0].update(gm={"km3_s2": 1.0e6})
+        self.export["corps"][2]["gm"] = {"km3_s2": 100.25}
+        rows = [{"id": "zed"}, {"id": "zedother", "orbiter": "zed"}]
+        values = build_orbits.computed(rows, self.export, "zedplane")
+        self.assertEqual(values["zedother"]["parametre_gravitationnel"], 100_250_000)
+        self.assertNotIn("parametre_gravitationnel", values["zed"])
 
     def test_each_central_body_has_its_own_plane(self):
         self.export["corps"].append({"id": "yonplane", "centre": "yon", "orbit": fictitious_orbit(

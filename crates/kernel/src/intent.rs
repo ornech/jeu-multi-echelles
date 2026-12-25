@@ -11,6 +11,7 @@ use crate::creation::Entities;
 use crate::delivery::DeliveryError;
 use crate::fact::{Claim, ClaimValue, EntityId};
 use crate::fact_log::FactLogError;
+use crate::flight::OrbitOrder;
 use crate::presence::MoveRefusal;
 use crate::registry::ParamKind;
 
@@ -194,10 +195,12 @@ pub enum IntentBody {
     },
     /// `vessel.jump.order` v1 (`specs/noyau/saut-et-emergence.md`).
     JumpOrder {
-        /// Name of a station with a dock.
+        /// Name of a station with a dock, or label key of a body to orbit.
         destination: String,
         /// Overdrive of the jump, in percent (rule 4): 100 when the order names none.
         overdrive_pct: i64,
+        /// The orbit around that body (specs/noyau/mise-en-orbite.md, section 3.2).
+        orbit: Option<OrbitOrder>,
     },
     /// `vessel.clearance.order` v1 (`specs/noyau/saut-et-emergence.md`, rule 1 bis).
     ClearanceOrder {
@@ -494,6 +497,8 @@ pub enum DepartureRefusal {
     ReserveTooLow,
     /// A jump whose braking needs more fuel than the tank holds.
     FuelTooLow,
+    /// An orbit the destination has not.
+    BadOrbit,
     /// The crew has not repaired the propulsion yet.
     PropulsionDamaged,
     /// The shipyard still works on the vessel.
@@ -524,6 +529,7 @@ impl DepartureRefusal {
             DepartureRefusal::OutOfReach => "departure.out_of_reach",
             DepartureRefusal::TooClose => "departure.too_close",
             DepartureRefusal::TooFast => "departure.too_fast",
+            DepartureRefusal::BadOrbit => "departure.bad_orbit",
             DepartureRefusal::ReserveTooLow => "departure.reserve_too_low",
             DepartureRefusal::FuelTooLow => "departure.fuel_too_low",
             DepartureRefusal::PropulsionDamaged => "departure.propulsion_damaged",

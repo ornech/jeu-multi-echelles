@@ -30,7 +30,7 @@
 - CONVENTION_DE_VOL (_id convention de vol_, unité, motif initial, motif de plein, motif de combustion, débit de carburant, capacité du réservoir, capacité de caisson, plafond d'accélération, statut, source)
 - CONVENTION_D_OBJETS (_id convention d'objets_, objets portés, objets au casier, statut, source, provisoire, remplacé par)
 - CONVENTION_D_ORDRE (_id convention d'ordre_, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par)
-- CORPS (_id corps_, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par, #id corps 2?)
+- CORPS (_id corps_, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, paramètre gravitationnel, statut, source, provisoire, remplacé par, #id corps 2?)
 - CRAN_DE_GROUPE_PROPULSION (_#id groupe de propulsion_, _clé de cran_, ordre, consigne normalisée)
 - CRAN_DE_PROPULSION (_#id moteur de propulsion_, _clé de cran_, ordre, consigne normalisée)
 - DÉCLARER_CLASSE (_#id classe de vaisseau_, _#id propriété_, valeur, statut, source, provisoire, remplacé par)

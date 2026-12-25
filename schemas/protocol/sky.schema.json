@@ -90,6 +90,40 @@
         }
       }
     },
+    "orbits": {
+      "type": "array",
+      "description": "The bodies without establishment a vessel can orbit after a jump, with the altitudes allowed (specs/noyau/mise-en-orbite.md, section 3.1). Absent when there is none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "body",
+          "lowest_m",
+          "highest_m",
+          "gm_micro_km3_s2"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label key of the body, which a jump order names."
+          },
+          "lowest_m": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "highest_m": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "gm_micro_km3_s2": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Gravitational parameter of the body, in millionths of km³/s²."
+          }
+        }
+      }
+    },
     "docks": {
       "type": "array",
       "description": "The stations with at least one dock, attached to a body, by name (specs/noyau/ordre-de-depart.md, section 3.3).",

@@ -48,16 +48,16 @@ static func _content(content: Dictionary, texts: Texts) -> String:
 static func _sentence(id: String, params: Dictionary, texts: Texts) -> String:
 	var shown := {}
 	for name: String in params:
-		shown[name] = _shown(params[name])
+		shown[name] = _shown(params[name], texts)
 	return texts.text(id, shown)
 
 
 ## A parameter: a text as it is, a named entity by its name, a whole number without decimals.
-static func _shown(value: Variant) -> String:
+static func _shown(value: Variant, texts: Texts) -> String:
 	if value is String:
-		return value
+		return texts.place(value)
 	if value is Dictionary and value.get("name") is String:
-		return value.name
+		return texts.place(value.name)
 	if value is float and value == floorf(value):
 		return str(int(value))
 	return JSON.stringify(value)

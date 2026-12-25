@@ -20,8 +20,9 @@ signal depart_asked(to: String, acceleration_mm_s2: int)
 ## (specs/noyau/saut-et-emergence.md, rule 1 bis).
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 ## DÉGAGER, CIBLE or SURCH pressed on PLAN: the station of the jump the lever fires, at
-## `distance_m`, and the overdrive set, in percent.
-signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int)
+## `distance_m`, the overdrive set, in percent, and the orbit to take around a body without station,
+## {altitude_m, retrograde}, empty for a station (specs/noyau/mise-en-orbite.md).
+signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int, orbit: Dictionary)
 ## RESET NAV pressed on PLAN: the engines stop and the programming is cleared.
 signal nav_reset_asked
 ## The key of the transponder pressed on COMM: the state wanted.
@@ -84,6 +85,9 @@ var step := -1
 var clearance_at := 0
 ## The overdrive set on PLAN, an index in the levels of `pilote.json`.
 var overdrive_at := 0
+## The orbit set on PLAN: the rank of its altitude, from the lowest, and its direction.
+var altitude_at := PlanPage.ALTITUDES - 1
+var retrograde := false
 var answer: Dictionary = {}
 ## What DATA has chosen: the registration of a vessel and the rank of the share of fuel to give.
 var linked := ""
@@ -187,8 +191,12 @@ func keys() -> Dictionary:
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]
 			found[2] = [t("key.next"), null, _choose.bind(1)]
 			found[3] = [t("key.body"), not body_filter.is_empty(), _next_body]
-			found[6] = [t("key.slower"), null, _step.bind(-1)]
-			found[7] = [t("key.faster"), null, _step.bind(1)]
+			if PlanPage.is_orbit(PlanPage.chosen(self)):
+				found[6] = [t("key.altitude"), null, _higher]
+				found[7] = [t("key.direction", {"v": PlanPage.direction(self)}), null, _turn_back]
+			else:
+				found[6] = [t("key.slower"), null, _step.bind(-1)]
+				found[7] = [t("key.faster"), null, _step.bind(1)]
 			found[10] = [t("key.nav_reset"), null, _reset_nav]
 			if PlanPage.can_depart(self):
 				found[8] = [t("key.depart"), null, _depart]
@@ -350,6 +358,20 @@ func _overdrive() -> void:
 		_target()
 
 
+## ALT: the next altitude of the orbit, back to the lowest after the highest; SENS: the other
+## direction. Off the berth the lever takes them at once, as the overdrive.
+func _higher() -> void:
+	altitude_at = (altitude_at + 1) % PlanPage.ALTITUDES
+	if not PlanPage.moored(self):
+		_target()
+
+
+func _turn_back() -> void:
+	retrograde = not retrograde
+	if not PlanPage.moored(self):
+		_target()
+
+
 func _switch_transponder() -> void:
 	transponder_asked.emit(CommPage.mute(self))
 
@@ -368,12 +390,15 @@ func clear_plan() -> void:
 	step = -1
 	clearance_at = 0
 	overdrive_at = 0
+	altitude_at = PlanPage.ALTITUDES - 1
+	retrograde = false
 	answer = {}
 
 
 func _target() -> void:
 	var dock := PlanPage.chosen(self)
-	jump_target_chosen.emit(str(dock.name), float(dock.distance_m), PlanPage.overdrive(self))
+	jump_target_chosen.emit(str(dock.name), float(dock.distance_m), PlanPage.overdrive(self),
+			PlanPage.orbit(self, dock))
 
 
 func _flip(property: String) -> void:

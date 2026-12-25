@@ -56,6 +56,8 @@ pub struct PilotVessel {
     /// (specs/noyau/saut-et-emergence.md, rule 3).
     pub jump_reserve: i64,
     pub jump_reserve_capacity: i64,
+    /// The circle it travels around a body, even before it reaches it.
+    pub orbit: Option<PilotOrbit>,
     /// The jump under way (specs/noyau/mfd-nav.md, section 3.5).
     pub jump: Option<PilotJump>,
     /// Propulsion engines installed aboard, by definition identifier.
@@ -64,6 +66,20 @@ pub struct PilotVessel {
     pub links: Vec<crate::kernel::VesselLink>,
     /// The tanker the vessel may ask for in flight, or the one that comes.
     pub refuel: Option<crate::kernel::RefuelView>,
+}
+
+/// The circle a vessel travels around a body (specs/noyau/mise-en-orbite.md, section 3.3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PilotOrbit {
+    /// Label key of the body.
+    pub body: String,
+    pub altitude_m: i64,
+    /// When the vessel is on the circle, and where from the centre of the body.
+    pub start_ms: i64,
+    pub x_m: i64,
+    pub y_m: i64,
+    /// Negative for a retrograde orbit.
+    pub mean_motion_ndeg_per_day: i64,
 }
 
 /// A jump under way: when it started and when the vessel emerges, world milliseconds, and the

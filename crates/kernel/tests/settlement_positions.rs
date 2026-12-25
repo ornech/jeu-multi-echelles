@@ -47,6 +47,7 @@ fn body(
         initial_phase_ndeg: orbit.map(|o| o.2),
         rotation_initial_ndeg: spin.map(|s| s.0),
         rotation_ndeg_per_day: spin.map(|s| s.1),
+        gm_micro_km3_s2: None,
         reason: common::reason(),
     }
 }

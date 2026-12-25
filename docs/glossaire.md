@@ -863,6 +863,8 @@ Statut : provisoire, introduits avec `specs/noyau/saut-et-emergence.md` (propos�
 | saut (déplacement hors de l'espace ordinaire entre deux lieux) | `jump` |
 | en saut (vaisseau en transit, sans position définie) | `jumping`, `Course::Jumping` |
 | émergence (sortie du saut à la limite de la zone de contrôle de la destination) | `emergence`, `emerged` |
+| mise en orbite (glissement de l'émergence au cercle suivi autour d'un astre sans station ; `specs/noyau/mise-en-orbite.md`) | `insertion` |
+| orbite d'un vaisseau (cercle qu'il suit autour d'un astre, dans le sens des astres ou rétrograde) | `ring`, `Course::Orbiting`, `retrograde` |
 | dégagement (courte poussée qui éloigne le vaisseau du lieu de départ jusqu'à la distance de saut) | `clearance` |
 | réserve de saut (énergie de l'hyperdrive, exprimée en distance de saut, rechargée par le réacteur) | `jump reserve` |
 | surcharge de saut (facteur choisi par le joueur : le saut dure d'autant moins et consomme d'autant plus de réserve) | `jump overdrive` |

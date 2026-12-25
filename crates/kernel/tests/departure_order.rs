@@ -9,7 +9,7 @@ mod market_support;
 use flight_support::*;
 use kernel::{
     DepartureRefusal, EntityId, FactPayload, Intent, IntentBody, IntentRejection, IntentStatus,
-    Kernel, OrbitalPoint, PilotFlight, PilotJump, PilotView, VesselState,
+    Kernel, OrbitOrder, OrbitalPoint, PilotFlight, PilotJump, PilotOrbit, PilotView, VesselState,
 };
 
 const VESSEL: u64 = 11;
@@ -20,6 +20,12 @@ const CLEARANCE_M: i64 = 100_000;
 /// A station with docks on a central body of its own.
 const FAR: i64 = 5_010;
 const FAR_BODY: &str = "test_far_centre";
+/// A body without establishment, 1 000 km in mean radius, and the place at its centre.
+const GIANT: i64 = 5_020;
+const GIANT_BODY: &str = "test_giant";
+const GIANT_RADIUS_M: i64 = 1_000_000;
+/// Its gravitational parameter, in millionths of km³/s².
+const GIANT_GM: i64 = 2_000_000_000;
 
 /// The stations of the flight tests, each with docks; the vessel moored at B1 on dock 1, its crew
 /// member in a room of `starting` genre, the pilot view seen from rooms of the first genre.
@@ -36,7 +42,30 @@ fn world_filled(starting: usize, tank: i64) -> Kernel {
     common::record_catalog(&mut kernel, 0);
     let mut facts = catalogue_facts(SETUP);
     facts.push(body(FAR_BODY, None));
+    // 2 000 km³/s²: a kilometre a second, 1 000 km above the ground.
+    let mut giant = body(GIANT_BODY, Some((40_000_000, 100_000_000_000, 0)));
+    if let FactPayload::SpaceBodyDefined {
+        gm_micro_km3_s2, ..
+    } = &mut giant
+    {
+        *gm_micro_km3_s2 = Some(GIANT_GM);
+    }
+    facts.push(giant);
     let mut objects = objects();
+    objects.push(FactPayload::PlaceCreationCompleted {
+        place: id(GIANT),
+        enclosing_place: None,
+        name: Some(GIANT_BODY.to_string()),
+        reason: common::reason(),
+        docks: None,
+    });
+    objects.push(FactPayload::PlaceBodyDeclared {
+        place: id(GIANT),
+        body: GIANT_BODY.to_string(),
+        anchor: None,
+        distance_m: None,
+        angle_ndeg: None,
+    });
     objects.push(place(FAR));
     objects.push(FactPayload::PlaceBodyDeclared {
         place: id(FAR),
@@ -340,8 +369,21 @@ fn overdriven(destination: &str, id: &str, overdrive_pct: i64) -> Intent {
         body: IntentBody::JumpOrder {
             destination: destination.to_string(),
             overdrive_pct,
+            orbit: None,
         },
     }
+}
+
+/// A jump to the orbit of the giant.
+fn orbit_jump(altitude_m: i64, retrograde: bool, id: &str) -> Intent {
+    let mut intent = jump(GIANT_BODY, id);
+    if let IntentBody::JumpOrder { orbit, .. } = &mut intent.body {
+        *orbit = Some(OrbitOrder {
+            altitude_m,
+            retrograde,
+        });
+    }
+    intent
 }
 
 fn written(kernel: &Kernel, fact_type: &str) -> usize {
@@ -1147,4 +1189,201 @@ fn od_t05_the_nav_reset_cuts_the_flight_and_a_new_order_resumes() {
         kernel.vessel_state(EntityId(VESSEL)),
         Ok(VesselState::InFlight { .. })
     ));
+}
+
+fn orbit_view(kernel: &Kernel, time_ms: i64) -> Option<PilotOrbit> {
+    match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => image.vessel.expect("a vessel").orbit,
+        _ => panic!("no pilot view"),
+    }
+}
+
+/// Where the vessel is from the centre of the giant.
+fn from_giant(kernel: &Kernel, vessel: u64, time_ms: i64) -> (i64, i64) {
+    let at = kernel
+        .vessel_position(EntityId(vessel), time_ms)
+        .expect("a position");
+    let centre = kernel.place_position(id(GIANT), time_ms).expect("attached");
+    (at.x_m - centre.x_m, at.y_m - centre.y_m)
+}
+
+/// Clears the berth, jumps to the orbit and advances until the emergence; gives its tick.
+fn emerged_at_giant(kernel: &mut Kernel, altitude_m: i64, retrograde: bool) -> u64 {
+    let mut tick = cleared(kernel, GIANT_BODY);
+    kernel
+        .submit_intent(tick, &orbit_jump(altitude_m, retrograde, "to-orbit"))
+        .expect("an accepted jump");
+    while written(kernel, "vessel.jump.emerged") == 0 {
+        tick += 1;
+        kernel.advance_to(tick).expect("advanced");
+    }
+    tick
+}
+
+/// MO-T04 (`specs/noyau/mise-en-orbite.md`): out of the jump the vessel glides to the circle it
+/// asked for, enters it without a leap, then travels it for good in the sense it asked for.
+#[test]
+fn mo_t04_a_jump_to_a_body_without_station_ends_in_the_orbit_asked_for() {
+    for retrograde in [false, true] {
+        let mut kernel = world();
+        let tick = emerged_at_giant(&mut kernel, 1_000_000, retrograde);
+        let vessel = EntityId(VESSEL);
+        let orbiting = VesselState::Orbiting { place: id(GIANT) };
+        assert_eq!(kernel.vessel_state(vessel), Ok(orbiting));
+        let orbit = orbit_view(&kernel, ms(tick)).expect("an orbit");
+        assert_eq!(orbit.body, GIANT_BODY);
+        assert_eq!(orbit.altitude_m, 1_000_000);
+        assert!(ms(tick) < orbit.start_ms, "a glide first");
+        let flight = flight_view(&kernel, ms(tick)).expect("the insertion");
+        assert_eq!(flight.to, GIANT_BODY);
+        assert_eq!(flight.arrival_ms, orbit.start_ms);
+        kernel.check_live_state().expect("same state in the glide");
+
+        let radius = GIANT_RADIUS_M + 1_000_000;
+        let distance = |(x, y): (i64, i64)| (x.pow(2) + y.pow(2)).isqrt();
+        assert!(distance(from_giant(&kernel, VESSEL, ms(tick))) > radius);
+        // No leap at the entry: a kilometre a second at most.
+        let (before, entry) = (
+            from_giant(&kernel, VESSEL, orbit.start_ms - 1),
+            from_giant(&kernel, VESSEL, orbit.start_ms),
+        );
+        assert_eq!(entry, (orbit.x_m, orbit.y_m));
+        let leap = distance((entry.0 - before.0, entry.1 - before.1));
+        assert!(leap < 100, "a leap of {leap} m");
+
+        kernel.advance_to(tick + 10_000).expect("advanced");
+        assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
+        assert_eq!(kernel.vessel_state(vessel), Ok(orbiting));
+        assert_eq!(flight_view(&kernel, ms(tick + 10_000)), None);
+        // A quarter of a turn after the entry, the vessel is across its first radius, on the
+        // side of its sense.
+        let turn = 360_000_000_000 * 86_400 / orbit.mean_motion_ndeg_per_day.abs() * 1_000;
+        let quarter = from_giant(&kernel, VESSEL, orbit.start_ms + turn / 4);
+        assert!((distance(quarter) - radius).abs() < 5);
+        let sense = if retrograde { -1 } else { 1 };
+        assert!((quarter.0 + sense * entry.1).abs() < 2_000);
+        assert!((quarter.1 - sense * entry.0).abs() < 2_000);
+        // A thousand metres a second: 2 pi times 2 000 km.
+        assert!((turn / 1_000 - 12_566).abs() < 5, "{turn} ms");
+        kernel.rebuild_live_state();
+        assert_eq!(
+            from_giant(&kernel, VESSEL, orbit.start_ms + turn / 4),
+            quarter
+        );
+    }
+}
+
+/// MO-T05: the giant is offered with its altitudes, and only as a jump; a jump there asks for
+/// an orbit within them, and a jump to a station for none.
+#[test]
+fn mo_t05_an_orbit_is_asked_where_there_is_one() {
+    let mut kernel = world();
+    let limits = [500_000, 1_500_000, GIANT_GM];
+    assert_eq!(
+        kernel.orbits(),
+        [(id(GIANT), GIANT_BODY.to_string(), limits)]
+    );
+    assert!(
+        kernel
+            .stations()
+            .iter()
+            .all(|(place, _)| *place != id(GIANT))
+    );
+    let to = elsewhere(&kernel);
+    assert_eq!(
+        kernel
+            .submit_intent(1, &order(GIANT_BODY, LIMIT, "fly"))
+            .map(drop),
+        Err(IntentRejection::Departure(
+            DepartureRefusal::UnknownDestination
+        ))
+    );
+    let tick = cleared(&mut kernel, GIANT_BODY);
+    let mut to_station = orbit_jump(1_000_000, false, "station");
+    if let IntentBody::JumpOrder { destination, .. } = &mut to_station.body {
+        *destination = to;
+    }
+    for refused in [
+        jump(GIANT_BODY, "none"),
+        orbit_jump(limits[0] - 1, false, "low"),
+        orbit_jump(limits[1] + 1, false, "high"),
+        to_station,
+    ] {
+        assert_eq!(
+            kernel.submit_intent(tick, &refused).map(drop),
+            Err(IntentRejection::Departure(DepartureRefusal::BadOrbit)),
+            "{}",
+            refused.intent_id
+        );
+    }
+    assert_eq!(written(&kernel, "vessel.jump.started"), 0);
+}
+
+/// MO-T06: a vessel leaves its orbit, or the way to it, by a jump at once, or on its engines.
+#[test]
+fn mo_t06_a_vessel_leaves_its_orbit() {
+    for waited in [1, 500] {
+        let mut kernel = world();
+        let to = elsewhere(&kernel);
+        let tick = emerged_at_giant(&mut kernel, 500_000, false) + waited;
+        kernel.advance_to(tick).expect("advanced");
+        let mut flown = kernel.clone();
+        kernel
+            .submit_intent(tick, &jump(&to, "away"))
+            .expect("an accepted jump");
+        assert_eq!(written(&kernel, "vessel.jump.started"), 2);
+        kernel.check_live_state().expect("same state while jumping");
+
+        let before = from_giant(&flown, VESSEL, ms(tick));
+        flown
+            .submit_intent(tick, &order(&to, LIMIT, "home"))
+            .expect("an accepted departure");
+        assert_eq!(written(&flown, "vessel.resumption.programmed"), 1);
+        let after = from_giant(&flown, VESSEL, ms(tick));
+        assert!((after.0 - before.0).abs() < 3 && (after.1 - before.1).abs() < 3);
+        flown.check_live_state().expect("same state in flight");
+        assert_eq!(orbit_view(&flown, ms(tick)), None);
+    }
+}
+
+/// MO-T07: a vessel that joins one in orbit goes around with it.
+#[test]
+fn mo_t07_a_vessel_joins_another_in_orbit() {
+    const JOINER: u64 = 31;
+    let mut kernel = world();
+    let mut joiner = class_facts(JOINER, &[DRIVE, HOLD], None);
+    for fact in registration(JOINER, B1, &[DRIVE, HOLD]) {
+        joiner.push(match fact {
+            FactPayload::VesselRegistrationCompleted { .. } => with_dock(fact, 2),
+            other => other,
+        });
+    }
+    accept(&mut kernel, joiner);
+    fill(&mut kernel, 0, JOINER, TANK).expect("filled");
+    let tick = emerged_at_giant(&mut kernel, 1_000_000, true) + 100;
+    kernel.advance_to(tick).expect("advanced");
+    let fields = [
+        ("vessel_id", i64::try_from(JOINER).unwrap()),
+        ("target", i64::try_from(VESSEL).unwrap()),
+        ("acceleration", LIMIT),
+        ("pursuit", 1),
+    ];
+    send(&mut kernel, tick, "vessel.rendezvous.programmed", &fields).expect("programmed");
+    let mut at = tick;
+    while written(&kernel, "vessel.rendezvous.completed") == 0 {
+        at += 10;
+        assert!(at < tick + 20_000, "never joined");
+        kernel.advance_to(at).expect("advanced");
+    }
+    assert_eq!(
+        kernel.vessel_state(EntityId(JOINER)),
+        Ok(VesselState::Orbiting { place: id(GIANT) })
+    );
+    for time_ms in [ms(at), ms(at + 1_000)] {
+        assert_eq!(
+            from_giant(&kernel, JOINER, time_ms),
+            from_giant(&kernel, VESSEL, time_ms)
+        );
+    }
+    kernel.check_live_state().expect("same state together");
 }

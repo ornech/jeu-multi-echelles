@@ -475,6 +475,13 @@ enum Command {
         /// Overdrive of the jump, in percent (specs/noyau/saut-et-emergence.md, rule 4).
         #[arg(long, default_value_t = 100)]
         overdrive: i64,
+        /// Altitude of the orbit around a body without station, in metres
+        /// (specs/noyau/mise-en-orbite.md, section 3.2).
+        #[arg(long)]
+        altitude: Option<i64>,
+        /// The orbit goes against the sense of the bodies.
+        #[arg(long, requires = "altitude")]
+        retrograde: bool,
     },
     /// Sets a declared onboard system control value, and writes the result as one JSON line.
     SystemSet {
@@ -1179,12 +1186,18 @@ async fn nav_reset_agent(key: &KeyChoice, link: &Link) -> ExitCode {
 }
 
 /// The jump agent (`specs/noyau/saut-et-emergence.md`): the result of the order as one line.
-async fn jump_agent(key: &KeyChoice, link: &Link, to: &str, overdrive: i64) -> ExitCode {
+async fn jump_agent(
+    key: &KeyChoice,
+    link: &Link,
+    to: &str,
+    overdrive: i64,
+    orbit: Option<(i64, bool)>,
+) -> ExitCode {
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
     };
-    match session.jump(to, overdrive).await {
+    match session.jump(to, overdrive, orbit).await {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -1920,7 +1933,12 @@ async fn main() -> ExitCode {
             link,
             to,
             overdrive,
-        } => jump_agent(&key, &link, &to, overdrive).await,
+            altitude,
+            retrograde,
+        } => {
+            let orbit = altitude.map(|altitude| (altitude, retrograde));
+            jump_agent(&key, &link, &to, overdrive, orbit).await
+        }
         Command::SystemSet {
             link,
             subject,

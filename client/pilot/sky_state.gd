@@ -17,11 +17,15 @@ const GAP_FADE_MS := 10000.0
 const HORIZON_FADE := Vector2(PI / 6.0, PI / 3.0)
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Route := preload("res://pilot/route.gd")
+const Orbiting := preload("res://pilot/orbiting.gd")
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
 ## The stations with a dock, by name: {name, body, latitude_ndeg on the ground} (specs/noyau/ordre-de-depart.md, 3.3).
 var docks: Array = []
+## The bodies without station to orbit: {body, lowest_m, highest_m, gm_micro_km3_s2}
+## (specs/noyau/mise-en-orbite.md, 3.1).
+var orbits: Array = []
 ## World milliseconds per real millisecond.
 var time_rate := 1.0
 ## The last `pilot` message, or empty.
@@ -31,7 +35,8 @@ var pilot: Dictionary = {}
 var last_flight: Dictionary = {}
 ## The last flight was stopped before its end: the vessel is not where its route led.
 var cut_short := false
-## The way the vessel looked when its flight was cut: with its engines stopped, it does not turn.
+## The way the vessel looked when its flight was cut, or when its jump started: with its engines
+## stopped, it does not turn.
 var _held := Vector2.ZERO
 ## Body label key to the latitude, in radians, the vessel was over when its last flight started, or
 ## when it was cut (see `latitude`).
@@ -85,6 +90,7 @@ func take_sky(message: Dictionary) -> void:
 			body.erase("centre")
 	time_rate = float(message.get("time_rate", 1))
 	docks = message.get("docks", [])
+	orbits = message.get("orbits", [])
 
 
 func take_pilot(message: Dictionary, now_ms: int) -> void:
@@ -98,6 +104,8 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 		over[key] = latitude(key, time)
 	var left := _frame
 	var jumped := _jumping(pilot) and not _jumping(message)
+	if _jumping(message) and not _jumping(pilot):
+		_held = looked
 	var anew := first or jumped or absf(lag) > SILENCE_MS * time_rate
 	pilot = message
 	received_ms = now_ms
@@ -254,6 +262,8 @@ func vessel(now_ms: int) -> Vector2:
 ## after, that is along the approach; along the velocity without thrust; zero at rest.
 func motion(time_ms: float) -> Dictionary:
 	var flight: Dictionary = pilot.get("flight", {})
+	if not orbiting().is_empty():
+		return _orbit_motion(time_ms)
 	if _flying(flight, time_ms):
 		var along := Flight.state(flight, time_ms)
 		var nose: Vector2 = along.velocity
@@ -289,6 +299,37 @@ func motion(time_ms: float) -> Dictionary:
 	return {"position": at.rotated(angle), "velocity": velocity, "nose": velocity.normalized()}
 
 
+## The orbit the vessel is on or is taking, from the last message; empty without one.
+func orbiting() -> Dictionary:
+	var vessel_now = pilot.get("vessel")
+	return vessel_now.get("orbit", {}) if vessel_now is Dictionary else {}
+
+
+## The vessel on its orbit, or on the line that leads to it, at `time_ms`: as `motion`. The nose
+## is along the way, as seen from the body.
+func _orbit_motion(time_ms: float) -> Dictionary:
+	var orbit := orbiting()
+	var flight: Dictionary = pilot.get("flight", {})
+	var body := str(orbit.body)
+	var own := {}
+	if time_ms < float(orbit.start_ms) and flight.has("departure_x_m"):
+		var departure := float(flight.departure_ms)
+		var from := Vector2(float(flight.departure_x_m), float(flight.departure_y_m))
+		own = Orbiting.insertion(orbit, from - Flight.body_state(self, body, departure).position,
+				departure, time_ms)
+	else:
+		own = Orbiting.circle(orbit, time_ms)
+	var centre := Flight.body_state(self, body, time_ms)
+	return {"position": centre.position + own.position, "velocity": centre.velocity + own.velocity,
+			"nose": (own.velocity as Vector2).normalized()}
+
+
+## The body whose horizon the windshield keeps: the one orbited, otherwise the central body.
+func _below() -> String:
+	var body := str(orbiting().get("body", ""))
+	return body if bodies.has(body) else _frame
+
+
 ## The rate, in radians a second, at which a place at `at` turns around the central body: with its
 ## rotation near it, with its orbit at a balance point, as at the end of a route.
 func place_rate(at: Vector2) -> float:
@@ -321,9 +362,14 @@ func around() -> Array[String]:
 ## clearance does not turn the vessel; otherwise along the nose, then along the horizon, the way the
 ## place turns, at a berth its last route led to or within `near_radii` of the central body,
 ## otherwise towards that body;
-## along the x axis when the vessel stands at its centre.
+## along the x axis when the vessel stands at its centre. In orbit, along the orbit; in a jump, the
+## way it looked at its start.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 	var shown_now: Dictionary = shown(time_ms, route)
+	if not orbiting().is_empty():
+		return shown_now.nose
+	if _jumping(pilot) and not _held.is_zero_approx():
+		return _held
 	var flight: Dictionary = pilot.get("flight", {})
 	if (_flying(flight, time_ms) or shown_now.get("routed", false)) \
 			and not (shown_now.nose as Vector2).is_zero_approx():
@@ -370,25 +416,28 @@ func camera(at: Vector2, time_ms: float, lowest: float, route := {}) -> Dictiona
 		if out.length() < reach:
 			var side := out.normalized() if out.length() > 1.0 else -looking
 			position = centre + side * reach
-	if bodies.has(_frame) and route.has("horizon_deg"):
-		looking = _framed(looking, position, float(route.horizon_deg))
+	if bodies.has(_below()) and route.has("horizon_deg"):
+		looking = _framed(looking, position - orbit_point(bodies[_below()], time_ms),
+				float(route.horizon_deg))
 	return {"position": position, "aim": looking}
 
 
-## `looking` lowered towards the central body, seen from `position`, until its horizon is at most
-## `margin_deg` under the middle of the image. Only near the body, fading as it gets smaller.
+## `looking` lowered towards the body below, seen from `position` from its centre, until its horizon
+## is at most `margin_deg` under the middle of the image. Only near the body, fading as it gets
+## smaller, but always in orbit, so the body orbited stays in sight.
 func _framed(looking: Vector2, position: Vector2, margin_deg: float) -> Vector2:
-	var half := asin(minf(float(bodies[_frame].radius_m) / maxf(position.length(), 1.0), 1.0))
+	var half := asin(minf(float(bodies[_below()].radius_m) / maxf(position.length(), 1.0), 1.0))
 	var down := looking.angle_to(-position)
 	var over := absf(down) - half - deg_to_rad(margin_deg)
 	if over <= 0.0:
 		return looking
-	return looking.rotated(signf(down) * over * smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half))
+	return looking.rotated(signf(down) * over * (smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half)
+			if orbiting().is_empty() else 1.0))
 
 
 ## The scene of the windshield: each body around, in its direction from the camera, at most
 ## `bounded` metres away, its radius reduced in the same proportion. Its apparent size is exact.
-## `down` is the offset of the central body, the camera keeping it below; `light` the way the light
+## `down` is the offset of the body below, the camera keeping it below; `light` the way the light
 ## of the root of the sky travels at that body, zero when it is the root.
 func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionary:
 	var time := world_ms(now_ms)
@@ -405,7 +454,7 @@ func scene(now_ms: int, bounded: float, lowest: float, route := {}) -> Dictionar
 		placed.append({"body": key, "offset": offset * ratio,
 				"radius": float(bodies[key].radius_m) * ratio, "distance": distance,
 				"spin": spin(bodies[key], time), "latitude": latitude(key, time)})
-		if key == _frame:
+		if key == _below():
 			down = offset * ratio
 	return {"camera": eye, "bodies": placed, "down": down,
 			"light": absolute(_frame, time).normalized() if bodies.has(_frame) else Vector2.ZERO}
@@ -423,11 +472,12 @@ func moored() -> bool:
 	return berth != null and not str(berth).is_empty()
 
 
-## Whether the vessel is out of a berth, of a flight and of a jump.
+## Whether the vessel is out of a berth, of a flight, of a jump and of an orbit.
 func adrift() -> bool:
 	var vessel_now = pilot.get("vessel")
 	return on() and vessel_now is Dictionary and vessel_now.get("berth") == null \
-			and pilot.get("flight", {}).is_empty() and not _jumping(pilot)
+			and pilot.get("flight", {}).is_empty() and not _jumping(pilot) \
+			and orbiting().is_empty()
 
 
 ## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts, whether the
@@ -442,8 +492,11 @@ func shown(time_ms: float, route: Dictionary) -> Dictionary:
 	return found
 
 
-## The plan of the route of `flight` for the pages of the NAV; empty when the kernel's is shown.
+## The plan of the route of `flight` for the pages of the NAV; empty when the kernel's is shown, and
+## for the line that leads to an orbit.
 func planned(flight: Dictionary) -> Dictionary:
+	if not orbiting().is_empty():
+		return {}
 	if not is_same(flight, _planned_flight):
 		_planned_flight = flight
 		_planned = Route.plan(bodies, str(pilot.get("frame", "")), flight, route_settings)
@@ -452,6 +505,8 @@ func planned(flight: Dictionary) -> Dictionary:
 
 ## The plan of the route the vessel is on at `time_ms`; empty when it is on none.
 func followed(time_ms: float, route: Dictionary) -> Dictionary:
+	if not orbiting().is_empty():
+		return {}
 	var flight: Dictionary = pilot.get("flight", {})
 	if flight.is_empty():
 		if last_flight.is_empty() or cut_short:

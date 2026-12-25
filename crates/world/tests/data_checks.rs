@@ -379,8 +379,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("convention_de_radar", "remplace_par", 1),
             column_notice("convention_de_routine", "provisoire", 1),
             column_notice("convention_de_routine", "remplace_par", 1),
-            column_notice("corps", "provisoire", 9),
-            column_notice("corps", "remplace_par", 9),
+            column_notice("corps", "provisoire", 21),
+            column_notice("corps", "remplace_par", 21),
             column_notice("declarer_classe", "provisoire", 16),
             column_notice("declarer_classe", "remplace_par", 16),
             column_notice("declarer_module", "provisoire", 1),
@@ -420,8 +420,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         ]
     );
     assert_eq!(
-        column_notice("corps", "provisoire", 9).to_string(),
-        "world.column_not_loaded corps provisoire 9"
+        column_notice("corps", "provisoire", 21).to_string(),
+        "world.column_not_loaded corps provisoire 21"
     );
 }
 

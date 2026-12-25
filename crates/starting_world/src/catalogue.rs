@@ -44,6 +44,22 @@ pub(crate) fn body_row(catalogue: &Catalogue, body: &str) -> Result<Value, LoadE
         })
 }
 
+/// The bodies a vessel can orbit, those with a gravitational parameter, and their label keys, in
+/// the order of the catalogue.
+pub(crate) fn orbited(catalogue: &Catalogue) -> Result<Vec<(String, String)>, LoadError> {
+    let rows = json(&catalogue.bodies, "corps")?;
+    Ok(rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["parametre_gravitationnel"].is_i64())
+        .filter_map(|row| {
+            let read = |field: &str| row[field].as_str().map(str::to_string);
+            Some((read("id")?, read("designation")?))
+        })
+        .collect())
+}
+
 /// The one row of a convention file, refused unless there is exactly one.
 fn convention(text: &str, kind: &str) -> Result<Value, LoadError> {
     match json(text, kind)?.as_array().map(Vec::as_slice) {

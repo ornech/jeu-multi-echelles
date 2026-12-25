@@ -169,6 +169,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "rayon_synchrone",
             "distance_l1",
             "distance_l2",
+            "parametre_gravitationnel",
             "statut",
             "source",
         ],

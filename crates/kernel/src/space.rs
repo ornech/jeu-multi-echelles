@@ -147,6 +147,9 @@ mod bodies {
         pub orbit: Option<Orbit>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub rotation: Option<Rotation>,
+        /// Gravitational parameter, in thousands of m³/s² (millionths of km³/s²).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub gm_micro_km3_s2: Option<i64>,
     }
 
     #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -274,6 +277,7 @@ impl Space {
             initial_phase_ndeg,
             rotation_initial_ndeg,
             rotation_ndeg_per_day,
+            gm_micro_km3_s2,
             ..
         } = payload
         else {
@@ -284,8 +288,11 @@ impl Space {
         }
         match (rotation_initial_ndeg, rotation_ndeg_per_day) {
             (None, None) => {}
-            (Some(initial), Some(rate)) if (0..FULL_TURN_NDEG).contains(initial) && *rate > 0 => {}
+            (Some(initial), Some(rate)) if (0..FULL_TURN_NDEG).contains(initial) && *rate != 0 => {}
             _ => return Err(SpaceError::BadOrbit),
+        }
+        if gm_micro_km3_s2.is_some_and(|gm| gm <= 0) {
+            return Err(SpaceError::BadOrbit);
         }
         match (
             central_body,
@@ -368,6 +375,7 @@ impl Space {
                 initial_phase_ndeg,
                 rotation_initial_ndeg,
                 rotation_ndeg_per_day,
+                gm_micro_km3_s2,
                 ..
             } => {
                 let orbit = match (
@@ -407,6 +415,7 @@ impl Space {
                         radius_m: *mean_radius_m,
                         orbit,
                         rotation,
+                        gm_micro_km3_s2: *gm_micro_km3_s2,
                     },
                 );
             }
@@ -509,6 +518,23 @@ impl Space {
             attachment,
             circles,
         })
+    }
+
+    /// The mean radius and the gravitational parameter of the body a vessel can orbit at a
+    /// place: the place stands at its centre and the body has a known parameter
+    /// (specs/noyau/mise-en-orbite.md, section 3.1).
+    pub(crate) fn orbited(&self, place: EntityId) -> Option<(i64, i64)> {
+        let attachment = self.attachments.get(&place)?;
+        let body = self.bodies.get(&attachment.body)?;
+        (attachment.anchor == PlaceAnchor::Centre)
+            .then_some(body.gm_micro_km3_s2)
+            .flatten()
+            .map(|gm| (body.radius_m, gm))
+    }
+
+    /// The places attached to a body, by identifier.
+    pub(crate) fn attached_places(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.attachments.keys().copied()
     }
 
     /// The circles from the body of a system up to its root.
@@ -754,8 +780,8 @@ fn check_time(time_ms: i64) -> Result<(), SpaceError> {
 /// Position in nanometres at a time of 0 or more, and the cosine and sine of the angle there.
 fn place(orbit: &Circle, time_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceError> {
     let travelled = i128::from(orbit.mean_motion_ndeg_per_day) * i128::from(time_ms);
-    let fraction = ((travelled % DAY_MS) << ANGLE_FRACTION) / DAY_MS;
-    let angle = (i128::from(orbit.initial_phase_ndeg) + travelled / DAY_MS)
+    let fraction = (travelled.rem_euclid(DAY_MS) << ANGLE_FRACTION) / DAY_MS;
+    let angle = (i128::from(orbit.initial_phase_ndeg) + travelled.div_euclid(DAY_MS))
         .rem_euclid(i128::from(FULL_TURN_NDEG));
     let angle = i64::try_from(angle).map_err(|_| SpaceError::Overflow)?;
     let (cos, sin) = cos_sin(angle);
@@ -792,13 +818,14 @@ fn point(circles: &[Circle], time_ms: i64) -> Result<OrbitalPoint, SpaceError> {
 /// the motion (section 3.1 of the trajectory).
 fn circle_motion(orbit: &Circle, time_ms: i64) -> Result<Motion, SpaceError> {
     let (position_nm, [cos, sin]) = place(orbit, time_ms)?;
-    // Radius times mean motion, in um/s.
+    // Radius times mean motion, in um/s; a negative motion turns backwards.
     let rate = (u128::from(orbit.mean_motion_ndeg_per_day.unsigned_abs()) * SPEED_Q94) >> 32;
     let speed = i128::try_from(rate)
         .ok()
         .and_then(|rate| rate.checked_mul(i128::from(orbit.radius_m)))
         .ok_or(SpaceError::Overflow)?
         >> (94 - 32);
+    let speed = speed * i128::from(orbit.mean_motion_ndeg_per_day.signum());
     let along = |part: i128| {
         let product = speed.checked_mul(part).ok_or(SpaceError::Overflow)?;
         whole(product, 1 << FRACTION)
@@ -848,6 +875,56 @@ pub(crate) fn orbit_motion(
         .into_iter()
         .collect();
     motion(&circles, time_ms)
+}
+
+/// A circle a vessel travels around a place at a constant rate, from the point it enters it at
+/// (specs/noyau/mise-en-orbite.md, section 3.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Ring {
+    pub(crate) start_ms: i64,
+    /// Where it starts, from the place.
+    pub(crate) x_m: i64,
+    pub(crate) y_m: i64,
+    pub(crate) radius_m: i64,
+    /// Negative for a retrograde orbit.
+    pub(crate) mean_motion_ndeg_per_day: i64,
+}
+
+impl Ring {
+    /// Position and velocity from the place: the turn made since the start, applied to the
+    /// point of the start.
+    pub(crate) fn motion(&self, time_ms: i64) -> Result<Motion, SpaceError> {
+        let circle = Circle {
+            radius_m: self.radius_m,
+            mean_motion_ndeg_per_day: self.mean_motion_ndeg_per_day,
+            initial_phase_ndeg: 0,
+        };
+        let turned = circle_motion(&circle, time_ms - self.start_ms)?;
+        let (x, y) = (i128::from(self.x_m), i128::from(self.y_m));
+        let radius = i128::from(self.radius_m);
+        let [px, py] = turned.position_nm;
+        let [vx, vy] = turned.velocity_um_s.map(i128::from);
+        let speed = |value: i128| i64::try_from(value / radius).map_err(|_| SpaceError::Overflow);
+        Ok(Motion {
+            position_nm: [(px * x - py * y) / radius, (px * y + py * x) / radius],
+            velocity_um_s: [speed(vx * x - vy * y)?, speed(vx * y + vy * x)?],
+        })
+    }
+}
+
+/// The mean motion of a circular orbit, in nanodegrees a day: the speed is the square root of
+/// the gravitational parameter over the radius.
+pub(crate) fn orbital_motion(gm_micro_km3_s2: i64, radius_m: i64) -> Result<i64, SpaceError> {
+    let (Ok(gm), Ok(radius)) = (u128::try_from(gm_micro_km3_s2), u128::try_from(radius_m)) else {
+        return Err(SpaceError::BadOrbit);
+    };
+    if radius == 0 {
+        return Err(SpaceError::BadOrbit);
+    }
+    // The parameter is in thousands of m³/s²: times 10^15, the root is in um/s.
+    let speed = (gm * 1_000_000_000_000_000 / radius).isqrt();
+    let motion = (speed << 80) / ((SPEED_Q94 >> 14) * radius);
+    i64::try_from(motion).map_err(|_| SpaceError::Overflow)
 }
 
 /// Cosine and sine, in units of 2^-62, of an angle from 0 to a full turn excluded.
@@ -901,4 +978,51 @@ fn segment(a: OrbitalPoint, b: OrbitalPoint) -> Result<i64, SpaceError> {
         .checked_add(square(a.y_m, b.y_m))
         .ok_or(SpaceError::Overflow)?;
     i64::try_from(sum.isqrt()).map_err(|_| SpaceError::Overflow)
+}
+
+#[cfg(test)]
+mod orbit_tests {
+    use super::{Ring, orbital_motion};
+
+    /// MO-T02: Jupiter weighs 1.267e8 km³/s²; 139 822 km from its centre, the third law of
+    /// Kepler gives a period of 8 h 07 min and a speed of 30.1 km/s.
+    #[test]
+    fn mo_t02_the_motion_follows_the_mass_of_the_body() {
+        let motion = orbital_motion(126_686_534_000_000, 139_822_000).unwrap();
+        let hours = 24.0 * 360e9 / motion as f64;
+        assert!((hours - 8.105).abs() < 0.01, "{hours} h");
+        assert!(orbital_motion(1, 0).is_err());
+    }
+
+    /// MO-T03: the vessel stays on its circle, starts at its point, comes back after a turn, and
+    /// a negative motion mirrors a positive one.
+    #[test]
+    fn mo_t03_the_ring_starts_at_its_point_and_closes() {
+        let ring = |motion| Ring {
+            start_ms: 1_000,
+            x_m: 60_000_000,
+            y_m: 80_000_000,
+            radius_m: 100_000_000,
+            mean_motion_ndeg_per_day: motion,
+        };
+        // A turn in a day.
+        let direct = ring(360_000_000_000);
+        let metres = |nm: [i128; 2]| nm.map(|nm| nm / 1_000_000_000);
+        for days in [0, 1] {
+            let at = direct.motion(1_000 + days * 86_400_000).unwrap();
+            assert_eq!(metres(at.position_nm), [60_000_000, 80_000_000]);
+            // 100 000 km in a day over 2 pi: 7 272 m/s, across the radius.
+            let [vx, vy] = at.velocity_um_s.map(|um| um / 1_000_000);
+            assert_eq!([vx, vy], [-5_817, 4_363]);
+        }
+        let quarter = metres(direct.motion(1_000 + 21_600_000).unwrap().position_nm);
+        assert!(quarter[0].abs_diff(-80_000_000) <= 1 && quarter[1].abs_diff(60_000_000) <= 1);
+        let back = metres(
+            ring(-360_000_000_000)
+                .motion(1_000 + 21_600_000)
+                .unwrap()
+                .position_nm,
+        );
+        assert!(back[0].abs_diff(80_000_000) <= 1 && back[1].abs_diff(-60_000_000) <= 1);
+    }
 }

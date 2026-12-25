@@ -132,6 +132,7 @@ fn body(name: &str, orbit: Option<(i64, i64, i64)>) -> FactPayload {
         reason: common::reason(),
         rotation_initial_ndeg: None,
         rotation_ndeg_per_day: None,
+        gm_micro_km3_s2: None,
     }
 }
 

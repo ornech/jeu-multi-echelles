@@ -33,8 +33,7 @@
       "minimum": 0
     },
     "rotation_par_jour": {
-      "type": "integer",
-      "minimum": 0
+      "type": "integer"
     },
     "rayon_synchrone": {
       "type": "integer",
@@ -45,6 +44,10 @@
       "minimum": 0
     },
     "distance_l2": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "parametre_gravitationnel": {
       "type": "integer",
       "minimum": 0
     },

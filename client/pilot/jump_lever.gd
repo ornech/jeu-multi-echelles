@@ -4,8 +4,9 @@ extends VBoxContainer
 ## a display estimate from the last pushed values; the kernel alone decides, at the order, and its
 ## refusal replaces the estimate until the lever is armed again.
 
-## TIRER pressed while armed: the jump to the station `to`, at the overdrive `overdrive_pct`.
-signal fire_asked(to: String, overdrive_pct: int)
+## TIRER pressed while armed: the jump to the station `to`, at the overdrive `overdrive_pct`, or to a
+## body and the orbit to take around it, {altitude_m, retrograde} (specs/noyau/mise-en-orbite.md).
+signal fire_asked(to: String, overdrive_pct: int, orbit: Dictionary)
 
 const READY := "ready"
 const NO_TARGET := "no_target"
@@ -23,6 +24,8 @@ var texts: RefCounted
 var target := ""
 var distance_m := 0.0
 var overdrive_pct := 100
+## The orbit to take at the emergence; empty for a station.
+var orbit: Dictionary = {}
 var armed := false
 ## The state the lamp shows, one of the constants above.
 var state := NO_TARGET
@@ -61,8 +64,9 @@ func _init(catalogue: RefCounted) -> void:
 	_show()
 
 
-## The station of the jump, its distance and the overdrive, as PLAN chose them.
-func aim(to: String, distance: float, overdrive: int = 100) -> void:
+## The station of the jump, its distance, the overdrive and the orbit, as PLAN chose them.
+func aim(to: String, distance: float, overdrive: int = 100, around: Dictionary = {}) -> void:
+	orbit = around
 	target = to
 	distance_m = distance
 	overdrive_pct = overdrive
@@ -140,7 +144,7 @@ func _fired() -> void:
 	if not armed or target.is_empty():
 		return
 	_disarm()
-	fire_asked.emit(target, overdrive_pct)
+	fire_asked.emit(target, overdrive_pct, orbit)
 
 
 func _disarm() -> void:
@@ -149,7 +153,7 @@ func _disarm() -> void:
 
 
 func _show() -> void:
-	_target_label.text = texts.text("client.pilot.jump.target", {"name": target,
+	_target_label.text = texts.text("client.pilot.jump.target", {"name": texts.place(target),
 			"v": "%d" % (overdrive_pct / 100) if overdrive_pct % 100 == 0
 			else "%.1f" % (overdrive_pct / 100.0)}) \
 			if not target.is_empty() else texts.text("client.pilot.jump.no_target")

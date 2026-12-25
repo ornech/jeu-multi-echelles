@@ -26,17 +26,22 @@ static func paint(screen: Control) -> void:
 		var berth = screen.vessel().get("berth")
 		# After a clearance, the vessel keeps the orbit it reached until the jump.
 		var waiting: bool = not screen.sky.followed(shown, screen.sky.route_settings).is_empty()
-		_map(screen, screen.sky.last_flight if waiting else flight, shown,
-				"route" if waiting else "system")
-		if berth == null or str(berth).is_empty():
+		var orbiting: bool = not screen.sky.orbiting().is_empty()
+		_map(screen, screen.sky.last_flight if waiting else flight, shown, "route" if waiting
+				or orbiting and view_of(screen) != 0 else "system")
+		if orbiting:
+			screen.text(8, 38, PlanPage.position(screen), screen.YELLOW)
+			_vessel(screen, Flight.vessel(screen.sky, shown))
+		elif berth == null or str(berth).is_empty():
 			screen.text(8, 38, screen.texts.text("client.pilot.no_flight"), screen.YELLOW)
 			_vessel(screen, Flight.vessel(screen.sky, shown))
 		else:
 			screen.text(8, 38, PlanPage.position(screen), screen.YELLOW)
 			_berth(screen, str(berth))
 		return
-	screen.text(8, 38, screen.t("nav.route", {"from": flight.from, "to": flight.to}),
-			screen.YELLOW)
+	screen.text(8, 38, screen.t("nav.route", {"from": screen.texts.place(flight.from),
+			"to": screen.texts.place(flight.to)}) if screen.sky.orbiting().is_empty()
+			else PlanPage.position(screen), screen.YELLOW)
 	var view: String = VIEWS[view_of(screen)]
 	_map(screen, flight, shown, view)
 	screen.text(MAP.position.x + 6, MAP.position.y + 16, screen.t("nav.view",
@@ -48,19 +53,20 @@ static func paint(screen: Control) -> void:
 	_bottom(screen, flight, shown)
 
 
-## The view a key chose; before that, the route of a departure or an approach, a mere dot at the
-## scale of the system, or else the system.
+## The view a key chose; before that, the route of a departure, an approach or an orbit, a mere dot
+## at the scale of the system, or else the system.
 static func view_of(screen: Control) -> int:
 	if screen.view >= 0:
 		return screen.view
 	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
-	return 0 if screen.sky.planned(flight).is_empty() else VIEWS.find("route")
+	return 0 if screen.sky.planned(flight).is_empty() and screen.sky.orbiting().is_empty() \
+			else VIEWS.find("route")
 
 
 ## In a jump the position is not defined: the frame of the map holds the transit
 ## (specs/noyau/mfd-nav.md, 3.3), and the next point is the emergence.
 static func _transit(screen: Control, jump: Dictionary, shown: float) -> void:
-	var to := str(jump.get("to", ""))
+	var to: String = screen.texts.place(str(jump.get("to", "")))
 	var started := float(jump.get("started_ms", 0))
 	var emerges := float(jump.get("emerges_ms", 0))
 	var done := clampf((shown - started) / maxf(emerges - started, 1.0), 0.0, 1.0)
@@ -77,8 +83,9 @@ static func _transit(screen: Control, jump: Dictionary, shown: float) -> void:
 			screen.GREEN, 14)
 	screen.text(x, y + 120, screen.t("nav.emerges", {"span": screen.span(emerges - shown),
 			"clock": screen.clock(emerges)}), screen.GREEN)
-	screen.text(x, y + 150, screen.t("nav.emergence_zone", {"to": to}), screen.GREY)
-	screen.text(x, y + 180, screen.t("nav.call_control", {"to": to}), screen.YELLOW)
+	if not screen.sky.bodies.has(jump.get("to", "")):
+		screen.text(x, y + 150, screen.t("nav.emergence_zone", {"to": to}), screen.GREY)
+		screen.text(x, y + 180, screen.t("nav.call_control", {"to": to}), screen.YELLOW)
 	screen.text(8, MAP.end.y + 18, screen.t("nav.next", {"name": screen.t("nav.point.emergence"),
 			"distance": screen.t("none"), "span": screen.span(emerges - shown),
 			"speed": screen.t("nav.kept")}), screen.GREEN, 12)
@@ -123,6 +130,8 @@ static func _status(screen: Control, flight: Dictionary, time_ms: float) -> Stri
 	if time_ms >= float(flight.end_ms):
 		return screen.t("dry") if flight.runs_dry \
 				else screen.t("nav.arrived")
+	if not screen.sky.orbiting().is_empty():
+		return screen.t("nav.insertion")
 	if time_ms < Flight.turn_end(flight):
 		return screen.t("nav.turning")
 	return screen.t("nav.first_thrust" if time_ms < float(flight.switch_at_ms)
@@ -170,8 +179,15 @@ static func _error(screen: Control, angle: float) -> String:
 	return screen.t("nav.left" if angle > 0.0 else "nav.right", {"v": "%.1f" % degrees})
 
 
+## Seen from the central body, or from the one orbited.
 static func _vessel(screen: Control, own: Dictionary, y := 220.0) -> void:
 	var frame := str(screen.sky.operational(screen.subject).get("frame", ""))
+	var orbited := str(screen.sky.orbiting().get("body", ""))
+	if not orbited.is_empty():
+		var centre := Flight.body_state(screen.sky, orbited, screen.time_ms())
+		own = {"position": own.position - centre.position, "velocity": own.velocity
+				- centre.velocity, "thrust": own.thrust}
+		frame = orbited
 	var altitude: float = own.position.length() - Flight.radius(screen.sky, frame)
 	_rows(screen, 400, y, 192, screen.t("nav.vessel"), screen.GREEN, [
 		[screen.t("nav.speed"), _speed(screen, own.velocity.length())],
@@ -257,14 +273,17 @@ static func _profiles(screen: Control, flight: Dictionary, shown: float) -> void
 
 
 ## North up. SYSTEM and ROUTE are centred on the central body; APPROACH follows the destination
-## and zooms with the distance left.
+## and zooms with the distance left. ROUTE follows the body orbited, in orbit.
 static func _map(screen: Control, flight: Dictionary, shown: float, view: String) -> void:
 	var sky = screen.sky
 	var relative := view == "approach"
 	var own: Dictionary = Flight.vessel(sky, shown)
 	var near := {} if flight.is_empty() else Flight.approach(sky, flight, shown)
+	var orbited := str(sky.orbiting().get("body", "")) if view == "route" else ""
 	# The point of the map for a position at a time.
 	var seen := func(position: Vector2, time: float) -> Vector2:
+		if not orbited.is_empty():
+			return position - Flight.body_state(sky, orbited, time).position
 		if not relative:
 			return position
 		return position - Flight.target(sky, flight, time).position
@@ -290,10 +309,14 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 			widest = maxf(widest, own.position.length())
 			bounds = Rect2(-widest, -widest, 2 * widest, 2 * widest).grow(widest * 0.06)
 		"route":
-			bounds = Rect2(path[0], Vector2.ZERO)
+			if orbited.is_empty():
+				bounds = Rect2(path[0], Vector2.ZERO)
+			else:
+				var half := Flight.Orbiting.radius(sky.orbiting())
+				bounds = Rect2(-half, -half, 2 * half, 2 * half)
 			for point in path:
 				bounds = bounds.expand(point)
-			bounds = bounds.expand(own.position)
+			bounds = bounds.expand(seen.call(own.position, shown))
 			bounds = bounds.grow(maxf(maxf(bounds.size.x, bounds.size.y) * 0.12, 1000.0))
 		"approach":
 			var half: float = maxf(near.distance * 1.25, 20000.0)
@@ -312,9 +335,13 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 		for key: String in sky.around() if screen.show_orbits else []:
 			var radius := float(sky.bodies[key].get("orbit_radius_m", 0))
 			if radius > 0.0:
-				_ring(screen, place, radius)
+				_ring(screen, place, radius, seen.call(Vector2.ZERO, shown))
+		if not sky.orbiting().is_empty():
+			var body := Flight.body_state(sky, str(sky.orbiting().body), shown)
+			_ring(screen, place, Flight.Orbiting.radius(sky.orbiting()),
+					seen.call(body.position, shown), screen.YELLOW)
 		for key: String in sky.around():
-			_body(screen, key, place.call(Flight.body_state(sky, key, shown).position),
+			_body(screen, key, place.call(seen.call(Flight.body_state(sky, key, shown).position, shown)),
 					Flight.radius(sky, key) * factor)
 		if not flight.is_empty():
 			var made: Dictionary = sky.planned(flight)
@@ -323,10 +350,11 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 			# Where the destination will be when the vessel gets there.
 			if shown < float(flight.end_ms):
 				_mark(screen, place.call(Vector2(float(flight.arrival_x_m),
-						float(flight.arrival_y_m)) if made.is_empty()
+						float(flight.arrival_y_m)) if made.is_empty() and orbited.is_empty()
 						else path[path.size() - 1]), screen.t("nav.arrival_mark"), screen.YELLOW)
 			_mark(screen, place.call(Vector2(float(flight.departure_x_m),
-					float(flight.departure_y_m)) if made.is_empty() else path[0]), screen.t("nav.departure_mark"), screen.GREY_DIM)
+					float(flight.departure_y_m)) if made.is_empty() and orbited.is_empty()
+					else path[0]), screen.t("nav.departure_mark"), screen.GREY_DIM)
 	else:
 		var to := str(flight.get("to_body", ""))
 		if Flight.in_frame(sky, to):
@@ -372,12 +400,13 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 			screen.GREY, 11)
 
 
-## An orbit around the centre of the map, `place` giving the point of the screen for a position.
-static func _ring(screen: Control, place: Callable, radius: float) -> void:
+## An orbit around `centre`, `place` giving the point of the screen for a position.
+static func _ring(screen: Control, place: Callable, radius: float, centre := Vector2.ZERO,
+		colour := Color(0.0, 0.5, 0.0)) -> void:
 	var circle := PackedVector2Array()
 	for step in 181:
-		circle.append(place.call(Vector2.from_angle(TAU * step / 180.0) * radius))
-	_line(screen, circle, Color(screen.GREEN_DIM, 0.6), 1.0)
+		circle.append(place.call(centre + Vector2.from_angle(TAU * step / 180.0) * radius))
+	_line(screen, circle, Color(colour, 0.6), 1.0)
 
 
 ## Screen pixels per metre for `bounds`. Bounds without area (no body known yet, the vessel at the

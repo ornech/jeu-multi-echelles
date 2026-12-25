@@ -17,9 +17,9 @@ use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::{Ledger, LedgerDirection, LedgerRegistry};
 use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
-use crate::space::{OrbitalPoint, Space, SpaceError};
+use crate::space::{OrbitalPoint, Ring, Space, SpaceError, orbital_motion};
 use crate::time::TickDuration;
-use crate::trajectory::{Motion, Trajectory, TurnEnd};
+use crate::trajectory::{Motion, Trajectory, TurnEnd, whole};
 
 mod mission;
 
@@ -79,6 +79,10 @@ const JUMP_RESERVE_M: i64 = 8 * 149_597_870_700;
 /// Time the reactor takes to fill an empty jump reserve: one hour of game time.
 /// CHOIX FICTIF provisoire.
 const JUMP_CHARGE_MS: i64 = 3_600_000;
+/// The lowest altitude of an orbit around a small body, in metres: 200 km.
+/// CHOIX FICTIF provisoire (specs/noyau/mise-en-orbite.md, section 4).
+const LOWEST_ORBIT_M: i64 = 200_000;
+const NM_PER_M: i128 = 1_000_000_000;
 const VERSION: u32 = 1;
 /// The docking names its dock (specs/noyau/attente-et-docks.md); version 1, without one,
 /// stays readable.
@@ -153,6 +157,9 @@ pub enum FlightError {
     FuelTooLow,
     /// A jump overdrive outside the levels allowed.
     UnknownOverdrive,
+    /// An orbit asked for where there is none, missing where one is needed, or outside the
+    /// altitudes allowed (specs/noyau/mise-en-orbite.md, section 3.2).
+    BadOrbit,
 }
 
 impl FlightError {
@@ -190,6 +197,7 @@ impl FlightError {
             Self::ReserveTooLow => "flight_reserve_too_low",
             Self::FuelTooLow => "flight_fuel_too_low",
             Self::UnknownOverdrive => "flight_unknown_overdrive",
+            Self::BadOrbit => "flight_bad_orbit",
         }
     }
 }
@@ -226,6 +234,11 @@ pub enum VesselState {
     /// In a jump, until it emerges near its destination (specs/noyau/saut-et-emergence.md).
     Jumping {
         destination: EntityId,
+    },
+    /// Around a body without establishment, or on its way to its orbit
+    /// (specs/noyau/mise-en-orbite.md).
+    Orbiting {
+        place: EntityId,
     },
     Adrift,
     /// With the drifting vessel it has joined.
@@ -308,6 +321,9 @@ struct Trip {
     /// A braking before a jump: its overdrive, in percent. The engine writes the jump at the end.
     #[serde(skip_serializing_if = "Option::is_none")]
     jump_overdrive_pct: Option<i64>,
+    /// The orbit that jump leads to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    jump_orbit: Option<OrbitOrder>,
     departure_ms: i64,
     /// The whole trip, were the tank large enough.
     trajectory: Trajectory,
@@ -319,6 +335,167 @@ struct Trip {
     /// When the vessel arrives, or runs dry.
     end_ms: i64,
     runs_dry: bool,
+}
+
+/// The orbit a jump leads to (specs/noyau/mise-en-orbite.md, section 3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct OrbitOrder {
+    /// Above the mean radius of the body.
+    pub altitude_m: i64,
+    pub retrograde: bool,
+}
+
+impl OrbitOrder {
+    /// The fields a jump fact carries for it.
+    pub(crate) fn fields(self) -> [(&'static str, i64); 2] {
+        [
+            ("altitude_m", self.altitude_m),
+            ("retrograde", i64::from(self.retrograde)),
+        ]
+    }
+}
+
+/// Where a jump leads, at which overdrive, and to which orbit.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct JumpOrder {
+    pub(crate) destination: EntityId,
+    pub(crate) overdrive_pct: i64,
+    pub(crate) orbit: Option<OrbitOrder>,
+}
+
+/// The orbit a jump fact names.
+pub(crate) fn orbit_of(fact: &DeclaredFact) -> Option<OrbitOrder> {
+    Some(OrbitOrder {
+        altitude_m: field(fact, "altitude_m").ok()?,
+        retrograde: field(fact, "retrograde").is_ok_and(|value| value != 0),
+    })
+}
+
+/// The mean radius and the gravitational parameter of the body orbited at `place`: a place
+/// without dock at the centre of a body whose parameter is known.
+fn orbited(place: EntityId, around: &Around) -> Option<(i64, i64)> {
+    around.space.orbited(place).filter(|_| {
+        around
+            .entities
+            .docks_of(place)
+            .is_none_or(|docks| docks == 0)
+    })
+}
+
+/// The lowest and the highest altitude of an orbit around a body, in metres
+/// (specs/noyau/mise-en-orbite.md, section 4). CHOIX FICTIF provisoire.
+fn orbit_altitudes(radius_m: i64) -> (i64, i64) {
+    let lowest = (radius_m / 2).max(LOWEST_ORBIT_M);
+    (lowest, (radius_m + radius_m / 2).max(lowest))
+}
+
+/// The orbit of a vessel around a place: a straight line to its circle after a jump, then the
+/// circle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+struct Orbit {
+    place: EntityId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    glide: Option<Glide>,
+    ring: Ring,
+}
+
+impl Orbit {
+    /// The insertion after a jump at `tick`: from the limit of the control zone on the side of
+    /// `from`, on the tangent to the circle in the sense of the orbit
+    /// (specs/noyau/mise-en-orbite.md, section 3.3).
+    fn after_jump(
+        from: EntityId,
+        place: EntityId,
+        order: OrbitOrder,
+        tick: u64,
+        around: &Around,
+    ) -> Result<Self, FlightError> {
+        let (body_radius_m, gm) = orbited(place, around).ok_or(FlightError::BadOrbit)?;
+        let kinds = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let radius_m = body_radius_m + order.altitude_m;
+        let start_ms = time_of(tick)?;
+        let end_ms = start_ms
+            .checked_add(APPROACH_MS)
+            .ok_or(FlightError::Overflow)?;
+        let (dx, dy) = around.space.offset(kinds(place), kinds(from), start_ms)?;
+        let (dx, dy, radius) = (i128::from(dx), i128::from(dy), i128::from(radius_m));
+        let length = (dx.pow(2) + dy.pow(2)).isqrt();
+        // The side the vessel comes from; any when it left the very same spot.
+        let (dx, dy, length) = if length == 0 {
+            (1, 0, 1)
+        } else {
+            (dx, dy, length)
+        };
+        let reach = i128::from(CONTROL_RADIUS_M)
+            .min(length / 2)
+            .max(radius + radius / 4);
+        let side = [reach * dx / length, reach * dy / length];
+        let along = (reach.pow(2) - radius.pow(2)).isqrt() * if order.retrograde { -1 } else { 1 };
+        let square = reach.pow(2);
+        let touch = [
+            (radius.pow(2) * side[0] - radius * along * side[1]) / square,
+            (radius.pow(2) * side[1] + radius * along * side[0]) / square,
+        ];
+        let (first, last) = (
+            around.space.position(kinds(place), start_ms)?,
+            around.space.position(kinds(place), end_ms)?,
+        );
+        let point = |centre: i64, from: i128| {
+            i64::try_from(i128::from(centre) + from).map_err(|_| FlightError::Overflow)
+        };
+        let motion = orbital_motion(gm, radius_m)?;
+        Ok(Self {
+            place,
+            glide: Some(Glide {
+                from,
+                start_ms,
+                end_ms,
+                start_x_m: point(first.x_m, side[0])?,
+                start_y_m: point(first.y_m, side[1])?,
+                end_x_m: point(last.x_m, touch[0])?,
+                end_y_m: point(last.y_m, touch[1])?,
+            }),
+            ring: Ring {
+                start_ms: end_ms,
+                x_m: point(0, touch[0])?,
+                y_m: point(0, touch[1])?,
+                radius_m,
+                mean_motion_ndeg_per_day: if order.retrograde { -motion } else { motion },
+            },
+        })
+    }
+
+    /// The straight line under way at `time_ms`, if any.
+    fn gliding(&self, time_ms: i64) -> Option<&Glide> {
+        self.glide.as_ref().filter(|glide| time_ms < glide.end_ms)
+    }
+
+    /// Where the vessel is and how fast, in the frame of its place.
+    fn motion(&self, time_ms: i64, around: &Around) -> Result<Motion, SpaceError> {
+        let place = (
+            self.place,
+            around.entities.known().get(&self.place).copied(),
+        );
+        let centre = around.space.motion_of(place, time_ms)?;
+        if let Some(glide) = self.gliding(time_ms) {
+            // The pace of the glide is no real velocity: a vessel leaves it as still as the body.
+            let at = glide.at(time_ms).map_err(|_| SpaceError::Overflow)?;
+            return Ok(Motion {
+                position_nm: [at.x_m, at.y_m].map(|m| i128::from(m) * 1_000_000_000),
+                velocity_um_s: centre.velocity_um_s,
+            });
+        }
+        let own = self.ring.motion(time_ms)?;
+        Ok(Motion {
+            position_nm: [0, 1].map(|axis| centre.position_nm[axis] + own.position_nm[axis]),
+            velocity_um_s: [0, 1].map(|axis| centre.velocity_um_s[axis] + own.velocity_um_s[axis]),
+        })
+    }
+
+    /// The straight line the vessel takes when it leaves its orbit at `time_ms`.
+    fn left_at(&self, time_ms: i64, around: &Around) -> Result<Drift, FlightError> {
+        Drift::along(self.place, time_ms, &self.motion(time_ms, around)?)
+    }
 }
 
 /// The approach after an emergence: from the limit of the control zone to the establishment,
@@ -444,7 +621,12 @@ enum Course {
         destination: EntityId,
         cause: String,
         from: EntityId,
+        /// The orbit it takes when it emerges.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        orbit: Option<OrbitOrder>,
     },
+    /// Around a body without establishment.
+    Orbiting(Orbit),
     Adrift(Drift),
     /// With a vessel it has joined, along the drift of that vessel.
     Alongside {
@@ -890,9 +1072,12 @@ impl Flight {
                 let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
                 let destination = entity(field(fact, "destination")?)
                     .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
-                let overdrive = field(fact, "overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT);
-                let (emerges_at, _) =
-                    self.plan_jump(vessel, destination, overdrive, around, tick)?;
+                let order = JumpOrder {
+                    destination,
+                    overdrive_pct: field(fact, "overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT),
+                    orbit: orbit_of(fact),
+                };
+                let (emerges_at, _) = self.plan_jump(vessel, order, around, tick)?;
                 if u64::try_from(field(fact, "emerges_at")?) != Ok(emerges_at) {
                     return Err(FlightError::Overflow);
                 }
@@ -902,19 +1087,17 @@ impl Flight {
         }
     }
 
-    /// The tick a vessel emerges at, when it jumps at `tick` to `destination` with
-    /// `overdrive_pct`, and the length of the jump in metres (specs/noyau/saut-et-emergence.md,
+    /// The tick a vessel emerges at, when it jumps at `tick` as `order` says, and the length of the jump in metres (specs/noyau/saut-et-emergence.md,
     /// rules 1, 3 and 4). A vessel in flight cuts its thrust to jump.
     pub(crate) fn plan_jump(
         &self,
         vessel: EntityId,
-        destination: EntityId,
-        overdrive_pct: i64,
+        order: JumpOrder,
         around: &Around,
         tick: u64,
     ) -> Result<(u64, i64), FlightError> {
         let (_, drift) = self.launched(vessel, around, tick)?;
-        self.jump_from(vessel, drift, (destination, overdrive_pct), around, tick)
+        self.jump_from(vessel, drift, order, around, tick)
     }
 
     /// The fuel a vessel out of any berth has burned in its flight at `tick`, and the drift it
@@ -927,6 +1110,7 @@ impl Flight {
     ) -> Result<(i64, Drift), FlightError> {
         match self.courses.get(&vessel) {
             Some(Course::Adrift(drift)) => Ok((0, *drift)),
+            Some(Course::Orbiting(orbit)) => Ok((0, orbit.left_at(time_of(tick)?, around)?)),
             Some(Course::Flying(trip)) if trip.towed.is_none() => match trip.target {
                 Some(end) if trip.clearance && time_of(tick)? >= trip.end_ms => {
                     Ok((trip.burned(trip.end_ms)?, end))
@@ -947,12 +1131,26 @@ impl Flight {
         &self,
         vessel: EntityId,
         drift: Drift,
-        (destination, overdrive_pct): (EntityId, i64),
+        JumpOrder {
+            destination,
+            overdrive_pct,
+            orbit,
+        }: JumpOrder,
         around: &Around,
         tick: u64,
     ) -> Result<(u64, i64), FlightError> {
         if !JUMP_OVERDRIVES_PCT.contains(&overdrive_pct) {
             return Err(FlightError::UnknownOverdrive);
+        }
+        match (orbited(destination, around), orbit) {
+            (None, None) => {}
+            (Some((radius_m, _)), Some(orbit)) => {
+                let (lowest, highest) = orbit_altitudes(radius_m);
+                if !(lowest..=highest).contains(&orbit.altitude_m) {
+                    return Err(FlightError::BadOrbit);
+                }
+            }
+            _ => return Err(FlightError::BadOrbit),
         }
         let origin = drift.from;
         if origin == destination {
@@ -978,7 +1176,9 @@ impl Flight {
         if distance2 < i128::from(CLEARANCE_M).pow(2) {
             return Err(FlightError::TooClose);
         }
-        if speed2 > i128::from(JUMP_ENTRY_SPEED_MM_S).pow(2) {
+        // The speed of an orbit is that of the body it goes around: nothing to brake.
+        let orbiting = matches!(self.courses.get(&vessel), Some(Course::Orbiting(_)));
+        if !orbiting && speed2 > i128::from(JUMP_ENTRY_SPEED_MM_S).pow(2) {
             return Err(FlightError::TooFast);
         }
         let distance_m = around
@@ -1449,7 +1649,8 @@ impl Flight {
         tick: u64,
         cause: &str,
     ) -> Result<Trip, FlightError> {
-        let (burned, own) = match (self.origin(vessel, around), self.drifting(vessel)) {
+        let own = self.drifting(vessel, around, time_of(tick)?)?;
+        let (burned, own) = match (self.origin(vessel, around), own) {
             (Some(origin), _) => (0, Err(origin)),
             (None, Some(drift)) => (0, Ok(drift)),
             (None, None) => {
@@ -1463,19 +1664,11 @@ impl Flight {
                         // vessel leaves it as still as the station.
                         let start_ms = time_of(tick)?;
                         let there = around.entities.known().get(station).copied();
-                        let velocity = around
-                            .space
-                            .motion_of((*station, there), start_ms)?
-                            .velocity_um_s;
+                        let mut motion = around.space.motion_of((*station, there), start_ms)?;
                         let at = glide.at(start_ms)?;
-                        let drift = Drift {
-                            start_ms,
-                            from: *station,
-                            x_m: at.x_m,
-                            y_m: at.y_m,
-                            velocity_x_mm_s: velocity[0] / 1_000,
-                            velocity_y_mm_s: velocity[1] / 1_000,
-                        };
+                        motion.position_nm =
+                            [at.x_m, at.y_m].map(|m| i128::from(m) * 1_000_000_000);
+                        let drift = Drift::along(*station, start_ms, &motion)?;
                         (0, drift)
                     }
                     _ => self.launched(vessel, around, tick)?,
@@ -1493,11 +1686,16 @@ impl Flight {
         }
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
         // Where the target goes under thrust, then what it does once there: it stays near a
-        // station, or drifts.
+        // station, drifts, or goes around a body.
+        let mut orbit = None;
         let (trip, after) = match self.courses.get(&target) {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => (None, Err(*drift)),
             Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => {
                 (None, Ok(*station))
+            }
+            Some(Course::Orbiting(own)) => {
+                orbit = Some(*own);
+                (None, Ok(own.place))
             }
             Some(Course::Flying(_) | Course::Towed { .. }) => {
                 let trip = self.flown(target).ok_or(FlightError::TargetNotAdrift)?;
@@ -1520,7 +1718,10 @@ impl Flight {
                 .map_err(|_| SpaceError::Overflow)?
                 .motion(time_ms),
             (None, Err(drift)) => drift.motion(time_ms),
-            (None, Ok(station)) => around.space.motion_of(place(station), time_ms),
+            (None, Ok(station)) => match orbit {
+                Some(orbit) => orbit.motion(time_ms, around),
+                None => around.space.motion_of(place(station), time_ms),
+            },
         };
         let departure_ms = time_of(tick)?;
         let trajectory = around.space.interception(
@@ -1542,19 +1743,11 @@ impl Flight {
                 (drift, !adrift)
             }
             (None, Ok(station)) => {
-                let there = around.space.motion_of(place(station), arrival_ms)?;
-                let metres = |axis: usize| {
-                    i64::try_from(there.position_nm[axis] / 1_000_000_000)
-                        .map_err(|_| FlightError::Overflow)
+                let there = match orbit {
+                    Some(orbit) => orbit.motion(arrival_ms, around)?,
+                    None => around.space.motion_of(place(station), arrival_ms)?,
                 };
-                let drift = Drift {
-                    start_ms: arrival_ms,
-                    from: station,
-                    x_m: metres(0)?,
-                    y_m: metres(1)?,
-                    velocity_x_mm_s: there.velocity_um_s[0] / 1_000,
-                    velocity_y_mm_s: there.velocity_um_s[1] / 1_000,
-                };
+                let drift = Drift::along(station, arrival_ms, &there)?;
                 (drift, true)
             }
         };
@@ -1597,7 +1790,7 @@ impl Flight {
         }
         // From a berth, or from the drift the vessel already follows.
         let own = self
-            .drifting(vessel)
+            .drifting(vessel, around, time_of(tick)?)?
             .filter(|_| target != vessel && self.alongside(vessel, target).is_err());
         let origin = match own {
             Some(own) => own.from,
@@ -1714,7 +1907,11 @@ impl Flight {
         }
         let destination = entity(field(fact, "destination")?)
             .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
-        let overdrive_pct = field(fact, "overdrive_pct")?;
+        let order = JumpOrder {
+            destination,
+            overdrive_pct: field(fact, "overdrive_pct")?,
+            orbit: orbit_of(fact),
+        };
         let (burned, own) = self.launched(vessel, around, tick)?;
         if self.awaited(vessel) {
             return Err(FlightError::Awaited);
@@ -1773,9 +1970,10 @@ impl Flight {
             return Err(FlightError::FuelTooLow);
         }
         trip.clearance = true;
-        trip.jump_overdrive_pct = Some(overdrive_pct);
+        trip.jump_overdrive_pct = Some(order.overdrive_pct);
+        trip.jump_orbit = order.orbit;
         let end = trip.reached_after(tick).ok_or(FlightError::Overflow)?;
-        self.jump_from(vessel, drift, (destination, overdrive_pct), around, end)?;
+        self.jump_from(vessel, drift, order, around, end)?;
         Ok(trip)
     }
 
@@ -1834,22 +2032,52 @@ impl Flight {
     }
 
     /// The drift a vessel leaves from: its own, or that of the vessel it is alongside.
-    fn drifting(&self, vessel: EntityId) -> Option<Drift> {
-        match self.courses.get(&vessel) {
+    /// From an orbit it goes straight on, at `time_ms`.
+    fn drifting(
+        &self,
+        vessel: EntityId,
+        around: &Around,
+        time_ms: i64,
+    ) -> Result<Option<Drift>, FlightError> {
+        Ok(match self.courses.get(&vessel) {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => Some(*drift),
+            Some(Course::Orbiting(orbit)) => Some(orbit.left_at(time_ms, around)?),
+            _ => None,
+        })
+    }
+
+    /// The place whose central body frames the motion of a vessel adrift or in orbit.
+    pub(crate) fn drifts_from(&self, vessel: EntityId) -> Option<EntityId> {
+        match self.courses.get(&vessel)? {
+            Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
+            Course::Orbiting(orbit) => Some(orbit.place),
             _ => None,
         }
     }
 
-    /// The station whose central body frames the motion of a drifting vessel.
-    pub(crate) fn drifts_from(&self, vessel: EntityId) -> Option<EntityId> {
-        self.drifting(vessel).map(|drift| drift.from)
+    /// The velocity of a vessel adrift or in orbit at `time_ms`, in millimetres a second.
+    pub(crate) fn drift_velocity(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+        around: &Around,
+    ) -> Option<(i64, i64)> {
+        self.drifting(vessel, around, time_ms)
+            .ok()?
+            .map(|drift| (drift.velocity_x_mm_s, drift.velocity_y_mm_s))
     }
 
-    /// The velocity a drifting vessel keeps, in millimetres a second.
-    pub(crate) fn drift_velocity(&self, vessel: EntityId) -> Option<(i64, i64)> {
-        self.drifting(vessel)
-            .map(|drift| (drift.velocity_x_mm_s, drift.velocity_y_mm_s))
+    /// The circle a vessel in orbit travels, even before it reaches it.
+    pub(crate) fn orbit(&self, vessel: EntityId) -> Option<(EntityId, Ring)> {
+        match self.courses.get(&vessel)? {
+            Course::Orbiting(orbit) => Some((orbit.place, orbit.ring)),
+            _ => None,
+        }
+    }
+
+    /// The lowest and the highest altitude of an orbit at `place`; `None` where there is none.
+    pub(crate) fn orbit_altitudes(place: EntityId, around: &Around) -> Option<(i64, i64)> {
+        orbited(place, around).map(|(radius_m, _)| orbit_altitudes(radius_m))
     }
 
     /// Whether a vessel is flying to join this one.
@@ -1873,7 +2101,9 @@ impl Flight {
         cause: &str,
     ) -> Result<Trip, FlightError> {
         let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
-        let drift = self.drifting(vessel).ok_or(FlightError::NotAdrift)?;
+        let drift = self
+            .drifting(vessel, around, time_of(tick)?)?
+            .ok_or(FlightError::NotAdrift)?;
         if self.awaited(vessel) {
             return Err(FlightError::Awaited);
         }
@@ -2137,6 +2367,7 @@ impl Flight {
                     destination,
                     cause: String::from(fact.id()),
                     from,
+                    orbit: orbit_of(declared),
                 };
                 self.courses.insert(vessel, jumping);
                 return Some((vessel, None));
@@ -2146,10 +2377,18 @@ impl Flight {
                 // station, then docks or holds, until the CONTACT sequence replaces it.
                 let station = read("station").and_then(entity)?;
                 self.since.insert(vessel, time_of(tick).ok()?);
-                let from = match self.courses.get(&vessel) {
-                    Some(&Course::Jumping { from, .. }) => from,
-                    _ => station,
+                let (from, orbit) = match self.courses.get(&vessel) {
+                    Some(&Course::Jumping { from, orbit, .. }) => (from, orbit),
+                    _ => (station, None),
                 };
+                if let Some(orbit) = orbit
+                    .and_then(|order| Orbit::after_jump(from, station, order, tick, around).ok())
+                {
+                    self.due.retain(|&(_, due)| due != vessel);
+                    self.destinations.remove(&vessel);
+                    self.courses.insert(vessel, Course::Orbiting(orbit));
+                    return None;
+                }
                 let glide = Glide::after_jump(from, station, tick, around)
                     .ok()
                     .flatten();
@@ -2214,7 +2453,19 @@ impl Flight {
                 };
                 let drift = trip.target?;
                 let joined = if trip.pursuit {
-                    Course::Adrift(drift)
+                    // A target still on its orbit is followed on it.
+                    match self.courses.get(&trip.destination) {
+                        Some(Course::Orbiting(orbit))
+                            if orbit.gliding(drift.start_ms).is_none()
+                                && Some(drift) == orbit.left_at(drift.start_ms, around).ok() =>
+                        {
+                            Course::Orbiting(Orbit {
+                                glide: None,
+                                ..*orbit
+                            })
+                        }
+                        _ => Course::Adrift(drift),
+                    }
                 } else {
                     Course::Alongside {
                         target: trip.destination,
@@ -2426,12 +2677,13 @@ impl Flight {
                 if let Some((overdrive_pct, emerges_at)) =
                     self.jump_after(vessel, trip, around, tick) =>
             {
-                let fields = alloc::vec![
+                let mut fields = alloc::vec![
                     ("vessel_id", id),
                     ("destination", integer(trip.destination)),
                     ("emerges_at", emerges_at),
                     ("overdrive_pct", overdrive_pct),
                 ];
+                fields.extend(trip.jump_orbit.into_iter().flat_map(OrbitOrder::fields));
                 (JUMP_STARTED, &trip.cause, fields)
             }
             Some(Course::Flying(trip)) if trip.clearance => {
@@ -2533,9 +2785,12 @@ impl Flight {
         {
             return None;
         }
-        let (emerges_at, _) = self
-            .plan_jump(vessel, trip.destination, overdrive_pct, around, tick)
-            .ok()?;
+        let order = JumpOrder {
+            destination: trip.destination,
+            overdrive_pct,
+            orbit: trip.jump_orbit,
+        };
+        let (emerges_at, _) = self.plan_jump(vessel, order, around, tick).ok()?;
         Some((overdrive_pct, i64::try_from(emerges_at).ok()?))
     }
 
@@ -2557,6 +2812,7 @@ impl Flight {
             Some(Course::Jumping { destination, .. }) => VesselState::Jumping {
                 destination: *destination,
             },
+            Some(Course::Orbiting(orbit)) => VesselState::Orbiting { place: orbit.place },
             Some(Course::Adrift(_)) => VesselState::Adrift,
             Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
             Some(Course::Towed { tug }) => VesselState::Towed { tug: *tug },
@@ -2660,13 +2916,18 @@ impl Flight {
         around: &Around,
     ) -> Result<Option<FlightProgress>, FlightError> {
         let vessel = self.asked(vessel, time_ms, around)?;
-        let Some(Course::Approaching {
-            station,
-            glide: Some(glide),
-            ..
-        }) = self.courses.get(&vessel)
-        else {
-            return Ok(None);
+        let (station, glide) = match self.courses.get(&vessel) {
+            Some(Course::Approaching {
+                station,
+                glide: Some(glide),
+                ..
+            })
+            | Some(Course::Orbiting(Orbit {
+                place: station,
+                glide: Some(glide),
+                ..
+            })) => (station, glide),
+            _ => return Ok(None),
         };
         if time_ms >= glide.end_ms {
             return Ok(None);
@@ -2737,6 +2998,7 @@ impl Flight {
         match self.courses.get(&vessel)? {
             Course::Holding { station, .. } => Some(*station),
             Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
+            Course::Orbiting(orbit) => Some(orbit.place),
             _ => None,
         }
     }
@@ -2763,6 +3025,13 @@ impl Flight {
             Some(Course::Approaching {
                 glide: Some(glide), ..
             }) if time_ms < glide.end_ms => return glide.at(time_ms),
+            Some(Course::Orbiting(orbit)) => {
+                let at = orbit.motion(time_ms, around)?.position_nm;
+                return Ok(OrbitalPoint {
+                    x_m: whole(at[0], NM_PER_M)?,
+                    y_m: whole(at[1], NM_PER_M)?,
+                });
+            }
             Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => *station,
             // In a jump, a vessel is nowhere to be seen.
             Some(Course::Jumping { .. }) => return Err(FlightError::NotMoored),
@@ -2868,6 +3137,7 @@ impl Trip {
             towed: None,
             clearance: false,
             jump_overdrive_pct: None,
+            jump_orbit: None,
             departure_ms,
             trajectory,
             acceleration_mm_s2: leg.burn.acceleration_mm_s2,
@@ -2948,6 +3218,20 @@ impl Trip {
 }
 
 impl Drift {
+    /// The straight line from a position at a velocity, at `time_ms`.
+    fn along(from: EntityId, time_ms: i64, motion: &Motion) -> Result<Self, FlightError> {
+        Ok(Self {
+            start_ms: time_ms,
+            from,
+            x_m: i64::try_from(motion.position_nm[0] / NM_PER_M)
+                .map_err(|_| FlightError::Overflow)?,
+            y_m: i64::try_from(motion.position_nm[1] / NM_PER_M)
+                .map_err(|_| FlightError::Overflow)?,
+            velocity_x_mm_s: motion.velocity_um_s[0] / 1_000,
+            velocity_y_mm_s: motion.velocity_um_s[1] / 1_000,
+        })
+    }
+
     /// Where it will be and how fast, as a trajectory aims at it.
     fn motion(&self, time_ms: i64) -> Result<Motion, SpaceError> {
         let elapsed = i128::from(time_ms - self.start_ms);

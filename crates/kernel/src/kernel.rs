@@ -31,7 +31,9 @@ use crate::fact::{
     CrewOrderEnd, CrewOrderKind, EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer,
 };
 use crate::fact_log::{FactLog, FactLogError};
-use crate::flight::{self, Flight, FlightError, FlightProgress, VesselState};
+use crate::flight::{
+    self, Flight, FlightError, FlightProgress, JumpOrder, OrbitOrder, VesselState,
+};
 use crate::industry::{Industry, IndustryError};
 use crate::intent::{self, CrewCommand, DepartureRefusal, Intent, IntentBody, IntentRejection};
 use crate::interception::{
@@ -44,7 +46,7 @@ use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::pilot::{
-    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotVessel, PilotView,
+    PilotContainer, PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel, PilotView,
     PropulsionEngineView, PropulsionLevelView,
 };
 use crate::population::{Population, PopulationError};
@@ -336,6 +338,7 @@ fn jump_refusal(error: &FlightError) -> DepartureRefusal {
         FlightError::NotAdrift => DepartureRefusal::InFlight,
         FlightError::NotMoored => DepartureRefusal::SamePlace,
         FlightError::Space(SpaceError::DifferentCenter) => DepartureRefusal::OutOfReach,
+        FlightError::BadOrbit => DepartureRefusal::BadOrbit,
         _ => DepartureRefusal::Refused,
     }
 }
@@ -1129,10 +1132,13 @@ impl Kernel {
         )
     }
 
-    /// All named stations and bases available to the privileged local observatory.
+    /// All named stations and bases available to the privileged local observatory; the empty
+    /// place at the centre of a body to orbit is none.
     pub fn stations(&self) -> Vec<(EntityId, String)> {
+        let around = self.log.state().around_flight();
         self.entities()
             .stations()
+            .filter(|(id, _)| Flight::orbit_altitudes(*id, &around).is_none())
             .map(|(id, name)| (id, name.to_owned()))
             .collect()
     }
@@ -1740,11 +1746,13 @@ impl Kernel {
             IntentBody::JumpOrder {
                 destination,
                 overdrive_pct,
+                orbit,
             } => match fact.payload() {
                 FactPayload::Declared(declared) => {
                     [flight::JUMP_STARTED, flight::JUMP_PROGRAMMED]
                         .contains(&declared.fact.name.as_str())
                         && declared.fields.get("overdrive_pct").copied() == Some(*overdrive_pct)
+                        && flight::orbit_of(declared) == *orbit
                         && declared
                             .fields
                             .get("destination")
@@ -2183,8 +2191,9 @@ impl Kernel {
             IntentBody::JumpOrder {
                 destination,
                 overdrive_pct,
+                orbit,
             } => {
-                return self.order_jump(tick, intent, destination, *overdrive_pct);
+                return self.order_jump(tick, intent, destination, (*overdrive_pct, *orbit));
             }
             IntentBody::ClearanceOrder {
                 destination,
@@ -5420,6 +5429,7 @@ impl Kernel {
                 VesselState::Moored { .. }
                 | VesselState::Holding { .. }
                 | VesselState::Adrift
+                | VesselState::Orbiting { .. }
                 | VesselState::Alongside { .. },
             ) => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
@@ -5440,7 +5450,7 @@ impl Kernel {
         // From a drift the flight is a resumption (specs/noyau/reprise-et-remorquage.md, 3.3).
         let adrift = matches!(
             state.flight.state(vessel, &around),
-            Ok(VesselState::Adrift | VesselState::Alongside { .. })
+            Ok(VesselState::Adrift | VesselState::Orbiting { .. } | VesselState::Alongside { .. })
         );
         let programming = DeclaredFact {
             fact: crate::rule::TypeRef {
@@ -5608,14 +5618,9 @@ impl Kernel {
             .viewing_vessel(intent.character)
             .ok_or(refused(DepartureRefusal::NotAtConsole))?;
         self.propulsion_works(vessel, tick)?;
-        let mut named = self
-            .docks()
-            .into_iter()
-            .filter(|(_, name, _)| name == destination);
-        let station = match (named.next(), named.next()) {
-            (Some((station, _, _)), None) => station,
-            _ => return Err(refused(DepartureRefusal::UnknownDestination)),
-        };
+        let station = self
+            .jump_destination(destination)
+            .ok_or(refused(DepartureRefusal::UnknownDestination))?;
         let state = self.log.state();
         let around = state.around_flight();
         match state.flight.state(vessel, &around) {
@@ -5686,7 +5691,7 @@ impl Kernel {
         tick: u64,
         intent: &Intent,
         destination: &str,
-        overdrive_pct: i64,
+        (overdrive_pct, orbit): (i64, Option<OrbitOrder>),
     ) -> Result<&Fact, IntentRejection> {
         let refused = |refusal| IntentRejection::Departure(refusal);
         if intent.character != intent.session_character {
@@ -5699,19 +5704,17 @@ impl Kernel {
         if !self.log.state().interceptions.may_jump(vessel, tick) {
             return Err(IntentRejection::Interception("interception.in_range"));
         }
-        let mut named = self
-            .docks()
-            .into_iter()
-            .filter(|(_, name, _)| name == destination);
-        let station = match (named.next(), named.next()) {
-            (Some((station, _, _)), None) => station,
-            _ => return Err(refused(DepartureRefusal::UnknownDestination)),
-        };
+        let station = self
+            .jump_destination(destination)
+            .ok_or(refused(DepartureRefusal::UnknownDestination))?;
         let state = self.log.state();
         let around = state.around_flight();
-        let planned = state
-            .flight
-            .plan_jump(vessel, station, overdrive_pct, &around, tick);
+        let order = JumpOrder {
+            destination: station,
+            overdrive_pct,
+            orbit,
+        };
+        let planned = state.flight.plan_jump(vessel, order, &around, tick);
         let entity = |id: u64| i64::try_from(id).map_err(|_| refused(DepartureRefusal::Refused));
         let (name, own) = match planned {
             Ok((emerges_at, _)) => (flight::JUMP_STARTED, ("emerges_at", entity(emerges_at)?)),
@@ -5736,6 +5739,12 @@ impl Kernel {
                 (String::from("vessel_id"), entity(vessel.0)?),
             ]
             .into_iter()
+            .chain(
+                orbit
+                    .into_iter()
+                    .flat_map(OrbitOrder::fields)
+                    .map(|(name, value)| (String::from(name), value)),
+            )
             .collect(),
         };
         let by = (intent.character, intent.intent_id.clone());
@@ -7588,6 +7597,44 @@ impl Kernel {
         found
     }
 
+    /// The places a vessel can orbit: identifier, label key of the body, which names the place,
+    /// lowest and highest altitude in metres, gravitational parameter in millionths of km³/s²
+    /// (specs/noyau/mise-en-orbite.md, section 3.1).
+    pub fn orbits(&self) -> Vec<(EntityId, String, [i64; 3])> {
+        let state = self.log.state();
+        let around = state.around_flight();
+        state
+            .space
+            .attached_places()
+            .filter_map(|place| {
+                let (lowest_m, highest_m) = Flight::orbit_altitudes(place, &around)?;
+                let (_, gm) = state.space.orbited(place)?;
+                Some((
+                    place,
+                    String::from(self.entities().place_name(place)?),
+                    [lowest_m, highest_m, gm],
+                ))
+            })
+            .collect()
+    }
+
+    /// Where a jump named `destination` leads: a station with a dock or a body to orbit.
+    fn jump_destination(&self, destination: &str) -> Option<EntityId> {
+        let docks = self
+            .docks()
+            .into_iter()
+            .map(|(place, name, _)| (place, name));
+        let orbits = self
+            .orbits()
+            .into_iter()
+            .map(|(place, name, _)| (place, name));
+        let mut named = docks.chain(orbits).filter(|(_, name)| name == destination);
+        match (named.next(), named.next()) {
+            (Some((place, _)), None) => Some(place),
+            _ => None,
+        }
+    }
+
     /// Where a character stands aboard (`specs/noyau/presence-a-bord.md`, section 3.6): the
     /// truth of the engine, never sent as such to a client.
     pub fn room_of(&self, character: EntityId) -> RoomOf {
@@ -8336,7 +8383,7 @@ impl Kernel {
             position,
             velocity_mm_s: progress
                 .map(|p| p.velocity_mm_s)
-                .or_else(|| state.flight.drift_velocity(vessel))
+                .or_else(|| state.flight.drift_velocity(vessel, time_ms, &around))
                 .unwrap_or((0, 0)),
             flight: progress.map(|p| PilotFlight {
                 from: name(p.origin),
@@ -8438,6 +8485,17 @@ impl Kernel {
             max_acceleration: state.flight.acceleration_cap(vessel, cargo).ok(),
             jump_reserve: state.flight.jump_reserve(vessel, time_ms),
             jump_reserve_capacity: Flight::jump_reserve_capacity(),
+            orbit: state.flight.orbit(vessel).and_then(|(place, ring)| {
+                let (body_radius_m, _) = state.space.orbited(place)?;
+                Some(PilotOrbit {
+                    body: self.entities().place_name(place)?.to_string(),
+                    altitude_m: ring.radius_m - body_radius_m,
+                    start_ms: ring.start_ms,
+                    x_m: ring.x_m,
+                    y_m: ring.y_m,
+                    mean_motion_ndeg_per_day: ring.mean_motion_ndeg_per_day,
+                })
+            }),
             jump: state
                 .flight
                 .jump_window(vessel)
@@ -10127,12 +10185,12 @@ impl Kernel {
         let Ok(Some(destination)) = state.flight.destination(vessel, &around) else {
             return Ok(());
         };
-        let overdrive_pct = flight::DEFAULT_OVERDRIVE_PCT;
-        let Ok((emerges_at, _)) =
-            state
-                .flight
-                .plan_jump(vessel, destination, overdrive_pct, &around, tick)
-        else {
+        let order = JumpOrder {
+            destination,
+            overdrive_pct: flight::DEFAULT_OVERDRIVE_PCT,
+            orbit: None,
+        };
+        let Ok((emerges_at, _)) = state.flight.plan_jump(vessel, order, &around, tick) else {
             return Ok(());
         };
         self.record_component_and_apply(
@@ -10149,7 +10207,7 @@ impl Kernel {
                         ("vessel_id".into(), vessel.0 as i64),
                         ("destination".into(), destination.0 as i64),
                         ("emerges_at".into(), emerges_at as i64),
-                        ("overdrive_pct".into(), overdrive_pct),
+                        ("overdrive_pct".into(), order.overdrive_pct),
                     ]
                     .into_iter()
                     .collect(),

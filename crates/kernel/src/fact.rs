@@ -892,7 +892,8 @@ pub enum FactPayload {
     },
     /// `space.body.defined` v1: a central body, or a body on a circular orbit around another
     /// one. The four orbit fields are all present or all absent. v2 adds the rotation of the
-    /// body, both fields present (specs/noyau/positions-des-etablissements.md, section 3.2).
+    /// body, both fields present (specs/noyau/positions-des-etablissements.md, section 3.2);
+    /// v3 its gravitational parameter (specs/noyau/mise-en-orbite.md).
     SpaceBodyDefined {
         body: String,
         designation: String,
@@ -909,9 +910,14 @@ pub enum FactPayload {
         /// Angle of the prime meridian in the common plane at the world time 0 (v2).
         #[serde(skip_serializing_if = "Option::is_none")]
         rotation_initial_ndeg: Option<i64>,
-        /// Rotation of the body on itself, in nanodegrees per world day (v2).
+        /// Rotation of the body on itself, in nanodegrees per world day (v2); negative when it
+        /// turns backwards (v3).
         #[serde(skip_serializing_if = "Option::is_none")]
         rotation_ndeg_per_day: Option<i64>,
+        /// Gravitational parameter, in millionths of a cubic kilometre per second squared (v3):
+        /// what makes the body one a vessel can orbit (specs/noyau/mise-en-orbite.md).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        gm_micro_km3_s2: Option<i64>,
         reason: String,
     },
     /// `place.body.declared` v1: the body that carries a place, at its centre. v2 adds where
@@ -1552,6 +1558,7 @@ enum FactPayloadByType {
         initial_phase_ndeg: Option<i64>,
         rotation_initial_ndeg: Option<i64>,
         rotation_ndeg_per_day: Option<i64>,
+        gm_micro_km3_s2: Option<i64>,
         reason: String,
     },
     #[serde(rename = "place.body.declared")]
@@ -2016,7 +2023,8 @@ impl FactPayload {
                 | "crew.order.accepted"
                 | "crew.order.ended"
         );
-        if version != 1 && !(extended && version == 2) {
+        let weighed = version == 3 && fact_type == "space.body.defined";
+        if version != 1 && !(extended && version == 2) && !weighed {
             return Err(D::Error::custom("unsupported fact type version"));
         }
         if fact_type == "logbook.entry.recorded" {
@@ -2029,7 +2037,7 @@ impl FactPayload {
             name: fact_type,
             inner: deserializer,
         })?;
-        // The fields of a version 2 are present in it only.
+        // The fields of a later version are present in it only.
         if payload.type_version() != version {
             return Err(D::Error::custom("payload of another version"));
         }
@@ -2139,6 +2147,10 @@ impl FactPayload {
     pub fn type_version(&self) -> u32 {
         match self {
             FactPayload::Declared(declared) => declared.fact.version,
+            FactPayload::SpaceBodyDefined {
+                gm_micro_km3_s2: Some(_),
+                ..
+            } => 3,
             FactPayload::SpaceBodyDefined {
                 rotation_initial_ndeg,
                 rotation_ndeg_per_day,

@@ -273,7 +273,12 @@ impl Kernel {
         self.propulsion_works(vessel, tick)?;
         let mut leaves = true;
         match self.vessel_state(vessel) {
-            Ok(VesselState::Moored { .. } | VesselState::Holding { .. } | VesselState::Adrift) => {}
+            Ok(
+                VesselState::Moored { .. }
+                | VesselState::Holding { .. }
+                | VesselState::Orbiting { .. }
+                | VesselState::Adrift,
+            ) => {}
             Ok(VesselState::InFlight { .. } | VesselState::Approaching { .. }) => leaves = false,
             Ok(VesselState::Alongside { target: joined }) if joined != target => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),

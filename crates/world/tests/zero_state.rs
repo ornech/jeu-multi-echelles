@@ -132,8 +132,14 @@ fn every_starting_place_controller_reaches_the_kernel() {
             )
         })
         .collect();
+    let base = starting_world::ORBIT_ID_BASE as u64;
     for place in rows(sources, "lieu") {
         let id = EntityId(place["id"].as_u64().expect("a place id"));
+        // Nobody holds the empty centre of a body to orbit.
+        if id.0 >= base {
+            assert_eq!(kernel.station_organization(id), None);
+            continue;
+        }
         let authority = place["organisation_au_pouvoir"]
             .as_str()
             .expect("a place controller");
@@ -498,5 +504,52 @@ fn pe_t08_every_establishment_stands_where_its_position_says() {
                 "{id}: {from} for {distance}"
             );
         }
+    }
+}
+
+/// MO-T01 (`specs/noyau/mise-en-orbite.md`): each body that can be orbited and has no
+/// establishment has one place without dock at its centre, named by its label key; the others
+/// have none.
+#[test]
+fn mo_t01_each_body_without_establishment_has_a_place_to_orbit() {
+    let (sources, kernel, _) = imported();
+    let base = starting_world::ORBIT_ID_BASE as u64;
+    let (centres, settled): (Vec<Value>, Vec<Value>) = rows(sources, "lieu")
+        .into_iter()
+        .filter(|row| !row["se_rattacher"].is_null())
+        .partition(|row| row["id"].as_u64() >= Some(base));
+    let bodies = &sources.catalogue["corps"].rows;
+    let mut orbited = 0;
+    for body in bodies.iter().filter(|b| b["orbiter"].is_string()) {
+        let at = |rows: &[Value]| {
+            rows.iter()
+                .filter(|r| r["se_rattacher"] == body["id"])
+                .count()
+        };
+        assert_eq!(
+            at(&centres),
+            usize::from(at(&settled) == 0),
+            "{}",
+            body["id"]
+        );
+        orbited += at(&centres);
+    }
+    assert_eq!(orbited, centres.len());
+    assert!(orbited > 0);
+    for row in &centres {
+        let body = bodies
+            .iter()
+            .find(|b| b["id"] == row["se_rattacher"])
+            .expect("a body");
+        assert_eq!(row["nom"], body["designation"]);
+        let place = EntityId(row["id"].as_u64().expect("an id"));
+        let orbits = kernel.orbits();
+        assert!(
+            orbits
+                .iter()
+                .any(|(at, name, _)| *at == place && body["designation"] == *name)
+        );
+        assert!(kernel.docks().iter().all(|(dock, ..)| *dock != place));
+        kernel.place_position(place, 0).expect("attached");
     }
 }

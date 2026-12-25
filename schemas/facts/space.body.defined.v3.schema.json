@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/space.body.defined.v3.schema.json",
+  "title": "space.body.defined",
+  "description": "A central body, or a body on a circular orbit around one: the four orbit fields are all present or all absent. Version 2 adds the rotation of the body (specs/noyau/positions-des-etablissements.md, section 3.2). Version 3 adds the gravitational parameter, which makes the body one a vessel can orbit, and a rotation that may be backwards (specs/noyau/mise-en-orbite.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body",
+    "designation",
+    "mean_radius_m",
+    "reason",
+    "gm_micro_km3_s2"
+  ],
+  "properties": {
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the body."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the body."
+    },
+    "mean_radius_m": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Mean radius of the body, in metres (specs/noyau/vue-pilote.md, section 3.1)."
+    },
+    "central_body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Central body of the orbit."
+    },
+    "orbit_radius_m": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Radius of the circular orbit, in metres."
+    },
+    "mean_motion_ndeg_per_day": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Nanodegrees per world day."
+    },
+    "initial_phase_ndeg": {
+      "type": "integer",
+      "minimum": 0,
+      "exclusiveMaximum": 360000000000,
+      "description": "Angle at world time 0, in nanodegrees."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    },
+    "rotation_initial_ndeg": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 359999999999,
+      "description": "Angle of the prime meridian in the common plane at the world time 0, in nanodegrees."
+    },
+    "rotation_ndeg_per_day": {
+      "type": "integer",
+      "not": {
+        "const": 0
+      },
+      "description": "Rotation of the body on itself, in nanodegrees per world day; negative when it turns backwards."
+    },
+    "gm_micro_km3_s2": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Gravitational parameter, in millionths of a cubic kilometre per second squared."
+    }
+  },
+  "dependentRequired": {
+    "central_body": [
+      "orbit_radius_m",
+      "mean_motion_ndeg_per_day",
+      "initial_phase_ndeg"
+    ],
+    "orbit_radius_m": [
+      "central_body",
+      "mean_motion_ndeg_per_day",
+      "initial_phase_ndeg"
+    ],
+    "mean_motion_ndeg_per_day": [
+      "central_body",
+      "orbit_radius_m",
+      "initial_phase_ndeg"
+    ],
+    "initial_phase_ndeg": [
+      "central_body",
+      "orbit_radius_m",
+      "mean_motion_ndeg_per_day"
+    ],
+    "rotation_initial_ndeg": [
+      "rotation_ndeg_per_day"
+    ],
+    "rotation_ndeg_per_day": [
+      "rotation_initial_ndeg"
+    ]
+  }
+}

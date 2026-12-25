@@ -70,6 +70,7 @@ fn body(id: &str, center: Option<&str>, orbit: Option<(i64, i64, i64)>) -> FactP
         reason: common::reason(),
         rotation_initial_ndeg: None,
         rotation_ndeg_per_day: None,
+        gm_micro_km3_s2: None,
     }
 }
 
@@ -409,6 +410,7 @@ fn po_t09_each_refused_declaration_has_its_code_and_changes_nothing() {
         reason: common::reason(),
         rotation_initial_ndeg: None,
         rotation_ndeg_per_day: None,
+        gm_micro_km3_s2: None,
     };
     let bad = |orbit| body("new", Some("centre"), Some(orbit));
     let cases = [

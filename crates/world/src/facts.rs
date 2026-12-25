@@ -107,7 +107,13 @@ pub(crate) fn typed(fact_type: &str, payload: Value) -> Result<FactPayload, Load
         ]
     };
     let extended = own_fields.iter().any(|field| payload.get(*field).is_some());
-    let version = if extended { 2 } else { 1 };
+    let version = if payload.get("gm_micro_km3_s2").is_some() {
+        3 // specs/noyau/mise-en-orbite.md
+    } else if extended {
+        2
+    } else {
+        1
+    };
     FactPayload::deserialize_typed(fact_type, version, &payload)
         .map_err(|_| LoadError::new(Cause::FactMalformed))
 }
@@ -559,13 +565,14 @@ fn category_of(c: &BTreeMap<String, Table>, system: &str) -> Result<String, Load
 
 /// Field of the body fact, column of the body that gives it. The kernel refuses an orbit, or a
 /// rotation, that has some of them only.
-const ORBIT_COLUMNS: [(&str, &str); 6] = [
+const ORBIT_COLUMNS: [(&str, &str); 7] = [
     ("central_body", "orbiter"),
     ("orbit_radius_m", "rayon_d_orbite"),
     ("mean_motion_ndeg_per_day", "mouvement_moyen"),
     ("initial_phase_ndeg", "phase_initiale"),
     ("rotation_initial_ndeg", "rotation_initiale"),
     ("rotation_ndeg_per_day", "rotation_par_jour"),
+    ("gm_micro_km3_s2", "parametre_gravitationnel"),
 ];
 
 /// Rows of a world table by ascending id.

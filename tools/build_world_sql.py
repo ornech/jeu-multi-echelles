@@ -97,6 +97,8 @@ def column_sql(table, name, schema, mandatory):
             raise SqlError(f"{table}.{name} : type non pris en charge")
         schema = typed[0]
     kind = schema.get("type")
+    if kind == "integer" and "minimum" not in schema:
+        return f'  "{name}" bigint{" not null" if mandatory else ""}'
     if kind == "integer":
         sql, check = "bigint", f'"{name}" >= 0'
     elif kind == "string":

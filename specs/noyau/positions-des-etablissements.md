@@ -47,6 +47,7 @@ Le **système** d'un corps est le corps qui tourne autour du corps central racin
 | `rotation_par_jour` | rotation propre en nanodegrés par jour du monde, positive dans le sens du mouvement orbital |
 | `rayon_synchrone` | rayon de l'orbite dont la période égale la rotation propre, en mètres : (*GM* · *P*² / 4π²)^(1/3) |
 | `distance_l1`, `distance_l2` | distance au corps des points de Lagrange L1 (vers son corps central) et L2 (à l'opposé), en mètres, racines de l'équation des points colinéaires du problème restreint, avec *μ* = *GM* du corps / (*GM* du corps + *GM* du corps central) et le rayon d'orbite |
+| `parametre_gravitationnel` | *GM* du corps, en millionièmes de km³/s² (`mise-en-orbite.md`) |
 
 Calcul de la rotation : à la date commune, angle *W* du méridien d'origine et vitesse de rotation de l'export ; dans le plan commun, angle du méridien = ascension droite du pôle + 90° + *W*. Sans méridien publié (astéroïdes), `rotation_initiale` vaut 0 et `rotation_par_jour` vient de la période de rotation.
 
@@ -54,7 +55,7 @@ Statut : RÉEL, sources de l'export, avec les marques provisoires de la section 
 
 Le rayon synchrone et les distances de Lagrange ne sont écrits que s'ils sont au-dessus de la surface du corps.
 
-Le fait `space.body.defined` passe en v2 : il porte en plus `rotation_initial_ndeg` et `rotation_ndeg_per_day`, présents ensemble ; un fait sans eux reste en v1. Les deux distances de Lagrange et le rayon synchrone ne vont pas au noyau : le chargeur du monde de départ les convertit en positions d'établissements (3.3).
+Le fait `space.body.defined` passe en v2 : il porte en plus `rotation_initial_ndeg` et `rotation_ndeg_per_day`, présents ensemble ; un fait sans eux reste en v1. La v3 porte en outre `gm_micro_km3_s2` (`mise-en-orbite.md`). Les deux distances de Lagrange et le rayon synchrone ne vont pas au noyau : le chargeur du monde de départ les convertit en positions d'établissements (3.3).
 
 ### 3.3 Positions des établissements
 

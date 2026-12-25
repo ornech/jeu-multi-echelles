@@ -24,7 +24,7 @@
     },
     "destination": {
       "type": "integer",
-      "description": "Entity identifier of the establishment the vessel will jump to."
+      "description": "Entity identifier of the establishment or of the place to orbit the vessel will jump to."
     },
     "acceleration": {
       "type": "integer",
@@ -33,6 +33,16 @@
     "overdrive_pct": {
       "type": "integer",
       "description": "Overdrive of the jump, in percent."
+    },
+    "altitude_m": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "Altitude of the orbit the vessel takes when it emerges, in metres above the mean radius (specs/noyau/mise-en-orbite.md)."
+    },
+    "retrograde": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "1 when that orbit is retrograde, 0 when it is direct."
     }
   }
 }

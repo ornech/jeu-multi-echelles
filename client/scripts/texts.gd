@@ -35,6 +35,11 @@ func text(id: String, params: Dictionary = {}) -> String:
 	return out + template.substr(from)
 
 
+## The name of a place as shown: a body to orbit bears its label key (specs/noyau/mise-en-orbite.md).
+func place(name: String) -> String:
+	return text(name) if name.begins_with("body.") else name
+
+
 ## Each missing identifier is reported once: a screen redrawn every frame must not flood the
 ## error output.
 func _report(id: String) -> void:
