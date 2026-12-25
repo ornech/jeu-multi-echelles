@@ -71,6 +71,8 @@ func contacts(now_ms: int) -> Array[Dictionary]:
 	if radar == null or radar.state != "on":
 		return seen
 	for blip: Dictionary in radar.blips:
+		if blip.group == 0:
+			continue
 		var at := radar.at(blip, now_ms)
 		var distance := sqrt(at[0] * at[0] + at[1] * at[1])
 		if distance > 0.0:
@@ -101,6 +103,12 @@ func light_of(distance: float) -> float:
 	return clampf(1.0 - distance / float(contact_settings.faint_m), 0.0, 1.0)
 
 
+## Whether `contact` is drawn on the windshield: near enough, on a conflicting course or chosen.
+func is_drawn(contact: Dictionary) -> bool:
+	return light_of(contact.distance) > 0.0 or radar.level_of(contact.blip) > 0 \
+			or not radar.chosen.is_empty() and contact.blip.registration == radar.chosen
+
+
 func _hidden(way: Vector3, distance: float) -> bool:
 	for placed: Dictionary in scene.get("bodies", []):
 		var offset := Vector3(placed.offset.x, 0.0, -placed.offset.y)
@@ -114,7 +122,7 @@ func _paint_contacts(font: Font) -> void:
 	var margin := Rect2(Vector2.ZERO, size).grow(-20.0)
 	var framed := 0
 	var labels: Array[Rect2] = []
-	var seen := contacts(Time.get_ticks_msec())
+	var seen := contacts(Time.get_ticks_msec()).filter(is_drawn)
 	# Those on a conflicting course are framed before the nearest ones.
 	var pressing := seen.filter(func(contact: Dictionary) -> bool:
 			return radar.level_of(contact.blip) > 0)
@@ -139,7 +147,7 @@ func _paint_contacts(font: Font) -> void:
 		var label: String = texts.text("client.radar.echo") \
 				if contact.blip.registration == "" else texts.text("client.radar.label", {
 				"class": texts.text(contact.blip.vessel_class),
-				"registration": contact.blip.registration})
+				"registration": radar.name_of(contact.blip)})
 		var box := free_box(Rect2(at + Vector2(24, -14), Vector2(font.get_string_size(label,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 30.0)), labels)
 		labels.append(box)

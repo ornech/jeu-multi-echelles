@@ -198,6 +198,8 @@ const REQUESTER_NOTICE_M := 3.0
 const NAME_REACH_M := 3.0
 ## Seconds between two words on the place of the character, when it moves and when it does not.
 const TELL_MOVE_S := 0.2
+## Seconds before dozing off again once the world has refused it.
+const DOZE_REFUSED_S := 30.0
 const TELL_STILL_S := 2.0
 const NAME_POINTED_M := 0.5
 ## Distance in metres under which a requester can be answered: in contact, like a counter.
@@ -506,6 +508,11 @@ var _lying: Dictionary = {}
 var _needs: NeedsView
 ## Successive messages in which the server shows a sleeper that is up here.
 var _asleep_elsewhere := 0
+## Asleep where it is, out of exhaustion, and the seconds the character has been left alone.
+var _dozing := false
+var _idle_s := 0.0
+## Where the character stood before sitting down.
+var _seat_from := Vector2.INF
 var _recovery_asked := false
 var _holding_room := ""
 var _holding_left := 0.0
@@ -951,6 +958,10 @@ func _tell_place(delta: float) -> void:
 ## The player speaks to those at hand.
 func say(words: String) -> void:
 	told.emit("say", {"text": words})
+	_show_own_bubble(words)
+
+
+func _show_own_bubble(words: String) -> void:
 	if _world == null:
 		return
 	if _own_bubble == null:
@@ -2681,6 +2692,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		heading = Vector2.ZERO
 	if plan == null:
 		return
+	_follow_doze(delta, heading)
 	_cross_cargo_hatch(heading)
 	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
 	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
@@ -2839,6 +2851,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The interface owner routes gameplay before GUI buttons consume keyboard events.
 func handle_game_input(event: InputEvent) -> void:
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		_idle_s = 0.0
+		if _dozing:
+			# The world still holds the character asleep: the key that wakes it does nothing else.
+			_wake_from_doze()
+			get_viewport().set_input_as_handled()
+			return
 	if _radial_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -3847,6 +3866,8 @@ func _sit(interaction: Dictionary) -> void:
 			if plan.is_free(beside, openness):
 				target = beside
 				break
+	if not sitting:
+		_seat_from = position_m
 	sitting = true
 	position_m = target
 	avatar.position = position_m * PX
@@ -3902,12 +3923,15 @@ func _follow_needs(me: Dictionary) -> void:
 		show_notification(news)
 	if dead or cuffed or knocked_out:
 		_leave_berth()
+		_wake_from_doze()
+	elif _dozing and _needs.hp < before:
+		_wake_from_doze()
 	elif not _lying.is_empty() and ((_needs.asleep and _needs.rested) or _needs.hp < before):
 		_stand()
 		show_notification(texts.text(
 				"client.needs.hurt_awake" if _needs.hp < before else "client.needs.awake"))
 	_asleep_elsewhere = _asleep_elsewhere + 1 \
-			if _needs.asleep and _lying.is_empty() and not dead else 0
+			if _needs.asleep and _lying.is_empty() and not _dozing and not dead else 0
 	if _asleep_elsewhere == 3:
 		_asleep_elsewhere = 0
 		rest_changed.emit(false)
@@ -3920,6 +3944,10 @@ func _follow_needs(me: Dictionary) -> void:
 
 ## The answer to a refused meal, rest or recovery.
 func need_refused(kind: String, answer: Dictionary) -> void:
+	if kind == "rest_change" and _dozing:
+		_end_doze()
+		_idle_s = -DOZE_REFUSED_S
+		return
 	if kind == "rest_change":
 		_leave_berth()
 	elif kind == "recover":
@@ -3950,10 +3978,55 @@ func _stand() -> void:
 		_dining_seat.clear()
 		if avatar != null:
 			avatar.position = position_m * PX
+	elif sitting and _seat_from.is_finite() and plan != null \
+			and not plan.is_free(position_m, _openness()):
+		# A seat hemmed in by solid furniture: no step is possible from it.
+		position_m = _seat_from
+		if avatar != null:
+			avatar.position = position_m * PX
+	_seat_from = Vector2.INF
 	sitting = false
 	if avatar != null:
 		avatar.seated = false
 	_show_state()
+
+
+## Exhausted, the character nods off where it is as soon as it is left alone. It is no night's
+## sleep: a little vigour comes back, up to `doze_until`, and moving or any key ends it.
+func _follow_doze(delta: float, heading: Vector2) -> void:
+	var able: bool = state == "aboard" and not frozen and not dead and not knocked_out \
+			and not cuffed and not _radial_open and _lying.is_empty() and holding.is_empty() \
+			and order_menu.is_empty() and heading == Vector2.ZERO and has_focus_in_tree() \
+			and (_port_passers == null or _port_passers.clinic_player_state().is_empty())
+	if _dozing:
+		if not able or float(_needs.gauges.get("vigour", 0.0)) >= float(_settings.needs.doze_until):
+			_wake_from_doze()
+			return
+		avatar.dozing = true
+		_show_own_bubble(texts.text("client.needs.dozing"))
+		return
+	_idle_s = _idle_s + delta if able else 0.0
+	if avatar != null and _needs.tiredness == "critical" and _idle_s >= float(_settings.needs.doze_after_s):
+		_dozing = true
+		avatar.dozing = true
+		rest_changed.emit(true)
+
+
+func _wake_from_doze() -> void:
+	if not _dozing:
+		return
+	_end_doze()
+	rest_changed.emit(false)
+
+
+## Ends the doze on the screen only.
+func _end_doze() -> void:
+	_dozing = false
+	_idle_s = 0.0
+	if avatar != null:
+		avatar.dozing = false
+	if _own_bubble != null:
+		_own_bubble.left = 0.0
 
 
 func _input_heading() -> Vector2:
@@ -5087,7 +5160,8 @@ func _player_display_state() -> Dictionary:
 		"zoom": camera.zoom if camera != null else Vector2.ONE * ZOOM_START,
 		"pistol": pistol_drawn, "sitting": sitting and _dining_seat.is_empty(), "holding": holding,
 		"holding_room": _holding_room, "holding_left": _holding_left, "paid_meal": _paid_meal,
-		"outside": outside, "carrying": carrying_container, "lying": _lying.duplicate()}
+		"outside": outside, "carrying": carrying_container, "lying": _lying.duplicate(),
+		"seat_from": _seat_from}
 
 
 func _restore_player_display(saved: Dictionary) -> void:
@@ -5103,6 +5177,7 @@ func _restore_player_display(saved: Dictionary) -> void:
 	facing_m = saved.facing
 	pistol_drawn = bool(saved.pistol) and _hand_allows("shoot")
 	sitting = bool(saved.sitting)
+	_seat_from = saved.get("seat_from", Vector2.INF)
 	holding = str(saved.holding)
 	_holding_room = str(saved.holding_room)
 	_holding_left = float(saved.holding_left)
@@ -5165,6 +5240,7 @@ func _clear_world() -> void:
 	_shot_impact_kind = 0
 	_shot_cooldown_left = 0.0
 	_corpse_avatars.clear()
+	_end_doze()
 	if _world != null:
 		_world.queue_free()
 		_world = null

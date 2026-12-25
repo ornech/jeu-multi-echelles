@@ -19,6 +19,7 @@ func run(tree: SceneTree) -> int:
 	view.add_child(view.avatar)
 	_check_bands(view)
 	_check_sleep(view)
+	_check_doze(view)
 	_check_recovery(view)
 	view.free()
 	_check_berths()
@@ -66,6 +67,51 @@ func _check_sleep(view) -> void:
 		view._follow_needs({"hp": 3, "asleep": true})
 	check(rests == [false], "a character found asleep while it is up is woken once")
 	view._follow_needs({"hp": 3})
+
+
+## Exhausted, the character nods off where it stands, never for long and never against the player.
+func _check_doze(view) -> void:
+	var rests: Array[bool] = []
+	view.rest_changed.connect(func(asleep: bool) -> void: rests.append(asleep))
+	var state: String = view.state
+	view.state = "aboard"
+	var spent := {"hp": 5, "tiredness": "critical", "gauges": {"vigour": 0}}
+	view._follow_needs(spent)
+	view._follow_doze(3.0, Vector2.ZERO)
+	view._follow_doze(3.0, Vector2.RIGHT)
+	view._follow_doze(3.0, Vector2.ZERO)
+	check(rests.is_empty(), "a character that moves does not nod off")
+	view._follow_doze(3.0, Vector2.ZERO)
+	check(rests == [true] and view.avatar.dozing, "left alone, it nods off")
+	for message in 5:
+		view._follow_needs(spent.merged({"asleep": true}))
+	check(rests == [true], "its doze is taken for a mistake")
+	view._follow_doze(0.1, Vector2.RIGHT)
+	check(rests == [true, false] and not view.avatar.dozing, "moving does not wake it")
+	view._follow_doze(5.0, Vector2.ZERO)
+	view._follow_needs({"hp": 5, "asleep": true, "tiredness": "uneasy", "gauges": {"vigour": 9}})
+	view._follow_doze(0.1, Vector2.ZERO)
+	check(rests.back() == true, "it wakes too early")
+	view._follow_needs({"hp": 5, "asleep": true, "tiredness": "uneasy", "gauges": {"vigour": 10}})
+	view._follow_doze(0.1, Vector2.ZERO)
+	view._follow_doze(9.0, Vector2.ZERO)
+	check(rests == [true, false, true, false], "a doze gives more than a tenth: %s" % [rests])
+	view._follow_needs(spent)
+	view._follow_doze(5.0, Vector2.ZERO)
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.physical_keycode = KEY_E
+	key.pressed = true
+	view.handle_game_input(key)
+	check(rests.back() == false, "a key does not wake it")
+	view._follow_doze(5.0, Vector2.ZERO)
+	view.need_refused("rest_change", {"reason": "character.asleep"})
+	rests.clear()
+	view._follow_doze(5.0, Vector2.ZERO)
+	check(rests.is_empty() and not view.avatar.dozing, "a refused doze is asked again at once")
+	view._idle_s = 0.0
+	view._follow_needs({"hp": 5, "gauges": {"vigour": 100}})
+	view.state = state
 
 
 func _check_recovery(view) -> void:

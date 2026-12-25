@@ -75,7 +75,7 @@
     "prog",
     "cargo"
   ],
-  "contacts": { "framed": 3, "faint_m": 50000000, "spread_deg": 14, "level_m": 1000000 },
+  "contacts": { "framed": 3, "faint_m": 1000000, "spread_deg": 14, "level_m": 1000000 },
   "docked_notice_ms": 8000,
   "drawing": { "scales": [1.0, 0.75, 0.6], "slow_ms": 25, "over_s": 1.2, "pause_s": 0.25 },
   "light_reference": "body.earth",

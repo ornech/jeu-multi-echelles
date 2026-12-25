@@ -1474,6 +1474,36 @@ func test_radar_scales() -> bool:
 	return true
 
 
+# Regression: hundreds of carriers waiting at one station filled the list and the windshield.
+func test_radar_groups() -> bool:
+	var panel := _radar_panel()
+	var pirate := _blip(3000, 0, "P")
+	pirate["band"] = "Kesh"
+	var image := [_blip(3000, 0, "C"), _blip(3000, 0, "A"), _blip(3000, 0, "B"), pirate,
+			_blip(3000, 0, ""), _blip(4000, 0, "D")]
+	panel.receive(_radar_message(1, image), 0)
+	expect(panel.rows().map(func(blip: Dictionary) -> String: return panel.name_of(blip))
+			== ["A +2", "P", "D"] or panel.rows().map(func(blip: Dictionary) -> String:
+			return panel.name_of(blip)) == ["P", "A +2", "D"], "the list shows %s" % [panel.rows()])
+	expect(panel.frame(0).size() == 4, "%d blips drawn" % panel.frame(0).size())
+	panel.chosen = "C"
+	panel.receive(_radar_message(2, image), 2500)
+	expect(panel.name_of(panel.target()) == "C +2", "chosen: %s" % panel.name_of(panel.target()))
+	expect("3" in str(panel.target_cells()[0]) and "−0,0" not in str(panel.target_cells()),
+			"the target is told as %s" % [panel.target_cells()])
+	var glass := Glass.new()
+	glass.radar = panel
+	glass.contact_settings = {"faint_m": 3500}
+	var lights := glass.contacts(2500).filter(glass.is_drawn)
+	expect(glass.contacts(2500).size() == 4 and lights.size() == 3, "%d lights" % lights.size())
+	panel.chosen = "D"
+	expect(glass.contacts(2500).filter(glass.is_drawn).size() == 4, "the one chosen is not seen")
+	glass.free()
+	expect(panel.texts.missing.is_empty(), "missing: %s" % [panel.texts.missing])
+	panel.free()
+	return true
+
+
 # RF-T05
 func test_radar_states() -> bool:
 	for state: String in ["off", "unavailable"]:
@@ -5270,7 +5300,7 @@ func test_glass_contacts() -> bool:
 	glass.contact_settings = {"spread_deg": 14, "level_m": 1000000, "faint_m": 50000000}
 	glass.scene = {}
 	glass.radar.receive(_radar_message(2, [_blip(8_000_000.0, 0.0, "EI0764-01"),
-			_blip(8_000_000.0, 0.0, "EI0764-02"), _blip(8_000_000.0, 0.0, "EI0764-03"),
+			_blip(8_000_001.0, 0.0, "EI0764-02"), _blip(8_000_002.0, 0.0, "EI0764-03"),
 			_blip(100.0, 0.0, "EI0764-04")]), 0)
 	seen = glass.contacts(1)
 	expect(absf(seen[0].way.y) < 0.001, "a vessel alongside is not level: %s" % seen[0].way)
@@ -7908,6 +7938,52 @@ func test_needs() -> bool:
 	return true
 
 
+# Regression: a seat hemmed in by solid furniture held the character for good.
+func test_seats_left() -> bool:
+	var seats := 0
+	for file: String in DirAccess.get_files_at("res://interieurs"):
+		if not file.ends_with(".tscn"):
+			continue
+		var interior: Node = (load("res://interieurs/" + file) as PackedScene).instantiate()
+		if not interior.has_method("aboard_plan"):
+			interior.free()
+			continue
+		var plan: Dictionary = interior.aboard_plan()
+		interior.free()
+		var view := _new_aboard()
+		view.set_process(false)
+		view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+				"vessel_class": "vessel_class." + file.get_basename(), "plan": plan,
+				"me": {"room": plan.pieces[0].piece}, "crew": []})
+		for prop: Dictionary in view.plan.props:
+			if prop.get("action", "") != "sit":
+				continue
+			seats += 1
+			view.shown_room = prop.piece
+			# From a free point beside the seat, as the player comes to it.
+			var stood := Vector2.INF
+			for k in 64:
+				var beside: Vector2 = prop.rect.get_center() \
+						+ Vector2.from_angle(TAU * k / 16.0) * (0.5 + 0.15 * (k / 16))
+				if view.plan.is_free(beside, view._openness()):
+					stood = beside
+					break
+			expect(stood.is_finite(), "%s: a seat of %s cannot be reached" % [file, prop.piece])
+			var farthest := 0.0
+			for k in 8:
+				view.position_m = stood
+				view._sit({"point": prop.rect.get_center()})
+				view.advance(0.016, Vector2.from_angle(TAU * k / 8.0))
+				var up := view.position_m
+				for step in 20:
+					view.advance(0.016, Vector2.from_angle(TAU * k / 8.0))
+				farthest = maxf(farthest, view.position_m.distance_to(up))
+			expect(farthest > 0.3, "%s: a seat of %s holds the character" % [file, prop.piece])
+		view.free()
+	expect(seats > 0, "no seat tried")
+	return true
+
+
 func test_canteen() -> bool:
 	var suite := CanteenSuite.new()
 	expect(await suite.run(self) == 0, "canteen layout, dining animation and interrupted visits")
@@ -8222,8 +8298,14 @@ func test_radar_page_clicked() -> bool:
 	expect(radar.scale_index == 0, "the scale does not follow the choice: %d" % radar.scale_index)
 	radar.pick(radar.spot([0.0, 8000.0]) + Vector2(3.0, 2.0))
 	expect(radar.chosen == "B", "the click on the circle chooses %s" % radar.chosen)
+	# Regression: contacts beyond the scale filled its rim and the list.
+	radar.set_scale_index(0)
 	radar.pick(radar.spot([5.0e7, 0.0]))
-	expect(radar.chosen == "FAR", "a contact on the rim is not chosen: %s" % radar.chosen)
+	expect(radar.chosen == "B", "a contact beyond the scale is chosen: %s" % radar.chosen)
+	expect(radar.rows().size() == 2, "the list shows %s beyond the scale" % [radar.rows()])
+	radar.automatic = true
+	radar.pick(radar.LIST.position + Vector2(20.0, radar.ROW * 2.5))
+	expect(radar.chosen == "FAR", "the automatic scale leaves it out: %s" % radar.chosen)
 	var told := str(radar.target_cells())
 	expect("VIT" in told and "PASSE" in told, "the target is told as %s" % told)
 	var asked := []

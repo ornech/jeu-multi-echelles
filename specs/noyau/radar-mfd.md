@@ -52,13 +52,14 @@ Choisir l'entrée `client.view.radar` (quatrième de la liste) lance l'agent en 
 La page RADAR dessine :
 
 - au centre, le vaisseau du personnage ; des cercles au quart, à la moitié et à la totalité de l'échelle, avec leur valeur ;
-- chaque plot à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ; un plot connu hors échelle est un trait sur le bord du cercle, dans sa direction ;
+- chaque plot à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ; un plot hors échelle n'est pas dessiné, sauf un danger ou l'agresseur, marqué sur le bord du cercle dans sa direction ;
+- des vaisseaux exactement au même endroit (transporteurs en attente devant une station) forment un seul contact, au nom de l'un d'eux suivi de leur nombre : « EI0764-01 +611 » ; les pirates restent à part ;
 - pour chacun des 20 plus proches à l'échelle, une étiquette ; les stations en orbite, comme repères ;
-- à côté, la **liste** des contacts et leur distance, les plus dangereux d'abord, marqués « ! » ;
+- à côté, la **liste** des contacts et leur distance, les plus dangereux d'abord, marqués « ! » ; à une échelle fixe, seulement ceux de l'échelle, les dangers et la cible ;
 - dessous, la **cible**, en paramètres et valeurs : CIBLE, CLASSE, DIST, VIT, PASSE (passage au plus près), T, RENDEZ-VOUS et CARBURANT estimés, bouton JOINDRE ; bord à bord ou pendant un cercle (`rendez-vous.md`, 3.4 ter) : CERCLE (rayon), TOUR, POUSSÉE, CONSO, AUTONOMIE, touches RAYON, TOUR, SENS et bouton CERCLE. Le vaisseau rejoint ou entouré n'est ni trafic ni danger ;
 - l'état : `client.radar.off` (vaisseau amarré) ou `client.radar.unavailable` (hors de la passerelle), sans plot.
 
-Un clic sur un plot, un trait du bord ou une ligne de la liste choisit la cible. L'échelle est **automatique** : elle montre l'agresseur ou le premier danger, la cible, sinon les trois contacts les plus proches. La touche PORTÉE passe aux échelles fixes, puis revient à l'automatique.
+Un clic sur un plot ou une ligne de la liste choisit la cible. L'échelle est **automatique** : elle montre l'agresseur ou le premier danger, la cible, sinon les trois contacts les plus proches. La touche PORTÉE passe aux échelles fixes, puis revient à l'automatique.
 
 Les échelles, le nombre d'étiquettes et les seuils des alertes sont dans `client/data/radar.json` : réglages d'affichage, non des valeurs du monde.
 
@@ -115,7 +116,8 @@ Mesure du 2026-12-04 (RF-T08, Godot sans affichage) : 4,9 ms pour 1 500 plots à
 | RF-T09 | RF-I4 | Chaque identifiant de texte du panneau est traduit dans `client/locale/fr.po` ; le script du panneau ne contient aucun libellé de classe. | propriété |
 | RF-T10 | 3.5 | Une course qui passe à moins de 50 km dans moins de 60 s est au niveau 2, à moins de 10 s au niveau 3 ; une course lointaine, lente ou qui s'éloigne n'alerte pas ; près d'une station, rien n'alerte. | exemple |
 | RF-T11 | 3.5 | Acquittée, l'alarme se tait ; elle reprend si le danger s'aggrave ou si un autre survient. | exemple |
-| RF-T12 | 3.3 | Un clic sur un plot, sur le bord ou dans la liste choisit la cible, l'échelle automatique la suit, et JOINDRE envoie l'ordre. | exemple |
+| RF-T12 | 3.3 | Un clic sur un plot ou dans la liste choisit la cible, l'échelle automatique la suit, et JOINDRE envoie l'ordre ; à une échelle fixe, un contact au-delà n'est ni listé ni choisi. | exemple |
+| RF-T13 | 3.3 | Des vaisseaux au même endroit font un seul contact, au nom de la cible si elle en est, sur la page et sur le pare-brise ; les pirates et les échos sans nom restent à part. | exemple |
 
 ## 6. Cas limites
 

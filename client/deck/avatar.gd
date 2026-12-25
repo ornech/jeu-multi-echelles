@@ -87,6 +87,8 @@ var greyscale := false:
 ## The pose of its hands when it stands (specs/noyau/marche-de-l-equipage.md, 3.10, 3.11), one of
 ## the poses of `stroll.gd`, and the way it then faces; zero keeps its heading.
 var pose := ""
+## Asleep where it stands or sits: its head sinks, then starts up again.
+var dozing := false
 var facing := Vector2.ZERO
 ## Whether it can be seen: out of sight, it goes on moving but is not drawn again.
 var on_screen := true:
@@ -147,7 +149,16 @@ func _look() -> Array:
 	return [dead, knocked_out, _punch_left > 0.0, cuffed, moving, seated, carrying, holding_glass, inebriated, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
 			badge, emblem, roundi(tray_food * 100.0), meal_tray_offset,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
-			floori(_time * 20.0) if not pose.is_empty() else 0]
+			floori(_time * 20.0) if dozing or not pose.is_empty() else 0, dozing]
+
+
+## How far the head has sunk forward and swayed, in pixels.
+func _nod() -> Vector2:
+	if not dozing:
+		return Vector2.ZERO
+	var beat := fposmod(_time / 3.2, 1.0)
+	var sunk := smoothstep(0.0, 0.8, beat) if beat < 0.8 else 1.0 - smoothstep(0.8, 0.92, beat)
+	return Vector2(sin(_time * 1.3) * 3.5, -10.0 * sunk)
 
 
 func _draw() -> void:
@@ -270,11 +281,12 @@ func _draw() -> void:
 	for side: float in [-1.0, 1.0]:
 		draw_circle(Vector2(side * 15.0, 1), 6.0, accent)
 		draw_circle(Vector2(side * 15.0, 1), 3.2, accent.lightened(0.2))
-	draw_circle(Vector2(0, -3), 15.0, outline)
-	draw_circle(Vector2(0, -3), 13.2, helmet_color.lightened(0.10))
-	draw_circle(Vector2(1, -1), 9.0, helmet_color)
-	draw_arc(Vector2(0, -3), 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
-	draw_arc(Vector2(0, -3), 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
+	var head := Vector2(0, -3) + _nod()
+	draw_circle(head, 15.0, outline)
+	draw_circle(head, 13.2, helmet_color.lightened(0.10))
+	draw_circle(head + Vector2(1, 2), 9.0, helmet_color)
+	draw_arc(head, 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
+	draw_arc(head, 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
 	draw_circle(Vector2(0, 16), 2.2, Color("39434b") if fallen else lamp)
 	if seated and pose == "meal" and not fallen:
 		var hand := _seated_hand(1.0)

@@ -19,7 +19,9 @@ Donner au personnage un rythme de vie : manger, dormir, se rétablir. Un besoin 
 | État | Fatigue | Faim |
 |---|---|---|
 | gênante | signalée à l'écran, visée moins stable | signalée à l'écran |
-| critique | marche plus lente, visée très instable | marche plus lente, plus de guérison par le sommeil (noyau) |
+| critique | marche plus lente, visée très instable, somnolence | marche plus lente, plus de guérison par le sommeil (noyau) |
+
+**Somnolence** (demande de JF du 2026-12-25) : à fatigue critique, le personnage laissé 4 s sans action s'assoupit là où il est : sa tête oscille, une bulle « Zzzz… » s'affiche et la vigueur remonte, jusqu'à 10 % au plus. Marcher ou presser une touche le réveille aussitôt : la fatigue n'immobilise jamais. Le vrai repos demande une couchette. Pour le noyau, c'est un sommeil ordinaire ; le client le limite (`needs` de `client/data/bord.json`).
 
 ## Valeurs
 `data/monde-depart/sante.json`, clé `besoins` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.

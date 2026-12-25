@@ -374,6 +374,9 @@ msgstr "{km} km"
 msgid "client.radar.label"
 msgstr "{class} · {registration}"
 
+msgid "client.radar.group"
+msgstr "{registration} +{n}"
+
 msgid "client.radar.echo"
 msgstr "Écho sans nom"
 
@@ -904,6 +907,9 @@ msgstr "E : se réveiller"
 
 msgid "client.needs.sleeping"
 msgstr "Vous dormez"
+
+msgid "client.needs.dozing"
+msgstr "Zzzz…"
 
 msgid "client.needs.awake"
 msgstr "Vous vous réveillez reposé"
@@ -4296,6 +4302,9 @@ msgstr "ÉTAT"
 
 msgid "client.radar.name.class"
 msgstr "CLASSE"
+
+msgid "client.radar.name.group"
+msgstr "GROUPE"
 
 msgid "client.radar.name.band"
 msgstr "PIRATES"
