@@ -37,10 +37,11 @@ const JOINING := 1.15
 
 
 ## The kind of route `flight` is shown on around `frame`: "approach" after a jump, "clearance"
-## before one ("" for the braking of a vessel already launched), "hop" between two places of the body, "" for the trajectory of the kernel.
+## before one ("" for the braking of a vessel already launched), "hop" between two places of the body, "" for the trajectory of the kernel,
+## which a flight by hand always follows.
 static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings: Dictionary) -> String:
 	if settings.is_empty() or flight.is_empty() or not bodies.has(frame) \
-			or bool(flight.get("runs_dry", false)):
+			or bool(flight.get("runs_dry", false)) or flight.has("manual"):
 		return ""
 	var ground := float(bodies[frame].radius_m) * 0.99
 	var leaves: bool = _departure(flight).length() >= ground and flight.get("from_body") == frame

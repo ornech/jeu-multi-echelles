@@ -2,6 +2,7 @@
   {
     "id": "flight",
     "acceleration_maximale": 9810,
+    "preavis_de_freinage": 720,
     "statut": "DÉCISION DE CONCEPTION",
     "source": "aucune"
   }

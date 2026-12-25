@@ -89,7 +89,7 @@ La destination est l'astre `to_body` ; sa position vient du ciel (`vue-pilote.md
 Reprise de `prop_page.gd` et `propulsion.gd` :
 
 - **CARBURANT** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; carburant, niveau, Δv restant, dépensé, reste du vol, carburant à l'arrivée, nombre de trajets encore possibles.
-- **MOTEUR** : le cadran de débit et le cap de poussée ; accélération, accélération maximale, débit, consigne et nombre de moteurs s'ils sont déclarés ; la manette des gaz suit la part du plafond. Les réacteurs s'inversent à la bascule (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas. Touches ACC, pour l'unité de l'accélération (g ou m/s²), et DÉB, pour celle du débit (% ou kg/s).
+- **MOTEUR** : le cadran de débit et le cap de poussée ; accélération, accélération maximale, débit, consigne et nombre de moteurs s'ils sont déclarés ; la manette des gaz suit la part du plafond, dans son sens, et commande la poussée (`pilotage-auto-manuel.md`) ; le mode AUTO ou MANUEL est affiché. Les réacteurs s'inversent à la bascule (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas. Touches ACC, pour l'unité de l'accélération (g ou m/s²), et DÉB, pour celle du débit (% ou kg/s).
 
 Calculs du client, sans conséquence sur le monde :
 

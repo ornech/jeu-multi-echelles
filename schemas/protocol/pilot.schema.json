@@ -198,6 +198,62 @@
         "clearance": {
           "type": "boolean",
           "description": "A clearance before a jump: to is the station of the jump, the arrival the drift point (specs/noyau/mfd-nav.md, section 3.5). Absent means false."
+        },
+        "braking": {
+          "type": "boolean",
+          "description": "A clearance that brakes a vessel already launched: the jump starts at its arrival. Absent means false."
+        },
+        "manual": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "setpoint",
+            "aim_x_m",
+            "aim_y_m",
+            "aim_velocity_mm_s"
+          ],
+          "description": "The thrust the pilot commands (specs/noyau/pilotage-auto-manuel.md); absent while the engine flies the plan.",
+          "properties": {
+            "setpoint": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "description": "Share of the highest acceleration, in ten-thousandths."
+            },
+            "backward": {
+              "type": "boolean",
+              "description": "Whether the thrust points away from the destination. Absent means false."
+            },
+            "braking_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "World time of the last instant at which the vessel can still brake, when there is one ahead."
+            },
+            "warned": {
+              "type": "boolean",
+              "description": "Whether the alarm of the braking point is given. Absent means false."
+            },
+            "missed": {
+              "type": "boolean",
+              "description": "Whether the vessel can no longer stop before its destination. Absent means false."
+            },
+            "aim_x_m": {
+              "type": "integer",
+              "description": "Where the destination is at the time of the message."
+            },
+            "aim_y_m": {
+              "type": "integer"
+            },
+            "aim_velocity_mm_s": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "How fast the destination goes, (x, y)."
+            }
+          }
         }
       }
     },
@@ -556,9 +612,7 @@
             "additionalProperties": false,
             "required": [
               "engine",
-              "designation",
-              "requested",
-              "effective"
+              "designation"
             ],
             "properties": {
               "engine": {
@@ -569,15 +623,33 @@
                 "type": "string",
                 "minLength": 1
               },
-              "requested": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
-              },
-              "effective": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
+              "levels": {
+                "type": "array",
+                "description": "The setpoints the catalogue names for this engine.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "order",
+                    "setpoint"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "order": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "setpoint": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  }
+                }
               }
             }
           }

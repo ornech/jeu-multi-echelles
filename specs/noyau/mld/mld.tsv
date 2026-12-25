@@ -387,6 +387,7 @@ LIGNE_DE_MARCHÉ	id bien	!		foreign_key	False	BIEN	BIEN	PORTER_SUR_BIEN
 LIGNE_DE_MARCHÉ	id lieu	!		foreign_key	False	LIEU	LIEU	TENIR_MARCHÉ		
 LIMITE_DE_VOL	id limite de vol	!		primary_key	True					
 LIMITE_DE_VOL	accélération maximale			normal_attribute	False					
+LIMITE_DE_VOL	préavis de freinage			normal_attribute	False					
 LIMITE_DE_VOL	statut			normal_attribute	False					
 LIMITE_DE_VOL	source			normal_attribute	False					
 MANUTENTION	id modèle de manutention	!		primary_key	True					

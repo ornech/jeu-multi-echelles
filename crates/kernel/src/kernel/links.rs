@@ -6,14 +6,14 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use super::Kernel;
-use crate::Emitter;
 use crate::fact::{EntityId, Fact, FactPayload};
-use crate::flight::{self, FlightError, VesselState};
-use crate::intent::{DepartureRefusal, Intent, IntentBody, IntentRejection};
+use crate::flight::{self, Flight, FlightError, VesselState};
+use crate::intent::{DepartureRefusal, Intent, IntentBody, IntentRejection, ManualCommand};
 use crate::rescue::{REFUEL_REQUESTED, Refuelling};
 use crate::rule::DeclaredFact;
 use crate::space::SpaceError;
 use crate::time::TickDuration;
+use crate::{Emitter, SubmitError};
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
@@ -77,6 +77,17 @@ pub enum RefuelView {
     },
     /// It is alongside and fills the tank until then.
     Filling { name: String, until_ms: i64 },
+}
+
+/// Why a command of the thrust is refused (specs/noyau/pilotage-auto-manuel.md, section 5).
+fn thrust_refused(error: FlightError) -> IntentRejection {
+    IntentRejection::SystemControl(match error {
+        FlightError::NotFlying => "thrust.not_flying",
+        FlightError::BadSetpoint => "thrust.value_out_of_range",
+        FlightError::InManoeuvre => "thrust.in_manoeuvre",
+        FlightError::NoFeasiblePlan => "autopilot.no_feasible_plan",
+        _ => return refused(DepartureRefusal::Refused),
+    })
 }
 
 fn refused(refusal: DepartureRefusal) -> IntentRejection {
@@ -361,6 +372,39 @@ impl Kernel {
         self.intent_fact(intent)
     }
 
+    /// The pilot commands the thrust, or gives the flight back to the engine
+    /// (specs/noyau/pilotage-auto-manuel.md, section 4).
+    pub(super) fn command_thrust(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        manual: Option<ManualCommand>,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(IntentRejection::SystemControl("thrust.not_pilot"))?;
+        self.propulsion_works(vessel, tick)?;
+        let state = self.log.state();
+        let command = match manual {
+            Some(manual) => Flight::thrust_command(vessel, manual.setpoint, manual.backward),
+            None => state
+                .flight
+                .auto_command(vessel, &state.around_flight(), tick)
+                .map_err(thrust_refused)?,
+        };
+        let by = (intent.character, intent.intent_id.clone());
+        self.record_source_by(tick, Emitter::IntentValidator, command, Some(by))
+            .map_err(|error| match error {
+                SubmitError::Log(error) => IntentRejection::Log(error),
+                SubmitError::Flight(error) => thrust_refused(error),
+                _ => refused(DepartureRefusal::Refused),
+            })?;
+        self.intent_fact(intent)
+    }
+
     /// The pilot gives fuel to the vessel it joined; it is a gift, no bill follows.
     pub(super) fn give_fuel(
         &mut self,
@@ -506,6 +550,11 @@ impl Kernel {
                     && value("radius_m") == Some(*radius_m)
                     && value("lap_s") == Some(*lap_s)
                     && value("retrograde") == Some(i64::from(*retrograde))
+            }
+            IntentBody::ThrustCommand { manual } => {
+                fact.fact.name == flight::THRUST_CHANGED
+                    && value("setpoint") == manual.map(|manual| manual.setpoint)
+                    && value("backward") == manual.map(|manual| i64::from(manual.backward))
             }
             IntentBody::RefuelRequest => fact.fact.name == REFUEL_REQUESTED,
             _ => false,

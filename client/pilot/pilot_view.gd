@@ -12,7 +12,11 @@ signal depart_asked(to: String, acceleration_mm_s2: int)
 signal jump_asked(to: String, overdrive_pct: int, orbit: Dictionary)
 ## DÉGAGER on PLAN: the vessel leaves its berth for a point far enough to jump.
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
-signal propulsion_set_asked(target: String, value: String)
+## The thrust lever was moved: the pilot flies by hand with that share of the highest thrust, from 0
+## to 10 000 (specs/noyau/pilotage-auto-manuel.md).
+signal thrust_asked(setpoint: int, backward: bool)
+## AUTO: the autopilot flies again.
+signal auto_asked
 ## RESET NAV on PLAN: the engines stop and the nav computer is cleared.
 signal nav_reset_asked
 ## The transponder key of COMM: the state wanted.
@@ -195,7 +199,8 @@ func _init(catalogue: RefCounted) -> void:
 	gunner_strip.bare = true
 	add_child(gunner_strip)
 	throttle = dashboard.throttle
-	throttle.level_chosen.connect(propulsion_set_asked.emit)
+	throttle.thrust_chosen.connect(thrust_asked.emit)
+	dashboard.auto_asked.connect(auto_asked.emit)
 	jump_lever = dashboard.jump_lever
 	jump_lever.fire_asked.connect(_fire)
 	sound = CockpitSound.new(settings.sound)
@@ -478,7 +483,6 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 				_tell_arrival(now_ms)
 		if sky.cut_short and not cut_short:
 			_say("notice")
-	_refresh_throttle()
 	_follow_lever(now_ms)
 	# What a page can do changes with the berth and the flight.
 	_refresh_keys()
@@ -507,24 +511,18 @@ func _resume_feed() -> void:
 		unit.screen.ended = false
 
 
-func _refresh_throttle() -> void:
-	var vessel: Dictionary = sky.operational().get("vessel", {})
-	var propulsion: Array = vessel.get("propulsion", [])
-	var engine: Dictionary = propulsion[0] if not propulsion.is_empty() else {}
-	var levels: Array = engine.get("levels", [])
-	if levels.is_empty():
-		# The control remains usable while the first authoritative systems projection is
-		# unavailable. The server still validates the key against its catalogue.
-		engine = {"engine": "thruster"}
-		levels = [{"key": "idle"}, {"key": "cruise"}, {"key": "full"}]
-	# The handle keeps its place as long as the settings are the same.
-	if throttle.levels == levels and throttle.target == str(engine.engine):
-		return
-	var labels: Array[String] = []
-	for level: Dictionary in levels:
-		labels.append(texts.text("client.mfd.unit.pct_value", {"v": "%d" % (int(level.setpoint) / 100)})
-				if level.has("setpoint") else texts.text("client.pilot.throttle." + str(level.key)))
-	throttle.configure(str(engine.engine), levels, labels)
+## The answer to an order of the thrust lever: a refusal is shown like that of a departure.
+func thrust_result(answer: Dictionary) -> void:
+	if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
+		throttle.give_up()
+		depart_result(answer)
+
+
+## When the flight under way arrives, in world ms; 0 without one, or by hand, which leads nowhere by
+## itself.
+func _arrival_ms() -> float:
+	var flight: Dictionary = sky.pilot.get("flight", {})
+	return 0.0 if flight.has("manual") else float(flight.get("arrival_ms", 0))
 
 
 ## The lamp of the lever from the vessel pushed last: with its flight not yet arrived.
@@ -549,20 +547,28 @@ func _say(what: String) -> void:
 		sound.play(what)
 
 
-## The engines and the jump field heard at `now_ms`, the gas lever at what the engines give:
-## nothing once the view is closed.
+## The engines and the jump field heard at `now_ms`, the thrust lever at what the engines give or
+## what the pilot commands: nothing once the view is closed.
 func _hear(now_ms: int, delta: float) -> void:
 	var heard := visible and sky.on()
 	var vessel: Dictionary = sky.pilot.get("vessel", {})
-	var thrust := Flight.thrust_share(sky.pilot.get("flight", {}), sky.world_ms(now_ms),
+	var flight: Dictionary = sky.pilot.get("flight", {})
+	var given := Flight.signed_share(flight, sky.world_ms(now_ms),
 			float(vessel.get("max_acceleration_mm_s2", 0))) if heard else 0.0
+	var thrust := absf(given)
 	if heard:
 		thrust = maxf(thrust, Flight.circling_thrust(sky, sky.world_ms(now_ms)) * 1000.0
 				/ maxf(float(vessel.get("max_acceleration_mm_s2", 0)), 1.0))
 	var field: float = Hyperspace.intensity(hyperspace.phase, hyperspace.progress).warp \
 			if heard else 0.0
 	sound.follow(thrust, field, delta)
-	throttle.follow(thrust)
+	if heard and flight.has("manual") and not sky.ran_dry(now_ms):
+		var command := float(flight.manual.setpoint) / 10000.0
+		throttle.follow(-command if bool(flight.manual.get("backward", false)) else command)
+	else:
+		throttle.follow(given if given != 0.0 else thrust)
+	dashboard.show_autopilot(heard and not flight.is_empty() and not flight.has("manual")
+			and sky.world_ms(now_ms) < float(flight.arrival_ms))
 
 
 ## The station of the jump chosen on PLAN, given to the lever.
@@ -671,7 +677,7 @@ func _converging_place(now: int) -> bool:
 		return true
 	var near := _stations_near(now)
 	radar.take_stations(near)
-	var left := float(sky.pilot.get("flight", {}).get("arrival_ms", 0)) - sky.world_ms(now)
+	var left := _arrival_ms() - sky.world_ms(now)
 	if left > 0.0 and left < float(radar.limits.within_s) * 1000.0 * sky.time_rate:
 		return true
 	var port_m := float(radar.limits.port_km) * 1000.0
@@ -705,9 +711,21 @@ func _follow_alarm(now: int) -> void:
 	elif visible:
 		for alert: Dictionary in radar.alerts:
 			causes[str(alert.blip.registration)] = int(alert.level)
+		if not _braking(now).is_empty():
+			causes["braking"] = Alarms.CAUTION
 	alarms.take(causes, now)
 	sound.warn(alarms.sounding)
 	_red = alarms.level == Alarms.DANGER and (_red or alarms.sounding < Alarms.DANGER)
+
+
+## The braking the pilot must not miss: {in_s, missed}, from the warning of the kernel to the braking
+## point; empty otherwise.
+func _braking(now: int) -> Dictionary:
+	var hand := Flight.by_hand(sky.pilot.get("flight", {}))
+	if not sky.on() or not hand.has("warned") and not hand.has("missed"):
+		return {}
+	return {"missed": bool(hand.get("missed", false)), "in_s": maxf(float(hand.get("braking_ms", 0))
+			- sky.world_ms(now), 0.0) / 1000.0 / maxf(sky.time_rate, 0.001)}
 
 
 ## The light of a submarine at action stations: red once the danger has been told, or silenced,
@@ -746,7 +764,7 @@ func _watch(now: int) -> void:
 ## Shows what presses on the strips and the lamp. The last MFD and the strip of the dashboard tell
 ## what the game has to tell only when no alert is on.
 func _tell_alerts(now: int) -> void:
-	var said := annunciator.read(sky.ran_dry(now))
+	var said := annunciator.read(sky.ran_dry(now), _braking(now))
 	var pressing: bool = said.level >= Alarms.CAUTION
 	var sounds := alarms.sounding >= Alarms.CAUTION
 	var yielding := annunciator.yielding()
@@ -762,7 +780,7 @@ func _tell_alerts(now: int) -> void:
 
 ## The world time left before the arrival, as NAV writes it; empty without a flight under way.
 func _time_to_arrival(now: int) -> String:
-	var left := float(sky.pilot.get("flight", {}).get("arrival_ms", 0)) - sky.world_ms(now)
+	var left := _arrival_ms() - sky.world_ms(now)
 	return MfdScreen.span(left) if sky.on() and left > 0.0 else ""
 
 

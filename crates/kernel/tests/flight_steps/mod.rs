@@ -60,6 +60,7 @@ pub(crate) fn flight_limit(world: &mut KernelWorld, max_acceleration: i64) {
         world,
         FactPayload::FlightLimitDefined {
             max_acceleration,
+            braking_notice_ms: 30_000,
             reason: common::reason(),
         },
     );
@@ -187,7 +188,7 @@ fn fuel_asked_is(world: &mut KernelWorld, expected: i64, tolerance: i64) {
     }
 }
 
-fn tank(world: &mut KernelWorld, vessel: &str) -> i64 {
+pub(crate) fn tank(world: &mut KernelWorld, vessel: &str) -> i64 {
     let vessel = world.id_of(vessel);
     let now = now_ms(world);
     world
@@ -232,7 +233,18 @@ fn fuel_is_conserved(world: &mut KernelWorld, vessel: String, expected: i64) {
 
 #[then(expr = "le carburant à bord et le carburant brûlé de {string} totalisent {int} kg")]
 fn fuel_burned_is_conserved(world: &mut KernelWorld, vessel: String, expected: i64) {
+    if progress_by_hand(world, &vessel) {
+        let burned = crate::thrust_steps::burned_by_hand(world, &vessel);
+        return assert_close("fuel", tank(world, &vessel) + burned, expected, 1);
+    }
     fuel_is_conserved(world, vessel, expected);
+}
+
+/// Whether a vessel flies under the thrust its pilot commands.
+fn progress_by_hand(world: &mut KernelWorld, vessel: &str) -> bool {
+    let vessel = world.id_of(vessel);
+    let progress = world.kernel.flight_progress(vessel, now_ms(world));
+    matches!(progress, Ok(Some(flight)) if flight.manual.is_some())
 }
 
 #[then(expr = "le carburant brûlé par {string} est {int} kg, à {int} pour cent près")]

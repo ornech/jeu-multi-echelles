@@ -339,6 +339,22 @@ impl Session {
         self.submit_kind("vessel.circle", payload).await
     }
 
+    /// Commands the thrust of the vessel in flight by hand: a share of the highest acceleration,
+    /// in ten-thousandths, and whether it points away from the destination. None gives the
+    /// flight back to the engine.
+    pub async fn vessel_thrust(
+        &mut self,
+        manual: Option<(i64, bool)>,
+    ) -> Result<ServerMessage, ClientError> {
+        let payload = match manual {
+            Some((setpoint, backward)) => {
+                json!({"mode": "manual", "setpoint": setpoint, "backward": backward})
+            }
+            None => json!({"mode": "auto"}),
+        };
+        self.submit_kind("vessel.thrust", payload).await
+    }
+
     /// Calls a tanker to the vessel in flight.
     pub async fn refuel_request(&mut self) -> Result<ServerMessage, ClientError> {
         self.submit_kind("vessel.refuel.request", json!({})).await
@@ -1066,32 +1082,6 @@ impl Session {
                 kind: "vessel.jump.order".into(),
                 type_version: 1,
                 payload,
-            },
-        }))
-        .await
-    }
-
-    /// Sets a declared control value on an onboard system.
-    pub async fn system_set(
-        &mut self,
-        subject: &str,
-        operation: &str,
-        target: &str,
-        value: &str,
-    ) -> Result<ServerMessage, ClientError> {
-        let request = self.next_request();
-        self.call(Signed::IntentSubmit(SubmitBody {
-            request,
-            intent_id: new_intent_id(),
-            intent: IntentBody {
-                kind: "system.control.set".into(),
-                type_version: 1,
-                payload: json!({
-                    "subject": subject,
-                    "operation": operation,
-                    "target": target,
-                    "value": value
-                }),
             },
         }))
         .await

@@ -227,7 +227,7 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::ContainerUnlock { .. } => {
             unreachable!("a logbook intent")
         }
-        IntentBody::SystemControlSet { .. } | IntentBody::SystemControlActivate { .. } => {
+        IntentBody::SystemControlActivate { .. } => {
             unreachable!("a logbook intent")
         }
         _ => unreachable!("a logbook intent"),

@@ -59,7 +59,7 @@
 - LIEU_DE_FRET (_id lieu de fret_, zone, statut, source, #id lieu!)
 - LIEU_DE_TRAVAIL (_id lieu de travail_, métier, pièce, rang, statut, source, provisoire, remplacé par)
 - LIGNE_DE_MARCHÉ (_id ligne de marché_, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source, #id bien!, #id lieu!)
-- LIMITE_DE_VOL (_id limite de vol_, accélération maximale, statut, source)
+- LIMITE_DE_VOL (_id limite de vol_, accélération maximale, préavis de freinage, statut, source)
 - MANUTENTION (_id modèle de manutention_, exosquelette, durée de mouvement de rampe, durée de tâche, durée de trajet équipier, probabilité de dommage, fraction de dommage, statut, source, provisoire, remplacé par)
 - MEMBRE_GROUPE_PROPULSION (_#id groupe de propulsion_, _#id moteur de propulsion_)
 - MEMBRE_GROUPE_PROPULSION_INSTALLÉ (_#id groupe installé_, _#id composant_)

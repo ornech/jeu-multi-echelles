@@ -6,6 +6,7 @@ extends SceneTree
 const Main := preload("res://scripts/main.gd")
 const ConnectionForm := preload("res://scripts/connection_form.gd")
 const Feed := preload("res://scripts/feed.gd")
+const Alarms := preload("res://pilot/alarms.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
@@ -5411,6 +5412,143 @@ func test_cockpit_board() -> bool:
 	for key: Button in view.units[1].keys + view.units[1].page_keys:
 		expect(key.get_global_rect().position.x >= first.end.x + 8.0, "the MFDs touch: %s and %s"
 				% [first, key.get_global_rect()])
+	view.free()
+	return true
+
+
+## `_flight` flown by hand from 2 h on, half thrust along x, on its way to a braking point 1 h later: the
+## end the message gives is only the horizon of the kernel.
+func _pilot_message_at(time_ms: int, flight: Dictionary) -> Dictionary:
+	var message := _pilot_message(0, 0, flight)
+	message.time_ms = time_ms
+	return message
+
+
+func _hand_flight(backward := false) -> Dictionary:
+	var flight := _flight()
+	flight.departure_ms = 7200000
+	flight.departure_x_m = 25920000
+	flight.departure_velocity_um_s = [7200000000, 0]
+	flight.switch_at_ms = 7200000 + 90 * 86400000
+	flight.arrival_ms = flight.switch_at_ms
+	flight.end_ms = flight.switch_at_ms
+	var push := -500000000 if backward else 500000000
+	flight.thrust_nm_s2 = [[push, 0], [push, 0]]
+	flight.manual = {"setpoint": 5000, "braking_ms": 10800000, "aim_x_m": 90000000, "aim_y_m": 0,
+			"aim_velocity_mm_s": [1000, 0]}
+	if backward:
+		flight.manual.backward = true
+	return flight
+
+
+## Flying by hand (specs/noyau/pilotage-auto-manuel.md): the lever commands the thrust in both senses and
+## AUTO gives it back; the orders of the lever are those the client sends.
+func test_thrust_lever_commands() -> bool:
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 900)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message_at(9000000, _flight()), Time.get_ticks_msec())
+	await _redrawn(view)
+	var asked := []
+	view.thrust_asked.connect(func(setpoint: int, backward: bool) -> void:
+		asked.append([setpoint, backward]))
+	view.auto_asked.connect(func() -> void: asked.append("auto"))
+	expect(view.throttle.lever_position < 0.0, "the lever does not show the braking: %s"
+			% view.throttle.lever_position)
+	expect(view.dashboard._autopilot, "AUTO is off under the autopilot")
+	var rail: Rect2 = view.throttle._rail()
+	var pull := func(share: float) -> void:
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = rail.get_center() + Vector2(share * rail.size.x / 2.0, 0.0)
+		view.throttle._gui_input(press)
+		var let_go: InputEventMouseButton = press.duplicate()
+		let_go.pressed = false
+		view.throttle._gui_input(let_go)
+	pull.call(0.5)
+	pull.call(-1.0)
+	pull.call(0.02)
+	view.dashboard.auto_key.pressed.emit()
+	expect(asked == [[5000, false], [10000, true], [0, false], "auto"], "the lever asked %s" % [asked])
+	expect(Array(Feed.thrust_options({"setpoint": 5000, "backward": true})) == ["vessel-thrust",
+			"--setpoint", "5000", "--backward"], "the order by hand")
+	expect(Array(Feed.thrust_options({})) == ["vessel-thrust"], "the order of AUTO")
+	# The lever waits for the engines where the hand left it, unless it is refused.
+	pull.call(0.7)
+	view.throttle.follow(-0.1)
+	expect(is_equal_approx(view.throttle.lever_position, 0.7), "the lever does not wait")
+	view.thrust_result({"type": "intent.result", "outcome": "rejected", "reason": "thrust.in_manoeuvre"})
+	view.throttle.follow(-0.1)
+	expect(is_equal_approx(view.throttle.lever_position, -0.1), "a refused lever stays")
+	view.take_pilot(_pilot_message_at(9000000, _hand_flight(true)), Time.get_ticks_msec())
+	await _redrawn(view)
+	expect(is_equal_approx(view.throttle.lever_position, -0.5), "by hand the lever is at %s"
+			% view.throttle.lever_position)
+	expect(not view.dashboard._autopilot, "AUTO is lit by hand")
+	view.free()
+	return true
+
+
+## A flight by hand leads nowhere by itself: the pages show the braking point, never the horizon of
+## the kernel as an arrival; the nose keeps its side when the engines push backwards.
+func test_flight_by_hand_shown() -> bool:
+	var flight := _hand_flight()
+	var view: PilotView = await _drawn_pilot(_pilot_message_at(9000000, flight))
+	var screen: MfdScreen = view.units[0].screen
+	var time := 9000000.0
+	expect(Flight.shown_end(view.sky, flight) == 10800000.0, "the way goes past the braking point")
+	var next := Flight.next_point(view.sky, flight, time)
+	expect(next.point == "braking" and next.time_ms == 10800000.0, "next: %s" % [next])
+	var aimed: Vector2 = Flight.target(view.sky, flight, time + 10000.0).position
+	expect(aimed.is_equal_approx(Vector2(90000010, 0)), "the destination: %s" % [aimed])
+	var horizon: String = screen.clock(float(flight.end_ms))
+	for page: String in ["nav", "prog", "prop"]:
+		view.show_page(page, 0)
+		for sub: String in screen.subs():
+			await _open(view.units[0], sub)
+			expect(not screen.drawn.has(horizon) and not _drawn_part(screen, "90 j"),
+					"%s/%s shows the horizon: %s" % [page, sub, screen.drawn])
+	view.show_page("nav", 0)
+	await _open(view.units[0], "schedule")
+	expect(_drawn_part(screen, screen.clock(10800000.0)), "no braking in %s" % [screen.drawn])
+	view.show_page("prop", 0)
+	await _open(view.units[0], "engine")
+	expect(_drawn_part(screen, screen.t("prop.mode.manual")), "no mode in %s" % [screen.drawn])
+	expect(view.sky.motion(time).nose.is_equal_approx(Vector2.RIGHT), "the nose ahead")
+	var back := _hand_flight(true)
+	back.manual.erase("braking_ms")
+	view.take_pilot(_pilot_message_at(9000000, back), Time.get_ticks_msec())
+	expect(view.sky.motion(time).nose.is_equal_approx(Vector2.RIGHT), "pushing back turns the vessel")
+	expect(Flight.next_point(view.sky, back, time).point == "drift", "a braking point on no way to one")
+	expect(Flight.shown_end(view.sky, back) < float(back.end_ms) / 100.0, "the way goes to the horizon")
+	view.free()
+	return true
+
+
+## The warning of the braking point: a name and seconds on the strip, the calm caution, until the
+## player silences it; a point left behind says so.
+func test_braking_warned() -> bool:
+	var flight := _hand_flight()
+	flight.manual.warned = true
+	var view: PilotView = await _drawn_pilot(_pilot_message_at(10080000, flight))
+	view.show()
+	await process_frame
+	var said: Dictionary = view.annunciator.read(false, view._braking(Time.get_ticks_msec()))
+	var seconds := ceili(720.0 / view.sky.time_rate)
+	expect(said.level == Alarms.CAUTION and said.cells == [["FREINAGE", "%d s" % seconds]],
+			"the strip says %s" % [said])
+	expect(view.alarms.sounding == Alarms.CAUTION, "no sound for the braking")
+	view.silence_alarm()
+	await process_frame
+	expect(view.alarms.sounding == 0, "the braking cannot be silenced")
+	flight.manual.erase("warned")
+	flight.manual.erase("braking_ms")
+	flight.manual.missed = true
+	view.take_pilot(_pilot_message_at(10080000, flight), Time.get_ticks_msec())
+	said = view.annunciator.read(false, view._braking(Time.get_ticks_msec()))
+	expect(said.cells == [["FREINAGE", "MANQUÉ"]], "a missed braking says %s" % [said])
 	view.free()
 	return true
 

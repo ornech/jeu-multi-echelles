@@ -605,10 +605,6 @@ impl Catalog {
     pub(crate) fn propulsion_engine(&self, id: &str) -> Option<&PropulsionEngine> {
         self.propulsion_engines.get(id)
     }
-
-    pub(crate) fn propulsion_group(&self, id: &str) -> Option<&PropulsionGroup> {
-        self.propulsion_groups.get(id)
-    }
 }
 
 /// Accepts a definition fact only if it is new and what it cites is defined.

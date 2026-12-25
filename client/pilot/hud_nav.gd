@@ -21,8 +21,12 @@ static func read(sky: SkyState, texts: RefCounted, time: float) -> Dictionary:
 	if flight.is_empty() or time >= float(flight.end_ms):
 		return {}
 	var near := Flight.approach(sky, flight, time)
-	var lines := [[texts.text("client.pilot.hud.distance"), Figures.kilometres(texts, near.distance)],
-			[texts.text("client.pilot.hud.left"), MfdScreen.span(float(flight.end_ms) - time)]]
+	var lines := [[texts.text("client.pilot.hud.distance"), Figures.kilometres(texts, near.distance)]]
+	if not flight.has("manual"):
+		lines.append([texts.text("client.pilot.hud.left"), MfdScreen.span(float(flight.end_ms) - time)])
+	elif time < float(flight.manual.get("braking_ms", 0)):
+		lines.append([texts.text("client.pilot.hud.braking"),
+				MfdScreen.span(float(flight.manual.braking_ms) - time)])
 	if near.has("closing"):
 		lines.append([texts.text("client.pilot.hud.closing"), Figures.speed(texts, near.closing)])
 	return {"to": texts.place(str(flight.to)), "lines": lines}
@@ -53,8 +57,9 @@ static func paint(canvas: CanvasItem, room: Rect2, sky: SkyState, time: float, i
 	var own: Vector2 = seen.call(Flight.vessel(sky, time).position, time)
 	var way := PackedVector2Array()
 	var times := PackedFloat64Array()
+	var last := Flight.shown_end(sky, flight)
 	for step in STEPS + 1:
-		var at := lerpf(float(flight.departure_ms), float(flight.end_ms), float(step) / STEPS)
+		var at := lerpf(float(flight.departure_ms), last, float(step) / STEPS)
 		times.append(at)
 		way.append(seen.call(Flight.along(sky, flight, at).position, at))
 	var bounds := Rect2(own, Vector2.ZERO)

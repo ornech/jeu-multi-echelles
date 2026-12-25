@@ -49,10 +49,13 @@ pub(crate) fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
 pub(crate) fn limits(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     each(&src.catalogue, "limite_de_vol")
         .map(|r| {
-            typed(
-                "flight.limit.defined",
-                json!({"max_acceleration": r.number("acceleration_maximale")?, "reason": reason}),
-            )
+            let fields = json!({
+                "max_acceleration": r.number("acceleration_maximale")?,
+                // The catalogue counts seconds.
+                "braking_notice_ms": r.number("preavis_de_freinage")? * 1_000,
+                "reason": reason,
+            });
+            typed("flight.limit.defined", fields)
         })
         .collect()
 }

@@ -1,6 +1,6 @@
 # Composant du noyau : modes de pilotage AUTO et MANUEL, poussée en temps réel
 
-- Statut : **validée par JF le 2026-12-17** (réponses en section 8)
+- Statut : **validée par JF le 2026-12-17** (réponses en section 8), réalisée le 2026-12-25 (précisions en section 8 bis)
 - Date : 2026-12-17
 - Porte visée : aucune en propre ; dérogation de phase listée dans `docs/feuille-de-route.md` (« Portée des vaisseaux »)
 - Origine : constat de JF, « la gestion de la poussée des réacteurs est dysfonctionnelle ; elle doit pouvoir être modifiée en temps réel », et son choix de deux modes de pilotage, AUTO et MANUEL (2026-12-17)
@@ -116,7 +116,15 @@ Réponses du 2026-12-17 : MANUEL à axe fixe ; en AUTO, une commande de poussée
 
 Aucune question restante.
 
-## 9. Termes à ajouter au glossaire avec le code
+## 8 bis. Précisions de réalisation (2026-12-25)
+
+- **Intention** `vessel.thrust.v1` : `setpoint` et `backward` pour un ordre en MANUEL ; vide, elle demande AUTO. Elle remplace `system.control.set`, supprimée. **Faits** : `vessel.thrust.changed.v1`, `vessel.braking.alarm.v1`, `vessel.braking.missed.v1`.
+- **Préavis** : 30 s vécues par le joueur, soit 720 s du monde (12 ticks) au rythme 24 ; donnée `preavis_de_freinage` de la limite de vol. Trente secondes du monde dureraient à peine plus d'une seconde devant l'écran.
+- **Refus** `thrust.in_manoeuvre` : pendant un dégagement, un remorquage ou le freinage qui précède un saut, la manette ne commande pas. `thrust.not_pilot` est rendu par le contrôle des droits du poste, commun à tous les ordres du vaisseau.
+- **Horizon** : un vol à la main est calculé sur 90 jours au plus ; le client ne montre jamais cet horizon comme une arrivée.
+- **Client** : la manette se tire vers l'avant ou vers l'arrière depuis le zéro central ; AUTO rend le vol au calculateur. L'alarme de freinage est la cellule « FREINAGE » et ses secondes, dans la bande d'état, au niveau de prudence.
+
+## 9. Termes au glossaire
 
 mode de pilotage (`piloting mode`), consigne de poussée (`thrust setpoint`), morceau de poussée (`thrust segment`), top de freinage (`braking point`). « Commande des gaz » existe déjà.
 

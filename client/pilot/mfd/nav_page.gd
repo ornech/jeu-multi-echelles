@@ -145,6 +145,8 @@ static func _status(screen: Control, flight: Dictionary, time_ms: float) -> Stri
 		return screen.t("nav.insertion")
 	if time_ms < Flight.turn_end(flight):
 		return screen.t("nav.turning")
+	if flight.has("manual"):
+		return screen.t("nav.by_hand")
 	return screen.t("nav.first_thrust" if time_ms < float(flight.switch_at_ms)
 			else "nav.second_thrust")
 
@@ -168,8 +170,8 @@ static func _route(screen: Control, flight: Dictionary, shown: float) -> void:
 		[screen.t("nav.closing"), Figures.speed(screen.texts, near.closing) if near.has("closing") else none],
 		[screen.t("nav.miss"), none if is_nan(error) else (screen.t("nav.receding")
 				if absf(error) >= PI / 2.0 else Figures.kilometres(screen.texts, near.distance * sin(absf(error))))],
-		[screen.t("nav.next"), screen.t("dry") if drifting
-				else screen.t("nav.point." + str(next.point)), screen.YELLOW],
+		[screen.t("nav.next"), screen.t("nav.point." + str(next.point)) if not drifting
+				else none if shown < float(flight.end_ms) else screen.t("dry"), screen.YELLOW],
 	]:
 		y = screen.row(y, line[0], line[1], line[2] if line.size() > 2 else screen.GREEN)
 	if drifting:
@@ -240,13 +242,24 @@ static func _vessel(screen: Control, state: Dictionary, shown: float) -> void:
 ## The times of the flight, then the watch on the body passed nearest.
 static func _schedule(screen: Control, flight: Dictionary, time: float) -> void:
 	var y: float = screen.TOP
-	for line: Array in [
+	var lines := [
 		[screen.t("nav.departure"), screen.clock(float(flight.departure_ms))],
 		[screen.t("nav.switch"), screen.clock(float(flight.switch_at_ms))],
 		[screen.t("nav.arrival"), screen.clock(float(flight.arrival_ms))],
 		[screen.t("nav.arrival_in"), screen.span(float(flight.end_ms) - time)
 				if time < float(flight.end_ms) else screen.t("nav.over"), screen.YELLOW],
-	]:
+	]
+	if flight.has("manual"):
+		# By hand, the only time ahead is that of the braking the autopilot will do.
+		var braking := float(flight.manual.get("braking_ms", 0))
+		var ahead := time < braking
+		lines = [
+			[screen.t("nav.by_hand"), screen.clock(float(flight.departure_ms))],
+			[screen.t("prog.braking"), screen.clock(braking) if ahead else screen.t("none")],
+			[screen.t("nav.in"), screen.span(braking - time) if ahead else screen.t("none"),
+					screen.YELLOW],
+		]
+	for line: Array in lines:
 		y = screen.row(y, line[0], line[1], line[2] if line.size() > 2 else screen.GREEN)
 	var other := Flight.closest_pass(screen.sky, flight)
 	if other.is_empty():
@@ -284,12 +297,14 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 
 	var path := PackedVector2Array()
 	var times := PackedFloat64Array()
+	var end := 0.0 if flight.is_empty() else Flight.shown_end(sky, flight)
+	var by_hand: bool = flight.has("manual")
 	if not flight.is_empty():
 		var steps := 240
 		for step in steps + 1:
 			# Closer steps near the arrival, where the approach view zooms in.
 			var left := 1.0 - float(step) / steps
-			var time := lerpf(float(flight.end_ms), float(flight.departure_ms), left * left)
+			var time := lerpf(end, float(flight.departure_ms), left * left)
 			times.append(time)
 			path.append(seen.call(Flight.along(sky, flight, time).position, time))
 
@@ -345,7 +360,11 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 			if made.has("orbit_radius"):
 				_ring(screen, place, made.orbit_radius)
 			# Where the destination will be when the vessel gets there.
-			if shown < float(flight.end_ms):
+			if by_hand:
+				if flight.manual.has("braking_ms"):
+					_mark(screen, place.call(path[path.size() - 1]), screen.t("nav.braking_mark"),
+							screen.YELLOW, names)
+			elif shown < end:
 				_mark(screen, place.call(Vector2(float(flight.arrival_x_m),
 						float(flight.arrival_y_m)) if made.is_empty() and orbited.is_empty()
 						else path[path.size() - 1]), screen.t("nav.arrival_mark"), screen.YELLOW, names)
@@ -370,7 +389,7 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 				behind.append(place.call(path[step]))
 			elif times[step] > shown:
 				ahead.append(place.call(path[step]))
-		if shown < float(flight.end_ms):
+		if shown < end:
 			behind.append(here)
 			ahead.insert(0, here)
 			# Sight line to where the destination is now.
@@ -380,12 +399,12 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 		_line(screen, ahead, screen.GREEN, 2.5)
 		var switch := float(flight.switch_at_ms)
 		var flip: Vector2 = place.call(seen.call(Flight.along(sky, flight, switch).position, switch))
-		if MAP.has_point(flip):
+		if MAP.has_point(flip) and not by_hand:
 			screen.draw_line(flip - Vector2(8, 0), flip + Vector2(8, 0), screen.GREY, 2.0)
 			screen.draw_line(flip - Vector2(0, 8), flip + Vector2(0, 8), screen.GREY, 2.0)
 	if MAP.has_point(here):
 		screen.draw_circle(here, 6.0, screen.GREY)
-		if not flight.is_empty() and shown < float(flight.end_ms) and screen.show_vectors:
+		if not flight.is_empty() and shown < end and screen.show_vectors:
 			_arrow(here, near.velocity if relative else own.velocity, 64.0, screen.GREEN, screen)
 			_arrow(here, own.thrust, 44.0, screen.YELLOW, screen)
 	_scale_bar(screen, factor, taken)

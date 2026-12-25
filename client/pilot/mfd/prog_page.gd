@@ -54,10 +54,24 @@ static func paint(screen: Control) -> void:
 				else flight_stages(screen, flight), now)
 
 
+## The stages of a flight by hand (specs/noyau/pilotage-auto-manuel.md): since when the engines give
+## what they give, and the braking point when the vessel is on a way to one.
+static func hand_stages(screen: Control, flight: Dictionary) -> Array[Dictionary]:
+	var stages: Array[Dictionary] = [
+		{"name": screen.t("nav.by_hand"), "at": float(flight.departure_ms)}]
+	if flight.manual.has("braking_ms"):
+		stages.append({"name": screen.t("prog.braking"), "at": float(flight.manual.braking_ms)})
+	elif bool(flight.get("runs_dry", false)):
+		stages.append({"name": screen.t("prog.thrust_end"), "at": float(flight.end_ms), "warn": true})
+	return stages
+
+
 ## The stages of a flight, in order: {name, at} with `at` in ms, or -1 for a stage that has no time
 ## (the jump after a clearance depends on the pilot; the one after a braking starts by itself), and `warn` for the end of thrust of a flight
 ## that runs dry (3.2).
 static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictionary]:
+	if flight.has("manual"):
+		return hand_stages(screen, flight)
 	var stages: Array[Dictionary] = [
 		{"name": screen.t("prog.braking" if bool(flight.get("braking", false))
 				else "prog.departure"), "at": float(flight.get("departure_ms", 0))},
@@ -145,13 +159,16 @@ static func _fuel(screen: Control, flight: Dictionary, now: float) -> float:
 	var real := float(screen.vessel().get("fuel_kg", planned))
 	screen.text(12, screen.TOP, screen.t("prog.fuel"), screen.GREY)
 	var y: float = screen.TOP + screen.LINE
-	for line: Array in [
+	var lines := [
 		[screen.t("prog.at_departure"), Figures.mass(screen.texts, float(flight.get("departure_fuel_kg", 0)))],
 		[screen.t("prog.planned"), Figures.mass(screen.texts, planned)],
 		[screen.t("prog.current"), Figures.mass(screen.texts, real)],
 		[screen.t("prog.gap"), Figures.mass(screen.texts, real - planned, true)],
-		[screen.t("prog.at_arrival"), Figures.mass(screen.texts, float(flight.get("end_fuel_kg", 0)))],
-	]:
+	]
+	if not flight.has("manual"):
+		lines.append([screen.t("prog.at_arrival"),
+				Figures.mass(screen.texts, float(flight.get("end_fuel_kg", 0)))])
+	for line: Array in lines:
 		y = screen.row(y, line[0], line[1])
 	return y
 

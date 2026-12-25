@@ -46,7 +46,7 @@ LIEU: id lieu, nom, établissement, quartier, archétype, nombre de docks
 LIEU_DE_FRET: id lieu de fret, zone, statut, source
 LIEU_DE_TRAVAIL: id lieu de travail, métier, pièce, rang, statut, source, provisoire, remplacé par
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
-LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
+LIMITE_DE_VOL: id limite de vol, accélération maximale, préavis de freinage, statut, source
 MANUTENTION: id modèle de manutention, exosquelette, durée de mouvement de rampe, durée de tâche, durée de trajet équipier, probabilité de dommage, fraction de dommage, statut, source, provisoire, remplacé par
 MODULE: id module, désignation, état initial, écran, désignation d écran
 MODULE_INSTALLÉ: id module installé, état

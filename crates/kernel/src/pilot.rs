@@ -130,8 +130,6 @@ pub struct PropulsionEngineView {
     pub engine: String,
     pub designation: String,
     pub levels: Vec<PropulsionLevelView>,
-    pub requested: i64,
-    pub effective: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -182,6 +180,8 @@ pub struct PilotFlight {
     /// A clearance before a jump: `to` is the station of the jump, `arrival` the drift point
     /// (specs/noyau/mfd-nav.md, section 3.5).
     pub clearance: bool,
+    /// The thrust commanded by hand; the times of the plan mean nothing then.
+    pub manual: Option<crate::flight::ManualThrust>,
     /// A clearance that brakes a vessel already launched: the jump starts at its end.
     pub braking: bool,
 }

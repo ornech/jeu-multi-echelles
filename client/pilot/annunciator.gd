@@ -20,8 +20,9 @@ func _init(catalogue: RefCounted) -> void:
 
 
 ## The level of alert, 0 to 3, the cells to show, each [name, value], and whether they only tell
-## that all is quiet. `dry`: the flight has run out of fuel.
-func read(dry := false) -> Dictionary:
+## that all is quiet. `dry`: the flight has run out of fuel. `braking`: the braking point of a flight
+## by hand, near or behind, {in_s, missed}; empty without one.
+func read(dry := false, braking := {}) -> Dictionary:
 	if combat != null and combat.fighting():
 		return _said(Alarms.CAUTION if combat.approaching() or combat.warned() else Alarms.DANGER,
 				_fight())
@@ -34,6 +35,9 @@ func read(dry := false) -> Dictionary:
 		return _said(alert.level, [_cell(str(int(alert.level)), alert.blip.registration),
 				_cell("distance", _km(alert.distance_m)), _cell("pass", _km(alert.miss_m)),
 				_cell("time", _s(alert.in_s))])
+	if not braking.is_empty():
+		return _said(Alarms.CAUTION, [_cell("braking", _t("missed") if braking.missed
+				else _s(braking.in_s))])
 	var broken := broken_systems()
 	if not broken.is_empty():
 		var cells := []

@@ -72,7 +72,8 @@ static func _fuel(screen: Control, now: Dictionary) -> void:
 	screen.title(screen.t("prop.tank"))
 	var share: float = now.fuel / maxf(now.capacity, 1.0)
 	screen.bar(TANK, share, screen.GREEN)
-	if now.thrusting:
+	var by_hand: bool = now.flight.has("manual")
+	if now.thrusting and not by_hand:
 		var x: float = TANK.position.x + TANK.size.x * clampf(now.arrival_fuel
 				/ maxf(now.capacity, 1.0), 0.0, 1.0)
 		screen.draw_line(Vector2(x, TANK.position.y - 8), Vector2(x, TANK.end.y + 8),
@@ -82,7 +83,7 @@ static func _fuel(screen: Control, now: Dictionary) -> void:
 			{"v": Figures.decimal(share * 100.0, 1)}))
 	y = screen.row(y, screen.t("prop.delta_v"), Figures.speed(screen.texts,
 			PlanPage.delta_v(now.fuel, now.ceiling * 1000.0, now.flow_ceiling * 1000.0)))
-	if now.flight.is_empty():
+	if now.flight.is_empty() or by_hand:
 		return
 	var margin: float = now.fuel - now.to_spend
 	y += 16.0
@@ -95,21 +96,25 @@ static func _fuel(screen: Control, now: Dictionary) -> void:
 
 
 static func _engine(screen: Control, now: Dictionary) -> void:
-	var propulsion: Array = screen.vessel().get("propulsion", [])
-	var engine: Dictionary = propulsion[0] if not propulsion.is_empty() else {}
 	var y := 390.0
 	var lines := [
 		[screen.t("prop.acceleration"), _acceleration(screen, now.acceleration)],
 		[screen.t("prop.acceleration_max"), _acceleration(screen, now.ceiling)],
 		[screen.t("prop.flow"), screen.t("unit.kg_s", {"v": Figures.decimal(now.flow, 3)})],
 	]
-	# A vessel that declares no engine has neither a setpoint nor a count of them to read.
+	var hand := Flight.by_hand(now.flight)
+	if not hand.is_empty():
+		lines.append([screen.t("prop.mode"), screen.t("prop.mode.manual")])
+		lines.append([screen.t("prop.setpoint"), screen.t("prop.setpoint_back"
+				if bool(hand.get("backward", false)) else "unit.pct_value",
+				{"v": "%d" % (int(hand.setpoint) / 100)}), screen.YELLOW])
+	elif now.thrusting:
+		lines.append([screen.t("prop.mode"), screen.t("prop.mode.auto")])
+	# A vessel that declares no engine has no count of them to read.
 	if now.engines > 0:
-		lines.append([screen.t("prop.setpoint"), screen.t("unit.pct_value",
-				{"v": "%d" % (int(engine.get("requested", 0)) / 100)})])
 		lines.append([screen.t("prop.engines"), "%d" % now.engines])
 	for line: Array in lines:
-		y = screen.row(y, line[0], line[1])
+		y = screen.row(y, line[0], line[1], line[2] if line.size() > 2 else screen.GREEN)
 
 
 ## The share of the ceiling the engines give, or what they burn at it.
@@ -143,7 +148,7 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 		screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading",
 				{"v": Figures.decimal(fposmod(rad_to_deg(inwards.angle()), 360.0), 1)}), colour)
 		return
-	if now.flight.is_empty() or not now.thrusting:
+	if now.flight.is_empty() or not now.thrusting or now.acceleration == 0.0:
 		screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.engines_off"), colour)
 		return
 	var flight: Dictionary = now.flight
@@ -152,7 +157,8 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 			float(flight.switch_at_ms) - 1.0)).thrust
 	var second: Vector2 = Flight.state(flight, float(flight.arrival_ms) - 1.0).thrust
 	var before: bool = screen.time_ms() < float(flight.switch_at_ms)
-	_needle(screen, second if before else first, screen.GREY_DIM, 2.0)
+	if not flight.has("manual"):
+		_needle(screen, second if before else first, screen.GREY_DIM, 2.0)
 	_needle(screen, first if before else second, colour, 5.0)
 	var heading := fposmod(rad_to_deg((first if before else second).angle()), 360.0)
 	screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading", {"v": Figures.decimal(heading, 1)}), colour)

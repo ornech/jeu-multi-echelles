@@ -285,7 +285,9 @@ func _enter_aboard() -> void:
 	pilot.circle_asked.connect(_circle_vessel)
 	pilot.fuel_gift_asked.connect(_give_fuel)
 	pilot.refuel_asked.connect(_request_refuel)
-	pilot.propulsion_set_asked.connect(_propulsion_set)
+	pilot.thrust_asked.connect(func(setpoint: int, backward: bool) -> void:
+		_command_thrust({"setpoint": setpoint, "backward": backward}))
+	pilot.auto_asked.connect(_command_thrust.bind({}))
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
 	mfd_view.screen.aboard = aboard
@@ -1279,25 +1281,32 @@ func _jump(to: String, overdrive_pct: int, orbit: Dictionary) -> void:
 		_depart_done.call_deferred(feed.jump(to, overdrive_pct, orbit)))
 
 
-var _propulsion_thread: Thread
+var _thrust_thread: Thread
+## The last order of the lever given while another was on its way; null without one.
+var _thrust_waiting: Variant = null
 
 
-func _propulsion_set(target: String, value: String) -> void:
-	if _propulsion_thread != null:
+## Sends an order of the thrust lever, off the main thread. While one is on its way, only the last
+## given waits for its turn: the others are already out of date.
+func _command_thrust(order: Dictionary) -> void:
+	if _thrust_thread != null:
+		_thrust_waiting = order
 		return
-	_propulsion_thread = Thread.new()
-	_propulsion_thread.start(func() -> void:
-		_propulsion_done.call_deferred(feed.system_set("propulsion", "thrust_setpoint",
-				target, value)))
+	_thrust_thread = Thread.new()
+	_thrust_thread.start(func() -> void:
+		_thrust_done.call_deferred(feed.vessel_thrust(order)))
 
 
-func _propulsion_done(answer: Dictionary) -> void:
-	if _propulsion_thread != null:
-		_propulsion_thread.wait_to_finish()
-		_propulsion_thread = null
-	if aboard != null and answer.get("outcome") != "accepted":
-		aboard.show_action_refusal(answer)
-		_announce(aboard.notice)
+func _thrust_done(answer: Dictionary) -> void:
+	if _thrust_thread != null:
+		_thrust_thread.wait_to_finish()
+		_thrust_thread = null
+	if _thrust_waiting != null:
+		var order: Dictionary = _thrust_waiting
+		_thrust_waiting = null
+		_command_thrust(order)
+	elif pilot != null:
+		pilot.thrust_result(answer)
 
 
 func _depart_done(answer: Dictionary) -> void:
@@ -1318,6 +1327,9 @@ func _exit_tree() -> void:
 	if _depart_thread != null:
 		_depart_thread.wait_to_finish()
 		_depart_thread = null
+	if _thrust_thread != null:
+		_thrust_thread.wait_to_finish()
+		_thrust_thread = null
 	if _order_thread != null:
 		_order_thread.wait_to_finish()
 		_order_thread = null

@@ -22,10 +22,14 @@ use crate::time::TickDuration;
 use crate::trajectory::{Motion, Trajectory, TurnEnd, whole};
 
 mod circling;
+mod manual;
 mod mission;
 
 pub(crate) use circling::CIRCLING_PROGRAMMED;
 use circling::Circling;
+use manual::Manual;
+pub use manual::ManualThrust;
+pub(crate) use manual::{BRAKING_ALARM, BRAKING_MISSED, THRUST_CHANGED};
 pub(crate) use mission::{Answer, Approach, Order, Pair};
 
 const TANK_FILLED: &str = "vessel.tank.filled";
@@ -163,6 +167,12 @@ pub enum FlightError {
     /// An orbit asked for where there is none, missing where one is needed, or outside the
     /// altitudes allowed (specs/noyau/mise-en-orbite.md, section 3.2).
     BadOrbit,
+    /// A thrust commanded outside 0..=10 000 (specs/noyau/pilotage-auto-manuel.md, 3.6).
+    BadSetpoint,
+    /// The thrust of a tug, of a clearance or of a braking before a jump is not commanded.
+    InManoeuvre,
+    /// The engine cannot take back a vessel that no longer has room to stop.
+    NoFeasiblePlan,
 }
 
 impl FlightError {
@@ -201,6 +211,9 @@ impl FlightError {
             Self::FuelTooLow => "flight_fuel_too_low",
             Self::UnknownOverdrive => "flight_unknown_overdrive",
             Self::BadOrbit => "flight_bad_orbit",
+            Self::BadSetpoint => "flight_bad_setpoint",
+            Self::InManoeuvre => "flight_in_manoeuvre",
+            Self::NoFeasiblePlan => "flight_no_feasible_plan",
         }
     }
 }
@@ -293,6 +306,8 @@ pub struct FlightProgress {
     pub clearance: bool,
     /// A clearance that brakes a vessel already launched: the jump starts at its end.
     pub braking: bool,
+    /// The thrust of a vessel flown by hand: `end_ms` is then no arrival.
+    pub manual: Option<ManualThrust>,
 }
 
 /// The engines and tank of a vessel at a time, in the units of the convention of the flight
@@ -331,6 +346,9 @@ struct Trip {
     /// The orbit that jump leads to.
     #[serde(skip_serializing_if = "Option::is_none")]
     jump_orbit: Option<OrbitOrder>,
+    /// The thrust its pilot commands: `destination` is where the plan left led.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    manual: Option<Manual>,
     departure_ms: i64,
     /// The whole trip, were the tank large enough.
     trajectory: Trajectory,
@@ -663,6 +681,8 @@ pub(crate) struct Around<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Flight {
     max_acceleration_mm_s2: Option<i64>,
+    /// How long before a braking point the pilot who flies by hand is warned.
+    braking_notice_ms: i64,
     /// `None` until the convention of the flight is defined.
     convention: Option<FlightConvention>,
     /// `None` until the convention, hence the unit of the tanks, is defined.
@@ -852,20 +872,24 @@ fn integer(id: EntityId) -> i64 {
     i64::try_from(id.0).unwrap_or(i64::MAX)
 }
 
+fn declared<'a>(name: &str, fields: impl IntoIterator<Item = (&'a str, i64)>) -> DeclaredFact {
+    DeclaredFact {
+        fact: TypeRef {
+            name: name.into(),
+            version: VERSION,
+        },
+        fields: fields
+            .into_iter()
+            .map(|(name, value)| (String::from(name), value))
+            .collect(),
+    }
+}
+
 impl Flight {
     /// The filling of a tank at the start of the world, to submit as a source fact.
     pub fn tank_filling(vessel: i64, quantity: i64) -> FactPayload {
         let fields = [("vessel_id", vessel), ("quantity", quantity)];
-        FactPayload::Declared(DeclaredFact {
-            fact: TypeRef {
-                name: TANK_FILLED.into(),
-                version: VERSION,
-            },
-            fields: fields
-                .into_iter()
-                .map(|(name, value)| (String::from(name), value))
-                .collect(),
-        })
+        FactPayload::Declared(declared(TANK_FILLED, fields))
     }
 
     /// A vessel of the zero state of a world that holds near `station` from the start, for no
@@ -882,16 +906,7 @@ impl Flight {
             ("station", station),
             ("reason", reason),
         ];
-        FactPayload::Declared(DeclaredFact {
-            fact: TypeRef {
-                name: HOLDING_STARTED.into(),
-                version: VERSION,
-            },
-            fields: fields
-                .into_iter()
-                .map(|(name, value)| (String::from(name), value))
-                .collect(),
-        })
+        FactPayload::Declared(declared(HOLDING_STARTED, fields))
     }
 
     /// Whether `payload` is an object of a zero state the flight component takes: a tank
@@ -918,7 +933,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 19] {
+    pub fn fact_types() -> [TypeRef; 22] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -939,6 +954,9 @@ impl Flight {
             CLEARANCE_COMPLETED,
             JUMP_PROGRAMMED,
             CIRCLING_PROGRAMMED,
+            THRUST_CHANGED,
+            BRAKING_ALARM,
+            BRAKING_MISSED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -968,6 +986,8 @@ impl Flight {
             HOLDING_STARTED,
             JUMP_EMERGED,
             CLEARANCE_COMPLETED,
+            BRAKING_ALARM,
+            BRAKING_MISSED,
         ]
         .contains(&fact.name.as_str())
     }
@@ -1040,7 +1060,9 @@ impl Flight {
     /// Whether a flight limit not yet recorded is accepted.
     pub(crate) fn check_definition(&self, payload: &FactPayload) -> Result<(), FlightError> {
         let FactPayload::FlightLimitDefined {
-            max_acceleration, ..
+            max_acceleration,
+            braking_notice_ms,
+            ..
         } = payload
         else {
             return Ok(());
@@ -1048,7 +1070,7 @@ impl Flight {
         if self.max_acceleration_mm_s2.is_some() {
             return Err(FlightError::LimitExists);
         }
-        if *max_acceleration <= 0 {
+        if *max_acceleration <= 0 || *braking_notice_ms < 0 {
             return Err(FlightError::BadLimit);
         }
         Ok(())
@@ -1079,6 +1101,7 @@ impl Flight {
             TOW_PROGRAMMED => self.plan_tow(fact, around, tick, "").map(drop),
             CLEARANCE_PROGRAMMED => self.plan_clearance(fact, around, tick, "").map(drop),
             JUMP_PROGRAMMED => self.plan_braking(fact, around, tick, "").map(drop),
+            THRUST_CHANGED => self.plan_thrust(fact, around, tick, "").map(drop),
             JUMP_STARTED => {
                 let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
                 let destination = entity(field(fact, "destination")?)
@@ -1239,13 +1262,18 @@ impl Flight {
         }
     }
 
-    /// Where a flight under way arrives, and at which tick. A clearance only leads to a jump.
+    /// Where a flight under way arrives, and at which tick. A clearance only leads to a jump, and
+    /// a vessel flown by hand arrives nowhere until the engine takes it back.
     pub(crate) fn arrival(&self, vessel: EntityId) -> Option<(EntityId, u64)> {
         match self.courses.get(&vessel) {
-            Some(Course::Flying(trip)) if !trip.clearance && trip.target.is_none() => Some((
-                trip.destination,
-                u64::try_from(trip.end_ms.div_euclid(TICK_MS)).ok()?,
-            )),
+            Some(Course::Flying(trip))
+                if !trip.clearance && trip.target.is_none() && trip.manual.is_none() =>
+            {
+                Some((
+                    trip.destination,
+                    u64::try_from(trip.end_ms.div_euclid(TICK_MS)).ok()?,
+                ))
+            }
             _ => None,
         }
     }
@@ -2259,7 +2287,7 @@ impl Flight {
     /// A flight starts: the vessel leaves, and the engine will write how it ends at the first
     /// tick that reaches it, after that of the departure.
     fn start(&mut self, vessel: EntityId, trip: Trip, tick: u64) -> Option<()> {
-        self.due.insert((trip.reached_after(tick)?, vessel));
+        self.due.insert((self.due_of(&trip, tick)?, vessel));
         self.since.insert(vessel, trip.departure_ms);
         self.courses.insert(vessel, Course::Flying(Box::new(trip)));
         Some(())
@@ -2274,8 +2302,13 @@ impl Flight {
     ) -> Option<(EntityId, Option<Berth>)> {
         match fact.payload() {
             FactPayload::FlightLimitDefined {
-                max_acceleration, ..
-            } => self.max_acceleration_mm_s2 = Some(*max_acceleration),
+                max_acceleration,
+                braking_notice_ms,
+                ..
+            } => {
+                self.max_acceleration_mm_s2 = Some(*max_acceleration);
+                self.braking_notice_ms = *braking_notice_ms;
+            }
             FactPayload::FlightConventionDefined {
                 unit,
                 initial_reason,
@@ -2452,6 +2485,9 @@ impl Flight {
                 self.start(vessel, trip, tick)?;
                 return Some((vessel, None));
             }
+            THRUST_CHANGED => self.change_thrust(vessel, declared, fact.id(), around, tick)?,
+            BRAKING_ALARM => self.follow_braking(vessel, false, around, tick)?,
+            BRAKING_MISSED => self.follow_braking(vessel, true, around, tick)?,
             JUMP_PROGRAMMED => {
                 let trip = self.plan_braking(declared, around, tick, fact.id()).ok()?;
                 let (burned, _) = self.launched(vessel, around, tick).ok()?;
@@ -2689,6 +2725,15 @@ impl Flight {
         around: &Around,
     ) -> Result<ComponentFact, FlightError> {
         let id = integer(vessel);
+        if let Some(Course::Flying(trip)) = self.courses.get(&vessel)
+            && let Some((name, fields)) = self.owed_by_hand(vessel, trip, around, tick)
+        {
+            return Ok(ComponentFact {
+                tick,
+                cause: trip.cause.clone(),
+                fact: declared(name, fields),
+            });
+        }
         let mut version = VERSION;
         let (name, cause, fields) = match self.courses.get(&vessel) {
             Some(Course::Flying(trip)) if trip.runs_dry => {
@@ -2797,20 +2842,12 @@ impl Flight {
             // Only a flight, a circle and an approach are due.
             _ => return Err(FlightError::NotMoored),
         };
-        let fields = fields
-            .into_iter()
-            .map(|(name, value)| (String::from(name), value))
-            .collect();
+        let mut fact = declared(name, fields);
+        fact.fact.version = version;
         Ok(ComponentFact {
             tick,
             cause: cause.clone(),
-            fact: DeclaredFact {
-                fact: TypeRef {
-                    name: name.into(),
-                    version,
-                },
-                fields,
-            },
+            fact,
         })
     }
 
@@ -2952,6 +2989,7 @@ impl Flight {
             end_fuel: trip.fuel - trip.burned(trip.end_ms)?,
             clearance: trip.clearance,
             braking: trip.jump_overdrive_pct.is_some(),
+            manual: Self::thrust_shown(trip, time_ms, around)?,
         }))
     }
 
@@ -3006,6 +3044,7 @@ impl Flight {
             end_fuel: fuel,
             clearance: false,
             braking: false,
+            manual: None,
         }))
     }
 
@@ -3188,6 +3227,7 @@ impl Trip {
             clearance: false,
             jump_overdrive_pct: None,
             jump_orbit: None,
+            manual: None,
             departure_ms,
             trajectory,
             acceleration_mm_s2: leg.burn.acceleration_mm_s2,

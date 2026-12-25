@@ -66,7 +66,7 @@ pub(crate) fn define_bodies(world: &mut KernelWorld, rows: &[Vec<String>]) {
 }
 
 #[given(expr = "une station {string} rattachée à {string}")]
-fn attached_station(world: &mut KernelWorld, name: String, body: String) {
+pub(crate) fn attached_station(world: &mut KernelWorld, name: String, body: String) {
     let place = station(world, &name);
     record(
         world,

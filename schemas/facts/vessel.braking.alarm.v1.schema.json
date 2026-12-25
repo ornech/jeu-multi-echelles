@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.braking.alarm.v1.schema.json",
+  "title": "vessel.braking.alarm",
+  "description": "The engine warns the pilot who flies by hand that the braking point is near.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "alarm_at",
+    "braking_at"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the place or vessel the plan left led to."
+    },
+    "alarm_at": {
+      "type": "integer",
+      "description": "World time of the alarm, in ms."
+    },
+    "braking_at": {
+      "type": "integer",
+      "description": "World time of the last tick at which the vessel can brake, in ms."
+    }
+  }
+}

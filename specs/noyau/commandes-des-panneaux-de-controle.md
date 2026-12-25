@@ -50,6 +50,8 @@ Une touche de MFD qui commande un système suit le même chemin qu'un bouton.
 
 ## 3. Intention
 
+> **Remplacé le 2026-12-25 pour la poussée** : l'intention est `vessel.thrust.v1` (`pilotage-auto-manuel.md`, 8 bis) ; `system.control.set` n'existe plus.
+
 L'intention proposée est générique pour éviter un type d'intention par bouton :
 
 ```json

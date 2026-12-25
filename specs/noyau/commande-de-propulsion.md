@@ -78,6 +78,8 @@ relation.
 
 ## 3. Commande avant départ
 
+> **Remplacé le 2026-12-25 pour la poussée** : l'intention est `vessel.thrust.v1` (`pilotage-auto-manuel.md`, 8 bis) ; `system.control.set` n'existe plus.
+
 À quai ou dans une situation autorisant la programmation d'un départ, le
 personnage choisit un cran de propulsion sur le panneau.
 

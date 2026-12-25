@@ -84,6 +84,38 @@ static func thrust_share(flight: Dictionary, time_ms: float, ceiling_mm_s2: floa
 	return clampf(thrust.length() * 1000.0 / ceiling_mm_s2, 0.0, 1.0)
 
 
+## `thrust_share`, negative when the vessel pushes backwards: the pilot's order, or the braking that
+## follows the switch of a programmed flight.
+static func signed_share(flight: Dictionary, time_ms: float, ceiling_mm_s2: float) -> float:
+	var share := thrust_share(flight, time_ms, ceiling_mm_s2)
+	if share == 0.0:
+		return 0.0
+	var backwards := bool(by_hand(flight).get("backward", false)) if flight.has("manual") \
+			else bool(flight.get("braking", false)) or time_ms > float(flight.switch_at_ms)
+	return -share if backwards else share
+
+
+## The thrust the pilot commands by hand (specs/noyau/pilotage-auto-manuel.md); empty when the
+## autopilot flies.
+static func by_hand(flight: Dictionary) -> Dictionary:
+	return flight.get("manual", {})
+
+
+## When the way of `flight` stops being worth a drawing: its end, or, by hand, the braking point;
+## without one, about when the destination would be reached at this pace.
+static func shown_end(sky: SkyState, flight: Dictionary) -> float:
+	var end := float(flight.get("end_ms", flight.arrival_ms))
+	if not flight.has("manual"):
+		return end
+	if flight.manual.has("braking_ms"):
+		return float(flight.manual.braking_ms)
+	var from := maxf(float(flight.departure_ms), float(sky.operational().get("time_ms", 0)))
+	var own := state(flight, from)
+	var left: float = own.position.distance_to(target(sky, flight, from).position)
+	var pace := maxf(own.velocity.length(), sqrt(left * own.thrust.length()))
+	return minf(from + left / maxf(pace, 1.0) * 1000.0, end)
+
+
 ## A body around the central body: position and velocity at `time_ms`; zero for the centre.
 static func body_state(sky: SkyState, key: String, time_ms: float) -> Dictionary:
 	var body: Dictionary = sky.bodies.get(key, {})
@@ -132,7 +164,7 @@ static func circling_thrust(sky: SkyState, time_ms: float) -> float:
 
 ## The destination of the flight at `time_ms`: the end of the route of a departure or an approach
 ## (specs/noyau/mfd-nav.md, 3.1); the arrival point for any other clearance, whose named
-## destination is the station of the jump; where the vessel joins its orbit, turning with the body,
+## destination is the station of the jump; what the autopilot would aim at, for a flight by hand; where the vessel joins its orbit, turning with the body,
 ## for an insertion; otherwise its body when placed in the frame, the arrival
 ## point when not.
 static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
@@ -141,6 +173,11 @@ static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Diction
 		var centre := body_state(sky, str(orbit.body), time_ms)
 		return {"position": centre.position + Orbiting.start(orbit),
 				"velocity": centre.velocity}
+	var hand := by_hand(flight)
+	if not hand.is_empty():
+		var moving := _pair(hand.aim_velocity_mm_s, 1000.0)
+		return {"position": Vector2(float(hand.aim_x_m), float(hand.aim_y_m)) + moving
+				* ((time_ms - float(sky.operational().get("time_ms", 0))) / 1000.0), "velocity": moving}
 	var made := sky.planned(flight)
 	if not made.is_empty():
 		return {"position": SkyState.Route.at(made, made.arrival_ms).position,
@@ -183,8 +220,9 @@ static func turn_end(flight: Dictionary) -> float:
 
 
 ## The next point of the flight at `time_ms` (specs/noyau/mfd-nav.md, 3.2): {"point", "time_ms",
-## "distance", "speed"}, the point being jump, clearance_end, turn_end, switch, arrival or drift; distance and
-## speed are relative to the destination.
+## "distance", "speed"}, the point being jump, clearance_end, turn_end, switch, arrival, drift, or
+## braking for a flight by hand; distance and speed are relative to the destination. Nothing is ahead
+## of a vessel that drifts, nor of one flown by hand on no way to stop at its destination.
 static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
 	var end := float(flight.get("end_ms", flight.arrival_ms))
 	if time_ms >= end:
@@ -192,7 +230,12 @@ static func next_point(sky: SkyState, flight: Dictionary, time_ms: float) -> Dic
 				"time_ms": end, "distance": 0.0, "speed": 0.0}
 	var at := float(flight.arrival_ms)
 	var point := "arrival"
-	if bool(flight.get("clearance", false)):
+	if flight.has("manual"):
+		at = float(flight.manual.get("braking_ms", 0))
+		if time_ms >= at:
+			return {"point": "drift", "time_ms": end, "distance": 0.0, "speed": 0.0}
+		point = "braking"
+	elif bool(flight.get("clearance", false)):
 		point = "jump" if bool(flight.get("braking", false)) else "clearance_end"
 	elif time_ms < turn_end(flight):
 		point = "turn_end"
@@ -222,11 +265,12 @@ static func closest_pass(sky: SkyState, flight: Dictionary) -> Dictionary:
 	var ends := [str(flight.get("from_body", "")), str(flight.get("to_body", ""))]
 	var found := {}
 	var steps := 400
+	var end := shown_end(sky, flight)
 	for key: String in sky.around():
 		if key in ends or not sky.bodies[key].has("centre"):
 			continue
 		for step in steps + 1:
-			var time := lerpf(float(flight.departure_ms), float(flight.end_ms), float(step) / steps)
+			var time := lerpf(float(flight.departure_ms), end, float(step) / steps)
 			var gap: float = along(sky, flight, time).position.distance_to(
 					body_state(sky, key, time).position)
 			if found.is_empty() or gap < found.distance:

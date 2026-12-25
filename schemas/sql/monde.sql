@@ -849,6 +849,7 @@ create table monde."limite_de_vol" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "acceleration_maximale" bigint not null check ("acceleration_maximale" >= 0),
+  "preavis_de_freinage" bigint not null check ("preavis_de_freinage" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   primary key ("id"),

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.thrust.changed.v1.schema.json",
+  "title": "vessel.thrust.changed",
+  "description": "The thrust of a vessel in flight changes: commanded by its pilot, or taken back by the engine.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "mode",
+    "cause"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "mode": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "description": "1: the engine flies the plan; 2: the pilot commands the thrust."
+    },
+    "cause": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "description": "1: the pilot; 2: the braking point."
+    },
+    "setpoint": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "x-optional": true,
+      "description": "By hand: share of the highest acceleration, in ten-thousandths."
+    },
+    "backward": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "x-optional": true,
+      "description": "By hand: 1 when the thrust points away from the destination."
+    },
+    "destination": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "Entity identifier of the place or vessel the plan left led to."
+    },
+    "acceleration": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "Back to the plan: acceleration of the flight, in mm/s^2."
+    }
+  }
+}

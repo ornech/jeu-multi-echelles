@@ -1032,8 +1032,6 @@ pub struct PropulsionEngine {
     pub designation: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub levels: Vec<PropulsionLevel>,
-    pub requested: i64,
-    pub effective: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1221,6 +1219,33 @@ pub struct PilotFlight {
     /// A clearance that brakes a vessel already launched: the jump starts at its arrival.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub braking: bool,
+    /// The thrust the pilot commands; none while the engine flies the plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manual: Option<PilotThrust>,
+}
+
+/// A vessel flown by hand (specs/noyau/pilotage-auto-manuel.md): its flight has no arrival, and
+/// `to` stays the destination of the plan left.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotThrust {
+    /// Share of the highest acceleration, in ten-thousandths.
+    pub setpoint: i64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backward: bool,
+    /// The last time at which the vessel can still brake, when there is one ahead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub braking_ms: Option<i64>,
+    /// The alarm that precedes it was given.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub warned: bool,
+    /// The vessel can no longer stop before its destination.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub missed: bool,
+    /// Where the destination is at the time of the message, and how fast it goes.
+    pub aim_x_m: i64,
+    pub aim_y_m: i64,
+    pub aim_velocity_mm_s: [i64; 2],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

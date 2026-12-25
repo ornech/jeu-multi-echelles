@@ -39,7 +39,7 @@ Le fait `vessel.departure.occurred` v1, utilisé par le journal de bord, reste i
 | --- | --- | --- | --- |
 | unité `fuel` | désignation, 0 décimale : un kilogramme de carburant | `data/catalogue/unite.json` | DÉCISION DE CONCEPTION |
 | motifs `fuel.initial`, `fuel.refuel` (création), `fuel.burn` (destruction) | désignation, sens | `data/catalogue/motif_comptable.json` | — |
-| limite de vol | accélération maximale : 9 810 mm/s² | `data/catalogue/limite_de_vol.json` | DÉCISION DE CONCEPTION |
+| limite de vol | accélération maximale : 9 810 mm/s² ; préavis de l'alarme de freinage : 720 s du monde (12 ticks, 30 s réelles) | `data/catalogue/limite_de_vol.json` | DÉCISION DE CONCEPTION |
 | convention de vol | identifiants lus par le composant : unité des réservoirs (`fuel`), motifs du plein initial, du plein et de la combustion, propriétés de masse, de poussée, de vitesse d'éjection, de capacité du réservoir et de capacité de caisson | `data/catalogue/convention_de_vol.json` | DÉCISION DE CONCEPTION |
 | plein initial | vaisseau, unité, quantité en kg, statut, source ; au plus un par vaisseau | `data/monde-reference/plein_initial.json` | Aube et Navette : 24 000 kg chacune, CHOIX FICTIF |
 

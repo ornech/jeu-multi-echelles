@@ -746,9 +746,11 @@ pub enum FactPayload {
         decimals: i64,
         reason: String,
     },
-    /// `flight.limit.defined` v1: the largest acceleration of a vessel, in mm/s^2.
+    /// `flight.limit.defined` v1: the largest acceleration of a vessel, in mm/s^2, and how long
+    /// before the last braking point its pilot is warned.
     FlightLimitDefined {
         max_acceleration: i64,
+        braking_notice_ms: i64,
         reason: String,
     },
     /// `flight.convention.defined` v1, v2 with the acceleration cap: the identifiers of the
@@ -1137,15 +1139,6 @@ pub enum FactPayload {
         vessel: EntityId,
         from: String,
         to: String,
-    },
-    /// `system.control.set.accepted` v1.
-    SystemControlSetAccepted {
-        character: EntityId,
-        vessel: EntityId,
-        subject: String,
-        operation: String,
-        target: Option<String>,
-        value: String,
     },
     /// `rule.defined` v1: one version of a rule (specs/noyau/chargeur-de-regles.md, section 6).
     RuleDefined(Box<RuleDefinition>),
@@ -1590,6 +1583,7 @@ enum FactPayloadByType {
     #[serde(rename = "flight.limit.defined")]
     FlightLimitDefined {
         max_acceleration: i64,
+        braking_notice_ms: i64,
         reason: String,
     },
     #[serde(rename = "flight.convention.defined")]
@@ -1809,15 +1803,6 @@ enum FactPayloadByType {
         vessel: EntityId,
         from: String,
         to: String,
-    },
-    #[serde(rename = "system.control.set.accepted")]
-    SystemControlSetAccepted {
-        character: EntityId,
-        vessel: EntityId,
-        subject: String,
-        operation: String,
-        target: Option<String>,
-        value: String,
     },
     #[serde(rename = "entity.created")]
     EntityCreated {
@@ -2127,7 +2112,6 @@ impl FactPayload {
             FactPayload::CrewOrderEnded { .. } => "crew.order.ended",
             FactPayload::CrewWatchReliefLate { .. } => "crew.watch.relief_late",
             FactPayload::CharacterRoomChanged { .. } => "character.room.changed",
-            FactPayload::SystemControlSetAccepted { .. } => "system.control.set.accepted",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
             FactPayload::RuleDefined(_) => "rule.defined",
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
@@ -2397,7 +2381,6 @@ impl FactPayload {
                     | FactPayload::CharacterRoomChanged { .. }
                     | FactPayload::CrewOrderAccepted { .. }
                     | FactPayload::CrewOrderEnded { .. }
-                    | FactPayload::SystemControlSetAccepted { .. }
                     | FactPayload::PersonalItemTransferred { .. }
                     | FactPayload::PersonalItemEquipmentChanged { .. }
             )

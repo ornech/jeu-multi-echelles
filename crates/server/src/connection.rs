@@ -1047,6 +1047,7 @@ impl Connection {
                     end_fuel_kg: f.end_fuel,
                     clearance: f.clearance,
                     braking: f.braking,
+                    manual: f.manual.map(pilot_thrust),
                 })
             }),
             establishments: image
@@ -1098,8 +1099,6 @@ impl Connection {
                                 setpoint: level.setpoint,
                             })
                             .collect(),
-                        requested: engine.requested,
-                        effective: engine.effective,
                     })
                     .collect(),
                 containers: v
@@ -1209,6 +1208,7 @@ impl Connection {
                     end_fuel_kg: f.end_fuel,
                     clearance: f.clearance,
                     braking: f.braking,
+                    manual: f.manual.map(pilot_thrust),
                 })
             }),
             vessel: image.vessel.map(|v| PilotVessel {
@@ -1246,8 +1246,6 @@ impl Connection {
                                 setpoint: level.setpoint,
                             })
                             .collect(),
-                        requested: engine.requested,
-                        effective: engine.effective,
                     })
                     .collect(),
                 containers: v
@@ -2225,6 +2223,19 @@ fn pilot_orbit(orbit: kernel::PilotOrbit) -> protocol::message::PilotOrbit {
         x_m: orbit.x_m,
         y_m: orbit.y_m,
         mean_motion_ndeg_per_day: orbit.mean_motion_ndeg_per_day,
+    }
+}
+
+fn pilot_thrust(manual: kernel::ManualThrust) -> protocol::message::PilotThrust {
+    protocol::message::PilotThrust {
+        setpoint: manual.setpoint,
+        backward: manual.backward,
+        braking_ms: manual.braking_ms,
+        warned: manual.warned,
+        missed: manual.missed,
+        aim_x_m: manual.aim.x_m,
+        aim_y_m: manual.aim.y_m,
+        aim_velocity_mm_s: manual.aim_velocity_mm_s,
     }
 }
 

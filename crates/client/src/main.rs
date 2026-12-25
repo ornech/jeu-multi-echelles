@@ -501,18 +501,17 @@ enum Command {
         #[arg(long, requires = "altitude")]
         retrograde: bool,
     },
-    /// Sets a declared onboard system control value, and writes the result as one JSON line.
-    SystemSet {
+    /// Commands the thrust of the vessel in flight, by hand or back to the engine
+    /// (specs/noyau/pilotage-auto-manuel.md), and writes the result as one JSON line.
+    VesselThrust {
         #[command(flatten)]
         link: Link,
+        /// Share of the highest acceleration, in ten-thousandths; none gives the flight back.
         #[arg(long)]
-        subject: String,
-        #[arg(long)]
-        operation: String,
-        #[arg(long)]
-        target: String,
-        #[arg(long)]
-        value: String,
+        setpoint: Option<i64>,
+        /// The thrust points away from the destination.
+        #[arg(long, requires = "setpoint")]
+        backward: bool,
     },
     /// Gives an order to a crew member, and writes the result as one JSON line
     /// (`crew.order.give` v1, specs/noyau/ordres-a-l-equipage.md, sections 3.2 and 3.10).
@@ -954,6 +953,7 @@ enum PlayerStep {
     Dismiss(u64),
     Join(String, i64),
     Circle(i64, i64, bool),
+    Thrust(Option<(i64, bool)>),
     Give(String, i64),
     Refuel,
 }
@@ -971,6 +971,7 @@ async fn player_agent(key: &KeyChoice, link: &Link, step: PlayerStep) -> ExitCod
         PlayerStep::Join(registration, acceleration) => {
             session.vessel_join(&registration, acceleration).await
         }
+        PlayerStep::Thrust(manual) => session.vessel_thrust(manual).await,
         PlayerStep::Circle(radius, lap, retrograde) => {
             session.vessel_circle(radius, lap, retrograde).await
         }
@@ -1228,24 +1229,6 @@ async fn jump_agent(
         Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
     }
 }
-
-/// The agent of the onboard controls: the result of the setting as one line.
-async fn system_agent(key: &KeyChoice, link: &Link, setting: [&str; 4]) -> ExitCode {
-    let mut session = match agent_session(key, link).await {
-        Ok(session) => session,
-        Err(code) => return code,
-    };
-    let [subject, operation, target, value] = setting;
-    match session.system_set(subject, operation, target, value).await {
-        Ok(message) => line(&message),
-        Err(ClientError::Connection(detail)) => {
-            refusal("client.connection_failed", &[("detail", detail)])
-        }
-        Err(ClientError::Refused(reason)) => server_refusal(&reason),
-        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
-    }
-}
-
 /// The order agent (`specs/noyau/ordres-a-l-equipage.md`, sections 3.2 and 3.10): the result of
 /// the order as one line.
 async fn order_agent(
@@ -1981,13 +1964,14 @@ async fn main() -> ExitCode {
             let orbit = altitude.map(|altitude| (altitude, retrograde));
             jump_agent(&key, &link, &to, overdrive, orbit).await
         }
-        Command::SystemSet {
+        Command::VesselThrust {
             link,
-            subject,
-            operation,
-            target,
-            value,
-        } => system_agent(&key, &link, [&subject, &operation, &target, &value]).await,
+            setpoint,
+            backward,
+        } => {
+            let manual = setpoint.map(|setpoint| (setpoint, backward));
+            player_agent(&key, &link, PlayerStep::Thrust(manual)).await
+        }
         Command::Order {
             link,
             member,

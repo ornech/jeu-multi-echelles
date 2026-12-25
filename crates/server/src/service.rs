@@ -457,13 +457,16 @@ struct DeliveryInspectionPayload {
     contract: u64,
 }
 
+/// `vessel.thrust` v1.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SystemSetPayload {
-    subject: String,
-    operation: String,
-    target: Option<String>,
-    value: String,
+#[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
+enum ThrustPayload {
+    Auto {},
+    Manual {
+        setpoint: i64,
+        #[serde(default)]
+        backward: bool,
+    },
 }
 
 #[derive(Deserialize)]
@@ -1792,27 +1795,13 @@ fn submit(
                 _ => return malformed(),
             }
         }
-        "system.control.set" => {
-            match serde_json::from_value::<SystemSetPayload>(body.intent.payload.clone()) {
-                Ok(payload)
-                    if !payload.subject.is_empty()
-                        && !payload.operation.is_empty()
-                        && !payload.value.is_empty()
-                        && payload
-                            .target
-                            .as_ref()
-                            .is_none_or(|target| !target.is_empty()) =>
-                {
-                    kernel::IntentBody::SystemControlSet {
-                        subject: payload.subject,
-                        operation: payload.operation,
-                        target: payload.target,
-                        value: payload.value,
-                    }
-                }
-                _ => return malformed(),
-            }
-        }
+        "vessel.thrust" => match serde_json::from_value(body.intent.payload.clone()) {
+            Ok(ThrustPayload::Auto {}) => kernel::IntentBody::ThrustCommand { manual: None },
+            Ok(ThrustPayload::Manual { setpoint, backward }) => kernel::IntentBody::ThrustCommand {
+                manual: Some(kernel::ManualCommand { setpoint, backward }),
+            },
+            Err(_) => return malformed(),
+        },
         "system.control.activate" => {
             match serde_json::from_value::<SystemActivatePayload>(body.intent.payload.clone()) {
                 Ok(payload) if !payload.subject.is_empty() && !payload.operation.is_empty() => {

@@ -103,12 +103,14 @@ pub use fact::{
     SystemSpec, Workplace,
 };
 pub use fact_log::{FactLog, FactLogError};
-pub use flight::{Flight, FlightError, FlightProgress, OrbitOrder, VesselState};
+pub use flight::{Flight, FlightError, FlightProgress, ManualThrust, OrbitOrder, VesselState};
 pub use incident::{
     IncidentContext, IncidentObservation, IncidentResponse, LocalResponse, assess_injury,
 };
 pub use industry::{IndustrialProcess, Industry, IndustryError};
-pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
+pub use intent::{
+    CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection, ManualCommand,
+};
 pub use interception::{
     AftermathView, Attacker, Damage, Encounter, FittingProperties, Fittings, InterceptionPolicy,
     InterceptionView, Interceptions, NavyPolicy, Outcome, Territory,

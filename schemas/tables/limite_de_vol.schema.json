@@ -12,6 +12,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "preavis_de_freinage": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1
@@ -35,6 +39,10 @@
     {
       "kind": "required",
       "column": "acceleration_maximale"
+    },
+    {
+      "kind": "required",
+      "column": "preavis_de_freinage"
     },
     {
       "kind": "sourced",

@@ -1,7 +1,7 @@
 # language: fr
 # Source : specs/noyau/pilotage-auto-manuel.md, validée par JF le 2026-12-17. Conventions : docs/decisions/2026-11-22-workflow-gherkin.md.
 # Valeurs de consigne, préavis (30 s) et positions : DÉCISION DE CONCEPTION ou données de test. Les résultats chiffrés
-# sont calculés hors du noyau à l'étape rouge, avant tout code. Les règles restent @wip jusqu'à l'implémentation.
+# sont calculés hors du noyau à l'étape rouge, avant tout code.
 # Rapport avec commande_de_propulsion.feature (validé le 2026-12-07, par moteur ou groupe, montée progressive) : ici la
 # poussée du vaisseau change sans montée en régime (simplification instant_thrust_change) ; la forme définitive reste celle
 # du fichier existant, qui n'est pas modifié.
@@ -15,7 +15,6 @@ Fonctionnalité: Pilotage AUTO et MANUEL
     Et la limite de vol de 9810 mm/s²
     Et le préavis d'alarme de freinage de 30 secondes
 
-  @wip
   Règle: Une commande de poussée en AUTO fait passer en MANUEL sans discontinuité (PM-T1, PM-I2)
 
     @simplification
@@ -39,7 +38,6 @@ Fonctionnalité: Pilotage AUTO et MANUEL
       Quand le personnage "Léa" demande une consigne de 3000 vers l'avant pour "Brume" au tick 20
       Alors l'intention est rejetée avec le motif "thrust.not_flying"
 
-  @wip
   Règle: En MANUEL, l'accélération suit la consigne et le sens, et le carburant le Δv (PM-T3, PM-T5, PM-I3, PM-I6)
 
     @simplification
@@ -61,7 +59,6 @@ Fonctionnalité: Pilotage AUTO et MANUEL
       Alors les faits "thrust_changed" de "Aube" portent les consignes 2000, 5000 et 8000 dans cet ordre
       Et le rejeu complet des faits donne le même état que l'état courant
 
-  @wip
   Règle: En MANUEL, le noyau ne freine pas et l'amarrage à vitesse excessive est refusé (PM-T4)
 
     @simplification
@@ -71,7 +68,6 @@ Fonctionnalité: Pilotage AUTO et MANUEL
       Alors "Aube" n'est pas amarrée à "P1"
       Et "Aube" est toujours en MANUEL
 
-  @wip
   Règle: Une alarme précède le top de freinage, puis le noyau reprend la main en AUTO (PM-T2, PM-T6 à PM-T8)
 
     @simplification
@@ -110,7 +106,6 @@ Fonctionnalité: Pilotage AUTO et MANUEL
       Alors l'intention est rejetée avec le motif "autopilot.no_feasible_plan"
       Et "Aube" est toujours en MANUEL
 
-  @wip
   Règle: AUTO sans commande de poussée reste identique à l'existant (PM-I4)
 
     Exemple: Le vol programmé de vol_et_carburant.feature est inchangé

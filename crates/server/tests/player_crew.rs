@@ -459,3 +459,74 @@ fn mo_t08_a_player_goes_into_orbit_around_a_body_without_station() {
     );
     assert!(orbit.mean_motion_ndeg_per_day < 0);
 }
+
+/// `specs/noyau/pilotage-auto-manuel.md`, on the starting world: the pilot in flight commands
+/// the thrust, and the console shows whose hand the vessel is in; the engine takes it back when
+/// asked.
+#[test]
+fn a_pilot_in_flight_commands_the_thrust() {
+    let mut quay = met();
+    let away = json!({"module": 0, "x_mm": 0, "y_mm": 0, "armed": false, "present": false});
+    quay.submit(true, "station.presence.report", away).unwrap();
+    let schema: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("schemas/protocol/pilot.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let schema = jsonschema::draft202012::new(&schema).unwrap();
+    let flight = |quay: &Quay| {
+        let tick = quay.server.current_tick().unwrap();
+        let message = quay.guest.conn.pilot(tick).expect("a pilot message");
+        let value = serde_json::to_value(&message).unwrap();
+        assert!(schema.is_valid(&value), "{value}");
+        let ServerMessage::Pilot { flight, .. } = message else {
+            panic!("a pilot message")
+        };
+        flight
+    };
+    let by_hand = |setpoint: i64| json!({"mode": "manual", "setpoint": setpoint});
+    let thrust = |quay: &mut Quay, order| quay.submit(true, "vessel.thrust", order);
+    assert_eq!(
+        thrust(&mut quay, by_hand(5_000)),
+        Err("thrust.not_flying".into())
+    );
+    let tick = quay.server.current_tick().unwrap();
+    let Some(ServerMessage::Systems {
+        vessel: Some(own), ..
+    }) = quay.guest.conn.systems(tick)
+    else {
+        panic!("aboard")
+    };
+    let Some(ServerMessage::Sky { docks, .. }) = quay.guest.conn.sky() else {
+        panic!("a sky")
+    };
+    let left = docks.into_iter().any(|dock| {
+        let order = json!({
+            "destination": dock.name, "acceleration_mm_s2": own.max_acceleration_mm_s2,
+        });
+        quay.submit(true, "vessel.departure.order", order).is_ok()
+    });
+    assert!(left, "no port within reach");
+    quay.clock.advance(20 * quay.step);
+    while !quay.server.advance_step().unwrap().caught_up {}
+    let plan = flight(&quay).expect("in flight");
+    assert_eq!(plan.manual, None);
+
+    for order in [
+        json!({}),
+        json!({"mode": "manual"}),
+        json!({"mode": "auto", "setpoint": 1}),
+    ] {
+        assert_eq!(thrust(&mut quay, order), Err("protocol.malformed".into()));
+    }
+    let too_much = thrust(&mut quay, by_hand(10_001));
+    assert_eq!(too_much, Err("thrust.value_out_of_range".into()));
+    thrust(&mut quay, by_hand(3_000)).unwrap();
+    let flown = flight(&quay).expect("in flight");
+    assert_eq!(flown.to, plan.to);
+    let manual = flown.manual.expect("by hand");
+    assert_eq!((manual.setpoint, manual.backward), (3_000, false));
+    assert!(manual.braking_ms.is_some(), "it nears its destination");
+    assert_ne!((manual.aim_x_m, manual.aim_y_m), (0, 0));
+    thrust(&mut quay, json!({"mode": "auto"})).unwrap();
+    assert_eq!(flight(&quay).expect("in flight").manual, None);
+}

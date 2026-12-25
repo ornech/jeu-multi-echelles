@@ -216,7 +216,12 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     (
         "limite_de_vol",
-        &["acceleration_maximale", "statut", "source"],
+        &[
+            "acceleration_maximale",
+            "preavis_de_freinage",
+            "statut",
+            "source",
+        ],
     ),
     (
         "convention_de_presence",

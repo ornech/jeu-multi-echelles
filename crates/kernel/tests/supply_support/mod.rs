@@ -390,6 +390,7 @@ pub fn bare_world_owned(setup: &Setup, carrier_owner: Owner) -> Kernel {
         &mut kernel,
         vec![FactPayload::FlightLimitDefined {
             max_acceleration: LIMIT,
+            braking_notice_ms: 30_000,
             reason: common::reason(),
         }],
     );

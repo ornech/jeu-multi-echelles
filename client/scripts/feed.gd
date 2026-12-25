@@ -326,9 +326,18 @@ static func jump_options(to: String, overdrive_pct: int, orbit: Dictionary) -> P
 	return options
 
 
-func system_set(subject: String, operation: String, target: String, value: String) -> Dictionary:
-	return _intent(PackedStringArray(["system-set", "--subject", subject, "--operation",
-			operation, "--target", target, "--value", value]))
+func vessel_thrust(order: Dictionary) -> Dictionary:
+	return _intent(thrust_options(order))
+
+
+## `order`: {setpoint, backward} to fly by hand, empty to give the thrust back to the autopilot.
+static func thrust_options(order: Dictionary) -> PackedStringArray:
+	var options := PackedStringArray(["vessel-thrust"])
+	if not order.is_empty():
+		options.append_array(["--setpoint", str(int(order.setpoint))])
+		if bool(order.backward):
+			options.append("--backward")
+	return options
 
 
 ## Transfers a container by one gesture: direction 0 loads it onto `slot`, 1 unloads it.

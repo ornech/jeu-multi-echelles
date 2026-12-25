@@ -272,3 +272,18 @@ Définies dans `crates/kernel/tests/needs_steps/mod.rs`. Le personnage est l'occ
 | `il s'endort`, `il se réveille`, `le joueur s'absente` | intention `Rest` |
 | `il se relève` | intention `Recover` |
 | `sa faim est X et sa fatigue est Y`, `il est reposé` | lecture de `needs_of` |
+
+## Étapes du pilotage AUTO et MANUEL (`pilotage_auto_manuel.feature`)
+
+Définies dans `crates/kernel/tests/thrust_steps/mod.rs`, avec les étapes du vol et carburant. Les ordres passent par l'intention `vessel.thrust` du personnage aux commandes.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `le vaisseau V en vol de A vers B, en AUTO, avec le personnage P aux commandes` | départ programmé, contrôle du personnage, poste de pilotage |
+| `le préavis d'alarme de freinage de N secondes` | `preavis_de_freinage` de la limite de vol |
+| `P demande une consigne de N vers l'avant` / `vers l'arrière` | intention `vessel.thrust`, avec consigne et sens |
+| `P demande le retour en AUTO` | intention `vessel.thrust` vide |
+| `V est en MANUEL`, `V est en AUTO` | lecture du vol en cours |
+| `le fait "thrust_changed" de V porte…` | dernier `vessel.thrust.changed` : mode, cause, consigne |
+| `le fait "braking_alarm"`, `le fait "braking_missed"` | `vessel.braking.alarm`, `vessel.braking.missed`, écrits par le temps |
+| `le rejeu complet des faits donne le même état` | empreinte de l'état après rejeu |

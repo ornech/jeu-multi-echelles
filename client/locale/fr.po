@@ -4339,12 +4339,6 @@ msgstr "GAZ"
 msgid "client.pilot.throttle.idle"
 msgstr "0"
 
-msgid "client.pilot.throttle.cruise"
-msgstr "CROIS"
-
-msgid "client.pilot.throttle.full"
-msgstr "MAX"
-
 msgid "client.pilot.gaze.board"
 msgstr "MFD\nV"
 
@@ -4353,3 +4347,57 @@ msgstr "DEHORS\nV"
 
 msgid "client.pilot.jump.refused"
 msgstr "REFUSÉ"
+
+msgid "client.pilot.throttle.back"
+msgstr "ARR"
+
+msgid "client.pilot.throttle.ahead"
+msgstr "AV"
+
+msgid "client.pilot.throttle.auto"
+msgstr "AUTO"
+
+msgid "client.pilot.hud.braking"
+msgstr "FREIN"
+
+msgid "client.alert.name.braking"
+msgstr "FREINAGE"
+
+msgid "client.alert.missed"
+msgstr "MANQUÉ"
+
+msgid "client.mfd.nav.by_hand"
+msgstr "MANUEL"
+
+msgid "client.mfd.nav.braking_mark"
+msgstr "FREIN"
+
+msgid "client.mfd.nav.point.braking"
+msgstr "freinage"
+
+msgid "client.mfd.prop.mode"
+msgstr "Pilotage"
+
+msgid "client.mfd.prop.mode.manual"
+msgstr "MANUEL"
+
+msgid "client.mfd.prop.mode.auto"
+msgstr "AUTO"
+
+msgid "client.mfd.prop.setpoint_back"
+msgstr "{v} % ARR"
+
+msgid "thrust.not_pilot"
+msgstr "REFUS · POSTE VIDE"
+
+msgid "thrust.not_flying"
+msgstr "REFUS · AUCUN VOL"
+
+msgid "thrust.value_out_of_range"
+msgstr "REFUS · CONSIGNE HORS LIMITES"
+
+msgid "thrust.in_manoeuvre"
+msgstr "REFUS · MANŒUVRE EN COURS"
+
+msgid "autopilot.no_feasible_plan"
+msgstr "REFUS · FREINAGE IMPOSSIBLE"

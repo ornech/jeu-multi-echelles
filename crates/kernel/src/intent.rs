@@ -225,6 +225,11 @@ pub enum IntentBody {
         registration: String,
         acceleration_mm_s2: i64,
     },
+    /// `vessel.thrust` v1: the pilot commands the thrust, or gives the flight back to the engine
+    /// (specs/noyau/pilotage-auto-manuel.md).
+    ThrustCommand {
+        manual: Option<ManualCommand>,
+    },
     /// `vessel.circle` v1: the pilot goes around the vessel joined, under thrust.
     VesselCircle {
         radius_m: i64,
@@ -331,13 +336,6 @@ pub enum IntentBody {
     DeliveryContractClosePartial {
         contract: EntityId,
     },
-    /// `system.control.set` v1.
-    SystemControlSet {
-        subject: String,
-        operation: String,
-        target: Option<String>,
-        value: String,
-    },
     /// `system.control.activate` v1.
     SystemControlActivate {
         subject: String,
@@ -401,10 +399,18 @@ impl IntentBody {
                 | IntentBody::VesselOrder { .. }
                 | IntentBody::EquipmentOrder { .. }
                 | IntentBody::VesselCommand { .. }
-                | IntentBody::SystemControlSet { .. }
+                | IntentBody::ThrustCommand { .. }
                 | IntentBody::SystemControlActivate { .. }
         )
     }
+}
+
+/// The thrust a pilot asks: a share of the highest acceleration, in ten-thousandths, towards the
+/// destination or away from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ManualCommand {
+    pub setpoint: i64,
+    pub backward: bool,
 }
 
 /// What the commander orders a crew member (`specs/noyau/ordres-a-l-equipage.md`, 3.2).

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/vessel.thrust.v1.schema.json",
+  "title": "vessel.thrust",
+  "description": "The commander of a vessel in flight commands its thrust by hand, or gives the flight back to the engine.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "const": "auto",
+          "description": "The engine flies the vessel to the destination of the plan left."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "setpoint"
+      ],
+      "properties": {
+        "mode": {
+          "const": "manual",
+          "description": "The pilot commands the thrust."
+        },
+        "setpoint": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Share of the highest acceleration, in ten-thousandths."
+        },
+        "backward": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the thrust points away from the destination."
+        }
+      }
+    }
+  ]
+}

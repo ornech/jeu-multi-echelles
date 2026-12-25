@@ -52,7 +52,6 @@ use crate::pilot::{
 use crate::population::{Population, PopulationError};
 use crate::port_incident::{Gravity, PortPolice, Struck};
 use crate::presence::{Presence, RoomOf};
-use crate::propulsion::{Propulsion, SETPOINT_MAX};
 use crate::protocol::ParamSource;
 use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
@@ -318,7 +317,6 @@ struct Batch {
 #[derive(Clone, Debug)]
 pub struct Kernel {
     log: LiveLog,
-    propulsion: BTreeMap<EntityId, Propulsion>,
     /// Failures not yet reported to a caller.
     unreported: Reactions,
     /// The last tick the world was advanced to: the tick of the derived readings.
@@ -377,7 +375,6 @@ impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
             log: LiveLog::new(region),
-            propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
             door_clock: (0, 0),
@@ -389,7 +386,6 @@ impl Kernel {
     pub fn with_header(region: &str, header: crate::journal::JournalHeader) -> Self {
         Kernel {
             log: LiveLog::with_header(region, header),
-            propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
             door_clock: (0, 0),
@@ -818,7 +814,6 @@ impl Kernel {
     ) -> Result<Kernel, RetentionError> {
         Ok(Kernel {
             log: LiveLog::restore(snapshot, log, expected_head)?,
-            propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
             door_clock: (0, 0),
@@ -1718,6 +1713,7 @@ impl Kernel {
             ),
             body @ (IntentBody::VesselJoin { .. }
             | IntentBody::VesselCircle { .. }
+            | IntentBody::ThrustCommand { .. }
             | IntentBody::FuelGive { .. }
             | IntentBody::RefuelRequest) => self.records_between(fact.payload(), body),
             IntentBody::TorpedoLaunch => matches!(
@@ -1918,26 +1914,6 @@ impl Kernel {
                         && declared.fields.get("contract")
                             == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
                         && fact.executor() == Some(intent.character)
-            ),
-            IntentBody::SystemControlSet {
-                subject,
-                operation,
-                target,
-                value,
-            } => matches!(
-                fact.payload(),
-                FactPayload::SystemControlSetAccepted {
-                    character,
-                    subject: fact_subject,
-                    operation: fact_operation,
-                    target: fact_target,
-                    value: fact_value,
-                    ..
-                } if *character == intent.character
-                    && fact_subject == subject
-                    && fact_operation == operation
-                    && fact_target == target
-                    && fact_value == value
             ),
             IntentBody::SystemControlActivate { .. } => false,
             IntentBody::PersonalItemTransfer { item, destination } => match fact.payload() {
@@ -2193,6 +2169,9 @@ impl Kernel {
                 lap_s,
                 retrograde,
             } => return self.order_circle(tick, intent, [*radius_m, *lap_s], *retrograde),
+            IntentBody::ThrustCommand { manual } => {
+                return self.command_thrust(tick, intent, *manual);
+            }
             IntentBody::RefuelRequest => return self.request_refuel(tick, intent),
             IntentBody::FuelGive {
                 registration,
@@ -2303,21 +2282,6 @@ impl Kernel {
             IntentBody::DeliveryContractClosePartial { contract } => {
                 return self.delivery_contract_close_partial(tick, intent, *contract);
             }
-            IntentBody::SystemControlSet {
-                subject,
-                operation,
-                target,
-                value,
-            } => {
-                return self.system_control_set(
-                    tick,
-                    intent,
-                    subject,
-                    operation,
-                    target.as_deref(),
-                    value,
-                );
-            }
             IntentBody::SystemControlActivate { .. } => {
                 return Err(IntentRejection::SystemControl(
                     "system.operation_unsupported",
@@ -2341,103 +2305,6 @@ impl Kernel {
             },
         };
         debug_assert!(payload.is_emitted_by_intent_validator());
-        self.log
-            .append_produced_by(
-                tick,
-                Some(intent.character),
-                intent.intent_id.clone(),
-                payload,
-            )
-            .map_err(IntentRejection::Log)
-    }
-
-    fn system_control_set(
-        &mut self,
-        tick: u64,
-        intent: &Intent,
-        subject: &str,
-        operation: &str,
-        target: Option<&str>,
-        value: &str,
-    ) -> Result<&Fact, IntentRejection> {
-        if subject != "propulsion" || operation != "thrust_setpoint" {
-            return Err(IntentRejection::SystemControl(
-                "system.operation_unsupported",
-            ));
-        }
-        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
-            return Err(IntentRejection::SystemControl("system.not_aboard"));
-        };
-        let target = target.ok_or(IntentRejection::SystemControl("system.malformed"))?;
-        let components = self.log.state().cargo.component_counts(vessel);
-        let fallback_engine = if target == "thruster" && components.contains_key(target) {
-            match value {
-                "idle" => Some(0),
-                "cruise" => Some(3_000),
-                "full" => Some(10_000),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        let engine_target = self
-            .catalog()
-            .propulsion_engine(target)
-            .map(|engine| engine.levels.get(value).map(|level| level.setpoint));
-        let group_target = self.catalog().propulsion_group(target).map(|group| {
-            group.levels.get(value).map(|level| {
-                let members = group.members.iter().cloned().collect::<Vec<_>>();
-                (level.setpoint, members)
-            })
-        });
-        let (setpoint, members) = if let Some(setpoint) = fallback_engine {
-            (setpoint, vec![String::from(target)])
-        } else if let Some(Some(setpoint)) = engine_target {
-            if !components.contains_key(target) {
-                return Err(IntentRejection::SystemControl("system.unknown_target"));
-            }
-            (setpoint, vec![String::from(target)])
-        } else if let Some(Some((setpoint, members))) = group_target {
-            if members
-                .iter()
-                .any(|member| !components.contains_key(member.as_str()))
-            {
-                return Err(IntentRejection::SystemControl("system.unknown_target"));
-            }
-            (setpoint, members)
-        } else if self.catalog().propulsion_engine(target).is_some()
-            || self.catalog().propulsion_group(target).is_some()
-        {
-            return Err(IntentRejection::SystemControl("system.unknown_value"));
-        } else {
-            return Err(IntentRejection::SystemControl("system.unknown_target"));
-        };
-        let is_group = self.catalog().propulsion_group(target).is_some();
-        let propulsion = self.propulsion.entry(vessel).or_default();
-        for member in &members {
-            if propulsion.engine(member.as_str()).is_none() {
-                propulsion.add_engine(member.as_str(), SETPOINT_MAX, SETPOINT_MAX);
-            }
-        }
-        if is_group && propulsion.group_members(target).is_none() {
-            propulsion
-                .add_group(target, members)
-                .map_err(|_| IntentRejection::SystemControl("system.unknown_target"))?;
-        }
-        propulsion
-            .accept_level(target, value, setpoint)
-            .map_err(|_| IntentRejection::SystemControl("system.unknown_value"))?;
-        propulsion
-            .command_level(target, value)
-            .map_err(|_| IntentRejection::SystemControl("system.unknown_value"))?;
-        let payload = FactPayload::SystemControlSetAccepted {
-            character: intent.character,
-            vessel,
-            subject: String::from(subject),
-            operation: String::from(operation),
-            target: Some(String::from(target)),
-            value: String::from(value),
-        };
         self.log
             .append_produced_by(
                 tick,
@@ -8436,6 +8303,7 @@ impl Kernel {
                 end_fuel: p.end_fuel,
                 clearance: p.clearance,
                 braking: p.braking,
+                manual: p.manual,
             }),
             vessel: self.pilot_vessel(vessel, time_ms),
             establishments: place
@@ -8512,7 +8380,6 @@ impl Kernel {
             .into_keys()
             .filter_map(|engine| {
                 let definition = state.catalog.propulsion_engine(engine)?;
-                let state = self.propulsion.get(&vessel).and_then(|p| p.engine(engine));
                 Some(PropulsionEngineView {
                     engine: engine.to_string(),
                     designation: definition.designation.clone(),
@@ -8525,8 +8392,6 @@ impl Kernel {
                             setpoint: level.setpoint,
                         })
                         .collect(),
-                    requested: state.map_or(0, |engine| engine.target),
-                    effective: state.map_or(0, |engine| engine.effective),
                 })
             })
             .collect();
@@ -11065,7 +10930,6 @@ impl Kernel {
             | FactPayload::CrewRoutineDefined { .. }
             | FactPayload::CrewSpeechDefined { .. }
             | FactPayload::CharacterRoomChanged { .. }
-            | FactPayload::SystemControlSetAccepted { .. }
             | FactPayload::CrewOrderAccepted { .. }
             | FactPayload::CrewWatchHandedOver { .. }
             | FactPayload::CrewOrderEnded { .. }

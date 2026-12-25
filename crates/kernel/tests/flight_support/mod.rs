@@ -147,6 +147,7 @@ fn properties(values: &[(&str, i64)]) -> Vec<PropertyValue> {
 pub fn limit(max_acceleration: i64) -> FactPayload {
     FactPayload::FlightLimitDefined {
         max_acceleration,
+        braking_notice_ms: 30_000,
         reason: common::reason(),
     }
 }

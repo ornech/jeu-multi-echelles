@@ -4,12 +4,12 @@
 % Composant : specs/noyau/vol-et-carburant.md.
 % Contraintes et notes :
 %  - la convention de vol nomme ce que le composant lit dans le catalogue : l'unité des réservoirs, les motifs du plein initial, du plein et de la combustion, les propriétés de débit de carburant, de capacité du réservoir et de capacité de caisson, et, facultative, la propriété du plafond d'accélération d'un vaisseau (specs/noyau/propulsion-longue-portee.md, PL-I1) ; une seule pour un monde ; le noyau refuse une unité, un motif ou une propriété non définis (décision de JF du 2026-12-03) ;
-%  - la limite de vol porte l'accélération maximale d'un vaisseau, en mm/s², entier positif ; une seule pour un monde ;
+%  - la limite de vol porte l'accélération maximale d'un vaisseau, en mm/s², entier positif, et le préavis de l'alarme de freinage, en secondes du monde (specs/noyau/pilotage-auto-manuel.md) ; une seule pour un monde ;
 %  - au plus un plein initial par vaisseau : l'unicité du vaisseau dans REMPLIR_AU_DÉPART la garantit, la table portant le nom « plein_initial » ;
 %  - la quantité est un entier en unités indivisibles de l'unité du carburant (kilogrammes), nul admis, dans la capacité du réservoir ;
 %  - statut obligatoire, source « aucune » admise ; un plein initial décrit l'état initial : le carburant à bord vient des faits du monde.
 
-LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
+LIMITE_DE_VOL: id limite de vol, accélération maximale, préavis de freinage, statut, source
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, débit de carburant, capacité du réservoir, capacité de caisson, plafond d'accélération, statut, source
 REMPLIR_AU_DÉPART, 0N VAISSEAU, 0N UNITÉ: quantité, statut, source
 VAISSEAU: id vaisseau

@@ -11,7 +11,7 @@ use crate::space::{OrbitalPoint, SpaceError};
 const Q: u32 = 60;
 const ONE: i128 = 1 << Q;
 /// Fraction bits of an acceleration, in mm/s^2.
-const KICK: u32 = 40;
+pub(crate) const KICK: u32 = 40;
 /// Fraction bits kept on a velocity change, in um/s, before it moves a position.
 const FINE: u32 = 16;
 /// A divisor longer than this is shortened with its dividend: their ratio fits.
@@ -219,14 +219,10 @@ pub(crate) fn solve_curved(
     let Some(turn) = turn(from, &to(0)?, acceleration_mm_s2)? else {
         return solve(from, to, acceleration_mm_s2);
     };
-    let (position_nm, speed) = moved(&turn.from, turn.kick, turn.duration_ms)?;
-    let velocity = |axis: usize| i64::try_from(speed[axis] >> FINE);
+    let (position_nm, velocity) = moved(&turn.from, turn.kick, turn.duration_ms)?;
     let turned = Motion {
         position_nm,
-        velocity_um_s: [
-            velocity(0).map_err(|_| SpaceError::Overflow)?,
-            velocity(1).map_err(|_| SpaceError::Overflow)?,
-        ],
+        velocity_um_s: in_um_s(velocity)?,
     };
     let spent = turn.duration_ms;
     let mut trajectory = solve(turned, |left| to(spent + left), acceleration_mm_s2)?;
@@ -361,9 +357,34 @@ impl Trajectory {
         [start.velocity_um_s, self.to.velocity_um_s].map(|[x, y]| (x, y))
     }
 
-    /// Position in whole metres and velocity as (x, y) in mm/s, `elapsed_ms` after the
-    /// departure, within the duration (section 3.3).
-    pub(crate) fn at(&self, elapsed_ms: i64) -> Result<(OrbitalPoint, (i64, i64)), SpaceError> {
+    /// One thrust all along, from `from`: what a pilot commands by hand
+    /// (specs/noyau/pilotage-auto-manuel.md). `kick` is in units of 2^-40 mm/s^2.
+    pub(crate) fn constant(
+        from: Motion,
+        kick: [i128; 2],
+        duration_ms: i64,
+    ) -> Result<Self, SpaceError> {
+        let (position_nm, velocity) = moved(&from, kick, duration_ms)?;
+        Ok(Self {
+            turn: None,
+            from,
+            to: Motion {
+                position_nm,
+                velocity_um_s: in_um_s(velocity)?,
+            },
+            duration_ms,
+            switch_ms: duration_ms,
+            split: Split {
+                share: ONE,
+                first: kick,
+                second: kick,
+            },
+        })
+    }
+
+    /// Position in nm and velocity in units of 2^-16 um/s, `elapsed_ms` after the departure,
+    /// within the duration.
+    fn flown(&self, elapsed_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceError> {
         let elapsed = elapsed_ms.clamp(0, self.duration_ms);
         let turned = self.turn.as_ref().map_or(0, |turn| turn.duration_ms);
         // Before the switch, from the departure or the end of the turn; after it, back from the
@@ -374,7 +395,23 @@ impl Trajectory {
             _ if early => (&self.from, self.split.first, elapsed - turned),
             _ => (&self.to, self.split.second, elapsed - self.duration_ms),
         };
-        let (position, velocity) = moved(end, kick, span)?;
+        moved(end, kick, span)
+    }
+
+    /// Position and velocity `elapsed_ms` after the departure, as another trajectory starts
+    /// from them.
+    pub(crate) fn motion(&self, elapsed_ms: i64) -> Result<Motion, SpaceError> {
+        let (position_nm, velocity) = self.flown(elapsed_ms)?;
+        Ok(Motion {
+            position_nm,
+            velocity_um_s: in_um_s(velocity)?,
+        })
+    }
+
+    /// Position in whole metres and velocity as (x, y) in mm/s, `elapsed_ms` after the
+    /// departure, within the duration (section 3.3).
+    pub(crate) fn at(&self, elapsed_ms: i64) -> Result<(OrbitalPoint, (i64, i64)), SpaceError> {
+        let (position, velocity) = self.flown(elapsed_ms)?;
         let speed = |axis: usize| whole(velocity[axis] >> FINE, 1_000);
         Ok((
             OrbitalPoint {
@@ -384,6 +421,12 @@ impl Trajectory {
             (speed(0)?, speed(1)?),
         ))
     }
+}
+
+/// A velocity in units of 2^-16 um/s, in um/s.
+fn in_um_s(velocity: [i128; 2]) -> Result<[i64; 2], SpaceError> {
+    let whole = |speed: i128| i64::try_from(speed >> FINE).map_err(|_| SpaceError::Overflow);
+    Ok([whole(velocity[0])?, whole(velocity[1])?])
 }
 
 /// `value / unit`, to the nearest.
@@ -515,6 +558,26 @@ mod tests {
             assert!(found.duration_ms.abs_diff(rest) <= 2, "{i}: {found:?}");
             let half = found.duration_ms / 2;
             assert!(found.switch_ms.abs_diff(half) <= 1, "{i}: {found:?}");
+        }
+    }
+
+    /// A single thrust is even: its motion at any instant starts the rest of it.
+    #[test]
+    fn a_constant_thrust_is_continued_from_any_of_its_motions() {
+        for i in 0..1_000 {
+            let (start, _, acceleration) = drawn(i);
+            let kick = [i128::from(acceleration) << KICK, 0];
+            let whole_way = Trajectory::constant(start, kick, 4_000_000).expect("a way");
+            assert_eq!(whole_way.at(0).unwrap(), rounded(&start), "draw {i}");
+            let middle = whole_way.motion(1_500_000).expect("a motion");
+            let rest = Trajectory::constant(middle, kick, 2_500_000).expect("a way");
+            let (straight, continued) = (
+                whole_way.at(4_000_000).unwrap(),
+                rest.at(2_500_000).unwrap(),
+            );
+            assert!(straight.0.x_m.abs_diff(continued.0.x_m) <= 1, "draw {i}");
+            assert_eq!(straight.1.1, continued.1.1, "draw {i}");
+            assert!(straight.1.0.abs_diff(continued.1.0) <= 1, "draw {i}");
         }
     }
 

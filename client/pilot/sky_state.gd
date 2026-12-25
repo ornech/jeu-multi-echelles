@@ -38,8 +38,8 @@ var pilot: Dictionary = {}
 var last_flight: Dictionary = {}
 ## The last flight was stopped before its end: the vessel is not where its route led.
 var cut_short := false
-## The way the vessel looked when its flight was cut, or when its jump started: with its engines
-## stopped, it does not turn.
+## The way the vessel looked when its flight was cut or changed, or when its jump started: with its
+## engines stopped, it does not turn.
 var _held := Vector2.ZERO
 ## Body label key to the lean of its globe when the last flight started, or when it was cut (see
 ## `lean`), in the frame that turns with the body.
@@ -124,6 +124,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	if message.has("flight"):
 		if message.flight.get("departure_ms") != last_flight.get("departure_ms"):
 			_leans = over
+			_held = looked
 			if first:
 				for key: String in bodies:
 					_leans[key] = _based(str(message.flight.get("from", "")), key, Vector2(
@@ -379,7 +380,8 @@ func vessel(now_ms: int) -> Vector2:
 
 ## The vessel at `time_ms`: {"position", "velocity", "nose"}, the nose being the direction its
 ## camera looks along (specs/noyau/vue-pilote.md, 3.5): the thrust before the switch, against it
-## after, that is along the approach; along the velocity without thrust; zero at rest.
+## after, that is along the approach; along the velocity without thrust; zero at rest. By hand, see
+## `_hand_nose`.
 func motion(time_ms: float) -> Dictionary:
 	var flight: Dictionary = pilot.get("flight", {})
 	if not orbiting().is_empty():
@@ -391,7 +393,9 @@ func motion(time_ms: float) -> Dictionary:
 	if _flying(flight, time_ms):
 		var along := Flight.state(flight, time_ms)
 		var nose: Vector2 = along.velocity
-		if flight.has("turn"):
+		if flight.has("manual"):
+			nose = _hand_nose(flight, nose)
+		elif flight.has("turn"):
 			# Along the curve, as seen from the destination: no sudden turn at a change of thrust.
 			var there: Array = flight.arrival_velocity_um_s
 			nose -= Vector2(float(there[0]), float(there[1])) / 1.0e6
@@ -421,6 +425,16 @@ func motion(time_ms: float) -> Dictionary:
 	if moored() and velocity.is_zero_approx():
 		angle = place_rate(at) * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
 	return {"position": at.rotated(angle), "velocity": velocity, "nose": velocity.normalized()}
+
+
+## The nose of a vessel flown by hand: against the thrust when the pilot pushes backwards, where it
+## was when the engines give nothing, or along `velocity` when it is not known.
+func _hand_nose(flight: Dictionary, velocity: Vector2) -> Vector2:
+	var pushed: Array = flight.thrust_nm_s2[0]
+	var push := Vector2(float(pushed[0]), float(pushed[1]))
+	if push.is_zero_approx():
+		return velocity if _held.is_zero_approx() else _held
+	return -push if bool(flight.manual.get("backward", false)) else push
 
 
 ## The orbit the vessel is on or is taking, from the last message; empty without one.

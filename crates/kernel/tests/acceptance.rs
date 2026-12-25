@@ -30,6 +30,7 @@ mod resumption_steps;
 mod rules;
 mod supply_steps;
 mod supply_support;
+mod thrust_steps;
 
 use std::collections::BTreeMap;
 
@@ -83,6 +84,8 @@ struct KernelWorld {
     cargo: cargo_steps::Cargo,
     /// Vessel class and preset steps.
     presets: preset_steps::Presets,
+    /// Steps of the thrust commanded by hand.
+    thrust: thrust_steps::Thrust,
     /// Propulsion command steps.
     propulsion: kernel::Propulsion,
     propulsion_result: Option<Result<(), kernel::PropulsionError>>,
@@ -139,6 +142,7 @@ impl Default for KernelWorld {
             populations: population_steps::Populations::default(),
             cargo: cargo_steps::Cargo::default(),
             presets: preset_steps::Presets::default(),
+            thrust: thrust_steps::Thrust::default(),
             propulsion: kernel::Propulsion::new(),
             propulsion_result: None,
             distress: distress_steps::Distress::default(),
@@ -1114,10 +1118,11 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
 }
 
 /// Names of the features whose world starts at tick 0.
-const FROM_TIME_ZERO: [&str; 8] = [
+const FROM_TIME_ZERO: [&str; 9] = [
     "Attente près d'un établissement et docks comptés",
     "Appels de détresse",
     "Dépannage",
+    "Pilotage AUTO et MANUEL",
     "Propulsion longue portée",
     "Rendez-vous",
     "Reprise de vol et remorquage",

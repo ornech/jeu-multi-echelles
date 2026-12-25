@@ -112,6 +112,7 @@ INTEGER_ATTRIBUTES = {
     ("OUVRIR_CAISSE_DE_PERSONNAGE", "solde initial"),
     ("OUVRIR_CAISSE_D_ORGANISATION", "solde initial"),
     ("LIMITE_DE_VOL", "accélération maximale"),
+    ("LIMITE_DE_VOL", "préavis de freinage"),
     ("CONVENTION_DE_RADAR", "portée"),
     ("CONVENTION_D_OBJETS", "objets portés"),
     ("CONVENTION_D_OBJETS", "objets au casier"),
@@ -403,7 +404,7 @@ CONSTRAINTS = {
         pair("differs", "amarrer", "constituer_lieu"),
     ],
     "unite": [*required("designation", "decimales"), SOURCED, bound("at_most", "decimales", 18)],
-    "limite_de_vol": [*required("acceleration_maximale"), SOURCED, bound("greater_than", "acceleration_maximale", 0)],
+    "limite_de_vol": [*required("acceleration_maximale", "preavis_de_freinage"), SOURCED, bound("greater_than", "acceleration_maximale", 0)],
     "convention_de_vol": [
         *required(
             "unite", "motif_initial", "motif_de_plein", "motif_de_combustion", "debit_de_carburant",

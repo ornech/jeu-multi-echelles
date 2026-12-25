@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.braking.missed.v1.schema.json",
+  "title": "vessel.braking.missed",
+  "description": "A vessel flown by hand can no longer stop before its destination.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "braking_at"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the place or vessel the plan left led to."
+    },
+    "braking_at": {
+      "type": "integer",
+      "description": "World time of the last tick at which the vessel can brake, in ms."
+    }
+  }
+}
