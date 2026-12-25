@@ -82,8 +82,59 @@ static func out_of(body: Dictionary, at: Vector2, settings: Dictionary) -> Vecto
 	return at if at.length() >= lowest or at.length() < 1.0 else at.normalized() * lowest
 
 
-## The plan of the route of `flight` around `frame`; empty when it follows that of the kernel.
+## The body `flight` goes round: `frame`, or the one turning around it that the flight stays at, that a
+## clearance leaves or that an approach leads to.
+static func centre_of(bodies: Dictionary, frame: String, flight: Dictionary) -> String:
+	var from := str(flight.get("from_body", ""))
+	var to := str(flight.get("to_body", ""))
+	var key := to
+	if bool(flight.get("clearance", false)):
+		key = from
+	elif from != to and not flight.get("thrust_nm_s2", []).all(
+			func(thrust: Array) -> bool: return thrust[0] == 0 and thrust[1] == 0):
+		return frame
+	return key if bodies.get(key, {}).get("centre") == frame else frame
+
+
+## Where `body` is at `time_ms` from the one it turns around, in metres, and its velocity, in m/s: x, y,
+## then the same of the velocity. A Vector2 is only 32 m fine as far as the Moon.
+static func _carried(body: Dictionary, time_ms: float) -> PackedFloat64Array:
+	var motion := float(body.mean_motion_ndeg_per_day)
+	var angle := deg_to_rad(fposmod(float(body.initial_phase_ndeg) + motion * time_ms / (DAY_S * 1000.0),
+			360.0e9) / 1.0e9)
+	var orbit := float(body.orbit_radius_m)
+	var pace := orbit * deg_to_rad(motion / 1.0e9) / DAY_S
+	return [cos(angle) * orbit, sin(angle) * orbit, -sin(angle) * pace, cos(angle) * pace]
+
+
+## `flight` as seen from `body`, which carries its two ends along.
+static func _seen_from(body: Dictionary, flight: Dictionary) -> Dictionary:
+	var seen := flight.duplicate()
+	for end: String in ["departure", "arrival"]:
+		var there := _carried(body, float(flight[end + "_ms"]))
+		seen[end + "_x_m"] = float(flight[end + "_x_m"]) - there[0]
+		seen[end + "_y_m"] = float(flight[end + "_y_m"]) - there[1]
+		var velocity: Array = flight[end + "_velocity_um_s"]
+		seen[end + "_velocity_um_s"] = [float(velocity[0]) - there[2] * 1.0e6,
+				float(velocity[1]) - there[3] * 1.0e6]
+	return seen
+
+
+## The plan of the route of `flight` for a vessel whose positions are told from `frame`; empty when it
+## follows that of the kernel. Around a body that turns around `frame`, `carrier` is that body.
 static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings: Dictionary) -> Dictionary:
+	var centre := centre_of(bodies, frame, flight)
+	if centre == frame:
+		return _plan_around(bodies, frame, flight, settings)
+	var made := _plan_around(bodies, centre, _seen_from(bodies[centre], flight), settings)
+	if not made.is_empty():
+		made.around = centre
+		made.carrier = bodies[centre]
+	return made
+
+
+static func _plan_around(bodies: Dictionary, frame: String, flight: Dictionary,
+		settings: Dictionary) -> Dictionary:
 	var sort := kind(bodies, frame, flight, settings)
 	if sort.is_empty():
 		return {}
@@ -233,7 +284,8 @@ static func _near(body: Dictionary, at: Vector2, settings: Dictionary) -> bool:
 ## The vessel on the route at `time_ms`: {"position", "velocity", "nose"}. Before the departure, it
 ## turns with the place it leaves; past the arrival, it goes on along its orbit, or with the place
 ## it reached. On a climb from the ground or a descent to it, "ground" tells, finer than the position
-## can, how high it is and how far from the place: see `_over_ground`.
+## can, how high it is and how far from the place: see `_over_ground`. Around a body that carries it,
+## "around" is that body, and "offset" the position from it, finer than "position" too.
 static func at(made: Dictionary, time_ms: float) -> Dictionary:
 	var u: float = (time_ms - made.departure_ms) / 1000.0 / made.span_s
 	if made.kind == "approach":
@@ -262,6 +314,12 @@ static func at(made: Dictionary, time_ms: float) -> Dictionary:
 			"nose": there.nose.rotated(turned.x)}
 	if there.has("gone") and is_zero_approx(risen.x):
 		found.ground = _over_ground(made, there, u, turned.x)
+	if made.has("carrier"):
+		var carried := _carried(made.carrier, time_ms)
+		found.around = made.around
+		found.offset = found.position
+		found.position += Vector2(carried[0], carried[1])
+		found.velocity += Vector2(carried[2], carried[3])
 	return found
 
 

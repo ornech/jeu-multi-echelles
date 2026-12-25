@@ -187,8 +187,11 @@ static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Diction
 		return {"position": there, "velocity": (sky.dock_at(dock, later) - there) / STATION_S}
 	var made := sky.planned(flight)
 	if not made.is_empty():
-		return {"position": SkyState.Route.at(made, made.arrival_ms).position,
-				"velocity": Vector2.ZERO}
+		var end: Dictionary = SkyState.Route.at(made, made.arrival_ms)
+		if made.has("around"):
+			var carrier := body_state(sky, made.around, time_ms)
+			return {"position": carrier.position + end.offset, "velocity": carrier.velocity}
+		return {"position": end.position, "velocity": Vector2.ZERO}
 	var key := str(flight.get("to_body", ""))
 	if not bool(flight.get("clearance", false)) and in_frame(sky, key):
 		return body_state(sky, key, time_ms)

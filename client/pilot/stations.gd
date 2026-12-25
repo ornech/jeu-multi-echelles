@@ -38,8 +38,7 @@ func follow(sky: SkyState, now_ms: int, eye: Vector2, attitude: Basis, middle: V
 		var named := str(dock.name)
 		if dock.get("latitude_ndeg") != null:
 			continue
-		var there := sky.dock_at(dock, time)
-		var away := there - eye
+		var away := sky.to_dock(dock, time, eye, route)
 		if berth != named and away.length() > (SEEN_M.y if _shown.has(named) else SEEN_M.x):
 			continue
 		kept[named] = true

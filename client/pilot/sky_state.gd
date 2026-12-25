@@ -354,16 +354,28 @@ func dock_named(named: String) -> Dictionary:
 ## The position of the station `dock` from the frame of the vessel at `time_ms`, in metres: around its
 ## body, with its ground, or, `aligned`, on the line from its central body.
 func dock_at(dock: Dictionary, time_ms: float) -> Vector2:
-	var at := from_frame(str(dock.body), time_ms)
+	return from_frame(str(dock.body), time_ms) + _dock_from_body(dock, time_ms)
+
+
+## Where the station `dock` is from the vessel, whose eye is at `eye`. Around the same moon, their
+## places are never told from the planet: it would drown them in its rounding.
+func to_dock(dock: Dictionary, time_ms: float, eye: Vector2, route: Dictionary) -> Vector2:
+	var own := shown(time_ms, route)
+	if own.get("around", "") == str(dock.body):
+		return _dock_from_body(dock, time_ms) - own.offset
+	return dock_at(dock, time_ms) - eye
+
+
+func _dock_from_body(dock: Dictionary, time_ms: float) -> Vector2:
 	var stand: Dictionary = dock.get("stand", {})
 	var body: Dictionary = bodies.get(str(dock.body), {})
 	if stand.is_empty() or body.is_empty():
-		return at
+		return Vector2.ZERO
 	var up := str(body.get("centre", body.get("system_centre", "")))
 	var phase := spin(body, time_ms)
 	if bool(stand.aligned):
 		phase = absolute(str(dock.body), time_ms, up).angle()
-	return at + Vector2.from_angle((0.0 if is_nan(phase) else phase)
+	return Vector2.from_angle((0.0 if is_nan(phase) else phase)
 			+ deg_to_rad(float(stand.angle_ndeg) / 1.0e9)) * float(stand.distance_m)
 
 
@@ -569,7 +581,8 @@ func _rest(from: Vector2, time_ms: float, route: Dictionary) -> Vector2:
 		return Vector2.RIGHT
 	if route.is_empty() or not bodies.has(below):
 		return -out.normalized()
-	var led := Route.kind(bodies, below, last_flight, route) if below == _frame else ""
+	var made := _plan(last_flight, route) if not last_flight.is_empty() else {}
+	var led := str(made.get("kind", "")) if below == str(made.get("around", _frame)) else ""
 	if out.length() > float(bodies[below].radius_m) * float(route.near_radii) \
 			and (led.is_empty() or led == "clearance"):
 		return -out.normalized()

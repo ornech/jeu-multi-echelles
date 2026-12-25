@@ -234,6 +234,7 @@ func _show_ground(scene: Dictionary, establishments: Array) -> void:
 		atmospheres[low].set_shader_parameter("clear", STANDING_M * unit)
 	var away := Vector3(-ground.from_base.x, 0.0, ground.from_base.y)
 	if str(ground.base).is_empty() or float(ground.whole) < 1.0 or away.length() > BASE_SEEN_M:
+		base.leave()
 		return
 	var known: Dictionary = {}
 	for one: Dictionary in establishments:

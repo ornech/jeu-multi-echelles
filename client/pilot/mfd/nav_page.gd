@@ -358,7 +358,9 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 		if not flight.is_empty():
 			var made: Dictionary = sky.planned(flight)
 			if made.has("orbit_radius"):
-				_ring(screen, place, made.orbit_radius)
+				var centre: Vector2 = Vector2.ZERO if not made.has("around") \
+						else Flight.body_state(sky, made.around, shown).position
+				_ring(screen, place, made.orbit_radius, seen.call(centre, shown))
 			# Where the destination will be when the vessel gets there.
 			if by_hand:
 				if flight.manual.has("braking_ms"):

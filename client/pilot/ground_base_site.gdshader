@@ -5,6 +5,12 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
 
 #include "res://pilot/ground_base_light.gdshaderinc"
 
+// The surfaces of the structures (structure.gd): the slabs of the apron are the layer SLABS.
+uniform sampler2DArray tone : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray shape : repeat_enable, filter_linear_mipmap;
+const float SLABS = 5.0;
+const float SLABS_M = 32.0;
+
 uniform vec4 apron : source_color = vec4(0.4, 0.4, 0.39, 1.0);
 uniform int docks = 1;
 uniform float pads_m = 130.0;
@@ -68,10 +74,14 @@ void fragment() {
 	float cleared = smoothstep(150.0, -40.0, past(at, middle - half_way, middle + half_way)
 			+ (rough - 0.8) * 190.0);
 
-	vec3 colour = mix(apron.rgb * vec3(1.25, 1.12, 0.9) * (0.75 + 0.3 * rough), vec3(0.12, 0.118, 0.112)
+	vec3 colour = mix(apron.rgb * vec3(1.08, 1.03, 0.97) * (0.62 + 0.36 * rough), apron.rgb * 0.45
 			* (0.8 + 0.4 * rough), tarred);
 	vec2 joint = abs(fract(at / 9.0) - 0.5) * 9.0;
 	vec3 concrete = apron.rgb * (0.78 + 0.26 * rough) * (0.92 + 0.16 * chance(floor(at / 9.0)));
+	vec3 found = vec3(at / SLABS_M, SLABS);
+	vec4 laid = texture(tone, found);
+	vec3 relief = texture(shape, found).xyz;
+	concrete *= (0.45 + 1.1 * laid.r) * mix(0.6, 1.0, relief.z);
 	concrete *= 1.0 - 0.35 * max(line(4.5 - joint.x, 0.12, pixel), line(4.5 - joint.y, 0.12, pixel));
 	colour = mix(colour, concrete, slab);
 	float opaque = max(max(cleared * 0.82, tarred), slab);
@@ -98,8 +108,11 @@ void fragment() {
 
 	// The pools of light under the lamps, at night.
 	float night = 1.0 - daylight();
-	vec3 lit = lighted(max(dot(sunward, up), 0.0), 1.0);
-	lit += vec3(1.0, 0.8, 0.52) * night * (0.5 * exp(-away * away / 2600.0) + 0.16 * slab + 0.05 * cleared);
+	vec2 slope = (relief.xy * 2.0 - 1.0) * slab;
+	vec3 rises = normalize(up + mat3(MODEL_MATRIX) * vec3(slope.x, 0.0, -slope.y) / unit);
+	vec3 lit = lighted(max(dot(sunward, rises), 0.0), 1.0) * mix(1.35, 1.0, air);
+	lit += vec3(1.0, 0.8, 0.52) * night * (0.5 * exp(-away * away / 2600.0) + 0.42 * slab + 0.10 * cleared
+			+ 0.36 * smoothstep(12.0, -60.0, in_town) + 0.3 * tarred);
 	float metres_away = length(VERTEX) / unit;
 	ALBEDO = hazed(colour * lit, metres_away);
 	ALPHA = opaque;
