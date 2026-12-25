@@ -183,7 +183,7 @@ existante `client.feed_ended`.
 Les touches existantes restent :
 
 - `RECH.` ;
-- `DEST ▲` et `DEST ▼` ;
+- `DEST ↑` et `DEST ↓` ;
 - `ACC −` et `ACC +` ;
 - `DÉPART`.
 

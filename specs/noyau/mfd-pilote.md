@@ -13,7 +13,7 @@
 
 ## 1. Objet
 
-Les MFD de la vue pilote reprennent ceux du prototype `tools/deck/mfd`, eux-mêmes dessinés d'après les MFD d'Orbiter (licence MIT). Même écran, mêmes couleurs et mêmes touches latérales. Les pages sont séparées entre préparation, progression, instruments et communications ; ici, tout vient du serveur.
+Les MFD de la vue pilote reprennent ceux du prototype `tools/deck/mfd`, eux-mêmes dessinés d'après les MFD d'Orbiter (licence MIT). Même écran et mêmes touches latérales ; police, teintes et habillage ont changé à la demande de JF du 2026-12-25 (3.2). Les pages sont séparées entre préparation, progression, instruments et communications ; ici, tout vient du serveur.
 
 Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Il regarde dehors ; la touche V baisse les yeux sur la planche. Le MFD de gauche montre la carte de NAV, celui de droite le carburant de PROP. Un clic sur ROUTE, à gauche de l'écran, donne la route en chiffres ; un clic sur RADAR, au-dessus, affiche le radar.
 
@@ -52,7 +52,8 @@ Un vaisseau dont la classe ne déclare pas une propriété de la convention du v
 
 Elle vaut pour toutes les pages, présentes et à venir. **La lisibilité passe avant la quantité** : une page qui ne tient pas devient plusieurs sous-pages, jamais un texte plus petit.
 
-- **Écran** carré de 600 unités de dessin, mis à l'échelle ; fond noir ; police à chasse fixe ; couleurs d'Orbiter (vert, vert sombre, jaune, gris, rouge, ambre).
+- **Écran** carré de 600 unités de dessin, mis à l'échelle ; fond presque noir ; teintes de phosphore adoucies (vert, vert sombre, jaune, gris, rouge, ambre) ; reflet du verre et trame à peine visibles.
+- **Police** : B612 partout sur la passerelle et dans la tourelle (écrans, touches, pare-brise, marques), dessinée pour les écrans de cockpit d'avion et livrée avec le jeu (licence SIL OFL 1.1, `client/assets/fonts/OFL-B612.txt`). Ses chiffres ont tous la même largeur : une valeur qui change ne bouge pas.
 - **Trois tailles de texte**, pas d'autre : 25 unités pour le texte, 28 pour l'en-tête, 52 pour une valeur mise en avant. Un paramètre par ligne, sa valeur à droite, jamais de phrase.
 - **Touches** : une seule taille et une seule police, pour tous les écrans et pour la planche de bord ; un mot par ligne, deux lignes au plus. Sur une même page, deux touches n'ont jamais le même libellé.
 - **En haut et en bas** : les pages, quatre et quatre, dans l'ordre de `page_keys` (`client/data/pilote.json`) ; celle qui est affichée est allumée.
@@ -145,7 +146,7 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 - **RADAR** : le panneau de `radar-mfd.md`, dans l'écran, sans boutons propres. SCOPE montre le cercle, CIBLES la liste et la cible choisie. Touches :
   - **PORTÉE** : un appui passe de l'échelle automatique aux échelles fixes de `client/data/radar.json`, puis revient à l'automatique ; la touche affiche l'échelle en cours ;
   - **ÉTIQ** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04) ;
-  - **VAISS ▲ / ▼** : choisit un vaisseau nommé, les dangers d'abord puis du plus proche au plus lointain, à toute échelle ;
+  - **VAISS ↑ / ↓** : choisit un vaisseau nommé, les dangers d'abord puis du plus proche au plus lointain, à toute échelle ;
   - **JOINDRE** : ordonne de rejoindre ce vaisseau (`rendez-vous.md`, 3.4 bis) ; l'accord ou la raison du refus s'affiche sur la page (choix de JF du 2026-12-24).
 - **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`.
 
@@ -160,7 +161,6 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 
 - **Pannes simulées des capteurs** : touches PANNE CAPT. et VRAIE VAL., hachures « DOUTEUX », valeurs figées « vu à ». Le monde n'a pas de capteurs.
 - **Barre de la maquette** : vitesse du temps et saut de vol. Le temps du monde appartient au serveur.
-- **Choix de la police** : la première police installée de la liste est retenue.
 - **Pages FICHE, JOURNAL et POSITION** de la première brique. DATA remplace la fiche, NAV la position. Le journal de bord sera consulté par le robot personnel (réponse de JF du 2026-12-04).
 
 ## 4. Invariants
@@ -186,6 +186,7 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 | MP-T11 | 3.9 | Chaque touche du HUD masque puis rend son élément ; la mini-carte est vide sans vol. | exemple |
 | MP-T12 | 3.4 | Le carburant à l'arrivée affiché par PROP est celui de la fin du vol, non zéro. | non-régression |
 | MP-T13 | 3.2, 3.4 | Sans appui, touches et manette suivent le vaisseau ; la réponse à un ordre s'efface. | non-régression |
+| MP-T14 | 3.2 | La police de la passerelle contient chaque caractère des textes du client et des noms d'astres ; ses chiffres ont la même largeur. | non-régression |
 
 ## 6. Cas limites
 

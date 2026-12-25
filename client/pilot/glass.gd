@@ -7,6 +7,7 @@ extends Control
 ## registration, class and distance. Each element is switched on or off from the dashboard.
 
 
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
 const Figures := preload("res://pilot/figures.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
@@ -61,7 +62,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := InstrumentFont.PANEL
 	var centre := size / 2.0
 	if manned:
 		_labels = [Rect2(centre, Vector2.ZERO).grow(AIM)]

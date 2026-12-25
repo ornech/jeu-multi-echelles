@@ -36,7 +36,7 @@ const IMAGES := 60.0
 ## A vessel joined is this close at most, in metres: both drift together.
 const HELD_M := 50.0
 const BLIP_RADIUS := 5.0
-const COLOR_SCREEN := Color.BLACK
+const COLOR_SCREEN := Color8(3, 8, 10)
 const COLOR_RING := Color("#3f8f74")
 const COLOR_BLIP := Color("#8ff0c8")
 const COLOR_VECTOR := Color("#4fb08a")
@@ -575,7 +575,9 @@ func _say(at_point: Vector2, words: String, colour: Color, height := FONT_SIZE) 
 	drawn.append(words)
 	drawn_sizes.append(height)
 	drawn_boxes.append(Rect2(at_point.x, at_point.y - height, _width(words, height), height))
-	draw_string(font, at_point, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour)
+	draw_string(font, at_point, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour,
+			TextServer.JUSTIFICATION_NONE, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL,
+			_zoom())
 
 
 ## Writes a name of the circle where it covers no other and stays on the screen; else not at all.

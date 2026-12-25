@@ -5213,6 +5213,28 @@ func _situations() -> Dictionary[String, Dictionary]:
 		"orbiting": _orbit_message(_orbited(true), false, 7200000)}
 
 
+## The typefaces of the cockpit (mfd-pilote.md, 3.2) hold every character its texts may show, names
+## of places included, and digits of one width: no figure falls back on another face nor moves.
+func test_instrument_typefaces() -> bool:
+	var translation: Translation = load("res://locale/fr.po")
+	for font: Font in [InstrumentFont.SCREEN, InstrumentFont.PANEL]:
+		var absent := {}
+		for id: String in translation.get_message_list():
+			if not ["body.", "client.alert.", "client.mfd.", "client.pilot.", "client.radar."].any(
+					func(prefix: String) -> bool: return id.begins_with(prefix)):
+				continue
+			for c in String(translation.get_message(id)) + "".join([ProgPage.PASSED,
+					ProgPage.CURRENT, ProgPage.COMING, ProgPage.CHECKED, "→−²Δ°·—"]):
+				if not font.has_char(c.unicode_at(0)) and c.unicode_at(0) >= 32:
+					absent[c] = id
+		expect(absent.is_empty(), "%s: characters absent %s" % [font.resource_path, absent])
+		var widths := {}
+		for digit in "0123456789":
+			widths[font.get_string_size(digit, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x] = true
+		expect(widths.size() == 1, "%s: digits of one width" % font.resource_path)
+	return true
+
+
 ## The convention of the MFDs (mfd-pilote.md, 3.2): in every situation, every page and sub-page
 ## writes in the sizes of the screen, inside it, no text over another in a list; every key holds its
 ## label at the one size and font of the keys; the pages are above and below, never on the sides.
@@ -6165,10 +6187,10 @@ func test_plan_page() -> bool:
 	await _open(unit, "trip")
 	for press in 4:
 		unit.press(_whole_key(unit, "key.faster"))
-	expect(PlanPage.acceleration(screen) == 2500, "PROFIL ▼ reaches %d"
+	expect(PlanPage.acceleration(screen) == 2500, "PROFIL ↓ reaches %d"
 			% PlanPage.acceleration(screen))
 	unit.press(_whole_key(unit, "key.slower"))
-	expect(PlanPage.acceleration(screen) == 1250, "PROFIL ▲ gives %d" % PlanPage.acceleration(screen))
+	expect(PlanPage.acceleration(screen) == 1250, "PROFIL ↑ gives %d" % PlanPage.acceleration(screen))
 	await _redrawn(view)
 	for key in ["plan.col.top_speed", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
 		expect(screen.t(key) in screen.drawn, "column %s is not shown" % key)
@@ -8296,7 +8318,9 @@ func test_datapad_pages() -> bool:
 	if key != null:
 		key.pressed.emit()
 		expect(view.page == "history", "the key shows its page: %s" % view.page)
-		expect(key.get_theme_color("font_color") == Color("9dffd9"), "the key of the page shown is lit")
+		expect(key.get_theme_color("font_color") == PanelButton.LIT_LABEL
+				and side_left.get_theme_color("font_color") != PanelButton.LIT_LABEL,
+				"the key of the page shown is lit, alone")
 		expect((view.find_child("tab_contracts", true, false) as Button).get_theme_color("font_color")
 				!= Color("9dffd9"), "the other keys are lit")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
@@ -8566,6 +8590,8 @@ const Combat := preload("res://pilot/combat.gd")
 const Aftermath := preload("res://pilot/aftermath.gd")
 const Annunciator := preload("res://pilot/annunciator.gd")
 const Hull := preload("res://pilot/hull.gd")
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
+const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 
 
 ## A message received aboard the Nansen, attacked by a Polo until 55 s from now at the pace 24.

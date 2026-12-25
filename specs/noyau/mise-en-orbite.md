@@ -45,7 +45,7 @@ Le message `pilot` porte `vessel.orbit` pendant le glissement et sur le cercle, 
 
 | Page | Orbite |
 | --- | --- |
-| PLAN | l'astre est listé comme « Saturne (orbite) » ; ALT parcourt cinq altitudes, de la plus basse à la plus haute, SENS alterne DIRECT et RÉTROGRADE ; elles remplacent PROFIL ▲ et ▼. L'estimation donne altitude, sens et durée d'un tour. À l'ouverture : l'altitude la plus haute, au-delà des anneaux de Saturne. Hors d'un quai, un changement règle aussitôt la manette. L'astre déjà orbité n'est pas listé. |
+| PLAN | l'astre est listé comme « Saturne (orbite) » ; ALT parcourt cinq altitudes, de la plus basse à la plus haute, SENS alterne DIRECT et RÉTROGRADE ; elles remplacent PROFIL ↑ et ↓. L'estimation donne altitude, sens et durée d'un tour. À l'ouverture : l'altitude la plus haute, au-delà des anneaux de Saturne. Hors d'un quai, un changement règle aussitôt la manette. L'astre déjà orbité n'est pas listé. |
 | PLAN, toute destination | HORS PORTÉE dans la liste quand la réserve pleine ne suffit pas ; l'estimation donne alors les deux valeurs, « 20,7 UA > 8,0 UA » |
 | NAV | carte centrée sur l'astre, avec le cercle ; vitesse et altitude par rapport à lui ; titre « ORBITE : Saturne · 87 348 km » |
 | PROG | deux étapes, Émergence et En orbite |

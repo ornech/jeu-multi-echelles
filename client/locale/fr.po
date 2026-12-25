@@ -1576,10 +1576,10 @@ msgid "client.mfd.data.status.joined"
 msgstr "VOUS A REJOINT"
 
 msgid "client.mfd.key.previous_vessel"
-msgstr "VAISS\n▲"
+msgstr "VAISS\n↑"
 
 msgid "client.mfd.key.next_vessel"
-msgstr "VAISS\n▼"
+msgstr "VAISS\n↓"
 
 msgid "client.mfd.key.join"
 msgstr "JOINDRE"
@@ -1807,16 +1807,16 @@ msgid "client.mfd.key.search"
 msgstr "RECH"
 
 msgid "client.mfd.key.previous"
-msgstr "DEST\n▲"
+msgstr "DEST\n↑"
 
 msgid "client.mfd.key.next"
-msgstr "DEST\n▼"
+msgstr "DEST\n↓"
 
 msgid "client.mfd.key.slower"
-msgstr "PROFIL\n▲"
+msgstr "PROFIL\n↑"
 
 msgid "client.mfd.key.faster"
-msgstr "PROFIL\n▼"
+msgstr "PROFIL\n↓"
 
 msgid "client.mfd.key.depart"
 msgstr "DÉPART"
@@ -4181,10 +4181,10 @@ msgid "client.mfd.key.off"
 msgstr "OFF"
 
 msgid "client.mfd.key.previous_slot"
-msgstr "EMPL\n▲"
+msgstr "EMPL\n↑"
 
 msgid "client.mfd.key.next_slot"
-msgstr "EMPL\n▼"
+msgstr "EMPL\n↓"
 
 msgid "client.mfd.key.prograde"
 msgstr "DIR"
@@ -4290,6 +4290,21 @@ msgstr "MARINE"
 
 msgid "client.mfd.comm.paid_police"
 msgstr "POLICE"
+
+msgid "client.pilot.mark.screen"
+msgstr "MFD {n}"
+
+msgid "client.pilot.mark.oxygen"
+msgstr "O₂ SECOURS"
+
+msgid "client.pilot.mark.exit"
+msgstr "ISSUE 1"
+
+msgid "client.pilot.mark.breakers"
+msgstr "DISJ A 1-18"
+
+msgid "client.pilot.mark.supply"
+msgstr "BUS B 28 V"
 
 msgid "client.pilot.hud.title"
 msgstr "HUD"

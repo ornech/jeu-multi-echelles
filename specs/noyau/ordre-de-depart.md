@@ -78,7 +78,7 @@ Touches latérales :
 | Touche | Effet |
 | --- | --- |
 | RECH. | ouvre la saisie : les caractères tapés vont à la recherche, Retour arrière efface, Entrée ou Échap ferment la saisie ; pendant la saisie, E et Échap n'ont pas leur effet habituel |
-| DEST ▲ / DEST ▼ | station précédente ou suivante de la liste filtrée |
+| DEST ↑ / DEST ↓ | station précédente ou suivante de la liste filtrée |
 | ACC − / ACC + | cran précédent ou suivant de `accelerations_mm_s2` (`client/data/pilote.json`), parmi ceux qui ne dépassent pas `max_acceleration_mm_s2` |
 | DÉPART | envoie l'ordre pour la station choisie et le cran réglé ; inactive sans station choisie ou hors de portée |
 

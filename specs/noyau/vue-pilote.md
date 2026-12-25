@@ -97,7 +97,7 @@ Schémas : `sky.schema.json` et `pilot.schema.json`, à ajouter dans `schemas/pr
 
 ### 3.5 Vue pilote (Godot)
 
-À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord. Échap ou E la referme. Le pilote a **deux regards**, que la touche V ou la touche de la planche échange (choix de JF du 2026-12-25) : **dehors**, à l'ouverture, le pare-brise occupe presque toute la vue, dans une cabine dessinée, avec une planche basse (bande d'état, lampe, touches du HUD, gaz, saut) ; **à bord**, deux grands MFD sous une bande de pare-brise. Le HUD : `mfd-pilote.md`, 3.9.
+À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord. Échap ou E la referme. Le pilote a **deux regards**, que la touche V ou la touche de la planche échange (choix de JF du 2026-12-25) : **dehors**, à l'ouverture, le pare-brise occupe presque toute la vue, dans une cabine dessinée, avec une planche basse (bande d'état, lampe, touches du HUD, gaz, saut) ; **à bord**, deux grands MFD sous une bande de pare-brise. La cabine et la planche sont de métal usé (demande de JF du 2026-12-25) : tôles vissées, peinture écaillée, bandes orange, marques peintes, lueur ambre sous la casquette ; ce décor ne prend rien de plus sur la vue extérieure et n'informe de rien. Le HUD : `mfd-pilote.md`, 3.9.
 
 **Pare-brise.** C'est une scène 3D de Godot, vue par une caméra placée au vaisseau, dans le plan commun ; le haut de l'image est la normale du plan. Elle contient :
 

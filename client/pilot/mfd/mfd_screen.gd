@@ -5,6 +5,7 @@ extends Control
 ## shown, and first which of its sub-pages: what does not fit at a size one can read goes to another
 ## sub-page, never to smaller characters. Every value of the world comes from the messages the sky state keeps.
 
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
 const Figures := preload("res://pilot/figures.gd")
 const Courses := preload("res://panels/courses.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
@@ -55,18 +56,16 @@ const LINE := 38.0
 ## The baseline of the first line under the title, and the left and right margins.
 const TOP := 128.0
 const MARGIN := 12.0
-const GREEN := Color8(0, 255, 0)
+const BACK := Color8(3, 8, 10)
+const GREEN := Color8(122, 240, 178)
 ## The names of the parameters.
-const LABEL := Color8(190, 220, 200)
-const GREEN_DIM := Color8(0, 128, 0)
-const YELLOW := Color8(255, 255, 0)
-const GREY := Color8(224, 224, 224)
-const GREY_DIM := Color8(144, 144, 144)
-const RED := Color8(255, 96, 96)
-const AMBER := Color8(255, 176, 0)
-## Installed families, the first found kept.
-const FAMILIES := ["DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", "Noto Mono",
-		"Courier 10 Pitch", "FreeMono"]
+const LABEL := Color8(166, 190, 188)
+const GREEN_DIM := Color8(38, 116, 92)
+const YELLOW := Color8(255, 214, 92)
+const GREY := Color8(222, 230, 230)
+const GREY_DIM := Color8(132, 146, 150)
+const RED := Color8(255, 92, 78)
+const AMBER := Color8(255, 158, 44)
 
 var sky: SkyState
 ## The aboard view whose cargo the CARGO page shows (one source for the hold).
@@ -115,7 +114,7 @@ var gift_at := 0
 var slot_at := 0
 ## RAVIT pressed once: the second press orders.
 var refuel_armed := false
-var font: Font
+var font: Font = InstrumentFont.SCREEN
 ## The texts of the last image, in the order drawn.
 var drawn := PackedStringArray()
 ## Where each text of `drawn` starts, in the same order: its left edge and its baseline.
@@ -123,19 +122,6 @@ var drawn_at := PackedVector2Array()
 ## The size of each, and its box on the 600-unit drawing.
 var drawn_sizes := PackedInt32Array()
 var drawn_boxes: Array[Rect2] = []
-
-
-func _init() -> void:
-	var installed := OS.get_system_fonts()
-	font = ThemeDB.fallback_font
-	for family: String in FAMILIES:
-		if family in installed:
-			var system := SystemFont.new()
-			system.font_names = PackedStringArray([family])
-			# Sharp at any size of the screen.
-			system.multichannel_signed_distance_field = true
-			font = system
-			break
 
 
 func _process(_delta: float) -> void:
@@ -166,7 +152,7 @@ func _draw() -> void:
 	if sky == null:
 		return
 	draw_set_transform(_origin(), 0.0, Vector2(_scale(), _scale()))
-	draw_rect(Rect2(0, 0, SIDE, SIDE), Color.BLACK)
+	draw_rect(Rect2(0, 0, SIDE, SIDE), BACK)
 	text(MARGIN, 32, "%s %s" % [texts.text("client.pilot.page." + page),
 			t("sub." + sub()) if not sub().is_empty() else ""], GREY, TITLE_SIZE)
 	right(SIDE - MARGIN, 32, clock(time_ms()), GREY)
@@ -591,7 +577,9 @@ func say(at: Vector2, content: String, alignment: HorizontalAlignment, width: fl
 	drawn_at.append(at)
 	drawn_sizes.append(size)
 	drawn_boxes.append(Rect2(left, at.y - size, room, size))
-	draw_string(font, at, content, alignment, width, size, colour)
+	# The glyphs are drawn at the size they have on the screen, not stretched to it.
+	draw_string(font, at, content, alignment, width, size, colour, TextServer.JUSTIFICATION_NONE,
+			TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, _scale())
 
 
 func width_of(content: String, size := FONT_SIZE) -> float:
@@ -671,7 +659,7 @@ func note(content: String, colour: Color) -> void:
 		else:
 			lines.append(word)
 	var top := SIDE - 10.0 - lines.size() * 32.0
-	draw_rect(Rect2(0, top, SIDE, SIDE - top), Color.BLACK)
+	draw_rect(Rect2(0, top, SIDE, SIDE - top), BACK)
 	draw_line(Vector2(0, top), Vector2(SIDE, top), colour, 2.0)
 	for at in lines.size():
 		text(MARGIN, top + 28.0 + at * 32.0, lines[at], colour)

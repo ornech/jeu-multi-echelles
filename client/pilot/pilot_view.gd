@@ -52,11 +52,15 @@ const Annunciator := preload("res://pilot/annunciator.gd")
 const AlertStrip := preload("res://pilot/mfd/alert_strip.gd")
 const AlarmLamp := preload("res://pilot/mfd/alarm_lamp.gd")
 
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
+
 const FRAME := Color("161c23")
-## The height of the windshield left above the MFDs, for a window 900 pixels high.
+## What is painted on the metal: the left post, the right one, the left wing, the right one.
+const MARKS := ["oxygen", "exit", "breakers", "supply"]
 ## What the red light makes of the metal of the cabin, and how fast it comes.
 const RED_LIGHT := Color(2.0, 0.42, 0.36)
 const RED_PER_S := 0.8
+## The height of the windshield left above the MFDs, for a window 900 pixels high.
 const BOARD_GLASS := 128.0
 ## The distance under which the radar shows a vessel as being alongside, in metres.
 const ALONGSIDE_M := 1000.0
@@ -117,6 +121,8 @@ var _answer_until_ms := 0
 
 func _init(catalogue: RefCounted) -> void:
 	texts = catalogue
+	theme = Theme.new()
+	theme.default_font = InstrumentFont.PANEL
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
 	var back := ColorRect.new()
 	back.color = FRAME
@@ -148,10 +154,12 @@ func _init(catalogue: RefCounted) -> void:
 	annunciator = Annunciator.new(texts)
 	annunciator.radar = radar
 	glass.contact_settings = settings.contacts
+	cabin.marks = PackedStringArray(MARKS.map(
+			func(name: String) -> String: return texts.text("client.pilot.mark." + name)))
 	add_child(cabin)
 	# The left MFD is removed from the cockpit. The two retained positions are NAV and PROP.
 	for first: String in settings.pages:
-		var unit := MfdUnit.new(settings.page_keys, texts)
+		var unit := MfdUnit.new(settings.page_keys, texts, units.size() + 1)
 		unit.screen.sky = sky
 		unit.screen.settings = settings
 		unit.page_chosen.connect(show_page.bind(units.size()))
@@ -263,6 +271,7 @@ func _lay_out() -> void:
 			else size.y - Dashboard.ROOM.y * zoom
 	cabin.visible = not manned
 	cabin.size = size
+	cabin.zoom = zoom
 	cabin.bar = 0.0 if at_board else 30.0 * zoom
 	cabin.dash = top
 	cabin.slope = 0.0 if at_board else 68.0 * zoom

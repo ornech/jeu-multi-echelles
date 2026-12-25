@@ -7,6 +7,7 @@ signal silence_asked
 signal surrender_asked
 
 const Alarms := preload("res://pilot/alarms.gd")
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 const DARK := Color("0b1114")
 const EDGE := Color("2c3a45")
@@ -35,7 +36,7 @@ var _notice := Label.new()
 
 func _init(catalogue: RefCounted) -> void:
 	texts = catalogue
-	font = ThemeDB.fallback_font
+	font = InstrumentFont.SCREEN
 	clip_contents = true
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -129,7 +130,9 @@ func _write(at: Vector2, words: String, height: int, colour: Color) -> void:
 	if bare:
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 8,
 				Color(0.02, 0.03, 0.04, 0.75))
-	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour)
+	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour,
+			TextServer.JUSTIFICATION_NONE, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL,
+			_zoom())
 
 
 func _width(cell: Array) -> float:

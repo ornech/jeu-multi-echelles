@@ -13,6 +13,7 @@ signal target_nearest_asked
 signal lock_asked
 signal range_asked
 
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
 const Figures := preload("res://pilot/figures.gd")
 const Combat := preload("res://pilot/combat.gd")
 const HUD := Color("b9d3cd")
@@ -147,7 +148,7 @@ func _paint_mark(point: Vector3, length: float, colour: Color) -> void:
 				tip - Vector2(0, corner.y * half * 0.4)]), colour, 1.8, true)
 	# The turret has its instruments for the distance.
 	if not manned:
-		draw_string(ThemeDB.fallback_font, at + Vector2(half + 8, 5), length_of(point.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
+		draw_string(InstrumentFont.PANEL, at + Vector2(half + 8, 5), length_of(point.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
 
 
 ## Where to aim for a projectile fired now to meet the attacker, as the radar computes it.

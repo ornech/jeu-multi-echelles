@@ -33,7 +33,7 @@ La page suit l'ordre de priorité de NAV :
 
 ### 3.2 Étapes du trajet
 
-Chaque étape porte son nom, son heure de jeu et son état : passée (●), en cours (▶), à venir (○). L'étape en cours est la dernière dont l'heure est passée ; le temps restant jusqu'à l'étape suivante est affiché à côté d'elle.
+Chaque étape porte son nom, son heure de jeu et son état : passée (●), en cours (▶), à venir (∘). L'étape en cours est la dernière dont l'heure est passée ; le temps restant jusqu'à l'étape suivante est affiché à côté d'elle.
 
 - Vol ordinaire : départ, inversion, arrivée.
 - Dégagement : départ, inversion, fin du dégagement, puis « saut » sans heure (il dépend du pilote).
@@ -66,7 +66,7 @@ Aucun.
 
 ## 5. Tests
 
-- PG-1 (client) : en vol avant la bascule, le départ est l'étape en cours (▶), l'inversion et l'arrivée sont à venir (○), chacune avec son heure ; le temps restant jusqu'à l'inversion est affiché.
+- PG-1 (client) : en vol avant la bascule, le départ est l'étape en cours (▶), l'inversion et l'arrivée sont à venir (∘), chacune avec son heure ; le temps restant jusqu'à l'inversion est affiché.
 - PG-2 (client) : un dégagement montre l'étape « fin du dégagement » puis « saut » sans heure ; un saut montre le début et l'émergence.
 - PG-3 (client) : à quai avec une station choisie atteinte par un vol, équipage tout à bord et soute arrimée, la liste affiche « PRÊT » ; avec un membre hors du vaisseau et un conteneur non verrouillé, elle affiche « 1 / 2 à bord », « 1 non arrimé » et deux avertissements.
 - PG-4 (client) : pour un saut dont la distance × surcharge dépasse la réserve mais pas la capacité, la ligne de réserve dit « à recharger » ; au-delà de la capacité, « insuffisante ».

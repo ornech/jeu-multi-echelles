@@ -400,7 +400,7 @@ static func _map(screen: Control, flight: Dictionary, shown: float, view: String
 
 ## An orbit around `centre`, `place` giving the point of the screen for a position.
 static func _ring(screen: Control, place: Callable, radius: float, centre := Vector2.ZERO,
-		colour := Color(0.0, 0.5, 0.0)) -> void:
+		colour := Color8(38, 116, 92)) -> void:
 	var circle := PackedVector2Array()
 	for step in 181:
 		circle.append(place.call(centre + Vector2.from_angle(TAU * step / 180.0) * radius))

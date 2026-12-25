@@ -14,6 +14,7 @@ const AlertStrip := preload("res://pilot/mfd/alert_strip.gd")
 const AlarmLamp := preload("res://pilot/mfd/alarm_lamp.gd")
 const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
+const Metal := preload("res://pilot/metal.gd")
 
 ## The size of the dashboard for a window 900 pixels high.
 const ROOM := Vector2(1290, 184)
@@ -22,8 +23,6 @@ const STRIP := Vector2(620, 62)
 const LAMP := Vector2(112, 50)
 const THROTTLE := 330.0
 const LEVER := 380.0
-const PLATE := Color("0f151a")
-const RIM := Color("34424d")
 
 var strip: AlertStrip
 var lamp: AlarmLamp
@@ -33,7 +32,9 @@ var gaze_key: Button
 ## The switch of each element of the windshield.
 var switches: Dictionary[String, Button] = {}
 var _titles: Array[Label] = []
+## The plates under the instruments; the jump lever has the last one, banded black and yellow.
 var _plates: Array[Rect2] = []
+var _zoom := 1.0
 var _words: RefCounted
 
 
@@ -69,6 +70,7 @@ func show_elements(shown: Dictionary[String, bool]) -> void:
 ## The dashboard from the height `top` of the view down, `zoom` times its size.
 func place_outside(top: float, zoom: float) -> void:
 	_show_all(true)
+	_zoom = zoom
 	gaze_key.text = _words.text("client.pilot.gaze.board")
 	var middle := size.x / 2.0
 	var together := (STRIP.x + 16.0 + LAMP.x) * zoom
@@ -109,6 +111,7 @@ func place_outside(top: float, zoom: float) -> void:
 ## The lamp and the key alone, on each side of a windshield `height` high.
 func place_board(height: float, zoom: float) -> void:
 	_show_all(false)
+	_zoom = zoom
 	_plates.clear()
 	gaze_key.text = _words.text("client.pilot.gaze.outside")
 	PanelButton.fit(gaze_key, zoom)
@@ -139,6 +142,14 @@ func _plate(x: float, width: float, line: float, zoom: float) -> void:
 
 
 func _draw() -> void:
+	Metal.wear(self, _zoom, 40.0)
+	if _plates.is_empty():
+		return
+	Metal.plate(self, Rect2(strip.position, strip.size).merge(Rect2(lamp.position, lamp.size)).grow(
+			9.0 * _zoom), _zoom, Metal.FACE, false)
+	Metal.hollow(self, Rect2(strip.position, strip.size).grow(3.0 * _zoom), _zoom)
 	for plate in _plates:
-		draw_rect(plate, PLATE)
-		draw_rect(plate, RIM, false, 1.5)
+		Metal.plate(self, plate, _zoom, Metal.LIGHT, false)
+	var last := _plates[-1]
+	Metal.hazard(self, Rect2(last.position + Vector2(10.0, -7.0) * _zoom,
+			Vector2(last.size.x - 20.0 * _zoom, 7.0 * _zoom)), _zoom)

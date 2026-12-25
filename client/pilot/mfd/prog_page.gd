@@ -8,7 +8,7 @@ const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 
 const PASSED := "●"
 const CURRENT := "▶"
-const COMING := "○"
+const COMING := "∘"
 const CHECKED := "✓"
 const WARNED := "!"
 const UNKNOWN := "·"

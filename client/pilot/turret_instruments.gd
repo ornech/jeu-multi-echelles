@@ -4,6 +4,7 @@ extends Control
 ## side what is known of the target selected. Everything has a dark edge to be read on a lit planet. It
 ## holds the selection; the targets themselves are given each frame by the pilot view.
 
+const InstrumentFont := preload("res://pilot/instrument_font.gd")
 const Figures := preload("res://pilot/figures.gd")
 const INK := Color("b9d3cd")
 const DIM := Color("8fa6a0")
@@ -35,7 +36,7 @@ var _attacked_by := ""
 var _follows := false
 ## The range set before the attacker showed up, given back once it is gone.
 var _range_before := 0.0
-var _font := ThemeDB.fallback_font
+var _font := InstrumentFont.PANEL
 var _shadow := _soft_shadow()
 
 

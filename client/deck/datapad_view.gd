@@ -280,7 +280,7 @@ func _card(row: Dictionary) -> void:
 		button.add_theme_font_size_override("font_size", 13)
 		PanelButton.style(button)
 		for state: String in ["normal", "hover", "pressed", "disabled"]:
-			(button.get_theme_stylebox(state) as StyleBoxFlat).set_content_margin_all(8)
+			button.get_theme_stylebox(state).set_content_margin_all(8)
 		button.pressed.connect(func() -> void: close_requested.emit(int(row.contract)))
 		card.add_child(button)
 
