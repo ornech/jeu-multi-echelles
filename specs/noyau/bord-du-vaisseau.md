@@ -62,6 +62,7 @@ Un personnage à bord perçoit tout l'équipage de son vaisseau, dans sa pièce 
 Après la connexion, l'écran est la vue du bord, sans liste. Elle reprend de `tools/deck`, en les adaptant à un plan reçu :
 
 - dessin en couches : coque, sols, mobilier, cloisons, portes, lumières, d'après `plan` ;
+- lampes des pièces peintes d'avance dans une carte de lumière que les couches lisent ; elle n'est refaite que quand une porte bouge ou que l'éclairage change, à dix images par seconde au plus en vue du joueur. Aucune lampe de pièce n'éclaire directement une couche de la taille du pont ;
 - coque générée autour des pièces (enveloppe à marge fixe) ;
 - nez vitré devant la pièce dont le genre en a un dans `client/data/bord.json` : posé sur sa cloison tournée à l'opposé du milieu du vaisseau, cloison ouverte sur toute la largeur du nez, segments vitrés et seuil repris du prototype, compris dans la coque (modifiée par `docs/decisions/2026-12-05-immersion-a-bord.md`, IM2) ;
 - mobilier et apparence de chaque genre de pièce lus dans `client/data/bord.json` (réglage d'affichage, non valeur du monde) ; un genre absent du fichier reçoit un sol neutre sans mobilier ;
@@ -111,6 +112,7 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 | BV-T10 | 3.4 | Après la connexion, la vue du bord est affichée, sans liste de vues. | exemple |
 | BV-T11 | 3.4 | La pièce dont le genre a un nez le reçoit du côté opposé au milieu du vaisseau, hors de toute pièce et dans la coque ; sa cloison est ouverte devant le nez. | exemple |
 | BV-T12 | 3.4, 3.5 | Un poste `mfd` du plan ouvre sa seule page, en lecture seule ; une page inconnue n'ouvre rien ; une place `sit` assoit puis relève le personnage, sans requête au monde. | exemple |
+| BV-T13 | 3.4 | Avec un port de plusieurs dizaines de lampes, aucune n'éclaire les couches du pont ; la carte de lumière est refaite quand une porte bouge, et pas quand rien ne change. | exemple |
 
 ## 6. Cas limites
 

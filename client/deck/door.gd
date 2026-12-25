@@ -12,6 +12,9 @@ var wanted_open := false
 var manual := false
 var length := 1.4
 var centre := Vector2.ZERO
+## The leaves slid: what they hide of the light changed.
+signal moved
+
 var _occluders: Array[LightOccluder2D] = []
 var _lamp: Node2D
 @export var control_box_size_m := Vector2(0.26, 0.18)
@@ -122,6 +125,7 @@ func advance(delta: float, wanted: bool) -> void:
 	var slide := openness * length * PX * 0.5 * 0.94
 	_occluders[0].position.x = -slide
 	_occluders[1].position.x = slide
+	moved.emit()
 	queue_redraw()
 	_lamp.queue_redraw()
 	_controls.queue_redraw()

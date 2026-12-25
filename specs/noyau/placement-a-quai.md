@@ -14,7 +14,7 @@
 
 - **PQ-R1.** Le décalage est calculé par le client seul, à partir de la scène du vaisseau et du plan de la station.
 - **PQ-R2.** Le sas est prioritaire : le décalage aligne la porte de jonction de la station sur la porte extérieure du sas, comme avant.
-- **PQ-R3.** La zone de déchargement de la rampe est le rectangle qui va du seuil de la rampe jusqu'au pied de la zone de dépôt, sur la largeur de la porte. Si elle recouvre une pièce de la station, le client le signale (une fois par poste et par classe) comme défaut de scène ; il ne déplace rien de plus.
+- **PQ-R3.** La zone de déchargement de la rampe est le rectangle qui va du seuil de la rampe jusqu'à son pied, sur la largeur de la porte ; les places des conteneurs, au-delà, évitent d'elles-mêmes les bâtiments (`conteneurs.md`, R17 bis). Si elle recouvre une pièce de la station, le client le signale (une fois par poste et par classe) comme défaut de scène ; il ne déplace rien de plus.
 
 ## 3. Tests
 

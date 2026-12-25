@@ -96,7 +96,8 @@ Hors périmètre :
 
 - R15. La logistique de chaque station prépare ensemble les conteneurs d'une même part de contrat. Tous les conteneurs demandés par une acceptation au tick t sont prêts à max(t, prêt du lot précédent à cette station) + durée de préparation. Exemple : trois conteneurs demandés par la même acceptation sont tous prêts à t+30.
 - R16. Un conteneur ouvert ou complété par une acceptation alors qu'il est au stockage sans préparation entre en préparation. Un conteneur complété pendant sa préparation garde son tick de fin de préparation.
-- R17. Quand sa préparation se termine, le conteneur passe du stockage à la zone de dépôt (fait `cargo.container.staged`). Le client montre le conteneur sur la zone de dépôt dès ce fait, et seulement d'après ce fait (B4.5). Il n'y a ni animation propre, ni représentation des porteurs dans ce bloc (section 7).
+- R17. Quand sa préparation se termine, le conteneur passe du stockage à la zone de dépôt (fait `cargo.container.staged`). Le client montre le conteneur sur la zone de dépôt dès ce fait, et seulement d'après ce fait (B4.5). Un cavalier-porteur automatique l'apporte à sa place et vient chercher les conteneurs livrés ou retournés au stockage. Il n'est qu'une représentation du client : aucun fait ne le décrit et il ne retarde rien dans le noyau.
+- R17 bis. Le client calcule l'aire de chargement à partir de l'écoutille du vaisseau et de ce qui l'entoure au quai : une place par conteneur, une aire de livraison pour ceux qui sortent de la soute, et le sol où le personnage marche autour de chacun. Un conteneur posé au sol est toujours à portée du personnage, quels que soient le vaisseau et le quai. Un conteneur garde sa place tant qu'il reste au sol. Sont exclus de la prise les conteneurs encore sur le cavalier-porteur et ceux qu'il vient chercher.
 - R18. La notification `logistics.containers.available` est émise pour le transporteur quand le dernier de ses conteneurs en préparation à cette station arrive sur la zone de dépôt. Elle porte le nombre de ses conteneurs présents sur cette zone. Elle est destinée au Datapad. Son affichage attend B8 ; d'ici là, le client l'affiche dans sa ligne d'état.
 
 ### 3.6 Départ sans les conteneurs et nouvelle demande
@@ -173,7 +174,10 @@ Codes de refus nouveaux :
 | CT-T10 | CT-I5, R10 | Rejeu complet et rejeu depuis un instantané donnent les mêmes conteneurs, avec les mêmes identifiants et les mêmes lignes. | métamorphique |
 | CT-T11 | R11 | Une acceptation au-delà du stock est refusée avec `cargo_stock_insufficient`, sans changer l'état ni le FactLog. | négatif |
 | CT-T12 | CT-I8 | La garde des identifiants de catalogue ne trouve aucune valeur du format dans le noyau. | négatif |
-| CT-T13 | R17 | Le client montre sur la zone de dépôt autant de conteneurs que l'état qu'il reçoit, ni plus ni moins. | client |
+| CT-T13 | R17 | Le client montre sur la zone de dépôt, au sol ou sur le cavalier-porteur, autant de conteneurs que l'état qu'il reçoit, ni plus ni moins. | client |
+| CT-T15 | R17 bis | Pour chaque vaisseau à rampe, le personnage marche de la soute à chaque conteneur du quai et peut le prendre. | client |
+| CT-T16 | R17 | Un conteneur nouvellement déposé arrive sur le cavalier-porteur, puis se prend au sol. | client |
+| CT-T17 | R17 | Un conteneur livré est emporté par le cavalier-porteur ; il ne se prend plus. | client |
 
 Les tests de cargaison existants (CG-T05, CG-T11, CG-T12) sont adaptés à R2, R3 et CT-I2. Les empreintes de référence qui contiennent la convention de cargaison sont mises à jour une fois, avec la fiche du format.
 
@@ -183,7 +187,7 @@ Les tests de cargaison existants (CG-T05, CG-T11, CG-T12) sont adaptés à R2, R
 | --- | --- |
 | une seule équipe abstraite par station, qui traite un lot de contrat à la fois | des équipes, des véhicules et des PNJ en nombre fini, en parallèle |
 | durée fixe de 30 ticks par lot de conteneurs d'une même part | durée qui dépend de la distance du stockage, de l'équipe et du véhicule |
-| porteurs et véhicule non représentés : le conteneur apparaît sur la zone de dépôt | PNJ de manutention visibles et suivant l'état réel (B4.5, avec B5) |
+| cavalier-porteur montré par le client seul, un par quai, sans place ni durée dans le noyau | véhicules et PNJ de manutention en nombre fini, suivant l'état réel (B4.5, avec B5) |
 | zone de dépôt sans limite de place | surface du tarmac et emplacements numérotés |
 | stockage de la station sans capacité ni position | entrepôt de la station modélisé |
 | notification affichée dans la ligne d'état | Datapad (B8) |
@@ -199,6 +203,8 @@ Les tests de cargaison existants (CG-T05, CG-T11, CG-T12) sont adaptés à R2, R
 | lieu d'un conteneur (stockage, zone de dépôt, soute) | `ContainerPlace` |
 | zone de dépôt (lieu du tarmac où la logistique dépose les conteneurs) | `DropZone` |
 | préparation (travail de la logistique avant la zone de dépôt) | `Preparation` |
+| cavalier-porteur (véhicule automatique du quai) | `StraddleCarrier` |
+| aire de chargement (places, aire de livraison et sol libre au pied de la rampe) | `LoadingGround` |
 | transporteur (personnage qui a accepté la part) | `carrier` |
 | remettre à disposition (intention) | `restage` |
 

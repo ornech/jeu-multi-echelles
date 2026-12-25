@@ -768,6 +768,8 @@ Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF
 | ligne de conteneur (bien, quantité, part de contrat éventuelle) | `ContainerLine` |
 | lieu d'un conteneur (stockage, zone de dépôt, soute) | `ContainerPlace` |
 | zone de dépôt (lieu du tarmac où la logistique dépose les conteneurs) | `DropZone` |
+| aire de chargement (au pied de la rampe : places des conteneurs, aire de livraison et sol où marcher ; client) | `LoadingGround` |
+| cavalier-porteur (véhicule automatique du quai qui pose et reprend les conteneurs ; client) | `StraddleCarrier` |
 | exosquelette (équipement de manutention embarqué ; un seul usage à la fois) | `Exoskeleton` |
 | rampe (accès de la soute ; fermée, en ouverture, ouverte, en fermeture) | `Ramp` |
 | emplacement de soute (place numérotée d'un conteneur dans une soute) | `HoldSlot` |

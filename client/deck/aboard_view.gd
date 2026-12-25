@@ -86,6 +86,7 @@ const JumpPassage := preload("res://pilot/jump_passage.gd")
 const Starfield := preload("res://deck/starfield.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
+const LightMap := preload("res://deck/light_map.gd")
 const Door := preload("res://deck/door.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const DoorMaintenance := preload("res://deck/door_maintenance.gd")
@@ -95,6 +96,9 @@ const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
 const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
 const TarmacMarks := preload("res://deck/tarmac_marks.gd")
+const LoadingGround := preload("res://deck/loading_ground.gd")
+const StraddleCarrier := preload("res://deck/straddle_carrier.gd")
+const Staging := preload("res://deck/staging.gd")
 const STATION_CATALOG := "res://data/stations.json"
 const PROVISIONAL_STATION := "res://data/station_provisional.json"
 const Crowd := preload("res://deck/crowd.gd")
@@ -277,6 +281,8 @@ var _hand_items: Dictionary = {}
 var _functions: Array = []
 ## The beam of a carried lamp around the character: lit while an item gives `eclairer`.
 var _hand_lamp: PointLight2D
+## The faint light around the character.
+var _glow: PointLight2D
 ## The carried item in hand, zero when the hand is empty: an action needs it to allow it.
 var _hand_item := 0
 var _punch_cooldown := 0.0
@@ -372,9 +378,12 @@ var red_share := 0.0:
 		red_share = share
 		if _ambient != null:
 			_ambient.color = AMBIENT.lerp(RED_AMBIENT, share)
+		if _light_map != null:
+			_light_map.ambient = AMBIENT.lerp(RED_AMBIENT, share)
 		if _drawing != null:
 			_drawing.redden(share)
 var _ambient: CanvasModulate
+var _light_map: LightMap
 var _station_ambience: StationAmbience
 var _vessel_ambience := VesselAmbience.new()
 var _port_signs: PortSigns
@@ -385,8 +394,9 @@ var _training_target_room := ""
 var _training_target_hits := 0
 var cargo_positions := {}
 var cargo_piece := ""
-var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
-var delivery_area := Rect2(10.0, 9.5, 5.0, 2.0)
+var _staging := Staging.new()
+var _ground_key: Array = []  # what the loading ground was last computed from
+var _carrier: StraddleCarrier
 var _dock_layer: Layer
 var _dock_drawn: Array = []  # what the ground markings were last drawn from
 var _airlock_lamp_drawn: Array = []
@@ -572,6 +582,8 @@ func _ready() -> void:
 	_find_interiors(INTERIORS)
 	_viewport = SubViewport.new()
 	_viewport.handle_input_locally = false
+	# The sheets of the light map are on the same world, for its own viewports only.
+	_viewport.canvas_cull_mask = 1
 	add_child(_viewport)
 	_shot_sound = ShotSound.new()
 	add_child(_shot_sound)
@@ -807,6 +819,7 @@ func receive(message: Dictionary) -> void:
 		_ramp_fraction = 1.0 if ramp == 2 else 0.0
 	market = message.get("market", [])
 	_sync_cargo_positions()
+	_follow_staging()
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()
 	if _slot_layer != null:
@@ -1715,6 +1728,7 @@ func _presume_delivery(id: int) -> void:
 	item["slot"] = 0
 	item["locked"] = false
 	_presumed_delivery = {"id": id, "item": item, "confirmed": false}
+	_staging.unload(id)
 	carrying_container = -1
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	drop_zone = _with_presumed_delivery(drop_zone)
@@ -1748,6 +1762,7 @@ func _revert_presumed_delivery() -> void:
 	var id := int(_presumed_delivery.id)
 	var item: Dictionary = _presumed_delivery.item
 	_presumed_delivery = {}
+	_staging.unload(id, true)
 	drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	item["slot"] = int(_cargo_by_id(id).get("slot", item.get("slot", 0)))
@@ -1775,6 +1790,7 @@ func delivery_result(answer: Dictionary) -> void:
 		if not _presumed_delivery.is_empty():
 			_presumed_delivery.confirmed = true
 			_received_ids.append(int(_presumed_delivery.id))
+			_follow_staging()
 		# Only the hands of this crate are freed: the next one may already be carried.
 		if carrying_container == id or id < 0:
 			carrying_container = -1
@@ -2342,7 +2358,7 @@ func _world_interactions() -> Array:
 				candidates.append({"action": "release", "distance": 1.0e6, "priority": 20})
 			if carrying_container >= 0 and not _carrying_staged() and _delivery_near():
 				candidates.append({"action": "delivery", "distance":
-						position_m.distance_to(delivery_area.get_center()), "priority": 80})
+						position_m.distance_to(_loading_ground().pad.get_center()), "priority": 80})
 			elif carrying_container < 0 and _staged_near() >= 0:
 				candidates.append({"action": "pickup", "distance": 0.0, "priority": 85})
 			elif _cargo_door_near():
@@ -2542,7 +2558,9 @@ func _station_entry_point() -> Vector2:
 
 
 func _delivery_near() -> bool:
-	return outside and delivery_area.grow(0.35).has_point(position_m)
+	var ground := _loading_ground() if outside else null
+	return ground != null and (ground.pad.grow(0.6).has_point(position_m)
+			or ground.pad.has_point(_carried_centre()))
 
 
 func exterior_near() -> bool:
@@ -2602,6 +2620,8 @@ func _process(delta: float) -> void:
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
 	_follow_ramp_sound(ramp_moving, ramp_target > 0.5, delta)
+	if _carrier != null and docked:
+		_carrier.advance(delta, position_m if outside else Vector2.INF)
 	if _interaction_layer != null:
 		_interaction_layer.queue_redraw()
 	_tick_radial()
@@ -5216,6 +5236,7 @@ func _clear_world() -> void:
 	_paid_meal = false
 	_station_ambience = null
 	_ambient = null
+	_light_map = null
 	_port_signs = null
 	_police_projectiles = null
 	_police_deployment = null
@@ -5289,6 +5310,7 @@ func _clear_world() -> void:
 	_dock_detail_layer = null
 	_airlock_indicator_layer = null
 	_cargo_layer = null
+	_carrier = null
 	_label_layer = null
 	_slot_layer = null
 	_starfield = null
@@ -5534,6 +5556,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 				or bool(second_piece.get("private_to_captain", false))
 		door.set_meta("between_first", str(data.between[0]))
 		door.set_meta("between_second", str(data.between[1]))
+		door.moved.connect(_on_door_moved.bind(door))
 		doors.append(door)
 	_maintenance = DoorMaintenance.new()
 	_maintenance.configure(plan, crowd, func() -> Node2D: return _add_technician())
@@ -5563,9 +5586,9 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	avatar.wear_uniform(wardrobe.worn_uniform, wardrobe.worn_type)
 	avatar.accent = Color("c8893b")
 	avatar.lamp = Color("5fe0f0")
-	var carried := DeckLights.lamp(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
-	carried.range_item_cull_mask = 1
-	avatar.add_child(carried)
+	_glow = DeckLights.lamp(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
+	_glow.range_item_cull_mask = 1
+	avatar.add_child(_glow)
 	_hand_lamp = DeckLights.lamp(Vector2.ZERO, HAND_LAMP_RADIUS, Color("fff1d6"), 0.9)
 	avatar.add_child(_hand_lamp)
 	_sync_hand_lamp()
@@ -5614,6 +5637,13 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	ramp_layer.painter = _paint_ramp_plates
 	_cargo_layer.add_child(ramp_layer)
 	_cargo_layer.draw.connect(ramp_layer.queue_redraw)
+	_carrier = StraddleCarrier.new()
+	_carrier.z_index = 11
+	_carrier.paint_crate = func(c: CanvasItem, rect: Rect2, item: Dictionary) -> void:
+		_paint_crate(c, rect, _fill_of(item))
+	_carrier.moved.connect(_redraw_cargo)
+	_world.add_child(_carrier)
+	_staging.take_carrier(_carrier)
 	_slot_layer = Layer.new()
 	_slot_layer.z_index = 2
 	_slot_layer.painter = _paint_cargo_slots
@@ -5622,6 +5652,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_label_layer.z_index = 12
 	_label_layer.painter = _paint_labels
 	_world.add_child(_label_layer)
+	_map_lights()
 	_set_docked(station_accessible())
 	_update_hatch_state()
 
@@ -5746,6 +5777,44 @@ func _remove_open_deck_lights() -> void:
 				break
 
 
+## Lights the layers as large as the deck by a map drawn once, not lamp by lamp at every pixel.
+func _map_lights() -> void:
+	var lamps: Array[PointLight2D] = []
+	for child: Node in _world.get_children():
+		if child is PointLight2D and not child.is_queued_for_deletion():
+			lamps.append(child)
+	_light_map = LightMap.new()
+	_light_map.configure(_viewport.world_2d, _deck_area(), lamps)
+	_world.visibility_layer = _light_map.visibility_layer
+	_world.add_child(_light_map)
+	_light_map.ambient = _ambient.color
+	_hand_lamp.range_item_cull_mask |= LightMap.LAYER_LIGHTS
+	_light_map.carry_glow(_glow)
+	for owner_of_layers: Node in [_world, _drawing, _station_drawing, _cargo_layer]:
+		for child: Node in owner_of_layers.get_children():
+			if child is Layer and child.material == null:
+				_light_map.light_layer(child)
+
+
+## The rooms and what the lamps light around them, in pixels.
+func _deck_area() -> Rect2:
+	var area: Rect2 = plan.pieces[0].rect if not plan.pieces.is_empty() else Rect2()
+	for piece: Dictionary in plan.pieces:
+		area = area.merge(piece.rect)
+	area = area.grow(2.0)
+	return Rect2(area.position * PX, area.size * PX)
+
+
+func _on_door_moved(door: Door) -> void:
+	_light_map.touch(_seen_area().grow(PX * 4.0).has_point(door.position))
+
+
+## What the view shows of the deck, in pixels.
+func _seen_area() -> Rect2:
+	return _viewport.get_canvas_transform().affine_inverse() \
+			* Rect2(Vector2.ZERO, Vector2(_viewport.size))
+
+
 ## The stars follow the flight and the jump of the last `pilot` message.
 func _follow_sky(delta: float) -> void:
 	_starfield.under_way = not _sky.pilot.get("flight", {}).is_empty()
@@ -5833,6 +5902,7 @@ func _set_docked(value: bool) -> void:
 		_dock_detail_layer.visible = docked
 	if _cargo_layer != null:
 		_cargo_layer.visible = docked
+		_carrier.visible = docked
 	if _background_fill != null:
 		_background_fill.visible = docked
 	if _starfield != null:
@@ -5943,8 +6013,10 @@ func _paint_dock(c: CanvasItem) -> void:
 				Vector2(tarmac.end.x, y), Color("#858f8d", 0.55), 2.0)
 	_paint_port_footprints(c, cfg)
 	_paint_tarmac_marks(c)
-	c.draw_rect(_px_rect(delivery_area), Color(str(cfg.colors.delivery_fill), 0.65))
-	c.draw_rect(_px_rect(delivery_area), Color(str(cfg.colors.delivery_outline)), false, 3.0)
+	var ground := _loading_ground()
+	if ground != null:
+		c.draw_rect(_px_rect(ground.pad), Color(str(cfg.colors.delivery_fill), 0.65))
+		c.draw_rect(_px_rect(ground.pad), Color(str(cfg.colors.delivery_outline)), false, 3.0)
 
 
 func _paint_dock_details(c: CanvasItem) -> void:
@@ -6316,13 +6388,14 @@ func _walk_outside(step: Vector2) -> void:
 		if _on_apron(target) and _outside_free(target):
 			position_m = target
 			return
-	if not _on_apron(position_m):
-		position_m.x = clampf(position_m.x, dock_area.position.x, dock_area.end.x)
-		position_m.y = clampf(position_m.y, dock_area.position.y, dock_area.end.y)
+	var ground := _loading_ground()
+	if ground != null and not _on_apron(position_m):
+		position_m = position_m.clamp(ground.walkable.position, ground.walkable.end)
 
 
 func _on_apron(point: Vector2) -> bool:
-	if dock_area.has_point(point):
+	var ground := _loading_ground()
+	if ground != null and ground.covers(point):
 		return true
 	for hatch: Dictionary in _cargo_hatches():
 		if _gangway_rect(hatch).has_point(point):
@@ -6331,16 +6404,18 @@ func _on_apron(point: Vector2) -> bool:
 
 
 ## Whether the character can stand at `point` on the apron. Containers waiting on the drop zone
-## are solid, except for one already carried or already being moved into the hold.
+## are solid, except for one already carried or already being moved into the hold; so is the
+## carrier. Nothing holds back a character already against or under one of them.
 func _outside_free(point: Vector2) -> bool:
-	var points := drop_zone_points()
+	var solids: Array[Rect2] = []
 	var size := _crate_size_m()
-	for index in mini(points.size(), drop_zone.size()):
-		var id := int(drop_zone[index].get("id", -1))
-		if id == carrying_container or _presumed.has(id) or not _cargo_by_id(id).is_empty():
-			continue
-		var rect := Rect2(points[index] - size * 0.5, size)
-		if rect.grow(DeckPlan.RADIUS).has_point(point):
+	for crate: Dictionary in _resting_crates():
+		solids.append(Rect2(crate.centre - size * 0.5, size))
+	if _carrier != null and _carrier.body().has_area():
+		solids.append(_carrier.body())
+	for rect in solids:
+		var kept := rect.grow(DeckPlan.RADIUS)
+		if kept.has_point(point) and not kept.has_point(position_m):
 			return false
 	return true
 
@@ -6488,20 +6563,18 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 			if grip.has_area():
 				c.draw_rect(grip, Color("#66737a"))
 		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
-	var points := drop_zone_points()
-	for index in points.size():
-		var staged_id := int(drop_zone[index].get("id", 0))
-		if staged_id != carrying_container and not _presumed.has(staged_id) \
-				and _cargo_by_id(staged_id).is_empty():
-			_paint_crate(c, _crate_rect(points[index]), float(drop_zone[index].get("quantity_kg", 0))
-					/ maxf(1.0, float(drop_zone[index].get("capacity_kg", 1))))
+	for crate: Dictionary in _resting_crates():
+		_paint_crate(c, _crate_rect(crate.centre), _fill_of(crate.item))
 	if carrying_container < 0:
 		return
 	var item := _cargo_by_id(carrying_container)
 	if item.is_empty():
 		item = _staged_by_id(carrying_container)
-	_paint_crate(c, _crate_rect(_carried_centre()), float(item.get("quantity_kg", 0))
-			/ maxf(1.0, float(item.get("capacity_kg", 1))))
+	_paint_crate(c, _crate_rect(_carried_centre()), _fill_of(item))
+
+
+func _fill_of(item: Dictionary) -> float:
+	return float(item.get("quantity_kg", 0)) / maxf(1.0, float(item.get("capacity_kg", 1)))
 
 
 ## The container whose label is shown: the carried one, else the one on the drop zone within
@@ -6688,7 +6761,8 @@ func _staged_near() -> int:
 		# Nor is a crate the hold already holds, whatever an older view still says of the apron.
 		if index < drop_zone.size():
 			var staged_id := int(drop_zone[index].get("id", 0))
-			if _presumed.has(staged_id) or not _cargo_by_id(staged_id).is_empty():
+			if _presumed.has(staged_id) or not _cargo_by_id(staged_id).is_empty() \
+					or not _staging.takeable(staged_id):
 				continue
 		# Reach is measured from the visible edge of the crate, not from its centre. Otherwise the
 		# long side can be under one metre from the character while E still offers nothing.
@@ -6730,24 +6804,86 @@ func _hatch_outward(hatch: Dictionary) -> Vector2:
 	return Vector2(signf(outward.x) if outward.x != 0.0 else 1.0, 0.0)
 
 
-## Where the drop zone containers stand, in metres: one row across the foot of the first cargo
-## ramp, one point per container received (CT-T13).
+## The ground at the foot of the first cargo ramp, computed again when the plan or its hatch changes;
+## null without a cargo hatch.
+func _loading_ground() -> LoadingGround:
+	if plan == null:
+		return null
+	var key := [plan.get_instance_id(), plan.hatches.size(), plan.props.size(), plan.pieces.size(),
+			cargo_piece]
+	if key == _ground_key:
+		return _staging.ground
+	_ground_key = key
+	var hatches := _cargo_hatches()
+	if hatches.is_empty():
+		_staging.take_ground(null)
+		return null
+	var solids: Array[Rect2] = []
+	for piece: Dictionary in plan.pieces:
+		solids.append(piece.rect)
+	_staging.take_ground(LoadingGround.new(hatches[0].rect, _hatch_outward(hatches[0]),
+			RAMP_LENGTH_M, _crate_size_m(), _slot_count(), solids))
+	return _staging.ground
+
+
+func _slot_count() -> int:
+	return plan.props.filter(func(prop: Dictionary) -> bool:
+		return prop.get("interaction_id", "") == "cargo_container").size()
+
+
+## Where the drop zone containers stand, in metres: one point per container received (CT-T13),
+## each keeping its place as long as it is there.
 func drop_zone_points() -> Array[Vector2]:
 	var points: Array[Vector2] = []
-	var hatches := _cargo_hatches() if plan != null else []
-	if drop_zone.is_empty() or hatches.is_empty():
+	if drop_zone.is_empty() or _loading_ground() == null:
 		return points
-	var hatch: Dictionary = hatches[0]
-	var outward := _hatch_outward(hatch)
-	var across := Vector2(absf(outward.y), absf(outward.x))
-	var foot: Vector2 = hatch.rect.get_center() \
-			+ outward * (absf(hatch.rect.size.dot(outward)) * 0.5 + RAMP_LENGTH_M + 0.6
-					+ absf(outward.x) * _crate_size_m().x * 0.5 + absf(outward.y) * _crate_size_m().y * 0.5)
-	var size := _crate_size_m()
-	var spacing := absf(across.x) * size.x + absf(across.y) * size.y + 0.4
-	for index in drop_zone.size():
-		points.append(foot + across * spacing * (index - (drop_zone.size() - 1) * 0.5))
+	for item: Dictionary in drop_zone:
+		points.append(_staging.spot(int(item.get("id", 0))))
 	return points
+
+
+## The containers that rest on the ground, as {"item", "centre"}: those of the drop zone that are
+## neither carried, loaded, nor on the carrier, and those it has not fetched yet.
+func _resting_crates() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if _loading_ground() == null:
+		return found
+	for item: Dictionary in drop_zone:
+		var id := int(item.get("id", 0))
+		if id != carrying_container and not _presumed.has(id) and _cargo_by_id(id).is_empty() \
+				and _staging.on_ground(id):
+			found.append({"item": item, "centre": _staging.spot(id)})
+	if _carrier != null:
+		for job in _carrier.resting():
+			if _staged_by_id(job.id).is_empty():
+				found.append({"item": job.item, "centre": job.at})
+	return found
+
+
+## Tells the staging what the last view holds, so that the carrier brings and fetches containers.
+func _follow_staging() -> void:
+	if not docked or _loading_ground() == null:
+		return
+	var held := {}
+	for item: Dictionary in cargo:
+		held[int(item.get("id", 0))] = true
+	for id: int in _presumed:
+		held[id] = true
+	for task: Dictionary in handling:
+		held[int(task.get("container", -1))] = true
+	if carrying_container >= 0:
+		held[carrying_container] = true
+	_staging.follow(drop_zone, held, _is_collected)
+
+
+## A container the station has received for good: at its destination or emptied, once the server
+## has confirmed it. The others stay at hand, whoever unloaded them.
+func _is_collected(item: Dictionary) -> bool:
+	if int(_presumed_delivery.get("id", -1)) == int(item.get("id", 0)) \
+			and not bool(_presumed_delivery.confirmed):
+		return false
+	return not dock_name.is_empty() and str(item.get("destination", "")) == dock_name \
+			or int(item.get("quantity_kg", 0)) <= 0
 
 
 ## The same expanding ring marks interactive objects and corpses with a uniform to take.

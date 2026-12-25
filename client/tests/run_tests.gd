@@ -2837,7 +2837,7 @@ func test_unload_then_airlock() -> bool:
 	view.cargo_index_near()
 	view.carrying_container = 1
 	view.outside = true
-	view.position_m = view.delivery_area.get_center()
+	view.position_m = view._loading_ground().pad.get_center()
 	expect(view.interaction_near().get("action", "") == "delivery", "delivery offered: %s" % [view.interaction_near()])
 	view.cargo_delivery_requested.connect(func(_id: int, _quantity: int) -> void: pass)
 	view._presume_delivery(1)
@@ -7123,7 +7123,6 @@ func test_drop_zone_shown() -> bool:
 	expect(not view.notice.is_empty(), "the containers made available are announced")
 	# A container is an obstacle on the apron: walking into it stops at the character's radius.
 	view.outside = true
-	view.dock_area = Rect2(-100.0, -100.0, 200.0, 200.0)
 	var crate := view.drop_zone_points()[0]
 	var half_width := view._crate_size_m().x * 0.5
 	view.position_m = crate - Vector2(half_width + DeckPlan.RADIUS + 0.2, 0.0)
@@ -7262,7 +7261,6 @@ func test_carry_staged_container() -> bool:
 	# Carrying a crate back from the apron, a crate-length from the hatch still offers entry.
 	var hatch: Dictionary = view.plan.hatches[view.plan.hatches.size() - 1]
 	view.outside = true
-	view.dock_area = Rect2(hatch.rect.get_center() - Vector2(10.0, 3.0), Vector2(20.0, 6.0))
 	view.position_m = hatch.rect.get_center() + Vector2(0.0, 1.5)
 	expect(view.interaction_near().get("action", "") == "cargo_door", "carrying, the hatch offers the door")
 	# The ramp is the client's: its opening ends on its own, whatever the server says.
