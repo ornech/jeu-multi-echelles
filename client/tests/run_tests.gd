@@ -6263,6 +6263,43 @@ func test_comm_transponder() -> bool:
 	return true
 
 
+## A search left open takes no letter once the list is left or the order given: PLAN told no
+## destination in flight.
+func test_plan_search_ends() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.berth = "Quai Berceau"
+	var sky := _sky_message()
+	sky.docks = _docks()
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.turn_eyes()
+	view.take_sky(sky)
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.show_page("plan", 0)
+	var unit: Control = view.units[0]
+	var screen: MfdScreen = unit.screen
+	for left: String in ["trip", "order"]:
+		await _open(unit, "destinations")
+		screen.search = ""
+		unit.press(_key(unit, "key.search"))
+		_typed(view, "quai 0")
+		var picked: String = PlanPage.chosen(screen).name
+		if left == "trip":
+			await _open(unit, "trip")
+		else:
+			unit.press(_key(unit, "key.depart"))
+			expect(screen.search.is_empty(), "the order keeps « %s »" % screen.search)
+		_typed(view, "v")
+		expect(not screen.typing, "the search still takes the keys after: " + left)
+		expect(PlanPage.chosen(screen).get("name") == picked,
+				"chosen after %s: %s" % [left, PlanPage.chosen(screen)])
+	screen.search = "zzz"
+	await _open(unit, "trip")
+	expect("zzz" in "".join(screen.drawn), "the search that finds nothing is not told")
+	view.free()
+	return true
+
+
 func test_plan_page() -> bool:
 	var message := _pilot_message(0, 0)
 	message.vessel.berth = "Quai Berceau"

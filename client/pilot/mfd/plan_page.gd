@@ -352,6 +352,9 @@ static func paint_answer(screen: Control) -> void:
 static func _estimate(screen: Control, dock: Dictionary) -> void:
 	if dock.is_empty():
 		screen.title(screen.t("plan.none"))
+		if not screen.search.is_empty():
+			screen.text(12, screen.TOP, screen.t("plan.search", {"text": screen.search}),
+					screen.YELLOW)
 		return
 	var length := float(dock.distance_m)
 	var named := title(screen, dock)

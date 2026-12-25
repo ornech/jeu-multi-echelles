@@ -183,6 +183,7 @@ func sub() -> String:
 
 func show_sub(name: String) -> void:
 	chosen_subs[page] = name
+	typing = false
 	refuel_armed = false
 	if page == RADAR and radar != null:
 		radar.sub = name
@@ -477,13 +478,23 @@ func _refuel() -> void:
 		refuel_asked.emit()
 
 
+## The order given keeps the station chosen and ends the search that found it: a letter typed later
+## would empty the list, and the page would tell no destination.
+func _keep_choice() -> void:
+	chosen_name = str(PlanPage.chosen(self).name)
+	search = ""
+	typing = false
+
+
 func _depart() -> void:
 	answer = {}
+	_keep_choice()
 	depart_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self))
 
 
 func _clear() -> void:
 	answer = {}
+	_keep_choice()
 	_target()
 	clearance_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self),
 			PlanPage.clearance_distance(self))
