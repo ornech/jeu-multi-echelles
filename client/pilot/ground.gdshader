@@ -102,6 +102,8 @@ void fragment() {
 	float metre = 0.0;
 	vec3 up = normalize(at);
 	vec2 uv = UV;
+	// Written on every path: a depth left out is undefined, and the body goes or is riddled with holes.
+	DEPTH = FRAGCOORD.z;
 	if (low) {
 		vec3 ray = normalize(VERTEX);
 		vec3 sight = to_land * ray;

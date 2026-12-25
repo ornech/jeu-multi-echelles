@@ -17,6 +17,8 @@ const GAP_FADE_MS := 10000.0
 const HORIZON_FADE := Vector2(PI / 6.0, PI / 3.0)
 ## The share of a hop over which the globe turns from the base left to the one of arrival.
 const HOP_LEAN := Vector2(0.15, 0.65)
+## The share of a flight from one body to another after which the globe reached has turned.
+const CROSSING_LEANT := 0.35
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Route := preload("res://pilot/route.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
@@ -254,6 +256,9 @@ func _leaned(time_ms: float) -> float:
 			return 1.0
 		"hop":
 			return smoothstep(HOP_LEAN.x, HOP_LEAN.y, x)
+		"crossing":
+			# Done far from the body reached: its base stays ahead during the whole descent.
+			return smoothstep(0.0, CROSSING_LEANT, x)
 	return smoothstep(0.0, 1.0, x)
 
 
@@ -431,17 +436,8 @@ func motion(time_ms: float) -> Dictionary:
 		var nose: Vector2 = along.velocity
 		if flight.has("manual"):
 			nose = _hand_nose(flight, nose)
-		elif flight.has("turn"):
-			# Along the curve, as seen from the destination: no sudden turn at a change of thrust.
-			var there: Array = flight.arrival_velocity_um_s
-			nose -= Vector2(float(there[0]), float(there[1])) / 1.0e6
-		elif time_ms < float(flight.arrival_ms):
-			var thrusts: Array = flight.thrust_nm_s2
-			var early := time_ms < float(flight.switch_at_ms)
-			var push := Vector2(float(thrusts[0][0]), float(thrusts[0][1])) if early \
-					else -Vector2(float(thrusts[1][0]), float(thrusts[1][1]))
-			if not push.is_zero_approx():
-				nose = push
+		else:
+			nose = Route.heading(flight, nose, time_ms)
 		return {"position": along.position, "velocity": along.velocity, "nose": nose.normalized()}
 	var at := Vector2(float(pilot.get("x_m", 0)), float(pilot.get("y_m", 0)))
 	var speed: Array = pilot.get("velocity_mm_s", [0, 0])

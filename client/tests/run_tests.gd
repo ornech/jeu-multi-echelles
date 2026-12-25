@@ -4711,6 +4711,153 @@ func test_descent_to_a_base() -> bool:
 	return true
 
 
+# Regression: from afar, a body wrote no depth, which the graphics card then invents: the Moon was
+# riddled with holes. A shader that writes the depth writes it on every path.
+func test_depth_always_written() -> bool:
+	var found := 0
+	for file: String in DirAccess.get_files_at("res://pilot"):
+		if not file.ends_with(".gdshader"):
+			continue
+		var fragment := FileAccess.get_file_as_string("res://pilot/" + file).get_slice("void fragment()", 1)
+		if fragment.contains("DEPTH ="):
+			found += 1
+			var before := fragment.get_slice("DEPTH =", 0).get_slice("\n", fragment.get_slice(
+					"DEPTH =", 0).count("\n"))
+			expect(before == "\t", "%s writes its depth on some paths only" % file)
+	expect(found > 0, "no shader writes its depth")
+	return failures.is_empty()
+
+
+# The law of a route covers the whole way in the time of the flight, without a break, and leaves the
+# time to see the last kilometres.
+func test_pacing() -> bool:
+	const Pacing := preload("res://pilot/pacing.gd")
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var fold := float(settings.route.arrival_fold_s)
+	var near := float(settings.route.arrival_near_m)
+	for way: Array in [[4.0e8, 17640.0, true], [4.0e8, 17640.0, false], [2.0e7, 1800.0, false],
+			[3.0e6, 1200.0, true], [500.0, 600.0, true], [0.0, 60.0, true]]:
+		var law := Pacing.plan(way[0], way[1], fold, near, way[2])
+		expect(absf(Pacing.at(law, way[1])[0] - way[0]) < 1.0e-3 and Pacing.at(law, way[1])[1] < 1.0e-3,
+				"%s: does not end at rest at the place" % [way])
+		expect(absf(Pacing.at(law, 0.0)[0]) <= way[0] * 1.0e-6 + 1.0e-3, "%s: starts elsewhere" % [way])
+		var last := Pacing.at(law, 0.0)
+		var step: float = way[1] / 4000.0
+		for i in range(1, 4001):
+			var now := Pacing.at(law, i * step)
+			expect(now[0] >= last[0] - 1.0e-6 and absf(now[0] - last[0] - (now[1] + last[1]) / 2.0 * step)
+					<= way[0] * 1.0e-5 + 1.0e-6, "%s: a break at step %d" % [way, i])
+			last = now
+	# From the Moon's distance: the last ten kilometres last, for the player, more than 20 s.
+	var law := Pacing.plan(4.0e8, 17640.0, fold, near)
+	var seen := 0
+	while 4.0e8 - Pacing.at(law, 17640.0 - seen * 24.0)[0] < 10000.0:
+		seen += 1
+	expect(seen > 20, "the last 10 km last %d s" % seen)
+	return failures.is_empty()
+
+
+# Regression: from one body to another, the vessel came down on the Moon in one second, at 24 000 km/h.
+# It leaves its place and comes to the other one as a hop does, and is handed over without a break.
+func test_flight_between_bodies() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var sky := SkyState.new()
+	sky.route_settings = settings.route
+	sky.take_sky({"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000.0,
+			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366},
+			{"body": "body.moon", "centre": "body.earth", "radius_m": 1737400.0,
+			"orbit_radius_m": 385682357, "mean_motion_ndeg_per_day": 13128503567,
+			"initial_phase_ndeg": 118936969507, "rotation_initial_ndeg": 0,
+			"rotation_ndeg_per_day": 13176358150}],
+			"docks": [{"name": "Cape", "body": "body.earth", "latitude_ndeg": 28000000000},
+			{"name": "South", "body": "body.moon", "latitude_ndeg": -45965000000}]})
+	var span := 17640000.0
+	for start: float in [0.0, 21600000.0, 43200000.0, 64800000.0]:
+		for ends: Array in [["body.earth", "body.moon"], ["body.moon", "body.earth"]]:
+			var what := "%s at %d h" % [ends[0], start / 3600000.0]
+			var flight := {"departure_ms": start, "arrival_ms": start + span, "end_ms": start + span,
+					"switch_at_ms": start + span / 2.0, "from": "", "from_body": ends[0],
+					"to_body": ends[1], "to": "South" if ends[1] == "body.moon" else "Cape",
+					"runs_dry": false}
+			var at: Array[Vector2] = []
+			var going: Array[Vector2] = []
+			for i in 2:
+				var body: Dictionary = sky.bodies[ends[i]]
+				var time := start + span * i
+				var place := Vector2.from_angle(sky.spin(body, time)
+						+ deg_to_rad(30.0 if ends[i] == "body.moon" else -80.0)) * float(body.radius_m)
+				var velocity := -place.orthogonal() \
+						* SkyState.Route.place_rate(body, place, settings.route)
+				if ends[i] == "body.moon":
+					var there := SkyState.Route._carried(body, time)
+					place += Vector2(there[0], there[1])
+					velocity += Vector2(there[2], there[3])
+				at.append(place)
+				going.append(velocity)
+				var end: String = ["departure", "arrival"][i]
+				flight[end + "_x_m"] = place.x
+				flight[end + "_y_m"] = place.y
+				flight[end + "_velocity_um_s"] = [velocity.x * 1.0e6, velocity.y * 1.0e6]
+			var half := span / 2000.0
+			var first := (at[1] - at[0] - going[0] * half * 2.0 - (going[1] - going[0]) * half * 0.5) \
+					/ half / half
+			var second := (going[1] - going[0]) / half - first
+			flight.thrust_nm_s2 = [[first.x * 1.0e9, first.y * 1.0e9], [second.x * 1.0e9, second.y * 1.0e9]]
+			var route := SkyState.Route.plan(sky.bodies, "body.earth", flight, settings.route)
+			expect(route.get("kind", "") == "crossing" and not route.leaving.is_empty(), "%s: no route" % what)
+			if not failures.is_empty():
+				return false
+			for end in 2:
+				var there: Dictionary = SkyState.Route.at(route, start + span * end)
+				expect(there.position.distance_to(at[end]) < 100.0 and there.velocity.distance_to(going[end])
+						< 20.0, "%s: end %d is %f m away, %f m/s off" % [what, end,
+						there.position.distance_to(at[end]), there.velocity.distance_to(going[end])])
+			var last: Dictionary = SkyState.Route.at(route, start)
+			var step := span / 8000.0
+			for i in range(1, 8001):
+				var time := start + i * step
+				var now: Dictionary = SkyState.Route.at(route, time)
+				var way: Vector2 = now.position - last.position
+				var told: Vector2 = (now.velocity + last.velocity) / 2.0 * step / 1000.0
+				expect(way.distance_to(told) < 200.0 + told.length() * 0.02, "%s: a jump of %f m at %f"
+						% [what, way.distance_to(told), i / 8000.0])
+				expect(absf((last.nose as Vector2).angle_to(now.nose)) < 0.1, "%s: the nose turns by %f at %f"
+						% [what, (last.nose as Vector2).angle_to(now.nose), i / 8000.0])
+				for key: String in sky.bodies:
+					var centre := Vector2.ZERO
+					if key == "body.moon":
+						var there := SkyState.Route._carried(sky.bodies[key], time)
+						centre = Vector2(there[0], there[1])
+					expect(now.position.distance_to(centre) > float(sky.bodies[key].radius_m) - 100.0,
+							"%s: under the ground of %s at %f" % [what, key, i / 8000.0])
+				last = now
+			# The last ten kilometres are seen for more than 20 s of the player, over the ground of the base.
+			sky.pilot = {}
+			sky.take_pilot({"state": "on", "time_ms": start, "frame": "body.earth", "x_m": at[0].x,
+					"y_m": at[0].y, "velocity_mm_s": [0, 0], "flight": flight, "vessel": {"berth": null}}, 0)
+			var near := start + span - 20.0 * 24000.0
+			var own: Dictionary = sky.shown(near, settings.route)
+			var ground: Dictionary = sky.ground(own.position, near, float(settings.eye_m), settings.route,
+					Vector2.ZERO)
+			expect(ground.body == ends[1] and absf(ground.from_base.x) < 10000.0
+					and absf(ground.from_base.x) > 100.0, "%s: 20 s before the berth, %s m away over %s"
+					% [what, ground.get("from_base"), ground.body])
+			# The base is straight ahead during the whole descent: it was more than a kilometre aside.
+			for left: float in [60.0, 40.0, 20.0, 10.0]:
+				var time := start + span - left * 24000.0
+				var shown: Dictionary = sky.shown(time, settings.route)
+				var over: Dictionary = sky.ground(shown.position, time, float(settings.eye_m),
+						settings.route, Vector2.ZERO)
+				var place := Vector2.from_angle(sky.spin(sky.bodies[ends[1]], time)
+						+ deg_to_rad(30.0 if ends[1] == "body.moon" else -80.0)) \
+						* float(sky.bodies[ends[1]].radius_m) + sky.orbit_point(sky.bodies[ends[1]], time)
+				expect(absf(over.from_base.y) < 1.0 and over.base == flight.to and over.whole == 1.0,
+						"%s: %d s before the berth the base is %f m aside" % [what, left, over.from_base.y])
+				expect((place - shown.position).dot(shown.nose) > 0.0,
+						"%s: %d s before the berth the base is behind" % [what, left])
+	return failures.is_empty()
+
+
 # Regression: around a moon, whose places are told from its planet, an approach went straight at an
 # even speed and stopped dead, and the ground and the stations jumped by the 32 m of a Vector2.
 func test_descent_to_a_moon() -> bool:
