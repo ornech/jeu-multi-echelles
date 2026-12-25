@@ -477,7 +477,9 @@ fn assert_texts_are_known(list: &[Value], weeks: Option<u64>) {
         for piece in node.split(['\u{2039}', '\u{203a}']) {
             // The page escapes the apostrophes of the data.
             let piece = &piece.trim().replace("&#39;", "'");
-            let digits = piece.chars().all(|c| c.is_ascii_digit());
+            // Some data are negative: Venus turns backwards.
+            let digits = piece.strip_prefix('-').unwrap_or(piece);
+            let digits = digits.chars().all(|c| c.is_ascii_digit());
             assert!(
                 digits || allowed.contains(piece.as_str()),
                 "text outside the catalogue: {piece:?}"
@@ -782,14 +784,16 @@ fn rows(block: &str) -> Vec<[u64; 4]> {
 fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
     let catalog = Catalog::french();
     let html = page_over(&[], Some(52), &catalog).html;
-    for (good, last_price) in [(TEXTILE, 14_990), (SUGAR, 14_990)] {
+    for good in [TEXTILE, SUGAR] {
         let rows = rows(block(&html, STATION, good));
         assert_eq!(rows.len(), 53);
         for (week, row) in (0..).zip(&rows) {
             assert_eq!(row[..2], [week, week * WEEK]);
         }
         assert_eq!(rows[0][2..], [15_000, 228_000]);
-        assert_eq!(rows[52][2], last_price);
+        // The exact price changes with every draw of the world: only that it moved, and little.
+        let last_price = rows[52][2];
+        assert!((14_900..15_000).contains(&last_price), "{last_price}");
     }
     // By station then good, between the summary and the initial world.
     let at = |text: &str| html.find(text).expect("a part of the page");

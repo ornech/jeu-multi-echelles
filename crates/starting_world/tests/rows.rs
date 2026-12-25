@@ -198,7 +198,14 @@ fn every_starting_place_has_its_effective_controller() {
         .collect();
     let names: BTreeSet<&str> = organizations.values().copied().collect();
 
+    // Nobody controls the places that only stand for a body to orbit.
+    let orbits = i64::try_from(starting_world::ORBIT_ID_BASE).expect("an identifier");
+    assert!(places.keys().any(|id| *id >= orbits));
     for (id, place) in &places {
+        if *id >= orbits {
+            assert!(place["organisation_au_pouvoir"].is_null(), "place {id}");
+            continue;
+        }
         let controller = place["organisation_au_pouvoir"]
             .as_str()
             .unwrap_or_else(|| panic!("place {id} has no controller"));
