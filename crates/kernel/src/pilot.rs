@@ -68,6 +68,8 @@ pub struct PilotVessel {
     /// (specs/noyau/saut-et-emergence.md, rule 3).
     pub jump_reserve: i64,
     pub jump_reserve_capacity: i64,
+    /// Why a jump would be refused, whatever its destination; `None` when nothing holds it back.
+    pub jump_hold: Option<&'static str>,
     /// The circle it travels around a body, even before it reaches it.
     pub orbit: Option<PilotOrbit>,
     /// The circle it travels around a vessel under thrust, from its first lap.

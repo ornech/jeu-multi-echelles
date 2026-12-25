@@ -932,6 +932,12 @@ fn a_vessel_waits_for_the_player_who_walks_in_the_station() {
         destination: destination.clone(),
         acceleration_mm_s2: 0,
     };
+    // Non-regression: the clearance towards a jump left the player ashore behind.
+    let clearance = |acceleration_mm_s2| IntentBody::ClearanceOrder {
+        destination: destination.clone(),
+        acceleration_mm_s2,
+        distance_m: 100_000,
+    };
     // Presence is reported from anywhere: the pilot's own stale step ashore never blocks.
     submit(&mut kernel, pilot, walks(true)).unwrap();
     for piece in &view.plan.pieces {
@@ -955,6 +961,10 @@ fn a_vessel_waits_for_the_player_who_walks_in_the_station() {
 
     submit(&mut kernel, walker, walks(true)).unwrap();
     assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), ashore);
+    assert_eq!(
+        submit(&mut kernel, pilot, clearance(0)).unwrap_err(),
+        ashore
+    );
     submit(&mut kernel, walker, walks(false)).unwrap();
     assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), after);
 
@@ -963,6 +973,13 @@ fn a_vessel_waits_for_the_player_who_walks_in_the_station() {
     assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), ashore);
     submit(&mut kernel, walker, IntentBody::Rest { rest: Rest::Away }).unwrap();
     assert_eq!(submit(&mut kernel, pilot, order()).unwrap_err(), after);
+
+    // Non-regression: an open ramp held the clearance back without saying so.
+    submit(&mut kernel, pilot, IntentBody::RampCommand { open: true }).unwrap();
+    assert_eq!(
+        submit(&mut kernel, pilot, clearance(1)).unwrap_err(),
+        "departure.ramp_open"
+    );
 }
 
 #[test]

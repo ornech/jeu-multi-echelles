@@ -3,8 +3,8 @@ extends RefCounted
 ## with a dock, nearest first, each with the way to reach it: a flight when it turns around the
 ## central body of the vessel, a jump otherwise. A search and a body filter narrow the list; a
 ## second sub-page holds the estimate of the flight or of the jump to the station chosen. DÉPART sends a flight order;
-## for a jump, DÉGAGER sends the clearance from the berth and CIBLE gives the station to the jump
-## lever of the cockpit, which fires the jump. The estimate is a display computation; the kernel alone decides, at the order.
+## for a jump, it sends the clearance from the berth and gives the station to the jump lever of the
+## cockpit, which fires the jump. The estimate is a display computation; the kernel alone decides, at the order.
 ## Active-flight progress is displayed on PROG; PLAN only prepares a departure.
 ## A body without station is listed too, always reached by a jump that ends on the orbit set with
 ## ALT and SENS (specs/noyau/mise-en-orbite.md).
@@ -267,7 +267,7 @@ static func out_of_reach(screen: Control, length_m: float, pct: int) -> bool:
 	return float(screen.vessel().get("jump_reserve_capacity_m", INF)) < length_m * pct / 100.0
 
 
-## Whether DÉGAGER can send a clearance order towards the chosen station of a jump.
+## Whether DÉPART can send a clearance order towards the chosen station of a jump.
 static func can_clear(screen: Control) -> bool:
 	return can_jump(screen) and moored(screen) and acceleration(screen) > 0 \
 			and clearance_distance(screen) > 0

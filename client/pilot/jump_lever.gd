@@ -1,19 +1,26 @@
 extends Control
-## The jump lever of the cockpit (specs/noyau/saut-et-emergence.md): two times, ARMER then TIRER,
-## and a lamp that tells the charge of the reserve, PRÊT, or why the jump cannot start. The lamp is
-## a display estimate from the last pushed values; the kernel alone decides, at the order, and its
-## refusal replaces the estimate until the lever is armed again. It lies on the dashboard: the target
-## and the lamp above the two keys.
+## The jump lever of the cockpit (specs/noyau/saut-et-emergence.md): DÉPART on PLAN prepares the jump,
+## the lamp tells the step under way, or what holds the jump back, then PRÊT, and TIRER fires it. The
+## lamp follows the last values pushed; the kernel alone decides, at the order, and its refusal
+## shows until the state changes. It lies on the dashboard: the target above the key and the lamp.
 
-## TIRER pressed while armed: the jump to the station `to`, at the overdrive `overdrive_pct`, or to a
+## TIRER pressed while lit: the jump to the station `to`, at the overdrive `overdrive_pct`, or to a
 ## body and the orbit to take around it, {altitude_m, retrograde} (specs/noyau/mise-en-orbite.md).
 signal fire_asked(to: String, overdrive_pct: int, orbit: Dictionary)
 
 const Figures := preload("res://pilot/figures.gd")
+const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 const READY := "ready"
 const NO_TARGET := "no_target"
-const TOO_CLOSE := "too_close"
+## What `jump_hold` says of a vessel that only has to brake first.
+const TOO_FAST := "departure.too_fast"
+## At a berth, before DÉPART.
+const MOORED := "moored"
+## On the way to the point of the jump.
+const CLEARING := "clearing"
+## Something else holds the jump back: `jump_hold` of the vessel says what.
+const HELD := "held"
 ## TIRER brakes the vessel first, then the jump starts by itself.
 const BRAKES_FIRST := "brakes_first"
 ## That braking is under way.
@@ -29,23 +36,22 @@ var distance_m := 0.0
 var overdrive_pct := 100
 ## The orbit to take at the emergence; empty for a station.
 var orbit: Dictionary = {}
-var armed := false
 ## The state the lamp shows, one of the constants above.
 var state := NO_TARGET
 var _title := Label.new()
 var _target_label := Label.new()
 var _lamp := Label.new()
-var _arm: Button
 var _fire: Button
-## The reason of the last refusal of the kernel, told by PLAN; the lamp says REFUSÉ until the lever is
-## armed again.
+## The reason of the last refusal of the kernel, told by PLAN; the lamp says REFUSÉ until its state
+## changes.
 var _refusal := ""
 ## The vessel of the last pilot message, for the charge shown.
 var _vessel: Dictionary = {}
-## The flight under way, empty without one.
+## The flight under way, empty without one, and what is left of it, in world ms.
 var _flight: Dictionary = {}
-var _too_fast := false
-
+var _left_ms := 0.0
+## TIRER pressed, the kernel has not answered yet.
+var _asked := false
 
 func _init(catalogue: RefCounted) -> void:
 	texts = catalogue
@@ -57,9 +63,6 @@ func _init(catalogue: RefCounted) -> void:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		add_child(label)
 	_lamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_arm = PanelButton.make(self, texts.text("client.pilot.jump.arm"), func() -> void: pass)
-	_arm.toggle_mode = true
-	_arm.toggled.connect(_armed)
 	_fire = PanelButton.make(self, texts.text("client.pilot.jump.fire"), _fired)
 	_show()
 
@@ -74,11 +77,9 @@ func place(zoom: float) -> void:
 	_title.size = Vector2(head, line)
 	_target_label.position = Vector2(head, 0.0)
 	_target_label.size = Vector2(size.x - head, line)
-	var x := 0.0
-	for button: Button in [_arm, _fire]:
-		PanelButton.fit(button, zoom)
-		button.position = Vector2(x, line + 6.0 * zoom)
-		x += button.size.x + 6.0 * zoom
+	PanelButton.fit(_fire, zoom)
+	_fire.position = Vector2(0.0, line + 6.0 * zoom)
+	var x := _fire.size.x + 6.0 * zoom
 	_lamp.position = Vector2(x, line + 6.0 * zoom)
 	_lamp.size = Vector2(size.x - x, PanelButton.KEY.y * zoom)
 
@@ -90,24 +91,27 @@ func aim(to: String, distance: float, overdrive: int = 100, around: Dictionary =
 	distance_m = distance
 	overdrive_pct = overdrive
 	_refusal = ""
-	state = lamp(_vessel, _flight, target, _need(), _too_fast)
+	_asked = false
+	state = lamp(_vessel, _flight, target, _need())
 	_show()
 
 
-## No target any more: RESET NAV.
+## No target any more: RESET NAV, another departure, or the jump under way.
 func clear() -> void:
-	_disarm()
 	aim("", 0.0)
 
 
-## The lamp from the vessel of the last pilot message and its flight under way: at a berth or
-## flying its clearance, too close; a reserve below the distance, charging, or never enough; above
-## the entry speed, braking first; otherwise ready. TIRER cuts the engines, so thrust blocks nothing.
-func follow(vessel: Dictionary, flight: Dictionary, too_fast := false) -> void:
+## The lamp from the vessel of the last pilot message, its flight under way and what is left of it.
+func follow(vessel: Dictionary, flight: Dictionary, left_ms := 0.0) -> void:
 	_vessel = vessel
 	_flight = flight
-	_too_fast = too_fast
-	state = lamp(vessel, flight, target, _need(), too_fast)
+	_left_ms = left_ms
+	if not target.is_empty() and not (vessel.get("jump", {}) as Dictionary).is_empty():
+		clear()
+	var now := lamp(vessel, flight, target, _need())
+	if now != state:
+		_refusal = ""
+	state = now
 	_show()
 
 
@@ -116,33 +120,41 @@ func _need() -> float:
 	return distance_m * overdrive_pct / 100.0
 
 
-## The answer of the kernel to the jump: a refusal is shown, and disarms the lever.
+## The answer of the kernel to the jump: a refusal is shown.
 func result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
 		_refusal = ""
 	else:
 		_refusal = str(answer.get("reason", "client.feed_failed"))
-	_disarm()
+	_asked = false
 	_show()
 
 
 ## The state of the lamp, from the values the server pushed and the reserve the jump burns.
-static func lamp(vessel: Dictionary, flight: Dictionary, to: String, distance: float,
-		too_fast := false) -> String:
+static func lamp(vessel: Dictionary, flight: Dictionary, to: String, distance: float) -> String:
 	if to.is_empty():
 		return NO_TARGET
 	var berth: Variant = vessel.get("berth")
 	if berth != null and not str(berth).is_empty():
-		return TOO_CLOSE
+		return MOORED
 	if bool(flight.get("braking", false)):
 		return BRAKING
 	if bool(flight.get("clearance", false)):
-		return TOO_CLOSE
+		return CLEARING
+	var hold := _hold(vessel)
+	if not hold.is_empty() and hold != TOO_FAST:
+		return HELD
 	if float(vessel.get("jump_reserve_capacity_m", 0)) < distance:
 		return RESERVE_NEVER
 	if float(vessel.get("jump_reserve_m", 0)) < distance:
 		return CHARGING
-	return BRAKES_FIRST if too_fast else READY
+	return BRAKES_FIRST if hold == TOO_FAST else READY
+
+
+## Why the kernel would refuse any jump, empty when nothing holds the vessel back.
+static func _hold(vessel: Dictionary) -> String:
+	var hold: Variant = vessel.get("jump_hold")
+	return "" if hold == null else str(hold)
 
 
 ## The share of the reserve charged, in percent.
@@ -152,23 +164,18 @@ static func charge(vessel: Dictionary) -> int:
 			if capacity > 0.0 else 0
 
 
-func _armed(on: bool) -> void:
-	armed = on
-	if on:
-		_refusal = ""
-	_show()
+## Whether TIRER fires: ready, or ready after a braking of its own.
+func can_fire() -> bool:
+	return not _asked and (state == READY or state == BRAKES_FIRST)
 
 
 func _fired() -> void:
-	if not armed or target.is_empty():
+	if not can_fire():
 		return
-	_disarm()
+	_asked = true
+	_refusal = ""
+	_show()
 	fire_asked.emit(target, overdrive_pct, orbit)
-
-
-func _disarm() -> void:
-	armed = false
-	_arm.set_pressed_no_signal(false)
 
 
 func _show() -> void:
@@ -179,21 +186,28 @@ func _show() -> void:
 	if not _refusal.is_empty():
 		_lamp.text = texts.text("client.pilot.jump.refused")
 		colour = Color("#e05040")
-	elif state == READY:
-		_lamp.text = texts.text("client.pilot.jump.ready")
-		colour = Color("#50d070")
-	elif state == BRAKES_FIRST or state == BRAKING:
-		_lamp.text = texts.text("client.pilot.jump." + state)
-	elif state == CHARGING:
-		_lamp.text = texts.text("client.pilot.jump.charging", {"n": charge(_vessel)})
-	elif state == NO_TARGET:
-		_lamp.text = ""
-		colour = Color("#7f9aab")
 	else:
-		_lamp.text = texts.text("client.pilot.jump." + state)
-		colour = Color("#e05040")
+		match state:
+			READY:
+				_lamp.text = texts.text("client.pilot.jump.ready")
+				colour = Color("#50d070")
+			CLEARING:
+				_lamp.text = texts.text("client.pilot.jump.clearing", {"time": MfdScreen.span(_left_ms)})
+			CHARGING:
+				_lamp.text = texts.text("client.pilot.jump.charging", {"n": charge(_vessel)})
+			NO_TARGET:
+				_lamp.text = ""
+			MOORED:
+				_lamp.text = texts.text("client.pilot.jump.moored")
+				colour = Color("#7f9aab")
+			HELD:
+				_lamp.text = texts.text("client.pilot.jump.held." + _hold(_vessel))
+				colour = Color("#e05040")
+			RESERVE_NEVER:
+				_lamp.text = texts.text("client.pilot.jump.reserve_too_low")
+				colour = Color("#e05040")
+			_:
+				_lamp.text = texts.text("client.pilot.jump." + state)
 	_lamp.add_theme_color_override("font_color", colour)
-	PanelButton.style(_arm, armed)
-	PanelButton.style(_fire, true if armed else null)
-	_arm.disabled = target.is_empty()
-	_fire.disabled = not armed or target.is_empty()
+	PanelButton.style(_fire, true if can_fire() else null)
+	_fire.disabled = not can_fire()

@@ -10,7 +10,7 @@ signal depart_asked(to: String, acceleration_mm_s2: int)
 ## TIRER was pressed on the lever: the station and the overdrive, in percent
 ## (specs/noyau/saut-et-emergence.md).
 signal jump_asked(to: String, overdrive_pct: int, orbit: Dictionary)
-## DÉGAGER on PLAN: the vessel leaves its berth for a point far enough to jump.
+## DÉPART on PLAN towards a jump: the vessel leaves its berth for a point far enough to jump.
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
 ## The thrust lever was moved: the pilot flies by hand with that share of the highest thrust, from 0
 ## to 10 000 (specs/noyau/pilotage-auto-manuel.md).
@@ -169,7 +169,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.sky = sky
 		unit.screen.settings = settings
 		unit.page_chosen.connect(show_page.bind(units.size()))
-		unit.screen.depart_asked.connect(depart_asked.emit)
+		unit.screen.depart_asked.connect(_depart)
 		unit.screen.clearance_asked.connect(clearance_asked.emit)
 		unit.screen.jump_target_chosen.connect(_aim)
 		unit.screen.nav_reset_asked.connect(_reset_nav)
@@ -533,14 +533,10 @@ func _follow_lever(now_ms: int) -> void:
 	var flight: Dictionary = sky.pilot.get("flight", {})
 	if sky.world_ms(now_ms) >= float(flight.get("arrival_ms", 0)):
 		flight = {}
-	var charging := jump_lever.state == JumpLever.CHARGING
-	var speed: Array = sky.pilot.get("velocity_mm_s", [0, 0])
-	# From an orbit the vessel jumps as it is: no braking.
-	var too_fast := sky.orbiting().is_empty() \
-			and Vector2(float(speed[0]), float(speed[1])).length() / 1000.0 \
-			> float(settings.jump_entry_speed_m_s)
-	jump_lever.follow(sky.operational().get("vessel", {}), flight, too_fast)
-	if charging and jump_lever.state == JumpLever.READY:
+	var preparing := jump_lever.state in [JumpLever.CHARGING, JumpLever.CLEARING]
+	jump_lever.follow(sky.operational().get("vessel", {}), flight,
+			float(flight.get("arrival_ms", 0)) - sky.world_ms(now_ms))
+	if preparing and jump_lever.state == JumpLever.READY:
 		_say("ready")
 
 
@@ -577,6 +573,12 @@ func _hear(now_ms: int, delta: float) -> void:
 ## The station of the jump chosen on PLAN, given to the lever.
 func _aim(to: String, distance_m: float, overdrive_pct: int, orbit: Dictionary) -> void:
 	jump_lever.aim(to, distance_m, overdrive_pct, orbit)
+
+
+## DÉPART towards a station a flight reaches: the lever forgets the jump prepared before.
+func _depart(to: String, acceleration: int) -> void:
+	jump_lever.clear()
+	depart_asked.emit(to, acceleration)
 
 
 ## RESET NAV: the lever loses its target and every PLAN page its programming.

@@ -1077,6 +1077,7 @@ impl Connection {
                 max_acceleration_mm_s2: v.max_acceleration,
                 jump_reserve_m: v.jump_reserve,
                 jump_reserve_capacity_m: v.jump_reserve_capacity,
+                jump_hold: v.jump_hold.map(String::from),
                 jump: v.jump.map(|j| protocol::message::PilotJump {
                     started_ms: j.started_ms,
                     emerges_ms: j.emerges_ms,
@@ -1224,6 +1225,7 @@ impl Connection {
                 max_acceleration_mm_s2: v.max_acceleration,
                 jump_reserve_m: v.jump_reserve,
                 jump_reserve_capacity_m: v.jump_reserve_capacity,
+                jump_hold: v.jump_hold.map(String::from),
                 jump: v.jump.map(|j| protocol::message::PilotJump {
                     started_ms: j.started_ms,
                     emerges_ms: j.emerges_ms,

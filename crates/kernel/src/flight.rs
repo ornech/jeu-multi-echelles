@@ -1158,6 +1158,57 @@ impl Flight {
         }
     }
 
+    /// Why `vessel` cannot jump at `tick`, whatever its destination: too near the place it left, or
+    /// too fast (rules 1 and 2).
+    pub(crate) fn jump_hold(
+        &self,
+        vessel: EntityId,
+        around: &Around,
+        tick: u64,
+    ) -> Result<(), FlightError> {
+        let (_, drift) = self.launched(vessel, around, tick)?;
+        self.clear_and_slow(vessel, drift, around, time_of(tick)?)
+    }
+
+    /// Whether `vessel` on `drift` is far enough from the place it left, and slow enough relative
+    /// to it.
+    fn clear_and_slow(
+        &self,
+        vessel: EntityId,
+        drift: Drift,
+        around: &Around,
+        time_ms: i64,
+    ) -> Result<(), FlightError> {
+        // The frame of departure: the place as it moved when the vessel left it, carried on
+        // in a straight line (rule 1).
+        let left = (
+            drift.from,
+            around.entities.known().get(&drift.from).copied(),
+        );
+        let frame = around.space.motion_of(left, drift.start_ms)?;
+        let own = drift.motion(time_ms)?;
+        let elapsed = i128::from(time_ms - drift.start_ms);
+        let (mut distance2, mut speed2) = (0i128, 0i128);
+        for axis in 0..2 {
+            // µm/s times ms is a nanometre.
+            let station_nm =
+                frame.position_nm[axis] + i128::from(frame.velocity_um_s[axis]) * elapsed;
+            let metres = (own.position_nm[axis] - station_nm) / 1_000_000_000;
+            let mm_s = i128::from(own.velocity_um_s[axis] - frame.velocity_um_s[axis]) / 1_000;
+            distance2 += metres * metres;
+            speed2 += mm_s * mm_s;
+        }
+        if distance2 < i128::from(CLEARANCE_M).pow(2) {
+            return Err(FlightError::TooClose);
+        }
+        // The speed of an orbit is that of the body it goes around: nothing to brake.
+        let orbiting = matches!(self.courses.get(&vessel), Some(Course::Orbiting(_)));
+        if !orbiting && speed2 > i128::from(JUMP_ENTRY_SPEED_MM_S).pow(2) {
+            return Err(FlightError::TooFast);
+        }
+        Ok(())
+    }
+
     /// The jump of `vessel` from `drift` at `tick`: far enough from the place it left, slow
     /// enough relative to it, with reserve enough for its length times its overdrive. The
     /// duration is the distance at the speed of a jump times the overdrive, rounded up to a
@@ -1193,29 +1244,7 @@ impl Flight {
         }
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
         let time_ms = time_of(tick)?;
-        // The frame of departure: the place as it moved when the vessel left it, carried on
-        // in a straight line (rule 1).
-        let frame = around.space.motion_of(place(origin), drift.start_ms)?;
-        let own = drift.motion(time_ms)?;
-        let elapsed = i128::from(time_ms - drift.start_ms);
-        let (mut distance2, mut speed2) = (0i128, 0i128);
-        for axis in 0..2 {
-            // µm/s times ms is a nanometre.
-            let station_nm =
-                frame.position_nm[axis] + i128::from(frame.velocity_um_s[axis]) * elapsed;
-            let metres = (own.position_nm[axis] - station_nm) / 1_000_000_000;
-            let mm_s = i128::from(own.velocity_um_s[axis] - frame.velocity_um_s[axis]) / 1_000;
-            distance2 += metres * metres;
-            speed2 += mm_s * mm_s;
-        }
-        if distance2 < i128::from(CLEARANCE_M).pow(2) {
-            return Err(FlightError::TooClose);
-        }
-        // The speed of an orbit is that of the body it goes around: nothing to brake.
-        let orbiting = matches!(self.courses.get(&vessel), Some(Course::Orbiting(_)));
-        if !orbiting && speed2 > i128::from(JUMP_ENTRY_SPEED_MM_S).pow(2) {
-            return Err(FlightError::TooFast);
-        }
+        self.clear_and_slow(vessel, drift, around, time_ms)?;
         let distance_m = around
             .space
             .distance(place(origin), place(destination), time_ms)?;

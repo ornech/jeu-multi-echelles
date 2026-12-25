@@ -1707,6 +1707,9 @@ msgstr "Fin du dégagement"
 msgid "client.mfd.prog.braking"
 msgstr "Freinage"
 
+msgid "client.mfd.prog.jump_fire"
+msgstr "Saut : TIRER"
+
 msgid "client.mfd.prog.jump"
 msgstr "Saut"
 
@@ -1827,9 +1830,6 @@ msgstr "RESET\nNAV"
 msgid "client.mfd.key.transponder"
 msgstr "TRANSP\n{v}"
 
-msgid "client.mfd.key.clear"
-msgstr "DÉGAGER"
-
 msgid "client.mfd.key.distance"
 msgstr "DIST\n{km} km"
 
@@ -1841,9 +1841,6 @@ msgstr "ALT"
 
 msgid "client.mfd.key.direction"
 msgstr "SENS\n{v}"
-
-msgid "client.mfd.key.target"
-msgstr "CIBLE"
 
 msgid "client.mfd.key.body"
 msgstr "CORPS"
@@ -1987,7 +1984,7 @@ msgid "departure.propulsion_damaged"
 msgstr "REFUS · PROPULSION HORS SERVICE"
 
 msgid "interception.in_range"
-msgstr "Saut refusé : l'agresseur est à portée de tir, il faut combattre ou tenir."
+msgstr "REFUS · ENNEMI À PORTÉE"
 
 msgid "interception.none"
 msgstr "Ordre refusé : aucun vaisseau n'attaque."
@@ -2058,9 +2055,6 @@ msgstr "REFUS · RÉSERVE DE SAUT"
 msgid "client.pilot.jump.title"
 msgstr "SAUT"
 
-msgid "client.pilot.jump.arm"
-msgstr "ARMER"
-
 msgid "client.pilot.jump.fire"
 msgstr "TIRER"
 
@@ -2076,8 +2070,32 @@ msgstr "PRÊT"
 msgid "client.pilot.jump.charging"
 msgstr "CHARGE {n} %"
 
-msgid "client.pilot.jump.too_close"
+msgid "client.pilot.jump.moored"
+msgstr "À QUAI"
+
+msgid "client.pilot.jump.clearing"
+msgstr "DÉGAGEMENT {time}"
+
+msgid "client.pilot.jump.held.departure.too_close"
 msgstr "TROP PRÈS"
+
+msgid "client.pilot.jump.held.departure.propulsion_damaged"
+msgstr "PROPULSION H.S."
+
+msgid "client.pilot.jump.held.departure.refuelling"
+msgstr "RAVITAILLEMENT"
+
+msgid "client.pilot.jump.held.departure.at_shipyard"
+msgstr "CHANTIER"
+
+msgid "client.pilot.jump.held.departure.in_flight"
+msgstr "MANŒUVRE EN COURS"
+
+msgid "client.pilot.jump.held.departure.refused"
+msgstr "IMPOSSIBLE"
+
+msgid "client.pilot.jump.held.interception.in_range"
+msgstr "ENNEMI À PORTÉE"
 
 msgid "client.pilot.jump.brakes_first"
 msgstr "FREINAGE AUTO"

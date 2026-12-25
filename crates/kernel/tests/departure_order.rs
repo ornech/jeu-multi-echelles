@@ -477,6 +477,40 @@ fn se_t01_a_jump_leaves_then_emerges_and_docks() {
     assert_eq!(kernel.moored_at(EntityId(VESSEL)), Some(id(P1)));
 }
 
+fn jump_hold(kernel: &Kernel, tick: u64) -> Option<&'static str> {
+    match kernel.pilot_view(CREW, ms(tick)) {
+        PilotView::On(image) => image.vessel.expect("the vessel").jump_hold,
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    }
+}
+
+/// SE-T17: the pilot view tells what holds any jump back, in the words of the refusal the kernel
+/// would give, and nothing once the vessel is clear; too fast, the jump only brakes first.
+#[test]
+fn se_t17_the_pilot_view_tells_what_holds_the_jump_back() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    assert!(jump_hold(&kernel, 0).is_some(), "a jump from a berth");
+    kernel
+        .submit_intent(1, &clearance(&to, "clear"))
+        .expect("an accepted clearance");
+    kernel.advance_to(2).expect("advanced");
+    let held = jump_hold(&kernel, 2).expect("held near the station");
+    let refused = kernel
+        .submit_intent(2, &jump(&to, "early"))
+        .expect_err("a jump too early");
+    assert_eq!(refused.reason(), held);
+    let tick = cleared(&mut kernel, &to);
+    assert_eq!(jump_hold(&kernel, tick), None);
+    kernel
+        .submit_intent(tick, &jump(&to, "jump"))
+        .expect("an accepted jump");
+
+    let mut fast = world();
+    let tick = launched_at(&mut fast, &to, 14_000_000);
+    assert_eq!(jump_hold(&fast, tick), Some("departure.too_fast"));
+}
+
 /// SE-1, no dock free: the vessel emerges and holds near the destination; the pilot view
 /// names that station as the berth, marked holding.
 #[test]

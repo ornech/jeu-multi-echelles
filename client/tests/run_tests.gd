@@ -6742,7 +6742,7 @@ func test_plan_page() -> bool:
 	expect(Array(screen.drawn).any(func(line: String) -> bool:
 			return line.ends_with(screen.t("plan.mode.jump"))), "the jump is not listed: %s" % [screen.drawn])
 	await _open(unit, "jump")
-	expect(_key(unit, "key.depart") < 0, "DÉPART is offered for a jump")
+	expect(_key(unit, "key.depart") >= 0, "DÉPART is not offered for a jump")
 	expect(_key(unit, "key.faster") >= 0, "ACC is not offered for the clearance of a jump")
 	# The lines of the jump estimate, down the left edge, never overlap.
 	var lefts: Array[float] = []
@@ -6764,7 +6764,7 @@ func test_plan_page() -> bool:
 			"SURCH gives %d: %s" % [PlanPage.overdrive(screen), screen.drawn])
 	expect(screen.t("plan.about", {"v": PlanPage._duration(screen, length / (speed * 2.0))})
 			in screen.drawn, "the transit is not halved: %s" % [screen.drawn])
-	# At a berth, DÉGAGER: the clearance, and the station given to the lever.
+	# At a berth, DÉPART: the clearance, and the station given to the lever.
 	var cleared := []
 	view.clearance_asked.connect(func(to: String, acceleration: int, distance: int) -> void:
 		cleared.append([to, acceleration, distance]))
@@ -6772,17 +6772,17 @@ func test_plan_page() -> bool:
 	expect(PlanPage.clearance_distance(screen) == 100000, "the clearance opens at %d m"
 			% PlanPage.clearance_distance(screen))
 	unit.press(_key(unit, "key.distance"))
-	unit.press(_key(unit, "key.clear"))
-	expect(cleared == [["Quai Lointain", 1250, 200000]], "DÉGAGER asked %s" % [cleared])
+	unit.press(_key(unit, "key.depart"))
+	expect(cleared == [["Quai Lointain", 1250, 200000]], "DÉPART towards a jump asked %s" % [cleared])
 	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.overdrive_pct == 200,
 			"the lever aims at %s ×%d" % [view.jump_lever.target, view.jump_lever.overdrive_pct])
 	# Past the highest overdrive SURCH comes back to the first; at a berth the lever waits.
 	unit.press(_key(unit, "key.overdrive"))
 	expect(PlanPage.overdrive(screen) == 100 and view.jump_lever.overdrive_pct == 200,
 			"SURCH at a berth: %d, lever %d" % [PlanPage.overdrive(screen), view.jump_lever.overdrive_pct])
-	expect(view.jump_lever.state == JumpLever.TOO_CLOSE, "at a berth the lamp is %s"
+	expect(view.jump_lever.state == JumpLever.MOORED, "at a berth the lamp is %s"
 			% view.jump_lever.state)
-	# Off the berth, no flight, the reserve full: CIBLE, then the lever is ready.
+	# Off the berth, no flight, the reserve full: DÉPART, then the lever is ready.
 	var drifting := message.duplicate(true)
 	drifting.vessel.berth = null
 	drifting.vessel.jump_reserve_m = 1e15
@@ -6791,21 +6791,20 @@ func test_plan_page() -> bool:
 	view.take_pilot(drifting, Time.get_ticks_msec())
 	view.sky.stopped = true
 	await _redrawn(view)
-	expect(_key(unit, "key.clear") < 0 and _key(unit, "key.target") >= 0,
-			"off the berth DÉGAGER stays or CIBLE is missing")
-	unit.press(_key(unit, "key.target"))
+	unit.press(_key(unit, "key.depart"))
+	expect(cleared.size() == 1, "off the berth DÉPART asks a clearance: %s" % [cleared])
 	view.take_pilot(drifting, Time.get_ticks_msec())
 	view.sky.stopped = true
 	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY,
-			"CIBLE gives %s, %s" % [view.jump_lever.target, view.jump_lever.state])
+			"DÉPART gives %s, %s" % [view.jump_lever.target, view.jump_lever.state])
 	# At full speed the lamp says that TIRER brakes first.
 	var fast := drifting.duplicate(true)
-	fast.velocity_mm_s = [30000000, 0]
+	fast.vessel.jump_hold = "departure.too_fast"
 	view.take_pilot(fast, Time.get_ticks_msec())
 	view._follow_lever(Time.get_ticks_msec())
 	expect(view.jump_lever.state == JumpLever.BRAKES_FIRST
 			and view.jump_lever._lamp.text == view.texts.text("client.pilot.jump.brakes_first"),
-			"at 30 km/s the lever shows %s" % view.jump_lever._lamp.text)
+			"too fast the lever shows %s" % view.jump_lever._lamp.text)
 	view.take_pilot(drifting, Time.get_ticks_msec())
 	view._follow_lever(Time.get_ticks_msec())
 	view.sky.stopped = true
@@ -6817,7 +6816,6 @@ func test_plan_page() -> bool:
 	var jumps := []
 	view.jump_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
 		jumps.append([to, overdrive, orbit]))
-	view.jump_lever.armed = true
 	view.jump_lever._fired()
 	expect(jumps == [["Quai Lointain", 150, {}]], "TIRER asked %s" % [jumps])
 	view.depart_result({"type": "intent.result", "outcome": "rejected",
@@ -6989,7 +6987,6 @@ func test_plan_orbit() -> bool:
 	var jumps := []
 	view.jump_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
 		jumps.append([to, overdrive, orbit]))
-	view.jump_lever.armed = true
 	view.jump_lever._fired()
 	var asked := {"altitude_m": set_at, "retrograde": true}
 	expect(jumps == [[body.body, 100, asked]], "TIRER asked %s" % [jumps])
@@ -7053,58 +7050,76 @@ func test_nav_orbit() -> bool:
 
 
 # PROG: active-flight progress is separate from PLAN departure programming.
-## The lever: its lamp from the vessel, and TIRER only once armed. The jump starts from a drift
-## after the clearance, never from a berth (non-regression: « déjà en vol » on the SAUT key).
+## The lever: its lamp tells the step under way or what holds the jump back, and TIRER fires only a
+## jump that is ready. The jump starts from a drift after the clearance, never from a berth
+## (non-regression: « déjà en vol » on the SAUT key).
 func test_jump_lever() -> bool:
 	var full := {"berth": null, "jump_reserve_m": 4e11, "jump_reserve_capacity_m": 6e11}
+	var held := func(why: String) -> Dictionary: return full.merged({"jump_hold": why})
+	var to := "Quai Lointain"
 	expect(JumpLever.lamp(full, {}, "", 0.0) == JumpLever.NO_TARGET, "no target")
-	expect(JumpLever.lamp({"berth": "Quai Berceau"}, {}, "Quai Lointain", 1.0)
-			== JumpLever.TOO_CLOSE, "a berth is not too close")
+	expect(JumpLever.lamp({"berth": "Quai Berceau", "jump_hold": "departure.too_close"}, {}, to, 1.0)
+			== JumpLever.MOORED, "a berth is told as an obstacle")
 	# Non-regression: engines running or a high speed locked the jump; TIRER cuts and brakes.
 	var flight := {"to": "Quai Berceau"}
-	expect(JumpLever.lamp(full, flight, "Quai Lointain", 1.0) == JumpLever.READY,
-			"the engines running lock the jump")
-	expect(JumpLever.lamp(full, flight, "Quai Lointain", 1.0, true) == JumpLever.BRAKES_FIRST,
+	var fast: Dictionary = held.call("departure.too_fast")
+	expect(JumpLever.lamp(full, flight, to, 1.0) == JumpLever.READY, "the engines running lock the jump")
+	expect(JumpLever.lamp(fast, flight, to, 1.0) == JumpLever.BRAKES_FIRST,
 			"a vessel too fast is not told it brakes first")
-	expect(JumpLever.lamp(full, flight, "Quai Lointain", 5e11, true) == JumpLever.CHARGING,
-			"the braking hides the charge")
-	expect(JumpLever.lamp(full, {"clearance": true}, "Quai Lointain", 1.0) == JumpLever.TOO_CLOSE,
-			"a clearance under way is told ready")
-	expect(JumpLever.lamp(full, {"clearance": true, "braking": true}, "Quai Lointain", 1.0, true)
-			== JumpLever.BRAKING, "the braking under way is not told")
-	expect(JumpLever.lamp(full, {}, "Quai Lointain", 5e11) == JumpLever.CHARGING, "not charging")
-	expect(JumpLever.lamp(full, {}, "Quai Lointain", 7e11) == JumpLever.RESERVE_NEVER,
+	expect(JumpLever.lamp(fast, flight, to, 5e11) == JumpLever.CHARGING, "the braking hides the charge")
+	expect(JumpLever.lamp(held.call("departure.too_close"), {"clearance": true}, to, 1.0)
+			== JumpLever.CLEARING, "a clearance under way is not told")
+	expect(JumpLever.lamp(fast, {"clearance": true, "braking": true}, to, 1.0) == JumpLever.BRAKING,
+			"the braking under way is not told")
+	# Non-regression: the lamp said PRÊT while the kernel would refuse.
+	for why: String in ["departure.too_close", "departure.propulsion_damaged", "departure.refuelling",
+			"departure.at_shipyard", "departure.in_flight", "departure.refused", "interception.in_range"]:
+		expect(JumpLever.lamp(held.call(why), {}, to, 1.0) == JumpLever.HELD, "%s is told ready" % why)
+	expect(JumpLever.lamp(full, {}, to, 5e11) == JumpLever.CHARGING, "not charging")
+	expect(JumpLever.lamp(full, {}, to, 7e11) == JumpLever.RESERVE_NEVER,
 			"a jump beyond the capacity is only charging")
-	expect(JumpLever.lamp(full, {}, "Quai Lointain", 3e11) == JumpLever.READY, "not ready")
+	expect(JumpLever.lamp(full, {}, to, 3e11) == JumpLever.READY, "not ready")
 	expect(JumpLever.charge(full) == 66, "charge %d" % JumpLever.charge(full))
 	var lever := JumpLever.new(Texts.new())
 	root.add_child(lever)
 	var fired := []
-	lever.fire_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
-		fired.append([to, overdrive, orbit]))
+	lever.fire_asked.connect(func(name: String, overdrive: int, orbit: Dictionary) -> void:
+		fired.append([name, overdrive, orbit]))
 	lever._fired()
 	expect(fired.is_empty(), "TIRER fired without a target")
 	expect(lever._target_label.text == lever.texts.text("client.pilot.jump.no_target")
 			and lever._lamp.text.is_empty(), "without a target: %s, %s"
 			% [lever._target_label.text, lever._lamp.text])
-	lever.aim("Quai Lointain", 3e11)
+	lever.aim(to, 3e11)
+	# Each reason has its words, and TIRER stays out.
+	for why: String in ["departure.too_close", "departure.propulsion_damaged", "departure.refuelling",
+			"departure.at_shipyard", "departure.in_flight", "departure.refused", "interception.in_range"]:
+		lever.follow(held.call(why), {})
+		lever._fired()
+	lever.follow(full, {"clearance": true}, 3720000.0)
+	expect(lever._lamp.text.contains("01:02:00"), "the time left to clear: %s" % lever._lamp.text)
+	lever._fired()
+	expect(lever.texts.missing.is_empty(), "missing: %s" % [lever.texts.missing])
+	expect(fired.is_empty(), "TIRER fired a jump held back: %s" % [fired])
 	lever.follow(full, {})
 	lever._fired()
-	expect(fired.is_empty(), "TIRER fired unarmed")
-	lever._arm.button_pressed = true
-	expect(lever.armed, "ARMER does not arm")
 	lever._fired()
-	expect(fired == [["Quai Lointain", 100, {}]] and not lever.armed and not lever._arm.button_pressed,
-			"TIRER gives %s, armed %s" % [fired, lever.armed])
-	# The overdrive doubles the reserve the jump burns: 6e11 m, more than the 4e11 m held.
-	lever.aim("Quai Lointain", 3e11, 200)
-	expect(lever.state == JumpLever.CHARGING, "×2 is %s" % lever.state)
-	lever.aim("Quai Lointain", 3e11, 100)
+	expect(fired == [[to, 100, {}]], "TIRER gives %s" % [fired])
 	lever.result({"type": "intent.result", "outcome": "rejected", "reason": "departure.too_close"})
-	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.refused"), "the refusal is not shown")
-	lever._arm.button_pressed = true
+	lever.follow(full, {})
+	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.refused") and lever.can_fire(),
+			"the refusal is not shown: %s" % lever._lamp.text)
+	# The refusal goes with the state it was given in.
+	lever.follow(held.call("departure.too_close"), {})
+	lever.follow(full, {})
 	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.ready"),
-			"arming again keeps the refusal: %s" % lever._lamp.text)
+			"the refusal stays: %s" % lever._lamp.text)
+	# The overdrive doubles the reserve the jump burns: 6e11 m, more than the 4e11 m held.
+	lever.aim(to, 3e11, 200)
+	expect(lever.state == JumpLever.CHARGING, "×2 is %s" % lever.state)
+	# The jump under way: the lever forgets it.
+	lever.follow(full.merged({"jump": {"to": to}}), {})
+	expect(lever.target.is_empty() and lever.state == JumpLever.NO_TARGET, "the jump done stays aimed")
 	lever.queue_free()
 	return true
 
@@ -7185,7 +7200,7 @@ func test_mfd_prog_clearance_and_jump() -> bool:
 	var view := await _prog(_pilot_message(0, 0, flight))
 	var screen: MfdScreen = view.units[0].screen
 	var drawn := _unmarked(await _all_drawn(view.units[0]))
-	for expected: String in [screen.t("prog.clearance_end"), screen.t("prog.jump"),
+	for expected: String in [screen.t("prog.clearance_end"), screen.t("prog.jump_fire"),
 			screen.t("prog.no_time")]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
 	expect(not drawn.has(screen.t("prog.arrival")), "a clearance shows an arrival")

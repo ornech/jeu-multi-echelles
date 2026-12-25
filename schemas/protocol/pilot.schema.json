@@ -300,6 +300,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "jump_hold": {
+          "description": "Why a jump would be refused now, whatever its destination, as the reason code of the refusal (specs/noyau/saut-et-emergence.md, rule 1 bis). Absent when nothing holds it.",
+          "type": "string",
+          "minLength": 1
+        },
         "jump": {
           "description": "The jump under way: when it started and when the vessel emerges, in world milliseconds (specs/noyau/saut-et-emergence.md).",
           "type": "object",

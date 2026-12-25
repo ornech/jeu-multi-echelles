@@ -922,6 +922,10 @@ pub struct PilotVessel {
     pub jump_reserve_m: i64,
     #[serde(default)]
     pub jump_reserve_capacity_m: i64,
+    /// Why a jump would be refused, whatever its destination (specs/noyau/saut-et-emergence.md,
+    /// rule 1 bis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jump_hold: Option<String>,
     /// The jump under way, played over the windshield (specs/noyau/saut-et-emergence.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jump: Option<PilotJump>,

@@ -92,7 +92,7 @@ static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictiona
 	stages.append({"name": screen.t("prog.inversion"), "at": switch_at})
 	if bool(flight.get("clearance", false)):
 		stages.append({"name": screen.t("prog.clearance_end"), "at": arrival})
-		stages.append({"name": screen.t("prog.jump"), "at": -1.0})
+		stages.append({"name": screen.t("prog.jump_fire"), "at": -1.0})
 	else:
 		stages.append({"name": screen.t("prog.arrival"), "at": arrival})
 	return stages

@@ -5500,6 +5500,32 @@ impl Kernel {
         }
     }
 
+    /// Whether neither its state nor an attacker within firing range holds `vessel` back.
+    fn free_to_jump(&self, vessel: EntityId, tick: u64) -> Result<(), IntentRejection> {
+        self.propulsion_works(vessel, tick)?;
+        if self.log.state().interceptions.may_jump(vessel, tick) {
+            Ok(())
+        } else {
+            Err(IntentRejection::Interception("interception.in_range"))
+        }
+    }
+
+    /// Why a jump of `vessel` would be refused at `time_ms` whatever its destination, for the lamp
+    /// of the lever (specs/noyau/saut-et-emergence.md, rule 1 bis).
+    fn jump_hold(&self, vessel: EntityId, time_ms: i64) -> Option<&'static str> {
+        let tick = u64::try_from(time_ms / flight::TICK_MS).ok()?;
+        let state = self.log.state();
+        self.free_to_jump(vessel, tick)
+            .and_then(|()| {
+                state
+                    .flight
+                    .jump_hold(vessel, &state.around_flight(), tick)
+                    .map_err(|error| IntentRejection::Departure(jump_refusal(&error)))
+            })
+            .err()
+            .map(|refusal| refusal.reason())
+    }
+
     /// A clearance order (specs/noyau/saut-et-emergence.md, rule 1 bis): the vessel leaves its
     /// station towards the jump destination and stops at the clearance distance.
     fn order_clearance(
@@ -5533,6 +5559,9 @@ impl Kernel {
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
             Err(_) => return Err(refused(DepartureRefusal::Refused)),
         }
+        if self.leaves_a_player_ashore(vessel, intent.character) {
+            return Err(refused(DepartureRefusal::PlayerAshore));
+        }
         let allowed = state
             .flight
             .acceleration_cap(vessel, &state.cargo)
@@ -5544,7 +5573,7 @@ impl Kernel {
             return Err(refused(DepartureRefusal::TooClose));
         }
         if state.cargo.ramp_state(vessel) != crate::cargo::RAMP_CLOSED {
-            return Err(refused(DepartureRefusal::Refused));
+            return Err(refused(DepartureRefusal::RampOpen));
         }
         let entity =
             |id: EntityId| i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused));
@@ -5600,10 +5629,7 @@ impl Kernel {
         let vessel = self
             .viewing_vessel(intent.character)
             .ok_or(refused(DepartureRefusal::NotAtConsole))?;
-        self.propulsion_works(vessel, tick)?;
-        if !self.log.state().interceptions.may_jump(vessel, tick) {
-            return Err(IntentRejection::Interception("interception.in_range"));
-        }
+        self.free_to_jump(vessel, tick)?;
         let station = self
             .jump_destination(destination)
             .ok_or(refused(DepartureRefusal::UnknownDestination))?;
@@ -8459,6 +8485,7 @@ impl Kernel {
             max_acceleration: state.flight.acceleration_cap(vessel, cargo).ok(),
             jump_reserve: state.flight.jump_reserve(vessel, time_ms),
             jump_reserve_capacity: Flight::jump_reserve_capacity(),
+            jump_hold: self.jump_hold(vessel, time_ms),
             orbit: state.flight.orbit(vessel).and_then(|(place, ring)| {
                 let (body_radius_m, _) = state.space.orbited(place)?;
                 Some(PilotOrbit {

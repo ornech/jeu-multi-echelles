@@ -21,10 +21,10 @@ const Circling := preload("res://pilot/circling.gd")
 
 ## DÉPART was pressed on PLAN (specs/noyau/ordre-de-depart.md, 3.4): the station and the step.
 signal depart_asked(to: String, acceleration_mm_s2: int)
-## DÉGAGER pressed on PLAN: the clearance from the berth before a jump to the station `to`
+## DÉPART pressed on PLAN at a berth: the clearance from the berth before a jump to the station `to`
 ## (specs/noyau/saut-et-emergence.md, rule 1 bis).
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
-## DÉGAGER, CIBLE or SURCH pressed on PLAN: the station of the jump the lever fires, at
+## DÉPART or SURCH pressed on PLAN: the station of the jump the lever fires, at
 ## `distance_m`, the overdrive set, in percent, and the orbit to take around a body without station,
 ## {altitude_m, retrograde}, empty for a station (specs/noyau/mise-en-orbite.md).
 signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int, orbit: Dictionary)
@@ -48,7 +48,7 @@ const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": Comm
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
-## The key that sends the order of the page: DÉPART, CIBLE, JOINDRE, CERCLE...
+## The key that sends the order of the page: DÉPART, JOINDRE, CERCLE...
 const ORDER_KEY := 10
 ## The three sizes of text, in drawing units: nothing is ever written smaller than FONT_SIZE.
 const FONT_SIZE := 25
@@ -256,12 +256,13 @@ func _data_keys(found: Dictionary) -> void:
 
 func _plan_keys(found: Dictionary) -> void:
 	found[4] = [t("key.nav_reset"), null, _reset_nav]
+	# One key, however the station is reached: DÉPART flies there, or prepares the jump.
 	if PlanPage.can_depart(self):
 		found[ORDER_KEY] = [t("key.depart"), null, _depart]
 	elif PlanPage.can_clear(self):
-		found[ORDER_KEY] = [t("key.clear"), null, _clear]
+		found[ORDER_KEY] = [t("key.depart"), null, _clear]
 	elif PlanPage.can_jump(self) and not PlanPage.moored(self):
-		found[ORDER_KEY] = [t("key.target"), null, _target]
+		found[ORDER_KEY] = [t("key.depart"), null, _prepare]
 	if sub() == "destinations":
 		found[6] = [t("key.previous"), null, _choose.bind(-1)]
 		found[7] = [t("key.next"), null, _choose.bind(1)]
@@ -511,8 +512,13 @@ func _clear() -> void:
 			PlanPage.clearance_distance(self))
 
 
+func _prepare() -> void:
+	_keep_choice()
+	_target()
+
+
 ## SURCH: the next overdrive offered, back to the first after the highest. Off the berth the lever
-## takes it at once; at a berth DÉGAGER gives it.
+## takes it at once; at a berth DÉPART gives it.
 func _overdrive() -> void:
 	overdrive_at = (overdrive_at + 1) % PlanPage.overdrives(self).size()
 	if not PlanPage.moored(self):
