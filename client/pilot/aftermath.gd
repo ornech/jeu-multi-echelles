@@ -5,7 +5,7 @@ extends RefCounted
 const Amounts := preload("res://scripts/amounts.gd")
 
 
-## One sentence per consequence, under the name of the sound that goes with it.
+## One line per consequence, a name and its value, under the name of the sound that goes with it.
 static func lines(aftermath: Dictionary, texts: RefCounted) -> Dictionary[String, String]:
 	var told: Dictionary[String, String] = {}
 	var hurt := PackedStringArray()

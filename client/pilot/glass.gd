@@ -2,12 +2,23 @@ extends Control
 ## What is drawn over the windshield (specs/noyau/mfd-pilote.md, 3.7), after the prototype
 ## (tools/deck/cockpit/cockpit.gd): the boresight, a bracket on each body with its name and
 ## distance, an arrow towards the destination body when it is out of the field.
-## It shows symbols only: alerts are told by the MFDs. The vessels the radar sees are lights in their true
-## direction, the nearest ones in a frame with their registration, class and distance.
+## It shows symbols, parameters and values only: alerts are told by the dashboard and the MFDs. The
+## vessels the radar sees are lights in their true direction, the nearest ones in a frame with their
+## registration, class and distance. Each element is switched on or off from the dashboard.
 
 
 const SkyState := preload("res://pilot/sky_state.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
+const HudNav := preload("res://pilot/hud_nav.gd")
+## What can be shown or hidden: the small NAV and the way to the destination, the other bodies, the
+## vessels around, and the figures of our own.
+const ELEMENTS := ["nav", "bodies", "traffic", "speed"]
+## The characters, for a window 900 pixels high.
+const FONT_SIZE := 16
+const LINE := 23.0
+const MAP := Vector2(230, 130)
+## The width of the figures.
+const COLUMN := 190.0
 const HUD := Color("7ff0c8")
 const DRIVE := Color("bfe0ff")
 
@@ -19,6 +30,14 @@ var scene: Dictionary = {}
 var radar: RadarPanel
 ## The "contacts" settings of pilote.json.
 var contact_settings: Dictionary = {}
+var shown: Dictionary[String, bool] = {"nav": true, "bodies": true, "traffic": true, "speed": true}
+## The part of the glass clear of the cabin, whether the small NAV and the figures hold in it, and
+## the scale of the drawing.
+var clear := Rect2()
+## The rise of the dashboard in the middle, that hides what is behind.
+var sill := Rect2()
+var figures := true
+var zoom := 1.0
 
 
 func _init() -> void:
@@ -39,15 +58,25 @@ func _draw() -> void:
 		draw_line(centre + side * 14.0, centre + side * 30.0, faint, 1.2, true)
 	if camera == null or scene.is_empty():
 		return
+	# A windshield thinner than its own margins has no room for a mark.
+	if minf(clear.size.x, clear.size.y) <= 48.0:
+		return
+	if figures:
+		_paint_figures(font)
 	_paint_contacts(font)
 	var destination := str(sky.pilot.get("flight", {}).get("to_body", ""))
-	var margin := Rect2(Vector2.ZERO, size).grow(-40.0)
+	var margin := clear.grow(-24.0)
+	var height := _height()
 	for placed: Dictionary in scene.bodies:
 		var point := Vector3(placed.offset.x, 0.0, -placed.offset.y)
 		var mine: bool = placed.body == destination
 		var at := place(camera, point)
+		if not shown.bodies and not (mine and shown.nav):
+			continue
+		if sill.has_point(at):
+			continue
 		if not margin.has_point(at):
-			if mine:
+			if mine and shown.nav:
 				_arrow(font, placed)
 			continue
 		var colour := HUD if mine else faint
@@ -56,10 +85,51 @@ func _draw() -> void:
 			var tip := at + corner * half
 			draw_polyline(PackedVector2Array([tip - Vector2(corner.x * 7, 0), tip,
 					tip - Vector2(0, corner.y * 7)]), colour, 1.6, true)
-		draw_string(font, at + Vector2(half + 8, -4), texts.text(placed.body),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, colour)
-		draw_string(font, at + Vector2(half + 8, 13), texts.text("client.mfd.unit.km",
-				{"v": _grouped(placed.distance / 1000.0)}), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, colour)
+		_write(font, at + Vector2(half + 8, -2), texts.text(placed.body), colour)
+		_write(font, at + Vector2(half + 8, height), texts.text("client.mfd.unit.km",
+				{"v": HudNav.grouped(placed.distance / 1000.0)}), colour)
+
+
+func _height() -> int:
+	return roundi(FONT_SIZE * zoom)
+
+
+## Letters with a dark edge, to be read over a bright ground.
+func _write(font: Font, at: Vector2, words: String, colour: Color) -> void:
+	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, _height(), 4,
+			Color(0.02, 0.03, 0.04, 0.7))
+	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, _height(), colour)
+
+
+## The small NAV at the bottom left, the speed at the bottom right.
+func _paint_figures(font: Font) -> void:
+	var time := sky.world_ms(Time.get_ticks_msec())
+	var line := LINE * zoom
+	if shown.speed:
+		var lines := HudNav.motion(sky, texts, time)
+		_paint_lines(font, Vector2(clear.end.x - COLUMN * zoom,
+				_foot(clear.end.x - COLUMN * zoom) - lines.size() * line), lines)
+	var nav := HudNav.read(sky, texts, time) if shown.nav else {}
+	if nav.is_empty():
+		return
+	var at := Vector2(clear.position.x, _foot(clear.position.x + COLUMN * zoom) - (nav.lines.size() + 1) * line)
+	HudNav.paint(self, Rect2(at - Vector2(0.0, (MAP.y + 20.0) * zoom), MAP * zoom), sky, time, HUD)
+	_write(font, at + Vector2(0.0, line * 0.7), nav.to, HudNav.MARK)
+	_paint_lines(font, at + Vector2(0.0, line), nav.lines)
+
+
+## Where figures reaching `x` end: at the dashboard, or above its rise when they would meet it.
+func _foot(x: float) -> float:
+	return sill.position.y if sill.has_point(Vector2(x, sill.position.y)) else clear.end.y
+
+
+## Lines of a parameter and its value, from `at` down.
+func _paint_lines(font: Font, at: Vector2, lines: Array) -> void:
+	var y := at.y + LINE * zoom * 0.7
+	for line: Array in lines:
+		_write(font, Vector2(at.x, y), line[0], Color(HUD, 0.85))
+		_write(font, Vector2(at.x + 78.0 * zoom, y), line[1], HUD)
+		y += LINE * zoom
 
 
 ## The vessels of the last radar image seen through the windshield at `now_ms`, nearest first:
@@ -103,10 +173,13 @@ func light_of(distance: float) -> float:
 	return clampf(1.0 - distance / float(contact_settings.faint_m), 0.0, 1.0)
 
 
-## Whether `contact` is drawn on the windshield: near enough, on a conflicting course or chosen.
+## Whether `contact` is drawn on the windshield: near enough or chosen; on a conflicting course, even
+## when the traffic is switched off.
 func is_drawn(contact: Dictionary) -> bool:
-	return light_of(contact.distance) > 0.0 or radar.level_of(contact.blip) > 0 \
-			or not radar.chosen.is_empty() and contact.blip.registration == radar.chosen
+	if radar.level_of(contact.blip) > 0:
+		return true
+	return shown.traffic and (light_of(contact.distance) > 0.0 \
+			or not radar.chosen.is_empty() and contact.blip.registration == radar.chosen)
 
 
 func _hidden(way: Vector3, distance: float) -> bool:
@@ -119,7 +192,8 @@ func _hidden(way: Vector3, distance: float) -> bool:
 
 
 func _paint_contacts(font: Font) -> void:
-	var margin := Rect2(Vector2.ZERO, size).grow(-20.0)
+	var margin := clear.grow(-16.0)
+	var height := _height()
 	var framed := 0
 	var labels: Array[Rect2] = []
 	var seen := contacts(Time.get_ticks_msec()).filter(is_drawn)
@@ -129,7 +203,7 @@ func _paint_contacts(font: Font) -> void:
 	for contact: Dictionary in pressing + seen.filter(func(contact: Dictionary) -> bool:
 			return radar.level_of(contact.blip) == 0):
 		var at := place(camera, contact.way)
-		if not margin.has_point(at):
+		if not margin.has_point(at) or sill.has_point(at):
 			continue
 		var light := light_of(contact.distance)
 		if light > 0.0:
@@ -148,15 +222,13 @@ func _paint_contacts(font: Font) -> void:
 				if contact.blip.registration == "" else texts.text("client.radar.label", {
 				"class": texts.text(contact.blip.vessel_class),
 				"registration": radar.name_of(contact.blip)})
-		var box := free_box(Rect2(at + Vector2(24, -14), Vector2(font.get_string_size(label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 30.0)), labels)
+		var box := free_box(Rect2(at + Vector2(24, -height), Vector2(font.get_string_size(label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, height).x, height * 2.4)), labels)
 		labels.append(box)
-		draw_line(at + Vector2(arm, 0), box.position + Vector2(-4, 14), Color(colour, 0.3), 1.0, true)
-		draw_string(font, box.position + Vector2(0, 12), label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(colour, 0.8 if danger == 0 else 1.0))
-		draw_string(font, box.position + Vector2(0, 26), texts.text("client.mfd.unit.km",
-				{"v": _grouped(contact.distance / 1000.0)}), HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-				Color(colour, 0.6 if danger == 0 else 1.0))
+		draw_line(at + Vector2(arm, 0), box.position + Vector2(-4, height), Color(colour, 0.3), 1.0, true)
+		_write(font, box.position + Vector2(0, height), label, Color(colour, 0.8 if danger == 0 else 1.0))
+		_write(font, box.position + Vector2(0, height * 2.2), texts.text("client.mfd.unit.km",
+				{"v": HudNav.grouped(contact.distance / 1000.0)}), Color(colour, 0.6 if danger == 0 else 1.0))
 
 
 ## `box` moved down until it covers none of the `taken` ones.
@@ -179,19 +251,12 @@ func _arrow(font: Font, placed: Dictionary) -> void:
 	var aim: Vector2 = scene.camera.aim
 	var turn := aim.angle_to(placed.offset)
 	var side := -signf(turn) if turn != 0.0 else 1.0
-	var tip := Vector2(size.x / 2.0 + side * (size.x / 2.0 - 60.0), size.y / 2.0)
+	var tip := Vector2(size.x / 2.0 + side * (clear.size.x / 2.0 - 30.0), size.y / 2.0)
 	draw_polyline(PackedVector2Array([tip + Vector2(-16 * side, -14), tip,
 			tip + Vector2(-16 * side, 14)]), HUD, 2.5, true)
 	var angle := absi(roundi(rad_to_deg(turn)))
-	draw_string(font, tip + Vector2(-100, 34), texts.text("client.mfd.glass.turn" if angle <= 90
-			else "client.mfd.glass.turn_behind", {"body": texts.text(placed.body), "angle": angle}),
-			HORIZONTAL_ALIGNMENT_CENTER, 200, 13, HUD)
-
-
-static func _grouped(value: float) -> String:
-	var digits := str(roundi(value))
-	var i := digits.length() - 3
-	while i > 0:
-		digits = digits.insert(i, " ")
-		i -= 3
-	return digits
+	var words: String = texts.text("client.mfd.glass.turn" if angle <= 90
+			else "client.mfd.glass.turn_behind", {"body": texts.text(placed.body), "angle": angle})
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, _height()).x
+	_write(font, Vector2(clampf(tip.x - wide / 2.0, clear.position.x, clear.end.x - wide),
+			tip.y + 22.0 + _height()), words, HUD)

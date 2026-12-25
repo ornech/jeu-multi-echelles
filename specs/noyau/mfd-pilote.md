@@ -2,6 +2,7 @@
 
 - Statut : proposition de mise à jour après validation de JF du 2026-12-07 ; séparation PLAN/PROG, DATA LINK et transpondeur à intégrer
 - Modifiée par : `specs/noyau/ordre-de-depart.md` (2026-12-04 : bloc `vessel` enrichi de `berth` et `max_acceleration_mm_s2` ; page PLAN ajoutée après COMM) ; `specs/noyau/plan-visuel-du-vol.md` (2026-12-07 : timeline, trajectoire et état visuel du vol) ; validation JF du 2026-12-07 (séparation des pages et liaison de données)
+- Modifiée le 2026-12-25 (demande de JF : convention des pages, lisibilité avant quantité, deux regards et HUD réglable) : 3.2 à 3.9
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Origine : demande de JF du 2026-12-04 : « les MFD ne respectent pas ce que j'ai mis en place dans le prototype. Ces MFD se sont inspirés du dépôt Orbiter, certains ont été totalement réécrits. C'est ce que je veux, mais ce travail a déjà été fait. »
@@ -14,7 +15,7 @@
 
 Les MFD de la vue pilote reprennent ceux du prototype `tools/deck/mfd`, eux-mêmes dessinés d'après les MFD d'Orbiter (licence MIT). Même écran, mêmes couleurs et mêmes touches latérales. Les pages sont séparées entre préparation, progression, instruments et communications ; ici, tout vient du serveur.
 
-Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Le MFD de gauche montre NAV : la carte du trajet, la destination en chiffres, les profils du vol, l'horaire. Celui du centre montre PROP : la jauge du réservoir, le débit, le cap de poussée, le budget de carburant. Celui de droite montre DATA : identité, caissons de la soute, équipements. Un clic sur RADAR, sous un écran, y affiche le radar.
+Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Il regarde dehors ; la touche V baisse les yeux sur la planche. Le MFD de gauche montre la carte de NAV, celui de droite le carburant de PROP. Un clic sur ROUTE, à gauche de l'écran, donne la route en chiffres ; un clic sur RADAR, au-dessus, affiche le radar.
 
 ## 2. Exigences couvertes
 
@@ -47,49 +48,46 @@ Ce sont les valeurs mêmes du noyau, à sa précision interne. Avec elles, le cl
 
 Un vaisseau dont la classe ne déclare pas une propriété de la convention du vol n'a pas de bloc `vessel`.
 
-### 3.2 Écran et touches
+### 3.2 Écran et touches : la convention
 
-Repris de `tools/deck/mfd/mfd_screen.gd` et `mfd_unit.gd` :
+Elle vaut pour toutes les pages, présentes et à venir. **La lisibilité passe avant la quantité** : une page qui ne tient pas devient plusieurs sous-pages, jamais un texte plus petit.
 
-- écran carré de 600 unités de dessin, mis à l'échelle ; fond noir ; police à chasse fixe ; couleurs d'Orbiter (vert, vert sombre, jaune, gris, rouge, ambre) ;
-- au-dessus de la page, la **bande d'état** : alertes en paramètres et valeurs (`radar-mfd.md`, 3.5) ; celle du dernier MFD porte aussi les messages du jeu (radio, amarrage) ;
-- en-tête : « PAGE : nom du vaisseau », et l'heure du monde affichée ;
-- six touches de chaque côté, dont les libellés et voyants suivent la page ;
-- touches LUM − et LUM + sur chaque page : luminosité de l'écran ;
-- sous l'écran : les touches de page NAV, PROP, DATA, RADAR, COMM, puis AGRANDIR. AGRANDIR affiche le MFD en grand au centre, le reste assombri ; un second appui ou Échap le rend à sa place.
+- **Écran** carré de 600 unités de dessin, mis à l'échelle ; fond noir ; police à chasse fixe ; couleurs d'Orbiter (vert, vert sombre, jaune, gris, rouge, ambre).
+- **Trois tailles de texte**, pas d'autre : 25 unités pour le texte, 28 pour l'en-tête, 52 pour une valeur mise en avant. Un paramètre par ligne, sa valeur à droite, jamais de phrase.
+- **Touches** : une seule taille et une seule police, pour tous les écrans et pour la planche de bord ; un mot par ligne, deux lignes au plus. Sur une même page, deux touches n'ont jamais le même libellé.
+- **En haut et en bas** : les pages, quatre et quatre, dans l'ordre de `page_keys` (`client/data/pilote.json`) ; celle qui est affichée est allumée.
+- **À gauche** : les sous-pages de la page affichée, puis au besoin ses réglages. **À droite** : ses paramètres (marche ou arrêt, unité, défilement d'une liste). Un ordre (DÉPART, JOINDRE, DONNER, APPEL) est toujours à la même place, l'avant-dernière à droite. LUM − et LUM + sont en bas de chaque côté. Une touche sans effet n'est pas montrée.
+- **Bande d'état** au-dessus de la page : alertes en paramètres et valeurs (`radar-mfd.md`, 3.5) ; celle du dernier MFD porte aussi les messages du jeu (radio, amarrage).
+- **En-tête** : la page, la sous-page et l'heure du monde.
 
-Les trois écrans s'ouvrent sur NAV, PROP et DATA ; la liste est dans `client/data/pilote.json`.
+| Page | Sous-pages |
+| --- | --- |
+| NAV | en vol : CARTE, ROUTE, VAISSEAU, HORAIRE ; pendant un saut : TRANSIT ; à quai : CARTE, QUAI ; en attente : CARTE, VAISSEAU |
+| PLAN | DESTINATIONS, puis SAUT ou TRAJET selon la destination |
+| PROG | avant départ : CONTRÔLE ; en vol : ÉTAPES, RÉSERVES |
+| RADAR | SCOPE, CIBLES |
+| PROP | CARBURANT, MOTEUR |
+| DATA | LIAISONS, RAVITAILLEMENT |
+| COMM | TRANSPONDEUR, MESSAGES |
+| SOUTE | EMPLACEMENTS, ÉTIQUETTE |
+
+Les deux écrans s'ouvrent sur NAV et PROP ; la liste est dans `client/data/pilote.json`.
 
 ### 3.3 NAV
 
-Reprise de `nav_page.gd` :
-
-- **Carte**, nord en haut, en trois vues (touches SYST, TRAJ, APPR) :
-  - SYST, tout le système de l'astre central ;
-  - TRAJ, le trajet entier ;
-  - APPR, centrée sur la destination.
-- **Réglages de la carte** : ZOOM + et ZOOM − (agrandie, la carte suit le vaisseau) ; VECT pour les flèches de vitesse et de poussée ; ORB pour les orbites. La carte montre aussi les astres, le trajet parcouru et à venir, la bascule, le départ et le point d'arrivée, la ligne de visée vers la destination et une échelle.
-- **DESTINATION** : distance, vitesse de rapprochement, vitesse relative, vitesse latérale, rotation de la ligne de visée, gisement.
-- **VAISSEAU** : vitesse, cap de la vitesse, cap de la poussée, accélération, distance au centre de l'astre, altitude, x, y.
-- **Profils** de la distance à la destination et de la vitesse relative sur tout le vol, avec la bascule et l'instant affiché.
-- **HORAIRE** : départ, bascule, arrivée, temps restant.
-- **LUMIÈRE** : retard de la lumière vers le départ, vers la destination, vers l'astre de référence de `pilote.json`, et aller-retour vers ce dernier.
-- **VEILLE** : l'astre, autre que ceux du départ et de l'arrivée, dont le trajet passe le plus près ; distance actuelle, distance au plus près, heure du passage.
+- **CARTE**, nord en haut, en trois vues (touche VUE : SYST, tout le système de l'astre central ; TRAJ, le trajet entier ; APPR, centrée sur la destination). ZOOM + et ZOOM − (agrandie, la carte suit le vaisseau) ; VECT pour les flèches de vitesse et de poussée ; ORB pour les orbites. Elle montre les astres, le trajet parcouru et à venir, la bascule, le départ, le point d'arrivée et une échelle ; dessous, l'étape en cours, son temps restant et la distance.
+- **ROUTE** : écart de route et correction, distance, rapprochement, passage au plus près, prochaine étape et vitesse visée (`mfd-nav.md`).
+- **VAISSEAU** : vitesse, caps de la vitesse et de la poussée, accélération, distance au centre de l'astre, altitude, retard de la lumière vers l'astre de référence de `pilote.json`.
+- **HORAIRE** : départ, inversion, arrivée, temps restant ; puis **VEILLE** : l'astre, autre que ceux du départ et de l'arrivée, dont le trajet passe le plus près, sa distance, la distance au plus près et l'heure du passage.
 
 La destination est l'astre `to_body` ; sa position vient du ciel (`vue-pilote.md`, 3.4).
-
-Hors d'un vol, la page affiche la carte SYST et la mention « aucun vol ».
 
 ### 3.4 PROP
 
 Reprise de `prop_page.gd` et `propulsion.gd` :
 
-- **Instruments** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; le cadran de débit, en pourcentage du plafond d'accélération et en kg/s ; le cap de poussée, avec celui de l'autre phase, l'inversion des réacteurs à la bascule et la correction de cap qui l'accompagne (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas.
-- **Budget de carburant au départ** : barre en trois parts, dépensé, reste du vol, marge à l'arrivée ; puis la barre des deux phases de poussée.
-- **MOTEUR** : nombre de moteurs, accélération, accélération maximale, part du plafond, débit, débit au plafond.
-- **BILAN** : carburant, autonomie, reste du vol, marge, carburant à l'arrivée, nombre de trajets encore possibles.
-
-Touches : ACC, pour l'unité de l'accélération (g ou m/s²) ; DÉB, pour l'unité du débit (% ou kg/s).
+- **CARBURANT** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; carburant, niveau, Δv restant, dépensé, reste du vol, carburant à l'arrivée, nombre de trajets encore possibles.
+- **MOTEUR** : le cadran de débit et le cap de poussée ; accélération, accélération maximale, débit, consigne, nombre de moteurs. Les réacteurs s'inversent à la bascule (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas. Touches ACC, pour l'unité de l'accélération (g ou m/s²), et DÉB, pour celle du débit (% ou kg/s).
 
 Calculs d'affichage, sans conséquence sur le monde, tous faits par le client avec ce que le serveur envoie déjà (le serveur n'ajoute rien) :
 
@@ -123,7 +121,7 @@ Le carburant affiché est toujours celui du noyau.
 
 Première version jouable (2026-12-24, `docs/decisions/2026-12-24-equipage-de-joueurs.md`) : `DATA` liste les vaisseaux de joueurs à portée, permet d'en rejoindre un à la dérive et de lui donner du carburant à couple. Le défi et le transpondeur ci-dessous restent à construire.
 
-En vol, `DATA` montre aussi le ravitailleur disponible : heure d'arrivée, quantité et prix. La touche RAVIT. puis CONFIRMER l'appelle ; la page suit ensuite sa venue et le plein (`specs/noyau/service-de-depannage.md`, section 3.11).
+En vol, `DATA` montre aussi le ravitailleur disponible : heure d'arrivée, quantité et prix. Sur la sous-page RAVITAILLEMENT, la touche APPEL puis CONF l'appelle ; la page suit ensuite sa venue et le plein (`specs/noyau/service-de-depannage.md`, section 3.11).
 
 `DATA` ne présente plus la fiche technique du vaisseau. Elle sert à la liaison de données :
 
@@ -143,22 +141,19 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 
 ### 3.8 RADAR et COMM
 
-- **RADAR** : le panneau de `radar-mfd.md`, dans l'écran, sans boutons propres ; deux touches latérales le règlent (consigne de JF du 2026-12-04) :
+- **RADAR** : le panneau de `radar-mfd.md`, dans l'écran, sans boutons propres. SCOPE montre le cercle, CIBLES la liste et la cible choisie. Touches :
   - **PORTÉE** : un appui passe de l'échelle automatique aux échelles fixes de `client/data/radar.json`, puis revient à l'automatique ; la touche affiche l'échelle en cours ;
-  - **ÉTIQ.** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe, ex. « Polo »), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04). Les 20 étiquettes au plus restent sur les plus proches.
-  - **VAISS ▲ / ▼** : choisit un vaisseau nommé, les dangers d'abord puis du plus proche au plus lointain, à toute échelle ; l'écran l'encadre et donne sa classe, son immatriculation, sa distance et, pour un pirate, sa bande ;
+  - **ÉTIQ** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04) ;
+  - **VAISS ▲ / ▼** : choisit un vaisseau nommé, les dangers d'abord puis du plus proche au plus lointain, à toute échelle ;
   - **JOINDRE** : ordonne de rejoindre ce vaisseau (`rendez-vous.md`, 3.4 bis) ; l'accord ou la raison du refus s'affiche sur la page (choix de JF du 2026-12-24).
 - **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`.
 
-### 3.9 Lampe d'alarme et symboles du pare-brise
+### 3.9 Lampe d'alarme, planche et pare-brise
 
-Reprise de `tools/deck/cockpit/cockpit.gd` :
-
-- **Lampe d'alarme** « ALARME », sur la planche de bord, entre les deux MFD. Elle s'allume aux niveaux 2 et 3 des alertes et quand le vol finit à sec (`runs_dry`) après `end_ms`. Un clic coupe le son ; la raison est écrite sur la bande d'état des MFD (`radar-mfd.md`, 3.5).
-- **Symboles sur le pare-brise** :
-  - le réticule au centre ;
-  - un cadre d'angles sur chaque astre visible, avec son nom et sa distance ; plus marqué pour l'astre de destination ;
-  - quand cet astre est hors du champ, une flèche sur le bord, avec son nom et l'angle à tourner.
+- **Lampe d'alarme** « ALARME », visible dans les deux regards (`vue-pilote.md`, 3.5). Elle s'allume aux niveaux 2 et 3 des alertes et quand le vol finit à sec (`runs_dry`) après `end_ms`. Un clic coupe le son ; la raison est écrite sur la bande d'état (`radar-mfd.md`, 3.5).
+- **Symboles du pare-brise** : le réticule au centre ; un cadre d'angles sur chaque astre visible, avec son nom et sa distance, plus marqué pour la destination ; si celle-ci est hors du champ, une flèche sur le bord, avec son nom et l'angle à tourner.
+- **HUD réglable** : quatre touches de la planche affichent ou masquent NAV (mini-carte, destination, distance, temps restant, rapprochement), ASTRES, TRAFIC et VIT (vitesse, accélération). Rien d'autre que des symboles, des paramètres et leur valeur.
+- **Refus d'un saut** : le levier dit REFUSÉ ; la raison est sur PLAN.
 
 ### 3.10 Ce qui n'est pas repris
 
@@ -180,17 +175,19 @@ Reprise de `tools/deck/cockpit/cockpit.gd` :
 | MP-T01 | 3.1, MP-I3 | Sur un monde de test, un personnage au poste d'un vaisseau en vol reçoit le bloc `vessel` (carburant du noyau au temps demandé, débit et plafond d'accélération, caissons, modules) et, dans `flight`, les astres, les deux poussées, la fin, le carburant du départ et de l'arrivée, sans identifiant d'entité. | exemple |
 | MP-T02 | 3.1 | La position retracée par le client à partir des deux poussées concorde avec celle du noyau à 10 m près, à plusieurs instants de vols de test. | propriété |
 | MP-T03 | 3.1 | Sur le monde de départ, chaque `pilot` est conforme à son schéma. | exemple |
-| MP-T04 | 3.2 | La vue pilote ouvre trois MFD aux pages NAV, PROP, DATA ; chaque écran offre les touches de page NAV, PROP, DATA, RADAR, COMM et AGRANDIR ; AGRANDIR agrandit l'écran, un second appui le rend. | exemple |
-| MP-T05 | 3.3 | Pour un vol donné, NAV affiche distance, horaire et veille calculés depuis le message ; les touches SYST, TRAJ, APPR, VECT, ORB changent leur voyant. | exemple |
+| MP-T04 | 3.2 | Dans chaque situation (en vol, à quai, en attente, en saut), chaque sous-page de chaque page respecte la convention : tailles de texte, touches de même taille et de même police, libellés distincts, pages en haut et en bas, rien hors de l'écran ni l'un sur l'autre. | propriété |
+| MP-T05 | 3.3 | Pour un vol donné, NAV affiche distance, horaire et veille calculés depuis le message ; VUE change la vue de la carte, VECT et ORB leur voyant. | exemple |
 | MP-T06 | 3.4 | Pour un vol donné, PROP affiche le carburant reçu et ce que le client en dérive (part du plafond, débit, autonomie), sans lire aucune masse ; ACC et DÉB changent d'unité ; une page PROP s'ouvre sans erreur sur un vaisseau sans vol. | exemple |
 | MP-T07 | 3.5 | PLAN ne dessine aucun suivi de vol actif ; PROG affiche l'état, les horaires, le carburant et la séquence d'un vol reçu. | exemple |
 | MP-T08 | 3.9 | La lampe est éteinte sur un vol qui arrive ; allumée sur un vol à sec après sa fin. | exemple |
 | MP-T09 | MP-I2 | Les scripts des MFD ne contiennent aucun astre, classe ni module du catalogue ; chaque texte affiché vient de `fr.po`. | propriété |
 | MP-T10 | 3.8 | PORTÉE fait défiler toutes les échelles et revient à la première ; ÉTIQ. passe d'IMMAT à IMMAT et NOM, puis à IMMAT, NOM et VECTEUR, puis à rien ; chaque cran montre exactement ces éléments. | exemple |
+| MP-T11 | 3.9 | Chaque touche du HUD masque puis rend son élément ; la mini-carte est vide sans vol. | exemple |
+| MP-T12 | 3.4 | Le carburant à l'arrivée affiché par PROP est celui de la fin du vol, non zéro. | non-régression |
 
 ## 6. Cas limites
 
-- Vaisseau amarré ou en attente : NAV sans vol, PROP sans budget ni phases, moteurs coupés.
+- Vaisseau amarré ou en attente : NAV sans vol, PROP sans budget, moteurs coupés.
 - Pas de bloc `vessel` : PROP et DATA affichent la mention « données du vaisseau indisponibles ».
 - L'agent de suivi s'arrête : les MFD figent leur dernière image, avec `client.feed_ended`.
 

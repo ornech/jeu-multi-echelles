@@ -1,7 +1,7 @@
 # Composant : le bord du vaisseau dans le client, vu de dessus comme `tools/deck`
 
 - Statut : validée par JF le 2026-12-04
-- Modifiée par : `specs/noyau/porte-exterieure.md` (2026-12-05 : `plan.exterior_doors`, porte extérieure dessinée fermée sur la cloison de sa pièce) ; `specs/noyau/marche-de-l-equipage.md` (2026-12-05, proposée : champs de `crew` et `speech`, marche et places des équipiers, ordres) ; `specs/noyau/vue-pilote.md` (2026-12-04 : E au poste ouvre la vue pilote, pare-brise et trois MFD, à la place des onglets de 3.5 ; BV-T08 remplacé par VP-T07 ; une barre de chargement précède la vue du bord) ; validation JF du 2026-12-06 : régime d'accès explicite ; précisions de Claude du 2026-12-06, affichage seul et non validées : interaction contextuelle, postes spécialisés (`mfd` + `page`), places (`sit`) et vie à bord, 3.4 et 3.5, BV-T12
+- Modifiée par : `specs/noyau/porte-exterieure.md` (2026-12-05 : `plan.exterior_doors`, porte extérieure dessinée fermée sur la cloison de sa pièce) ; `specs/noyau/marche-de-l-equipage.md` (2026-12-05, proposée : champs de `crew` et `speech`, marche et places des équipiers, ordres) ; `specs/noyau/vue-pilote.md` (2026-12-04 : E au poste ouvre la vue pilote, pare-brise et deux MFD, à la place des onglets de 3.5 ; BV-T08 remplacé par VP-T07 ; une barre de chargement précède la vue du bord) ; validation JF du 2026-12-06 : régime d'accès explicite ; précisions de Claude du 2026-12-06, affichage seul et non validées : interaction contextuelle, postes spécialisés (`mfd` + `page`), places (`sit`) et vie à bord, 3.4 et 3.5, BV-T12
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2) ; `docs/decisions/2026-11-29-vue-de-dessus.md` (acceptée : VD2, 2D en couches) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 : radar vu depuis la passerelle)
@@ -84,7 +84,7 @@ Le repli d'affichage d'une pièce étroite (`display_fallback` de `client/data/b
 
 ### 3.5 Écrans de la passerelle
 
-Le mobilier du genre de consultation du radar porte un poste (`console` dans `bord.json`). À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord (`vue-pilote.md`, 3.5) : pare-brise et trois MFD, radar compris. Échap ou E la referme. Le panneau radar reçoit les images du flux de suivi.
+Le mobilier du genre de consultation du radar porte un poste (`console` dans `bord.json`). À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord (`vue-pilote.md`, 3.5) : pare-brise et deux MFD, radar compris. Échap ou E la referme. Le panneau radar reçoit les images du flux de suivi.
 
 **Postes spécialisés (précision de Claude, 2026-12-06, affichage seul).** Un meuble du plan peut déclarer `screen: "mfd"` et une `page` (`nav`, `prop`, `data`, `comm`) : E y ouvre cette seule page MFD, en lecture seule, sans pare-brise ni vue pilote, par-dessus la vue du bord. Échap ou E la referme. Une page inconnue du client n'ouvre rien. Ces postes sont des réglages de `client/interieurs/` (voir les champs des meubles dans `amenagement-des-classes.md`, 3.1) : ni le noyau ni le serveur ne les connaissent.
 

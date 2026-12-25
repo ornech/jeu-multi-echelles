@@ -1,11 +1,11 @@
 extends Control
 ## RadarPanel: the radar screen (specs/noyau/radar-mfd.md, sections 3.3 to 3.5). The vessel of
 ## the character at the centre of a circle, the contacts within the scale around it,
-## those whose course conflicts always, on its rim if need be; beside it the list of the contacts, the most dangerous first; under it the vessel chosen,
-## how it passes and what it takes to join it. A click chooses. Positions are kept as pairs of
-## floats (64 bits): a two-dimensional vector holds 32 bits only, too coarse at 30 000 km.
+## those whose course conflicts always, on its rim if need be. The other sub-page is the list of the
+## contacts, the most dangerous first, and under it the vessel chosen, how it passes and what it takes
+## to join it. A click chooses. It is drawn as the pages of the MFDs are: same square, same sizes of
+## text, under the header the screen writes. Positions are kept as pairs of floats (64 bits): a two-dimensional vector holds 32 bits only, too coarse at 30 000 km.
 
-signal join_pressed
 ## A contact came within the traffic distance.
 signal traffic_entered
 
@@ -15,23 +15,27 @@ const Alarms := preload("res://pilot/alarms.gd")
 const SETTINGS := "res://data/radar.json"
 ## The period assumed before a second image gives one, in ms.
 const FIRST_PERIOD_MS := 1000
-## The drawing is laid out on a square of this side, then scaled to the screen.
-const SIDE := 400.0
-const CENTRE := Vector2(142.0, 158.0)
-const RADIUS := 120.0
-const LIST := Rect2(276.0, 24.0, 118.0, 255.0)
-const ROW := 17.0
-const JOIN := Rect2(302.0, 364.0, 90.0, 28.0)
+## The sub-pages: the circle, then the list and the vessel chosen.
+const SUBS := ["circle", "target"]
+## The drawing is laid out on the square of the MFD screen, then scaled to the control.
+const SIDE := 600.0
+const FONT_SIZE := 25
+const TITLE_SIZE := 28
+const MARGIN := 12.0
+const CENTRE := Vector2(300.0, 344.0)
+const RADIUS := 236.0
+const LIST := Rect2(4.0, 56.0, 592.0, 152.0)
+const ROW := 38.0
 ## How far from a contact a click still chooses it.
-const REACH := 13.0
+const REACH := 22.0
 ## The contacts the automatic scale shows when none is a danger nor chosen.
 const SHOWN_AT_LEAST := 3
 ## The images a course is prolonged over at most, and the farthest passage told of the vessel chosen.
 const IMAGES := 60.0
 ## A vessel joined is this close at most, in metres: both drift together.
 const HELD_M := 50.0
-const BLIP_RADIUS := 3.0
-const COLOR_SCREEN := Color("#08130f")
+const BLIP_RADIUS := 5.0
+const COLOR_SCREEN := Color.BLACK
 const COLOR_RING := Color("#3f8f74")
 const COLOR_BLIP := Color("#8ff0c8")
 const COLOR_VECTOR := Color("#4fb08a")
@@ -41,6 +45,11 @@ const COLOR_CONVERGING := Color("#e8c070")
 const COLOR_THREAT := Color("#ff6a4d")
 
 var texts: Texts
+## The sub-page shown.
+var sub: String = SUBS[0]:
+	set(name):
+		sub = name
+		queue_redraw()
 ## Scales offered, in km, and the one shown.
 var scales: Array = []
 var scale_index := 0
@@ -59,7 +68,8 @@ var blips: Array[Dictionary] = []
 var last_image := {}
 var arrived_ms := -1
 var duration_ms := FIRST_PERIOD_MS
-var status := Label.new()
+## What the title line says: the scale, or why nothing is seen.
+var status := ""
 ## The levels of alert, from `radar.json`.
 var limits: Dictionary = {}
 ## World seconds per real second.
@@ -74,6 +84,11 @@ var stations: Array[Dictionary] = []
 ## What it takes to join the vessel chosen: {duration_ms, fuel_kg, dry}; empty when it cannot be.
 var meeting: Dictionary = {}
 var font: Font
+## The size of each text of the last image, and its box on the drawing.
+var drawn_sizes := PackedInt32Array()
+var drawn_boxes: Array[Rect2] = []
+## The boxes of the names around the circle: none covers another.
+var _taken: Array[Rect2] = []
 ## The circle around the vessel chosen, as `circle` of the MFD screen gives it; empty without one.
 var circle: Dictionary = {}
 ## The vessel ours goes around: {registration, at}, `at` in metres from ours; empty without one. It
@@ -98,21 +113,10 @@ func _init() -> void:
 	labelled = int(settings["labelled"])
 	labels = int(settings["start_labels"])
 	limits = settings["alerts"]
-	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(status)
 
 
 func _ready() -> void:
 	_show_status()
-	resized.connect(_lay_out)
-	_lay_out()
-
-
-func _lay_out() -> void:
-	status.position = _origin() + Vector2(8.0, 4.0) * _zoom()
-	status.size.x = 250.0 * _zoom()
-	status.add_theme_font_size_override("font_size", maxi(roundi(12.0 * _zoom()), 1))
 
 
 func set_scale_index(index: int) -> void:
@@ -479,22 +483,14 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## The order the button of the page gives: to join the vessel chosen or, alongside, to go around it;
-## empty when there is none.
-func order() -> String:
-	return "join" if not meeting.is_empty() else "circle" if circle.get("possible", false) else ""
-
-
-## A click at `point` of the drawing: gives the order about the vessel chosen, or chooses that of the row or of the
-## blip under it.
+## A click at `point` of the drawing chooses the vessel of the row or of the blip under it.
 func pick(point: Vector2) -> void:
 	if state != "on":
 		return
-	if JOIN.has_point(point) and not order().is_empty():
-		join_pressed.emit()
-		return
 	var found := ""
-	if LIST.has_point(point):
+	if sub == "target":
+		if not LIST.has_point(point):
+			return
 		var at_row := int((point.y - LIST.position.y) / ROW)
 		var shown := rows()
 		if at_row < shown.size():
@@ -533,31 +529,63 @@ static func level_colour(of: int) -> Color:
 func _draw() -> void:
 	if font == null:
 		font = get_theme_default_font()
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_SCREEN)
+	drawn_sizes.clear()
+	drawn_boxes.clear()
+	_taken.clear()
 	draw_set_transform(_origin(), 0.0, Vector2(_zoom(), _zoom()))
-	for fraction: float in [0.25, 0.5, 1.0]:
-		draw_arc(CENTRE, RADIUS * fraction, 0.0, TAU, 96, COLOR_RING, 1.0, true)
-		_say(CENTRE + Vector2(4.0, RADIUS * fraction - 4.0), texts.text("client.radar.ring",
-				{"km": grouped(scales[scale_index] * fraction)}), Color(COLOR_TEXT, 0.6), 9)
-	if state == "on":
-		var now := Time.get_ticks_msec()
-		_draw_stations(now)
-		for alert: Dictionary in alerts:
-			_draw_course(alert.blip, now, level_colour(alert.level))
-		if not target().is_empty() and level_of(target()) == 0:
-			_draw_course(target(), now, Color(COLOR_OWN, 0.7))
-		_draw_contacts(now)
-		_draw_threat()
-		_draw_list(now)
-	draw_colored_polygon(PackedVector2Array([CENTRE + Vector2(0, -7), CENTRE + Vector2(5, 5),
-			CENTRE + Vector2(-5, 5)]), COLOR_OWN)
-	if state == "on":
+	draw_rect(Rect2(0.0, 48.0, SIDE, SIDE - 48.0), COLOR_SCREEN)
+	if state != "on" or sub == "circle":
+		_say(Vector2(MARGIN, 80.0), status, COLOR_TEXT if state in ["", "on"] else COLOR_CONVERGING,
+				TITLE_SIZE)
+	if state != "on" and state != "":
+		return
+	if sub == "circle":
+		_draw_circle_page(Time.get_ticks_msec())
+	elif state == "on":
+		_draw_list(Time.get_ticks_msec())
 		_draw_target()
 
 
-func _say(at_point: Vector2, words: String, colour: Color, height := 11,
-		alignment := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	draw_string(font, at_point, words, alignment, width, height, colour)
+func _draw_circle_page(now: int) -> void:
+	for fraction: float in [0.25, 0.5, 1.0]:
+		draw_arc(CENTRE, RADIUS * fraction, 0.0, TAU, 96, COLOR_RING, 1.5, true)
+	var half := texts.text("client.radar.ring", {"km": grouped(scales[scale_index] * 0.5)})
+	_name(CENTRE + Vector2(-_width(half) / 2.0, RADIUS * 0.5 - 6.0), half, Color(COLOR_TEXT, 0.9))
+	draw_colored_polygon(PackedVector2Array([CENTRE + Vector2(0, -12), CENTRE + Vector2(9, 9),
+			CENTRE + Vector2(-9, 9)]), COLOR_OWN)
+	_taken.append(Rect2(CENTRE - Vector2(12, 12), Vector2(24, 24)))
+	if state != "on":
+		return
+	for alert: Dictionary in alerts:
+		_draw_course(alert.blip, now, level_colour(alert.level))
+	if not target().is_empty() and level_of(target()) == 0:
+		_draw_course(target(), now, Color(COLOR_OWN, 0.7))
+	_draw_threat()
+	_draw_contacts(now)
+	_draw_stations(now)
+	if not target().is_empty():
+		var far := _unit("km", grouped(Courses.away(at(target(), now)) / 1000.0))
+		_say(Vector2(SIDE - MARGIN - _width(far), 80.0), far, COLOR_OWN)
+
+
+func _say(at_point: Vector2, words: String, colour: Color, height := FONT_SIZE) -> void:
+	drawn_sizes.append(height)
+	drawn_boxes.append(Rect2(at_point.x, at_point.y - height, _width(words, height), height))
+	draw_string(font, at_point, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour)
+
+
+## Writes a name of the circle where it covers no other and stays on the screen; else not at all.
+func _name(at_point: Vector2, words: String, colour: Color) -> void:
+	var room := _width(words)
+	var left := at_point.x if at_point.x + room <= SIDE - MARGIN else at_point.x - room - 24.0
+	var box := Rect2(left, at_point.y - FONT_SIZE, room, FONT_SIZE + 4.0)
+	if left < MARGIN or box.position.y < 86.0 or box.end.y > SIDE:
+		return
+	for other: Rect2 in _taken:
+		if box.intersects(other):
+			return
+	_taken.append(box)
+	_say(Vector2(left, at_point.y), words, colour)
 
 
 ## The stations around, as landmarks.
@@ -567,8 +595,8 @@ func _draw_stations(now_ms: int) -> void:
 		if Courses.away(metres) > scale_m():
 			continue
 		var point := spot(metres)
-		draw_rect(Rect2(point - Vector2(3, 3), Vector2(6, 6)), COLOR_RING, false, 1.0)
-		_say(point + Vector2(6, 9), station.name, COLOR_RING, 9)
+		draw_rect(Rect2(point - Vector2(6, 6), Vector2(12, 12)), COLOR_RING, false, 2.0)
+		_name(point + Vector2(12, 22), station.name, COLOR_RING)
 
 
 func _draw_contacts(now_ms: int) -> void:
@@ -576,23 +604,23 @@ func _draw_contacts(now_ms: int) -> void:
 		var point := spot(item.at)
 		if not item.vector.is_empty():
 			draw_line(point, spot([item.at[0] + item.vector[0], item.at[1] + item.vector[1]]),
-					COLOR_VECTOR, 1.0)
+					COLOR_VECTOR, 2.0)
 		var danger := level_of(item.blip)
-		draw_circle(point, BLIP_RADIUS + (1.5 if danger > 0 else 0.0), level_colour(danger)
+		draw_circle(point, BLIP_RADIUS + (2.5 if danger > 0 else 0.0), level_colour(danger)
 				if danger > 0 or item.blip.band == "" else COLOR_THREAT)
 		if not item.label.is_empty():
-			_say(point + Vector2(6.0, -4.0), item.label, level_colour(danger) if danger > 0
-					else Color(COLOR_TEXT, 0.8), 9)
+			_name(point + Vector2(12.0, -6.0), item.label, level_colour(danger) if danger > 0
+					else COLOR_OWN if item.blip.registration == chosen else COLOR_TEXT)
 	# Beyond the scale, only a danger has a mark on the rim, in its direction.
 	for alert: Dictionary in alerts:
 		var metres := at(alert.blip, now_ms)
 		if Courses.away(metres) > scale_m():
 			var point := spot(metres)
-			draw_line(point, point + (point - CENTRE).normalized() * 9.0,
-					level_colour(alert.level), 3.0)
+			draw_line(point, point + (point - CENTRE).normalized() * 16.0,
+					level_colour(alert.level), 5.0)
 	if not target().is_empty() and Courses.away(at(target(), now_ms)) <= scale_m():
-		draw_rect(Rect2(spot(at(target(), now_ms)) - Vector2(8, 8), Vector2(16, 16)), COLOR_OWN,
-				false, 1.5)
+		draw_rect(Rect2(spot(at(target(), now_ms)) - Vector2(13, 13), Vector2(26, 26)), COLOR_OWN,
+				false, 2.5)
 
 
 ## The way `blip` will go beside the vessel until it is the closest, and a cross there.
@@ -607,12 +635,12 @@ func _draw_course(blip: Dictionary, now_ms: int, colour: Color) -> void:
 	for step in range(1, 25):
 		var next := Courses.place(blip, lerpf(from, passage.n, step / 24.0))
 		if Courses.away(before) <= scale_m() and Courses.away(next) <= scale_m() and step % 2 == 1:
-			draw_line(spot(before), spot(next), colour, 1.5, true)
+			draw_line(spot(before), spot(next), colour, 2.5, true)
 		before = next
 	if passage.miss_m <= scale_m():
 		var cross := spot(before)
-		for arm: Vector2 in [Vector2(4, 4), Vector2(4, -4)]:
-			draw_line(cross - arm, cross + arm, colour, 1.5, true)
+		for arm: Vector2 in [Vector2(7, 7), Vector2(7, -7)]:
+			draw_line(cross - arm, cross + arm, colour, 2.5, true)
 
 
 func _draw_threat() -> void:
@@ -621,47 +649,41 @@ func _draw_threat() -> void:
 	# Beyond the scale, the attacker stays on the rim in its direction.
 	var point := spot(threat.at)
 	var colour := level_colour(threat.level)
-	draw_dashed_line(point, CENTRE, colour, 1.0)
-	draw_circle(point, BLIP_RADIUS + 2.0, colour)
-	_say(point + Vector2(7.0, -4.0), threat.registration, colour, 9)
+	draw_dashed_line(point, CENTRE, colour, 2.0, 6.0)
+	draw_circle(point, BLIP_RADIUS + 3.0, colour)
+	_name(point + Vector2(14.0, -6.0), threat.registration, colour)
 
 
 func _draw_list(now_ms: int) -> void:
-	_say(Vector2(LIST.position.x, 17.0), texts.text("client.radar.contacts"),
-			Color(COLOR_TEXT, 0.6), 9, HORIZONTAL_ALIGNMENT_LEFT, LIST.size.x)
 	var y := LIST.position.y
 	for blip: Dictionary in rows():
 		var danger := level_of(blip)
 		var colour := level_colour(danger) if danger > 0 \
 				else COLOR_THREAT if blip.band != "" else COLOR_TEXT
 		if blip.registration == chosen:
-			draw_rect(Rect2(LIST.position.x, y, LIST.size.x, ROW - 1.0), Color(COLOR_OWN, 0.22))
+			draw_rect(Rect2(LIST.position.x, y, LIST.size.x, ROW - 2.0), Color(COLOR_OWN, 0.22))
 		if danger > 0:
-			_say(Vector2(LIST.position.x + 1.0, y + 12.0), "!", colour, 12)
-		_say(Vector2(LIST.position.x + 9.0, y + 12.0), name_of(blip), colour, 10)
-		_say(Vector2(LIST.position.x, y + 12.0), grouped(Courses.away(at(blip, now_ms)) / 1000.0),
-				colour, 10, HORIZONTAL_ALIGNMENT_RIGHT, LIST.size.x - 2.0)
+			_say(Vector2(MARGIN, y + 27.0), "!", colour)
+		_say(Vector2(MARGIN + 20.0, y + 27.0), name_of(blip), colour)
+		var far := _unit("km", grouped(Courses.away(at(blip, now_ms)) / 1000.0))
+		_say(Vector2(SIDE - MARGIN - _width(far), y + 27.0), far, colour)
 		y += ROW
 
 
 func _draw_target() -> void:
-	draw_line(Vector2(6, 288), Vector2(394, 288), COLOR_RING, 1.0)
-	var y := 300.0
+	draw_line(Vector2(0.0, LIST.end.y + 4.0), Vector2(SIDE, LIST.end.y + 4.0), COLOR_RING, 2.0)
+	var y := LIST.end.y + 36.0
 	for row: Array in target_cells():
-		var x := 8.0
 		for cell: Array in row:
-			_say(Vector2(x, y), cell[0], Color(COLOR_TEXT, 0.6), 8)
-			_say(Vector2(x, y + 14.0), cell[1], cell[2], 12)
-			x += maxf(_width(cell[0], 8), _width(cell[1], 12)) + 16.0
-		y += 33.0
-	if not order().is_empty():
-		draw_rect(JOIN, Color(COLOR_OWN, 0.18))
-		draw_rect(JOIN, COLOR_OWN, false, 1.5)
-		_say(Vector2(JOIN.position.x, JOIN.position.y + 18.0), texts.text("client.mfd.key." + order()),
-				COLOR_OWN, 12, HORIZONTAL_ALIGNMENT_CENTER, JOIN.size.x)
+			_say(Vector2(MARGIN, y), cell[0], Color(COLOR_TEXT, 0.9))
+			var value := str(cell[1])
+			while _width(value) > SIDE - 3.0 * MARGIN - _width(cell[0]):
+				value = value.left(-2) + "…"
+			_say(Vector2(SIDE - MARGIN - _width(value), y), value, cell[2])
+			y += ROW
 
 
-func _width(words: String, height: int) -> float:
+func _width(words: String, height := FONT_SIZE) -> float:
 	return font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 
 
@@ -682,10 +704,10 @@ func target_cells() -> Array:
 	if known.band != "":
 		who.append(_cell("band", known.band, COLOR_THREAT))
 	var rows := [who, _course_cells(known, now) if circle.is_empty() else [
-			_cell("circle", _unit("km", ("%.1f" % (circle.radius_m / 1000.0)).replace(".", ",")),
+			_cell("circle", _unit("km", "%.1f" % (circle.radius_m / 1000.0)),
 					COLOR_TEXT),
 			_cell("lap", _span(circle.lap_ms), COLOR_TEXT),
-			_cell("thrust", _unit("m_s2", ("%.2f" % circle.thrust_m_s2).replace(".", ",")),
+			_cell("thrust", _unit("m_s2", "%.2f" % circle.thrust_m_s2),
 					COLOR_TEXT if circle.get("possible", true) else COLOR_THREAT)]]
 	if answer.get("refused", false):
 		rows.append([_cell("order", answer.text, COLOR_THREAT)])
@@ -718,7 +740,7 @@ func _course_cells(known: Dictionary, now_ms: int) -> Array:
 	var parting: float = (metres[0] * known.vector[0] + metres[1] * known.vector[1]) / distance \
 			/ (duration_ms / 1000.0 * time_rate)
 	var speed := snappedf(parting / 1000.0, 0.1)
-	cells.append(_cell("speed", _unit("km_s", ("0,0" if speed == 0.0 else "%+.1f" % speed).replace(".", ",")
+	cells.append(_cell("speed", _unit("km_s", ("0.0" if speed == 0.0 else "%+.1f" % speed)
 			.replace("-", "−")), colour))
 	var from := _shown(now_ms) - 1.0
 	var passage := Courses.closest(known, from, from + IMAGES)
@@ -733,13 +755,13 @@ func _show_status() -> void:
 		return
 	match state:
 		"off":
-			status.text = texts.text("client.radar.off")
+			status = texts.text("client.radar.off")
 		"unavailable":
-			status.text = texts.text("client.radar.unavailable")
+			status = texts.text("client.radar.unavailable")
 		"ended":
-			status.text = texts.text("client.radar.feed_ended")
+			status = texts.text("client.radar.feed_ended")
 		_:
-			status.text = texts.text("client.radar.scale_auto" if automatic
+			status = texts.text("client.radar.scale_auto" if automatic
 					else "client.radar.scale", {"km": grouped(scales[scale_index])})
 
 
@@ -751,10 +773,10 @@ static func grouped(value: float) -> String:
 	return digits
 
 
-## World time as hours and minutes.
+## World time as the other pages write it.
 static func _span(length_ms: float) -> String:
-	var minutes := ceili(length_ms / 60000.0)
-	return "%d h %02d" % [minutes / 60, minutes % 60]
+	var seconds := ceili(length_ms / 1000.0)
+	return "%02d:%02d:%02d" % [seconds / 3600, seconds / 60 % 60, seconds % 60]
 
 
 ## Whether `message` is a radar message as `schemas/protocol/radar.schema.json` describes it.

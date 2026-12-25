@@ -1,5 +1,5 @@
 extends Button
-## The alarm lamp of the dashboard, between the MFDs: dark, steady amber for a caution, flashing red
+## The alarm lamp of the dashboard: dark, steady amber for a caution, flashing red
 ## for a danger. A click silences the alarm.
 
 const Alarms := preload("res://pilot/alarms.gd")
@@ -38,6 +38,6 @@ func _draw() -> void:
 		colour = RED if Time.get_ticks_msec() % 600 < 380 else RED.darkened(0.65)
 	draw_rect(lens, colour)
 	draw_rect(lens.grow(2.0), HOUSING, false, 2.0)
-	draw_string(ThemeDB.fallback_font, Vector2(0.0, size.y / 2.0 + 4.0), _words,
-			HORIZONTAL_ALIGNMENT_CENTER, size.x, mini(12, int(size.x / 6.0)),
+	draw_string(ThemeDB.fallback_font, Vector2(0.0, size.y / 2.0 + size.x / 16.0), _words,
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, maxi(int(size.x / 5.6), 1),
 			Color("140a06") if lit() else TEXT_OFF)

@@ -13,7 +13,7 @@
 
 ## 1. Objet
 
-Assis au poste de la passerelle, le joueur voit ce que montrait le prototype `tools/deck/cockpit` : en haut, le pare-brise ; en dessous, trois MFD. Le prototype calculait lui-même le vol à partir des fichiers de la carte et avançait son propre temps. Ici, ce qui est montré vient du serveur ; le client ne fait que le calcul de l'affichage.
+Assis au poste de la passerelle, le joueur voit ce que montrait le prototype `tools/deck/cockpit` : le pare-brise et des MFD. Le prototype calculait lui-même le vol à partir des fichiers de la carte et avançait son propre temps. Ici, ce qui est montré vient du serveur ; le client ne fait que le calcul de l'affichage.
 
 Exemple : le personnage du compte de test est sur la passerelle d'un vaisseau en attente près de Kourou. Il s'approche du poste et appuie sur E. Par le pare-brise, il voit la Terre et, plus loin, la Lune qui avance sur son orbite, sur un ciel étoilé. Le MFD de gauche montre la page NAV : ni destination ni vol. Le MFD du centre montre le radar. Vers 5 minutes réelles, le cargo du ravitaillement quitte Kourou : il apparaît sur le radar et s'en éloigne. Échap ou E rend la vue du bord.
 
@@ -95,7 +95,7 @@ Schémas : `sky.schema.json` et `pilot.schema.json`, à ajouter dans `schemas/pr
 
 ### 3.5 Vue pilote (Godot)
 
-À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord. Échap ou E la referme. La disposition est reprise du prototype : pare-brise en haut, trois MFD en dessous, chacun avec six touches de chaque côté et ses touches de page.
+À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord. Échap ou E la referme. Le pilote a **deux regards**, que la touche V ou la touche de la planche échange (choix de JF du 2026-12-25) : **dehors**, à l'ouverture, le pare-brise occupe presque toute la vue, dans une cabine dessinée, avec une planche basse (bande d'état, lampe, touches du HUD, gaz, saut) ; **à bord**, deux grands MFD sous une bande de pare-brise. Le HUD : `mfd-pilote.md`, 3.9.
 
 **Pare-brise.** C'est une scène 3D de Godot, vue par une caméra placée au vaisseau, dans le plan commun ; le haut de l'image est la normale du plan. Elle contient :
 
@@ -114,7 +114,7 @@ Près d'un astre, la visée s'abaisse pour garder l'horizon dans l'image (`horiz
 
 La caméra ne descend jamais sous 1,0005 rayon du centre d'un astre (`lowest`) : à une base au sol, elle est juste au-dessus de la surface.
 
-**MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages NAV, PROP, DATA, RADAR et COMM du prototype.
+**MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages, sous-pages et convention des touches.
 
 Les réglages d'affichage (couleurs, distance bornée, pages par défaut) sont dans `client/data/pilote.json` : ce sont des réglages du client, pas des valeurs du monde. Chaque texte affiché vient de `client/locale/fr.po`.
 
@@ -159,7 +159,7 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T04 | 3.3 | Le même personnage dans une autre pièce reçoit `Unavailable` ; à bord d'un vaisseau amarré ou en attente, il reçoit `On` sans `flight`. | négatif |
 | VP-T05 | 3.3 | Sur le monde de départ, une session reçoit à chaque tick un `pilot` conforme à son schéma ; lorsqu'elle est à bord, `client follow` écrit aussi la projection `systems` définie par `acces-aux-systemes-et-panneaux.md`, et rien d'autre. | exemple |
 | VP-T06 | 3.4 | Pour chaque satellite et à plusieurs instants, la position calculée par le client est à moins de 10 m de celle du noyau (`place_position`). | propriété |
-| VP-T07 | 3.5 | Près du poste, E ouvre la vue pilote avec trois MFD aux pages NAV, PROP et DATA (`mfd-pilote.md`) ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
+| VP-T07 | 3.5 | Près du poste, E ouvre la vue pilote, regard dehors, MFD masqués ; V montre deux MFD aux pages NAV et PROP (`mfd-pilote.md`) et masque la planche basse, V à nouveau revient dehors ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
 | VP-T08 | 3.5, VP-I1, VP-I2 | Pour des messages donnés, le pare-brise contient une sphère par astre du même astre central, et la taille apparente de chacune est exacte à un pour cent près. | propriété |
 | VP-T09 | 3.5 | Un vaisseau au centre de son astre central voit l'astre devant lui, la caméra étant hors de la sphère. | exemple |
 | VP-T10 | 3.5 | La page NAV affiche les heures et la distance du vol reçu ; hors d'un vol, la mention « aucun vol ». | exemple |

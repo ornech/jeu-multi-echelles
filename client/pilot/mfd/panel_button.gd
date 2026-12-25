@@ -1,5 +1,10 @@
 extends RefCounted
-## The keys of the MFDs, after the prototype (tools/deck/panel_button.gd).
+## The keys of the cockpit, after the prototype (tools/deck/panel_button.gd).
+
+## The one size of a key of the cockpit and of its characters, for a window 900 pixels high.
+## Two lines of characters hold in it.
+const KEY := Vector2(92, 50)
+const FONT_SIZE := 16
 
 
 static func make(parent: Control, label: String, action: Callable) -> Button:
@@ -13,13 +18,20 @@ static func make(parent: Control, label: String, action: Callable) -> Button:
 	return button
 
 
+## Gives `button` the size every key of the cockpit has, `zoom` times.
+static func fit(button: Button, zoom: float) -> void:
+	button.clip_text = true
+	button.add_theme_font_size_override("font_size", roundi(FONT_SIZE * zoom))
+	button.size = KEY * zoom
+
+
 ## `lit` is true for a setting that is on or selected: its label glows. False for one that is off:
-## its label is dark. Null for a key that only acts, with nothing to be on or off.
+## its label is greyed, still easy to read. Null for a key that only acts, with nothing to be on or off.
 static func style(button: Button, lit: Variant = null) -> void:
 	var on: bool = lit == true
 	var label := Color("c3ced8")
 	if lit != null:
-		label = Color("9dffd9") if on else Color("55626d")
+		label = Color("9dffd9") if on else Color("93a2ae")
 	# The label keeps its light under the pointer and while pressed.
 	for name: String in ["font_color", "font_hover_color", "font_pressed_color",
 			"font_hover_pressed_color", "font_focus_color"]:

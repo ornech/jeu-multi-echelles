@@ -880,8 +880,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_V and not pilot.manned:
+		pilot.turn_eyes()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_E):
-		if not (event.keycode == KEY_ESCAPE and pilot.close_zoom()):
+		if not (event.keycode == KEY_ESCAPE and not pilot.manned and pilot.look_outside()):
 			close_pilot()
 		get_viewport().set_input_as_handled()
 
@@ -1604,7 +1608,7 @@ func _attack_settled(aftermath: Dictionary) -> void:
 	var told := Aftermath.lines(aftermath, texts)
 	if told.is_empty():
 		return
-	_announce(" ".join(told.values()))
+	_announce("   ".join(told.values()))
 	var wait := 0.0
 	for sound: String in told:
 		get_tree().create_timer(wait).timeout.connect(
@@ -1616,27 +1620,29 @@ func _notify(notice: Dictionary) -> void:
 	var params: Dictionary = notice.get("params", {})
 	if str(notice.kind).begins_with("quest_"):
 		params = QuestTexts.params(texts, params)
-	_announce(texts.text("client.datapad.notice." + str(notice.kind), params))
+	_announce(texts.text("client.datapad.notice." + str(notice.kind), params),
+			texts.text("client.pilot.notice." + str(notice.kind), params))
 
 
-func _announce(text: String) -> void:
+## Tells `text` aboard, and at the controls `brief`: a parameter and its value.
+func _announce(text: String, brief := text) -> void:
 	if pilot != null:
-		pilot.show_notice(text)
-	_alert(text)
+		pilot.show_notice(brief)
+	_alert(text, brief)
 
 
 ## Tells an alert out of the cockpit, whose strips show it by themselves.
-func _alert(text: String) -> void:
+func _alert(text: String, brief := text) -> void:
 	aboard.show_notification(text)
 	get_tree().create_timer(float(datapad.settings.notice_seconds)).timeout.connect(
-			_forget_announcement.bind(text))
+			_forget_announcement.bind(text, brief))
 
 
-func _forget_announcement(text: String) -> void:
+func _forget_announcement(text: String, brief: String) -> void:
 	if aboard != null:
 		aboard.clear_notification(text)
 	if pilot != null:
-		pilot.clear_notice(text)
+		pilot.clear_notice(brief)
 
 
 func _close_partial(contract: int) -> void:

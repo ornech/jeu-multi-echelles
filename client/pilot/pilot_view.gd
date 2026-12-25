@@ -1,7 +1,7 @@
 extends Control
 ## The pilot view (specs/noyau/vue-pilote.md, section 3.5), opened by E at the console of the
-## bridge: the windshield above, with its symbols, the two right MFDs below, laid out as in
-## the prototype (tools/deck/cockpit/cockpit.gd). The MFDs follow specs/noyau/mfd-pilote.md. It
+## bridge. The pilot looks outside, over the dashboard, or at the board: two large MFDs under a strip
+## of the windshield; the key V changes. The MFDs follow specs/noyau/mfd-pilote.md. It
 ## writes nothing in the world and sends no request: every value comes from the pushed messages.
 
 signal closed
@@ -38,6 +38,9 @@ const RadarPanel := preload("res://panels/radar_panel.gd")
 const Alarms := preload("res://pilot/alarms.gd")
 const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
+const Dashboard := preload("res://pilot/dashboard.gd")
+const PanelKeys := preload("res://pilot/mfd/panel_button.gd")
+const Cabin := preload("res://pilot/cabin.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Circling := preload("res://pilot/circling.gd")
@@ -49,9 +52,9 @@ const Annunciator := preload("res://pilot/annunciator.gd")
 const AlertStrip := preload("res://pilot/mfd/alert_strip.gd")
 const AlarmLamp := preload("res://pilot/mfd/alarm_lamp.gd")
 
-## The share of the height given to the windshield.
-const GLASS := 0.46
 const FRAME := Color("161c23")
+## The height of the windshield left above the MFDs, for a window 900 pixels high.
+const BOARD_GLASS := 128.0
 ## The distance under which the radar shows a vessel as being alongside, in metres.
 const ALONGSIDE_M := 1000.0
 
@@ -68,12 +71,11 @@ var radar: RadarPanel
 var alarms := Alarms.new()
 var hint := Label.new()
 var _notice := ""
-## The MFD shown enlarged, or -1.
-var zoomed := -1
-var _shade := ColorRect.new()
-var throttle_bar := VBoxContainer.new()
-## The right column: the throttle, then the jump lever under it.
-var controls := VBoxContainer.new()
+## Whether the pilot looks at the MFDs rather than outside.
+var at_board := false
+var cabin := Cabin.new()
+var dashboard: Dashboard
+var throttle: ThrottleControl
 var jump_lever: JumpLever
 ## True while the last order sent is a jump: its answer goes to the lever.
 var _jump_pending := false
@@ -129,23 +131,19 @@ func _init(catalogue: RefCounted) -> void:
 	gunsight.range_asked.connect(instruments.next_range)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
-	radar.join_pressed.connect(_join_from_radar)
 	radar.traffic_entered.connect(_tell_traffic)
 	alarms.hold_ms = int(float(radar.limits.hold_s) * 1000.0)
 	glass.radar = radar
 	annunciator = Annunciator.new(texts)
 	annunciator.radar = radar
 	glass.contact_settings = settings.contacts
-	_shade.color = Color(0, 0, 0, 0.72)
-	_shade.visible = false
-	add_child(_shade)
+	add_child(cabin)
 	# The left MFD is removed from the cockpit. The two retained positions are NAV and PROP.
-	for first: String in settings.pages.slice(0, 2):
+	for first: String in settings.pages:
 		var unit := MfdUnit.new(settings.page_keys, texts)
 		unit.screen.sky = sky
 		unit.screen.settings = settings
 		unit.page_chosen.connect(show_page.bind(units.size()))
-		unit.enlarge_asked.connect(_enlarge.bind(units.size()))
 		unit.screen.depart_asked.connect(depart_asked.emit)
 		unit.screen.clearance_asked.connect(clearance_asked.emit)
 		unit.screen.jump_target_chosen.connect(_aim)
@@ -162,21 +160,24 @@ func _init(catalogue: RefCounted) -> void:
 		show_page(first, units.size() - 1)
 	hint.text = texts.text("client.aboard.close_screens")
 	hint.add_theme_color_override("font_color", Color("#7f9aab"))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(hint)
-	lamp = AlarmLamp.new(texts)
+	dashboard = Dashboard.new(texts)
+	dashboard.gaze_asked.connect(turn_eyes)
+	dashboard.element_switched.connect(switch_element)
+	dashboard.strip.silence_asked.connect(silence_alarm)
+	dashboard.strip.surrender_asked.connect(func() -> void: combat.surrender())
+	dashboard.show_elements(glass.shown)
+	add_child(dashboard)
+	lamp = dashboard.lamp
 	lamp.pressed.connect(silence_alarm)
-	add_child(lamp)
 	gunner_strip = AlertStrip.new(texts)
 	gunner_strip.bare = true
 	add_child(gunner_strip)
-	throttle_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
-	throttle_bar.add_theme_constant_override("separation", 8)
-	controls.add_theme_constant_override("separation", 24)
-	controls.add_child(throttle_bar)
-	jump_lever = JumpLever.new(texts)
+	throttle = dashboard.throttle
+	throttle.level_chosen.connect(propulsion_set_asked.emit)
+	jump_lever = dashboard.jump_lever
 	jump_lever.fire_asked.connect(_fire)
-	controls.add_child(jump_lever)
-	add_child(controls)
 	sound = CockpitSound.new(settings.sound)
 	add_child(sound)
 	resized.connect(_lay_out)
@@ -204,7 +205,6 @@ func watch_combat(fight: Combat) -> void:
 ## at the turret.
 func man_turret(taken: bool) -> void:
 	manned = taken
-	zoomed = -1
 	combat.at_turret = taken
 	combat.trigger = false
 	combat.release()
@@ -229,67 +229,78 @@ func _arm(wanted: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if wanted else Input.MOUSE_MODE_VISIBLE
 
 
-## The windshield on the upper part, the three MFDs side by side below, each a square; an
-## enlarged MFD in the middle, over the rest darkened.
+## The scale of the cockpit: the one it is drawn at in a window 900 pixels high, less when the
+## dashboard would be wider than the view.
+func _zoom() -> float:
+	return clampf(minf(size.y / 900.0, size.x / Dashboard.ROOM.x), 0.7, 1.6)
+
+
+## Looking outside, the windshield down to the dashboard; looking at the board, a strip of it over
+## the two MFDs, as large as they hold; at the turret, the sky alone.
 func _lay_out() -> void:
-	var upper := Rect2(0, 0, size.x, size.y * (1.0 if manned else GLASS))
+	var zoom := _zoom()
+	var top := size.y if manned else roundf(BOARD_GLASS * zoom) if at_board \
+			else size.y - Dashboard.ROOM.y * zoom
+	cabin.visible = not manned
+	cabin.size = size
+	cabin.bar = 0.0 if at_board else 30.0 * zoom
+	cabin.dash = top
+	cabin.slope = 0.0 if at_board else 68.0 * zoom
+	cabin.hump = 400.0 * zoom
+	var room := (PanelKeys.KEY.x + 24.0) * zoom
+	cabin.pillar = Vector2(room, room) if at_board else Vector2(30.0, 76.0) * zoom
+	cabin.queue_redraw()
+	var upper := Rect2(0, 0, size.x, top if manned else top + cabin.slope)
 	for part: Control in [windshield, near_field, hyperspace, glass, gunsight, instruments]:
 		part.position = upper.position
 		part.size = upper.size
-	hint.position = Vector2(12, 8)
+	glass.zoom = zoom
+	glass.figures = not at_board
+	glass.clear = Rect2(cabin.pillar.y + 18.0 * zoom, cabin.bar,
+			size.x - 2.0 * (cabin.pillar.y + 18.0 * zoom), upper.size.y - cabin.bar - 14.0 * zoom)
+	glass.sill = Rect2(size.x / 2.0 - cabin.hump * 1.2, top - 44.0 * zoom, cabin.hump * 2.4, size.y)
+	hint.add_theme_font_size_override("font_size", roundi(PanelKeys.FONT_SIZE * zoom))
+	hint.position = Vector2(0.0, 0.0)
+	hint.size = Vector2(size.x, 30.0 * zoom)
 	gunner_strip.position = Vector2(0.0, 14.0)
-	gunner_strip.size = Vector2(size.x, 40.0)
-	_shade.position = Vector2.ZERO
-	_shade.size = size
-	var lower := size.y - upper.end.y
-	var controls_width := 190.0
-	var gap := 28.0
-	var side := minf(lower - MfdUnit.BAR - 32.0,
-			(size.x - controls_width - gap) / 2.0 - 2.0 * (MfdUnit.KEY.x + 24.0))
-	side = maxf(side, 40.0)
+	gunner_strip.size = Vector2(size.x, 52.0 * zoom)
+	dashboard.size = size
+	if at_board:
+		dashboard.place_board(top, zoom)
+	else:
+		dashboard.place_outside(top, zoom)
 	for index in units.size():
-		var unit := units[index]
-		unit.size = size
-		unit.visible = not manned and (zoomed < 0 or zoomed == index)
-		if index == zoomed:
-			var large := maxf(minf(size.y - MfdUnit.BAR - 40.0, size.x - 4.0 * MfdUnit.KEY.x), 40.0)
-			unit.place(Rect2((size.x - large) / 2.0, 8.0, large, large), size.x, 6.0)
-		else:
-			var room := (size.x - controls_width - gap) / units.size()
-			var middle := room * (index + 0.5)
-			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side), room - 8.0)
-	# The lamp stands between the two MFDs, clear of their keys.
-	var middle_gap := maxf((size.x - controls_width - gap) / units.size() - side
-			- 2.0 * (MfdUnit.KEY.x + MfdUnit.GAP), 12.0)
-	lamp.size = Vector2(minf(middle_gap - 8.0, 84.0), 36.0)
-	lamp.position = Vector2((size.x - controls_width - gap) / 2.0 - lamp.size.x / 2.0,
-			upper.end.y + 18.0)
-	lamp.visible = not manned
+		var width := size.x / units.size()
+		units[index].size = size
+		units[index].visible = at_board and not manned
+		units[index].place(Rect2(width * index, top + 6.0, width, size.y - top - 10.0), zoom)
+	dashboard.visible = not manned
 	gunner_strip.visible = manned
 	glass.visible = not manned
 	instruments.visible = manned
-	controls.visible = not manned
-	controls.position = Vector2(size.x - controls_width, upper.end.y + 20.0)
-	controls.size = Vector2(controls_width - 12.0, lower - 28.0)
-	_shade.visible = zoomed >= 0
-	if zoomed >= 0:
-		move_child(_shade, -1)
-		move_child(units[zoomed], -1)
 	_refresh_keys()
 
 
-## Enlarges the MFD `index`, or gives it back its place.
-func _enlarge(index: int) -> void:
-	zoomed = -1 if zoomed == index else index
+## Turns the eyes to the MFDs, or back outside.
+func turn_eyes() -> void:
+	at_board = not at_board
+	for unit in units:
+		unit.screen.typing = false
 	_lay_out()
 
 
-## Gives back its place to an enlarged MFD; false when none was.
-func close_zoom() -> bool:
-	if zoomed < 0:
+## Looks outside again; false when the pilot already did.
+func look_outside() -> bool:
+	if not at_board:
 		return false
-	_enlarge(zoomed)
+	turn_eyes()
 	return true
+
+
+## Shows or hides an element of the windshield.
+func switch_element(element: String) -> void:
+	glass.shown[element] = not glass.shown[element]
+	dashboard.show_elements(glass.shown)
 
 
 ## Shows `page` on the MFD `index`. RADAR moves the radar panel onto that screen.
@@ -452,29 +463,23 @@ func _resume_feed() -> void:
 
 
 func _refresh_throttle() -> void:
-	for child in throttle_bar.get_children():
-		child.queue_free()
-	var title := Label.new()
-	title.text = "COMMANDES DE GAZ"
-	title.add_theme_color_override("font_color", Color("#7f9aab"))
-	throttle_bar.add_child(title)
 	var vessel: Dictionary = sky.operational().get("vessel", {})
 	var propulsion: Array = vessel.get("propulsion", [])
 	var engine: Dictionary = propulsion[0] if not propulsion.is_empty() else {}
 	var levels: Array = engine.get("levels", [])
 	if levels.is_empty():
-		# The control remains visible while the first authoritative systems projection is
+		# The control remains usable while the first authoritative systems projection is
 		# unavailable. The server still validates the key against its catalogue.
 		engine = {"engine": "thruster"}
-		levels = [
-			{"key": "idle", "label": "ARRÊT", "order": 0},
-			{"key": "cruise", "label": "CROISIÈRE", "order": 1},
-			{"key": "full", "label": "PLEINE PUISSANCE", "order": 2},
-		]
-	var control := ThrottleControl.new()
-	control.configure(str(engine.get("engine", "")), levels)
-	control.level_chosen.connect(propulsion_set_asked.emit)
-	throttle_bar.add_child(control)
+		levels = [{"key": "idle"}, {"key": "cruise"}, {"key": "full"}]
+	# The handle keeps its place as long as the settings are the same.
+	if throttle.levels == levels and throttle.target == str(engine.engine):
+		return
+	var labels: Array[String] = []
+	for level: Dictionary in levels:
+		labels.append(texts.text("client.mfd.unit.pct_value", {"v": "%d" % (int(level.setpoint) / 100)})
+				if level.has("setpoint") else texts.text("client.pilot.throttle." + str(level.key)))
+	throttle.configure(str(engine.engine), levels, labels)
 
 
 ## The lamp of the lever from the vessel pushed last: with its flight not yet arrived.
@@ -603,13 +608,6 @@ func _radar_unit() -> MfdUnit:
 	return null
 
 
-## JOINDRE pressed on the page itself does what its key does.
-func _join_from_radar() -> void:
-	var unit := _radar_unit()
-	if unit != null:
-		unit.press(MfdScreen.JOIN_KEY)
-
-
 func _tell_traffic() -> void:
 	if visible and combat != null and combat.radar_works() and not combat.fighting() \
 			and alarms.sounding == 0:
@@ -690,16 +688,16 @@ func _watch(now: int) -> void:
 	radar.circle = {} if unit == null else unit.screen.circle()
 
 
-## Shows what presses on the strips and the lamp. The last MFD tells what the game has to tell; one
-## enlarged tells it only when no alert is on.
+## Shows what presses on the strips and the lamp. The last MFD tells what the game has to tell; the
+## strip of the dashboard, alone in sight, tells it only when no alert is on.
 func _tell_alerts(now: int) -> void:
 	var said := annunciator.read(sky.ran_dry(now))
 	var pressing: bool = said.level >= Alarms.CAUTION
 	var sounds := alarms.sounding >= Alarms.CAUTION
 	var yielding := annunciator.yielding()
 	for index in units.size():
-		var tells := not pressing if index == zoomed else index == units.size() - 1
-		units[index].strip.tell(said, sounds, _notice if tells else "", yielding)
+		units[index].strip.tell(said, sounds, _notice if index == units.size() - 1 else "", yielding)
+	dashboard.strip.tell(said, sounds, "" if pressing else _notice, yielding)
 	if manned:
 		gunner_strip.tell(said if pressing or not said.idle else {"level": 0, "cells": []}, sounds,
 				"" if pressing else _notice)

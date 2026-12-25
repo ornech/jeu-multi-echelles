@@ -10,12 +10,16 @@ const Alarms := preload("res://pilot/alarms.gd")
 const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 const DARK := Color("0b1114")
 const EDGE := Color("2c3a45")
-const CALM := Color("5f7f78")
+const CALM := Color("8aa9a1")
 const COLOURS: Array[Color] = [Color("8ff0c8"), Color("8ff0c8"), Color("ffb000"), Color("ff4536")]
 const LETTERS := Color("140a06")
-## The drawing is laid out for this height, then scaled to the strip.
-const HEIGHT := 40.0
-const GAP := 18.0
+## The drawing is laid out for this height, in the units of the MFD screen, then scaled to the strip.
+const HEIGHT := 66.0
+const GAP := 14.0
+const MARGIN := 10.0
+## The characters of the names and of the values: the sizes of the pages.
+const NAME := 25
+const VALUE := 28
 
 var texts: RefCounted
 var font: Font
@@ -60,11 +64,12 @@ func tell(said: Dictionary, sounds: bool, notice := "", yielding := "") -> void:
 
 func _lay_out() -> void:
 	var zoom := _zoom()
-	_notice.position = Vector2(8.0, 0.0) * zoom
-	_notice.size = size - Vector2(16.0, 0.0) * zoom
-	_notice.add_theme_font_size_override("font_size", maxi(roundi(11.0 * zoom), 1))
-	surrender.add_theme_font_size_override("font_size", maxi(roundi(12.0 * zoom), 1))
-	surrender.size = Vector2(82.0, HEIGHT - 10.0) * zoom
+	_notice.add_theme_font_override("font", font)
+	_notice.position = Vector2(MARGIN, 0.0) * zoom
+	_notice.size = size - Vector2(2.0 * MARGIN, 0.0) * zoom
+	_notice.add_theme_font_size_override("font_size", maxi(roundi(NAME * zoom), 1))
+	surrender.add_theme_font_size_override("font_size", maxi(roundi(NAME * zoom), 1))
+	surrender.size = Vector2(150.0, HEIGHT - 10.0) * zoom
 	surrender.position = Vector2(size.x - surrender.size.x - 5.0 * zoom, 5.0 * zoom)
 
 
@@ -92,26 +97,41 @@ func _draw() -> void:
 		draw_line(Vector2(0.0, size.y), size, EDGE, 2.0)
 	var zoom := _zoom()
 	var ink := LETTERS if filled else CALM if level == 0 else COLOURS[level]
-	var shown := cells + ([[texts.text("client.alert.name.sound"), "K"]] if sounding else [])
+	var shown := held(size.x / zoom - 2.0 * MARGIN
+			- (surrender.size.x / zoom if surrender.visible else 0.0))
 	var width := -GAP
 	for cell: Array in shown:
 		width += _width(cell) + GAP
-	draw_set_transform(Vector2((size.x / zoom - width) / 2.0 if bare else 8.0, 0.0) * zoom, 0.0,
+	draw_set_transform(Vector2((size.x / zoom - width) / 2.0 if bare else MARGIN, 0.0) * zoom, 0.0,
 			Vector2(zoom, zoom))
 	var x := 0.0
 	for cell: Array in shown:
-		_write(Vector2(x, 13.0), cell[0], 10, Color(ink, 0.85))
-		_write(Vector2(x, 32.0), cell[1], 17, ink)
+		_write(Vector2(x, 26.0), cell[0], NAME, Color(ink, 0.85))
+		_write(Vector2(x, 57.0), cell[1], VALUE, ink)
 		x += _width(cell) + GAP
+
+
+## The cells that hold in `room`: the first ones, and the key that silences the alarm.
+func held(room: float) -> Array:
+	var found := cells + ([[texts.text("client.alert.name.sound"), "K"]] if sounding else [])
+	while found.size() > 1:
+		var width := -GAP
+		for cell: Array in found:
+			width += _width(cell) + GAP
+		if width <= room:
+			break
+		found.remove_at(cells.size() - 1 if sounding and found.size() == cells.size() + 1
+				and cells.size() > 1 else found.size() - 1)
+	return found
 
 
 func _write(at: Vector2, words: String, height: int, colour: Color) -> void:
 	if bare:
-		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5,
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 8,
 				Color(0.02, 0.03, 0.04, 0.75))
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, height, colour)
 
 
 func _width(cell: Array) -> float:
-	return maxf(font.get_string_size(cell[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x,
-			font.get_string_size(cell[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	return maxf(font.get_string_size(cell[0], HORIZONTAL_ALIGNMENT_LEFT, -1, NAME).x,
+			font.get_string_size(cell[1], HORIZONTAL_ALIGNMENT_LEFT, -1, VALUE).x)

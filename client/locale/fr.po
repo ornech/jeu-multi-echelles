@@ -295,13 +295,7 @@ msgid "system.malformed"
 msgstr "La commande du système est mal formée."
 
 msgid "client.mfd.prop.setpoint"
-msgstr "Consigne propulsion"
-
-msgid "client.mfd.prop.requested"
-msgstr "Demandée : {v} %"
-
-msgid "client.mfd.prop.effective"
-msgstr "Effective : {v} %"
+msgstr "Consigne"
 
 msgid "character.unknown"
 msgstr "Ce personnage n'existe pas."
@@ -355,13 +349,13 @@ msgid "client.view.radar"
 msgstr "Radar"
 
 msgid "client.radar.off"
-msgstr "Radar éteint : le vaisseau est amarré."
+msgstr "RADAR : OFF"
 
 msgid "client.radar.unavailable"
-msgstr "Radar hors de vue : il se consulte depuis la passerelle."
+msgstr "RADAR : INDISPONIBLE"
 
 msgid "client.radar.feed_ended"
-msgstr "Le flux du radar s'est arrêté."
+msgstr "RADAR : PERDU"
 
 
 
@@ -1058,32 +1052,41 @@ msgstr "RADAR"
 
 
 
-msgid "client.pilot.waiting"
-msgstr "En attente des données de navigation…"
+msgid "client.mfd.waiting"
+msgstr "NAV · EN ATTENTE"
 
-msgid "client.pilot.time"
-msgstr "Heure du monde : {clock}"
+msgid "client.mfd.feed_ended"
+msgstr "SERVEUR · COUPÉ"
+
+msgid "client.pilot.notice.short"
+msgstr "{good} · {received} / {quantity}"
+
+msgid "client.pilot.notice.completed"
+msgstr "LIVRÉ · {good}"
+
+msgid "client.pilot.notice.late"
+msgstr "RETARD · {good}"
+
+msgid "client.pilot.notice.close_failed"
+msgstr "CLÔTURE ÉCHOUÉE · {good}"
+
+msgid "client.pilot.notice.close_refused"
+msgstr "CLÔTURE · REFUSÉE"
+
+msgid "client.pilot.notice.quest_accepted"
+msgstr "CONTRAT · ACCEPTÉ"
+
+msgid "client.pilot.notice.quest_answered"
+msgstr "CONTRAT · RÉPONSE REÇUE"
+
+msgid "client.pilot.notice.quest_hunt_fulfilled"
+msgstr "CHASSE · {reward}"
+
+msgid "client.pilot.notice.quest_ended"
+msgstr "CONTRAT · TERMINÉ"
 
 msgid "client.pilot.no_flight"
 msgstr "Aucun vol"
-
-msgid "client.pilot.route"
-msgstr "{from} → {to}"
-
-msgid "client.pilot.remaining"
-msgstr "Distance restante : {km} km"
-
-msgid "client.pilot.speed"
-msgstr "Vitesse : {km_s} km/s"
-
-msgid "client.pilot.switch_at"
-msgstr "Inversion des réacteurs : {clock}"
-
-msgid "client.pilot.arrival"
-msgstr "Arrivée : {clock}"
-
-msgid "client.pilot.runs_dry"
-msgstr "À sec avant l'arrivée"
 
 msgid "client.pilot.clock"
 msgstr "jour {day}, {time}"
@@ -1239,17 +1242,11 @@ msgstr "DATA"
 msgid "client.pilot.page.comm"
 msgstr "COMM"
 
-msgid "client.mfd.header"
-msgstr "{page} : {name}"
-
 msgid "client.mfd.none"
 msgstr "N/A"
 
 msgid "client.mfd.no_vessel"
 msgstr "Données du vaisseau indisponibles"
-
-msgid "client.mfd.key.enlarge"
-msgstr "AGRANDIR"
 
 msgid "client.mfd.key.dim"
 msgstr "LUM\n−"
@@ -1284,12 +1281,6 @@ msgstr "ACC\n{unit}"
 msgid "client.mfd.key.flow"
 msgstr "DÉB\n{unit}"
 
-msgid "client.mfd.key.mass"
-msgstr "MASSE\n{unit}"
-
-msgid "client.mfd.key.equipment"
-msgstr "ÉQUIP.\nLISTE"
-
 msgid "client.mfd.unit.g"
 msgstr "g"
 
@@ -1298,12 +1289,6 @@ msgstr "m/s²"
 
 msgid "client.mfd.unit.pct"
 msgstr "%"
-
-msgid "client.mfd.unit.t"
-msgstr "t"
-
-msgid "client.mfd.unit.kg"
-msgstr "kg"
 
 msgid "client.mfd.unit.km"
 msgstr "{v} km"
@@ -1341,18 +1326,6 @@ msgstr "{v}°"
 msgid "client.mfd.nav.route"
 msgstr "{from} > {to}"
 
-msgid "client.mfd.nav.view"
-msgstr "VUE {view}"
-
-msgid "client.mfd.nav.view.system"
-msgstr "SYSTÈME"
-
-msgid "client.mfd.nav.view.route"
-msgstr "TRAJET"
-
-msgid "client.mfd.nav.view.approach"
-msgstr "APPROCHE"
-
 msgid "client.mfd.nav.arrived"
 msgstr "ARRIVÉ"
 
@@ -1374,17 +1347,8 @@ msgstr "ORBITE : {body} · {altitude}"
 msgid "client.mfd.nav.berth_title"
 msgstr "À QUAI : {station}"
 
-msgid "client.mfd.nav.berth"
-msgstr "--À QUAI--"
-
 msgid "client.mfd.nav.holding_title"
 msgstr "EN ATTENTE : {station}"
-
-msgid "client.mfd.nav.holding"
-msgstr "--EN ATTENTE--"
-
-msgid "client.mfd.nav.station"
-msgstr "Station"
 
 msgid "client.mfd.nav.body"
 msgstr "Astre"
@@ -1407,14 +1371,11 @@ msgstr "Réserve"
 msgid "client.mfd.nav.reserve_value"
 msgstr "{au} ua · {n} %"
 
-msgid "client.mfd.nav.indicator"
-msgstr "--INDICATEUR DE ROUTE--"
-
 msgid "client.mfd.nav.error"
-msgstr "Écart"
+msgstr "ÉCART"
 
 msgid "client.mfd.nav.correction"
-msgstr "Correction"
+msgstr "CORRECTION"
 
 msgid "client.mfd.nav.left"
 msgstr "{v}° à gauche"
@@ -1432,10 +1393,7 @@ msgid "client.mfd.nav.receding"
 msgstr "s’éloigne"
 
 msgid "client.mfd.nav.next"
-msgstr "PROCHAIN POINT : {name} · {distance} · dans {span} · visée {speed}"
-
-msgid "client.mfd.nav.next_drift"
-msgstr "PROCHAIN POINT : dérive, carburant épuisé"
+msgstr "Prochain"
 
 msgid "client.mfd.nav.point.jump"
 msgstr "saut"
@@ -1455,35 +1413,17 @@ msgstr "arrivée"
 msgid "client.mfd.nav.point.emergence"
 msgstr "émergence"
 
-msgid "client.mfd.nav.kept"
-msgstr "vitesse d’entrée conservée"
-
 msgid "client.mfd.nav.jump_title"
 msgstr "SAUT VERS {to}"
 
 msgid "client.mfd.nav.transit"
-msgstr "TRANSIT EN SAUT"
-
-msgid "client.mfd.nav.jump_to"
-msgstr "Vers {to}"
-
-msgid "client.mfd.nav.emerges"
-msgstr "Émergence dans {span}, à {clock}"
-
-msgid "client.mfd.nav.emergence_zone"
-msgstr "Zone d’émergence : limite de la zone de contrôle de {to}"
-
-msgid "client.mfd.nav.call_control"
-msgstr "À l’émergence, appeler {to} Control."
+msgstr "Transit"
 
 msgid "client.mfd.nav.distance"
 msgstr "Distance"
 
 msgid "client.mfd.nav.closing"
 msgstr "Rapproch."
-
-msgid "client.mfd.nav.vessel"
-msgstr "--VAISSEAU--"
 
 msgid "client.mfd.nav.speed"
 msgstr "Vitesse"
@@ -1509,14 +1449,8 @@ msgstr "sous le sol"
 msgid "client.mfd.nav.over"
 msgstr "terminé"
 
-msgid "client.mfd.nav.switch_in"
-msgstr "inv. {span}"
-
 msgid "client.mfd.nav.arrival_in"
-msgstr "arr. {span}"
-
-msgid "client.mfd.nav.schedule"
-msgstr "--HORAIRE--"
+msgstr "Arr. dans"
 
 msgid "client.mfd.nav.departure"
 msgstr "Départ"
@@ -1531,40 +1465,19 @@ msgid "client.mfd.nav.in"
 msgstr "Dans"
 
 msgid "client.mfd.nav.light"
-msgstr "--LUMIÈRE--"
-
-msgid "client.mfd.nav.destination_short"
-msgstr "Destin."
-
-msgid "client.mfd.nav.round_trip"
-msgstr "Aller-ret."
+msgstr "Lum. {body}"
 
 msgid "client.mfd.nav.watch"
-msgstr "--VEILLE {body}--"
+msgstr "VEILLE {body}"
 
 msgid "client.mfd.nav.closest"
 msgstr "Au plus près"
 
-msgid "client.mfd.nav.at"
-msgstr "À"
-
 msgid "client.mfd.nav.pass"
 msgstr "Passage"
 
-msgid "client.mfd.nav.pass_in"
-msgstr "dans {span}"
-
 msgid "client.mfd.nav.passed"
 msgstr "passé"
-
-msgid "client.mfd.nav.distance_profile"
-msgstr "DISTANCE DESTIN."
-
-msgid "client.mfd.nav.speed_profile"
-msgstr "VITESSE RELATIVE"
-
-msgid "client.mfd.nav.max"
-msgstr "max {v}"
 
 msgid "client.mfd.nav.arrival_mark"
 msgstr "ARR"
@@ -1581,26 +1494,14 @@ msgstr "vitesse relative"
 msgid "client.mfd.nav.legend_thrust"
 msgstr "poussée"
 
-msgid "client.mfd.nav.legend_switch"
-msgstr "+ inversion"
-
 msgid "client.mfd.unit.kg_s_short"
 msgstr "kg/s"
 
 msgid "client.mfd.prop.engines"
 msgstr "Moteurs"
 
-msgid "client.mfd.prop.share"
-msgstr "Part plafond"
-
-msgid "client.mfd.prop.flow_ceiling"
-msgstr "Débit plafond"
-
 msgid "client.mfd.prop.fuel_left"
 msgstr "Reste du vol"
-
-msgid "client.mfd.prop.engine"
-msgstr "--MOTEUR--"
 
 msgid "client.mfd.prop.acceleration"
 msgstr "Accélér."
@@ -1617,29 +1518,17 @@ msgstr "Carburant"
 msgid "client.mfd.prop.delta_v"
 msgstr "Δv restant"
 
-msgid "client.mfd.prop.margin"
-msgstr "Marge"
-
 msgid "client.mfd.prop.arrival_fuel"
 msgstr "Carb. arr."
 
 msgid "client.mfd.prop.trips_left"
-msgstr "Encore"
-
-msgid "client.mfd.prop.trips"
-msgstr "{count} trajets"
-
-msgid "client.mfd.prop.balance"
-msgstr "--BILAN--"
+msgstr "Trajets"
 
 msgid "client.mfd.prop.tank"
 msgstr "CARBURANT"
 
 msgid "client.mfd.prop.thrust_dial"
 msgstr "DÉBIT"
-
-msgid "client.mfd.prop.out_of"
-msgstr "plafond {v}"
 
 msgid "client.mfd.prop.attitude"
 msgstr "ORIENTATION"
@@ -1650,77 +1539,20 @@ msgstr "moteurs coupés"
 msgid "client.mfd.prop.heading"
 msgstr "cap {v}°"
 
-msgid "client.mfd.prop.reversal_ahead"
-msgstr "inversion des réacteurs à venir, cap {v}°"
-
-msgid "client.mfd.prop.reversal_done"
-msgstr "réacteurs inversés, cap {v}°"
-
 msgid "client.mfd.prop.spent"
-msgstr "dépensé"
-
-msgid "client.mfd.prop.to_spend"
-msgstr "reste du vol"
-
-msgid "client.mfd.prop.margin_left"
-msgstr "marge à l'arrivée"
-
-msgid "client.mfd.prop.budget"
-msgstr "CARBURANT au départ : {v} t"
-
-msgid "client.mfd.prop.first_phase"
-msgstr "poussée 1 : {span}"
-
-msgid "client.mfd.prop.second_phase"
-msgstr "poussée 2 : {span}"
-
-msgid "client.mfd.data.identity"
-msgstr "--IDENTITÉ--"
-
-msgid "client.mfd.data.name"
-msgstr "Nom"
-
-msgid "client.mfd.data.class"
-msgstr "Classe"
-
-msgid "client.mfd.data.masses"
-msgstr "--MASSES--"
-
-msgid "client.mfd.data.tank"
-msgstr "Réservoir"
-
-msgid "client.mfd.data.per_container"
-msgstr "Par caisson"
-
-msgid "client.mfd.data.at_most"
-msgstr "{v} max"
-
-msgid "client.mfd.data.cargo"
-msgstr "--CARGAISON--"
-
-msgid "client.mfd.data.empty"
-msgstr "vide"
-
-msgid "client.mfd.data.equipment"
-msgstr "--ÉQUIPEMENTS--   {count} modules"
-
-msgid "client.mfd.data.module"
-msgstr "{module} × {count}"
-
-msgid "client.mfd.comm.todo"
-msgstr "COMM : à spécifier"
+msgstr "Dépensé"
 
 msgid "client.mfd.data.link_title"
-msgstr "DATA LINK"
+msgstr "VAISSEAUX : {n}"
 
 msgid "client.mfd.data.link_no_targets"
-msgstr "AUCUN AUTRE JOUEUR À PORTÉE"
+msgstr "AUCUN"
 
 msgid "client.mfd.data.fuel"
-msgstr "carburant {v} kg, place {room} kg"
+msgstr "Carburant"
 
 msgid "client.mfd.data.gift"
-msgstr "À DONNER : {v} kg"
+msgstr "À donner"
 
 msgid "client.mfd.data.status.in_port"
 msgstr "À QUAI"
@@ -1741,7 +1573,7 @@ msgid "client.mfd.data.status.circling"
 msgstr "EN CERCLE"
 
 msgid "client.mfd.data.status.joined"
-msgstr "BORD À BORD, VOUS A REJOINT"
+msgstr "VOUS A REJOINT"
 
 msgid "client.mfd.key.previous_vessel"
 msgstr "VAISS\n▲"
@@ -1765,82 +1597,61 @@ msgid "client.mfd.nav.circle"
 msgstr "CERCLE · {to}"
 
 msgid "client.mfd.key.quantity"
-msgstr "QUANT."
+msgstr "QUANT"
 
 msgid "client.mfd.key.give_fuel"
-msgstr "DONNER\nCARB."
+msgstr "DONNER"
 
 msgid "client.mfd.key.refuel"
-msgstr "RAVIT."
+msgstr "APPEL"
 
 msgid "client.mfd.key.confirm"
-msgstr "CONFIR-\nMER"
+msgstr "CONF"
 
 msgid "client.mfd.data.refuel.title"
-msgstr "RAVITAILLEMENT EN VOL"
+msgstr "EN VOL"
 
 msgid "client.mfd.data.refuel.none"
-msgstr "AUCUN RAVITAILLEUR (à quai, réservoir plein ou aucun libre)"
+msgstr "AUCUN"
 
 msgid "client.mfd.data.refuel.offered"
-msgstr "Ravitailleur libre, arrivée {time} après l'appel"
+msgstr "LIBRE"
 
 msgid "client.mfd.data.refuel.price"
-msgstr "{v} kg pour {price}"
-
-msgid "client.mfd.data.refuel.warning"
-msgstr "Vos moteurs seront coupés jusqu'à la fin du plein. Pas d'annulation."
+msgstr "Prix"
 
 msgid "client.mfd.data.refuel.coming"
-msgstr "{name} en approche, arrivée dans {time}"
+msgstr "EN APPROCHE"
 
 msgid "client.mfd.data.refuel.filling"
-msgstr "{name} bord à bord, plein terminé dans {time}"
+msgstr "PLEIN EN COURS"
 
 msgid "client.mfd.data.refuel.unknown"
 msgstr "—"
 
-msgid "client.mfd.comm.title"
-msgstr "COMMUNICATIONS"
-
 msgid "client.mfd.comm.transponder"
 msgstr "TRANSPONDEUR"
 
-msgid "client.mfd.comm.state"
-msgstr "État"
-
 msgid "client.mfd.comm.on"
-msgstr "ALLUMÉ"
+msgstr "ON"
 
 msgid "client.mfd.comm.off"
-msgstr "COUPÉ"
-
-msgid "client.mfd.comm.effect_on"
-msgstr "Votre nom et votre position sont connus de tous.\nUne marine qui vous recherche vous trouve presque à coup sûr."
-
-msgid "client.mfd.comm.effect_off"
-msgstr "Vous n'êtes plus qu'un écho radar sans nom : plus dur à retrouver.\nAucune base d'un État ne vous donne de dock."
+msgstr "OFF"
 
 msgid "client.mfd.comm.kept_out_mute"
-msgstr "DOCK REFUSÉ : la base ne laisse pas entrer un vaisseau muet.\nRallumez le transpondeur."
+msgstr "TRANSP OFF"
 
 msgid "client.mfd.comm.kept_out_navy"
-msgstr "DOCK REFUSÉ : la marine de cet État vous cherche ici.\nAttendez son contrôle ou partez."
+msgstr "RECHERCHÉ"
 
 msgid "client.mfd.comm.no_message"
-msgstr "Aucun message"
-
-msgid "client.mfd.comm.wanted_navy"
-msgstr "Caution {amount}, à payer à un poste de police\nou à sa marine, qui vous cherche près de ses bases."
+msgstr "AUCUN"
 
 msgid "client.mfd.comm.messages"
-msgstr "MESSAGES"
+msgstr "AVIS : {n}"
 
 msgid "client.mfd.comm.wanted"
-msgstr "AVIS DE RECHERCHE : {authority}"
-
-msgid "client.mfd.comm.wanted_bail"
-msgstr "Caution {amount}, à payer au poste de police"
+msgstr "Recherché par"
 
 msgid "client.mfd.glass.turn"
 msgstr "{body} {angle}°"
@@ -1852,7 +1663,7 @@ msgid "client.mfd.key.range"
 msgstr "PORTÉE\n{km}"
 
 msgid "client.mfd.key.labels"
-msgstr "ÉTIQ.\n{shown}"
+msgstr "ÉTIQ\n{shown}"
 
 msgid "client.mfd.radar.labels.0"
 msgstr "—"
@@ -1873,13 +1684,10 @@ msgid "client.pilot.page.prog"
 msgstr "PROG"
 
 msgid "client.mfd.prog.title_flight"
-msgstr "PROG · {from} → {to}"
+msgstr "{from} → {to}"
 
 msgid "client.mfd.prog.title_jump"
-msgstr "PROG · SAUT VERS {to}"
-
-msgid "client.mfd.prog.sequence"
-msgstr "ÉTAPES DU TRAJET"
+msgstr "SAUT → {to}"
 
 msgid "client.mfd.prog.departure"
 msgstr "Départ"
@@ -1917,9 +1725,6 @@ msgstr "Fin de poussée"
 msgid "client.mfd.prog.no_time"
 msgstr "au choix du pilote"
 
-msgid "client.mfd.prog.in"
-msgstr "dans {t}"
-
 msgid "client.mfd.prog.fuel"
 msgstr "CARBURANT"
 
@@ -1949,12 +1754,6 @@ msgstr "Portée"
 
 msgid "client.mfd.prog.au"
 msgstr "{au} ua"
-
-msgid "client.mfd.prog.checklist"
-msgstr "AVANT DÉPART"
-
-msgid "client.mfd.prog.choose_station"
-msgstr "Destination : aucune"
 
 msgid "client.mfd.prog.to"
 msgstr "Vers {name} · {body}"
@@ -2005,7 +1804,7 @@ msgid "client.mfd.prog.loose"
 msgstr "{n} non arrimé(s)"
 
 msgid "client.mfd.key.search"
-msgstr "RECH."
+msgstr "RECH"
 
 msgid "client.mfd.key.previous"
 msgstr "DEST\n▲"
@@ -2026,7 +1825,7 @@ msgid "client.mfd.key.nav_reset"
 msgstr "RESET\nNAV"
 
 msgid "client.mfd.key.transponder"
-msgstr "TRANS-\nPONDEUR"
+msgstr "TRANSP\n{v}"
 
 msgid "client.mfd.key.clear"
 msgstr "DÉGAGER"
@@ -2041,7 +1840,7 @@ msgid "client.mfd.key.altitude"
 msgstr "ALT"
 
 msgid "client.mfd.key.direction"
-msgstr "SENS {v}"
+msgstr "SENS\n{v}"
 
 msgid "client.mfd.key.target"
 msgstr "CIBLE"
@@ -2070,9 +1869,6 @@ msgstr "{d} j {time}"
 msgid "client.mfd.plan.orbit"
 msgstr "orbite"
 
-msgid "client.mfd.plan.orbit_mode"
-msgstr "MISE EN ORBITE : SAUT"
-
 msgid "client.mfd.plan.altitude"
 msgstr "Altitude"
 
@@ -2091,12 +1887,6 @@ msgstr "Tour"
 msgid "client.mfd.plan.mode.out"
 msgstr "HORS PORTÉE"
 
-msgid "client.mfd.plan.jump_mode"
-msgstr "HORS DU SYSTÈME : SAUT"
-
-msgid "client.mfd.plan.jump"
-msgstr "SAUT ESTIMÉ"
-
 msgid "client.mfd.plan.transit"
 msgstr "Transit"
 
@@ -2105,12 +1895,6 @@ msgstr "Surcharge"
 
 msgid "client.mfd.plan.overdrive_x"
 msgstr "×{v}"
-
-msgid "client.mfd.plan.emergence"
-msgstr "Émergence"
-
-msgid "client.mfd.plan.control_edge"
-msgstr "limite de la zone de contrôle"
 
 msgid "client.mfd.plan.reserve"
 msgstr "Réserve"
@@ -2133,11 +1917,8 @@ msgstr "{need} UA > {max} UA"
 msgid "client.mfd.plan.clearance"
 msgstr "Dégagement"
 
-msgid "client.mfd.plan.clear_first"
-msgstr "DÉGAGER à {km} km, puis la manette"
-
 msgid "client.mfd.plan.clear_done"
-msgstr "CIBLE, puis la manette"
+msgstr "FAIT"
 
 msgid "client.mfd.plan.search"
 msgstr "RECHERCHE : {text}"
@@ -2148,23 +1929,11 @@ msgstr "Aucune destination"
 msgid "client.mfd.plan.station"
 msgstr "{name} ({body})"
 
-msgid "client.mfd.plan.destination"
-msgstr "DESTINATION {name} ({body})"
-
-msgid "client.mfd.plan.flight"
-msgstr "VOL ESTIMÉ (même astre, sans saut)"
-
 msgid "client.mfd.plan.distance"
 msgstr "Distance"
 
-msgid "client.mfd.plan.profile"
-msgstr "PROFIL {name} · {value} m/s²"
-
 msgid "client.mfd.plan.col.profile"
 msgstr "Profil"
-
-msgid "client.mfd.plan.col.duration"
-msgstr "Durée"
 
 msgid "client.mfd.plan.col.burned"
 msgstr "Brûlé"
@@ -2205,107 +1974,20 @@ msgstr "PANNE SÈCHE"
 msgid "client.mfd.plan.accepted"
 msgstr "ORDRE ACCEPTÉ"
 
-msgid "client.mfd.plan.state"
-msgstr "ÉTAT : {value}"
-
-msgid "client.mfd.plan.phase.ready"
-msgstr "PRÊT"
-
-msgid "client.mfd.plan.phase.accelerating"
-msgstr "ACCÉLÉRATION"
-
-msgid "client.mfd.plan.phase.braking"
-msgstr "FREINAGE"
-
-msgid "client.mfd.plan.phase.docked"
-msgstr "AMARRÉ"
-
-msgid "client.mfd.plan.phase.holding"
-msgstr "EN ATTENTE"
-
-msgid "client.mfd.plan.phase.fuel_exhausted"
-msgstr "PANNE SÈCHE"
-
-msgid "client.mfd.plan.schedule"
-msgstr "HORAIRE"
-
-msgid "client.mfd.plan.eto_departure"
-msgstr "Départ"
-
-msgid "client.mfd.plan.eto_inversion"
-msgstr "Inversion"
-
-msgid "client.mfd.plan.eto_arrival"
-msgstr "Arrivée"
-
-msgid "client.mfd.plan.remaining"
-msgstr "Prochain jalon"
-
-msgid "client.mfd.plan.complete"
-msgstr "TERMINÉ"
-
-msgid "client.mfd.plan.fuel"
-msgstr "CARBURANT"
-
-msgid "client.mfd.plan.at_departure"
-msgstr "Au départ"
-
-msgid "client.mfd.plan.burned_now"
-msgstr "Brûlé"
-
-msgid "client.mfd.plan.at_arrival"
-msgstr "À l'arrivée"
-
-msgid "client.mfd.plan.current"
-msgstr "Actuel"
-
-msgid "client.mfd.plan.route"
-msgstr "TRAJECTOIRE NOMINALE"
-
-msgid "client.mfd.plan.inversion_short"
-msgstr "INV"
-
-msgid "client.mfd.plan.arrival_short"
-msgstr "ARR"
-
-msgid "client.mfd.plan.timeline"
-msgstr "SÉQUENCE DU VOL"
-
-msgid "client.mfd.plan.stage.departure"
-msgstr "DÉPART"
-
-msgid "client.mfd.plan.stage.acceleration"
-msgstr "ACCÉL."
-
-msgid "client.mfd.plan.stage.inversion"
-msgstr "INV."
-
-msgid "client.mfd.plan.stage.braking"
-msgstr "FREIN."
-
-msgid "client.mfd.plan.stage.arrival"
-msgstr "ARRIV."
-
-msgid "client.mfd.plan.stage.docking"
-msgstr "DOCK"
-
-msgid "client.mfd.plan.dry_short"
-msgstr "PANNE SÈCHE"
-
 msgid "departure.not_at_console"
-msgstr "Ordre refusé : votre personnage n'est pas au poste de la passerelle."
+msgstr "REFUS · POSTE VIDE"
 
 msgid "departure.unknown_destination"
-msgstr "Ordre refusé : aucune station à dock ne porte ce nom."
+msgstr "REFUS · DESTINATION INCONNUE"
 
 msgid "departure.same_place"
-msgstr "Ordre refusé : le vaisseau est déjà à cette station."
+msgstr "REFUS · DÉJÀ SUR PLACE"
 
 msgid "departure.in_flight"
-msgstr "Ordre refusé : le vaisseau est déjà en vol."
+msgstr "REFUS · VOL EN COURS"
 
 msgid "departure.propulsion_damaged"
-msgstr "Ordre refusé : la propulsion est endommagée, l'équipage la répare."
+msgstr "REFUS · PROPULSION HORS SERVICE"
 
 msgid "interception.in_range"
 msgstr "Saut refusé : l'agresseur est à portée de tir, il faut combattre ou tenir."
@@ -2314,64 +1996,64 @@ msgid "interception.none"
 msgstr "Ordre refusé : aucun vaisseau n'attaque."
 
 msgid "departure.player_ashore"
-msgstr "Ordre refusé : un joueur de l'équipage est encore dans la station."
+msgstr "REFUS · JOUEUR À TERRE"
 
 msgid "departure.not_in_flight"
-msgstr "Aucun vol en cours : moteurs déjà arrêtés."
+msgstr "VOL · AUCUN"
 
 msgid "departure.bad_acceleration"
-msgstr "Ordre refusé : accélération hors des limites du vaisseau."
+msgstr "REFUS · ACCÉLÉRATION HORS LIMITES"
 
 msgid "departure.out_of_reach"
-msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
+msgstr "REFUS · AUTRE CORPS CENTRAL"
 
 msgid "departure.target_not_adrift"
-msgstr "Ordre refusé : cible à quai ou en saut."
+msgstr "REFUS · CIBLE À QUAI OU EN SAUT"
 
 msgid "departure.not_detected"
-msgstr "Ordre refusé : cible hors radar ou muette."
+msgstr "REFUS · CIBLE NON DÉTECTÉE"
 
 msgid "departure.not_alongside"
-msgstr "Ordre refusé : les deux vaisseaux ne sont pas bord à bord."
+msgstr "REFUS · PAS BORD À BORD"
 
 msgid "departure.full_tank"
-msgstr "Demande refusée : le réservoir est plein."
+msgstr "REFUS · RÉSERVOIR PLEIN"
 
 msgid "departure.no_tanker"
-msgstr "Demande refusée : aucun ravitailleur ne peut vous rejoindre."
+msgstr "REFUS · RAVITAILLEUR AUCUN"
 
 msgid "departure.refuelling"
-msgstr "Ordre refusé : un ravitailleur vient vers vous ou fait le plein."
+msgstr "REFUS · RAVITAILLEMENT EN COURS"
 
 msgid "departure.awaited"
-msgstr "Ordre refusé : un vaisseau est en route pour vous rejoindre."
+msgstr "REFUS · VAISSEAU ATTENDU"
 
 msgid "departure.bad_quantity"
-msgstr "Transfert refusé : quantité au-delà de votre réserve ou de la place dans l'autre réservoir."
+msgstr "REFUS · QUANTITÉ HORS LIMITES"
 
 msgid "departure.empty_tank"
-msgstr "Ordre refusé : réservoir vide."
+msgstr "REFUS · RÉSERVOIR VIDE"
 
 msgid "departure.ramp_open"
-msgstr "Ordre refusé : la rampe de la soute est ouverte."
+msgstr "REFUS · RAMPE OUVERTE"
 
 msgid "departure.refused"
-msgstr "Ordre refusé par le noyau."
+msgstr "REFUS · NOYAU"
 
 msgid "departure.too_close"
-msgstr "Saut refusé : trop près de la station."
+msgstr "REFUS · STATION TROP PROCHE"
 
 msgid "departure.bad_orbit"
-msgstr "Ordre refusé : orbite impossible."
+msgstr "REFUS · ORBITE IMPOSSIBLE"
 
 msgid "departure.too_fast"
-msgstr "Saut refusé : vitesse trop élevée."
+msgstr "REFUS · VITESSE TROP ÉLEVÉE"
 
 msgid "departure.fuel_too_low"
-msgstr "Saut refusé : carburant insuffisant pour freiner."
+msgstr "REFUS · CARBURANT INSUFFISANT"
 
 msgid "departure.reserve_too_low"
-msgstr "Saut refusé : réserve de saut insuffisante."
+msgstr "REFUS · RÉSERVE DE SAUT"
 
 msgid "client.pilot.jump.title"
 msgstr "SAUT"
@@ -2383,13 +2065,10 @@ msgid "client.pilot.jump.fire"
 msgstr "TIRER"
 
 msgid "client.pilot.jump.target"
-msgstr "Cible : {name} (×{v})"
+msgstr "{name} ×{v}"
 
 msgid "client.pilot.jump.no_target"
 msgstr "Aucune cible"
-
-msgid "client.pilot.jump.how"
-msgstr "Un saut mène à un autre astre. Sur PLAN : CORPS pour choisir l'astre, puis CIBLE (à quai : DÉGAGER)."
 
 msgid "client.pilot.jump.ready"
 msgstr "PRÊT"
@@ -2401,16 +2080,16 @@ msgid "client.pilot.jump.too_close"
 msgstr "TROP PRÈS"
 
 msgid "client.pilot.jump.brakes_first"
-msgstr "FREINAGE PUIS SAUT"
+msgstr "FREINAGE AUTO"
 
 msgid "client.pilot.jump.braking"
-msgstr "FREINAGE EN COURS"
+msgstr "FREINAGE"
 
 msgid "client.pilot.jump.reserve_too_low"
-msgstr "RÉSERVE INSUFFISANTE"
+msgstr "RÉSERVE FAIBLE"
 
 msgid "client.pilot.docked"
-msgstr "Vol terminé : amarrage automatique à {station}."
+msgstr "À QUAI · {station}"
 
 msgid "cargo_unknown_container"
 msgstr "Opération refusée : caisson inconnu ou absent de votre vaisseau."
@@ -2861,7 +2540,7 @@ msgid "client.pilot.page.cargo"
 msgstr "SOUTE"
 
 msgid "client.mfd.cargo.no_data"
-msgstr "AUCUNE DONNÉE DE SOUTE"
+msgstr "SOUTE : —"
 
 msgid "client.mfd.cargo.ramp_open"
 msgstr "RAMPE OUVERTE"
@@ -2870,10 +2549,10 @@ msgid "client.mfd.cargo.ramp_closed"
 msgstr "RAMPE FERMÉE"
 
 msgid "client.mfd.cargo.on_drop_zone"
-msgstr "ZONE DE DÉPÔT : {count}"
+msgstr "Zone de dépôt"
 
 msgid "client.mfd.cargo.slot"
-msgstr "EMPL. {n}"
+msgstr "EMPLACEMENT {n}"
 
 msgid "client.mfd.cargo.free"
 msgstr "LIBRE"
@@ -2896,14 +2575,8 @@ msgstr "DEST. {name}"
 msgid "client.mfd.cargo.goods"
 msgstr "{good} {kg} kg"
 
-msgid "client.mfd.cargo.due"
-msgstr "ÉCHÉANCE {tick}"
-
-msgid "client.mfd.cargo.id"
-msgstr "N° {id}"
-
 msgid "client.mfd.cargo.tasks"
-msgstr "TÂCHES EN COURS : {count}"
+msgstr "Tâches"
 
 msgid "client.datapad.page.contracts"
 msgstr "Contrats"
@@ -3623,7 +3296,7 @@ msgid "client.crew.invited"
 msgstr "{captain} vous propose d'entrer dans l'équipage du {vessel}."
 
 msgid "client.crew.invitation_sent"
-msgstr "Proposition transmise."
+msgstr "PROPOSITION · ENVOYÉE"
 
 msgid "client.crew.entered"
 msgstr "Vous entrez dans l'équipage du {vessel} : son bord vous est ouvert."
@@ -4013,10 +3686,10 @@ msgid "client.combat.outcome.defeated"
 msgstr "COMBAT · PERDU"
 
 msgid "client.pilot.kept_out_mute"
-msgstr "Dock refusé : transpondeur coupé. Rallumez-le sur la page COMM."
+msgstr "DOCK REFUSÉ · TRANSPONDEUR OFF"
 
 msgid "client.pilot.kept_out_navy"
-msgstr "Dock refusé : la marine de cet État vous cherche ici."
+msgstr "DOCK REFUSÉ · RECHERCHÉ"
 
 msgid "client.combat.navy.began"
 msgstr "MARINE {state} · REDDITION EXIGÉE"
@@ -4052,34 +3725,34 @@ msgid "client.combat.repaired"
 msgstr "SYSTÈMES · OK"
 
 msgid "client.combat.aftermath.you"
-msgstr "vous"
+msgstr "VOUS"
 
 msgid "client.combat.aftermath.wounded"
-msgstr "Blessés à bord : {names}."
+msgstr "BLESSÉS · {names}"
 
 msgid "client.combat.aftermath.goods"
 msgstr "{good} ({quantity} {unit})"
 
 msgid "client.combat.aftermath.lost"
-msgstr "Cargaison perdue : {goods}."
+msgstr "CARGAISON PERDUE · {goods}"
 
 msgid "client.combat.aftermath.empty"
-msgstr "Rien n'a été emporté : votre soute est vide."
+msgstr "CARGAISON PERDUE · 0"
 
 msgid "client.combat.aftermath.bounty_paid"
-msgstr "Prime versée par {state} : {paid}."
+msgstr "PRIME · {paid} · {state}"
 
 msgid "client.combat.aftermath.bounty_short"
-msgstr "Prime versée par {state} : {paid} sur {due}, son trésor est à sec."
+msgstr "PRIME · {paid} / {due} · {state}"
 
 msgid "client.combat.aftermath.bounty_unpaid"
-msgstr "{state} doit une prime de {due} mais son trésor est vide : rien n'est versé."
+msgstr "PRIME DUE · {due} · {state}"
 
 msgid "client.combat.aftermath.bail_paid"
-msgstr "Caution de {paid} versée à {state} : vous n'êtes plus recherché."
+msgstr "CAUTION · {paid} · {state}"
 
 msgid "client.combat.aftermath.bail_debt"
-msgstr "{state} a saisi {paid} ; il reste une dette de {rest}. Vous n'êtes plus recherché."
+msgstr "CAUTION · {paid} · DETTE {rest} · {state}"
 
 msgid "onboard_system.thruster_race"
 msgstr "Propulseur de course"
@@ -4172,10 +3845,7 @@ msgid "shipyard.work_under_way"
 msgstr "Le chantier travaille déjà sur ce vaisseau."
 
 msgid "departure.at_shipyard"
-msgstr "Ordre refusé : le chantier naval travaille encore sur le vaisseau."
-
-msgid "client.radar.contacts"
-msgstr "CONTACTS · km"
+msgstr "REFUS · CHANTIER EN COURS"
 
 msgid "client.radar.scale_auto"
 msgstr "ÉCH AUTO {km} km"
@@ -4344,3 +4014,303 @@ msgstr "PASSE"
 
 msgid "client.radar.name.time"
 msgstr "T"
+
+msgid "client.mfd.sub.transit"
+msgstr "TRANSIT"
+
+msgid "client.mfd.sub.map"
+msgstr "CARTE"
+
+msgid "client.mfd.sub.route"
+msgstr "ROUTE"
+
+msgid "client.mfd.sub.vessel"
+msgstr "VAISSEAU"
+
+msgid "client.mfd.sub.schedule"
+msgstr "HORAIRE"
+
+msgid "client.mfd.sub.berth"
+msgstr "QUAI"
+
+msgid "client.mfd.sub.destinations"
+msgstr "DESTINATIONS"
+
+msgid "client.mfd.sub.trip"
+msgstr "TRAJET"
+
+msgid "client.mfd.sub.jump"
+msgstr "SAUT"
+
+msgid "client.mfd.sub.fuel"
+msgstr "CARBURANT"
+
+msgid "client.mfd.sub.engine"
+msgstr "MOTEUR"
+
+msgid "client.mfd.sub.checklist"
+msgstr "CONTRÔLE"
+
+msgid "client.mfd.sub.stages"
+msgstr "ÉTAPES"
+
+msgid "client.mfd.sub.reserves"
+msgstr "RÉSERVES"
+
+msgid "client.mfd.sub.links"
+msgstr "LIAISONS"
+
+msgid "client.mfd.sub.refuel"
+msgstr "RAVITAILLEMENT"
+
+msgid "client.mfd.sub.slots"
+msgstr "EMPLACEMENTS"
+
+msgid "client.mfd.sub.label"
+msgstr "ÉTIQUETTE"
+
+msgid "client.mfd.sub.transponder"
+msgstr "TRANSPONDEUR"
+
+msgid "client.mfd.sub.messages"
+msgstr "MESSAGES"
+
+msgid "client.mfd.sub.circle"
+msgstr "SCOPE"
+
+msgid "client.mfd.sub.target"
+msgstr "CIBLES"
+
+msgid "client.mfd.key.sub.transit"
+msgstr "TRANSIT"
+
+msgid "client.mfd.key.sub.map"
+msgstr "CARTE"
+
+msgid "client.mfd.key.sub.route"
+msgstr "ROUTE"
+
+msgid "client.mfd.key.sub.vessel"
+msgstr "VAISS"
+
+msgid "client.mfd.key.sub.schedule"
+msgstr "HOR"
+
+msgid "client.mfd.key.sub.berth"
+msgstr "QUAI"
+
+msgid "client.mfd.key.sub.destinations"
+msgstr "DEST"
+
+msgid "client.mfd.key.sub.trip"
+msgstr "TRAJET"
+
+msgid "client.mfd.key.sub.jump"
+msgstr "SAUT"
+
+msgid "client.mfd.key.sub.fuel"
+msgstr "CARB"
+
+msgid "client.mfd.key.sub.engine"
+msgstr "MOTEUR"
+
+msgid "client.mfd.key.sub.checklist"
+msgstr "CTRL"
+
+msgid "client.mfd.key.sub.stages"
+msgstr "ÉTAPES"
+
+msgid "client.mfd.key.sub.reserves"
+msgstr "RÉSERV"
+
+msgid "client.mfd.key.sub.links"
+msgstr "LIAIS"
+
+msgid "client.mfd.key.sub.refuel"
+msgstr "RAVIT"
+
+msgid "client.mfd.key.sub.slots"
+msgstr "EMPL"
+
+msgid "client.mfd.key.sub.label"
+msgstr "ÉTIQ"
+
+msgid "client.mfd.key.sub.transponder"
+msgstr "TRANSP"
+
+msgid "client.mfd.key.sub.messages"
+msgstr "MSG"
+
+msgid "client.mfd.key.sub.circle"
+msgstr "SCOPE"
+
+msgid "client.mfd.key.sub.target"
+msgstr "CIBLES"
+
+msgid "client.mfd.key.view"
+msgstr "VUE\n{v}"
+
+msgid "client.mfd.key.on"
+msgstr "ON"
+
+msgid "client.mfd.key.off"
+msgstr "OFF"
+
+msgid "client.mfd.key.previous_slot"
+msgstr "EMPL\n▲"
+
+msgid "client.mfd.key.next_slot"
+msgstr "EMPL\n▼"
+
+msgid "client.mfd.key.prograde"
+msgstr "DIR"
+
+msgid "client.mfd.key.retrograde"
+msgstr "RÉTRO"
+
+msgid "client.mfd.nav.aimed"
+msgstr "Visée"
+
+msgid "client.mfd.plan.thrust"
+msgstr "Poussée"
+
+msgid "client.mfd.prop.level"
+msgstr "Niveau"
+
+msgid "client.mfd.data.state"
+msgstr "État"
+
+msgid "client.mfd.data.room"
+msgstr "Place libre"
+
+msgid "client.mfd.data.refuel.tanker"
+msgstr "Ravitailleur"
+
+msgid "client.mfd.data.refuel.done"
+msgstr "Terminé dans"
+
+msgid "client.mfd.data.refuel.arrival"
+msgstr "Arrivée dans"
+
+msgid "client.mfd.data.refuel.quantity"
+msgstr "Quantité"
+
+msgid "client.mfd.data.refuel.engines"
+msgstr "Moteurs"
+
+msgid "client.mfd.data.refuel.cut"
+msgstr "COUPÉS"
+
+msgid "client.mfd.data.refuel.cancel"
+msgstr "Annulation"
+
+msgid "client.mfd.data.refuel.impossible"
+msgstr "IMPOSSIBLE"
+
+msgid "client.mfd.cargo.label.good"
+msgstr "Marchandise"
+
+msgid "client.mfd.cargo.label.quantity"
+msgstr "Quantité"
+
+msgid "client.mfd.cargo.label.destination"
+msgstr "Destination"
+
+msgid "client.mfd.cargo.label.sender"
+msgstr "Expéditeur"
+
+msgid "client.mfd.cargo.label.contract"
+msgstr "Contrat"
+
+msgid "client.mfd.cargo.label.due"
+msgstr "Échéance"
+
+msgid "client.mfd.cargo.label.id"
+msgstr "Conteneur"
+
+msgid "client.mfd.cargo.label.lashing"
+msgstr "Arrimage"
+
+msgid "client.mfd.comm.identity"
+msgstr "Identité"
+
+msgid "client.mfd.comm.position"
+msgstr "Position"
+
+msgid "client.mfd.comm.docks"
+msgstr "Quais"
+
+msgid "client.mfd.comm.hidden"
+msgstr "CACHÉE"
+
+msgid "client.mfd.comm.broadcast"
+msgstr "ÉMISE"
+
+msgid "client.mfd.comm.docks_refused"
+msgstr "REFUSÉS"
+
+msgid "client.mfd.comm.docks_open"
+msgstr "OUVERTS"
+
+msgid "client.mfd.comm.kept_out"
+msgstr "Quai refusé"
+
+msgid "client.mfd.comm.bail"
+msgstr "Caution"
+
+msgid "client.mfd.comm.paid_to"
+msgstr "Payable"
+
+msgid "client.mfd.comm.paid_navy"
+msgstr "MARINE"
+
+msgid "client.mfd.comm.paid_police"
+msgstr "POLICE"
+
+msgid "client.pilot.hud.title"
+msgstr "HUD"
+
+msgid "client.pilot.hud.nav"
+msgstr "NAV"
+
+msgid "client.pilot.hud.bodies"
+msgstr "ASTRES"
+
+msgid "client.pilot.hud.traffic"
+msgstr "TRAFIC"
+
+msgid "client.pilot.hud.distance"
+msgstr "DIST"
+
+msgid "client.pilot.hud.left"
+msgstr "RESTE"
+
+msgid "client.pilot.hud.closing"
+msgstr "RAPPR"
+
+msgid "client.pilot.hud.speed"
+msgstr "VIT"
+
+msgid "client.pilot.hud.acceleration"
+msgstr "ACC"
+
+msgid "client.pilot.throttle.title"
+msgstr "GAZ"
+
+msgid "client.pilot.throttle.idle"
+msgstr "0"
+
+msgid "client.pilot.throttle.cruise"
+msgstr "CROIS"
+
+msgid "client.pilot.throttle.full"
+msgstr "MAX"
+
+msgid "client.pilot.gaze.board"
+msgstr "MFD\nV"
+
+msgid "client.pilot.gaze.outside"
+msgstr "DEHORS\nV"
+
+msgid "client.pilot.jump.refused"
+msgstr "REFUSÉ"

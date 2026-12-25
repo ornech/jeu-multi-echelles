@@ -5,8 +5,6 @@ extends RefCounted
 const Flight := preload("res://pilot/mfd/flight.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 
-const STAGES_Y := 70.0
-const ROW := 24.0
 const PASSED := "●"
 const CURRENT := "▶"
 const COMING := "○"
@@ -15,26 +13,45 @@ const WARNED := "!"
 const UNKNOWN := "·"
 
 
+static func subs(screen: Control) -> Array:
+	return ["checklist"] if _jump(screen).is_empty() and _flight(screen).is_empty() \
+			else ["stages", "reserves"]
+
+
+static func _flight(screen: Control) -> Dictionary:
+	return screen.sky.operational(screen.subject).get("flight", {})
+
+
+## The jump under way, or empty.
+static func _jump(screen: Control) -> Dictionary:
+	var jump: Dictionary = screen.vessel().get("jump", {})
+	return {} if screen.time_ms() >= float(jump.get("emerges_ms", 0)) else jump
+
+
 static func paint(screen: Control) -> void:
 	var now: float = screen.time_ms()
-	var jump: Dictionary = screen.vessel().get("jump", {})
-	if not jump.is_empty() and now < float(jump.get("emerges_ms", 0)):
-		screen.text(8, 38, screen.t("prog.title_jump",
-				{"to": screen.texts.place(str(jump.get("to", "")))}), screen.YELLOW)
-		_reserve(screen, 8, _stages(screen, jump_stages(screen, jump), now))
+	var jump := _jump(screen)
+	var flight := _flight(screen)
+	if not jump.is_empty():
+		screen.title(screen.t("prog.title_jump",
+				{"to": screen.texts.place(str(jump.get("to", "")))}))
+		if screen.sub() == "reserves":
+			_reserve(screen, screen.TOP)
+		else:
+			_stages(screen, jump_stages(screen, jump), now)
 		return
-	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
 	if flight.is_empty():
 		_checklist(screen)
 		return
 	var inserting: bool = not screen.sky.orbiting().is_empty()
-	screen.text(8, 38, PlanPage.position(screen) if inserting else screen.t("prog.title_flight",
+	screen.title(PlanPage.position(screen) if inserting else screen.t("prog.title_flight",
 			{"from": screen.texts.place(str(flight.get("from", ""))),
-			"to": screen.texts.place(str(flight.get("to", "")))}), screen.YELLOW)
-	var y := _stages(screen, insertion_stages(screen, flight) if inserting
-			else flight_stages(screen, flight), now)
-	_fuel(screen, flight, now, 8, y)
-	_reserve(screen, 314, y)
+			"to": screen.texts.place(str(flight.get("to", "")))}))
+	if screen.sub() == "reserves":
+		_reserve(screen, _fuel(screen, flight, now) + 24.0)
+	else:
+		_stages(screen, insertion_stages(screen, flight) if inserting
+				else flight_stages(screen, flight), now)
 
 
 ## The stages of a flight, in order: {name, at} with `at` in ms, or -1 for a stage that has no time
@@ -93,27 +110,23 @@ static func current_stage(stages: Array[Dictionary], now: float) -> int:
 	return current
 
 
-## Draws the stages and gives the height below them.
-static func _stages(screen: Control, stages: Array[Dictionary], now: float) -> float:
-	screen.text(8, STAGES_Y, screen.t("prog.sequence"), screen.GREEN)
+## The stages with their times, then the time left to the next one.
+static func _stages(screen: Control, stages: Array[Dictionary], now: float) -> void:
 	var current := current_stage(stages, now)
-	var y := STAGES_Y
+	var y: float = screen.TOP
 	for index in stages.size():
-		y += ROW
 		var stage: Dictionary = stages[index]
 		var at := float(stage.at)
-		var colour: Color = screen.GREEN if index <= current else screen.GREEN_DIM
+		var colour: Color = screen.GREEN if index <= current else screen.GREY
 		if bool(stage.get("warn", false)):
 			colour = screen.AMBER
-		screen.text(18, y, PASSED if index < current else (CURRENT if index == current
-				else COMING), colour)
-		screen.text(40, y, str(stage.name), colour)
-		screen.text(220, y, screen.clock(at) if at >= 0.0 else screen.t("prog.no_time"),
-				screen.GREY)
-		if index == current + 1 and at >= 0.0:
-			screen.text(420, y, screen.t("prog.in", {"t": screen.span(at - now)}),
-					screen.YELLOW)
-	return y + ROW + 12.0
+		var mark := PASSED if index < current else (CURRENT if index == current else COMING)
+		y = screen.row(y, mark + " " + str(stage.name),
+				screen.clock(at) if at >= 0.0 else screen.t("prog.no_time"), colour)
+	if current + 1 < stages.size() and float(stages[current + 1].at) >= 0.0:
+		screen.text(12, y + 40, str(stages[current + 1].name), screen.LABEL)
+		screen.text(12, y + 96, screen.span(float(stages[current + 1].at) - now), screen.YELLOW,
+				screen.BIG)
 
 
 ## The fuel the flight order expects at `now`: thrust and flow are constant while thrusting, so
@@ -127,47 +140,47 @@ static func planned_fuel(flight: Dictionary, now: float) -> float:
 	return departure - (departure - end) * part
 
 
-static func _fuel(screen: Control, flight: Dictionary, now: float, x: float, y: float) -> void:
+static func _fuel(screen: Control, flight: Dictionary, now: float) -> float:
 	var planned := planned_fuel(flight, now)
 	var real := float(screen.vessel().get("fuel_kg", planned))
-	screen.column(x, y, screen.t("prog.fuel"), screen.GREEN, [
+	screen.text(12, screen.TOP, screen.t("prog.fuel"), screen.GREY)
+	var y: float = screen.TOP + screen.LINE
+	for line: Array in [
 		[screen.t("prog.at_departure"), _kg(screen, float(flight.get("departure_fuel_kg", 0)))],
 		[screen.t("prog.planned"), _kg(screen, planned)],
 		[screen.t("prog.current"), _kg(screen, real)],
 		[screen.t("prog.gap"), screen.t("plan.kg", {"v": "%+d" % roundi(real - planned)})],
 		[screen.t("prog.at_arrival"), _kg(screen, float(flight.get("end_fuel_kg", 0)))],
-	])
+	]:
+		y = screen.row(y, line[0], line[1])
+	return y
 
 
-static func _reserve(screen: Control, x: float, y: float) -> void:
-	screen.column(x, y, screen.t("prog.reserve"), screen.GREEN, [
-		[screen.t("prog.charge"), screen.t("plan.charge",
-				{"n": "%d" % floori(PlanPage.charge(screen) * 100.0)})],
-		[screen.t("prog.covers"), screen.t("prog.au", {"au": "%.2f"
-				% (float(screen.vessel().get("jump_reserve_m", 0)) / Flight.AU_M)})],
-	])
+static func _reserve(screen: Control, from: float) -> void:
+	screen.text(12, from, screen.t("prog.reserve"), screen.GREY)
+	var y: float = screen.row(from + screen.LINE, screen.t("prog.charge"), screen.t("plan.charge",
+			{"n": "%d" % floori(PlanPage.charge(screen) * 100.0)}))
+	screen.row(y, screen.t("prog.covers"), screen.t("prog.au", {"au": "%.2f"
+			% (float(screen.vessel().get("jump_reserve_m", 0)) / Flight.AU_M)}))
 
 
 ## The pre-departure checklist for the station chosen on PLAN (3.3).
 static func _checklist(screen: Control) -> void:
-	screen.text(8, 38, screen.t("prog.checklist"), screen.YELLOW)
 	var dock := PlanPage.chosen(screen)
 	if dock.is_empty():
-		screen.text(8, STAGES_Y, screen.t("prog.choose_station"), screen.GREY)
+		screen.title(screen.t("plan.none"))
 		return
-	screen.text(8, 64, screen.t("prog.to", PlanPage.title(screen, dock)), screen.GREY)
+	screen.title(screen.t("prog.to", PlanPage.title(screen, dock)))
 	var rows := checklist(screen, dock)
 	var warnings := rows.filter(func(row: Dictionary) -> bool: return row.state == "warn").size()
-	screen.text(8, 96, screen.t("prog.ready") if warnings == 0
+	screen.text(12, 146, screen.t("prog.ready") if warnings == 0
 			else screen.t("prog.warnings", {"n": warnings}),
-			screen.GREEN if warnings == 0 else screen.AMBER)
-	var y := 104.0
+			screen.GREEN if warnings == 0 else screen.AMBER, screen.BIG)
+	var y := 214.0
 	for row: Dictionary in rows:
-		y += ROW + 4.0
 		var colour: Color = {"ok": screen.GREEN, "warn": screen.AMBER}.get(row.state, screen.GREY)
-		screen.text(18, y, {"ok": CHECKED, "warn": WARNED}.get(row.state, UNKNOWN), colour)
-		screen.text(40, y, str(row.label), screen.GREEN_DIM)
-		screen.text(240, y, str(row.value), colour)
+		y = screen.row(y, "%s %s" % [{"ok": CHECKED, "warn": WARNED}.get(row.state, UNKNOWN),
+				row.label], str(row.value), colour) + 8.0
 
 
 ## The checklist rows: {label, value, state} with state "ok", "warn" or "unknown" (3.3).

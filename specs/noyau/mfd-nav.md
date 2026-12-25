@@ -15,7 +15,7 @@ La page NAV montrait les mêmes chiffres dans toutes les situations : à quai, d
 3. en saut, la progression du **transit** ;
 4. à quai ou en attente, la **situation à quai**.
 
-La carte (SYST, TRAJ, APPR), ses touches et les profils de la section 3.3 de `mfd-pilote.md` restent en vol. Tout est calculé par le client à partir du message pilote ; rien n'a de conséquence sur le monde.
+La carte (SYST, TRAJ, APPR), ses touches et les sous-pages de la section 3.3 de `mfd-pilote.md` restent en vol. Tout est calculé par le client à partir du message pilote ; rien n'a de conséquence sur le monde.
 
 ## 2. Périmètre
 

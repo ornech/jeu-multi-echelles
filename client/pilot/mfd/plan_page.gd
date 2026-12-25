@@ -1,8 +1,8 @@
 extends RefCounted
 ## PLAN (specs/noyau/ordre-de-depart.md, 3.4; specs/noyau/saut-et-emergence.md): every station
 ## with a dock, nearest first, each with the way to reach it: a flight when it turns around the
-## central body of the vessel, a jump otherwise. A search and a body filter narrow the list; the
-## estimate of the flight or of the jump follows the station chosen. DÉPART sends a flight order;
+## central body of the vessel, a jump otherwise. A search and a body filter narrow the list; a
+## second sub-page holds the estimate of the flight or of the jump to the station chosen. DÉPART sends a flight order;
 ## for a jump, DÉGAGER sends the clearance from the berth and CIBLE gives the station to the jump
 ## lever of the cockpit, which fires the jump. The estimate is a display computation; the kernel alone decides, at the order.
 ## Active-flight progress is displayed on PROG; PLAN only prepares a departure.
@@ -15,12 +15,8 @@ const Orbiting := preload("res://pilot/orbiting.gd")
 ## The altitudes ALT goes through, from the lowest to the highest of the body.
 const ALTITUDES := 5
 
-## At most this many stations shown at once; the list scrolls with the choice.
-const LISTED := 12
-const ROUTE := Rect2(8, 326, 260, 148)
-const TIMELINE := Rect2(8, 504, 584, 54)
-const ROUTE_SAMPLES := 48
-const INVERSION_PULSE_MS := 1000.0
+## The list shows this many destinations at once and scrolls with the choice.
+const LISTED := 11
 ## Beyond this distance, in metres, the list counts in millions of km.
 const FAR_M := 10.0e9
 ## Accented letters and what they fold to, for a search without accents.
@@ -285,22 +281,6 @@ static func charge(screen: Control) -> float:
 			if capacity > 0.0 else 0.0
 
 
-## The visual phase, derived only from the last pilot projection and its displayed time.
-static func phase(screen: Control) -> String:
-	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
-	if flight.is_empty():
-		return "ready"
-	var now: float = screen.time_ms()
-	if bool(flight.get("runs_dry", false)) and now >= float(flight.get("end_ms",
-			flight.get("arrival_ms", now))):
-		return "fuel_exhausted"
-	if now >= float(flight.get("arrival_ms", now)):
-		return "holding" if screen.vessel().get("holding", false) else "docked"
-	if now < float(flight.get("switch_at_ms", now)):
-		return "accelerating"
-	return "braking"
-
-
 ## A distance for the list: km near, millions of km far.
 static func _length(screen: Control, metres: float) -> String:
 	if metres >= FAR_M:
@@ -323,40 +303,44 @@ static func _duration(screen: Control, length_s: float) -> String:
 	return screen.t("plan.days", {"d": days, "time": rest}) if days > 0 else rest
 
 
+## What the page can show: the destinations, then the trip or the jump to the one chosen.
+static func subs(screen: Control) -> Array:
+	return ["destinations", "jump" if can_jump(screen) else "trip"]
+
+
 static func paint(screen: Control) -> void:
-	var y := 51.0
-	screen.text(8, 34, position(screen), screen.GREY, 12)
-	var cursor := "_" if screen.typing else ""
-	screen.text(8, y, screen.t("plan.search", {"text": screen.search + cursor}),
-			screen.YELLOW if screen.typing else screen.GREEN)
+	match screen.sub():
+		"destinations":
+			_list(screen)
+		"jump":
+			_jump_estimate(screen, chosen(screen))
+		"trip":
+			_estimate(screen, chosen(screen))
+	paint_answer(screen)
+
+
+static func _list(screen: Control) -> void:
 	var found := matches(screen)
-	screen.right(screen.SIDE - 8, y, screen.t("plan.filter", {"body":
-			screen.texts.text(screen.body_filter) if not screen.body_filter.is_empty()
-			else screen.t("plan.every_body"), "n": found.size()}), screen.GREEN_DIM)
+	if screen.typing or not screen.search.is_empty():
+		screen.title(screen.t("plan.search", {"text": screen.search
+				+ ("_" if screen.typing else "")}), screen.YELLOW)
+	else:
+		screen.title(screen.t("plan.filter", {"body": screen.texts.text(screen.body_filter)
+				if not screen.body_filter.is_empty() else screen.t("plan.every_body"),
+				"n": found.size()}))
 	if found.is_empty():
-		screen.text(16, y + 24, screen.t("plan.none"), screen.GREY_DIM)
+		screen.text(12, screen.TOP, screen.t("plan.none"), screen.LABEL)
+		return
 	var at := chosen_index(screen, found)
 	var first := clampi(at - LISTED / 2, 0, maxi(found.size() - LISTED, 0))
+	var y: float = screen.TOP
 	for index in range(first, mini(first + LISTED, found.size())):
 		var listed: Dictionary = found[index]
-		y += screen.LINE
-		var colour: Color = screen.YELLOW if index == at else screen.GREEN_DIM
-		screen.text(16, y + 6, (">" if index == at else " ") + screen.t("plan.station",
-				title(screen, listed)), colour)
-		screen.right(500, y + 6, _length(screen, float(listed.distance_m)), colour, 12)
 		var mode := "flight" if reachable(screen, listed) else ("out"
 				if out_of_reach(screen, listed.distance_m, 100) else "jump")
-		screen.right(screen.SIDE - 8, y + 6, screen.t("plan.mode." + mode), colour, 12)
-	if first > 0:
-		screen.right(screen.SIDE - 8, 63, "▲", screen.GREEN_DIM, 12)
-	if first + LISTED < found.size():
-		screen.right(screen.SIDE - 8, 51 + screen.LINE * (LISTED + 1), "▼", screen.GREEN_DIM, 12)
-	var dock := {} if found.is_empty() else found[at]
-	if not dock.is_empty() and not reachable(screen, dock):
-		_jump_estimate(screen, dock)
-	else:
-		_estimate(screen, dock)
-	paint_answer(screen)
+		y = screen.choice(y, screen.texts.place(str(listed.name)), "%s %s" % [_length(screen,
+				float(listed.distance_m)), screen.t("plan.mode." + mode)], index == at)
+	screen.row(screen.SIDE - 14, title(screen, found[at]).body, "%d/%d" % [at + 1, found.size()])
 
 
 ## The answer to the last order, at the bottom of the page.
@@ -365,69 +349,47 @@ static func paint_answer(screen: Control) -> void:
 	if not answer.is_empty():
 		var accepted: bool = answer.get("type") == "intent.result" \
 				and answer.get("outcome") == "accepted"
-		screen.text(8, screen.SIDE - 16, screen.t("plan.accepted") if accepted
+		screen.note(screen.t("plan.accepted") if accepted
 				else screen.texts.text(str(answer.get("reason", "client.feed_failed")),
-				answer.get("params", {})), screen.GREEN if accepted else screen.RED, 12)
+				answer.get("params", {})), screen.GREEN if accepted else screen.RED)
 
 
-## The profile set, then the chosen station, its distance, and one line per profile: the time,
+## The distance, one line per profile with its duration, then what the one set takes: the top speed,
 ## the fuel burnt, the Δv left at the arrival, the way back (specs/noyau/profils-de-trajet.md, 3.2).
 ## A dry tank or no way back warns without blocking DÉPART.
 static func _estimate(screen: Control, dock: Dictionary) -> void:
-	var y := 300.0
-	_profile_line(screen, y)
 	if dock.is_empty():
+		screen.title(screen.t("plan.none"))
 		return
-	y += screen.LINE + 6
-	screen.text(8, y, screen.t("plan.destination", title(screen, dock)), screen.GREY)
 	var length := float(dock.distance_m)
-	y += screen.LINE
-	screen.text(8, y, screen.t("plan.distance"), screen.GREEN_DIM, 12)
-	screen.right(230, y, _length(screen, length), screen.GREEN, 12)
-	y += screen.LINE + 6
-	screen.text(8, y, screen.t("plan.flight"), screen.GREEN)
-	y += screen.LINE
-	for column: Array in [[8, "plan.col.profile"], [175, "plan.col.duration"],
-			[275, "plan.col.top_speed"], [360, "plan.col.burned"], [470, "plan.col.delta_v"],
-			[screen.SIDE - 8, "plan.col.back"]]:
-		if column[0] == 8:
-			screen.text(column[0], y, screen.t(column[1]), screen.GREY, 12)
-		else:
-			screen.right(column[0], y, screen.t(column[1]), screen.GREY, 12)
+	var named := title(screen, dock)
+	screen.title(screen.t("plan.station", named))
+	var y: float = screen.row(screen.TOP, screen.t("plan.distance"), _length(screen, length))
 	var vessel: Dictionary = screen.vessel()
 	var ceiling := float(vessel.get("max_acceleration_mm_s2", 0))
 	var flow := float(vessel.get("fuel_flow_g_s", 0))
 	var fuel := float(vessel.get("fuel_kg", 0))
 	var set_at := step_index(screen)
 	var offered := profiles(screen)
+	y += 12.0
 	for at in offered.size():
-		y += screen.LINE
-		var profile: Dictionary = offered[at]
-		var colour: Color = screen.YELLOW if at == set_at else screen.GREEN_DIM
-		var label: String = (">" if at == set_at else " ") + screen.t("profile." + profile.key)
-		if int(profile.acceleration) <= 0:
-			screen.text(8, y, label, screen.GREY_DIM, 12)
-			screen.right(screen.SIDE - 8, y, screen.t("none"), screen.GREY_DIM, 12)
-			continue
-		var found := trip(length, float(profile.acceleration), fuel, ceiling, flow)
-		screen.text(8, y, label, colour, 12)
-		screen.right(175, y, _duration(screen, found.duration_s), colour, 12)
-		screen.right(275, y, _km_s(screen, found.top_m_s), colour, 12)
-		screen.right(360, y, _kg(screen, found.burned_kg), colour, 12)
-		if found.dry:
-			screen.right(470, y, screen.t("plan.dry"), screen.RED, 12)
-		else:
-			screen.right(470, y, _km_s(screen, delta_v(found.left_kg, ceiling, flow)), colour, 12)
-		screen.right(screen.SIDE - 8, y, screen.t("plan.back_yes" if found.back else "plan.back_no"),
-				colour if found.back else screen.AMBER, 12)
-
-
-## The profile set and its acceleration.
-static func _profile_line(screen: Control, y: float) -> void:
-	var at := step_index(screen)
-	screen.text(8, y, screen.t("plan.profile", {"name": screen.t("profile."
-			+ profiles(screen)[at].key) if at >= 0 else screen.t("none"),
-			"value": "%.1f" % (acceleration(screen) / 1000.0)}), screen.GREEN)
+		var thrust := float(offered[at].acceleration)
+		y = screen.choice(y, screen.t("profile." + offered[at].key), _duration(screen, trip(length,
+				thrust, fuel, ceiling, flow).duration_s) if thrust > 0.0 else screen.t("none"),
+				at == set_at)
+	if acceleration(screen) <= 0:
+		return
+	y += 12.0
+	var found := trip(length, float(acceleration(screen)), fuel, ceiling, flow)
+	y = screen.row(y, screen.t("plan.thrust"), screen.t("unit.m_s2_value",
+			{"v": "%.1f" % (acceleration(screen) / 1000.0)}))
+	y = screen.row(y, screen.t("plan.col.top_speed"), _km_s(screen, found.top_m_s))
+	y = screen.row(y, screen.t("plan.col.burned"), _kg(screen, found.burned_kg))
+	y = screen.row(y, screen.t("plan.col.delta_v"), screen.t("plan.dry") if found.dry
+			else _km_s(screen, delta_v(found.left_kg, ceiling, flow)),
+			screen.RED if found.dry else screen.GREEN)
+	screen.row(y, screen.t("plan.col.back"), screen.t("plan.back_yes" if found.back
+			else "plan.back_no"), screen.GREEN if found.back else screen.AMBER)
 
 
 ## A speed in km/s.
@@ -436,47 +398,43 @@ static func _km_s(screen: Control, m_s: float) -> String:
 
 
 ## The chosen station out of the system of the vessel, and the jump to it: the distance and the
-## time in transit at the overdrive set, the emergence at the edge of its control zone, and the
-## reserve the jump burns, the distance times the overdrive (specs/noyau/saut-et-emergence.md, rule 4).
-## For an orbit, its altitude, its direction and its lap in place of the emergence.
+## time in transit at the overdrive set, and the reserve the jump burns, the distance times the
+## overdrive (specs/noyau/saut-et-emergence.md, rule 4). For an orbit, its altitude, its direction
+## and its lap too.
 static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
-	var y := 300.0
-	screen.text(8, y, screen.t("plan.orbit_mode" if is_orbit(dock) else "plan.jump_mode"),
-			screen.YELLOW)
-	y += screen.LINE + 6
-	screen.text(8, y, screen.t("plan.destination", title(screen, dock)), screen.GREY)
+	screen.title(screen.t("plan.station", title(screen, dock)))
 	var length := float(dock.distance_m)
-	var rows := [[screen.t("plan.distance"), _length(screen, length)]]
 	var pct := overdrive(screen)
-	rows.append([screen.t("plan.overdrive"), factor(screen, pct)])
+	var y: float = screen.row(screen.TOP, screen.t("plan.distance"), _length(screen, length))
+	y = screen.row(y, screen.t("plan.overdrive"), factor(screen, pct))
 	var speed := float(screen.settings.get("jump_speed_m_s", 0))
 	if speed > 0.0:
-		rows.append([screen.t("plan.transit"), screen.t("plan.about",
-				{"v": _duration(screen, length / (speed * pct / 100.0))})])
-	var need := length * pct / 100.0
+		y = screen.row(y, screen.t("plan.transit"), screen.t("plan.about",
+				{"v": _duration(screen, length / (speed * pct / 100.0))}))
 	if is_orbit(dock):
 		var height := float(altitude(screen, dock))
-		rows.append([screen.t("plan.altitude"), _km(screen, height)])
-		rows.append([screen.t("plan.direction"), direction(screen)])
-		rows.append([screen.t("plan.lap"), _duration(screen, Orbiting.lap_ms(height
-				+ Flight.radius(screen.sky, dock.body), float(dock.gm_micro_km3_s2)) / 1000.0)])
-	else:
-		rows.append([screen.t("plan.emergence"), screen.t("plan.control_edge")])
+		y = screen.row(y, screen.t("plan.altitude"), _km(screen, height))
+		y = screen.row(y, screen.t("plan.direction"), direction(screen))
+		y = screen.row(y, screen.t("plan.lap"), _duration(screen, Orbiting.lap_ms(height
+				+ Flight.radius(screen.sky, dock.body), float(dock.gm_micro_km3_s2)) / 1000.0))
+	y += 12.0
 	var vessel: Dictionary = screen.vessel()
-	var reserve := float(vessel.get("jump_reserve_m", 0))
-	rows.append([screen.t("plan.reserve"), screen.t("plan.charge",
-			{"n": "%d" % floori(charge(screen) * 100.0)})])
-	rows.append([screen.t("plan.reserve_need"), screen.t("plan.reserve_never", {
+	var need := length * pct / 100.0
+	y = screen.row(y, screen.t("plan.reserve"), screen.t("plan.charge",
+			{"n": "%d" % floori(charge(screen) * 100.0)}))
+	var never := out_of_reach(screen, length, pct)
+	var enough := float(vessel.get("jump_reserve_m", 0)) >= need
+	y = screen.row(y, screen.t("plan.reserve_need"), screen.t("plan.reserve_never", {
 			"need": "%.1f" % (need / Flight.AU_M),
 			"max": "%.1f" % (float(vessel.get("jump_reserve_capacity_m", 0)) / Flight.AU_M)})
-			if out_of_reach(screen, length, pct) else screen.t("plan.reserve_enough"
-			if reserve >= need else "plan.reserve_short")])
-	rows.append([screen.t("plan.clearance"), screen.t("plan.clear_first",
-			{"km": clearance_distance(screen) / 1000}) if moored(screen)
-			else screen.t("plan.clear_done")])
-	y += screen.LINE + 6
-	screen.column(8, y, screen.t("plan.jump"), screen.GREEN, rows)
-	_profile_line(screen, y + (rows.size() + 1) * (screen.LINE + 4))
+			if never else screen.t("plan.reserve_enough" if enough else "plan.reserve_short"),
+			screen.RED if never else (screen.GREEN if enough else screen.AMBER))
+	y = screen.row(y, screen.t("plan.clearance"), screen.t("unit.km",
+			{"v": clearance_distance(screen) / 1000}) if moored(screen)
+			else screen.t("plan.clear_done"), screen.AMBER if moored(screen) else screen.GREEN)
+	var at := step_index(screen)
+	if moored(screen) and at >= 0:
+		screen.row(y, screen.t("plan.col.profile"), screen.t("profile." + profiles(screen)[at].key))
 
 
 ## The direction set for the orbit: that of the turn of the bodies, or against it.
@@ -484,123 +442,5 @@ static func direction(screen: Control) -> String:
 	return screen.t("plan.retrograde" if screen.retrograde else "plan.prograde")
 
 
-## The active flight plan, rendered from the server flight projection. No state is sent back.
-static func _flight_plan(screen: Control) -> void:
-	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
-	if flight.is_empty():
-		return
-	var now: float = screen.time_ms()
-	_route(screen, flight, now)
-	_timeline(screen, flight, now)
-	_details(screen, flight, now)
-
-
-static func _details(screen: Control, flight: Dictionary, now: float) -> void:
-	var vessel: Dictionary = screen.vessel()
-	var current_fuel := float(vessel.get("fuel_kg", flight.get("departure_fuel_kg", 0)))
-	var departure_fuel := float(flight.get("departure_fuel_kg", current_fuel))
-	var end_fuel := float(flight.get("end_fuel_kg", current_fuel))
-	var burned := maxf(departure_fuel - current_fuel, 0.0)
-	screen.text(286, 326, screen.t("plan.state", {"value":
-			screen.t("plan.phase." + phase(screen))}), screen.YELLOW)
-	screen.column(286, 342, screen.t("plan.schedule"), screen.GREEN, [
-		[screen.t("plan.eto_departure"), screen.clock(float(flight.departure_ms))],
-		[screen.t("plan.eto_inversion"), screen.clock(float(flight.switch_at_ms))],
-		[screen.t("plan.eto_arrival"), screen.clock(float(flight.arrival_ms))],
-		[screen.t("plan.remaining"), _remaining(screen, flight, now)],
-	])
-	screen.column(438, 342, screen.t("plan.fuel"), screen.GREEN, [
-		[screen.t("plan.at_departure"), _kg(screen, departure_fuel)],
-		[screen.t("plan.burned_now"), _kg(screen, burned)],
-		[screen.t("plan.at_arrival"), _kg(screen, end_fuel)],
-		[screen.t("plan.current"), _kg(screen, current_fuel)],
-	])
-
-
-static func _remaining(screen: Control, flight: Dictionary, now: float) -> String:
-	var current_phase := phase(screen)
-	if current_phase == "fuel_exhausted" or current_phase == "docked":
-		return screen.t("plan.complete")
-	var next := float(flight.switch_at_ms) if now < float(flight.switch_at_ms) \
-			else float(flight.arrival_ms)
-	return screen.span(next - now)
-
-
 static func _kg(screen: Control, value: float) -> String:
 	return screen.t("plan.kg", {"v": "%d" % roundi(value)})
-
-
-static func _route(screen: Control, flight: Dictionary, now: float) -> void:
-	screen.text(8, ROUTE.position.y - 8, screen.t("plan.route"), screen.GREY, 12)
-	screen.draw_rect(ROUTE, screen.GREEN_DIM, false, 1.0)
-	var path := PackedVector2Array()
-	var bounds := Rect2()
-	for index in ROUTE_SAMPLES + 1:
-		var at := lerpf(float(flight.departure_ms), float(flight.arrival_ms),
-				float(index) / ROUTE_SAMPLES)
-		var point: Vector2 = Flight.state(flight, at).position
-		path.append(point)
-		bounds = Rect2(point, Vector2.ZERO) if index == 0 else bounds.expand(point)
-	bounds = bounds.grow(maxf(maxf(bounds.size.x, bounds.size.y) * 0.12, 1.0))
-	var scale := minf((ROUTE.size.x - 18.0) / maxf(bounds.size.x, 1.0),
-			(ROUTE.size.y - 18.0) / maxf(bounds.size.y, 1.0))
-	var centre := bounds.get_center()
-	var place := func(point: Vector2) -> Vector2:
-		return ROUTE.get_center() + Vector2((point.x - centre.x) * scale,
-				-(point.y - centre.y) * scale)
-	var drawn_path := PackedVector2Array()
-	for point in path:
-		drawn_path.append(place.call(point))
-	screen.draw_polyline(drawn_path, screen.GREEN, 1.5, true)
-	var switch_at: Vector2 = place.call(Flight.state(flight, float(flight.switch_at_ms)).position)
-	screen.draw_circle(switch_at, 4.0, screen.GREY)
-	screen.text(switch_at.x + 6, switch_at.y - 4, screen.t("plan.inversion_short"),
-			screen.GREY, 10)
-	var current: Vector2 = place.call(Flight.state(flight, now).position)
-	screen.draw_circle(current, 4.0, screen.YELLOW)
-	var destination: Vector2 = place.call(Vector2(float(flight.arrival_x_m),
-			float(flight.arrival_y_m)))
-	screen.draw_circle(destination, 5.0, screen.GREEN, false, 1.0)
-	screen.text(destination.x + 6, destination.y + 14, screen.t("plan.arrival_short"),
-			screen.GREEN, 10)
-	var thrust: Vector2 = Flight.state(flight, now).thrust
-	if thrust.length() > 0.0:
-		var direction := thrust.normalized() * 18.0 * Vector2(1.0, -1.0)
-		screen.draw_line(current, current + direction, screen.YELLOW, 2.0, true)
-	if now >= float(flight.switch_at_ms) and now < float(flight.switch_at_ms) \
-			+ INVERSION_PULSE_MS:
-		screen.draw_circle(switch_at, 8.0, screen.YELLOW, false, 2.0)
-
-
-static func _timeline(screen: Control, flight: Dictionary, now: float) -> void:
-	screen.text(TIMELINE.position.x, TIMELINE.position.y - 8, screen.t("plan.timeline"),
-			screen.GREY, 12)
-	var line_y := TIMELINE.position.y + 18.0
-	screen.draw_line(Vector2(TIMELINE.position.x, line_y),
-			Vector2(TIMELINE.end.x, line_y), screen.GREEN_DIM, 1.0)
-	var departure := float(flight.departure_ms)
-	var arrival := float(flight.arrival_ms)
-	var span := maxf(arrival - departure, 1.0)
-	var stages: Array[Dictionary] = [
-		{"key": "departure", "time": departure},
-		{"key": "acceleration", "time": departure},
-		{"key": "inversion", "time": float(flight.switch_at_ms)},
-		{"key": "braking", "time": float(flight.switch_at_ms)},
-		{"key": "arrival", "time": arrival},
-		{"key": "docking", "time": arrival},
-	]
-	for index in stages.size():
-		var stage: Dictionary = stages[index]
-		var x := lerpf(TIMELINE.position.x + 6.0, TIMELINE.end.x - 6.0,
-				clampf((float(stage.time) - departure) / span, 0.0, 1.0))
-		var passed := now >= float(stage.time)
-		var colour: Color = screen.GREEN if passed else screen.GREEN_DIM
-		if index == 2:
-			colour = screen.GREY if not passed else screen.YELLOW
-		screen.draw_circle(Vector2(x, line_y), 4.0, colour)
-		screen.centred(x, line_y + (10.0 if index % 2 == 0 else 28.0),
-				screen.t("plan.stage." + str(stage.key)), colour, 10)
-	if bool(flight.get("runs_dry", false)) and now >= float(flight.get("end_ms",
-			arrival)):
-		screen.text(TIMELINE.end.x - 136.0, TIMELINE.position.y + 50.0,
-				screen.t("plan.dry_short"), screen.RED, 10)

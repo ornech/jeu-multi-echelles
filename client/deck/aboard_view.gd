@@ -6547,7 +6547,7 @@ func _paint_container_label(c: CanvasItem) -> void:
 	var target := label_target()
 	if target.is_empty() or texts == null:
 		return
-	var lines := CargoPage.lines_of(texts, market, target.item, true)
+	var lines := CargoPage.lines_of(texts, market, target.item)
 	var font := ThemeDB.fallback_font
 	var size := 15
 	var width := 0.0

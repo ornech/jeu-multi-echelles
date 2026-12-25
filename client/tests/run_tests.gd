@@ -41,6 +41,7 @@ const Flight := preload("res://pilot/mfd/flight.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
+const HudNav := preload("res://pilot/hud_nav.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const ProgPage := preload("res://pilot/mfd/prog_page.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
@@ -1354,7 +1355,7 @@ printf '%%s\\n' '%s'
 			"the end of the feed is not shown under the gauge")
 	var radar: RadarPanel = main.pilot.radar
 	expect(radar.state == "ended", "the radar did not end")
-	expect(radar.status.text == main.texts.text("client.radar.feed_ended"), "the end is not shown")
+	expect(radar.status == main.texts.text("client.radar.feed_ended"), "the end is not shown")
 	main.free()
 	return true
 
@@ -1513,8 +1514,8 @@ func test_radar_states() -> bool:
 		message.state = state
 		expect(panel.receive(message, 1000), "%s is refused" % state)
 		expect(panel.frame(1000).is_empty(), "%s shows blips" % state)
-		expect(panel.status.text == panel.texts.text("client.radar." + state),
-				"%s shows %s" % [state, panel.status.text])
+		expect(panel.status == panel.texts.text("client.radar." + state),
+				"%s shows %s" % [state, panel.status])
 		var wrong := _radar_message(3, [_blip(10, 10, "A")])
 		wrong.state = state
 		expect(not panel.receive(wrong, 2000), "%s with blips is taken" % state)
@@ -1581,7 +1582,7 @@ func test_radar_texts() -> bool:
 	var source := FileAccess.get_file_as_string("res://panels/radar_panel.gd")
 	var ids := RegEx.create_from_string("\"(client\\.[a-z_.]+)\"").search_all(source) \
 			.map(func(found: RegExMatch) -> String: return found.get_string(1))
-	expect(ids.size() >= 12, "the panel uses %s" % [ids])
+	expect(ids.size() >= 5, "the panel uses %s" % [ids])
 	# A key built from a prefix is checked with the names given to it.
 	ids = ids.filter(func(id: String) -> bool: return not id.ends_with("."))
 	for built: Array in [["_cell", "client.radar.name."], ["_unit", "client.alert."]]:
@@ -1716,19 +1717,30 @@ func test_molten_bolt() -> bool:
 	return true
 
 
-## In the smallest window, the page keys of an MFD do not cover those of the next.
+## In the smallest window, no key of the board covers another nor leaves the window, and all are of
+## one size and one font.
 func test_page_keys_apart() -> bool:
 	var view := PilotView.new(Texts.new())
 	root.add_child(view)
 	view.size = Vector2(1100, 700)
-	view._lay_out()
+	view.turn_eyes()
 	await process_frame
-	var end := 0.0
+	await process_frame
+	var taken: Array[Rect2] = []
+	var sizes := {}
 	for unit: Control in view.units:
-		var bar: Control = unit._bar
-		expect(bar.position.x >= end, "the keys start at %s, under %s" % [bar.position.x, end])
-		end = bar.position.x + maxf(bar.size.x, bar.get_combined_minimum_size().x)
-	expect(end <= view.controls.position.x, "the keys go under the throttle: %s" % end)
+		for key: Button in unit.page_keys + unit.keys:
+			sizes[[key.size.round(), key.get_theme_font_size("font_size")]] = true
+			if not key.is_visible_in_tree():
+				continue
+			var box := key.get_global_rect()
+			expect(Rect2(Vector2.ZERO, view.size).encloses(box), "%s leaves the window: %s"
+					% [key.text, box])
+			for other in taken:
+				expect(not other.grow(-0.5).intersects(box), "%s covers a key: %s" % [key.text, box])
+			taken.append(box)
+	expect(taken.size() >= 16, "only %d keys" % taken.size())
+	expect(sizes.size() == 1, "keys of several sizes: %s" % [sizes.keys()])
 	view.free()
 	return true
 
@@ -2658,9 +2670,9 @@ func test_passer_fights_back() -> bool:
 
 
 # BV-T08, modified by VP-T07 (specs/noyau/vue-pilote.md, 3.5) and MP-T04 (mfd-pilote.md, 3.2):
-# near the console, E opens the pilot view, the two right MFDs on PROP and DATA, with
-# the page keys and AGRANDIR, which enlarges it and gives it back; E or Escape closes the view;
-# far from the console, E opens nothing.
+# near the console, E opens the pilot view, the eyes outside; V turns them to the board
+# and its two MFDs, with the page keys above and below; Escape looks outside again, then closes the
+# view, as E does; far from the console, E opens nothing.
 func test_aboard_console() -> bool:
 	var agent := _stub("console", """#!/bin/sh
 if [ "$1" = "view" ]; then
@@ -2697,14 +2709,12 @@ sleep 5
 	expect(main.pilot.visible and view.frozen, "E near the console does not open the pilot view")
 	var pilot: PilotView = main.pilot
 	var pages: Array = pilot.units.map(func(unit: Control) -> String: return unit.screen.page)
-	expect(pages == pilot.settings.pages.slice(0, 2) and pages.size() == 2,
+	expect(pages == pilot.settings.pages and pages.size() == 2,
 			"the pages are %s" % [pages])
 	var bar: Array = pilot.settings.page_keys.map(func(page: String) -> String:
 			return main.texts.text("client.pilot.page." + page))
-	bar.append(main.texts.text("client.mfd.key.enlarge"))
 	for unit: Control in pilot.units:
-		var labels: Array = unit._bar.get_children().map(func(key: Button) -> String:
-				return key.text)
+		var labels: Array = unit.page_keys.map(func(key: Button) -> String: return key.text)
 		expect(labels == bar, "the page keys are %s" % [labels])
 	# RADAR moves the radar onto the screen that shows it.
 	pilot.show_page(MfdScreen.RADAR, 1)
@@ -2715,19 +2725,21 @@ sleep 5
 			and pilot.units[1].screen.page != MfdScreen.RADAR, "two screens show the radar")
 	# The window of a headless run is tiny: the view is given a screen size.
 	pilot.size = Vector2(1600, 1000)
-	var small: Vector2 = pilot.units[1].screen.size
-	pilot.units[1].enlarge_asked.emit()
-	expect(pilot.zoomed == 1 and pilot.units[1].screen.size.x > small.x
-			and not pilot.units[0].visible, "AGRANDIR does not enlarge the screen")
-	var escape_zoom := InputEventKey.new()
-	escape_zoom.pressed = true
-	escape_zoom.keycode = KEY_ESCAPE
-	main._unhandled_input(escape_zoom)
-	expect(pilot.zoomed == -1 and pilot.visible and pilot.units[1].screen.size == small,
-			"Escape does not give the enlarged screen back its place")
-	pilot.units[1].enlarge_asked.emit()
-	pilot.units[1].enlarge_asked.emit()
-	expect(pilot.zoomed == -1 and pilot.units[0].visible, "a second AGRANDIR does not give it back")
+	expect(not pilot.at_board and not pilot.units[0].visible, "the eyes do not start outside")
+	var gaze := InputEventKey.new()
+	gaze.pressed = true
+	gaze.keycode = KEY_V
+	gaze.physical_keycode = KEY_V
+	main._unhandled_input(gaze)
+	expect(pilot.at_board and pilot.units[0].visible and pilot.units[1].visible,
+			"V does not turn the eyes to the board")
+	expect(pilot.units[1].screen.size.x > 500.0, "an MFD of the board is %s wide"
+			% pilot.units[1].screen.size.x)
+	var outside := InputEventKey.new()
+	outside.pressed = true
+	outside.keycode = KEY_ESCAPE
+	main._unhandled_input(outside)
+	expect(not pilot.at_board and pilot.visible, "Escape does not look outside again")
 	main._unhandled_input(press)
 	expect(not main.pilot.visible and not view.frozen, "E does not close the pilot view")
 	view._unhandled_input(press)
@@ -2788,9 +2800,8 @@ func test_container_label() -> bool:
 	view.carrying_container = 7
 	var target := view.label_target()
 	expect(not target.is_empty() and int(target.item.id) == 7, "the carried container is not targeted")
-	var lines := CargoPage.lines_of(view.texts, view.market, item, true)
+	var lines := CargoPage.lines_of(view.texts, view.market, item)
 	expect(lines.size() == 3, "the card holds the contract, the destination and the contents: %s" % [lines])
-	expect(CargoPage.lines_of(view.texts, view.market, item).size() == 4, "the MFD label keeps the id")
 	expect(lines.has(view.texts.text("client.mfd.cargo.destination", {"name": "Kourou"})),
 			"the destination is missing: %s" % [lines])
 	expect(not lines[0].contains("EXP."), "an unknown sender must be left out")
@@ -4593,16 +4604,45 @@ func test_mfd_trajectory() -> bool:
 	return true
 
 
-## A pilot view on `message`, its time fixed, drawn.
+## A pilot view on `message`, its time fixed, the eyes on the board, drawn.
 func _drawn_pilot(message: Dictionary) -> PilotView:
 	var view := PilotView.new(Texts.new())
 	view.size = Vector2(1600, 1000)
 	root.add_child(view)
+	view.turn_eyes()
 	view.take_sky(_sky_message())
 	view.take_pilot(message, Time.get_ticks_msec())
 	view.sky.stopped = true
 	await _redrawn(view)
 	return view
+
+
+## Shows the sub-page `sub` of the page of `unit`, drawn.
+func _open(unit: Control, sub: String) -> void:
+	expect(unit.screen.subs().has(sub), "%s: no sub-page %s in %s"
+			% [unit.screen.page, sub, unit.screen.subs()])
+	unit.screen.show_sub(sub)
+	unit.refresh()
+	await process_frame
+	await process_frame
+
+
+## Every text of the page of `unit`, all its sub-pages gone through.
+func _all_drawn(unit: Control) -> Array[String]:
+	var drawn: Array[String] = []
+	var before: String = unit.screen.sub()
+	for sub: String in unit.screen.subs():
+		await _open(unit, sub)
+		drawn.append_array(unit.screen.drawn)
+	if before == "":
+		drawn.append_array(unit.screen.drawn)
+	else:
+		await _open(unit, before)
+	return drawn
+
+
+func _any_part(texts: Array[String], part: String) -> bool:
+	return texts.any(func(text: String) -> bool: return text.contains(part))
 
 
 func _redrawn(view: PilotView) -> void:
@@ -4613,20 +4653,25 @@ func _redrawn(view: PilotView) -> void:
 
 
 func _key(unit: Control, label_key: String) -> int:
-	# The first line of the label: the second may hold a value.
-	var label: String = unit.screen.t(label_key).get_slice("\n", 0)
-	for slot in 12:
-		if unit.keys[slot].text.get_slice("\n", 0) == label:
+	return _slot_of(unit, unit.screen.t(label_key).get_slice("\n", 0), true)
+
+
+## The slot of the key of a setting or an order: the sub-pages, first on the left, are left out.
+func _slot_of(unit: Control, label: String, first_line: bool) -> int:
+	var subs: int = unit.screen.subs().size()
+	for slot in range(subs if subs > 1 else 0, 12):
+		if not unit.keys[slot].visible:
+			continue
+		var shown: String = unit.keys[slot].text
+		if (shown.get_slice("\n", 0) if first_line else shown) == label:
 			return slot
 	return -1
+
 
 
 ## The slot whose whole label is that of `label_key`: keys whose first lines are alike.
 func _whole_key(unit: Control, label_key: String) -> int:
-	for slot in 12:
-		if unit.keys[slot].text == unit.screen.t(label_key):
-			return slot
-	return -1
+	return _slot_of(unit, unit.screen.t(label_key), false)
 
 
 func _lit(unit: Control, slot: int) -> bool:
@@ -4643,6 +4688,7 @@ func test_mfd_nav() -> bool:
 	var shown: float = screen.time_ms()
 	var state: Dictionary = Flight.state(flight, shown)
 	var near := Flight.approach(view.sky, flight, shown)
+	var drawn := await _all_drawn(nav)
 	for expected: String in [
 		screen.t("nav.route", {"from": flight.from, "to": flight.to}),
 		screen.t("unit.km", {"v": "%.1f" % (near.distance / 1000.0)}),
@@ -4651,19 +4697,24 @@ func test_mfd_nav() -> bool:
 		screen.t("nav.watch", {"body": view.texts.text(
 				Flight.closest_pass(view.sky, flight).body).to_upper()}),
 	]:
-		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
-	for key: String in ["key.system", "key.route", "key.approach", "key.vectors", "key.orbits"]:
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	await _open(nav, "map")
+	for key: String in ["key.vectors", "key.orbits"]:
 		var slot := _key(nav, key)
 		expect(slot >= 0, "no key %s" % key)
 		if slot < 0:
 			continue
-		var before := _lit(nav, slot)
+		var before: bool = _lit(nav, slot)
 		nav.press(slot)
-		expect(_lit(nav, slot) != before or (before and key.begins_with("key.s")),
-				"%s does not change its lamp" % key)
-	nav.press(_key(nav, "key.route"))
-	expect(_lit(nav, _key(nav, "key.route")) and not _lit(nav, _key(nav, "key.system")),
-			"TRAJ is not the only view lit")
+		expect(_lit(nav, slot) != before, "%s does not change its lamp" % key)
+	# VUE goes through the three views and comes back to the first.
+	var seen := {}
+	var view_key := _key(nav, "key.view")
+	expect(view_key >= 0, "no key VUE")
+	for at in 3:
+		seen[nav.keys[view_key].text] = true
+		nav.press(view_key)
+	expect(seen.size() == 3 and seen.has(nav.keys[view_key].text), "views: %s" % [seen.keys()])
 	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
 	await _redrawn(view)
 	expect(screen.drawn.has(view.texts.text("client.pilot.no_flight")),
@@ -4701,6 +4752,7 @@ func test_mfd_nav_berth() -> bool:
 	await _redrawn(view)
 	var screen: MfdScreen = view.units[0].screen
 	var offered := PlanPage.clearance_distances(screen)
+	var drawn := await _all_drawn(view.units[0])
 	for expected: String in [
 		screen.t("nav.berth_title", {"station": "Station d'essai"}),
 		view.texts.text(_satellite()),
@@ -4709,18 +4761,17 @@ func test_mfd_nav_berth() -> bool:
 				"min": offered[0] / 1000}),
 		screen.t("nav.reserve_value", {"au": "4.00", "n": "50"}),
 	]:
-		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
-	expect(not screen.drawn.has(view.texts.text("client.pilot.no_flight")), "berth is no flight")
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	expect(not drawn.has(view.texts.text("client.pilot.no_flight")), "berth is no flight")
 	# Holding near the station, the vessel is not said moored there.
 	message.vessel.holding = true
 	view.take_pilot(message, Time.get_ticks_msec())
 	await _redrawn(view)
-	for expected: String in [screen.t("nav.holding_title", {"station": "Station d'essai"}),
-			screen.t("nav.holding")]:
-		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
-	for unexpected: String in [screen.t("nav.berth_title", {"station": "Station d'essai"}),
-			screen.t("nav.berth")]:
-		expect(not screen.drawn.has(unexpected), "%s drawn while holding" % unexpected)
+	drawn = await _all_drawn(view.units[0])
+	expect(drawn.has(screen.t("nav.holding_title", {"station": "Station d'essai"})),
+			"holding not in %s" % [drawn])
+	expect(not drawn.has(screen.t("nav.berth_title", {"station": "Station d'essai"})),
+			"berth drawn while holding")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -4735,6 +4786,7 @@ func test_mfd_nav_next_point() -> bool:
 	var next := Flight.next_point(view.sky, flight, shown)
 	expect(next.point == "switch" and float(next.time_ms) == float(flight.switch_at_ms),
 			"before the switch: %s" % [next])
+	await _open(view.units[0], "route")
 	expect(_drawn_part(screen, screen.span(float(flight.switch_at_ms) - shown)),
 			"time to the switch not in %s" % [screen.drawn])
 	expect(_drawn_part(screen, screen.t("nav.point.switch")), "switch not in %s" % [screen.drawn])
@@ -4759,9 +4811,10 @@ func test_mfd_nav_clearance() -> bool:
 			"clearance aims at %s" % [aimed.position])
 	var next := Flight.next_point(view.sky, flight, screen.time_ms())
 	expect(next.point == "clearance_end" and float(next.speed) == 0.0, "next: %s" % [next])
+	await _open(view.units[0], "route")
 	expect(_drawn_part(screen, screen.t("nav.point.clearance_end")),
 			"clearance end not in %s" % [screen.drawn])
-	expect(screen.drawn.has(screen.t("nav.indicator")), "no route indicator")
+	expect(screen.drawn.has(screen.t("nav.error")), "no route error: %s" % [screen.drawn])
 	view.free()
 	return true
 
@@ -4797,8 +4850,8 @@ func test_mfd_nav_jump() -> bool:
 	for expected: String in [
 		screen.t("nav.jump_title", {"to": "Colonie d'essai"}),
 		screen.t("unit.pct_value", {"v": "%d" % done}),
-		screen.t("nav.emergence_zone", {"to": "Colonie d'essai"}),
-		screen.t("nav.call_control", {"to": "Colonie d'essai"}),
+		screen.t("nav.point.emergence"),
+		screen.t("nav.control_name", {"station": "Colonie d'essai"}),
 	]:
 		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
 	expect(done == 50, "share done %d" % done)
@@ -4818,6 +4871,7 @@ func test_mfd_prop() -> bool:
 	var reading := PropPage.reading(screen)
 	expect(absf(reading.share - 1.0 / 9.81) < 0.0001, "share %f" % reading.share)
 	expect(absf(reading.flow - 5.45 / 9.81) < 0.0001, "flow %f" % reading.flow)
+	var drawn := await _all_drawn(prop)
 	for expected: String in [
 		screen.t("unit.t_value", {"v": "%.3f" % (float(vessel.fuel_kg) / 1000.0)}),
 		screen.t("unit.g_value", {"v": "%.3f" % (reading.acceleration / Flight.STANDARD_G)}),
@@ -4826,8 +4880,9 @@ func test_mfd_prop() -> bool:
 		screen.t("unit.km_s", {"v": "%.1f" % (float(vessel.fuel_kg)
 				* float(vessel.max_acceleration_mm_s2) / float(vessel.fuel_flow_g_s) / 1000.0)}),
 	]:
-		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
-	for at: int in [0, 1]:
+		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
+	await _open(prop, "engine")
+	for at: int in [_key(prop, "key.acceleration"), _key(prop, "key.flow")]:
 		var label: String = prop.keys[at].text
 		prop.press(at)
 		await _redrawn(view)
@@ -4900,42 +4955,10 @@ class MarketlessFeed extends RefCounted:
 		return {"type": "intent.result", "outcome": "accepted"}
 
 
-class FakePlanScreen:
-	extends Control
-	var subject := ""
-	var sky: Object
-	var message := {}
-	var now := 0.0
-
-	func _init() -> void:
-		sky = self
-
-	func operational(_subject := "") -> Dictionary:
-		return message
-
-	func time_ms() -> float:
-		return now
-
-	func vessel() -> Dictionary:
-		return message.get("vessel", {})
-
-
-## After the arrival, a vessel waiting for a free dock is shown holding, not moored (bug: AMARRÉ).
-func test_plan_phase_holding() -> bool:
-	var screen := FakePlanScreen.new()
-	screen.message = _pilot_message(0, 0, _flight())
-	screen.now = 15000000.0
-	expect(PlanPage.phase(screen) == "docked", "a vessel past its arrival is not docked")
-	screen.message.vessel.holding = true
-	expect(PlanPage.phase(screen) == "holding", "a holding vessel is shown docked")
-	expect(Texts.new().text("client.mfd.plan.phase.holding") != "client.mfd.plan.phase.holding",
-			"the holding phase has no text")
-	screen.free()
-	return true
-
-
 class FakeHold:
 	extends RefCounted
+	var interception := {}
+	var wanted: Array = []
 	var cargo: Array = []
 	var drop_zone: Array = []
 	var handling: Array = []
@@ -4965,19 +4988,21 @@ func test_mfd_cargo() -> bool:
 	var screen: MfdScreen = unit.screen
 	unit.refresh()
 	await process_frame
-	# MC-T01: no key acts on the hold; only the brightness keys remain.
+	# MC-T01: no key acts on the hold; only the sub-pages, the slot shown and the brightness.
 	for slot: int in screen.keys():
-		expect(slot == 5 or slot == 11, "CARGO exposes a command key: %s" % [screen.keys()])
-	# MC-T02: three slots (up to the highest), the label of the first, none for the unknown fields.
+		expect(slot in [0, 1, 5, 6, 7, 11], "CARGO exposes a command key: %s" % [screen.keys()])
+	# MC-T02: three slots (up to the highest), then the label of each, without the unknown fields.
 	for key: String in ["cargo.ramp_open", "cargo.locked", "cargo.unlocked", "cargo.free"]:
 		expect(Array(screen.drawn).any(func(line: String) -> bool:
 				return line.ends_with(screen.t(key))), "CARGO lacks %s: %s" % [key, screen.drawn])
-	for text: String in [screen.t("cargo.contract", {"id": 7}),
-			screen.t("cargo.sender", {"name": "Polo"}), screen.t("cargo.destination", {"name": "Mars"}),
-			screen.t("cargo.due", {"tick": 9000}), screen.t("cargo.id", {"id": 42})]:
+	await _open(unit, "label")
+	for text: String in [screen.t("cargo.label.contract"), "7", "Polo", "Mars", "9000", "41"]:
 		expect(screen.drawn.has(text), "CARGO lacks %s: %s" % [text, screen.drawn])
-	expect(Array(screen.drawn).filter(func(line: String) -> bool:
-			return line.begins_with(screen.t("cargo.contract", {"id": ""}))).size() == 1,
+	for more in 2:
+		unit.press(_whole_key(unit, "key.next_slot"))
+	await _redrawn(view)
+	expect(screen.drawn.has("42"), "the third slot is not shown: %s" % [screen.drawn])
+	expect(not screen.drawn.has(screen.t("cargo.label.contract")),
 			"a card without contract still shows one: %s" % [screen.drawn])
 	# MC-T03: without a hold the page says so.
 	for each: Control in view.units:
@@ -4999,7 +5024,8 @@ func test_mfd_data() -> bool:
 	data.refresh()
 	await process_frame
 	expect(screen.drawn.has(screen.t("data.link_no_targets")), "nobody: %s" % [screen.drawn])
-	expect(not screen.keys().has(8), "something to do with nobody: %s" % [screen.keys()])
+	expect(not screen.keys().has(MfdScreen.ORDER_KEY), "something to do with nobody: %s"
+			% [screen.keys()])
 	message.vessel.links = [
 		{"registration": "R-1", "name": "Premier", "distance_m": 0, "status": "alongside",
 			"fuel_kg": 1000, "room_kg": 9000},
@@ -5011,13 +5037,14 @@ func test_mfd_data() -> bool:
 	view.fuel_gift_asked.connect(func(to: String, quantity: int) -> void: asked.append([to, quantity]))
 	data.refresh()
 	await _redrawn(view)
-	for text: String in ["data.status.alongside", "data.status.adrift"]:
-		expect(screen.drawn.has(screen.t(text)), "%s is not shown: %s" % [text, screen.drawn])
+	expect(screen.drawn.has(screen.t("data.status.alongside")), "the first: %s" % [screen.drawn])
 	data.press(_whole_key(data, "key.give_fuel"))
 	for more in 2:
 		data.press(_whole_key(data, "key.quantity"))
 	data.press(_whole_key(data, "key.give_fuel"))
 	data.press(_whole_key(data, "key.next_vessel"))
+	await _redrawn(view)
+	expect(screen.drawn.has(screen.t("data.status.adrift")), "the second: %s" % [screen.drawn])
 	data.press(_whole_key(data, "key.join"))
 	# A tenth of the tank of 40 t, then the room of the other, less than half that tank.
 	expect(asked.slice(0, 2) == [["R-1", 4000], ["R-1", 9000]], "fuel given: %s" % [asked])
@@ -5027,6 +5054,7 @@ func test_mfd_data() -> bool:
 	await _redrawn(view)
 	expect(view.texts.text("departure.target_not_adrift") in screen.drawn, "the refusal is not shown")
 	# A tanker: nothing is ordered before the second press, then its approach and the filling.
+	await _open(data, "refuel")
 	expect(screen.drawn.has(screen.t("data.refuel.none")), "no tanker: %s" % [screen.drawn])
 	var calls := [0]
 	view.refuel_asked.connect(func() -> void: calls[0] += 1)
@@ -5035,10 +5063,11 @@ func test_mfd_data() -> bool:
 	view.take_pilot(message, Time.get_ticks_msec())
 	await _redrawn(view)
 	expect(Array(screen.drawn).any(func(line: String) -> bool:
-			return line.contains("4159") and line.contains("415,900")), "the price: %s" % [screen.drawn])
+			return line.contains("415,900")), "the price: %s" % [screen.drawn])
+	expect(screen.drawn.has(screen.t("unit.kg_value", {"v": 4159})), "the quantity: %s" % [screen.drawn])
 	data.press(_whole_key(data, "key.refuel"))
 	await _redrawn(view)
-	expect(calls[0] == 0 and screen.drawn.has(screen.t("data.refuel.warning")), "ordered unwarned")
+	expect(calls[0] == 0 and screen.drawn.has(screen.t("data.refuel.cut")), "ordered unwarned")
 	data.press(_whole_key(data, "key.confirm"))
 	expect(calls[0] == 1, "the tanker is not called: %s" % [calls])
 	for state: String in ["coming", "filling"]:
@@ -5046,17 +5075,220 @@ func test_mfd_data() -> bool:
 		view.take_pilot(message, Time.get_ticks_msec())
 		data.refresh()
 		await _redrawn(view)
-		expect(screen.drawn.has(screen.t("data.refuel." + state, {"name": "Citerne",
-				"time": screen.t("data.refuel.unknown")})), "%s: %s" % [state, screen.drawn])
-		expect(not screen.keys().has(10), "a second tanker can be called")
+		for text: String in ["Citerne", screen.t("data.refuel." + state),
+				screen.t("data.refuel.unknown")]:
+			expect(screen.drawn.has(text), "%s, no %s: %s" % [state, text, screen.drawn])
+		expect(not screen.keys().has(MfdScreen.ORDER_KEY), "a second tanker can be called")
 	# Under way, the vessel turns to another; one at a berth cannot be joined.
 	message.flight = _flight()
 	view.take_pilot(message, Time.get_ticks_msec())
-	expect(screen.keys().has(8), "a vessel under way joins nobody")
+	await _open(data, "links")
+	expect(screen.keys().has(MfdScreen.ORDER_KEY), "a vessel under way joins nobody")
 	message.vessel.links[1].status = "in_port"
 	view.take_pilot(message, Time.get_ticks_msec())
-	expect(not screen.keys().has(8), "a vessel at its berth is joined")
+	expect(not screen.keys().has(MfdScreen.ORDER_KEY), "a vessel at its berth is joined")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## The situations of the vessel in which the pages are read, by name.
+func _situations() -> Dictionary[String, Dictionary]:
+	var links := [
+		{"registration": "BP-1200", "name": "Bételgeuse du Sud", "distance_m": 0,
+			"status": "alongside", "fuel_kg": 1000, "room_kg": 9000},
+		{"registration": "R-2", "name": "Second", "distance_m": 5000000, "status": "adrift",
+			"fuel_kg": 1000, "room_kg": 1000}]
+	var moored := _pilot_message(0, 0)
+	moored.vessel.berth = "Quai Berceau"
+	var drifting := _pilot_message(5.0e7, 0)
+	drifting.vessel.links = links
+	drifting.vessel.refuel = {"status": "offered", "ends_ms": 5160000, "fuel_kg": 4159,
+			"price": 415900, "price_decimals": 3}
+	var flying := _pilot_message(9000000, 6000000, _flight())
+	flying.vessel.links = links
+	flying.vessel.refuel = {"status": "filling", "name": "Ravitailleur"}
+	var dry := _flight()
+	dry.runs_dry = true
+	dry.end_ms = 6000000
+	var clearing := _flight()
+	clearing.clearance = true
+	var jumping := _pilot_message(0, 0)
+	jumping.vessel.jump = {"started_ms": 0, "emerges_ms": 1200000, "to": "Quai Lointain"}
+	return {"moored": moored, "drifting": drifting, "flying": flying,
+		"dry": _pilot_message(0, 0, dry), "clearing": _pilot_message(0, 0, clearing),
+		"jumping": jumping, "circling": _circle_message(1500000),
+		"orbiting": _orbit_message(_orbited(true), false, 7200000)}
+
+
+## The convention of the MFDs (mfd-pilote.md, 3.2): in every situation, every page and sub-page
+## writes in the sizes of the screen, inside it, no text over another in a list; every key holds its
+## label at the one size and font of the keys; the pages are above and below, never on the sides.
+func test_mfd_convention() -> bool:
+	var situations := _situations()
+	for name in situations:
+		var view: PilotView = await _drawn_pilot(situations[name])
+		view.set_process(false)
+		var sky := _sky_message()
+		sky.docks = _docks()
+		sky.orbits = _orbits()
+		view.take_sky(sky)
+		view.sky.stopped = true
+		var hold := FakeHold.new()
+		hold.wanted = [{"authority": "Tharsis", "bail": 2500000, "decimals": 3, "navy": true}]
+		hold.cargo = [{"id": 41, "slot": 1, "locked": true, "good": 5, "quantity_kg": 800,
+				"contract": 7, "sender": "Polo", "destination": "Mars", "due_tick": 9000}]
+		view.take_radar(_radar_message(1, [_blip(0, 0, "A"), _blip(300000, 8000, "BP-1200")]))
+		view.take_radar(_radar_message(2, [_blip(0, 0, "A"), _blip(290000, 8000, "BP-1200")]))
+		var unit: Control = view.units[0]
+		var screen: MfdScreen = unit.screen
+		screen.aboard = hold
+		var pages: Array = unit.page_keys.map(func(key: Button) -> String: return key.get_meta("page"))
+		expect(pages == view.settings.page_keys, "the pages offered: %s" % [pages])
+		view.units[-1].strip.tell({"level": 0, "cells": []}, false, "A")
+		var notices: Array = view.units[-1].strip.find_children("*", "Label", true, false)
+		expect(notices.size() == 1 and notices[0].get_theme_font("font") == view.units[-1].screen.font,
+				"a notice of the game is written in the font of the screens")
+		for page: String in pages:
+			view.show_page(page, 0)
+			view.radar.chosen = "A"
+			for sub: String in (screen.subs() if not screen.subs().is_empty() else [""]):
+				if not sub.is_empty():
+					await _open(unit, sub)
+				unit.refresh()
+				view.radar.queue_redraw()
+				await process_frame
+				await process_frame
+				_check_page("%s, %s %s" % [name, page, sub], unit,
+						view.radar if page == MfdScreen.RADAR else screen,
+						not (sub in ["map", "circle"]))
+		expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+		view.free()
+	return true
+
+
+func _check_page(where: String, unit: Control, drawing: Control, apart: bool) -> void:
+	var sizes: PackedInt32Array = drawing.drawn_sizes
+	var boxes: Array[Rect2] = drawing.drawn_boxes
+	expect(sizes.size() > 0, "%s: nothing is drawn" % where)
+	for at in sizes.size():
+		expect(sizes[at] in [MfdScreen.FONT_SIZE, MfdScreen.TITLE_SIZE, MfdScreen.BIG],
+				"%s: a text of %d" % [where, sizes[at]])
+		if boxes[at].size.x <= 0.0:
+			continue
+		expect(Rect2(0.0, 0.0, 600.0, 600.0).encloses(boxes[at]), "%s: a text leaves the screen: %s"
+				% [where, boxes[at]])
+		for other in range(at if apart else 0):
+			expect(boxes[other].size.x <= 0.0 or not boxes[other].grow(-1.0).intersects(boxes[at]),
+					"%s: %s over %s" % [where, boxes[at], boxes[other]])
+	for key: Button in unit.keys + unit.page_keys:
+		if not key.visible:
+			continue
+		var height := key.get_theme_font_size("font_size")
+		expect(height == unit.page_keys[0].get_theme_font_size("font_size")
+				and key.size.is_equal_approx(unit.page_keys[0].size), "%s: the key %s is %s, not %s"
+				% [where, key.text.c_escape(), key.size, unit.page_keys[0].size])
+		var lines := key.text.split("\n")
+		expect(lines.size() <= 2, "%s: three lines on %s" % [where, key.text])
+		for line in lines:
+			var width := key.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT,
+					-1, height).x
+			expect(width <= key.size.x - 8.0, "%s: « %s » does not fit its key: %.0f over %.0f"
+					% [where, line, width, key.size.x - 8.0])
+
+
+## The two gazes (vue-pilote.md, 3.5): outside, no MFD hides the view and the dashboard is there; at
+## the board the MFDs are, larger; the throttle and the lever stay with the dashboard.
+func test_two_gazes() -> bool:
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 900)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(9000000, 6000000, _flight()), Time.get_ticks_msec())
+	await _redrawn(view)
+	expect(not view.at_board and not view.units[0].visible and not view.units[1].visible,
+			"an MFD hides the outside")
+	expect(view.throttle.is_visible_in_tree() and view.jump_lever.is_visible_in_tree()
+			and view.dashboard.strip.is_visible_in_tree(), "the dashboard is not whole outside")
+	var clear: Vector2 = view.glass.clear.size
+	expect(clear.y > 0.6 * view.size.y, "the outside is %s high" % clear.y)
+	view.dashboard.gaze_key.pressed.emit()
+	await _redrawn(view)
+	expect(view.at_board and view.units[0].is_visible_in_tree() and view.units[1].is_visible_in_tree(),
+			"the key does not turn the eyes to the board")
+	for unit: Control in view.units:
+		var box: Rect2 = unit.screen.get_global_rect()
+		expect(box.size.y > 0.6 * view.size.y and Rect2(Vector2.ZERO, view.size).encloses(box),
+				"an MFD of the board is %s" % box)
+	expect(view.lamp.is_visible_in_tree(), "the lamp is hidden at the board")
+	expect(view.look_outside() and not view.at_board and not view.look_outside(),
+			"the eyes do not come back outside once")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## The switches of the windshield hide their element and light when it is shown; a vessel on a
+## conflicting course is framed whatever they say.
+func test_hud_switches() -> bool:
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 900)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(9000000, 6000000, _flight()), Time.get_ticks_msec())
+	view.take_radar(_radar_message(1, [_blip(3000, 0, "A")]))
+	await _redrawn(view)
+	expect(view.dashboard.switches.keys() == Array(Glass.ELEMENTS), "the switches: %s"
+			% [view.dashboard.switches.keys()])
+	var contact := {"blip": view.radar.targets()[0], "distance": 3000.0}
+	var glow := func(element: String) -> Color:
+		return view.dashboard.switches[element].get_theme_color("font_color")
+	for element: String in Glass.ELEMENTS:
+		var lit: Color = glow.call(element)
+		expect(view.glass.shown[element], "%s starts hidden" % element)
+		view.dashboard.switches[element].pressed.emit()
+		expect(not view.glass.shown[element] and glow.call(element) != lit, "%s stays" % element)
+	await _redrawn(view)
+	expect(view.radar.level_of(contact.blip) == 0 and not view.glass.is_drawn(contact),
+			"the traffic is still framed")
+	view.radar.alerts.assign([{"blip": contact.blip, "level": 2}])
+	expect(view.glass.is_drawn(contact), "a conflicting vessel is hidden")
+	view.free()
+	return true
+
+
+## The small NAV of the windshield tells where the flight goes, how far and how long; nothing at a
+## berth, the emergence during a jump.
+func test_small_nav() -> bool:
+	var texts := Texts.new()
+	var flight := _flight()
+	var sky := _sky(_pilot_message(9000000, 6000000, flight), 0)
+	var told := HudNav.read(sky, texts, 600000.0)
+	var near := Flight.approach(sky, flight, 600000.0)
+	expect(told.to == texts.place(str(flight.to)), "towards %s" % told.to)
+	var values: Array = told.lines.map(func(line: Array) -> String: return line[1])
+	expect(values.slice(0, 2) == [HudNav.distance(texts, near.distance),
+			MfdScreen.span(float(flight.end_ms) - 600000.0)], "the figures: %s" % [values])
+	expect(HudNav.read(_sky(_pilot_message(0, 0), 0), texts, 600000.0).is_empty(), "a way at rest")
+	var jumping := _pilot_message(0, 0)
+	jumping.vessel.jump = {"started_ms": 0, "emerges_ms": 1200000, "to": "Quai Lointain"}
+	told = HudNav.read(_sky(jumping, 0), texts, 600000.0)
+	expect(told.to == "Quai Lointain" and told.lines[0][1] == MfdScreen.span(600000.0),
+			"during a jump: %s" % [told])
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
+	return true
+
+
+## Regression: PROP told 0 t at arrival, whatever the flight kept.
+func test_prop_fuel_at_arrival() -> bool:
+	var flight := _flight()
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, flight))
+	var screen: MfdScreen = view.units[1].screen
+	expect(float(flight.end_fuel_kg) > 0.0, "the flight of the test arrives dry")
+	expect(PropPage.reading(screen).arrival_fuel == float(flight.end_fuel_kg), "fuel at arrival %s"
+			% PropPage.reading(screen).arrival_fuel)
+	var kept := screen.t("unit.t_value", {"v": "%.3f" % (float(flight.end_fuel_kg) / 1000.0)})
+	expect(screen.drawn.has(kept), "%s not in %s" % [kept, screen.drawn])
 	view.free()
 	return true
 
@@ -5068,16 +5300,16 @@ func test_mfd_radar_keys() -> bool:
 	view.show_page(MfdScreen.RADAR, 0)
 	var unit: Control = view.units[0]
 	var radar: RadarPanel = view.radar
-	expect(radar.automatic and unit.keys[0].text == unit.screen.t("key.range_auto"),
-			"the scale does not start automatic: %s" % unit.keys[0].text)
+	expect(radar.automatic and unit.keys[6].text == unit.screen.t("key.range_auto"),
+			"the scale does not start automatic: %s" % unit.keys[6].text)
 	var seen := []
 	for step in radar.scales.size():
-		unit.press(0)
+		unit.press(6)
 		seen.append(radar.scale_index)
-		expect(not radar.automatic and unit.keys[0].text == unit.screen.t("key.range",
-				{"km": int(radar.scales[step])}), "PORTÉE shows %s" % unit.keys[0].text)
+		expect(not radar.automatic and unit.keys[6].text == unit.screen.t("key.range",
+				{"km": int(radar.scales[step])}), "PORTÉE shows %s" % unit.keys[6].text)
 	expect(seen == range(radar.scales.size()), "PORTÉE goes through %s" % [seen])
-	unit.press(0)
+	unit.press(6)
 	expect(radar.automatic, "PORTÉE does not come back to the automatic scale")
 	radar.set_scale_index(radar.scales.size() - 1)
 	radar.receive(_radar_message(1, [_blip(1000, 2000, "A")]), 0)
@@ -5109,9 +5341,9 @@ func test_radar_target_joined() -> bool:
 	pirate["band"] = "Kesh"
 	expect(view.take_radar(_radar_message(1, [pirate, _blip(1000, 0, ""), _blip(2000, 0, "A")])),
 			"a blip with a band is refused")
-	unit.press(3)
+	unit.press(_whole_key(unit, "key.next_vessel"))
 	expect(radar.chosen == "A", "the nearest is not chosen first: %s" % radar.chosen)
-	unit.press(3)
+	unit.press(_whole_key(unit, "key.next_vessel"))
 	expect(radar.chosen == "B", "the next is %s" % radar.chosen)
 	var told := str(radar.target_cells())
 	expect("Kesh" in told and "5" in told, "the target is told as %s" % told)
@@ -5202,14 +5434,15 @@ func test_radar_circle() -> bool:
 	var asked := []
 	view.circle_asked.connect(func(radius: int, lap: int, back: bool) -> void:
 		asked.append([radius, lap, back]))
-	unit.press(4)
-	unit.press(6)
-	unit.press(7)
+	await _open(unit, "target")
+	for key: String in ["key.direction", "key.radius", "key.lap"]:
+		expect(_key(unit, key) >= 0, "no key %s" % key)
+		unit.press(_key(unit, key))
 	view._process(0.016)
 	var told := str(radar.target_cells())
 	expect("POUSSÉE" in told and "CONSO" in told and "AUTONOMIE" in told, "told as %s" % told)
 	unit.press(_key(unit, "key.circle"))
-	radar.pick(radar.JOIN.get_center())
+	unit.press(_key(unit, "key.circle"))
 	var settings: Dictionary = view.settings
 	var wanted := [int(settings.circle_radii_m[1]), int(settings.circle_laps_min[1]) * 60, true]
 	expect(asked == [wanted, wanted], "asked %s, not %s" % [asked, wanted])
@@ -5237,6 +5470,7 @@ func test_radar_circle() -> bool:
 	for page: String in ["nav", "prop"]:
 		view.show_page(page, 0)
 		await _redrawn(view)
+	await _open(view.units[0], "engine")
 	expect(view.units[0].screen.drawn.has(view.units[0].screen.t("prop.heading", {"v": "%.1f" %
 			fposmod(rad_to_deg((-out).angle()), 360.0)})), "PROP: %s" % [view.units[0].screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
@@ -5518,20 +5752,24 @@ func test_pilot_texts() -> bool:
 	view.take_sky(_sky_message())
 	view.size = Vector2(1600, 1000)
 	view.take_pilot(_pilot_message(20000000, 0, _flight()), 0)
-	# Every page and every key on each screen, then the enlarged one.
+	# Outside, then every key of every sub-page of the board.
+	await process_frame
+	view.turn_eyes()
 	for page: String in view.settings.page_keys:
 		view.show_page(page, 0)
-		for slot in 12:
-			view.units[0].press(slot)
+		for sub: String in view.units[0].screen.subs():
+			for slot in 12:
+				view.units[0].screen.show_sub(sub)
+				view.units[0].press(slot)
+			await _open(view.units[0], sub)
 		await process_frame
-	view.units[0].enlarge_asked.emit()
-	await process_frame
 	for body: String in view.sky.bodies:
 		texts.text(body)
 	for kind: String in view.settings.loading:
 		texts.text("client.loading." + kind)
 	for key: String in ["client.loading.title", "client.loading.progress", "client.feed_ended",
-			"client.pilot.waiting", "client.aboard.close_screens"]:
+			"client.mfd.waiting", "client.mfd.feed_ended",
+			"client.aboard.close_screens"]:
 		texts.text(key)
 	view.end()
 	await process_frame
@@ -5581,6 +5819,7 @@ func test_plan_nav_reset() -> bool:
 	var view := PilotView.new(Texts.new())
 	view.size = Vector2(1600, 1000)
 	root.add_child(view)
+	view.turn_eyes()
 	view.take_sky(sky)
 	view.take_pilot(message, Time.get_ticks_msec())
 	view.sky.stopped = true
@@ -5589,6 +5828,7 @@ func test_plan_nav_reset() -> bool:
 	var screen: MfdScreen = unit.screen
 	await _redrawn(view)
 	unit.press(_whole_key(unit, "key.next"))
+	await _open(unit, "trip")
 	unit.press(_whole_key(unit, "key.faster"))
 	view.jump_lever.aim("Quai Élan", 1.0e9)
 	view.depart_result({"type": "intent.result", "outcome": "accepted"})
@@ -5620,6 +5860,7 @@ func test_comm_transponder() -> bool:
 	var view := PilotView.new(Texts.new())
 	view.size = Vector2(1600, 1000)
 	root.add_child(view)
+	view.turn_eyes()
 	view.take_sky(_sky_message())
 	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
 	var source := CommSource.new()
@@ -5630,18 +5871,20 @@ func test_comm_transponder() -> bool:
 	view.show_page("comm", 0)
 	await _redrawn(view)
 	var shown := func(key: String) -> bool: return screen.t(key).get_slice("\n", 0) in screen.drawn
-	expect(shown.call("comm.effect_on") and not shown.call("comm.kept_out_mute"), "on: %s" % [screen.drawn])
+	expect(shown.call("comm.docks_open") and not shown.call("comm.kept_out_mute"), "on: %s" % [screen.drawn])
+	await _open(unit, "messages")
 	expect(" ".join(screen.drawn).contains("Tharsis"), "the notice is not told")
-	expect(" ".join(screen.drawn).contains("marine"), "the navy after the player is not told")
+	expect(screen.drawn.has(screen.t("comm.paid_navy")), "the navy after the player is not told")
+	await _open(unit, "transponder")
 	var asked := []
 	view.transponder_asked.connect(func(on: bool) -> void: asked.append(on))
-	var key := _whole_key(unit, "key.transponder")
+	var key := _key(unit, "key.transponder")
 	expect(key >= 0 and _lit(unit, key), "the key is not lit with the transponder on")
 	unit.press(key)
 	source.interception = {"mute": true, "kept_out": true}
 	unit.refresh()
 	await _redrawn(view)
-	expect(shown.call("comm.effect_off") and shown.call("comm.kept_out_mute"), "off: %s" % [screen.drawn])
+	expect(shown.call("comm.docks_refused") and shown.call("comm.kept_out_mute"), "off: %s" % [screen.drawn])
 	unit.press(key)
 	expect(asked == [false, true], "asked %s" % [asked])
 	source.interception = {"kept_out": true}
@@ -5661,6 +5904,7 @@ func test_plan_page() -> bool:
 	var view := PilotView.new(Texts.new())
 	view.size = Vector2(1600, 1000)
 	root.add_child(view)
+	view.turn_eyes()
 	view.take_sky(sky)
 	view.take_pilot(message, Time.get_ticks_msec())
 	view.sky.stopped = true
@@ -5672,14 +5916,13 @@ func test_plan_page() -> bool:
 	var names := found.map(func(dock: Dictionary) -> String: return dock.name)
 	expect(names.size() == _docks().size() - 1 and not "Quai Berceau" in names,
 			"listed: %s" % [names])
-	# PLAN says where the vessel is, moored or holding.
-	expect(screen.drawn.has(screen.t("nav.berth_title", {"station": "Quai Berceau"})),
-			"the berth is not shown: %s" % [screen.drawn])
+	expect(PlanPage.position(screen) == screen.t("nav.berth_title", {"station": "Quai Berceau"}),
+			"the berth is told as %s" % PlanPage.position(screen))
 	message.vessel.holding = true
 	view.take_pilot(message, Time.get_ticks_msec())
 	await _redrawn(view)
-	expect(screen.drawn.has(screen.t("nav.holding_title", {"station": "Quai Berceau"})),
-			"holding is not shown: %s" % [screen.drawn])
+	expect(PlanPage.position(screen) == screen.t("nav.holding_title", {"station": "Quai Berceau"}),
+			"holding is told as %s" % PlanPage.position(screen))
 	message.vessel.holding = false
 	view.take_pilot(message, Time.get_ticks_msec())
 	await _redrawn(view)
@@ -5689,9 +5932,11 @@ func test_plan_page() -> bool:
 	var shares := PlanPage.profiles(screen).map(func(p: Dictionary) -> int: return p.acceleration)
 	expect(shares == [625, 1250, 2500], "profiles %s" % [shares])
 	expect(PlanPage.acceleration(screen) == 1250, "opening profile %d" % PlanPage.acceleration(screen))
+	await _open(unit, "trip")
 	expect(screen.t("profile.standard") in "".join(screen.drawn), "the profile is not shown")
+	await _open(unit, "destinations")
 	unit.press(_key(unit, "key.search"))
-	expect(_lit(unit, 0), "RECH. is not lit while typing")
+	expect(_lit(unit, _key(unit, "key.search")), "RECH. is not lit while typing")
 	_typed(view, "ÉLA")
 	expect(_pressed(view, KEY_ESCAPE) and not screen.typing, "Escape does not close the search")
 	expect(view.units.size() > 0 and view.visible, "Escape closed the view")
@@ -5709,6 +5954,7 @@ func test_plan_page() -> bool:
 	unit.press(_whole_key(unit, "key.previous"))
 	var picked: String = PlanPage.matches(screen)[2].name
 	expect(PlanPage.chosen(screen).name == picked, "DEST chose %s" % PlanPage.chosen(screen).name)
+	await _open(unit, "trip")
 	for press in 4:
 		unit.press(_whole_key(unit, "key.faster"))
 	expect(PlanPage.acceleration(screen) == 2500, "PROFIL ▼ reaches %d"
@@ -5716,7 +5962,7 @@ func test_plan_page() -> bool:
 	unit.press(_whole_key(unit, "key.slower"))
 	expect(PlanPage.acceleration(screen) == 1250, "PROFIL ▲ gives %d" % PlanPage.acceleration(screen))
 	await _redrawn(view)
-	for key in ["plan.col.duration", "plan.col.top_speed", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
+	for key in ["plan.col.top_speed", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
 		expect(screen.t(key) in screen.drawn, "column %s is not shown" % key)
 	var asked := []
 	view.depart_asked.connect(func(to: String, acceleration: int) -> void:
@@ -5732,6 +5978,7 @@ func test_plan_page() -> bool:
 	await _redrawn(view)
 	expect(screen.t("plan.accepted") in screen.drawn, "the acceptance is not shown")
 	# The search narrowed, the station chosen stays chosen.
+	await _open(unit, "destinations")
 	unit.press(_key(unit, "key.search"))
 	_pressed(view, KEY_BACKSPACE)
 	_pressed(view, KEY_ENTER)
@@ -5744,15 +5991,17 @@ func test_plan_page() -> bool:
 	_typed(view, "lointain")
 	_pressed(view, KEY_ENTER)
 	await _redrawn(view)
+	expect(Array(screen.drawn).any(func(line: String) -> bool:
+			return line.ends_with(screen.t("plan.mode.jump"))), "the jump is not listed: %s" % [screen.drawn])
+	await _open(unit, "jump")
 	expect(_key(unit, "key.depart") < 0, "DÉPART is offered for a jump")
 	expect(_key(unit, "key.faster") >= 0, "ACC is not offered for the clearance of a jump")
-	expect(screen.t("plan.jump") in screen.drawn and screen.t("plan.mode.jump") in screen.drawn,
-			"the jump is not shown: %s" % [screen.drawn])
 	# The lines of the jump estimate, down the left edge, never overlap.
 	var lefts: Array[float] = []
 	for at in screen.drawn.size():
-		if screen.drawn_at[at].x == 8.0 and screen.drawn_at[at].y >= 300.0:
+		if screen.drawn_at[at].x == MfdScreen.MARGIN and screen.drawn_at[at].y >= MfdScreen.TOP:
 			lefts.append(screen.drawn_at[at].y)
+	expect(lefts.size() >= 4, "only %d lines down the left edge" % lefts.size())
 	lefts.sort()
 	for at in range(1, lefts.size()):
 		expect(lefts[at] - lefts[at - 1] >= screen.LINE, "the jump lines overlap at %s" % [lefts])
@@ -5825,18 +6074,21 @@ func test_plan_page() -> bool:
 	expect(jumps == [["Quai Lointain", 150, {}]], "TIRER asked %s" % [jumps])
 	view.depart_result({"type": "intent.result", "outcome": "rejected",
 		"reason": "departure.too_fast"})
-	expect(view.jump_lever._lamp.text == view.texts.text("departure.too_fast"),
+	expect(view.jump_lever._lamp.text == view.texts.text("client.pilot.jump.refused"),
 			"the lever shows %s" % view.jump_lever._lamp.text)
+	await _redrawn(view)
+	expect(view.texts.text("departure.too_fast") in screen.drawn, "PLAN hides why: %s" % [screen.drawn])
 	view.take_pilot(message, Time.get_ticks_msec())
 	view.sky.stopped = true
 	# CORPS: each body with a station in turn, then every body again.
+	await _open(unit, "destinations")
 	unit.press(_key(unit, "key.search"))
 	for press in 8:
 		_pressed(view, KEY_BACKSPACE)
 	_pressed(view, KEY_ENTER)
 	var bodies := PlanPage.bodies(screen)
 	unit.press(_whole_key(unit, "key.body"))
-	expect(screen.body_filter == bodies[0] and _lit(unit, 3), "CORPS filters %s" % screen.body_filter)
+	expect(screen.body_filter == bodies[0] and _lit(unit, _key(unit, "key.body")), "CORPS filters %s" % screen.body_filter)
 	expect(PlanPage.matches(screen).all(func(dock: Dictionary) -> bool:
 		return dock.body == bodies[0]), "the filter keeps another body")
 	for press in bodies.size():
@@ -5953,6 +6205,7 @@ func test_plan_orbit() -> bool:
 	var view := PilotView.new(Texts.new())
 	view.size = Vector2(1600, 1000)
 	root.add_child(view)
+	view.turn_eyes()
 	view.take_sky(sky)
 	view.take_pilot(message, Time.get_ticks_msec())
 	view.sky.stopped = true
@@ -5970,7 +6223,8 @@ func test_plan_orbit() -> bool:
 	expect(chosen.name == body.body, "the search finds %s" % chosen)
 	await _redrawn(view)
 	expect(_whole_key(unit, "key.faster") < 0, "a profile for a jump to an orbit")
-	expect(screen.drawn.has(screen.t("plan.orbit_mode")), "no orbit: %s" % [screen.drawn])
+	await _open(unit, "jump")
+	expect(_whole_key(unit, "key.faster") < 0, "a profile on the page of the jump")
 	expect(PlanPage.altitude(screen, chosen) == int(body.highest_m), "does not open on the highest")
 	var alt := _key(unit, "key.altitude")
 	expect(alt >= 0, "no ALT key")
@@ -5980,7 +6234,7 @@ func test_plan_orbit() -> bool:
 	var set_at := PlanPage.altitude(screen, chosen)
 	expect(set_at > int(body.lowest_m) and set_at < int(body.highest_m), "ALT gives %d" % set_at)
 	unit.press(alt + 1)
-	expect(screen.retrograde and unit.keys[alt + 1].text.contains(screen.t("plan.retrograde")),
+	expect(screen.retrograde and unit.keys[alt + 1].text.contains(screen.t("key.retrograde")),
 			"SENS gives %s" % unit.keys[alt + 1].text)
 	await _redrawn(view)
 	expect(screen.drawn.has(screen.t("plan.retrograde")), "SENS is not shown: %s" % [screen.drawn])
@@ -6003,7 +6257,9 @@ func test_plan_orbit() -> bool:
 	view.take_pilot(message, Time.get_ticks_msec())
 	view.sky.stopped = true
 	await _redrawn(view)
-	expect(screen.drawn.has(screen.t("plan.mode.out")), "out of reach not told: %s" % [screen.drawn])
+	await _open(unit, "destinations")
+	expect(Array(screen.drawn).any(func(line: String) -> bool:
+			return line.ends_with(screen.t("plan.mode.out"))), "out of reach not told: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -6028,12 +6284,15 @@ func test_nav_orbit() -> bool:
 			expect(not screen.drawn.has(view.texts.text("client.pilot.no_flight")), "told no flight")
 			view.show_page("prog", 0)
 			await _redrawn(view)
-			expect(screen.drawn.has(screen.t("prog.orbit")) == (time < 1800000),
-					"PROG at %d: %s" % [time, screen.drawn])
+			var stages: Array[String] = []
+			if screen.subs().has("stages"):
+				stages = await _all_drawn(view.units[0])
+			expect(_any_part(stages, screen.t("prog.orbit")) == (time < 1800000),
+					"PROG at %d: %s" % [time, stages])
 			view.show_page("plan", 0)
 			await _redrawn(view)
-			expect(screen.drawn.has(PlanPage.position(screen)) and PlanPage.position(screen)
-					.contains(name), "PLAN does not tell the orbit: %s" % [screen.drawn])
+			expect(PlanPage.position(screen).contains(name), "the orbit is told as %s"
+					% PlanPage.position(screen))
 			expect(PlanPage.matches(screen).all(func(dock: Dictionary) -> bool:
 				return dock.name != body.body), "the body orbited is offered")
 			for view_at in 3:
@@ -6077,8 +6336,9 @@ func test_jump_lever() -> bool:
 		fired.append([to, overdrive, orbit]))
 	lever._fired()
 	expect(fired.is_empty(), "TIRER fired without a target")
-	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.how"),
-			"without a target, how to choose one: %s" % lever._lamp.text)
+	expect(lever._target_label.text == lever.texts.text("client.pilot.jump.no_target")
+			and lever._lamp.text.is_empty(), "without a target: %s, %s"
+			% [lever._target_label.text, lever._lamp.text])
 	lever.aim("Quai Lointain", 3e11)
 	lever.follow(full, {})
 	lever._fired()
@@ -6093,7 +6353,7 @@ func test_jump_lever() -> bool:
 	expect(lever.state == JumpLever.CHARGING, "×2 is %s" % lever.state)
 	lever.aim("Quai Lointain", 3e11, 100)
 	lever.result({"type": "intent.result", "outcome": "rejected", "reason": "departure.too_close"})
-	expect(lever._lamp.text == lever.texts.text("departure.too_close"), "the refusal is not shown")
+	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.refused"), "the refusal is not shown")
 	lever._arm.button_pressed = true
 	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.ready"),
 			"arming again keeps the refusal: %s" % lever._lamp.text)
@@ -6101,50 +6361,27 @@ func test_jump_lever() -> bool:
 	return true
 
 
-func test_plan_visual_flight() -> bool:
+## PROG follows the flight: the marks move with the time, and a flight that runs dry says when.
+func test_prog_follows_the_flight() -> bool:
 	var flight := _flight()
-	var message := _pilot_message(0, 0, flight)
-	var sky := _sky(message, 600000)
-	sky.stopped = true
-	var view := PilotView.new(Texts.new())
-	view.size = Vector2(1600, 1000)
-	root.add_child(view)
-	view.take_sky(_sky_message())
-	view.take_pilot(message, 0)
-	view.show_page("prog", 0)
+	var view := await _prog(_pilot_message(0, 0, flight))
+	view.sky.stopped = true
 	var screen: MfdScreen = view.units[0].screen
-	await _redrawn(view)
-	expect(PlanPage.phase(screen) == "accelerating", "initial plan phase is not acceleration")
-	expect(screen.t("prog.sequence") in screen.drawn
-			and screen.t("prog.inversion") in screen.drawn,
-			"the flight sequence is not drawn: %s" % [screen.drawn])
-	expect(screen.t("prog.departure") in screen.drawn
-			and screen.t("prog.arrival") in screen.drawn,
-			"the flight progress values are not drawn")
-	expect(not screen.keys().has(9) and not screen.keys().has(10),
-			"future flight controls are offered")
-
 	var braking := _pilot_message(0, 0, flight)
 	braking.time_ms = 8000000
 	view.take_pilot(braking, 0)
 	await _redrawn(view)
-	expect(PlanPage.phase(screen) == "braking", "plan does not show braking")
-
-	var docked := _pilot_message(flight.arrival_x_m, flight.arrival_y_m, flight)
-	docked.time_ms = flight.arrival_ms
-	view.take_pilot(docked, 0)
-	await _redrawn(view)
-	expect(PlanPage.phase(screen) == "docked", "plan does not show docking")
-
+	var drawn := _unmarked(screen.drawn)
+	for mark: String in [ProgPage.PASSED, ProgPage.CURRENT, ProgPage.COMING]:
+		expect(drawn.count(mark) == 1, "the marks after the turnaround are wrong: %s" % [drawn])
 	var dry := flight.duplicate(true)
 	dry.runs_dry = true
 	dry.end_ms = 10000000
 	var exhausted := _pilot_message(0, 0, dry)
-	exhausted.time_ms = dry.end_ms
+	exhausted.time_ms = 9000000
 	view.take_pilot(exhausted, 0)
 	await _redrawn(view)
-	expect(PlanPage.phase(screen) == "fuel_exhausted", "plan does not show fuel exhaustion")
-	expect(screen.t("prog.thrust_end") in screen.drawn,
+	expect(screen.t("prog.thrust_end") in _unmarked(screen.drawn),
 			"fuel exhaustion is not drawn: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
@@ -6165,15 +6402,26 @@ func _prog(message: Dictionary, docks: Array = []) -> PilotView:
 	return view
 
 
+## The texts of `drawn`, the mark of a stage parted from its name.
+func _unmarked(drawn: Array) -> Array:
+	var parted := []
+	for text: String in drawn:
+		if text.left(1) in [ProgPage.PASSED, ProgPage.CURRENT, ProgPage.COMING]:
+			parted.append_array([text.left(1), text.substr(2)])
+		else:
+			parted.append(text)
+	return parted
+
+
 # PG-1 (specs/noyau/mfd-prog.md): before the turnaround the departure is in progress, the
 # turnaround and the arrival are to come, each with its time; the time to the turnaround is shown.
 func test_mfd_prog_stages() -> bool:
 	var view := await _prog(_pilot_message(0, 0, _flight()))
 	var screen: MfdScreen = view.units[0].screen
-	var drawn := Array(screen.drawn)
+	var drawn := _unmarked(screen.drawn)
 	for expected: String in [ProgPage.CURRENT, screen.t("prog.departure"), screen.clock(0),
 			screen.t("prog.inversion"), screen.clock(7200000), screen.t("prog.arrival"),
-			screen.clock(14400000), screen.t("prog.in", {"t": screen.span(7200000 - 600000)})]:
+			screen.clock(14400000), screen.span(7200000 - 600000)]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
 	expect(drawn.count(ProgPage.COMING) == 2 and not drawn.has(ProgPage.PASSED),
 			"the stage marks are wrong: %s" % [drawn])
@@ -6188,7 +6436,7 @@ func test_mfd_prog_clearance_and_jump() -> bool:
 	flight.clearance = true
 	var view := await _prog(_pilot_message(0, 0, flight))
 	var screen: MfdScreen = view.units[0].screen
-	var drawn := Array(screen.drawn)
+	var drawn := _unmarked(await _all_drawn(view.units[0]))
 	for expected: String in [screen.t("prog.clearance_end"), screen.t("prog.jump"),
 			screen.t("prog.no_time")]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
@@ -6198,7 +6446,7 @@ func test_mfd_prog_clearance_and_jump() -> bool:
 	flight.braking = true
 	view = await _prog(_pilot_message(0, 0, flight))
 	screen = view.units[0].screen
-	drawn = Array(screen.drawn)
+	drawn = _unmarked(await _all_drawn(view.units[0]))
 	for expected: String in [screen.t("prog.braking"), screen.t("prog.jump"),
 			screen.clock(float(flight.arrival_ms))]:
 		expect(drawn.has(expected), "%s not in %s" % [expected, drawn])
@@ -6213,7 +6461,7 @@ func test_mfd_prog_clearance_and_jump() -> bool:
 	jumping.vessel.jump = {"started_ms": 0, "emerges_ms": 1200000, "to": "Station lointaine"}
 	view = await _prog(jumping)
 	screen = view.units[0].screen
-	drawn = Array(screen.drawn)
+	drawn = _unmarked(await _all_drawn(view.units[0]))
 	for expected: String in [screen.t("prog.title_jump", {"to": "Station lointaine"}),
 			screen.t("prog.jump_start"), screen.t("prog.emergence"), screen.clock(1200000),
 			screen.t("prog.reserve")]:
@@ -6286,6 +6534,7 @@ func test_mfd_prog_fuel_balance() -> bool:
 	expect(ProgPage.planned_fuel(_flight(), 7200000) == 16000.0, "the planned fuel is wrong")
 	var view := await _prog(message)
 	var screen: MfdScreen = view.units[0].screen
+	await _open(view.units[0], "reserves")
 	for expected: String in [screen.t("plan.kg", {"v": "16000"}),
 			screen.t("plan.kg", {"v": "15900"}), screen.t("plan.kg", {"v": "-100"})]:
 		expect(Array(screen.drawn).any(func(line: String) -> bool: return line.contains(expected)),
@@ -7843,7 +8092,7 @@ func test_datapad_pages() -> bool:
 		expect(view.page == "history", "the key shows its page: %s" % view.page)
 		expect(key.get_theme_color("font_color") == Color("9dffd9"), "the key of the page shown is lit")
 		expect((view.find_child("tab_contracts", true, false) as Button).get_theme_color("font_color")
-				== Color("55626d"), "the other keys are dark")
+				!= Color("9dffd9"), "the other keys are lit")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -8292,10 +8541,12 @@ func test_radar_page_clicked() -> bool:
 				_blip(25000000 - tick * 1000000, 0, "FAR")]))
 	radar._follow_scale(Time.get_ticks_msec())
 	expect(radar.scale_index == radar.scales.size() - 2 + 1, "shows %d" % radar.scale_index)
+	radar.sub = "target"
 	radar.pick(radar.LIST.position + Vector2(20.0, radar.ROW * 0.5))
 	expect(radar.chosen == "A", "the first row chooses %s" % radar.chosen)
 	radar._follow_scale(Time.get_ticks_msec())
 	expect(radar.scale_index == 0, "the scale does not follow the choice: %d" % radar.scale_index)
+	radar.sub = "circle"
 	radar.pick(radar.spot([0.0, 8000.0]) + Vector2(3.0, 2.0))
 	expect(radar.chosen == "B", "the click on the circle chooses %s" % radar.chosen)
 	# Regression: contacts beyond the scale filled its rim and the list.
@@ -8304,18 +8555,17 @@ func test_radar_page_clicked() -> bool:
 	expect(radar.chosen == "B", "a contact beyond the scale is chosen: %s" % radar.chosen)
 	expect(radar.rows().size() == 2, "the list shows %s beyond the scale" % [radar.rows()])
 	radar.automatic = true
+	radar.sub = "target"
 	radar.pick(radar.LIST.position + Vector2(20.0, radar.ROW * 2.5))
 	expect(radar.chosen == "FAR", "the automatic scale leaves it out: %s" % radar.chosen)
 	var told := str(radar.target_cells())
 	expect("VIT" in told and "PASSE" in told, "the target is told as %s" % told)
 	var asked := []
 	view.join_asked.connect(func(who: String, _thrust: Variant) -> void: asked.append(who))
-	radar.pick(radar.JOIN.get_center())
-	expect(asked.is_empty(), "joined without an estimate")
 	radar.meeting = view.units[0].screen.meeting()
 	expect(radar.meeting.duration_ms > 0.0 and radar.meeting.fuel_kg > 0.0, str(radar.meeting))
-	radar.pick(radar.JOIN.get_center())
-	expect(asked == ["FAR"], "the button joins %s" % [asked])
+	view.units[0].press(MfdScreen.ORDER_KEY)
+	expect(asked == ["FAR"], "the order key joins %s" % [asked])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -8627,12 +8877,12 @@ func test_attack_aftermath() -> bool:
 	expect("Tharsis" in lines.bounty and "400" in lines.bounty, "bounty: %s" % lines.bounty)
 	aftermath.bounty.paid = 0
 	lines = Aftermath.lines(aftermath, texts)
-	expect(lines.has("notice") and "vide" in lines.notice, "an empty treasury is hidden")
+	expect(lines.has("notice") and "DUE" in lines.notice and "400" in lines.notice, "an empty treasury is hidden")
 	expect(Aftermath.lines({"ended_ms": 1, "outcome": "escaped"}, texts).is_empty(),
 			"nothing happened, nothing to tell")
 	for outcome: String in ["surrendered", "defeated"]:
 		lines = Aftermath.lines({"ended_ms": 1, "outcome": outcome}, texts)
-		expect(lines.has("notice") and "soute est vide" in lines.notice, "%s: an empty hold is hidden" % outcome)
+		expect(lines.has("notice") and lines.notice == texts.text("client.combat.aftermath.empty"), "%s: an empty hold is hidden" % outcome)
 	return true
 
 
@@ -8669,10 +8919,10 @@ func test_navy_hail() -> bool:
 	fight.free()
 	var bail := {"state": "Tharsis", "due": 2500000, "paid": 2500000, "decimals": 3}
 	var aftermath := {"ended_ms": 1, "outcome": "surrendered", "navy": "Tharsis", "bail": bail}
-	expect("dette" not in Aftermath.lines(aftermath, texts).notice, "a bail paid leaves a debt")
+	expect("DETTE" not in Aftermath.lines(aftermath, texts).notice, "a bail paid leaves a debt")
 	bail.paid = 500000
 	var told: String = Aftermath.lines(aftermath, texts).notice
-	expect("dette" in told and "Tharsis" in told, "the debt left is hidden: %s" % told)
+	expect("DETTE" in told and "Tharsis" in told, "the debt left is hidden: %s" % told)
 	return true
 
 

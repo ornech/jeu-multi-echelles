@@ -1,10 +1,15 @@
 extends RefCounted
-## CARGO: a plain read-only display of the hold, one label card per slot (specs/noyau/mfd-cargo.md).
+## CARGO: a read-only display of the hold (specs/noyau/mfd-cargo.md): the slots, then the label of
+## the container in the one chosen.
 ## It reads the same vessel view as the aboard view (`screen.aboard`), so it shows what the
 ## character believes.
 
-const TOP := 62.0
-const CARD := 54.0
+## The list shows this many slots at once and scrolls with the choice.
+const LISTED := 9
+
+
+static func subs(screen: Control) -> Array:
+	return [] if screen.aboard == null else ["slots", "label"]
 
 
 ## The slot numbers to show: those holding a container, those being worked, then from 1 up to the
@@ -21,17 +26,9 @@ static func slots(aboard: Object) -> Array:
 	return found
 
 
-## The label lines of a container: contract, sender, destination, goods and quantity, due tick,
-## id. A field the character does not know is left out.
-static func label_lines(screen: Control, item: Dictionary) -> PackedStringArray:
-	return lines_of(screen.texts, screen.aboard.market, item)
-
-
-## The same label lines from a text source and the market lines of an aboard view (also used to
-## label the containers themselves in the aboard view).
-## `short` keeps only what the card above a container in the hold shows: contract, sender,
-## destination and contents.
-static func lines_of(texts: Object, market: Array, item: Dictionary, short := false) -> PackedStringArray:
+## What the card above a container in the hold shows: contract, sender, destination and contents,
+## from a text source and the market lines of an aboard view.
+static func lines_of(texts: Object, market: Array, item: Dictionary) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if item.has("contract"):
 		lines.append(texts.text("client.mfd.cargo.contract", {"id": item.contract}))
@@ -41,11 +38,6 @@ static func lines_of(texts: Object, market: Array, item: Dictionary, short := fa
 		lines.append(texts.text("client.mfd.cargo.destination", {"name": item.destination}))
 	lines.append(texts.text("client.mfd.cargo.goods", {"good": _designation(texts, market, item),
 			"kg": int(item.get("quantity_kg", 0))}))
-	if short:
-		return lines
-	if item.has("due_tick"):
-		lines.append(texts.text("client.mfd.cargo.due", {"tick": item.due_tick}))
-	lines.append(texts.text("client.mfd.cargo.id", {"id": item.get("id", 0)}))
 	return lines
 
 
@@ -58,34 +50,61 @@ static func _designation(texts: Object, market: Array, item: Dictionary) -> Stri
 	return "#%d" % int(item.get("good", 0))
 
 
+## The container in the slot `number`, or empty.
+static func held_in(aboard: Object, number: int) -> Dictionary:
+	for item: Dictionary in aboard.cargo:
+		if int(item.get("slot", 0)) == number:
+			return item
+	return {}
+
+
+## The slot chosen, a number among those shown; 0 without any.
+static func chosen(screen: Control) -> int:
+	var listed := slots(screen.aboard)
+	return 0 if listed.is_empty() else int(listed[clampi(screen.slot_at, 0, listed.size() - 1)])
+
+
 static func paint(screen: Control) -> void:
 	var aboard: Object = screen.aboard
 	if aboard == null:
-		screen.text(8, TOP, screen.t("cargo.no_data"), screen.GREY_DIM)
+		screen.title(screen.t("cargo.no_data"))
 		return
-	screen.text(8, 38, screen.t("cargo.ramp_open" if aboard.ramp == 2 else "cargo.ramp_closed"),
-			screen.GREEN if aboard.ramp == 2 else screen.AMBER)
-	screen.right(screen.SIDE - 8, 38, screen.t("cargo.on_drop_zone",
-			{"count": aboard.drop_zone.size()}), screen.GREY_DIM)
-	var y := TOP
-	for number: int in slots(aboard):
-		var held := {}
-		for item: Dictionary in aboard.cargo:
-			if int(item.get("slot", 0)) == number:
-				held = item
-		var state := "cargo.free"
-		var colour: Color = screen.GREY_DIM
-		if not held.is_empty():
-			state = "cargo.locked" if held.get("locked", false) else "cargo.unlocked"
-			colour = screen.GREEN if held.get("locked", false) else screen.AMBER
-		screen.text(8, y, screen.t("cargo.slot", {"n": number}) + " " + screen.t(state), colour)
-		if not held.is_empty():
-			var at := y
-			for line in label_lines(screen, held):
-				at += screen.LINE * 0.8
-				screen.text(28, at, line, screen.GREY, screen.SMALL_SIZE)
-			y = at + screen.LINE
-		else:
-			y += screen.LINE * 1.4
-	screen.text(8, screen.SIDE - 12, screen.t("cargo.tasks", {"count": aboard.handling.size()}),
-			screen.GREY_DIM)
+	if screen.sub() == "label":
+		_label(screen, aboard)
+		return
+	screen.title(screen.t("cargo.ramp_open" if aboard.ramp == 2 else "cargo.ramp_closed"),
+			screen.AMBER if aboard.ramp == 2 else screen.GREY)
+	var listed := slots(aboard)
+	var at := chosen(screen) - 1
+	var first := clampi(at - LISTED / 2, 0, maxi(listed.size() - LISTED, 0))
+	var y: float = screen.TOP
+	for index in range(first, mini(first + LISTED, listed.size())):
+		var held := held_in(aboard, listed[index])
+		var locked := bool(held.get("locked", false))
+		y = screen.choice(y, "%d  %s" % [listed[index], screen.t("cargo.free") if held.is_empty()
+				else _designation(screen.texts, aboard.market, held)],
+				"" if held.is_empty() else screen.t("cargo.locked" if locked else "cargo.unlocked"),
+				index == at, screen.GREEN if held.is_empty() or locked else screen.AMBER)
+	screen.row(screen.SIDE - 52, screen.t("cargo.on_drop_zone"), "%d" % aboard.drop_zone.size())
+	screen.row(screen.SIDE - 14, screen.t("cargo.tasks"), "%d" % aboard.handling.size())
+
+
+## The label of the container in the slot chosen. A field the character does not know is left out.
+static func _label(screen: Control, aboard: Object) -> void:
+	var number := chosen(screen)
+	var held := held_in(aboard, number)
+	screen.title(screen.t("cargo.slot", {"n": number}))
+	if held.is_empty():
+		screen.text(12, screen.TOP, screen.t("cargo.free"), screen.LABEL)
+		return
+	var y: float = screen.row(screen.TOP, screen.t("cargo.label.good"),
+			_designation(screen.texts, aboard.market, held))
+	y = screen.row(y, screen.t("cargo.label.quantity"), screen.t("unit.kg_value",
+			{"v": int(held.get("quantity_kg", 0))}))
+	for field: Array in [["destination", "destination"], ["sender", "sender"],
+			["contract", "contract"], ["due_tick", "due"], ["id", "id"]]:
+		if held.has(field[0]):
+			y = screen.row(y, screen.t("cargo.label." + field[1]), str(held[field[0]]))
+	var locked := bool(held.get("locked", false))
+	screen.row(y, screen.t("cargo.label.lashing"), screen.t("cargo.locked" if locked
+			else "cargo.unlocked"), screen.GREEN if locked else screen.AMBER)

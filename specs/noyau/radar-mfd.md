@@ -55,8 +55,8 @@ La page RADAR dessine :
 - chaque plot à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ; un plot hors échelle n'est pas dessiné, sauf un danger ou l'agresseur, marqué sur le bord du cercle dans sa direction ;
 - des vaisseaux exactement au même endroit (transporteurs en attente devant une station) forment un seul contact, au nom de l'un d'eux suivi de leur nombre : « EI0764-01 +611 » ; les pirates restent à part ;
 - pour chacun des 20 plus proches à l'échelle, une étiquette ; les stations en orbite, comme repères ;
-- à côté, la **liste** des contacts et leur distance, les plus dangereux d'abord, marqués « ! » ; à une échelle fixe, seulement ceux de l'échelle, les dangers et la cible ;
-- dessous, la **cible**, en paramètres et valeurs : CIBLE, CLASSE, DIST, VIT, PASSE (passage au plus près), T, RENDEZ-VOUS et CARBURANT estimés, bouton JOINDRE ; bord à bord ou pendant un cercle (`rendez-vous.md`, 3.4 ter) : CERCLE (rayon), TOUR, POUSSÉE, CONSO, AUTONOMIE, touches RAYON, TOUR, SENS et bouton CERCLE. Le vaisseau rejoint ou entouré n'est ni trafic ni danger ;
+- sur la sous-page CIBLES, la **liste** des contacts et leur distance, les plus dangereux d'abord, marqués « ! » ; à une échelle fixe, seulement ceux de l'échelle, les dangers et la cible ;
+- dessous, la **cible**, en paramètres et valeurs : CIBLE, CLASSE, DIST, VIT, PASSE (passage au plus près), T, RENDEZ-VOUS et CARBURANT estimés, touche JOINDRE ; bord à bord ou pendant un cercle (`rendez-vous.md`, 3.4 ter) : CERCLE (rayon), TOUR, POUSSÉE, CONSO, AUTONOMIE, touches RAYON, TOUR, SENS et CERCLE. Le vaisseau rejoint ou entouré n'est ni trafic ni danger ;
 - l'état : `client.radar.off` (vaisseau amarré) ou `client.radar.unavailable` (hors de la passerelle), sans plot.
 
 Un clic sur un plot ou une ligne de la liste choisit la cible. L'échelle est **automatique** : elle montre l'agresseur ou le premier danger, la cible, sinon les trois contacts les plus proches. La touche PORTÉE passe aux échelles fixes, puis revient à l'automatique.
@@ -82,6 +82,7 @@ Le client prolonge la course de chaque plot connu d'après ses dernières images
 
 - Les durées sont en secondes réelles.
 - **Bande d'état** : chaque MFD en porte une, en haut, quelle que soit sa page. Elle ne montre qu'une chose, la plus pressante : combat, issue du combat, panne sèche, course conflictuelle, système hors service, trafic, sinon « VEILLE ». Elle n'écrit **jamais de phrase** : des paramètres et leur valeur (« DANGER MEC-0147 · DIST 6 177 km · PASSE 0 km · T 4 s »).
+- **Bande de la planche** : quand le pilote regarde dehors, la même bande est sur la planche basse.
 - **Rien sur le pare-brise** : le HUD ne porte que des symboles, dont les repères colorés des vaisseaux. À la tourelle, sans MFD, les mêmes valeurs sont écrites en haut de la vue, sans fond.
 - **Acquittement** : la touche K, un clic sur le voyant ou sur la bande coupe le son ; l'écran reste. Un autre danger, ou le même qui s'aggrave, le relance.
 - Aucune alerte à quai, dans les 60 dernières secondes d'un vol ni à moins de 200 km d'une station, où toutes les courses convergent : la bande affiche « ZONE DE PORT ». Aucune non plus pour un contact à moins de 10 m/s, qui navigue de conserve, ni pour un vaisseau muet, dont la course n'est pas suivie.

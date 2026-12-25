@@ -1,8 +1,9 @@
 extends Control
 ## The screen of an MFD and what its pages share (specs/noyau/mfd-pilote.md, 3.2), after the
 ## prototype (tools/deck/mfd/mfd_screen.gd). Layout and colours after the MFDs of Orbiter (MIT
-## licence, (c) 2000-2026 Martin Schweiger). The keys on both sides of the screen set what the
-## page shows. Every value of the world comes from the messages the sky state keeps.
+## licence, (c) 2000-2026 Martin Schweiger). The keys on both sides of the screen set the page
+## shown, and first which of its sub-pages: what does not fit at a size one can read goes to another
+## sub-page, never to smaller characters. Every value of the world comes from the messages the sky state keeps.
 
 const Courses := preload("res://panels/courses.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
@@ -43,12 +44,19 @@ const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": Comm
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
-## The key that sends the order of the page: JOINDRE or CERCLE on RADAR.
-const JOIN_KEY := 8
-const LINE := 18.0
-const FONT_SIZE := 14
-const SMALL_SIZE := 11
+## The key that sends the order of the page: DÉPART, CIBLE, JOINDRE, CERCLE...
+const ORDER_KEY := 10
+## The three sizes of text, in drawing units: nothing is ever written smaller than FONT_SIZE.
+const FONT_SIZE := 25
+const TITLE_SIZE := 28
+const BIG := 52
+const LINE := 38.0
+## The baseline of the first line under the title, and the left and right margins.
+const TOP := 128.0
+const MARGIN := 12.0
 const GREEN := Color8(0, 255, 0)
+## The names of the parameters.
+const LABEL := Color8(190, 220, 200)
 const GREEN_DIM := Color8(0, 128, 0)
 const YELLOW := Color8(255, 255, 0)
 const GREY := Color8(224, 224, 224)
@@ -70,7 +78,8 @@ var subject := ""
 var radar: Control
 ## The agent has ended: the screen keeps its last image and says so.
 var ended := false
-## What the side keys set, page by page.
+## What the side keys set, page by page. The sub-page chosen on each page, by its name.
+var chosen_subs: Dictionary = {}
 ## The view of the NAV map, -1 until a key sets it.
 var view := -1
 var map_zoom := 1.0
@@ -101,6 +110,8 @@ var circle_retrograde := false
 ## What DATA has chosen: the registration of a vessel and the rank of the share of fuel to give.
 var linked := ""
 var gift_at := 0
+## The slot chosen on CARGO, from 0.
+var slot_at := 0
 ## RAVIT pressed once: the second press orders.
 var refuel_armed := false
 var font: Font
@@ -108,6 +119,9 @@ var font: Font
 var drawn := PackedStringArray()
 ## Where each text of `drawn` starts, in the same order: its left edge and its baseline.
 var drawn_at := PackedVector2Array()
+## The size of each, and its box on the 600-unit drawing.
+var drawn_sizes := PackedInt32Array()
+var drawn_boxes: Array[Rect2] = []
 
 
 func _init() -> void:
@@ -124,7 +138,7 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
-	if is_visible_in_tree() and page != RADAR:
+	if is_visible_in_tree():
 		queue_redraw()
 
 
@@ -146,98 +160,160 @@ func vessel() -> Dictionary:
 func _draw() -> void:
 	drawn.clear()
 	drawn_at.clear()
-	if page == RADAR or sky == null:
+	drawn_sizes.clear()
+	drawn_boxes.clear()
+	if sky == null:
 		return
 	draw_set_transform(_origin(), 0.0, Vector2(_scale(), _scale()))
 	draw_rect(Rect2(0, 0, SIDE, SIDE), Color.BLACK)
-	text(8, 18, t("header", {"page": texts.text("client.pilot.page." + page),
-			"name": vessel().get("name", "")}), GREY)
-	right(SIDE - 8, 18, clock(time_ms()), GREY)
+	text(MARGIN, 32, "%s %s" % [texts.text("client.pilot.page." + page),
+			t("sub." + sub()) if not sub().is_empty() else ""], GREY, TITLE_SIZE)
+	right(SIDE - MARGIN, 32, clock(time_ms()), GREY)
+	draw_line(Vector2(0, 46), Vector2(SIDE, 46), GREEN_DIM, 2.0)
 	if ended:
-		text(8, 56, texts.text("client.feed_ended"), RED)
-	if not sky.on():
-		text(8, 38, texts.text("client.pilot.waiting"), YELLOW)
-		return
-	PAGES[page].paint(self)
+		title(t("feed_ended"), RED)
+	elif not sky.on():
+		title(t("waiting"), YELLOW)
+	elif page != RADAR:
+		PAGES[page].paint(self)
+
+
+## The sub-pages of the page shown, as things stand.
+func subs() -> Array:
+	if page == RADAR:
+		return RadarPanel.SUBS
+	return PAGES[page].subs(self) if sky != null and sky.on() else []
+
+
+## The sub-page shown: the one chosen, or the first when things no longer offer it.
+func sub() -> String:
+	var offered := subs()
+	if offered.is_empty():
+		return ""
+	var wanted := str(chosen_subs.get(page, ""))
+	return wanted if wanted in offered else str(offered[0])
+
+
+func show_sub(name: String) -> void:
+	chosen_subs[page] = name
+	refuel_armed = false
+	if page == RADAR and radar != null:
+		radar.sub = name
 
 
 ## The side keys of the page shown, six on the left then six on the right:
 ## slot -> [label, lit, action]. `lit` tells whether a setting is on, and is null for a key that
-## only acts or changes a unit. A slot without entry is a blank key.
+## only acts or changes a unit. A slot without entry has no key. On the left the sub-pages, on the
+## right the settings of the one shown; the order of a page is always on ORDER_KEY.
 func keys() -> Dictionary:
 	var found := {
 		5: [t("key.dim"), null, _dim.bind(-0.15)],
 		11: [t("key.brighten"), null, _dim.bind(0.15)],
 	}
+	var offered := subs()
+	if offered.size() > 1:
+		for at in offered.size():
+			found[at] = [t("key.sub." + offered[at]), offered[at] == sub(), show_sub.bind(offered[at])]
 	match page:
 		"nav":
-			for at in NavPage.VIEWS.size():
-				found[at] = [t("key." + NavPage.VIEWS[at]), NavPage.view_of(self) == at, _view.bind(at)]
-			found[3] = [t("key.zoom_in"), null, _magnify.bind(1.5)]
-			found[4] = [t("key.zoom_out"), null, _magnify.bind(1.0 / 1.5)]
-			found[6] = [t("key.vectors"), show_vectors, _flip.bind("show_vectors")]
-			found[7] = [t("key.orbits"), show_orbits, _flip.bind("show_orbits")]
+			if sub() == "map":
+				var view_key := str(NavPage.VIEWS[NavPage.view_of(self)])
+				found[6] = [t("key.view", {"v": t("key." + view_key)}), null, _next_view]
+				found[7] = [t("key.vectors"), show_vectors, _flip.bind("show_vectors")]
+				found[8] = [t("key.orbits"), show_orbits, _flip.bind("show_orbits")]
+				found[9] = [t("key.zoom_in"), null, _magnify.bind(1.5)]
+				found[10] = [t("key.zoom_out"), null, _magnify.bind(1.0 / 1.5)]
 		"prop":
-			found[0] = [t("key.acceleration", {"unit": t("unit.g" if acceleration_in_g
-					else "unit.m_s2")}), null, _flip.bind("acceleration_in_g")]
-			found[1] = [t("key.flow", {"unit": t("unit.kg_s_short" if flow_in_kg_s
-					else "unit.pct")}), null, _flip.bind("flow_in_kg_s")]
+			if sub() == "engine":
+				found[6] = [t("key.acceleration", {"unit": t("unit.g" if acceleration_in_g
+						else "unit.m_s2")}), null, _flip.bind("acceleration_in_g")]
+				found[7] = [t("key.flow", {"unit": t("unit.kg_s_short" if flow_in_kg_s
+						else "unit.pct")}), null, _flip.bind("flow_in_kg_s")]
 		"data":
-			if DataPage.found(self).size() > 1:
-				found[1] = [t("key.previous_vessel"), null, _link.bind(-1)]
-				found[2] = [t("key.next_vessel"), null, _link.bind(1)]
-			if DataPage.can_join(self):
-				found[8] = [t("key.join"), null, _join]
-			elif DataPage.can_give(self):
-				found[7] = [t("key.quantity"), null, _more_fuel]
-				found[8] = [t("key.give_fuel"), null, _give_fuel]
-			if DataPage.refuel(self).get("status") == "offered":
-				found[10] = [t("key.confirm" if refuel_armed else "key.refuel"), refuel_armed, _refuel]
+			_data_keys(found)
 		"comm":
-			found[0] = [t("key.transponder"), not CommPage.mute(self), _switch_transponder]
+			if sub() == "transponder":
+				found[6] = [t("key.transponder", {"v": t("key.off" if CommPage.mute(self) else "key.on")}),
+						not CommPage.mute(self), _switch_transponder]
+		"cargo":
+			if sub() != "" and CargoPage.slots(aboard).size() > 1:
+				found[6] = [t("key.previous_slot"), null, _scroll.bind(-1)]
+				found[7] = [t("key.next_slot"), null, _scroll.bind(1)]
 		"plan":
-			found[0] = [t("key.search"), typing, _type]
-			found[1] = [t("key.previous"), null, _choose.bind(-1)]
-			found[2] = [t("key.next"), null, _choose.bind(1)]
-			found[3] = [t("key.body"), not body_filter.is_empty(), _next_body]
-			if PlanPage.is_orbit(PlanPage.chosen(self)):
-				found[6] = [t("key.altitude"), null, _higher]
-				found[7] = [t("key.direction", {"v": PlanPage.direction(self)}), null, _turn_back]
-			else:
-				found[6] = [t("key.slower"), null, _step.bind(-1)]
-				found[7] = [t("key.faster"), null, _step.bind(1)]
-			found[10] = [t("key.nav_reset"), null, _reset_nav]
-			if PlanPage.can_depart(self):
-				found[8] = [t("key.depart"), null, _depart]
-			elif PlanPage.can_clear(self):
-				found[8] = [t("key.clear"), null, _clear]
-				found[4] = [t("key.distance", {"km": PlanPage.clearance_distance(self) / 1000}),
-						null, _farther]
-			elif PlanPage.can_jump(self) and not PlanPage.moored(self):
-				found[8] = [t("key.target"), null, _target]
-			if PlanPage.can_jump(self) and not PlanPage.overdrives(self).is_empty():
-				found[9] = [t("key.overdrive", {"v": PlanPage.factor(self,
-						PlanPage.overdrive(self))}), null, _overdrive]
+			_plan_keys(found)
 		RADAR:
 			if radar != null:
-				found[0] = [t("key.range_auto") if radar.automatic else t("key.range",
-						{"km": int(radar.scales[radar.scale_index])}), null, radar.next_scale]
-				found[1] = [t("key.labels", {"shown": t("radar.labels.%d" % radar.labels)}), null,
-						radar.next_labels]
-				if not radar.targets().is_empty():
-					found[2] = [t("key.previous_vessel"), null, radar.choose.bind(-1)]
-					found[3] = [t("key.next_vessel"), null, radar.choose.bind(1)]
-				if not meeting().is_empty():
-					found[JOIN_KEY] = [t("key.join"), null, _join_target]
-				var plan := circle()
-				if plan.has("possible"):
-					found[4] = [t("key.radius", {"v": _kilometres(plan.radius_m)}), null, _wider]
-					found[6] = [t("key.lap", {"min": int(plan.lap_ms / 60000.0)}), null, _longer]
-					found[7] = [t("key.direction", {"v": t("plan.retrograde" if circle_retrograde
-							else "plan.prograde")}), null, _flip.bind("circle_retrograde")]
-					if plan.possible:
-						found[JOIN_KEY] = [t("key.circle"), null, _circle]
+				_radar_keys(found)
 	return found
+
+
+func _data_keys(found: Dictionary) -> void:
+	if sub() == "refuel":
+		if DataPage.refuel(self).get("status") == "offered":
+			found[ORDER_KEY] = [t("key.confirm" if refuel_armed else "key.refuel"), refuel_armed,
+					_refuel]
+		return
+	if DataPage.found(self).size() > 1:
+		found[6] = [t("key.previous_vessel"), null, _link.bind(-1)]
+		found[7] = [t("key.next_vessel"), null, _link.bind(1)]
+	if DataPage.can_join(self):
+		found[ORDER_KEY] = [t("key.join"), null, _join]
+	elif DataPage.can_give(self):
+		found[8] = [t("key.quantity"), null, _more_fuel]
+		found[ORDER_KEY] = [t("key.give_fuel"), null, _give_fuel]
+
+
+func _plan_keys(found: Dictionary) -> void:
+	found[4] = [t("key.nav_reset"), null, _reset_nav]
+	if PlanPage.can_depart(self):
+		found[ORDER_KEY] = [t("key.depart"), null, _depart]
+	elif PlanPage.can_clear(self):
+		found[ORDER_KEY] = [t("key.clear"), null, _clear]
+	elif PlanPage.can_jump(self) and not PlanPage.moored(self):
+		found[ORDER_KEY] = [t("key.target"), null, _target]
+	if sub() == "destinations":
+		found[6] = [t("key.previous"), null, _choose.bind(-1)]
+		found[7] = [t("key.next"), null, _choose.bind(1)]
+		found[8] = [t("key.search"), typing, _type]
+		found[9] = [t("key.body"), not body_filter.is_empty(), _next_body]
+		return
+	if sub() == "trip" or PlanPage.moored(self):
+		found[2] = [t("key.slower"), null, _step.bind(-1)]
+		found[3] = [t("key.faster"), null, _step.bind(1)]
+	if sub() == "trip":
+		return
+	if PlanPage.can_clear(self):
+		found[6] = [t("key.distance", {"km": PlanPage.clearance_distance(self) / 1000}), null, _farther]
+	if PlanPage.can_jump(self) and not PlanPage.overdrives(self).is_empty():
+		found[7] = [t("key.overdrive", {"v": PlanPage.factor(self, PlanPage.overdrive(self))}), null,
+				_overdrive]
+	if PlanPage.is_orbit(PlanPage.chosen(self)):
+		found[8] = [t("key.altitude"), null, _higher]
+		found[9] = [t("key.direction", {"v": t("key.retrograde" if retrograde else "key.prograde")}),
+				null, _turn_back]
+
+
+func _radar_keys(found: Dictionary) -> void:
+	if not radar.targets().is_empty():
+		found[8] = [t("key.previous_vessel"), null, radar.choose.bind(-1)]
+		found[9] = [t("key.next_vessel"), null, radar.choose.bind(1)]
+	if sub() == "circle":
+		found[6] = [t("key.range_auto") if radar.automatic else t("key.range",
+				{"km": int(radar.scales[radar.scale_index])}), null, radar.next_scale]
+		found[7] = [t("key.labels", {"shown": t("radar.labels.%d" % radar.labels)}), null,
+				radar.next_labels]
+	if not meeting().is_empty():
+		found[ORDER_KEY] = [t("key.join"), null, _join_target]
+	var plan := circle()
+	if not plan.has("possible"):
+		return
+	if plan.possible:
+		found[ORDER_KEY] = [t("key.circle"), null, _circle]
+	if sub() == "target":
+		found[2] = [t("key.direction", {"v": t("key.retrograde" if circle_retrograde
+				else "key.prograde")}), null, _flip.bind("circle_retrograde")]
+		found[6] = [t("key.radius", {"v": _kilometres(plan.radius_m)}), null, _wider]
+		found[7] = [t("key.lap", {"min": int(plan.lap_ms / 60000.0)}), null, _longer]
 
 
 func press(slot: int) -> void:
@@ -247,9 +323,14 @@ func press(slot: int) -> void:
 		queue_redraw()
 
 
-func _view(which: int) -> void:
-	view = which
+## VUE: the next view of the map, back to the first after the last.
+func _next_view() -> void:
+	view = (NavPage.view_of(self) + 1) % NavPage.VIEWS.size()
 	map_zoom = 1.0
+
+
+func _scroll(by: int) -> void:
+	slot_at = clampi(CargoPage.chosen(self) - 1 + by, 0, CargoPage.slots(aboard).size() - 1)
 
 
 func _magnify(by: float) -> void:
@@ -505,30 +586,93 @@ static func span(length_ms: float) -> String:
 ## Draws a text and keeps it among those of the image.
 func say(at: Vector2, content: String, alignment: HorizontalAlignment, width: float, size: int,
 		colour: Color) -> void:
+	var room := width_of(content, size)
+	var left := at.x
+	if alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		left = at.x + width - room
+	elif alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		left = at.x + (width - room) / 2.0
 	drawn.append(content)
 	drawn_at.append(at)
+	drawn_sizes.append(size)
+	drawn_boxes.append(Rect2(left, at.y - size, room, size))
 	draw_string(font, at, content, alignment, width, size, colour)
 
 
+func width_of(content: String, size := FONT_SIZE) -> float:
+	return font.get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## `content` cut to hold in `width`, with an ellipsis: it is never written smaller.
+func cut(content: String, width: float, size := FONT_SIZE) -> String:
+	if width_of(content, size) <= width:
+		return content
+	while not content.is_empty() and width_of(content + "…", size) > width:
+		content = content.left(-1)
+	return content.strip_edges(false) + "…"
+
+
 func text(x: float, y: float, content: String, colour: Color, size := FONT_SIZE) -> void:
-	say(Vector2(x, y), content, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+	say(Vector2(x, y), cut(content, SIDE - MARGIN - x, size), HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+			colour)
 
 
-func right(x: float, y: float, content: String, colour: Color, size := 12) -> void:
-	say(Vector2(x - 300, y), content, HORIZONTAL_ALIGNMENT_RIGHT, 300, size, colour)
+func right(x: float, y: float, content: String, colour: Color, size := FONT_SIZE) -> void:
+	say(Vector2(x - 400, y), content, HORIZONTAL_ALIGNMENT_RIGHT, 400, size, colour)
 
 
-func centred(x: float, y: float, content: String, colour: Color, size: int) -> void:
-	say(Vector2(x - 100, y), content, HORIZONTAL_ALIGNMENT_CENTER, 200, size, colour)
+func centred(x: float, y: float, content: String, colour: Color, size := FONT_SIZE) -> void:
+	say(Vector2(x - 300, y), content, HORIZONTAL_ALIGNMENT_CENTER, 600, size, colour)
 
 
-## A titled list of [label, value].
-func column(x: float, y: float, title: String, colour: Color, rows: Array) -> void:
-	text(x, y, title, colour)
-	for at in rows.size():
-		y += LINE + 4.0
-		text(x, y, rows[at][0], colour.darkened(0.3))
-		text(x + 108.0, y, rows[at][1], colour)
+## What the sub-page is about, on the line under the header.
+func title(content: String, colour := YELLOW) -> void:
+	text(MARGIN, 82, content, colour, TITLE_SIZE)
+
+
+## A parameter and its value on one line; gives the baseline of the next one. A name too long gives
+## way to the value.
+func row(y: float, label: String, value: String, colour := GREEN) -> float:
+	var room := SIDE - 2.0 * MARGIN
+	var shown := cut(value, room * 0.75)
+	text(MARGIN, y, cut(label, room - width_of(shown) - (16.0 if not shown.is_empty() else 0.0)),
+			LABEL)
+	right(SIDE - MARGIN, y, shown, colour)
+	return y + LINE
+
+
+## A line of a list, the one chosen framed and marked.
+func choice(y: float, label: String, value: String, chosen: bool, colour := GREEN) -> float:
+	if chosen:
+		draw_rect(Rect2(4, y - 27, SIDE - 8, LINE - 2), Color(YELLOW, 0.16))
+	var room := SIDE - 2.0 * MARGIN
+	text(MARGIN, y, cut(("▶ " if chosen else "  ") + label, room - width_of(value) - 16.0),
+			YELLOW if chosen else LABEL)
+	right(SIDE - MARGIN, y, value, YELLOW if chosen else colour)
+	return y + LINE
+
+
+## A level from 0 to 1.
+func bar(area: Rect2, share: float, colour: Color) -> void:
+	draw_rect(Rect2(area.position, Vector2(area.size.x * clampf(share, 0.0, 1.0), area.size.y)),
+			Color(colour, 0.45))
+	draw_rect(area, colour, false, 2.0)
+
+
+## What a page answers to an order, over the bottom of the screen, on as many lines as it takes.
+func note(content: String, colour: Color) -> void:
+	var lines := PackedStringArray([""])
+	for word in content.split(" "):
+		var longer := (lines[-1] + " " + word).strip_edges()
+		if width_of(longer) <= SIDE - 2.0 * MARGIN or lines[-1].is_empty():
+			lines[-1] = longer
+		else:
+			lines.append(word)
+	var top := SIDE - 10.0 - lines.size() * 32.0
+	draw_rect(Rect2(0, top, SIDE, SIDE - top), Color.BLACK)
+	draw_line(Vector2(0, top), Vector2(SIDE, top), colour, 2.0)
+	for at in lines.size():
+		text(MARGIN, top + 28.0 + at * 32.0, lines[at], colour)
 
 
 ## The screen point of a point of the 600-unit drawing.

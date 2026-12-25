@@ -8,51 +8,69 @@ extends RefCounted
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const Amounts := preload("res://scripts/amounts.gd")
-const TOP := 96.0
-## Where the tanker is written, below the list.
-const REFUEL_TOP := 400.0
+## The list shows this many vessels at once and scrolls with the choice.
+const LISTED := 6
+
+
+static func subs(_screen: Control) -> Array:
+	return ["links", "refuel"]
 
 
 static func paint(screen: Control) -> void:
-	screen.text(8, 62, screen.t("data.link_title"), screen.GREEN)
-	var links := found(screen)
-	if links.is_empty():
-		screen.text(8, TOP, screen.t("data.link_no_targets"), screen.GREY_DIM)
-	var at := chosen_index(screen)
-	var y := TOP
-	for each in links.size():
-		var link: Dictionary = links[each]
-		var colour: Color = screen.YELLOW if each == at else screen.GREEN
-		screen.text(8, y, ("▶ " if each == at else "  ") + str(link.name), colour)
-		screen.right(screen.SIDE - 8, y, NavPage.distance(screen, float(link.distance_m)), colour)
-		screen.text(28, y + screen.LINE, screen.t("data.status." + str(link.status)),
-				colour.darkened(0.3))
-		screen.right(screen.SIDE - 8, y + screen.LINE, screen.t("data.fuel",
-				{"v": int(link.fuel_kg), "room": int(link.room_kg)}), colour.darkened(0.3))
-		y += screen.LINE * 2.0 + 8.0
-	if can_give(screen):
-		screen.text(8, y + 16, screen.t("data.gift", {"v": gift_kg(screen)}), screen.GREEN)
-	_paint_refuel(screen)
+	if screen.sub() == "refuel":
+		_paint_refuel(screen)
+	else:
+		_paint_links(screen)
 	PlanPage.paint_answer(screen)
+
+
+static func _paint_links(screen: Control) -> void:
+	var links := found(screen)
+	screen.title(screen.t("data.link_title", {"n": links.size()}))
+	if links.is_empty():
+		screen.text(12, screen.TOP, screen.t("data.link_no_targets"), screen.LABEL)
+		return
+	var at := chosen_index(screen)
+	var first := clampi(at - LISTED / 2, 0, maxi(links.size() - LISTED, 0))
+	var y: float = screen.TOP
+	for each in range(first, mini(first + LISTED, links.size())):
+		y = screen.choice(y, str(links[each].name),
+				NavPage.distance(screen, float(links[each].distance_m)), each == at)
+	y += 16.0
+	var link: Dictionary = links[at]
+	y = screen.row(y, screen.t("data.state"), screen.t("data.status." + str(link.status)))
+	y = screen.row(y, screen.t("data.fuel"), screen.t("unit.kg_value", {"v": int(link.fuel_kg)}))
+	y = screen.row(y, screen.t("data.room"), screen.t("unit.kg_value", {"v": int(link.room_kg)}))
+	if can_give(screen):
+		screen.row(y, screen.t("data.gift"), screen.t("unit.kg_value", {"v": gift_kg(screen)}),
+				screen.YELLOW)
 
 
 static func _paint_refuel(screen: Control) -> void:
 	var tanker := refuel(screen)
-	screen.text(8, REFUEL_TOP, screen.t("data.refuel.title"), screen.GREEN)
-	var y: float = REFUEL_TOP + screen.LINE * 1.5
+	screen.title(screen.t("data.refuel.title"))
 	if tanker.is_empty():
-		screen.text(8, y, screen.t("data.refuel.none"), screen.GREY_DIM)
+		screen.row(screen.TOP, screen.t("data.refuel.tanker"), screen.t("data.refuel.none"))
 		return
 	var left: String = screen.span(maxf(float(tanker.get("ends_ms", 0)) - screen.time_ms(), 0.0)) \
 			if tanker.has("ends_ms") else screen.t("data.refuel.unknown")
-	screen.text(8, y, screen.t("data.refuel." + str(tanker.status),
-			{"name": tanker.get("name", ""), "time": left}), screen.GREEN)
+	var y: float = screen.TOP
+	if not str(tanker.get("name", "")).is_empty():
+		y = screen.row(y, screen.t("data.refuel.tanker"), str(tanker.name))
+	y = screen.row(y, screen.t("data.state"), screen.t("data.refuel." + str(tanker.status)))
+	y = screen.row(y, screen.t("data.refuel.done" if tanker.status == "filling"
+			else "data.refuel.arrival"), left)
 	if tanker.status != "offered":
 		return
-	screen.text(8, y + screen.LINE, screen.t("data.refuel.price", {"v": int(tanker.fuel_kg),
-			"price": Amounts.credit(int(tanker.price), int(tanker.price_decimals))}), screen.GREEN)
+	y = screen.row(y, screen.t("data.refuel.quantity"), screen.t("unit.kg_value",
+			{"v": int(tanker.fuel_kg)}))
+	y = screen.row(y, screen.t("data.refuel.price"), Amounts.credit(int(tanker.price),
+			int(tanker.price_decimals)))
 	if screen.refuel_armed:
-		screen.text(8, y + screen.LINE * 2.5, screen.t("data.refuel.warning"), screen.YELLOW)
+		y = screen.row(y + 16.0, screen.t("data.refuel.engines"), screen.t("data.refuel.cut"),
+				screen.YELLOW)
+		screen.row(y, screen.t("data.refuel.cancel"), screen.t("data.refuel.impossible"),
+				screen.YELLOW)
 
 
 ## The tanker that can come, comes or is alongside; empty when none can.
