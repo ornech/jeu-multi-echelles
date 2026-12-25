@@ -1992,6 +1992,9 @@ msgstr "Saut refusé : l'agresseur est à portée de tir, il faut combattre ou t
 msgid "interception.none"
 msgstr "Ordre refusé : aucun vaisseau n'attaque."
 
+msgid "interception.no_torpedo"
+msgstr "Lancement refusé : aucune torpille à bord."
+
 msgid "departure.player_ashore"
 msgstr "REFUS · JOUEUR À TERRE"
 
@@ -3643,6 +3646,9 @@ msgstr "Arrivée à quai dans {time}"
 msgid "client.turret.lock_held"
 msgstr "CIBLE ACCROCHÉE"
 
+msgid "client.turret.torpedoes"
+msgstr "TORPILLES {v}"
+
 msgid "client.turret.lock_coming"
 msgstr "ACCROCHAGE…"
 
@@ -3653,7 +3659,7 @@ msgid "client.turret.unit.m_s"
 msgstr "{v} m/s"
 
 msgid "client.turret.controls"
-msgstr "Souris : orienter   Clic gauche : tirer   Clic droit : accrocher ou relâcher la cible   Molette : cible suivante   Clic milieu : cible du viseur   R : portée du radar   Échap : quitter"
+msgstr "Souris : orienter   Clic gauche : tirer   Clic droit : accrocher ou relâcher la cible   Molette : cible suivante   Clic milieu : cible du viseur   T : torpille sur la cible accrochée   R : portée du radar   Échap : quitter"
 
 msgid "client.combat.detected"
 msgstr "AGRESSEUR · TIR {seconds} s · SON [K]"
@@ -3766,11 +3772,29 @@ msgstr "Blindage lourd"
 msgid "onboard_system.cannon_heavy"
 msgstr "Canon lourd"
 
+msgid "onboard_system.cannon_rapid"
+msgstr "Canon rapide"
+
+msgid "onboard_system.cannon_burst"
+msgstr "Canon à cadence élevée"
+
+msgid "onboard_system.cannon_rotary"
+msgstr "Canon rotatif"
+
+msgid "onboard_system.torpedo"
+msgstr "Torpille"
+
 msgid "property.armor"
 msgstr "Protection"
 
 msgid "property.cannon_power"
 msgstr "Puissance du canon"
+
+msgid "property.cannon_rate"
+msgstr "Cadence de tir"
+
+msgid "property.torpedoes"
+msgstr "Torpilles"
 
 msgid "property.detection"
 msgstr "Détection"
@@ -3787,6 +3811,9 @@ msgstr "Accélération maximale"
 msgid "unit.percent"
 msgstr "pour cent"
 
+msgid "unit.piece"
+msgstr "unités"
+
 msgid "unit.gram_per_second"
 msgstr "gramme par seconde"
 
@@ -3795,6 +3822,9 @@ msgstr "millimètre par seconde carrée"
 
 msgid "client.unit.percent"
 msgstr "%"
+
+msgid "client.unit.piece"
+msgstr "à bord"
 
 msgid "client.unit.kilogram"
 msgstr "kg"
@@ -3834,6 +3864,9 @@ msgstr "Le chantier commence la pose : votre vaisseau reste à quai jusqu’à l
 
 msgid "shipyard.no_slot"
 msgstr "Votre vaisseau n’a pas d’emplacement pour cet équipement."
+
+msgid "shipyard.no_free_slot"
+msgstr "Tous les emplacements prévus pour cet équipement sont occupés."
 
 msgid "shipyard.already_fitted"
 msgstr "Votre vaisseau porte déjà cet équipement."

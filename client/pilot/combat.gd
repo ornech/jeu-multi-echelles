@@ -20,6 +20,10 @@ signal began
 signal reached
 signal fired(ours: bool)
 signal struck(ours: bool, at: Vector3)
+## A torpedo leaves the vessel; `from_here` when this game launched it.
+signal launched(from_here: bool)
+## A torpedo has struck the attacker.
+signal blown(at: Vector3)
 signal resolved(outcome: String, damaged: PackedStringArray)
 ## The fight is over for those aboard, whichever game led it.
 signal concluded(outcome: String)
@@ -44,6 +48,8 @@ class Bolt:
 	var strikes_in := -1.0
 	## Fired in the game of another player, which alone draws the consequences.
 	var elsewhere := false
+	## One that steers towards the attacker as long as the turret holds the lock.
+	var torpedo := false
 
 var settings: Dictionary
 var rng := RandomNumberGenerator.new()
@@ -68,6 +74,11 @@ var trigger := false
 var following := false
 ## The class of our vessel, as last received.
 var our_class := ""
+## What the parts of our vessel add to the blows and to the rate of its cannon, in percent, and the
+## torpedoes left aboard.
+var cannon_power := 0.0
+var cannon_rate := 0.0
+var torpedoes := 0
 ## The weapon is locked while the vessel is at its berth.
 var moored := false
 ## Where the turret points, in radians: yaw to the right of the nose, pitch upwards; then where the
@@ -111,6 +122,7 @@ var _taken_since := 0.0
 var _provoked := false
 var _their_wait := 0.0
 var _our_wait := 0.0
+var _torpedo_wait := 0.0
 ## Seconds since the leading game told the fight, and since another player last held the turret.
 var _leader_silence := INF
 var _gunner_silence := INF
@@ -138,6 +150,10 @@ func take(message: Dictionary, time_rate: float) -> void:
 	our_class = str(message.get("vessel_class", ""))
 	_armed = Hull.armed(our_class)
 	_our_size = Hull.dimensions(our_class)
+	var armament: Dictionary = message.get("armament", {})
+	cannon_power = float(armament.get("cannon_power", 0))
+	cannon_rate = float(armament.get("cannon_rate", 0))
+	torpedoes = int(armament.get("torpedoes", 0))
 	# The crew received leaves the player out.
 	_crew_gunner = message.get("crew", []).any(
 			func(member: Dictionary) -> bool: return int(member.get("hp", 1)) > 0)
@@ -326,13 +342,17 @@ func hear(payload: Dictionary) -> void:
 			bolt.life = float(payload.get("life", 0.0))
 			bolt.strikes_in = float(payload.get("strikes_in", -1.0))
 			bolt.elsewhere = true
+			bolt.torpedo = bool(payload.get("torpedo", false))
 			bolts.append(bolt)
 			if bolt.ours:
 				_gunner_silence = 0.0
-			fired.emit(bolt.ours)
+			if bolt.torpedo:
+				launched.emit(false)
+			else:
+				fired.emit(bolt.ours)
 		"hit":
 			if fighting() and leads():
-				_damage_attacker(float(settings.player.damage))
+				_damage_attacker(_blow(settings.player, bool(payload.get("torpedo", false))))
 		"end":
 			if following and fighting():
 				_leave(str(payload.get("outcome", "")))
@@ -394,6 +414,43 @@ func release() -> void:
 
 func locked() -> bool:
 	return tracking and lock >= 1.0
+
+
+## Whether a torpedo would leave now: one aboard, ready, and the lock held on the attacker in range.
+func can_launch() -> bool:
+	return at_turret and can_fire() and torpedoes > 0 and _torpedo_wait <= 0.0 and fighting() \
+			and not approaching() and locked() and bool(_designated.get("hostile", false)) \
+			and attacker.length() <= float(settings.torpedo.range_m)
+
+
+## Launches a torpedo on the attacker locked.
+func launch() -> void:
+	if not can_launch():
+		return
+	torpedoes -= 1
+	_torpedo_wait = float(settings.torpedo.interval_s)
+	var from := aim() * muzzle(0.0)
+	var torpedo := _shoot(true, from, from - aim().z)
+	torpedo.torpedo = true
+	torpedo.velocity = -aim().z * float(settings.torpedo.speed_m_s)
+	torpedo.life = float(settings.torpedo.range_m) / float(settings.torpedo.speed_m_s)
+	launched.emit(true)
+	_tell_bolt(torpedo)
+
+
+## A torpedo turns towards the point where it meets the attacker, while the gunner holds the lock;
+## the game of another player shows it held. It goes on straight ahead otherwise.
+func _steer(torpedo: Bolt, delta: float) -> void:
+	if not fighting() or not torpedo.elsewhere and not locked():
+		return
+	var speed := torpedo.velocity.length()
+	var to := attacker + attacker_velocity * (attacker - torpedo.at).length() / speed - torpedo.at
+	var off := torpedo.velocity.angle_to(to)
+	if off < 0.0001:
+		return
+	var most := deg_to_rad(float(settings.torpedo.turn_deg_s)) * delta
+	torpedo.velocity = torpedo.velocity.normalized() \
+			.slerp(to.normalized(), minf(most / off, 1.0)).normalized() * speed
 
 
 ## The turret turns by itself towards the target designated, at the full speed of its motors.
@@ -553,6 +610,7 @@ func _attacker_fires(delta: float) -> void:
 ## waits for the player to have chosen the fight.
 func _we_fire(delta: float) -> void:
 	_our_wait = maxf(_our_wait - delta, 0.0)
+	_torpedo_wait = maxf(_torpedo_wait - delta, 0.0)
 	if _our_wait > 0.0 or not can_fire():
 		return
 	var wanted: Vector3
@@ -562,7 +620,7 @@ func _we_fire(delta: float) -> void:
 			return
 		wanted = -aim().z
 		spread = float((settings.lock if tracking else settings.player).spread_deg)
-		_our_wait = float(settings.player.interval_s)
+		_our_wait = float(settings.player.interval_s) / _rate()
 	else:
 		if not _crew_gunner or not fighting() or not leads() or navy() != "" and not _provoked \
 				or _gunner_silence < float(settings.relay.silence_s) \
@@ -570,7 +628,7 @@ func _we_fire(delta: float) -> void:
 			return
 		wanted = lead().normalized()
 		spread = float(settings.crew.spread_deg)
-		_our_wait = float(settings.crew.interval_s) * rng.randf_range(0.7, 1.3)
+		_our_wait = float(settings.crew.interval_s) * rng.randf_range(0.7, 1.3) / _rate()
 	var right := wanted.cross(Vector3.UP).normalized()
 	var direction := wanted.rotated(right, rng.randfn(0.0, deg_to_rad(spread))) \
 			.rotated(Vector3.UP, rng.randfn(0.0, deg_to_rad(spread)))
@@ -584,9 +642,15 @@ func _we_fire(delta: float) -> void:
 	_tell_bolt(bolt)
 
 
+## How many times faster than the first one our cannon fires.
+func _rate() -> float:
+	return 1.0 + cannon_rate / 100.0
+
+
 func _tell_bolt(bolt: Bolt) -> void:
 	told.emit({"what": "bolt", "ours": bolt.ours, "at": _listed(bolt.at),
-			"velocity": _listed(bolt.velocity), "life": bolt.life, "strikes_in": bolt.strikes_in})
+			"velocity": _listed(bolt.velocity), "life": bolt.life, "strikes_in": bolt.strikes_in,
+			"torpedo": bolt.torpedo})
 
 
 ## The mouth of the barrel on that side, in the frame of the turret.
@@ -610,6 +674,8 @@ func _fly(before: Vector3, delta: float) -> void:
 	var reach := _their_size.z * 0.4 + float(settings.tolerance_m)
 	for bolt: Bolt in bolts.duplicate():
 		var gone := false
+		if bolt.torpedo:
+			_steer(bolt, delta)
 		if bolt.ours:
 			# The nearest they come to each other during the step.
 			var apart := before - bolt.at
@@ -617,7 +683,7 @@ func _fly(before: Vector3, delta: float) -> void:
 			var share := clampf(-apart.dot(closing) / maxf(closing.length_squared(), 0.0001), 0.0, 1.0)
 			if fighting() and (apart + closing * share).length() <= reach:
 				gone = true
-				_strike_attacker(before + (attacker - before) * share, bolt.elsewhere)
+				_strike_attacker(before + (attacker - before) * share, bolt)
 		elif bolt.strikes_in >= 0.0:
 			bolt.strikes_in -= delta
 			if bolt.strikes_in < 0.0:
@@ -631,18 +697,26 @@ func _fly(before: Vector3, delta: float) -> void:
 			bolts.erase(bolt)
 
 
-func _strike_attacker(at: Vector3, elsewhere := false) -> void:
+func _strike_attacker(at: Vector3, bolt: Bolt) -> void:
 	struck.emit(false, at)
-	if elsewhere:
+	if bolt.torpedo:
+		blown.emit(at)
+	if bolt.elsewhere:
 		return
 	if leads():
-		_damage_attacker(float((settings.player if at_turret else settings.crew).damage))
+		_damage_attacker(_blow(settings.player if at_turret else settings.crew, bolt.torpedo))
 	else:
-		told.emit({"what": "hit"})
+		told.emit({"what": "hit", "torpedo": bolt.torpedo})
 
 
-func _damage_attacker(damage_dealt: float) -> void:
-	var dealt := damage_dealt * (100.0 + float(attack.get("cannon_power", 0))) / 100.0
+## What a hit takes off the hull of the attacker: a bolt of `gunner`, or a torpedo.
+func _blow(gunner: Dictionary, torpedo: bool) -> float:
+	if torpedo:
+		return float(settings.torpedo.damage)
+	return float(gunner.damage) * (100.0 + cannon_power) / 100.0
+
+
+func _damage_attacker(dealt: float) -> void:
 	their_hull = maxf(their_hull - dealt, 0.0)
 	_taken_since += dealt
 	_provoked = true

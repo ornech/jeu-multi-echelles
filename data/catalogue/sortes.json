@@ -58,5 +58,10 @@
     "id": "cannon",
     "designation": "sort.cannon",
     "appartenir": "security"
+  },
+  {
+    "id": "torpedo",
+    "designation": "sort.torpedo",
+    "appartenir": "security"
   }
 ]

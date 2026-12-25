@@ -113,7 +113,7 @@ def parse(text: str) -> dict:
     ident_of = {letter: names[letter][0] for letter in names}
     walls: dict[tuple, set[int]] = {}
     for cell, mark in sorted(marks.items(), key=lambda item: (item[0][1], item[0][0])):
-        side = opening(cell, mark, owner)
+        side = opening(cell, mark, owner) or (corner(cell, marks, owner) if mark == EXIT else None)
         if side is None:
             what = "l'extérieur" if mark == EXIT else f"la pièce « {mark.upper()} »"
             raise FormatError(*places[cell], f"porte : aucun côté unique vers {what}")
@@ -146,6 +146,19 @@ def opening(cell: tuple[int, int], mark: str, owner: dict) -> str | None:
         if (mark == EXIT and near is None) or (mark != EXIT and near == mark.upper() != here):
             sides.append(side)
     return sides[0] if len(sides) == 1 else None
+
+
+def corner(cell: tuple[int, int], marks: dict, owner: dict) -> str | None:
+    """The side of an outer door cell in a corner of its piece, open on two sides: that of the
+    cells of the same door beside it. None if they do not tell it."""
+    beside = set()
+    for dx, dy in NEIGHBOURS.values():
+        near = (cell[0] + dx, cell[1] + dy)
+        if marks.get(near) == EXIT and owner.get(near) == owner[cell]:
+            side = opening(near, EXIT, owner)
+            if side:
+                beside.add(side)
+    return beside.pop() if len(beside) == 1 else None
 
 
 def _legend(lines: list[tuple[int, str]]) -> dict[str, tuple]:

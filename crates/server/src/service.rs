@@ -1466,6 +1466,7 @@ fn submit(
                 Err(_) => return malformed(),
             }
         }
+        "vessel.torpedo.launch" => kernel::IntentBody::TorpedoLaunch,
         "vessel.refuel.request" => kernel::IntentBody::RefuelRequest,
         "vessel.join" => {
             #[derive(serde::Deserialize)]

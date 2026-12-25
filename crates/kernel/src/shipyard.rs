@@ -45,6 +45,8 @@ pub struct EquipmentOffer {
     /// For each part.
     pub price_credits: u64,
     pub fitting_ticks: u32,
+    /// Sold one by one, each in a free slot, instead of all those of a sort at once.
+    pub by_unit: bool,
 }
 
 /// An onboard system being put aboard a vessel.
@@ -53,6 +55,8 @@ pub(crate) struct Fitting {
     pub onboard_system: String,
     /// The first identifier left to the parts of slots that were empty.
     pub first_part: EntityId,
+    /// Whether it takes one free slot, beside the parts already there.
+    pub by_unit: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,9 +186,11 @@ impl Shipyard {
             return None;
         }
         let value = |field: &str| u64::try_from(*receipt.fields.get(field)?).ok();
+        let sold = self.equipment.get(&value("offer")?)?;
         Some(Fitting {
             vessel: EntityId(value("vessel_id")?),
-            onboard_system: self.equipment.get(&value("offer")?)?.onboard_system.clone(),
+            onboard_system: sold.onboard_system.clone(),
+            by_unit: sold.by_unit,
             first_part: EntityId(PARTS_NAMESPACE + self.fitted * PARTS_PER_ORDER),
         })
     }
@@ -240,6 +246,7 @@ impl Shipyard {
             onboard_system,
             price_credits,
             fitting_ticks,
+            by_unit,
         } = fact.payload()
         {
             self.equipment.insert(
@@ -249,6 +256,7 @@ impl Shipyard {
                     onboard_system: onboard_system.clone(),
                     price_credits: *price_credits,
                     fitting_ticks: *fitting_ticks,
+                    by_unit: *by_unit,
                 },
             );
         }

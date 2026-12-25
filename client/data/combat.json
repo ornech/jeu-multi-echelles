@@ -23,9 +23,10 @@
     "pitch_deg": [-25, 80], "field_of_view": 46
   },
   "lock": {"acquire_s": 1.2, "within_deg": 4, "spread_deg": 0.6},
+  "torpedo": {"speed_m_s": 300, "turn_deg_s": 60, "range_m": 3000, "interval_s": 6, "damage": 70},
   "radar_km": [3, 100, 1000, 10000, 30000],
   "radar_start_km": 10000,
   "relay": {"interval_s": 0.1, "silence_s": 2.0},
-  "sound": {"bolt_db": -11, "impact_db": -13,
+  "sound": {"bolt_db": -11, "impact_db": -13, "torpedo_db": -6, "blast_db": -5,
     "failure_db": -15, "repaired_db": -18, "wounded_db": -17, "lost_db": -19, "bounty_db": -18}
 }

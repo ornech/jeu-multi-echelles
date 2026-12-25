@@ -10,7 +10,7 @@
     {"genres": ["capitale", "secondaire"], "rencontres_pour_mille": 100}
   ],
   "proies": [{"classe": "slocum", "part_pour_cent": 50}],
-  "effets_des_equipements": {"protection": "armor", "canon": "cannon_power", "detection": "detection", "esquive": "evasion"},
+  "effets_des_equipements": {"protection": "armor", "canon": "cannon_power", "cadence": "cannon_rate", "detection": "detection", "esquive": "evasion", "torpilles": "torpedoes"},
   "delai": 4,
   "approche": 24,
   "surprise": 4,

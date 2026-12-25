@@ -76,10 +76,10 @@ func _run() -> void:
 	desk.free()
 	var reception := "port_%d_room" % PortPlan.public_hall(fixture.port.layout)
 	var ambience = view._station_ambience
-	ambience.follow(view.position_m, reception, true, 1.0)
-	var hall_db := float(ambience.mix_state().ventilation_db)
+	ambience.follow(view.position_m, reception, true, 3.0)
+	var hall_db := float(ambience.mix_state().air_db)
 	ambience.follow(view.position_m, "airlock", true, 1.0)
-	check(float(ambience.mix_state().ventilation_db) < hall_db - 10.0, "station muffles inside vessel")
+	check(float(ambience.mix_state().air_db) < hall_db - 10.0, "station muffles inside vessel")
 	ambience.react_to_shot()
 	ambience.follow(view.position_m, reception, true, 0.1)
 	check(float(ambience.mix_state().duck) > 0.0, "shot changes ambient mix")

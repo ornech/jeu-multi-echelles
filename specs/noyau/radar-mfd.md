@@ -78,7 +78,7 @@ Le client prolonge la course de chaque plot connu d'après ses dernières images
 | --- | --- | --- | --- |
 | 1, trafic | à moins de 1 000 km, course non conflictuelle | plot vert, « TRAFIC » | un tic à l'entrée |
 | 2, attention | course conflictuelle, passage dans moins de 60 s | « ATTENTION », plot et trajectoire ambre | deux tons lents, répétés |
-| 3, danger | course conflictuelle, à moins de 50 km ou passage dans moins de 10 s | « DANGER » rouge clignotant, voyant ALARME | alarme rapide, continue |
+| 3, danger | course conflictuelle, à moins de 50 km ou passage dans moins de 10 s | « DANGER » rouge clignotant, voyant ALARME | trois appels, puis l'éclairage rouge jusqu'à la fin du danger |
 
 - Les durées sont en secondes réelles.
 - **Bande d'état** : chaque MFD en porte une, en haut, quelle que soit sa page. Elle ne montre qu'une chose, la plus pressante : combat, issue du combat, panne sèche, course conflictuelle, système hors service, trafic, sinon « VEILLE ». Elle n'écrit **jamais de phrase** : des paramètres et leur valeur (« DANGER MEC-0147 · DIST 6 177 km · PASSE 0 km · T 4 s »).

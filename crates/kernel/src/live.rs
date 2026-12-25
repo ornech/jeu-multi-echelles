@@ -260,6 +260,9 @@ impl LiveState {
         if let Some(fitting) = self.shipyard.fitting(fact.payload()) {
             self.cargo.fit(&fitting, &self.catalog);
         }
+        if let Some((vessel, torpedoes)) = self.interceptions.torpedo_spent(fact) {
+            self.cargo.spend(vessel, torpedoes);
+        }
         self.shipyard.follow(fact);
         self.guests.follow(fact);
         self.quests.follow(fact);

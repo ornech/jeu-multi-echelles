@@ -11,12 +11,12 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardAccess, AboardMarketLine, AboardState, Aftermath, Attack, AuthBody, CounterClerk,
-    CrewInvitation, CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges, HandlingTask, Hello,
-    Interception, LostGoods, NavyHail, Need, PilotContainer, PilotFlight, PilotModule, PilotState,
-    PilotVessel, PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty,
-    SignalBody, Signed, StationPasser, StationPolice, StationShot, StationTradeCounter,
-    SystemDamage, WantedNotice, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, Aftermath, Armament, Attack, AuthBody,
+    CounterClerk, CrewInvitation, CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges,
+    HandlingTask, Hello, Interception, LostGoods, NavyHail, Need, PilotContainer, PilotFlight,
+    PilotModule, PilotState, PilotVessel, PlayerInPort, Players, RadarBlip, RadarState,
+    ServerMessage, SettledBounty, SignalBody, Signed, StationPasser, StationPolice, StationShot,
+    StationTradeCounter, SystemDamage, WantedNotice, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::{broadcast, watch};
@@ -1304,6 +1304,7 @@ impl Connection {
             speech: Vec::new(),
             quests: quests.clone(),
             interception: None,
+            armament: None,
             fitting_until_ms: None,
             players: None,
         };
@@ -1768,6 +1769,14 @@ impl Connection {
             interception: port
                 .interception_of(character, tick)
                 .map(|view| interception(&**port, view, world.time.region_tick_ms)),
+            armament: port
+                .fittings_aboard(character)
+                .map(|fittings| Armament {
+                    cannon_power: fittings.cannon,
+                    cannon_rate: fittings.cannon_rate,
+                    torpedoes: fittings.torpedoes,
+                })
+                .filter(|armament| *armament != Armament::default()),
             fitting_until_ms: port
                 .fitting_until(character, tick)
                 .map(|until| until.saturating_mul(world.time.region_tick_ms)),
@@ -2039,7 +2048,6 @@ fn interception(
                 contact_ms: ms(view.contact.unwrap_or(encounter.since)),
                 until_ms: ms(encounter.until),
                 armor: view.fittings.armor,
-                cannon_power: view.fittings.cannon,
                 navy: navy.map(|(state, fires)| NavyHail {
                     state,
                     fires_ms: ms(fires),

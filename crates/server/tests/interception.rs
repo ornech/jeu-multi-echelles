@@ -781,6 +781,8 @@ fn the_parts_of_a_vessel_change_its_encounters() {
         meeting(&[("evasion", 50), ("armor", 100), ("cannon_power", 30)]).expect("attacked");
     assert_eq!(lasts(&fitted), lasts(&bare) / 2);
     assert_eq!((fitted.fittings.armor, fitted.fittings.cannon), (100, 30));
+    let (_, _, faster) = meeting(&[("cannon_rate", 200)]).expect("attacked");
+    assert_eq!(faster.fittings.cannon_rate, 200);
     let before = voyage.kernel.crew_hp(voyage.player);
     voyage.resolve(since + 1, Outcome::Escaped, ALL).unwrap();
     assert_eq!(voyage.kernel.crew_hp(voyage.player), before);

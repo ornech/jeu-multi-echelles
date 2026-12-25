@@ -233,6 +233,11 @@ enum Command {
         #[arg(long)]
         damaged: Vec<String>,
     },
+    /// Launches a torpedo of the vessel at its attacker.
+    TorpedoLaunch {
+        #[command(flatten)]
+        link: Link,
+    },
     /// Orders a paid meal in the current canteen module.
     CanteenMeal {
         #[command(flatten)]
@@ -1722,6 +1727,20 @@ async fn main() -> ExitCode {
                 Err(code) => return code,
             };
             match session.interception_resolve(&outcome, &damaged).await {
+                Ok(message) => line(&message),
+                Err(ClientError::Connection(detail)) => {
+                    refusal("client.connection_failed", &[("detail", detail)])
+                }
+                Err(ClientError::Refused(reason)) => server_refusal(&reason),
+                Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+            }
+        }
+        Command::TorpedoLaunch { link } => {
+            let mut session = match agent_session(&key, &link).await {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            match session.torpedo_launch().await {
                 Ok(message) => line(&message),
                 Err(ClientError::Connection(detail)) => {
                     refusal("client.connection_failed", &[("detail", detail)])

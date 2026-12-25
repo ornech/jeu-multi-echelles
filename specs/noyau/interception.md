@@ -12,7 +12,7 @@ Donner un risque aux trajets. Un vaisseau peut être attaqué, chargé ou non ; 
 - **Danger du lieu** : la probabilité dépend du lieu quitté ou rejoint. `dangers` est une liste ordonnée de conditions (zone, genre d'établissement, présence d'un État) ; la première qui convient donne `rencontres_pour_mille`. Un établissement qu'aucune ligne ne couvre fait échouer le chargement.
 - **Bandes** : les bandes dont le siège est dans le lieu y attaquent en premier ; sans elles, toutes le peuvent. Une bande n'attaque pas ses propres vaisseaux, et un vaisseau dont le propriétaire a son siège dans le lieu n'y risque rien.
 - **Proie** : `proies` ne laisse courir à certaines classes qu'une part du danger du lieu.
-- **Équipements** : `detection` retire une part du danger du lieu, `evasion` une part de la durée de l'attaque, `armor` une part des dégâts reçus et du risque de blessure ; `cannon_power` ajoute une part aux dégâts infligés (`docs/decisions/2026-12-24-ameliorations-de-vaisseau.md`).
+- **Équipements** : `detection` retire une part du danger du lieu, `evasion` une part de la durée de l'attaque, `armor` une part des dégâts reçus et du risque de blessure ; `cannon_power` ajoute une part aux dégâts infligés, `cannon_rate` une part à la cadence du canon (`docs/decisions/2026-12-24-ameliorations-de-vaisseau.md`, `docs/decisions/2026-12-25-canons-et-torpilles.md`).
 - `@simplification` : la position réelle de l'agresseur n'est pas prise en compte. Remplacée par les déplacements des vaisseaux pirates et le choix de leurs proies.
 
 - **Approche** : l'agresseur est détecté avant d'être à portée. L'attaque commence par un délai d'approche (`approche`), pendant lequel il ne tire pas ; la durée à tenir et le délai de réponse courent à partir de la fin de ce délai. L'équipage peut déjà répondre. La règle vaut aussi pour la marine, dont la sommation suit l'approche.
@@ -74,7 +74,7 @@ Choix de JF du 2026-12-24.
 ## 4. Ce que sait l'équipage
 Le message `aboard` donne la classe et l'immatriculation de l'agresseur, le début de l'attaque, l'heure où il sera à portée et la fin de l'attaque, puis les systèmes en panne et l'heure de leur réparation. Après l'attaque, il donne aussi la prime, les blessés et la cargaison perdue, le temps d'une réparation. Le client les annonce une fois, avec un son discret pour chacun.
 
-L'agresseur suit les niveaux d'alerte de proximité (`radar-mfd.md`, 3.5), avec le mot AGRESSEUR : « attention » pendant son approche, avec DIST et TIR (temps avant qu'il soit à portée), « danger » dès qu'il peut tirer, avec COQUE, ENNEMI et FUITE. La touche SE RENDRE (PAYER face à une marine) est sur la bande d'état des MFD. Son alarme s'entend dans tout le vaisseau, et radar en panne aussi.
+L'agresseur suit les niveaux d'alerte de proximité (`radar-mfd.md`, 3.5), avec le mot AGRESSEUR : « attention » pendant son approche, avec DIST et TIR (temps avant qu'il soit à portée), « danger » dès qu'il peut tirer, avec COQUE, ENNEMI et FUITE. La touche SE RENDRE (PAYER face à une marine) est sur la bande d'état des MFD. Son alarme s'entend dans tout le vaisseau, et radar en panne aussi. Après les trois appels du danger, l'éclairage passe au rouge dans le cockpit comme sur le pont, jusqu'à la fin du danger ; les écrans et les touches gardent leurs couleurs.
 
 ## 5. Systèmes endommagés
 L'équipage répare seul, en un temps fixe. D'ici là : propulsion en panne, ni départ, ni dégagement, ni saut ; radar en panne, plus d'image ; tourelle en panne, plus de tir. Un vol déjà lancé va à son terme.
@@ -93,6 +93,8 @@ Côté client seulement ; le noyau ne reçoit que l'issue de l'attaque.
 - Le tir est libre hors attaque et reste sans effet sur les autres vaisseaux. Il est verrouillé à quai et impossible quand la tourelle est en panne.
 - Le tireur voit la coque de son vaisseau sous lui, et les impacts reçus sur son pont. À quai, les radiateurs sont repliés et les moteurs éteints.
 - Radar en panne : aucune cible, visée à l'œil.
+- Les vaisseaux repérés sont les mêmes qu'au poste de pilotage : ceux à moins de 1 000 km, la cible, l'agresseur et les dangers, au-delà.
+- **Torpille** (touche T) : seulement contre l'agresseur accroché, à portée. Elle le suit tant que l'accrochage tient, puis va tout droit. Un délai sépare deux tirs. Chaque torpille quitte le vaisseau pour de bon : l'intention `vessel.torpedo.launch` en retire une, refusée sans attaque ou sans torpille (`interception.no_torpedo`). L'équipage géré par le jeu n'en tire pas.
 
 ## 7. Valeurs
 `data/monde-depart/pirates.json`, `data/monde-depart/marine.json`, `data/monde-depart/reputation.json`, le trésor des États dans `data/monde-depart/etats.toml` et `client/data/combat.json` (DÉCISION DE CONCEPTION, provisoire). Un tick vaut 2,5 s réelles.
@@ -135,6 +137,7 @@ Tests `crates/server/tests/interception.rs`.
 - IN-T32 : un saut est accepté pendant l'approche et met fin à l'attaque ; à portée, il est refusé.
 - IN-T33 : le radar nomme la bande des pirates ; rejoints transpondeur coupé, ils sont à portée et ne tirent qu'après la surprise ; pas de deuxième prime pendant le répit ; le vaisseau reste ensuite à la dérive.
 - IN-T34 : rejoints transpondeur allumé, ils fuient ou tirent aussitôt.
+- IN-T35 : une torpille se lance pendant une attaque seulement ; chaque tir en retire une, et sans torpille il est refusé (`crates/world/tests/shipyard.rs`).
 
 ## 9. Hors périmètre
 Attaque des établissements eux-mêmes, réparation par le joueur, combat entre joueurs.

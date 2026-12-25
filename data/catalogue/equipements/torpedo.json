@@ -1,0 +1,13 @@
+{
+  "id": "torpedo",
+  "designation": "onboard_system.torpedo",
+  "sorte": "torpedo",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "shipyard_improvement_calibration",
+  "remplace_par": "des équipements dont la masse, l'énergie et les effets sont calculés à partir de caractéristiques sourcées",
+  "proprietes": {
+    "torpedoes": 1
+  }
+}

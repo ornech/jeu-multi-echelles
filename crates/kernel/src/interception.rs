@@ -27,6 +27,8 @@ pub(crate) const WOUNDED: &str = "vessel.interception.crew.wounded";
 pub(crate) const BAIL: &str = "vessel.interception.bail.settled";
 /// The transponder of a vessel switched on or off.
 pub(crate) const TRANSPONDER: &str = "vessel.transponder.set";
+/// A torpedo leaves the vessel for good.
+pub(crate) const TORPEDO: &str = "vessel.torpedo.launched";
 const VERSION: u32 = 1;
 
 /// The rules of the encounters, from the data of the starting world. Durations in ticks.
@@ -107,10 +109,14 @@ pub struct Fittings {
     pub armor: u32,
     /// Added to the blows of its cannon.
     pub cannon: u32,
+    /// Added to the rate of fire of its cannon.
+    pub cannon_rate: u32,
     /// Attacks it sees coming early enough to avoid them.
     pub detection: u32,
     /// Taken off what it must hold out for to escape.
     pub evasion: u32,
+    /// Not a percentage: the torpedoes left aboard.
+    pub torpedoes: u32,
 }
 
 /// The properties of the catalogue the fittings are read from.
@@ -118,8 +124,10 @@ pub struct Fittings {
 pub struct FittingProperties {
     pub armor: String,
     pub cannon: String,
+    pub cannon_rate: String,
     pub detection: String,
     pub evasion: String,
+    pub torpedoes: String,
 }
 
 /// What is left of `whole` once `percent` of it is taken off.
@@ -414,7 +422,7 @@ impl InterceptionDue {
 }
 
 impl Interceptions {
-    const FACTS: [&'static str; 6] = [DRAWN, ENDED, BOUNTY, WOUNDED, BAIL, TRANSPONDER];
+    const FACTS: [&'static str; 7] = [DRAWN, ENDED, BOUNTY, WOUNDED, BAIL, TRANSPONDER, TORPEDO];
 
     pub(crate) fn is_unused(&self) -> bool {
         self.policy.is_none() && self.silent.is_empty()
@@ -429,7 +437,7 @@ impl Interceptions {
         self.policy.as_ref().map(|policy| &policy.fittings)
     }
 
-    pub fn fact_types() -> [TypeRef; 6] {
+    pub fn fact_types() -> [TypeRef; 7] {
         Self::FACTS.map(|name| TypeRef {
             name: name.into(),
             version: VERSION,
@@ -524,6 +532,24 @@ impl Interceptions {
 
     pub(crate) fn transponder_set(vessel: EntityId, on: bool) -> DeclaredFact {
         declared(TRANSPONDER, [("vessel_id", vessel.0), ("on", on.into())])
+    }
+
+    pub(crate) fn torpedo_launched(vessel: EntityId) -> DeclaredFact {
+        declared(TORPEDO, [("vessel_id", vessel.0)])
+    }
+
+    /// The vessel a launch takes a torpedo from, and the property that counts them.
+    pub(crate) fn torpedo_spent(&self, fact: &Fact) -> Option<(EntityId, &str)> {
+        let FactPayload::Declared(declared) = fact.payload() else {
+            return None;
+        };
+        if declared.fact.name != TORPEDO {
+            return None;
+        }
+        Some((
+            entity(declared, "vessel_id")?,
+            &self.fitting_properties()?.torpedoes,
+        ))
     }
 
     pub(crate) fn bail_settled(

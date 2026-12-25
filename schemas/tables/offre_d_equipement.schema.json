@@ -20,6 +20,9 @@
       "type": "integer",
       "minimum": 0
     },
+    "a_l_unite": {
+      "type": "boolean"
+    },
     "statut": {
       "type": "string",
       "minLength": 1

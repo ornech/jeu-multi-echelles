@@ -241,6 +241,9 @@ func _paint_elevation(middle: Vector2) -> void:
 		draw_circle(at, 3.0, _colour(chosen))
 	_write(Vector2(middle.x, middle.y - RADIUS - 18.0), texts.text("client.turret.elevation",
 			{"v": "%+d" % roundi(rad_to_deg(combat.pitch))}), colour, 0.5)
+	_write(Vector2(middle.x, middle.y + RADIUS + 26.0), texts.text("client.turret.torpedoes",
+			{"v": combat.torpedoes}), LOCKED if combat.can_launch()
+			else INK if combat.torpedoes > 0 else DIM, 0.5)
 
 
 ## How far from the centre of the scope a distance is, from 0 to 1.

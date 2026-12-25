@@ -30,6 +30,7 @@ const Bubble := preload("res://deck/bubble.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
 const VesselAmbience := preload("res://deck/vessel_ambience.gd")
+const StationAmbience := preload("res://deck/station_ambience.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const WorldStore := preload("res://scripts/world_store.gd")
@@ -3312,6 +3313,11 @@ func test_polo_cockpit() -> bool:
 			"polo cockpit nose: %s" % [view.plan.nose])
 	var bridge_rect: Rect2 = bridge.rect
 	expect(bridge.look.get("cockpit_texture") is Texture2D, "missing Polo cockpit texture")
+	# Regression: the painted cockpit stayed lit as usual while the rest of the vessel went red.
+	view.red_share = 1.0
+	expect(view._drawing._painted_cockpit.modulate != Color.WHITE and view._ambient.color.r > view._ambient.color.b * 3.0,
+			"the red light leaves the cockpit out")
+	view.red_share = 0.0
 	expect(bridge_rect.size == Vector2(3.0, 3.0), "polo bridge rectangle: %s" % bridge_rect)
 	var bridge_left: float = bridge_rect.position.x
 	var nose_left := bridge_left
@@ -8376,18 +8382,15 @@ func test_vessel_ambience() -> bool:
 	var ambience := VesselAmbience.new()
 	root.add_child(ambience)
 	expect(Time.get_ticks_msec() - before < 100, "making the sounds holds the picture")
-	while ambience.mix_state().is_empty() and Time.get_ticks_msec() - before < 20000:
-		ambience.follow("cargo_hold", 0.0, true, 5.0)
-		await process_frame
-	print("vessel sounds made in %d ms" % (Time.get_ticks_msec() - before))
+	ambience.follow("cargo_hold", 0.0, true, 5.0)
 	var hold := ambience.mix_state()
-	expect(hold.has("whistle") and not hold.has("rumble"), "the hold, coasting, gives %s" % hold)
+	expect(hold.has("hull") and not hold.has("engines"), "the hold, coasting, gives %s" % hold)
 	ambience.follow("engine_room", 1.0, true, 5.0)
 	var full: Dictionary = ambience.mix_state()
-	expect(full.has("throb") and not full.has("whistle"), "the engine room gives %s" % full)
+	expect(full.has("machinery") and not full.has("hull"), "the engine room gives %s" % full)
 	for i in 3:
 		ambience.follow("engine_room", 0.1, true, 5.0)
-	expect(ambience.mix_state().throb < full.throb - 3.0, "a light thrust is as loud as a full one")
+	expect(ambience.mix_state().engines < full.engines - 3.0, "a light thrust is as loud as a full one")
 	ambience.follow("bridge", 0.0, true, 5.0)
 	expect(ambience.mix_state().is_empty(), "the bridge, coasting, is not silent")
 	ambience.follow("cargo_hold", 1.0, true, 5.0)
@@ -8395,6 +8398,35 @@ func test_vessel_ambience() -> bool:
 	expect(ambience.mix_state().is_empty(), "the vessel is heard from outside")
 	ambience.free()
 	return true
+
+
+## A station is heard through the people and the air of each room, and through its machinery: a hall
+## is busier than a gallery, and nobody is heard where people sleep.
+func test_station_ambience() -> bool:
+	var ambience := StationAmbience.new()
+	ambience.configure(Piece.new(), {"modules": [{"id": 1, "function": "hall public"},
+			{"id": 2, "function": "galerie"}, {"id": 3, "function": "dortoir"},
+			{"id": 4, "role": "berth"}]})
+	root.add_child(ambience)
+	var crowd: Array[float] = []
+	for room in [1, 2, 3]:
+		ambience.follow(Vector2.ZERO, "port_%d_room" % room, true, 5.0)
+		crowd.append(float(ambience.mix_state().crowd_db))
+		expect(ambience.mix_state().air_db > -40.0, "no air in the room %d" % room)
+	expect(crowd[0] > crowd[1] + 3.0 and crowd[2] <= StationAmbience.SILENT_DB,
+			"the crowd is heard at %s" % [crowd])
+	expect(ambience._machinery.playing, "the berth is silent")
+	ambience.follow(Vector2.ZERO, "port_1_room", false, 5.0)
+	expect(not ambience._machinery.playing and not ambience._layers["crowd"].playing,
+			"the station is heard in flight")
+	ambience.free()
+	return true
+
+
+## Any room of a station, for its place.
+class Piece:
+	func piece_named(_name: String) -> Dictionary:
+		return {"rect": Rect2(0, 0, 4, 4)}
 
 
 func test_cockpit_sounds() -> bool:
@@ -8650,6 +8682,30 @@ func test_attack_alarm() -> bool:
 	return true
 
 
+## A danger sounds three times, then stops by itself: the light turns red for as long as it lasts.
+func test_red_light() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	view.set_process(false)
+	var fight := _fight()
+	view.watch_combat(fight)
+	view._process(5.0)
+	expect(view.sound.mix_state().alarm == 3 and view.red_share == 0.0,
+			"the light changes before the calls are over")
+	var calls: AudioStreamPlayer = view.sound._alarms[3]
+	expect(not (calls.stream as AudioStreamOggVorbis).loop, "the danger sounds without end")
+	calls.finished.emit()
+	view._process(5.0)
+	expect(view.sound.mix_state().alarm == 0 and view.lamp.lit(), "the calls go on")
+	expect(view.red_share == 1.0 and view.cabin.modulate != Color.WHITE, "the light is not red")
+	fight.surrender()
+	view._process(5.0)
+	expect(view.red_share == 0.0 and view.cabin.modulate == Color.WHITE,
+			"the light stays red after the danger")
+	view.free()
+	fight.free()
+	return true
+
+
 ## The RADAR page: a click chooses a contact on the circle or in the list; the scale follows it;
 ## the button of the page joins it.
 func test_radar_page_clicked() -> bool:
@@ -8762,12 +8818,13 @@ func test_attack_outcomes() -> bool:
 func test_fitted_vessel() -> bool:
 	var blows := func(armor: int, power: int) -> Array:
 		var message := _attacked_message()
-		message.interception.attack.merge({"armor": armor, "cannon_power": power})
+		message.interception.attack.armor = armor
+		message.armament = {"cannon_power": power, "cannon_rate": 0, "torpedoes": 0}
 		var fight := Combat.new()
 		fight.take(message, 24.0)
 		var hull := [fight.our_hull, fight.their_hull]
 		fight._strike_us(Vector3.ZERO)
-		fight._strike_attacker(Vector3.ZERO)
+		fight._strike_attacker(Vector3.ZERO, Combat.Bolt.new())
 		var lost := [hull[0] - fight.our_hull, hull[1] - fight.their_hull]
 		fight.free()
 		return lost
@@ -8775,6 +8832,78 @@ func test_fitted_vessel() -> bool:
 	var fitted: Array = blows.call(40, 50)
 	expect(is_equal_approx(fitted[0], bare[0] * 0.6), "armor: %s, %s" % [bare, fitted])
 	expect(is_equal_approx(fitted[1], bare[1] * 1.5), "cannon: %s, %s" % [bare, fitted])
+	return true
+
+
+## A faster cannon fires more often, in a fight as outside of one.
+func test_cannon_rate() -> bool:
+	var shots := func(rate: int) -> int:
+		var fight := Combat.new()
+		fight.take({"vessel_class": "vessel_class.nansen", "armament": {"cannon_rate": rate}}, 24.0)
+		fight.at_turret = true
+		fight.trigger = true
+		var count := [0]
+		fight.fired.connect(func(_ours: bool) -> void: count[0] += 1)
+		for step in 600:
+			fight.step(1.0 / 60.0)
+		fight.free()
+		return count[0]
+	var bare: int = shots.call(0)
+	expect(absi(shots.call(100) - 2 * bare) <= 2, "twice the rate")
+	expect(absi(shots.call(200) - 3 * bare) <= 6, "three times: %d, %d" % [bare, shots.call(200)])
+	return true
+
+
+## A torpedo leaves from the turret only, on the attacker locked and in range; it follows the
+## attacker, hurts it far more than a shot, and there is one less aboard.
+func test_torpedo() -> bool:
+	var message := _attacked_message()
+	message.armament = {"cannon_power": 0, "cannon_rate": 0, "torpedoes": 2}
+	var fight := Combat.new()
+	fight.take(message, 24.0)
+	fight.contact_s = 0.0
+	fight._elapsed = float(fight.settings.arrival_s)
+	var away := []
+	var blown := [0]
+	fight.launched.connect(func(from_here: bool) -> void: away.append(from_here))
+	fight.blown.connect(func(_at: Vector3) -> void: blown[0] += 1)
+	fight.launch()
+	expect(away.is_empty(), "nobody at the turret")
+	fight.at_turret = true
+	fight.launch()
+	expect(away.is_empty(), "no lock, no torpedo")
+	var held := func() -> void:
+		fight.designate({"id": "x", "at": fight.attacker, "hostile": true})
+		if not fight.tracking:
+			fight.toggle_lock()
+	var guard := 0
+	while not fight.can_launch() and guard < 1200:
+		held.call()
+		fight.step(1.0 / 60.0)
+		guard += 1
+	expect(fight.can_launch(), "locked and in range")
+	fight.launch()
+	expect(away == [true] and fight.torpedoes == 1, "launched: %s" % [away])
+	fight.launch()
+	expect(away.size() == 1, "one at a time")
+	var before: float = fight.their_hull
+	guard = 0
+	while blown[0] == 0 and guard < 900:
+		held.call()
+		fight.step(1.0 / 60.0)
+		guard += 1
+	expect(blown[0] == 1, "it follows the attacker")
+	expect(before - fight.their_hull >= 10.0 * float(fight.settings.player.damage),
+			"a weapon of war: %s" % [before - fight.their_hull])
+	# Another player's torpedo is seen and heard, but only its hit told is counted.
+	var left: float = fight.their_hull
+	fight.hear({"what": "bolt", "ours": true, "at": [0, 0, -5], "velocity": [0, 0, -300],
+			"life": 10.0, "torpedo": true})
+	expect(away == [true, false] and fight.torpedoes == 1, "launched elsewhere")
+	fight.hear({"what": "hit", "torpedo": true})
+	expect(is_equal_approx(left - fight.their_hull, minf(left, float(fight.settings.torpedo.damage))),
+			"the hit told")
+	fight.free()
 	return true
 
 
@@ -9172,6 +9301,37 @@ func test_turret_repaired_after_a_defeat() -> bool:
 		fight.step(1.0 / 60.0)
 	expect(not fight.showing() and fight.turret_works() and fight.radar_works(),
 			"the systems stay broken after their repair")
+	fight.free()
+	return true
+
+
+## A vessel seen from the cockpit is seen from the turret turned the same way, at the same place on
+## the sky, and the other way round (regression: the turret showed the selected target only).
+func test_same_vessels_from_both_posts() -> bool:
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(-6.0e7, 0), Time.get_ticks_msec())
+	view.radar.receive(_radar_message(1, [_blip(3.0e5, 4.0e5, "R01"), _blip(-2.0e5, 0.0, "R02"),
+			_blip(-2.5e5, 0.0, ""), _blip(-2.5e7, 0.0, "R03")]), Time.get_ticks_msec())
+	var seen := []
+	for manned: bool in [false, true]:
+		view.man_turret(manned)
+		await _redrawn(view)
+		expect(view.glass.is_visible_in_tree() and view.glass.manned == manned,
+				"the vessels are not drawn, turret %s" % manned)
+		seen.append(view.glass.contacts(Time.get_ticks_msec()).filter(view.glass.is_drawn).map(
+				func(contact: Dictionary) -> String: return contact.blip.registration))
+	expect(seen[0].size() == 3 and seen[0] == seen[1], "the posts differ: %s" % [seen])
+	# The sight already marks the target selected.
+	view.instruments.step_target(1)
+	view._process(0.016)
+	expect(view.glass.marked == [view.instruments.selected], "marked twice: %s" % [view.glass.marked])
+	view.free()
 	fight.free()
 	return true
 

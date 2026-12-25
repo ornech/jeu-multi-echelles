@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.torpedo.launched.v1.schema.json",
+  "title": "vessel.torpedo.launched",
+  "description": "A torpedo leaves a vessel for good (specs/noyau/interception.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Vessel."
+    }
+  }
+}

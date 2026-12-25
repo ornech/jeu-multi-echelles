@@ -166,6 +166,11 @@ func command_vessel(module: int, vessel: int) -> Dictionary:
 			"--vessel", str(vessel)]))
 
 
+## The gunner has launched a torpedo.
+func torpedo_launch() -> Dictionary:
+	return _intent(PackedStringArray(["torpedo-launch"]))
+
+
 func police_bail() -> Dictionary:
 	return _intent(PackedStringArray(["police-bail"]))
 

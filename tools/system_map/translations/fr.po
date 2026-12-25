@@ -819,6 +819,9 @@ msgstr "destination programmée"
 msgid "fact.vessel.docking.completed"
 msgstr "amarrage effectué"
 
+msgid "fact.vessel.torpedo.launched"
+msgstr "torpille lancée"
+
 msgid "fact.vessel.flight.arrived"
 msgstr "vaisseau arrivé"
 
@@ -1698,17 +1701,38 @@ msgstr "Blindage lourd"
 msgid "onboard_system.cannon_heavy"
 msgstr "Canon lourd"
 
+msgid "onboard_system.cannon_rapid"
+msgstr "Canon rapide"
+
+msgid "onboard_system.cannon_burst"
+msgstr "Canon à cadence élevée"
+
+msgid "onboard_system.cannon_rotary"
+msgstr "Canon rotatif"
+
+msgid "onboard_system.torpedo"
+msgstr "Torpille"
+
 msgid "sort.armor"
 msgstr "Blindage"
 
 msgid "sort.cannon"
 msgstr "Canon"
 
+msgid "sort.torpedo"
+msgstr "Torpille"
+
 msgid "property.armor"
 msgstr "Protection"
 
 msgid "property.cannon_power"
 msgstr "Puissance du canon"
+
+msgid "property.cannon_rate"
+msgstr "Cadence de tir"
+
+msgid "property.torpedoes"
+msgstr "Torpilles"
 
 msgid "property.detection"
 msgstr "Détection"
@@ -1718,6 +1742,9 @@ msgstr "Esquive"
 
 msgid "unit.percent"
 msgstr "%"
+
+msgid "unit.piece"
+msgstr "unités"
 
 msgid "fact.definition.equipment_offer"
 msgstr "équipement en vente au chantier naval défini"

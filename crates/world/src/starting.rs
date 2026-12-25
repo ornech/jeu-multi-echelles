@@ -461,8 +461,10 @@ fn interception_policy(
         fittings: kernel::FittingProperties {
             armor: effect("protection")?,
             cannon: effect("canon")?,
+            cannon_rate: effect("cadence")?,
             detection: effect("detection")?,
             evasion: effect("esquive")?,
+            torpedoes: effect("torpilles")?,
         },
         delay: ticks("delai")?,
         duration: ticks("duree")?,

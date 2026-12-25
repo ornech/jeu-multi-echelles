@@ -37,14 +37,16 @@
     },
     "effets_des_equipements": {
       "type": "object",
-      "description": "Propriétés du catalogue, en pour cent, par lesquelles les équipements d'un vaisseau changent une rencontre.",
+      "description": "Propriétés du catalogue, en pour cent sauf mention contraire, par lesquelles les équipements d'un vaisseau changent une rencontre.",
       "properties": {
         "protection": {"type": "string", "minLength": 1, "description": "Part retirée aux dégâts et au risque de blessure."},
         "canon": {"type": "string", "minLength": 1, "description": "Part ajoutée aux dégâts infligés."},
+        "cadence": {"type": "string", "minLength": 1, "description": "Part ajoutée à la cadence de tir de la tourelle."},
         "detection": {"type": "string", "minLength": 1, "description": "Part retirée à la chance de rencontre."},
-        "esquive": {"type": "string", "minLength": 1, "description": "Part retirée à la durée de l'attaque."}
+        "esquive": {"type": "string", "minLength": 1, "description": "Part retirée à la durée de l'attaque."},
+        "torpilles": {"type": "string", "minLength": 1, "description": "Nombre de torpilles à bord ; un nombre, non un pour cent."}
       },
-      "required": ["protection", "canon", "detection", "esquive"],
+      "required": ["protection", "canon", "cadence", "detection", "esquive", "torpilles"],
       "additionalProperties": false
     },
     "delai": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Ticks entre le départ ou l'émergence et la détection de l'agresseur."},

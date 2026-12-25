@@ -147,6 +147,8 @@ const PISTOL_RESERVE := 48
 const PISTOL_RELOAD_SECONDS := 1.0
 const CORPSE_LIFETIME_SECONDS := 120.0
 const AMBIENT := Color(0.44, 0.49, 0.60)
+## The light of the vessel while a danger lasts, as in a submarine.
+const RED_AMBIENT := Color(0.72, 0.17, 0.14)
 ## The client function of a carried lamp, and the metres its beam lights around the character.
 const LIGHT := "eclairer"
 const HAND_LAMP_RADIUS := 4.0
@@ -364,6 +366,15 @@ var _shot_visual_seed := 0
 var _shot_cooldown_left := 0.0
 var _shot_layer: Layer
 var _shot_sound: ShotSound
+## How red the light is, 0 to 1.
+var red_share := 0.0:
+	set(share):
+		red_share = share
+		if _ambient != null:
+			_ambient.color = AMBIENT.lerp(RED_AMBIENT, share)
+		if _drawing != null:
+			_drawing.redden(share)
+var _ambient: CanvasModulate
 var _station_ambience: StationAmbience
 var _vessel_ambience := VesselAmbience.new()
 var _port_signs: PortSigns
@@ -5204,6 +5215,7 @@ func _clear_world() -> void:
 	_needs.lying = false
 	_paid_meal = false
 	_station_ambience = null
+	_ambient = null
 	_port_signs = null
 	_police_projectiles = null
 	_police_deployment = null
@@ -5455,9 +5467,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 			_shot_hit_avatar = avatar
 			_shot_hit_left = 0.18)
 	_background()
-	var ambient := CanvasModulate.new()
-	ambient.color = AMBIENT
-	_world.add_child(ambient)
+	_ambient = CanvasModulate.new()
+	_world.add_child(_ambient)
 	var drawing := DeckDrawing.new()
 	_drawing = drawing
 	_world.add_child(drawing)
@@ -5474,6 +5485,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_vessel_plan.build_shell()
 	_starfield.bow = _vessel_plan.bow()
 	drawing.build(_vessel_plan)
+	red_share = red_share
 	_interaction_layer = Layer.new()
 	_interaction_layer.z_index = 4
 	_interaction_layer.painter = _paint_interaction

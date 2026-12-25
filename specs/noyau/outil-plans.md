@@ -35,7 +35,7 @@ B bay_1 module_bay
 - **Grille** : la première suite de lignes non vides hors commentaire. La colonne k est x = k, la ligne k est y = k, en mètres, origine au coin avant-bâbord comme dans la fiche. `.` ou une espace : hors pièce.
 - **Pièce** : une lettre majuscule. Ses cases, portes comprises, forment un seul rectangle.
 - **Porte** : dans une case d'une pièce, le long d'une cloison, la lettre **minuscule de la pièce où mène la porte** (dans l'exemple, `o` dans la cabine mène au couloir, `s`, `n` et `b` dans le couloir mènent aux pièces voisines). Une porte s'écrit d'un seul côté de la cloison. La case doit toucher cette pièce d'un seul côté. Des cases de porte contiguës, de même lettre, sur la même cloison, forment une seule porte.
-- **Porte extérieure** : `*` dans une case d'une pièce qui touche l'extérieur d'un seul côté ; des `*` contigus sur la même cloison forment une seule porte.
+- **Porte extérieure** : `*` dans une case d'une pièce qui touche l'extérieur d'un seul côté ; des `*` contigus sur la même cloison forment une seule porte. Dans un angle, ouvert de deux côtés, un `*` suit la cloison des `*` voisins.
 - L'épaisseur d'une porte ne se dessine pas : relue, elle vaut 1 m. L'aller-retour (OP-I2) compare les portes sans leur épaisseur.
 - **Légende** : après la grille, une ligne par lettre : `lettre id genre [catégorie] [private] `@x,y,largeur,hauteur``. Le rectangle explicite conserve les pièces dont chaque case porte une porte, et `private` conserve la cabine du capitaine. Une lettre sans légende est une erreur.
 - Au plus 26 pièces : une classe qui en a plus ne se dessine pas en ASCII (`trop de pièces`), mais figure dans la page HTML.

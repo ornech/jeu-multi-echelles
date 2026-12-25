@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use kernel::{EntityId, Intent, IntentBody, IntentRejection, Kernel};
+use kernel::{EntityId, FactPayload, Intent, IntentBody, IntentRejection, Kernel};
 use starting_world::Sources;
 
 fn root() -> PathBuf {
@@ -319,7 +319,12 @@ fn every_part_on_sale_is_fitted_and_holds_the_vessel_at_its_berth() {
                 "shipyard.work_under_way"
             );
             let views = kernel.equipment_offer_views(character, station);
-            assert!(views.iter().all(|other| other.offer != sold.offer));
+            let by_unit = |id| {
+                let mut all = kernel.equipment_offers();
+                all.any(|(known, offer)| known == id && offer.by_unit)
+            };
+            let again = views.iter().any(|other| other.offer == sold.offer);
+            assert!(!again || by_unit(sold.offer), "{}", sold.designation);
 
             // The same parts come back from the facts.
             kernel.advance_to(10).unwrap();
@@ -427,4 +432,170 @@ fn a_vessel_leaves_only_once_its_parts_are_fitted() {
     assert_eq!(early.unwrap_err().reason(), "departure.at_shipyard");
     kernel.advance_to(until).unwrap();
     kernel.submit_intent(until, &departure(until)).unwrap();
+}
+
+/// The rich player's world, with an attack around every place.
+fn hunted() -> (Kernel, EntityId) {
+    let loaded = world::starting::load_files(&root(), &sources(1_000_000_000)).unwrap();
+    let character = loaded
+        .kernel
+        .controlled_character(&loaded.accounts[0])
+        .unwrap();
+    let definitions = loaded
+        .kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .map(|fact| fact.payload())
+        .filter(|payload| {
+            payload.is_definition()
+                || matches!(
+                    payload,
+                    FactPayload::FactTypeDefined(_) | FactPayload::RuleDefined(_)
+                )
+        })
+        .cloned()
+        .collect();
+    let layouts = loaded
+        .layouts
+        .places()
+        .map(|place| {
+            let layout = loaded.layouts.layout(place).unwrap().unwrap();
+            (place, places::GENERATOR_VERSION.to_owned(), layout)
+        })
+        .collect();
+    let mut policies = loaded.sources.policies();
+    let pirates = policies.interception.as_mut().unwrap();
+    for territory in pirates.territories.values_mut() {
+        territory.chance = 1000;
+    }
+    pirates.prey.clear();
+    let mut kernel = Kernel::from_genesis("r1", definitions).unwrap();
+    kernel
+        .import_zero_state_with_layouts(loaded.objects.clone(), policies, layouts)
+        .unwrap();
+    (kernel, character)
+}
+
+/// IN-T35: what is sold by the unit is bought one at a time as long as a slot is free, by the classes
+/// that have the slots; each launch spends one, and only in an encounter.
+#[test]
+fn torpedoes_are_bought_one_by_one_and_spent_one_by_one() {
+    let (mut kernel, character) = hunted();
+    let (station, module) = at_the_counter(&mut kernel, character);
+    let by_unit = |kernel: &Kernel| {
+        let ids: Vec<_> = kernel
+            .equipment_offers()
+            .filter(|(_, offer)| offer.by_unit)
+            .map(|(id, _)| id)
+            .collect();
+        let mut views = kernel.equipment_offer_views(character, station);
+        views.retain(|view| ids.contains(&view.offer));
+        views
+    };
+    let mut order = 0;
+    let mut submit = |kernel: &mut Kernel, tick: u64, body: IntentBody| {
+        order += 1;
+        let intent = Intent {
+            intent_id: format!("order-{order}"),
+            character,
+            session_character: character,
+            body,
+        };
+        let sent = kernel.submit_intent(tick, &intent).map(|_| ());
+        sent.map_err(|rejection| rejection.reason())
+    };
+    // Some classes have no room for them, others have several slots.
+    let most = offers(&kernel).into_iter().map(|(offer, _)| {
+        let mut owner = kernel.clone();
+        let purchase = IntentBody::VesselOrder {
+            module,
+            offer,
+            trade_in: false,
+        };
+        submit(&mut owner, 2, purchase).unwrap();
+        (by_unit(&owner).first().map(|view| view.offer), owner)
+    });
+    let (without, with): (Vec<_>, Vec<_>) = most.partition(|(torpedo, _)| torpedo.is_none());
+    assert!(!without.is_empty() && !with.is_empty());
+    let (torpedo, mut kernel) = with.into_iter().next_back().unwrap();
+    let buy = IntentBody::EquipmentOrder {
+        module,
+        offer: torpedo.unwrap(),
+    };
+    let aboard = |kernel: &Kernel| kernel.fittings_aboard(character).unwrap().torpedoes;
+
+    let mut tick = 2;
+    while let Some(view) = by_unit(&kernel).into_iter().next() {
+        assert_eq!(
+            (view.parts, view.changes[0].after),
+            (1, aboard(&kernel) as i64 + 1)
+        );
+        submit(&mut kernel, tick, buy.clone()).unwrap();
+        assert_eq!(aboard(&kernel) as i64, view.changes[0].after);
+        tick = kernel.fitting_until(character, tick).unwrap();
+        kernel.advance_to(tick).unwrap();
+    }
+    let bought = aboard(&kernel);
+    assert!(bought > 1);
+    assert_eq!(
+        submit(&mut kernel, tick, buy).unwrap_err(),
+        "shipyard.no_free_slot"
+    );
+
+    let launch = || IntentBody::TorpedoLaunch;
+    let away = IntentBody::StationPresence {
+        module,
+        x_mm: 1000,
+        y_mm: 1000,
+        armed: false,
+        present: false,
+    };
+    submit(&mut kernel, tick, away).unwrap();
+    for piece in kernel.vessel_view(character).unwrap().plan.pieces {
+        let _ = submit(
+            &mut kernel,
+            tick,
+            IntentBody::RoomMove { room: piece.piece },
+        );
+        if kernel.pilot_view(character, 2) != kernel::PilotView::Unavailable {
+            break;
+        }
+    }
+    assert_eq!(
+        submit(&mut kernel, tick, launch()).unwrap_err(),
+        "interception.none"
+    );
+    let rest = kernel::Rest::Awake;
+    submit(&mut kernel, tick, IntentBody::Rest { rest }).unwrap();
+    let docks = kernel.docks();
+    let elsewhere = docks.iter().find(|(place, _, _)| *place != station);
+    let departure = IntentBody::ClearanceOrder {
+        destination: elsewhere.unwrap().1.clone(),
+        acceleration_mm_s2: 9_810,
+        distance_m: 100_000,
+    };
+    submit(&mut kernel, tick, departure).unwrap();
+    let snapshot = kernel.snapshot(tick).unwrap();
+    let met = (tick..tick + 60).find(|tick| {
+        kernel.advance_to(*tick).unwrap();
+        let view = kernel.interception_of(character, *tick);
+        view.is_some_and(|view| view.encounter.is_some())
+    });
+    let tick = met.expect("an attack");
+    for left in (0..bought).rev() {
+        submit(&mut kernel, tick, launch()).unwrap();
+        assert_eq!(aboard(&kernel), left);
+    }
+    assert_eq!(
+        submit(&mut kernel, tick, launch()).unwrap_err(),
+        "interception.no_torpedo"
+    );
+
+    // Spent for good: the facts give the same vessel back.
+    kernel.advance_to(tick + 1).unwrap();
+    let log = kernel.fact_log().clone();
+    let head = log.head();
+    let restored = Kernel::restore(&snapshot, log, head).expect("replayed");
+    assert_eq!(aboard(&restored), 0);
 }

@@ -40,6 +40,12 @@ var clear := Rect2()
 ## The rise of the dashboard in the middle, that hides what is behind.
 var sill := Rect2()
 var figures := true
+## At the turret: the vessels alone, seen as from the cockpit.
+var manned := false
+## Without a radar a vessel is a light, without mark nor name.
+var radar_works := true
+## The vessels the sight already marks, by registration.
+var marked: Array[String] = []
 var zoom := 1.0
 ## The room taken by the aim, then by each label written.
 var _labels: Array[Rect2] = []
@@ -57,6 +63,10 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var centre := size / 2.0
+	if manned:
+		_labels = [Rect2(centre, Vector2.ZERO).grow(AIM)]
+		_paint_contacts(font)
+		return
 	var faint := Color(HUD, 0.55)
 	draw_arc(centre, 9.0, 0.0, TAU, 32, faint, 1.2, true)
 	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:
@@ -219,7 +229,8 @@ func _paint_contacts(font: Font) -> void:
 		if light > 0.0:
 			draw_circle(at, 2.0 + 3.0 * light, Color(DRIVE, 0.3 * light), true, -1.0, true)
 			draw_circle(at, 1.0 + light, Color(DRIVE, light), true, -1.0, true)
-		if framed >= int(contact_settings.framed):
+		if framed >= int(contact_settings.framed) or not radar_works \
+				or contact.blip.registration in marked:
 			continue
 		framed += 1
 		var danger := radar.level_of(contact.blip)

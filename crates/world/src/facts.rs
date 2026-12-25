@@ -975,6 +975,7 @@ fn equipment_offers(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, Loa
             price_credits: r.number("prix")?,
             fitting_ticks: u32::try_from(r.number("delai_de_pose")?)
                 .map_err(|_| r.bad("delai_de_pose"))?,
+            by_unit: r.row.get("a_l_unite").and_then(Value::as_bool) == Some(true),
         });
     }
     Ok(out)

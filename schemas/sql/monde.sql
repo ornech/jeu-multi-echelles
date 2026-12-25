@@ -1062,6 +1062,7 @@ create table monde."offre_d_equipement" (
   "boutique" text not null check (length("boutique") > 0),
   "prix" bigint not null check ("prix" >= 0),
   "delai_de_pose" bigint not null check ("delai_de_pose" >= 0),
+  "a_l_unite" boolean,
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   "provisoire" text check (length("provisoire") > 0),

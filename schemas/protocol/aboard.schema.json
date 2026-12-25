@@ -701,6 +701,17 @@
       "minimum": 0,
       "description": "End of the work the shipyard does on the vessel, in world time."
     },
+    "armament": {
+      "type": "object",
+      "description": "What the vessel fights with beyond its first cannon; absent when it has nothing more (specs/noyau/interception.md).",
+      "additionalProperties": false,
+      "required": ["cannon_power", "cannon_rate", "torpedoes"],
+      "properties": {
+        "cannon_power": {"type": "integer", "minimum": 0, "description": "Percentage added to the damage of the cannon."},
+        "cannon_rate": {"type": "integer", "minimum": 0, "description": "Percentage added to its rate of fire."},
+        "torpedoes": {"type": "integer", "minimum": 0, "description": "Torpedoes left aboard."}
+      }
+    },
     "interception": {
       "type": "object",
       "description": "The attack the vessel undergoes and its systems out of order (specs/noyau/interception.md, section 4).",
@@ -720,7 +731,6 @@
             "until_ms": {"type": "integer", "minimum": 0},
             "fires_ms": {"type": "integer", "minimum": 0, "description": "The moment the pirates the vessel came to open fire; absent for those that came to it."},
             "armor": {"type": "integer", "minimum": 0},
-            "cannon_power": {"type": "integer", "minimum": 0},
             "navy": {
               "type": "object",
               "description": "The navy that stops the vessel, absent for pirates: it opens fire at fires_ms.",

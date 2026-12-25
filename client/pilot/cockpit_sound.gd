@@ -2,17 +2,27 @@ extends Node
 ## The sounds heard from the pilot seat, each telling a state of the vessel: the engines at the
 ## strength they push with, the jump field while it bends the sky, the clamps taken or let go at a
 ## berth, one soft note for a refused order or a flight cut short, a higher one when the jump
-## becomes possible. In a fight: the shots of the turret, a dull blow for each hit taken, a hum that dies away when a system fails. After it: two rising notes
+## becomes possible. In a fight: the shots of the turret, a torpedo that leaves and one that
+## bursts, a dull blow for each hit taken, a hum that dies away when a system fails. After it: two rising notes
 ## for a repair or, higher, for a bounty paid, the same low note twice for people hurt, a breath of
 ## air for the cargo gone. Silence means the vessel coasts. The proximity alarm has a
 ## sound for each level, told apart by its rhythm as by its pitch: one brief tick for traffic nearby,
-## two tones repeated slowly for a conflicting course, two high tones without a pause for a danger.
+## two tones repeated slowly for a conflicting course, three calls of a submarine alarm for a danger,
+## after which the red light takes over. The engines, the torpedo and that alarm are recordings
+## (client/audio/usc).
+
+## The three calls of the danger alarm are over.
+signal danger_told
 
 const Synth := preload("res://audio/synth.gd")
 const Alarms := preload("res://pilot/alarms.gd")
 ## The recorded shot of the turret, present on some machines only: its licence keeps it out of the
 ## repository.
 const CANNON := "res://audio/local/cannon.wav"
+const ENGINES := preload("res://audio/usc/engines.ogg")
+const DANGER_CALLS := preload("res://audio/usc/alert.ogg")
+const TORPEDO := preload("res://audio/usc/torpedo.ogg")
+const BLAST := preload("res://audio/usc/blast.ogg")
 
 ## Levels in dB and the fade per second, from pilote.json (`sound`).
 var _settings: Dictionary
@@ -32,7 +42,9 @@ func _init(settings: Dictionary) -> void:
 
 
 func _ready() -> void:
-	_engine = _player(Synth.loop(_rumble(3.3), 0.7))
+	var engines: AudioStreamOggVorbis = ENGINES.duplicate()
+	engines.loop = true
+	_engine = _player(engines)
 	_jump = _player(Synth.loop(_field(4.0), 0.6, 0.0))
 	_once = {
 		"clamp": _player(Synth.once(Synth.thud(0.6), 0.8)),
@@ -41,6 +53,8 @@ func _ready() -> void:
 		"ready": _player(Synth.once(_note(392.0, 1.1), 0.6)),
 		"bolt": _player(_cannon(CANNON), 4),
 		"impact": _player(Synth.once(Synth.thud(0.9), 0.8), 3),
+		"torpedo": _player(TORPEDO),
+		"blast": _player(BLAST),
 		"traffic": _player(Synth.once(_beeps([1320.0], 0.05, 0.02), 0.7)),
 		"failure": _player(Synth.once(_dying(1.6), 0.6)),
 		"repaired": _player(Synth.once(_pair(262.0, 330.0), 0.6)),
@@ -50,8 +64,9 @@ func _ready() -> void:
 	}
 	_alarms = {
 		Alarms.CAUTION: _player(Synth.loop(_beeps([660.0, 495.0], 0.22, 1.9), 0.8, 0.0)),
-		Alarms.DANGER: _player(Synth.loop(_beeps([1046.0, 784.0], 0.11, 0.03), 0.9, 0.0)),
+		Alarms.DANGER: _player(DANGER_CALLS),
 	}
+	_alarms[Alarms.DANGER].finished.connect(danger_told.emit)
 
 
 ## Follows the vessel each frame: the part of the highest thrust given and the strength of the
@@ -63,7 +78,7 @@ func follow(thrust: float, field: float, delta: float) -> void:
 	_fade(_jump, "jump", clampf(field, 0.0, 1.0), step)
 
 
-## Sounds the alarm of `level` without end; 0 stops it.
+## Sounds the alarm of `level`: a caution without end, a danger three times; 0 stops it.
 func warn(level: int) -> void:
 	if level == _alarm:
 		return
@@ -103,7 +118,7 @@ func _fade(player: AudioStreamPlayer, key: String, wanted: float, step: float) -
 
 
 ## `voices`: how many times the sound may be heard at once.
-func _player(stream: AudioStreamWAV, voices := 1) -> AudioStreamPlayer:
+func _player(stream: AudioStream, voices := 1) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.max_polyphony = voices
 	player.stream = stream
@@ -171,21 +186,6 @@ static func _dying(seconds: float) -> PackedFloat32Array:
 		var t := float(i) / Synth.RATE
 		out[i] = smoothstep(0.0, 0.05, t) * exp(-t * 2.6) * smoothstep(seconds, seconds - 0.2, t) \
 				* (sin(TAU * 98.0 * t) + sin(TAU * 196.0 * t) * 0.35 + sin(TAU * 294.0 * t) * 0.12)
-	return out
-
-
-## The engines through the hull: deep filtered noise that breathes slowly, over two low tones.
-static func _rumble(seconds: float) -> PackedFloat32Array:
-	var out := Synth.buffer(seconds)
-	var noise := Synth.generator(307)
-	var low := 0.0
-	var lower := 0.0
-	for i in out.size():
-		var t := float(i) / Synth.RATE
-		low += (noise.randf_range(-1.0, 1.0) - low) * 0.045
-		lower += (low - lower) * 0.045
-		out[i] = lower * (3.2 + 0.5 * sin(TAU * t / 1.5)) \
-				+ sin(TAU * 46.0 * t) * 0.16 + sin(TAU * 92.0 * t) * 0.09
 	return out
 
 

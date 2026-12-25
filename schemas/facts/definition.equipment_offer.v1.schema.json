@@ -32,6 +32,10 @@
     "fitting_ticks": {
       "type": "integer",
       "minimum": 1
+    },
+    "by_unit": {
+      "type": "boolean",
+      "description": "Sold one by one, each in a free slot; absent: all those of a sort at once."
     }
   },
   "x-kinds": [

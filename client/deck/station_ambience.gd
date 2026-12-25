@@ -1,21 +1,27 @@
 extends Node2D
-## A small positional mix driven by the injected station geometry and listener position.
+## What is heard in a station, from recordings of real places (client/audio/usc): the crowd of the
+## halls, softer in the galleries and absent where people rest, the air that moves everywhere, and
+## the machinery of the berths, louder as the listener comes near. No beep and no tone.
 
 const PX := 96.0
-const VENT := preload("res://audio/station/ventilation.mp3")
-const ENGINE := preload("res://audio/kenney/spaceEngineLow_000.ogg")
-const COMPUTER := preload("res://audio/kenney/computerNoise_000.ogg")
+const CROWD := preload("res://audio/usc/hall.ogg")
+const AIR := preload("res://audio/usc/air.ogg")
+const MACHINERY := preload("res://audio/usc/engines.ogg")
 const OPEN := preload("res://audio/kenney/doorOpen_000.ogg")
 const CLOSE := preload("res://audio/kenney/doorClose_000.ogg")
+const SILENT_DB := -70.0
 
 @export_file("*.json") var settings_path := "res://data/station_audio.json"
 
 var _settings: Dictionary
-var _sources := {"equipment": [], "computer": []}
+## The function of each room of the station, by the name of its piece.
+var _functions: Dictionary[String, String] = {}
+var _machines: Array[Vector2] = []
 var _listener := AudioListener2D.new()
-var _vent := AudioStreamPlayer.new()
-var _equipment := AudioStreamPlayer2D.new()
-var _computer := AudioStreamPlayer2D.new()
+var _layers: Dictionary[String, AudioStreamPlayer] = {}
+## The volume in dB each layer has reached, muffling and fade left out.
+var _levels: Dictionary[String, float] = {}
+var _machinery := AudioStreamPlayer2D.new()
 var _door := AudioStreamPlayer2D.new()
 var _duck := 0.0
 var _gain := 0.0
@@ -25,34 +31,31 @@ var _mix := {}
 
 func configure(plan, layout: Dictionary) -> void:
 	_settings = JSON.parse_string(FileAccess.get_file_as_string(settings_path))
-	_sources = {"equipment": [], "computer": []}
+	_functions.clear()
+	_machines.clear()
 	for module: Dictionary in layout.get("modules", []):
-		var piece: Dictionary = plan.piece_named("port_%d_room" % int(module.get("id", -1)))
-		if piece.is_empty():
-			continue
-		if str(module.get("role", "")) == "berth" or str(module.get("function", "")) == "moyeu":
-			_sources.equipment.append((piece.rect as Rect2).get_center())
-	for prop: Dictionary in plan.props:
-		if str(prop.get("piece", "")).begins_with("port_") and prop.kind == "console":
-			_sources.computer.append((prop.rect as Rect2).get_center())
+		var name := "port_%d_room" % int(module.get("id", -1))
+		var function := str(module.get("function", ""))
+		_functions[name] = function
+		var piece: Dictionary = plan.piece_named(name)
+		if not piece.is_empty() and (str(module.get("role", "")) == "berth" or function == "moyeu"):
+			_machines.append((piece.rect as Rect2).get_center())
 
 
 func _ready() -> void:
 	add_child(_listener)
 	_listener.make_current()
-	_vent.stream = VENT.duplicate()
-	_vent.stream.loop = true
-	_vent.bus = &"Station"
-	_vent.volume_db = -70
-	add_child(_vent)
-	for entry: Array in [[_equipment, ENGINE], [_computer, COMPUTER]]:
-		var player: AudioStreamPlayer2D = entry[0]
-		player.stream = entry[1].duplicate()
-		player.stream.loop = true
+	for layer: Array in [["crowd", CROWD], ["air", AIR]]:
+		var player := AudioStreamPlayer.new()
+		player.stream = _looped(layer[1])
 		player.bus = &"Station"
-		player.max_distance = float(_settings.distance_m) * PX
-		player.volume_db = -70
 		add_child(player)
+		_layers[layer[0]] = player
+		_levels[layer[0]] = SILENT_DB
+	_machinery.stream = _looped(MACHINERY)
+	_machinery.bus = &"Station"
+	_machinery.max_distance = float(_settings.distance_m) * PX
+	add_child(_machinery)
 	_door.bus = &"Station"
 	_door.max_distance = float(_settings.distance_m) * PX
 	_door.max_polyphony = 6
@@ -68,31 +71,43 @@ func follow(point: Vector2, room: String, docked: bool, delta: float) -> void:
 	_duck = maxf(0.0, _duck - delta)
 	_gain = move_toward(_gain, 1.0 if docked else 0.0, delta * float(_settings.fade_speed))
 	var inside := not room.begins_with("port_")
-	_muffling = move_toward(_muffling, float(_settings.inside_ship_db) if inside else 0.0, delta * 24.0)
-	var muffled := _muffling
+	_muffling = move_toward(_muffling, float(_settings.inside_ship_db) if inside else 0.0,
+			delta * 24.0)
+	# A shot silences the people, not the machines.
 	var duck := float(_settings.shot_duck_db) * minf(1.0, _duck / 0.4)
-	var fade := linear_to_db(maxf(_gain, 0.0001))
-	_vent.volume_db = float(_settings.ventilation_db) + muffled + fade
-	if _gain > 0.0 and not _vent.playing:
-		_vent.play()
-	elif _gain == 0.0:
-		_vent.stop()
-	_mix = {"inside_ship": inside, "gain": _gain, "duck": _duck,
-		"ventilation_db": _vent.volume_db}
-	for entry: Array in [["equipment", _equipment, "equipment_db"], ["computer", _computer, "computer_db"]]:
-		var sources: Array = _sources[entry[0]]
-		var player: AudioStreamPlayer2D = entry[1]
-		if sources.is_empty() or _gain == 0.0:
-			player.stop()
-			continue
-		var nearest: Vector2 = sources[0]
-		for source: Vector2 in sources:
-			if point.distance_squared_to(source) < point.distance_squared_to(nearest):
-				nearest = source
-		player.position = nearest * PX
-		player.volume_db = float(_settings[entry[2]]) + muffled + duck + fade
-		if not player.playing:
-			player.play()
+	var fade := linear_to_db(maxf(_gain, 0.0001)) + _muffling
+	_mix = {"inside_ship": inside, "gain": _gain, "duck": _duck}
+	var wanted: Dictionary = _settings.rooms.get(_functions.get(room, ""), _settings.default)
+	for layer in _layers:
+		_levels[layer] = move_toward(_levels[layer], float(wanted.get(layer, SILENT_DB)),
+				delta * float(_settings.room_db_per_s))
+		var volume := _levels[layer] + fade + (duck if layer == "crowd" else 0.0)
+		_mix[layer + "_db"] = volume
+		_play(_layers[layer], volume if _gain > 0.0 else SILENT_DB)
+	if _machines.is_empty():
+		return
+	var nearest := _machines[0]
+	for machine in _machines:
+		if point.distance_squared_to(machine) < point.distance_squared_to(nearest):
+			nearest = machine
+	_machinery.position = nearest * PX
+	_play(_machinery, float(_settings.machinery_db) + fade if _gain > 0.0 else SILENT_DB)
+
+
+## The recording, played without end.
+static func _looped(recorded: AudioStreamOggVorbis) -> AudioStreamOggVorbis:
+	var stream: AudioStreamOggVorbis = recorded.duplicate()
+	stream.loop = true
+	return stream
+
+
+## `player`: one of the two kinds of players of this node.
+static func _play(player: Node, volume_db: float) -> void:
+	player.volume_db = volume_db
+	if volume_db <= SILENT_DB:
+		player.stop()
+	elif not player.playing:
+		player.play()
 
 
 func door_changed(point: Vector2, opening: bool) -> void:

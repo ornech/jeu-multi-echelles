@@ -108,5 +108,50 @@
     "source": "aucune",
     "provisoire": "unlimited_shipyard_stock",
     "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "11",
+    "boutique": "chantier naval",
+    "poser_systeme": "cannon_rapid",
+    "prix": 5000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "12",
+    "boutique": "chantier naval",
+    "poser_systeme": "cannon_burst",
+    "prix": 10000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "13",
+    "boutique": "chantier naval",
+    "poser_systeme": "cannon_rotary",
+    "prix": 18000,
+    "delai_de_pose": 120,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
+  },
+  {
+    "id": "14",
+    "boutique": "chantier naval",
+    "poser_systeme": "torpedo",
+    "prix": 2500,
+    "delai_de_pose": 5,
+    "a_l_unite": true,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "unlimited_shipyard_stock",
+    "remplace_par": "équipements produits et stockés par les chantiers du lieu, posés selon leur carnet de commandes"
   }
 ]

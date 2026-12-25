@@ -157,6 +157,9 @@ pub enum IntentBody {
         outcome: crate::interception::Outcome,
         damage: crate::interception::Damage,
     },
+    /// Launches a torpedo of the character's vessel at the attacker
+    /// (`specs/noyau/interception.md`).
+    TorpedoLaunch,
     /// Hands over the parcel of an accepted quest (QC-R11).
     QuestDeliver {
         request: u64,

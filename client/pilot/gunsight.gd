@@ -3,7 +3,7 @@ extends Control
 ## or an arrow at the edge towards it. At the turret: the reticle, the same marks on the target
 ## selected on the radar, the point to shoot at when it is the attacker, and the window frame. The
 ## mouse then turns the turret, its left button fires, its right button locks the target, its wheel
-## and its middle button select one; R changes the range of the radar.
+## and its middle button select one; R changes the range of the radar, T launches a torpedo.
 
 ## The wheel asked for the next target (1) or the previous one (-1).
 signal target_stepped(step: int)
@@ -56,8 +56,11 @@ func _input(event: InputEvent) -> void:
 				MOUSE_BUTTON_MIDDLE: target_nearest_asked.emit()
 				MOUSE_BUTTON_RIGHT: lock_asked.emit()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_R:
-		range_asked.emit()
+			and event.physical_keycode in [KEY_R, KEY_T]:
+		if event.physical_keycode == KEY_R:
+			range_asked.emit()
+		else:
+			combat.launch()
 	else:
 		return
 	get_viewport().set_input_as_handled()

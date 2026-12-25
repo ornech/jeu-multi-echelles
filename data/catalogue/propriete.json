@@ -49,6 +49,20 @@
     "exigee": 0
   },
   {
+    "id": "cannon_rate",
+    "designation": "property.cannon_rate",
+    "unite": "unit.percent",
+    "agregation": "minimum",
+    "exigee": 0
+  },
+  {
+    "id": "torpedoes",
+    "designation": "property.torpedoes",
+    "unite": "unit.piece",
+    "agregation": "somme",
+    "exigee": 0
+  },
+  {
     "id": "detection",
     "designation": "property.detection",
     "unite": "unit.percent",

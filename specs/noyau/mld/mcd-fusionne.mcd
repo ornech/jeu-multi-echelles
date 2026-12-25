@@ -64,7 +64,7 @@ OBJET_PERSONNEL: id objet personnel, quantité, emplacement, module
 OBJET_TROUVABLE: id objet trouvable, fonction de salle, intervalle, statut, source, provisoire, remplacé par
 OFFRE_DE_VAISSEAU: id offre de vaisseau, boutique, nom, pavillon, prix, statut, source, provisoire, remplacé par
 OFFRE_D_OBJET: id offre d'objet, boutique, prix, statut, source, provisoire, remplacé par
-OFFRE_D_ÉQUIPEMENT: id offre d'équipement, boutique, prix, délai de pose, statut, source, provisoire, remplacé par
+OFFRE_D_ÉQUIPEMENT: id offre d'équipement, boutique, prix, délai de pose, à l'unité, statut, source, provisoire, remplacé par
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source

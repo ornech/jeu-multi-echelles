@@ -354,6 +354,11 @@ pub trait WorldPort: Send {
         Vec::new()
     }
 
+    /// What the parts of the character's vessel change to a fight, aboard it only.
+    fn fittings_aboard(&self, _character: EntityId) -> Option<kernel::Fittings> {
+        None
+    }
+
     /// End of the shipyard's work on the character's vessel, while it lasts.
     fn fitting_until(&self, _character: EntityId, _tick: u64) -> Option<u64> {
         None
@@ -944,6 +949,10 @@ impl WorldPort for Kernel {
         station: EntityId,
     ) -> Vec<kernel::EquipmentOfferView> {
         self.equipment_offer_views(character, station)
+    }
+
+    fn fittings_aboard(&self, character: EntityId) -> Option<kernel::Fittings> {
+        Kernel::fittings_aboard(self, character)
     }
 
     fn fitting_until(&self, character: EntityId, tick: u64) -> Option<u64> {

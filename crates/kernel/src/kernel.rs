@@ -1049,12 +1049,14 @@ impl Kernel {
                 ref onboard_system,
                 price_credits,
                 fitting_ticks,
+                by_unit,
             } => {
                 let sold = crate::shipyard::EquipmentOffer {
                     shop: shop.clone(),
                     onboard_system: onboard_system.clone(),
                     price_credits,
                     fitting_ticks,
+                    by_unit,
                 };
                 self.shipyard()
                     .check_equipment_definition(offer, &sold, self.catalog())
@@ -1718,6 +1720,11 @@ impl Kernel {
             | IntentBody::VesselCircle { .. }
             | IntentBody::FuelGive { .. }
             | IntentBody::RefuelRequest) => self.records_between(fact.payload(), body),
+            IntentBody::TorpedoLaunch => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::interception::TORPEDO
+            ),
             IntentBody::TransponderSet { .. } => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared)
@@ -2191,6 +2198,7 @@ impl Kernel {
                 registration,
                 quantity,
             } => return self.give_fuel(tick, intent, registration, *quantity),
+            IntentBody::TorpedoLaunch => return self.launch_torpedo(tick, intent),
             IntentBody::InterceptionResolve { outcome, damage } => {
                 return self.resolve_interception(tick, intent, *outcome, *damage);
             }
@@ -4600,6 +4608,15 @@ impl Kernel {
             .class_of(vessel)
             .and_then(|class| state.catalog.vessel_class(class))
             .map_or(0, |class| class.slots_of(&system.sort));
+        if offer.by_unit {
+            return if former.len() < slots as usize {
+                Ok((1, former, offer.price_credits))
+            } else if slots == 0 {
+                refuse("shipyard.no_slot")
+            } else {
+                refuse("shipyard.no_free_slot")
+            };
+        }
         let parts = if former.is_empty() {
             slots as usize
         } else {
@@ -8234,6 +8251,14 @@ impl Kernel {
         }
     }
 
+    /// Query: what the parts of the vessel `character` is aboard change to a fight.
+    pub fn fittings_aboard(&self, character: EntityId) -> Option<crate::interception::Fittings> {
+        let RoomOf::InRoom { vessel, .. } = self.room_of(character) else {
+            return None;
+        };
+        Some(self.fittings_of(vessel))
+    }
+
     /// Query: the encounter and the damage of the vessel `character` is aboard, if there is any
     /// (specs/noyau/interception.md, section 4).
     pub fn interception_of(&self, character: EntityId, tick: u64) -> Option<InterceptionView> {
@@ -8607,6 +8632,10 @@ impl Kernel {
             .filter_map(|(id, offer)| {
                 let (parts, former, price_credits) = self.equipment_deal(vessel, offer).ok()?;
                 let system = state.catalog.onboard_system(&offer.onboard_system)?;
+                let mut fitted = vec![offer.onboard_system.as_str(); parts];
+                if offer.by_unit {
+                    fitted.extend(&former);
+                }
                 Some(crate::query::EquipmentOfferView {
                     offer: id,
                     shop: offer.shop.clone(),
@@ -8614,7 +8643,7 @@ impl Kernel {
                     parts: parts as u64,
                     price_credits,
                     fitting_ticks: offer.fitting_ticks,
-                    changes: state.cargo.changes(&former, &offer.onboard_system, parts),
+                    changes: state.cargo.changes(&former, &fitted),
                 })
             })
             .collect()
@@ -8634,15 +8663,17 @@ impl Kernel {
         let Some(names) = state.interceptions.fitting_properties() else {
             return crate::interception::Fittings::default();
         };
-        let percent = |property: &str| {
+        let read = |property: &str| {
             let value = state.cargo.vessel_property(vessel, property);
             value.map_or(0, |value| u32::try_from(value).unwrap_or(0))
         };
         crate::interception::Fittings {
-            armor: percent(&names.armor),
-            cannon: percent(&names.cannon),
-            detection: percent(&names.detection),
-            evasion: percent(&names.evasion),
+            armor: read(&names.armor),
+            cannon: read(&names.cannon),
+            cannon_rate: read(&names.cannon_rate),
+            detection: read(&names.detection),
+            evasion: read(&names.evasion),
+            torpedoes: read(&names.torpedoes),
         }
     }
 
@@ -9341,6 +9372,33 @@ impl Kernel {
             .into_iter()
             .collect(),
         })
+    }
+
+    /// A torpedo of the character's vessel launched at its attacker: whoever is at the turret may
+    /// do it, and what it hits is played by their client.
+    fn launch_torpedo(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let refused = |reason| Err(IntentRejection::Interception(reason));
+        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
+            return refused("interception.none");
+        };
+        if self.log.state().interceptions.encounter(vessel).is_none() {
+            return refused("interception.none");
+        }
+        if self.fittings_of(vessel).torpedoes == 0 {
+            return refused("interception.no_torpedo");
+        }
+        let fact = FactPayload::Declared(Interceptions::torpedo_launched(vessel));
+        self.append_with_rules(
+            tick,
+            Some(intent.character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            vec![fact],
+        )
+        .map_err(IntentRejection::Log)?;
+        self.intent_fact(intent)
     }
 
     /// The outcome of the encounter of the character's vessel, as its client played it.

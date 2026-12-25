@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/vessel.torpedo.launch.v1.schema.json",
+  "title": "vessel.torpedo.launch",
+  "description": "Someone aboard launches a torpedo of the vessel at its attacker.",
+  "type": "object",
+  "additionalProperties": false
+}

@@ -1,12 +1,28 @@
 {
+  "_comment": "Volume in dB of the recorded layers of a station. `rooms`: the crowd and the air in each room, by its function; a layer left out is silent there. The machinery is heard from the berths and the hub, up to `distance_m`.",
   "statut": "DÉCISION DE CONCEPTION",
   "fade_speed": 2.5,
+  "room_db_per_s": 30.0,
   "distance_m": 20.0,
-  "ventilation_db": -27.0,
-  "equipment_db": -21.0,
-  "computer_db": -25.0,
-  "door_db": -16.0,
+  "machinery_db": -12.0,
+  "door_db": -20.0,
   "inside_ship_db": -16.0,
   "shot_duck_db": -7.0,
-  "shot_duck_seconds": 2.0
+  "shot_duck_seconds": 2.0,
+  "default": {"crowd": -30.0, "air": -20.0},
+  "rooms": {
+    "hall": {"crowd": -15.0, "air": -23.0},
+    "hall public": {"crowd": -15.0, "air": -23.0},
+    "moyeu": {"crowd": -15.0, "air": -23.0},
+    "place marchande": {"crowd": -14.0, "air": -23.0},
+    "allée marchande": {"crowd": -14.0, "air": -23.0},
+    "marché": {"crowd": -14.0, "air": -23.0},
+    "bar": {"crowd": -13.0, "air": -25.0},
+    "cantine": {"crowd": -13.0, "air": -25.0},
+    "casino": {"crowd": -13.0, "air": -25.0},
+    "galerie": {"crowd": -20.0, "air": -20.0},
+    "clinique": {"crowd": -36.0, "air": -20.0},
+    "chapelle": {"air": -24.0},
+    "dortoir": {"air": -24.0}
+  }
 }

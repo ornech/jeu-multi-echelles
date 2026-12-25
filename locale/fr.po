@@ -322,7 +322,7 @@ msgid "system.malformed"
 msgstr "La commande du système est mal formée."
 
 msgid "client.mfd.prop.setpoint"
-msgstr "Consigne propulsion"
+msgstr "Consigne"
 
 msgid "client.mfd.prop.requested"
 msgstr "Demandée : {v} %"
@@ -1065,17 +1065,38 @@ msgstr "Blindage lourd"
 msgid "onboard_system.cannon_heavy"
 msgstr "Canon lourd"
 
+msgid "onboard_system.cannon_rapid"
+msgstr "Canon rapide"
+
+msgid "onboard_system.cannon_burst"
+msgstr "Canon à cadence élevée"
+
+msgid "onboard_system.cannon_rotary"
+msgstr "Canon rotatif"
+
+msgid "onboard_system.torpedo"
+msgstr "Torpille"
+
 msgid "sort.armor"
 msgstr "Blindage"
 
 msgid "sort.cannon"
 msgstr "Canon"
 
+msgid "sort.torpedo"
+msgstr "Torpille"
+
 msgid "property.armor"
 msgstr "Protection"
 
 msgid "property.cannon_power"
 msgstr "Puissance du canon"
+
+msgid "property.cannon_rate"
+msgstr "Cadence de tir"
+
+msgid "property.torpedoes"
+msgstr "Torpilles"
 
 msgid "property.detection"
 msgstr "Détection"
@@ -1085,3 +1106,6 @@ msgstr "Esquive"
 
 msgid "unit.percent"
 msgstr "pour cent"
+
+msgid "unit.piece"
+msgstr "unités"

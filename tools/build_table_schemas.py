@@ -202,6 +202,7 @@ BOOLEAN_ATTRIBUTES = {
     ("PIÈCE_DE_PONT", "cabine privée"),
     ("OBJET", "portable"),
     ("GABARIT_DE_QUÊTE", "chasse"),
+    ("OFFRE_D_ÉQUIPEMENT", "à l'unité"),
 }
 # Attributes holding a list (jsonb column), with the schema of one element. An object function is
 # one entry naming the function, with its parameters: {"tirer": {"degat": 2}}.

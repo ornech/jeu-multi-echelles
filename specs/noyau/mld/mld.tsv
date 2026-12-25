@@ -485,6 +485,7 @@ OFFRE_D_ÉQUIPEMENT	id offre d'équipement	!		primary_key	True
 OFFRE_D_ÉQUIPEMENT	boutique			normal_attribute	False					
 OFFRE_D_ÉQUIPEMENT	prix			normal_attribute	False					
 OFFRE_D_ÉQUIPEMENT	délai de pose			normal_attribute	False					
+OFFRE_D_ÉQUIPEMENT	à l'unité			normal_attribute	False					
 OFFRE_D_ÉQUIPEMENT	statut			normal_attribute	False					
 OFFRE_D_ÉQUIPEMENT	source			normal_attribute	False					
 OFFRE_D_ÉQUIPEMENT	provisoire			normal_attribute	False					

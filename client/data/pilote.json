@@ -31,7 +31,7 @@
   "sound": {
     "statut": "DÉCISION DE CONCEPTION",
     "fade_per_s": 0.8,
-    "engine_db": -15.0,
+    "engine_db": -8.0,
     "jump_db": -20.0,
     "clamp_db": -13.0,
     "release_db": -20.0,
@@ -39,7 +39,7 @@
     "ready_db": -21.0,
     "traffic_db": -16.0,
     "caution_db": -11.0,
-    "danger_db": -7.0
+    "danger_db": -3.0
   },
   "neutral": "#8c8c8c",
   "bounded_m": 1000,

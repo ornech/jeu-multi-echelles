@@ -793,6 +793,9 @@ pub enum ServerMessage {
         /// section 4).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         interception: Option<Interception>,
+        /// What the vessel fights with beyond its first cannon; absent when it has nothing more.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        armament: Option<Armament>,
         /// End of the work the shipyard does on the vessel, in world time.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fitting_until_ms: Option<u64>,
@@ -1774,6 +1777,18 @@ pub struct LostGoods {
     pub quantity: i64,
 }
 
+/// What the vessel of the reader fights with.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Armament {
+    /// Percentage its cannon adds to the damage it deals.
+    pub cannon_power: u32,
+    /// Percentage its cannon adds to its rate of fire.
+    pub cannon_rate: u32,
+    /// Torpedoes left aboard.
+    pub torpedoes: u32,
+}
+
 /// The attack under way, in world time.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1788,9 +1803,6 @@ pub struct Attack {
     /// Percentage of the damage the vessel's armor takes away.
     #[serde(default)]
     pub armor: u32,
-    /// Percentage its cannon adds to the damage it deals.
-    #[serde(default)]
-    pub cannon_power: u32,
     /// The navy that stops the vessel; absent for pirates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navy: Option<NavyHail>,

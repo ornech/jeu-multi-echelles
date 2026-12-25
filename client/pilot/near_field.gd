@@ -10,6 +10,10 @@ const BOLT := preload("res://pilot/bolt.gdshader")
 ## The light of the molten metal around its white heart.
 const OUR_TRACER := Color(1.0, 0.62, 0.2)
 const THEIR_TRACER := Color(1.0, 0.4, 0.12)
+## The drive of a torpedo, how much wider than a tracer it looks, and the size of its burst.
+const TORPEDO := Color(0.45, 0.75, 1.0)
+const TORPEDO_WIDTH := 2.2
+const BLAST_M := 9.0
 const IMPACTS := 10
 const DECK_IMPACTS := 4
 const BOLTS := 48
@@ -51,6 +55,7 @@ var _beside: Node3D
 var _beside_of := ""
 var _bolts: Array[MeshInstance3D] = []
 var _impacts: Array[Impact] = []
+var _blast: Impact
 var _next_impact := 0
 ## Those on our deck, smaller: they are seen from a few metres.
 var _deck_impacts: Array[Impact] = []
@@ -95,6 +100,8 @@ func _init(ambient: Color) -> void:
 	var halo := Impact.halo_texture()
 	var light := QuadMesh.new()
 	light.size = Vector2.ONE
+	_blast = Impact.new(halo, BLAST_M)
+	viewport.add_child(_blast)
 	for index in IMPACTS:
 		_impacts.append(Impact.new(halo, 2.2))
 		viewport.add_child(_impacts[index])
@@ -137,6 +144,11 @@ func strike(ours: bool, at: Vector3) -> void:
 		impact.strike(_surface(_hull.transform.affine_inverse() * at, out), out)
 	else:
 		impact.strike(at, at)
+
+
+## A torpedo blows up on the attacker, at `at`.
+func blast(at: Vector3) -> void:
+	_blast.strike(at, -at)
 
 
 ## The point of the hull of the attacker met when coming from `out` towards `at`, in its frame.
@@ -192,9 +204,11 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 			molten.set_shader_parameter("head", bolt.at)
 			molten.set_shader_parameter("tail",
 					bolt.at - bolt.velocity.normalized() * minf(bolt.flown, TRAIL_M))
-			molten.set_shader_parameter("angle", tracer_angle(away))
+			molten.set_shader_parameter("angle",
+					tracer_angle(away) * (TORPEDO_WIDTH if bolt.torpedo else 1.0))
 			molten.set_shader_parameter("light", tracer_light(away))
-			molten.set_shader_parameter("hot", OUR_TRACER if bolt.ours else THEIR_TRACER)
+			molten.set_shader_parameter("hot", TORPEDO if bolt.torpedo
+					else OUR_TRACER if bolt.ours else THEIR_TRACER)
 
 
 ## The half angle a tracer is seen under from `away` metres.

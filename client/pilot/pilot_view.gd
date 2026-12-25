@@ -54,6 +54,9 @@ const AlarmLamp := preload("res://pilot/mfd/alarm_lamp.gd")
 
 const FRAME := Color("161c23")
 ## The height of the windshield left above the MFDs, for a window 900 pixels high.
+## What the red light makes of the metal of the cabin, and how fast it comes.
+const RED_LIGHT := Color(2.0, 0.42, 0.36)
+const RED_PER_S := 0.8
 const BOARD_GLASS := 128.0
 ## The distance under which the radar shows a vessel as being alongside, in metres.
 const ALONGSIDE_M := 1000.0
@@ -94,6 +97,9 @@ var instruments := TurretInstruments.new()
 var annunciator: Annunciator
 var gunner_strip: AlertStrip
 var lamp: AlarmLamp
+## How red the light of the vessel is, 0 to 1.
+var red_share := 0.0
+var _red := false
 ## True at the gunner's post: the sky fills the view and turns with the turret.
 var manned := false
 ## Whether something over the view needs the mouse; the turret then lets it go.
@@ -186,6 +192,7 @@ func _init(catalogue: RefCounted) -> void:
 	jump_lever.fire_asked.connect(_fire)
 	sound = CockpitSound.new(settings.sound)
 	add_child(sound)
+	sound.danger_told.connect(silence_alarm)
 	resized.connect(_lay_out)
 
 
@@ -210,6 +217,7 @@ func watch_combat(fight: Combat) -> void:
 	gunsight.combat = fight
 	instruments.combat = fight
 	fight.struck.connect(near_field.strike)
+	fight.blown.connect(near_field.blast)
 	annunciator.combat = fight
 
 
@@ -271,6 +279,10 @@ func _lay_out() -> void:
 	glass.clear = Rect2(cabin.pillar.y + 18.0 * zoom, cabin.bar,
 			size.x - 2.0 * (cabin.pillar.y + 18.0 * zoom), upper.size.y - cabin.bar - 14.0 * zoom)
 	glass.sill = Rect2(size.x / 2.0 - cabin.hump * 1.2, top - 44.0 * zoom, cabin.hump * 2.4, size.y)
+	glass.manned = manned
+	if manned:
+		glass.clear = Rect2(Vector2.ZERO, upper.size).grow(-50.0 * zoom)
+		glass.sill = Rect2()
 	hint.add_theme_font_size_override("font_size", roundi(PanelKeys.FONT_SIZE * zoom))
 	hint.position = Vector2(0.0, 0.0)
 	hint.size = Vector2(size.x, 30.0 * zoom)
@@ -289,7 +301,6 @@ func _lay_out() -> void:
 				size.y - top - 10.0), zoom)
 	dashboard.visible = not manned
 	gunner_strip.visible = manned
-	glass.visible = not manned
 	instruments.visible = manned
 	_refresh_keys()
 
@@ -687,6 +698,16 @@ func _follow_alarm(now: int) -> void:
 			causes[str(alert.blip.registration)] = int(alert.level)
 	alarms.take(causes, now)
 	sound.warn(alarms.sounding)
+	_red = alarms.level == Alarms.DANGER and (_red or alarms.sounding < Alarms.DANGER)
+
+
+## The light of a submarine at action stations: red once the danger has been told, or silenced,
+## and as long as it lasts. The screens and the keys, lit from inside, keep their colours.
+func _redden(delta: float) -> void:
+	red_share = move_toward(red_share, 1.0 if _red else 0.0, delta * RED_PER_S)
+	var light := Color.WHITE.lerp(RED_LIGHT, red_share)
+	cabin.modulate = light
+	dashboard.self_modulate = light
 
 
 ## An attacker is a danger once it can fire.
@@ -774,11 +795,18 @@ func _process(delta: float) -> void:
 			instruments.arrival = _time_to_arrival(now)
 			combat.designate(instruments.target())
 		gunsight.target = instruments.target()
+		glass.radar_works = combat.radar_works()
+		glass.marked.clear()
+		if combat.showing():
+			glass.marked.append(str(combat.attack.get("registration", "")))
+		if manned and not gunsight.target.is_empty():
+			glass.marked.append(str(gunsight.target.id))
 		gunsight.field_of_view = angle
 		near_field.beside = _class_beside()
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)
 	_follow_alarm(now)
+	_redden(delta)
 	if _notice_until_ms > 0 and now > _notice_until_ms:
 		show_notice("")
 	if _answer_until_ms > 0 and now > _answer_until_ms:

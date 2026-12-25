@@ -980,7 +980,7 @@ impl Cargo {
     }
 
     /// Puts an onboard system in place of every part of its sort, or in every slot of a sort the
-    /// vessel had none of.
+    /// vessel had none of. One sold by the unit is added to those there.
     pub(crate) fn fit(&mut self, fitting: &crate::shipyard::Fitting, catalog: &Catalog) {
         let vessel = fitting.vessel;
         let Some(system) = catalog.onboard_system(&fitting.onboard_system) else {
@@ -990,7 +990,9 @@ impl Cargo {
             .parts_of_sort(vessel, &system.sort, catalog)
             .map(|(id, _)| id)
             .collect();
-        if parts.is_empty() {
+        if fitting.by_unit {
+            parts = alloc::vec![fitting.first_part];
+        } else if parts.is_empty() {
             let slots = self
                 .class_of(vessel)
                 .and_then(|class| catalog.vessel_class(class))
@@ -1011,13 +1013,29 @@ impl Cargo {
         }
     }
 
-    /// What `count` parts of `model` change once they stand in for the parts of `former`: the
+    /// Takes away one part of a vessel that has `property`, spent.
+    pub(crate) fn spend(&mut self, vessel: EntityId, property: &str) {
+        let Some(parts) = self.vessels.get(&vessel) else {
+            return;
+        };
+        let spent = parts.iter().copied().find(|id| {
+            let part = self.parts.get(id);
+            part.is_some_and(|part| self.value(&part.model, property).is_some())
+        });
+        if let Some(part) = spent {
+            self.parts.remove(&part);
+            if let Some(parts) = self.vessels.get_mut(&vessel) {
+                parts.remove(&part);
+            }
+        }
+    }
+
+    /// What the parts of the models `fitted` change once they stand in for those of `former`: the
     /// label and the unit of each property whose value differs, before and after.
     pub(crate) fn changes(
         &self,
         former: &[&str],
-        model: &str,
-        count: usize,
+        fitted: &[&str],
     ) -> Vec<crate::query::PropertyChange> {
         self.properties
             .iter()
@@ -1032,7 +1050,7 @@ impl Cargo {
                     .unwrap_or(0)
                 };
                 let before = whole(former);
-                let after = whole(&alloc::vec![model; count]);
+                let after = whole(fitted);
                 (before != after).then(|| crate::query::PropertyChange {
                     designation: property.designation.clone(),
                     unit: property.unit.clone(),

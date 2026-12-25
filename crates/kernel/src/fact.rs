@@ -1211,6 +1211,8 @@ pub enum FactPayload {
         onboard_system: String,
         price_credits: u64,
         fitting_ticks: u32,
+        /// Sold one by one, each in a free slot, instead of all those of a sort at once.
+        by_unit: bool,
     },
     /// `definition.vessel_offer` v1: a vessel sold by the shipyards of the ports, built from a
     /// preset (`docs/decisions/2026-12-23-chantier-naval.md`). `reason` is the creation reason
@@ -1889,6 +1891,8 @@ enum FactPayloadByType {
         onboard_system: String,
         price_credits: u64,
         fitting_ticks: u32,
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        by_unit: bool,
     },
     #[serde(rename = "definition.vessel_offer")]
     VesselOfferDefined {

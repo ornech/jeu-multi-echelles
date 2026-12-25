@@ -493,6 +493,21 @@ impl Session {
         .await
     }
 
+    /// A torpedo of the character's vessel leaves for its attacker (`vessel.torpedo.launch` v1).
+    pub async fn torpedo_launch(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.torpedo.launch".into(),
+                type_version: 1,
+                payload: json!({}),
+            },
+        }))
+        .await
+    }
+
     /// The character, down for long enough, stands up again.
     pub async fn recover(&mut self) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();

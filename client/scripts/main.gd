@@ -266,6 +266,8 @@ func _enter_aboard() -> void:
 	combat.reached.connect(_attacker_reached)
 	combat.fired.connect(_shot_heard)
 	combat.struck.connect(_impact_heard)
+	combat.launched.connect(_torpedo_away)
+	combat.blown.connect(_blast_heard)
 	combat.resolved.connect(_attack_resolved)
 	combat.concluded.connect(_attack_concluded)
 	combat.told.connect(_tell_crew)
@@ -798,6 +800,7 @@ func _sync_game_controls() -> void:
 		or (talk_line != null and talk_line.visible)
 	if pilot != null:
 		aboard.draw_deck(not pilot.visible)
+		aboard.red_share = pilot.red_share
 		pilot.covered = loading != null or (datapad_view != null and datapad_view.visible)
 	if not aboard.frozen:
 		var focused := get_viewport().gui_get_focus_owner()
@@ -1073,6 +1076,7 @@ func _send_next_hit() -> void:
 			"crew_leave": answer = feed.crew_leave()
 			"crew_dismiss": answer = feed.crew_dismiss(int(next[1]))
 			"interception": answer = feed.interception_resolve(str(next[1]), next[2])
+			"torpedo": answer = feed.torpedo_launch()
 			"canteen_meal":
 				answer = feed.canteen_meal(int(next[1]))
 				if answer.get("outcome") == "accepted":
@@ -1547,6 +1551,18 @@ func _shot_heard(ours: bool) -> void:
 func _impact_heard(ours: bool, _at: Vector3) -> void:
 	if ours:
 		pilot.sound.play("impact")
+
+
+## The one launched here is taken off the vessel by the kernel.
+func _torpedo_away(from_here: bool) -> void:
+	pilot.sound.play("torpedo")
+	if from_here:
+		_hit_queue.append(["torpedo"])
+		_send_next_hit()
+
+
+func _blast_heard(_at: Vector3) -> void:
+	pilot.sound.play("blast")
 
 
 func _attack_concluded(outcome: String) -> void:

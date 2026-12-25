@@ -190,6 +190,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | compte rendu de départ | `DepartureReport` |
 | interception (attaque d'un vaisseau par un vaisseau pirate) | `Interception` |
 | agresseur (vaisseau qui intercepte) | `Attacker` |
+| torpille (munition guidée, montée dans un emplacement et consommée au tir) | `Torpedo` |
+| cadence du canon (part ajoutée au nombre de tirs par seconde) | `CannonRate` |
 | issue d'une interception : repoussée / échappée / cédée / perdue | `Repelled` / `Escaped` / `Surrendered` / `Defeated` |
 
 ## Installations de bord

@@ -20,6 +20,7 @@ const CYAN := Color("5fe0f0")
 const AMBER := Color("ffb347")
 const GREEN := Color("63e6a0")
 const OUTLINE := Color("0b0f13")
+const RED_COCKPIT := Color(0.95, 0.3, 0.25)
 ## The kinds of furniture this script knows how to draw (specs/noyau/amenagement-des-classes.md,
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
@@ -38,6 +39,7 @@ var _wall_layer: Layer
 ## The part of the highest thrust the engines give, from 0 (no jet) to 1.
 var thrust := 0.0
 var _plumes: Node2D
+var _painted_cockpit: Node2D
 var open_hatches := {}
 ## The images of the furniture already loaded, by path: each a CanvasTexture with its normal map if
 ## a `_n.png` stands beside it (3.4).
@@ -65,12 +67,19 @@ func build(model: DeckPlan) -> void:
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	if _has_painted_cockpit():
-		_layer(_paint_cockpit_texture, -7).material = unshaded
+		_painted_cockpit = _layer(_paint_cockpit_texture, -7)
+		_painted_cockpit.material = unshaded
 	_layer(_paint_pod_lamps, 8).material = unshaded
 	_build_wall_guide_lights(unshaded)
 	_glow = _layer(_paint_glow, 2)
 	_glow.material = unshaded
 	_add_occluders()
+
+
+## The painted cockpit carries its own light: no lamp of the scene can redden it.
+func redden(share: float) -> void:
+	if _painted_cockpit != null:
+		_painted_cockpit.modulate = Color.WHITE.lerp(RED_COCKPIT, share)
 
 
 func refresh_furniture() -> void:
