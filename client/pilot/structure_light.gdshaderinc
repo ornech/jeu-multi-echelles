@@ -1,8 +1,8 @@
 // The surfaces of vessels, stations and bases (structure.gd): the tone of their paint, their bare
 // metal, their windows and their relief, drawn by tools/build_structure_textures.py.
 
-uniform sampler2DArray tone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2DArray shape : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray tone : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray shape : repeat_enable, filter_linear_mipmap;
 // The light of the windows.
 uniform vec3 lamps : source_color = vec3(1.0, 0.79, 0.52);
 

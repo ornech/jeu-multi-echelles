@@ -496,6 +496,10 @@ impl WorldPort for Probe {
     fn sky(&self) -> Vec<protocol::message::SkyBody> {
         server::world_port::sky_bodies(self.kernel.lock().unwrap().fact_log())
     }
+
+    fn docks(&self) -> Vec<protocol::message::SkyDock> {
+        WorldPort::docks(&*self.kernel.lock().unwrap())
+    }
 }
 
 pub struct WorldRig {

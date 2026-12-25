@@ -556,6 +556,17 @@ impl Space {
             .map(|b| b.designation.as_str())
     }
 
+    /// Where a place stands off the centre of its body: whether it keeps its direction from the
+    /// central body instead of turning with its own, its distance in metres and its angle.
+    pub(crate) fn stand(&self, place: EntityId) -> Option<(bool, i64, i64)> {
+        let attachment = self.attachments.get(&place)?;
+        (attachment.anchor != PlaceAnchor::Centre).then_some((
+            attachment.anchor == PlaceAnchor::Alignment,
+            attachment.distance_m,
+            attachment.angle_ndeg,
+        ))
+    }
+
     /// Label key of the system of the body a place is attached to: the body at the origin of
     /// the frame of the place.
     pub(crate) fn central_designation(

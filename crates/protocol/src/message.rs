@@ -1047,9 +1047,23 @@ pub struct PropulsionLevel {
 pub struct SkyDock {
     pub name: String,
     pub body: String,
+    /// Where it stands off the centre of its body; absent when it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stand: Option<DockStand>,
     /// The latitude of a station on the ground, for the display.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latitude_ndeg: Option<i64>,
+}
+
+/// The place of a station around its body, in the common plane: its distance from the centre and
+/// its angle, from the meridian of longitude 0, or, for a Lagrange point (`aligned`), from the
+/// direction of the body seen from its central body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DockStand {
+    pub aligned: bool,
+    pub distance_m: i64,
+    pub angle_ndeg: i64,
 }
 
 /// A body a vessel can orbit: its label key, the lowest and the highest altitude, and its

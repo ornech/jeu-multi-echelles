@@ -343,6 +343,30 @@ func from_frame(key: String, time_ms: float) -> Vector2:
 	return at if _turns_around(key, frame) else at - absolute(frame, time_ms)
 
 
+## The station `named`, empty when the sky does not know it.
+func dock_named(named: String) -> Dictionary:
+	for dock: Dictionary in docks:
+		if str(dock.name) == named:
+			return dock
+	return {}
+
+
+## The position of the station `dock` from the frame of the vessel at `time_ms`, in metres: around its
+## body, with its ground, or, `aligned`, on the line from its central body.
+func dock_at(dock: Dictionary, time_ms: float) -> Vector2:
+	var at := from_frame(str(dock.body), time_ms)
+	var stand: Dictionary = dock.get("stand", {})
+	var body: Dictionary = bodies.get(str(dock.body), {})
+	if stand.is_empty() or body.is_empty():
+		return at
+	var up := str(body.get("centre", body.get("system_centre", "")))
+	var phase := spin(body, time_ms)
+	if bool(stand.aligned):
+		phase = absolute(str(dock.body), time_ms, up).angle()
+	return at + Vector2.from_angle((0.0 if is_nan(phase) else phase)
+			+ deg_to_rad(float(stand.angle_ndeg) / 1.0e9)) * float(stand.distance_m)
+
+
 func _turns_around(key: String, centre: String) -> bool:
 	for depth in bodies.size():
 		if key == centre:
@@ -534,6 +558,11 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 			return heading
 	if not (shown_now.nose as Vector2).is_zero_approx():
 		return shown_now.nose
+	return _rest(from, time_ms, route)
+
+
+## The aim of a vessel at rest at `from`: see `aim`.
+func _rest(from: Vector2, time_ms: float, route: Dictionary) -> Vector2:
 	var below := _below(from, time_ms)
 	var out := from - orbit_point(bodies[below], time_ms) if bodies.has(below) else from
 	if out.length() <= 1.0:
@@ -570,11 +599,31 @@ func camera(at: Vector2, time_ms: float, eye_m: float, route := {}) -> Dictionar
 		if out.length() < reach:
 			var side := out.normalized() if out.length() > 1.0 else -looking
 			position = centre + side * reach
+	return {"position": position, "aim": _over_horizon(looking, position, time_ms, route)}
+
+
+## The way a vessel comes to rest at the station `dock`: its aim, the offset of the body it keeps `down`,
+## and the time it is so. At the end of the flight under way when it leads there, otherwise as it would
+## stay there.
+func berth_axes(dock: Dictionary, time_ms: float, route := {}) -> Dictionary:
+	var flight: Dictionary = pilot.get("flight", {})
+	var then := time_ms
+	var led := str(flight.get("to", "")) == str(dock.name) and not bool(flight.get("clearance", false))
+	if led:
+		then = maxf(float(flight.arrival_ms) - 1000.0, time_ms)
+	var at := dock_at(dock, then)
+	var looking := aim(at, then, route) if led else _rest(at, then, route)
+	var below := _below(at, then)
+	return {"aim": _over_horizon(looking, at, then, route), "time_ms": then,
+			"down": orbit_point(bodies[below], then) - at if bodies.has(below) else Vector2.ZERO}
+
+
+func _over_horizon(looking: Vector2, position: Vector2, time_ms: float, route: Dictionary) -> Vector2:
 	var below := _below(position, time_ms)
-	if bodies.has(below) and route.has("horizon_deg"):
-		looking = _framed(looking, position - orbit_point(bodies[below], time_ms),
-				float(bodies[below].radius_m), float(route.horizon_deg))
-	return {"position": position, "aim": looking}
+	if not bodies.has(below) or not route.has("horizon_deg"):
+		return looking
+	return _framed(looking, position - orbit_point(bodies[below], time_ms),
+			float(bodies[below].radius_m), float(route.horizon_deg))
 
 
 ## `looking` lowered towards the body below, of `radius_m`, seen from `position` from its centre,

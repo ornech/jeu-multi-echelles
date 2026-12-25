@@ -164,6 +164,89 @@ fn vp_t15_the_image_shows_the_establishment_and_its_stocks() {
     );
 }
 
+/// VP-T17 (3.2): the sky tells where each station stands, so that a client places it where the
+/// kernel does: around its body, with its ground or on the line from its central body.
+#[test]
+fn vp_t17_the_sky_places_the_stations_where_the_kernel_does() {
+    let rig = rig_for(crews().players[0].0);
+    let client = open(&rig.server, 1);
+    let Some(ServerMessage::Sky { bodies, docks, .. }) = client.conn.sky() else {
+        panic!("a sky");
+    };
+    let turned = |initial: Option<i64>, per_day: Option<i64>, time_ms: i64| {
+        let turn = i128::from(per_day.unwrap_or(0)) * i128::from(time_ms) / 86_400_000;
+        to_radians(i128::from(initial.unwrap_or(0)) + turn)
+    };
+    let kernel = &world().kernel;
+    let (mut around, mut off) = (0, 0);
+    for (place, name, _) in kernel.docks() {
+        let dock = docks
+            .iter()
+            .find(|dock| dock.name == name)
+            .expect("each station");
+        let body = bodies
+            .iter()
+            .find(|body| body.body == dock.body)
+            .expect("its body");
+        // A body right around the root is the origin of its own frame.
+        let satellite = bodies
+            .iter()
+            .any(|one| Some(&one.body) == body.centre.as_ref() && one.centre.is_some());
+        for time_ms in [0, 7_777_000, 400_000_000] {
+            let orbit = turned(
+                body.initial_phase_ndeg,
+                body.mean_motion_ndeg_per_day,
+                time_ms,
+            );
+            let mut at = (0.0, 0.0);
+            if satellite {
+                around += 1;
+                add(&mut at, orbit, body.orbit_radius_m.unwrap_or(0));
+            }
+            if let Some(stand) = &dock.stand {
+                off += 1;
+                let facing = if stand.aligned {
+                    orbit
+                } else {
+                    turned(
+                        body.rotation_initial_ndeg,
+                        body.rotation_ndeg_per_day,
+                        time_ms,
+                    )
+                };
+                add(
+                    &mut at,
+                    facing + to_radians(i128::from(stand.angle_ndeg)),
+                    stand.distance_m,
+                );
+            }
+            let truth = kernel.place_position(place, time_ms).expect("a place");
+            let away = (at.0 - metres(truth.x_m)).hypot(at.1 - metres(truth.y_m));
+            assert!(away < 1000.0, "{name}: {away} m off at {time_ms}");
+        }
+    }
+    assert!(around > 0 && off > 0);
+}
+
+/// The angle as the client reckons it, in floats.
+#[allow(clippy::float_arithmetic)]
+fn to_radians(ndeg: i128) -> f64 {
+    let turn = i64::try_from(ndeg.rem_euclid(360_000_000_000)).expect("less than a turn");
+    (metres(turn) / 1.0e9).to_radians()
+}
+
+/// A whole number as a float, for the display.
+#[allow(clippy::cast_precision_loss)]
+fn metres(whole: i64) -> f64 {
+    whole as f64
+}
+
+#[allow(clippy::float_arithmetic)]
+fn add(at: &mut (f64, f64), angle: f64, far_m: i64) {
+    at.0 += angle.cos() * metres(far_m);
+    at.1 += angle.sin() * metres(far_m);
+}
+
 /// VP-T05, negative: a character off any vessel gets the state `unavailable` and nothing else.
 #[test]
 fn vp_t05_a_character_ashore_gets_unavailable() {

@@ -145,6 +145,25 @@
             "minLength": 1,
             "description": "Label key of the body the station is attached to."
           },
+          "stand": {
+            "type": "object",
+            "description": "Where the station stands off the centre of its body, in the common plane; absent when it is there.",
+            "additionalProperties": false,
+            "required": ["aligned", "distance_m", "angle_ndeg"],
+            "properties": {
+              "aligned": {
+                "type": "boolean",
+                "description": "Whether the angle is measured from the direction of the body seen from its central body (Lagrange point) instead of its meridian of longitude 0."
+              },
+              "distance_m": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "angle_ndeg": {
+                "type": "integer"
+              }
+            }
+          },
           "latitude_ndeg": {
             "type": "integer",
             "minimum": -90000000000,

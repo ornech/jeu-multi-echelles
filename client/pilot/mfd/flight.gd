@@ -7,6 +7,8 @@ extends RefCounted
 const SkyState := preload("res://pilot/sky_state.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
 const DAY_S := 86400.0
+## The time over which the speed of a station is measured.
+const STATION_S := 10.0
 const LIGHT_M_S := 299792458.0
 ## The astronomical unit, m (exact by definition, IAU 2012).
 const AU_M := 149597870700.0
@@ -165,8 +167,8 @@ static func circling_thrust(sky: SkyState, time_ms: float) -> float:
 ## The destination of the flight at `time_ms`: the end of the route of a departure or an approach
 ## (specs/noyau/mfd-nav.md, 3.1); the arrival point for any other clearance, whose named
 ## destination is the station of the jump; what the autopilot would aim at, for a flight by hand; where the vessel joins its orbit, turning with the body,
-## for an insertion; otherwise its body when placed in the frame, the arrival
-## point when not.
+## for an insertion; the station in orbit it leads to, moving with its body; otherwise its body when placed
+## in the frame, the arrival point when not.
 static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
 	var orbit := sky.orbiting()
 	if not orbit.is_empty():
@@ -178,6 +180,11 @@ static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Diction
 		var moving := _pair(hand.aim_velocity_mm_s, 1000.0)
 		return {"position": Vector2(float(hand.aim_x_m), float(hand.aim_y_m)) + moving
 				* ((time_ms - float(sky.operational().get("time_ms", 0))) / 1000.0), "velocity": moving}
+	var dock := {} if bool(flight.get("clearance", false)) else sky.dock_named(str(flight.get("to", "")))
+	if dock.has("stand") and not dock.has("latitude_ndeg"):
+		var later := time_ms + STATION_S * 1000.0
+		var there := sky.dock_at(dock, time_ms)
+		return {"position": there, "velocity": (sky.dock_at(dock, later) - there) / STATION_S}
 	var made := sky.planned(flight)
 	if not made.is_empty():
 		return {"position": SkyState.Route.at(made, made.arrival_ms).position,

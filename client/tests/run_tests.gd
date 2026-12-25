@@ -1706,7 +1706,7 @@ func test_tracers_dwindle() -> bool:
 ## A shot lights the sky, not the barrels: what it leaves behind never starts behind its mouth.
 func test_molten_bolt() -> bool:
 	var fight := Combat.new()
-	var near := preload("res://pilot/near_field.gd").new(Color.BLACK)
+	var near := preload("res://pilot/near_field.gd").new(Color.BLACK, {})
 	root.add_child(near)
 	var bolt: RefCounted = fight._shoot(true, Vector3(0, 0, -6), Vector3(0, 0, -1000))
 	for step: float in [0.0, 0.02, 1.0]:
@@ -9150,6 +9150,86 @@ func test_stations_on_the_radar() -> bool:
 	expect(view._converging_place(now), "an alert beside a station")
 	view.sky.pilot.x_m = there.x + 1500000.0
 	expect(not view._converging_place(now), "no alert far from a station")
+	# A station in orbit is where it stands, not at the centre of its body.
+	view.sky.docks[0]["stand"] = {"aligned": false, "distance_m": 9000000, "angle_ndeg": 90000000000}
+	view.sky.pilot.x_m = there.x
+	var moved: Dictionary = view._stations_near(now)[0]
+	expect(absf(Vector2(moved.at[0], moved.at[1]).length() - 9000000.0) < 1000.0, "%s" % [moved])
+	view.free()
+	return true
+
+
+## VP-T18 (vue-pilote.md, 3.5): the station of our berth stands on the port side of our hull, its
+## gangway laid; it is counted by what is known of it, and is left behind when we go.
+func test_station_in_sight() -> bool:
+	var named := "Quai d'essai"
+	var fight := Combat.new()
+	root.add_child(fight)
+	var view := PilotView.new(Texts.new())
+	root.add_child(view)
+	view.watch_combat(fight)
+	view.size = Vector2(1600, 900)
+	var sky := _sky_message()
+	view.take_sky(sky)
+	sky["docks"] = [{"name": named, "body": _satellite(), "stand": {"aligned": false,
+			"distance_m": 3 * int(view.sky.bodies[_satellite()].radius_m), "angle_ndeg": 0}}]
+	view.take_sky(sky)
+	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
+	var at := view.sky.dock_at(sky.docks[0], 600000.0)
+	var goods: Dictionary = view.settings.bases.goods
+	var moored := _pilot_message(at.x, at.y)
+	moored.vessel["berth"] = named
+	moored["establishments"] = [{"name": named, "inhabitants": 6000, "docks": 7,
+			"stocks": [{"good": goods.keys()[0], "stock_kg": 95000}]}]
+	view.take_pilot(moored, Time.get_ticks_msec())
+	view._process(0.016)
+	var stations := view.near_field.stations
+	var station := stations.shown(named)
+	expect(station != null and view.near_field.visible, "the station of our berth is not seen")
+	if station == null:
+		view.free()
+		fight.free()
+		return true
+	expect(station.get_node(station.GANGWAY).visible, "no gangway at the berth")
+	expect(station.piers == 3 and station.dwellings == 2, "%d piers, %d dwellings"
+			% [station.piers, station.dwellings])
+	expect(station.containers + station.tanks > 0, "nothing in store is seen")
+	var box: AABB = (station.get_child(0) as MeshInstance3D).mesh.get_aabb()
+	expect(box.end.x <= 0.0, "the station stands in our way: %s" % box)
+	var side := -preload("res://pilot/hull.gd").dimensions(fight.our_class).x / 2.0
+	expect(absf(station.position.x - side) < 0.5, "the station is not along our hull: %s" % station.position)
+	# On our way out, then out of sight.
+	for step: Array in [[1000.0, true], [50000.0, true], [90000.0, false]]:
+		var away := _pilot_message(at.x + step[0], at.y)
+		away.time_ms = 600000 + int(step[0])
+		var stand := view.sky.dock_at(sky.docks[0], float(away.time_ms))
+		away.x_m = stand.x + step[0]
+		away.y_m = stand.y
+		view.sky.cuts += 1
+		view.sky.pilot = {}
+		view.take_pilot(away, Time.get_ticks_msec())
+		view.sky._gap = Vector2.ZERO
+		view._process(0.016)
+		station = stations.shown(named)
+		expect((station != null) == step[1], "at %d m: %s" % [step[0], station])
+		expect(station == null or not station.get_node(station.GANGWAY).visible, "a gangway to nobody")
+	view.free()
+	fight.free()
+	return true
+
+
+## The way left to a station in orbit is counted to the station, which moves, not to the point of the
+## frame where we shall meet it.
+func test_way_left_to_a_station() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var flight: Dictionary = view.sky.pilot.flight.duplicate()
+	view.sky.docks = [{"name": str(flight.to), "body": _satellite(),
+			"stand": {"aligned": false, "distance_m": 9000000, "angle_ndeg": 0}}]
+	var time := float(flight.arrival_ms) - 60000.0
+	var target := Flight.target(view.sky, flight, time)
+	expect(target.position.distance_to(view.sky.dock_at(view.sky.docks[0], time)) < 1.0, "%s" % [target])
+	var later := view.sky.dock_at(view.sky.docks[0], time + 100000.0)
+	expect((target.position + target.velocity * 100.0).distance_to(later) < 2000.0, "%s, %s" % [target, later])
 	view.free()
 	return true
 

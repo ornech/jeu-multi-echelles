@@ -7497,6 +7497,13 @@ impl Kernel {
         found
     }
 
+    /// Where a place stands off the centre of its body: whether it keeps its direction from the
+    /// central body instead of turning with its own, its distance in metres and its angle in
+    /// nanodegrees. `None` for a place at the centre.
+    pub fn stand(&self, place: EntityId) -> Option<(bool, i64, i64)> {
+        self.log.state().space.stand(place)
+    }
+
     /// The places a vessel can orbit: identifier, label key of the body, which names the place,
     /// lowest and highest altitude in metres, gravitational parameter in millionths of km³/s²
     /// (specs/noyau/mise-en-orbite.md, section 3.1).

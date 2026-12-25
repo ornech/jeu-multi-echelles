@@ -6,6 +6,8 @@ extends SubViewportContainer
 const Hull := preload("res://pilot/hull.gd")
 const Structure := preload("res://pilot/structure.gd")
 const Impact := preload("res://pilot/impact.gd")
+const Stations := preload("res://pilot/stations.gd")
+const SkyState := preload("res://pilot/sky_state.gd")
 ## The light the hulls get in the shade, times that of the sky.
 const SHADE := 1.7
 const OWN_LIVERY := Color(0.17, 0.33, 0.50)
@@ -19,6 +21,8 @@ const TORPEDO_WIDTH := 2.2
 const BLAST_M := 9.0
 const IMPACTS := 10
 const DECK_IMPACTS := 4
+## The nearest thing drawn, from the turret, then from the cockpit: the farther, the finer the depths.
+const NEAREST_M := Vector2(0.3, 2.0)
 ## The shadows of what is close are drawn up to this far, and no nearer than the first of these.
 const SHADOWS_M := Vector2(60.0, 1500.0)
 const BOLTS := 48
@@ -45,6 +49,8 @@ const CANOPY := [
 var viewport := SubViewport.new()
 var camera := Camera3D.new()
 
+## The stations in orbit around us.
+var stations: Stations
 var _light := DirectionalLight3D.new()
 var _hull: Node3D
 var _hull_of := ""
@@ -72,7 +78,8 @@ var _muzzle_light := OmniLight3D.new()
 var _canopy := Node3D.new()
 
 
-func _init(ambient: Color) -> void:
+## `ambient` is the light in the shade, `bases` what the goods of a station look like (pilote.json).
+func _init(ambient: Color, bases: Dictionary) -> void:
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewport.own_world_3d = true
@@ -91,9 +98,11 @@ func _init(ambient: Color) -> void:
 	environment.ambient_light_energy = SHADE
 	camera.environment = environment
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.near = 0.3
-	camera.far = 20000.0
+	camera.near = NEAREST_M.x
+	camera.far = Stations.SEEN_M.y
 	viewport.add_child(camera)
+	stations = Stations.new(bases)
+	viewport.add_child(stations)
 	_light.shadow_enabled = true
 	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_light.shadow_blur = 0.6
@@ -176,18 +185,29 @@ func _surface(at: Vector3, out: Vector3) -> Vector3:
 	return met
 
 
+## Places the stations around for `scene`, the scene of the windshield, our vessel having `attitude` in it.
+func show_stations(combat: Node, sky: SkyState, now_ms: int, scene: Dictionary, attitude: Basis,
+		route: Dictionary, delta: float) -> void:
+	if not sky.on() or scene.is_empty():
+		return
+	stations.follow(sky, now_ms, scene.camera.position, attitude,
+			combat.hull_from_turret() if combat.at_turret else Vector3.ZERO,
+			Hull.dimensions(combat.our_class).x / 2.0, route, delta)
+
+
 ## Shows `combat` seen by a camera turned by `look`, `sun` being the way the light goes, both in
 ## the frame of the vessel.
 func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, delta: float) -> void:
 	var in_sight: bool = combat.showing() and not combat.approaching()
 	visible = combat.at_turret or in_sight or not combat.bolts.is_empty() \
-			or not beside.is_empty()
+			or not beside.is_empty() or stations.any()
 	_place_beside(combat)
 	viewport.render_target_update_mode = \
 			SubViewport.UPDATE_WHEN_VISIBLE if visible else SubViewport.UPDATE_DISABLED
 	if not visible:
 		return
 	camera.basis = look
+	camera.near = NEAREST_M.x if combat.at_turret else NEAREST_M.y
 	if not is_equal_approx(camera.fov, field_of_view):
 		camera.fov = field_of_view
 		_build_canopy()
@@ -219,7 +239,7 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 
 ## How far the shadows are drawn, to the far end of the hulls shown.
 func _shaded_m() -> float:
-	var far := SHADOWS_M.x
+	var far := maxf(SHADOWS_M.x, stations.reach_m())
 	for part: Array in [[_own, _own_of], [_hull, _hull_of], [_beside, _beside_of]]:
 		var hull: Node3D = part[0]
 		if hull != null and hull.visible:

@@ -136,7 +136,7 @@ func _init(catalogue: RefCounted) -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	windshield = Windshield.new(settings)
 	add_child(windshield)
-	near_field = NearField.new(Color(settings.ambient_light))
+	near_field = NearField.new(Color(settings.ambient_light), settings.bases)
 	add_child(near_field)
 	add_child(hyperspace)
 	glass.texts = texts
@@ -700,7 +700,7 @@ func _stations_near(now: int) -> Array[Dictionary]:
 	for dock: Dictionary in sky.docks:
 		if dock.get("latitude_ndeg") != null:
 			continue
-		var there := sky.from_frame(str(dock.body), time) - here
+		var there := sky.dock_at(dock, time) - here
 		if there.length() <= farthest:
 			found.append({"name": str(dock.name), "at": [there.x, there.y]})
 	return found
@@ -834,6 +834,8 @@ func _process(delta: float) -> void:
 			glass.marked.append(str(gunsight.target.id))
 		gunsight.field_of_view = angle
 		near_field.beside = _class_beside()
+		near_field.show_stations(combat, sky, now, glass.scene, windshield.attitude,
+				settings.get("route", {}), delta)
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)
 	_follow_alarm(now)

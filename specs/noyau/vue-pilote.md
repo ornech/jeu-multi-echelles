@@ -62,6 +62,8 @@ Après l'authentification, chaque session reçoit un message `sky`, une seule fo
 
 Il porte chaque astre du catalogue, avec sa clé de désignation, son rayon et, pour un satellite, son orbite telle que le noyau la garde, sa rotation telle que le noyau la garde (angle du méridien de longitude 0 au temps 0 et vitesse), ainsi que le rapport `k` du temps du monde au temps réel. Ce sont des données connues de tous, non des croyances du personnage.
 
+Il porte aussi les stations à quai (`docks` : `name`, `body`, `latitude_ndeg` au sol) et, pour celles qui ne sont pas au centre de leur astre, leur place autour de lui : `stand`, avec `distance_m`, `angle_ndeg` et `aligned`. L'angle part du méridien de longitude 0 ; pour un point de Lagrange (`aligned`), il part de la direction de l'astre vu de son astre central. Le client place ainsi chaque station où le noyau la place : radar, distances et vue extérieure.
+
 ### 3.3 Image du pilote, à chaque tick
 
 `Kernel::pilot_view(character, time_ms)` rend, sans rien écrire :
@@ -122,6 +124,8 @@ La caméra ne descend jamais sous `eye_m` (25 m) au-dessus du sol d'un astre.
 - **Sol de près.** Sous 8 % du rayon, le sol est calculé au mètre et non plus peint sur la sphère : relief, parcelles là où la carte est verte, houle en mer, brume. Grain : `carte-textures.md`, 3.4.
 - **Base.** À moins de 60 km, la base se dessine en volume : aires d'atterrissage (une par quai), aérogare, tour, hangars, balisage, logements selon le nombre d'habitants, sous dômes là où l'air manque. Ses **stocks réels** se comptent : un conteneur par tranche entamée de 10 t d'une marchandise, à sa couleur, une cuve par tranche de 40 t pour ce qui coule, 600 conteneurs et 24 cuves au plus. Disposition et aspect : CHOIX FICTIF, réglages `bases` de `client/data/pilote.json`.
 
+**Stations en orbite** (demande de JF du 2026-12-25 : des infrastructures proches de Star Wars et de The Expanse). À moins de 60 km, une station se dessine en volume dans le repère du vaisseau : un noyau d'étages empilés, blindés et éclairés, des jetées d'accostage (une pour trois quais), des tambours de logements selon le nombre d'habitants, ses conteneurs et ses cuves (150 et 14 au plus), panneaux solaires, radiateurs et mâts. Le vaisseau accoste par bâbord, passerelle posée ; la station arrive donc par l'arrière quand il finit son freinage. En attente d'un quai, elle est vue de côté, à 1,2 km environ. Disposition et aspect : CHOIX FICTIF, tirés du nom de la station ; aucun vaisseau n'y est dessiné s'il n'existe pas. Pour une destination en orbite, distance et rapprochement sont comptés par rapport à la station, qui se déplace.
+
 **MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages, sous-pages et convention des touches.
 
 Les réglages d'affichage (couleurs, distance bornée, pages par défaut) sont dans `client/data/pilote.json` : ce sont des réglages du client, pas des valeurs du monde. Chaque texte affiché vient de `client/locale/fr.po`.
@@ -176,6 +180,8 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T14 | 3.6 | Un serveur qui n'envoie que `aboard` et `radar` laisse la barre en place et, passé le délai, affiche le motif nommant le ciel et le pilote. | négatif |
 | VP-T15 | 3.3 | L'image porte l'établissement de départ et sa destination, avec habitants, quais et stocks. | exemple |
 | VP-T16 | 3.5 | Sur plusieurs trajets vers une base au sol, sous 100 km le vaisseau avance toujours vers elle, sans dérive de côté, sur une pente de moins de 35 % ; la base apparaît avec le nombre de conteneurs et de cuves de ses stocks. | propriété |
+| VP-T17 | 3.2 | Pour chaque station à quai et à plusieurs instants, la position tirée du `sky` est à moins de 1 km de celle du noyau (`place_position`). | propriété |
+| VP-T18 | 3.5 | À quai en orbite, la station est dessinée à bâbord, passerelle posée, et aucun de ses points ne passe le plan de la coque ; au départ, la passerelle se retire ; au-delà de la distance d'affichage, la station disparaît ; quais, logements, conteneurs et cuves suivent ce qui est connu d'elle. | exemple |
 | VP-T11 | VP-I4, A12 | Les scripts de la vue pilote ne contiennent aucun astre, classe ni genre du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 
 ## 6. Cas limites

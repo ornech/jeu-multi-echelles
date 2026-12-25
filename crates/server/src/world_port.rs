@@ -10,7 +10,7 @@ use kernel::{
     EntityId, FactPayload, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PilotView,
     PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
 };
-use protocol::message::{OfferingStation, SkyBody, SkyDock, SkyOrbit};
+use protocol::message::{DockStand, OfferingStation, SkyBody, SkyDock, SkyOrbit};
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1062,9 +1062,16 @@ impl WorldPort for Kernel {
     fn docks(&self) -> Vec<SkyDock> {
         Kernel::docks(self)
             .into_iter()
-            .map(|(_, name, body)| SkyDock {
+            .map(|(place, name, body)| SkyDock {
                 name,
                 body,
+                stand: Kernel::stand(self, place).map(|(aligned, distance_m, angle_ndeg)| {
+                    DockStand {
+                        aligned,
+                        distance_m,
+                        angle_ndeg,
+                    }
+                }),
                 latitude_ndeg: None,
             })
             .collect()
