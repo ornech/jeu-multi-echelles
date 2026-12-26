@@ -41,6 +41,8 @@ var thrust := 0.0
 var _plumes: Node2D
 var _painted_cockpit: Node2D
 var open_hatches := {}
+## The piece another node draws, because it moves; "" when there is none.
+var drawn_apart := ""
 ## The images of the furniture already loaded, by path: each a CanvasTexture with its normal map if
 ## a `_n.png` stands beside it (3.4).
 var images := {}
@@ -418,7 +420,7 @@ func _paint_floors(c: CanvasItem) -> void:
 	if not _has_painted_cockpit():
 		_paint_nose_floor(c, neutral)
 	for piece: Dictionary in plan.pieces:
-		if piece.look.has("cockpit_texture"):
+		if piece.look.has("cockpit_texture") or piece.piece == drawn_apart:
 			continue
 		var r := _px(piece.rect)
 		if piece.look.has("airlock_texture"):

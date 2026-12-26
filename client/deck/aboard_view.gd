@@ -107,6 +107,7 @@ const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const OtherPlayers := preload("res://deck/other_players.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
+const Gangway := preload("res://deck/gangway.gd")
 const ProjectileVisual := preload("res://deck/projectile_visual.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
 const StationAmbience := preload("res://deck/station_ambience.gd")
@@ -402,7 +403,12 @@ var _dock_drawn: Array = []  # what the ground markings were last drawn from
 var _airlock_lamp_drawn: Array = []
 var _door_cells := {}  # Vector2i -> indices of the doors that can be opened from there
 var _shown_interaction := {}  # what E does, as the prompt of this frame states it
-var _dock_detail_layer: Layer
+## The gangway of the berth, none without a station; `_gangway_open` is what the player wants of it.
+var _gangway: Gangway
+var _gangway_open := true
+var _airlock_door: Door
+var _dock_door: Door
+var _gangway_sound: Node
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
 var _label_layer: Layer
@@ -462,7 +468,6 @@ var _port_dock := 0
 ## The berth whose station rooms are joined to the plan being shown; empty when the plan is the
 ## vessel alone (in flight, or holding before the docking).
 var _joined_berth := ""
-var _gangway_light_time := 0.0
 ## Where the character is walking to through the cargo hatch; infinite when it is not crossing.
 ## The placements shown before the server has answered, by container: slot and the item drawn.
 ## Several can wait at once, the next crate being set down while the answer to the last comes.
@@ -2364,9 +2369,6 @@ func _world_interactions() -> Array:
 			elif _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
-			elif exterior_near():
-				candidates.append({"action": "return", "distance":
-						position_m.distance_to(_station_hatch_centre()), "priority": 70})
 		else:
 			for portal: Dictionary in _portals:
 				if str(portal.get("piece", "")) != shown_room:
@@ -2486,19 +2488,18 @@ func _world_interactions() -> Array:
 						"slot": slot})
 			if carrying_container >= 0:
 				candidates.append({"action": "release", "distance": 1.0e6, "priority": 20})
-			# Hatches and the ramp lead outside only while docked; in flight they stay shut.
-			if not station_accessible():
-				pass
-			elif _cargo_door_near():
+			# The ramp and the gangway only move while docked; in flight they stay shut.
+			if station_accessible() and _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
-			elif exterior_near():
-				candidates.append({"action": "exterior", "distance":
-						position_m.distance_to(_station_hatch_centre()), "priority": 70})
+			var gangway_door := _gangway_door_near()
+			if gangway_door != null:
+				candidates.append({"action": "airlock_door", "distance":
+						position_m.distance_to(gangway_door.centre), "priority": 70,
+						"open": _gangway_open, "point": gangway_door.centre})
 	return candidates
 
 
-## The room reserved to the player captain, as declared in the vessel class plan.
 ## The room of the captain's personal storage, as the plan declares it.
 func captain_private_room() -> String:
 	if plan == null:
@@ -2529,47 +2530,10 @@ func _cargo_hatch_distance() -> float:
 	return nearest
 
 
-func _station_hatch() -> Dictionary:
-	if plan == null:
-		return {}
-	var found := {}
-	for hatch: Dictionary in plan.hatches:
-		if hatch.piece != cargo_piece_name():
-			if found.is_empty() or hatch.rect.get_center().y > found.rect.get_center().y:
-				found = hatch
-	return found
-
-
-func _station_hatch_centre() -> Vector2:
-	var hatch := _station_hatch()
-	return hatch.get("rect", Rect2(3.0, 6.0, 0.2, 1.0)).get_center()
-
-
-func _station_entry_point() -> Vector2:
-	var hatch := _station_hatch()
-	for door: Dictionary in plan.doors:
-		if hatch.piece not in door.between:
-			continue
-		var other := str(door.between[0] if door.between[1] == hatch.piece else door.between[1])
-		var piece := plan.piece_named(other)
-		if piece.get("local_only", false):
-			return door.centre + (piece.rect.get_center() - door.centre).normalized() * 0.8
-	return _station_hatch_centre() + Vector2(-0.7, 0.0)
-
-
 func _delivery_near() -> bool:
 	var ground := _loading_ground() if outside else null
 	return ground != null and (ground.pad.grow(0.6).has_point(position_m)
 			or ground.pad.has_point(_carried_centre()))
-
-
-func exterior_near() -> bool:
-	if plan == null:
-		return false
-	for hatch: Dictionary in plan.hatches:
-		if hatch.piece != cargo_piece_name() and hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
-			return true
-	return false
 
 
 func _process(delta: float) -> void:
@@ -2603,7 +2567,7 @@ func _process(delta: float) -> void:
 	if _drawing != null:
 		_drawing.set_thrust(thrust_share(Time.get_ticks_msec()))
 	_airlock_indicator_time += delta
-	var lamp := [docked, _airlock_lamp_lit()]
+	var lamp := [docked, _gangway_open, _gangway_moving(), _airlock_lamp_lit()]
 	if _airlock_indicator_layer != null and lamp != _airlock_lamp_drawn:
 		_airlock_lamp_drawn = lamp
 		_airlock_indicator_layer.queue_redraw()
@@ -2628,13 +2592,10 @@ func _process(delta: float) -> void:
 	if _label_layer != null:
 		_label_layer.queue_redraw()
 	if docked and _dock_layer != null:
-		_gangway_light_time += delta
 		var ground := [dock_name, _port_dock, cargo_piece]
 		if ground != _dock_drawn:
 			_dock_drawn = ground
 			_dock_layer.queue_redraw()
-		if _dock_detail_layer != null:
-			_dock_detail_layer.queue_redraw()
 	if not docked and _starfield != null:
 		_follow_sky(delta)
 	var heading := Vector2.ZERO
@@ -2724,6 +2685,7 @@ func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
 		return
 	_follow_doze(delta, heading)
+	_advance_gangway(delta)
 	_cross_cargo_hatch(heading)
 	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
 	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
@@ -2799,18 +2761,15 @@ func advance(delta: float, heading: Vector2) -> void:
 	var approached := _approached_doors()
 	for index in doors.size():
 		var door: Door = doors[index]
+		if door == _airlock_door or (door == _dock_door and not _gangway.is_open()):
+			continue
 		var was_open: bool = door.wanted_open
 		if door.manual:
 			door.advance(delta, door.wanted_open)
 		else:
 			door.advance(delta, approached.has(index) or (may_pass(door, _services)
 					and position_m.distance_to(door.centre) < _door_reach(door)))
-		if _station_ambience != null and door.wanted_open != was_open \
-				and (str(door.get_meta("between_first", "")).begins_with("port_") \
-					or str(door.get_meta("between_second", "")).begins_with("port_")):
-			_station_ambience.door_changed(door.centre, door.wanted_open)
-		elif door.wanted_open != was_open:
-			_vessel_ambience.door_changed(door.centre.distance_to(position_m))
+		_hear_door(door, was_open)
 	if _maintenance != null:
 		_maintenance.advance(delta, doors, _openness(), position_m, shown_room)
 	if _object_maintenance != null:
@@ -2835,6 +2794,18 @@ func advance(delta: float, heading: Vector2) -> void:
 
 ## A door already open closes a little further than where it opens, so that nobody standing at
 ## the limit makes it flap.
+## Tells the ambience of the station or of the vessel that `door` starts to open or to shut.
+func _hear_door(door: Door, was_open: bool) -> void:
+	if door.wanted_open == was_open:
+		return
+	if _station_ambience != null \
+			and (str(door.get_meta("between_first", "")).begins_with("port_") \
+				or str(door.get_meta("between_second", "")).begins_with("port_")):
+		_station_ambience.door_changed(door.centre, door.wanted_open)
+	else:
+		_vessel_ambience.door_changed(door.centre.distance_to(position_m))
+
+
 func _door_reach(door: Door) -> float:
 	return DOOR_LEAVE if door.wanted_open else DOOR_REACH
 
@@ -3081,14 +3052,8 @@ func handle_game_input(event: InputEvent) -> void:
 		container_placement_requested.emit(placed, slot_number)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_E and interaction.get("action", "") == "return":
-		outside = false
-		position_m = _station_entry_point()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_E and interaction.get("action", "") == "exterior":
-		outside = false
-		position_m = _station_entry_point()
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "airlock_door":
+		_request_gangway(not _gangway_open)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "delivery":
@@ -5307,7 +5272,9 @@ func _clear_world() -> void:
 	_dock_layer = null
 	_dock_drawn = []
 	_airlock_lamp_drawn = []
-	_dock_detail_layer = null
+	_gangway = null
+	_airlock_door = null
+	_dock_door = null
 	_airlock_indicator_layer = null
 	_cargo_layer = null
 	_carrier = null
@@ -5522,6 +5489,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(_radial_layer)
 	_station_drawing = DeckDrawing.new()
 	_world.add_child(_station_drawing)
+	_station_drawing.drawn_apart = _gangway_piece()
 	_station_drawing.build(_station_plan)
 	if not _port_layout.is_empty():
 		_viewport.audio_listener_enable_2d = true
@@ -5612,13 +5580,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_docked_ships_layer = Node2D.new()
 	_docked_ships_layer.z_index = -11
 	_world.add_child(_docked_ships_layer)
-	_dock_detail_layer = Layer.new()
-	_dock_detail_layer.z_index = 1
-	_dock_detail_layer.painter = _paint_dock_details
-	var detail_material := CanvasItemMaterial.new()
-	detail_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	_dock_detail_layer.material = detail_material
-	_world.add_child(_dock_detail_layer)
+	_add_gangway()
 	_airlock_indicator_layer = Layer.new()
 	# The status lamp belongs to the hatch frame and must not cover someone in the airlock.
 	_airlock_indicator_layer.z_index = 8
@@ -5654,6 +5616,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(_label_layer)
 	_map_lights()
 	_set_docked(station_accessible())
+	if _airlock_door != null and docked:
+		_airlock_door.advance(1.0, _gangway_open)
 	_update_hatch_state()
 
 
@@ -5790,7 +5754,9 @@ func _map_lights() -> void:
 	_light_map.ambient = _ambient.color
 	_hand_lamp.range_item_cull_mask |= LightMap.LAYER_LIGHTS
 	_light_map.carry_glow(_glow)
-	for owner_of_layers: Node in [_world, _drawing, _station_drawing, _cargo_layer]:
+	for owner_of_layers: Node in [_world, _drawing, _station_drawing, _cargo_layer, _gangway]:
+		if owner_of_layers == null:
+			continue
 		for child: Node in owner_of_layers.get_children():
 			if child is Layer and child.material == null:
 				_light_map.light_layer(child)
@@ -5898,8 +5864,12 @@ func _set_docked(value: bool) -> void:
 		_dock_layer.visible = docked
 	if _docked_ships_layer != null:
 		_docked_ships_layer.visible = docked
-	if _dock_detail_layer != null:
-		_dock_detail_layer.visible = docked
+	if not docked:
+		_gangway_open = true
+	if _gangway != null:
+		_gangway.visible = docked
+		if not docked:
+			_gangway.settle(true)
 	if _cargo_layer != null:
 		_cargo_layer.visible = docked
 		_carrier.visible = docked
@@ -6019,40 +5989,6 @@ func _paint_dock(c: CanvasItem) -> void:
 		c.draw_rect(_px_rect(ground.pad), Color(str(cfg.colors.delivery_outline)), false, 3.0)
 
 
-func _paint_dock_details(c: CanvasItem) -> void:
-	for piece: Dictionary in _station_plan.pieces:
-		if not bool(piece.get("open_deck", false)):
-			continue
-		if not _port_layout.is_empty() and str(piece.get("piece", "")) != "port_gangway":
-			continue
-		var gangway: Rect2 = piece.rect
-		var r := _px_rect(gangway)
-		var positions: Array[float] = []
-		for y in range(int(r.position.y) + 12, int(r.end.y), 28):
-			positions.append(float(y))
-		var count := positions.size()
-		if count == 0:
-			continue
-		var step := 0.055
-		var pause := 0.20
-		var travel := step * float(count - 1)
-		var cycle := travel * 2.0 + pause * 2.0
-		var phase := fmod(_gangway_light_time, cycle)
-		var wave_position: float
-		if phase < travel:
-			wave_position = phase / step
-		elif phase < travel + pause:
-			wave_position = float(count - 1)
-		elif phase < travel * 2.0 + pause:
-			wave_position = float(count - 1) - (phase - travel - pause) / step
-		else:
-			wave_position = 0.0
-		for index in count:
-			var glow := clampf(1.0 - absf(float(index) - wave_position) * 0.35, 0.16, 1.0)
-			var y := positions[index]
-			for x in [r.position.x + 5.0, r.end.x - 5.0]:
-				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
-				c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d", glow))
 ## The same tarmac recipe draws every numbered stand, including unoccupied ones.
 func _paint_port_footprints(c: CanvasItem, cfg: Dictionary) -> void:
 	var paint := Color(str(cfg.colors.main))
@@ -6128,10 +6064,104 @@ func _paint_airlock_indicator(c: CanvasItem) -> void:
 	if not docked:
 		colour = Color("#b54a4a")
 		intensity = 0.38
+	elif _gangway_moving():
+		colour = Color("#d89a1a")
+	elif not _gangway_open:
+		colour = Color("#c0392b")
 	else:
 		intensity = 1.0 if _airlock_lamp_lit() else 0.22
 	c.draw_circle(point, 11.0, Color(colour, 0.18 * intensity))
 	c.draw_circle(point, 5.5, Color(colour, intensity))
+
+
+## The local piece that joins the airlock to the dock, "" when the vessel touches no station.
+func _gangway_piece() -> String:
+	for room: String in _vessel_doorway().get("between", []):
+		var piece := plan.piece_named(room)
+		if bool(piece.get("local_only", false)) and bool(piece.get("open_deck", false)):
+			return room
+	return ""
+
+
+func _add_gangway() -> void:
+	var name := _gangway_piece()
+	if name.is_empty():
+		return
+	for index in doors.size():
+		if name in plan.doors[index].between:
+			if _joins_the_port(plan.doors[index]):
+				_airlock_door = doors[index]
+			else:
+				_dock_door = doors[index]
+	if _dock_door == null:
+		_airlock_door = null
+		_report("the gangway %s leads to no dock" % name)
+		return
+	var piece := plan.piece_named(name)
+	_gangway = Gangway.new()
+	_world.add_child(_gangway)
+	_gangway.configure(piece.rect, _dock_door.centre - _airlock_door.centre,
+			_station_drawing.materials.texture(str(piece.look.get("floor", ""))), _gangway_open)
+
+
+## The door of the gangway the character can command from where it stands, on either side; none
+## from the gangway itself, nor while someone stands on it.
+func _gangway_door_near() -> Door:
+	if _gangway == null or not station_accessible() or _gangway_taken():
+		return null
+	for door: Door in [_airlock_door, _dock_door]:
+		if position_m.distance_to(door.centre) < CONSOLE_REACH:
+			return door
+	return null
+
+
+## Whether anybody stands on the gangway or in one of its doorways.
+func _gangway_taken() -> bool:
+	if not outside and _gangway.holds(position_m, DeckPlan.RADIUS):
+		return true
+	for name: String in crowd.walkers:
+		if _gangway.holds(crowd.walkers[name].position_m, DeckPlan.RADIUS):
+			return true
+	return other_players.anyone_in(_gangway.passage.grow(DeckPlan.RADIUS))
+
+
+func _request_gangway(open: bool) -> void:
+	if _gangway == null or (not open and _gangway_taken()):
+		return
+	_gangway_open = open
+	_gangway.request(open)
+
+
+func _gangway_doors_shut() -> bool:
+	return _airlock_door.openness <= 0.0 and _dock_door.openness <= 0.0
+
+
+func _gangway_moving() -> bool:
+	return _gangway != null and _gangway.is_moving(_gangway_doors_shut())
+
+
+## The airlock door stands open as long as the gangway is laid; the door of the dock then opens on
+## approach like any other. Both shut before the gangway moves, and whoever steps in between
+## makes them open again.
+func _advance_gangway(delta: float) -> void:
+	if _gangway == null or not docked:
+		return
+	if not _gangway_open and _gangway.is_moving(_gangway_doors_shut()) and _gangway_taken():
+		_request_gangway(true)
+	_gangway.advance(delta, _gangway_doors_shut())
+	var was_open: bool = _airlock_door.wanted_open
+	_airlock_door.advance(delta, _gangway.is_open())
+	_hear_door(_airlock_door, was_open)
+	if not _gangway.is_open():
+		was_open = _dock_door.wanted_open
+		_dock_door.advance(delta, false)
+		_hear_door(_dock_door, was_open)
+	if _gangway_sound == null and _gangway.is_sliding() and is_inside_tree():
+		_gangway_sound = RampSound.new()
+		add_child(_gangway_sound)
+	if _gangway_sound != null:
+		_gangway_sound.follow(_gangway.is_sliding(), _gangway_open,
+				position_m.distance_to(_airlock_door.centre), delta)
 
 
 func _airlock_lamp_lit() -> bool:
@@ -6420,7 +6450,6 @@ func _outside_free(point: Vector2) -> bool:
 	return true
 
 
-## Sends the ramp command and starts the movement on screen without waiting for the server.
 ## True while the character stands on the gangway of a cargo hatch: the ramp is never closed under them.
 func _in_gangway() -> bool:
 	for hatch: Dictionary in _cargo_hatches():
@@ -6429,6 +6458,7 @@ func _in_gangway() -> bool:
 	return false
 
 
+## Starts the movement of the ramp: it opens when shut or closing, and closes otherwise.
 func _request_ramp() -> void:
 	var open := ramp == 0 or ramp == 3
 	if not open and _in_gangway():
@@ -7130,6 +7160,7 @@ func _update_hatch_state() -> void:
 	if _drawing == null or plan == null:
 		return
 	var open := {}
+	var airlock := _airlock_hatch() if _airlock_door != null else {}
 	var station_connected: bool = bool(plan.piece_at(position_m).get("local_only", false))
 	for index in plan.hatches.size():
 		var hatch: Dictionary = plan.hatches[index]
@@ -7138,6 +7169,8 @@ func _update_hatch_state() -> void:
 		var ramp_ready: bool = hatch.piece != cargo_piece_name() or ramp == 2
 		open[index] = docked and allowed and ramp_ready \
 				and (near or station_connected or (outside and hatch.piece != cargo_piece_name()))
+		if hatch == airlock:
+			open[index] = docked and _airlock_door.openness > 0.0
 	plan.hatch_open = open
 	_drawing.set_hatches_open(open)
 
@@ -7288,10 +7321,9 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.cargo.release")
 		"place":
 			return texts.text("client.cargo.place", {"slot": int(interaction.get("slot", 0))})
-		"exterior":
-			return texts.text("client.aboard.leave_ship")
-		"return":
-			return texts.text("client.cargo.return_to_ship")
+		"airlock_door":
+			return texts.text("client.aboard.airlock_door.close" if interaction.open \
+					else "client.aboard.airlock_door.open")
 		"port_lift":
 			return texts.text("client.port.use_lift")
 		"private_door":

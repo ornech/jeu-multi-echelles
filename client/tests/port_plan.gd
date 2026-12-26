@@ -334,7 +334,7 @@ func _run() -> void:
 	okay = okay and is_equal_approx(
 		live_view.plan.piece_named("port_gangway").rect.size.y, 9.0)
 	okay = okay and live_view._dock_layer.visible
-	okay = okay and live_view._dock_detail_layer.visible
+	okay = okay and live_view._gangway.visible and live_view._gangway.is_open()
 	okay = okay and live_view._dock_mark() == "D1"
 	okay = okay and live_view._port_dock_markings.size() == 1
 	okay = okay and live_view._station_plan.piece_named(terminal_id).rect.has_point(

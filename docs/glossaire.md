@@ -283,6 +283,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | support vie | `LifeSupport` |
 | quai d'amarrage | `DockingBerth` |
 | sas | `Airlock` |
+| passerelle d'accès (couloir entre le sas du vaisseau et le quai, qui se rétracte dans le quai) | `Gangway` |
 | réabsorption (dans une cohorte) | `Reabsorption` |
 
 ## Économie

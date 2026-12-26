@@ -2823,8 +2823,8 @@ func test_container_label() -> bool:
 
 
 ## The whole unloading round on the real hold plan: take a crate, leave by the cargo hatch,
-## deliver it on the apron, and the airlock stays reachable, from inside and from outside.
-func test_unload_then_airlock() -> bool:
+## and deliver it on the apron.
+func test_unload_round() -> bool:
 	var scene := load("res://interieurs/polo.tscn") as PackedScene
 	var interior := scene.instantiate()
 	var view := _new_aboard()
@@ -2833,10 +2833,6 @@ func test_unload_then_airlock() -> bool:
 		"crew": [], "cargo": [{"id": 1, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 1},
 			{"id": 2, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 2}]}
 	view.receive(message)
-	var airlock := view._station_hatch()
-	expect(not airlock.is_empty(), "the plan has an airlock hatch")
-	view.position_m = airlock.rect.get_center() + Vector2(0.0, -0.6)
-	expect(view.interaction_near().get("action", "") == "exterior", "airlock offered at start: %s" % [view.interaction_near()])
 	var slot_rect := Rect2(11.25, 1.0625, 1.5, 1.0)
 	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container",
 			"piece": "cargo_hold", "rect": slot_rect})
@@ -2868,11 +2864,6 @@ func test_unload_then_airlock() -> bool:
 	expect(view.notice == view.texts.text("client.aboard.container_received", {}), "received notice kept: %s" % view.notice)
 	expect(view._standing_notice() == "", "a received container is not announced as ready: %s" % view._standing_notice())
 	expect(view._presumed_delivery.is_empty(), "presumption ends once the server shows the crate")
-	view.position_m = airlock.rect.get_center() + Vector2(0.0, 0.7)
-	expect(view.interaction_near().get("action", "") == "return", "airlock from the apron: %s" % [view.interaction_near()])
-	view.outside = false
-	view.position_m = airlock.rect.get_center() + Vector2(0.0, -0.6)
-	expect(view.interaction_near().get("action", "") == "exterior", "airlock from the hold: %s" % [view.interaction_near()])
 	view.free()
 	interior.free()
 	return true
@@ -3607,14 +3598,8 @@ func test_airlock_docked_flow() -> bool:
 	var inside: Vector2 = gate.rect.get_center() + Vector2(0.0, -0.6)
 	view.position_m = inside
 	var offered: Dictionary = view.interaction_near()
-	expect(offered.get("action", "") == "exterior", "airlock offered inside: %s" % [offered])
-	var entry := view._station_entry_point()
-	expect(view.plan.piece_at(entry).get("local_only", false),
-			"the airlock leads into a station piece: %s" % [entry])
-	var open_doors: Array = []
-	open_doors.resize(view.plan.doors.size())
-	open_doors.fill(1.0)
-	expect(view.plan.is_free(entry, open_doors), "the arrival point in the station is walkable")
+	expect(offered.get("action", "") == "airlock_door" and offered.open,
+			"the open airlock door can be shut: %s" % [offered])
 	for point: Vector2 in view.drop_zone_points():
 		expect(point.distance_to(gate.rect.get_center()) > 3.0,
 				"a waiting container stands %s from the airlock" % point.distance_to(gate.rect.get_center()))
@@ -3639,12 +3624,7 @@ func test_airlock_docked_flow() -> bool:
 	expect(view.position_m.y < along.y + 0.05,
 			"stopped at the closed airlock door: %s" % view.position_m)
 	view._set_docked(true)
-	view.outside = true
-	view.position_m = gate.rect.get_center() + Vector2(0.0, 0.7)
-	expect(view.interaction_near().get("action", "") == "return",
-			"airlock from the apron: %s" % [view.interaction_near()])
-	# In flight the airlock and the cargo door lead nowhere: E does not put the character outside.
-	view.outside = false
+	# In flight neither the airlock nor the cargo door can be commanded.
 	view._set_access("flight")
 	var spots: Array[Vector2] = [inside]
 	for hatch: Dictionary in view._cargo_hatches():
@@ -3652,7 +3632,7 @@ func test_airlock_docked_flow() -> bool:
 	for spot: Vector2 in spots:
 		view.position_m = spot
 		var action: String = view.interaction_near().get("action", "")
-		expect(not ["exterior", "cargo_door", "ramp_button", "return"].has(action),
+		expect(not ["airlock_door", "cargo_door", "ramp_button"].has(action),
 				"no way out in flight at %s: %s" % [spot, action])
 		_press(view, KEY_E)
 		_press(view, KEY_R)
@@ -3660,6 +3640,70 @@ func test_airlock_docked_flow() -> bool:
 				"E and R in flight leave the character inside at %s: %s" % [spot, view.position_m])
 	view.free()
 	interior.free()
+	return true
+
+
+## The airlock door is shut and opened by hand: its gangway slides back into the dock, then is laid
+## again (specs/noyau/placement-a-quai.md, PQ-T03 to PQ-T05).
+func test_gangway_put_away_and_laid() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(),
+		"me": {"room": "airlock"}, "crew": [], "cargo": [], "drop_zone": []})
+	interior.free()
+	var gate: Vector2 = view._airlock_door.centre
+	var inside := gate + Vector2(0.0, -0.7)
+	var run := func(seconds: float, heading: Vector2) -> void:
+		for frame in int(seconds * 30.0):
+			view.advance(1.0 / 30.0, heading)
+	view.position_m = inside
+	run.call(0.5, Vector2.ZERO)
+	expect(view._airlock_door.openness == 1.0, "the airlock stands open at the berth")
+	expect(view._interaction_line(view.interaction_near())
+			== view.texts.text("client.aboard.airlock_door.close"), "the prompt offers to shut it")
+	var laid: Rect2 = view._gangway.shown_rect()
+	_press(view, KEY_E)
+	run.call(0.1, Vector2.ZERO)
+	expect(view._gangway.shown_rect() == laid, "the gangway waits for its doors to shut")
+	run.call(1.5, Vector2.ZERO)
+	var sliding: Rect2 = view._gangway.shown_rect()
+	expect(sliding.size.y < laid.size.y and is_equal_approx(sliding.end.y, laid.end.y),
+			"it slides back into the dock: %s of %s" % [sliding, laid])
+	run.call(4.0, Vector2.DOWN)
+	expect(not view._gangway.shown_rect().has_area(), "it ends out of the way")
+	expect(view.position_m.y < gate.y, "nobody walks out by a shut airlock: %s" % view.position_m)
+	# The station side can call it back, whoever stands there.
+	view.position_m = view._dock_door.centre + Vector2(0.0, 0.6)
+	var offered: Dictionary = view.interaction_near()
+	expect(offered.get("action", "") == "airlock_door" and not offered.open,
+			"the dock side opens it again: %s" % [offered])
+	_press(view, KEY_E)
+	run.call(1.0, Vector2.ZERO)
+	expect(view._airlock_door.openness == 0.0, "the airlock waits for the gangway to be laid")
+	run.call(3.0, Vector2.ZERO)
+	expect(view._gangway.is_open() and view._airlock_door.openness == 1.0, "laid, then opened")
+	# Nobody is left on it: it is not offered from there, and stepping in opens the doors again.
+	view.position_m = view._gangway.passage.get_center()
+	expect(view.interaction_near().get("action", "") != "airlock_door", "offered on the gangway")
+	view._request_gangway(false)
+	expect(view._gangway_open, "put away under the character")
+	view.position_m = inside
+	view._request_gangway(false)
+	view.position_m = gate + Vector2(0.0, 0.2)
+	run.call(1.0, Vector2.ZERO)
+	expect(view._gangway_open and view._airlock_door.openness == 1.0,
+			"the doors shut on the character")
+	# Taking off puts it away; the next berth finds it laid.
+	view.position_m = inside
+	view._request_gangway(false)
+	run.call(5.0, Vector2.ZERO)
+	view._set_access("flight")
+	expect(view._gangway_door_near() == null and not view._gangway.visible, "a gangway in flight")
+	view._set_access("docked")
+	expect(view._gangway.is_open(), "the gangway is laid at the next berth")
+	view.free()
 	return true
 
 

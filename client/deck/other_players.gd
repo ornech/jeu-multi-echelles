@@ -91,6 +91,13 @@ func nearest(at: Vector2, reach: float) -> String:
 	return found
 
 
+func anyone_in(area: Rect2) -> bool:
+	for name: String in _people:
+		if in_sight(name) and area.has_point(position_of(name)):
+			return true
+	return false
+
+
 func advance(delta: float) -> void:
 	for name: String in _people:
 		var person: Dictionary = _people[name]

@@ -34,14 +34,9 @@ static func paint(c: CanvasItem, action: String, at: Vector2, size: float, tint:
 			c.draw_polyline(PackedVector2Array([at + Vector2(-0.9, 0.7) * u,
 					at + Vector2(0.9, 0.7) * u, at + Vector2(0.9, -0.5) * u,
 					at + Vector2(-0.9, 0.7) * u]), tint, pen, true)
-		"exterior", "return", "private_door":
+		"airlock_door", "private_door":
 			_frame(c, Rect2(at + Vector2(-0.8, -0.85) * u, Vector2(1.0, 1.7) * u), tint, pen)
-			if action == "exterior":
-				_arrow(c, at + Vector2(-0.3, 0) * u, at + Vector2(0.95, 0) * u, tint, pen)
-			elif action == "return":
-				_arrow(c, at + Vector2(0.95, 0) * u, at + Vector2(-0.4, 0) * u, tint, pen)
-			else:
-				c.draw_circle(at + Vector2(-0.05, 0.05) * u, u * 0.12, tint)
+			c.draw_circle(at + Vector2(-0.05, 0.05) * u, u * 0.12, tint)
 		"port_lift":
 			_arrow(c, at + Vector2(-0.4, 0.8) * u, at + Vector2(-0.4, -0.8) * u, tint, pen)
 			_arrow(c, at + Vector2(0.4, -0.8) * u, at + Vector2(0.4, 0.8) * u, tint, pen)
