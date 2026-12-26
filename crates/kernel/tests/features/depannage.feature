@@ -97,19 +97,19 @@ Fonctionnalité: Dépannage
       Quand le monde avance jusqu'au tick 114
       Alors "Aube" vole vers "B1"
       Et "Entraide" vole vers "B1"
-      Et le réservoir de "Aube" contient 2997 kg, à 1 kg près
-      Et le réservoir de "Entraide" contient 11962 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 3015 kg, à 1 kg près
+      Et le réservoir de "Entraide" contient 11944 kg, à 1 kg près
 
     @simplification
     Exemple: Au retour, l'appel est levé, la facture payée et le plein du dépanneur refait
-      Quand le monde avance jusqu'au tick 164
+      Quand le monde avance jusqu'au tick 198
       Alors "Aube" est à quai à "B1"
       Et "Entraide" est à quai à "B1"
       Et aucun appel n'est en cours
-      Et le réservoir de "Aube" contient 538 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 540 kg, à 1 kg près
       Et le réservoir de "Entraide" contient 24000 kg
-      Et la caisse de "propriétaire de Aube" contient 55030 crédits
-      Et la caisse de "propriétaire de Entraide" contient 144970 crédits
+      Et la caisse de "propriétaire de Aube" contient 54690 crédits
+      Et la caisse de "propriétaire de Entraide" contient 145310 crédits
 
   Règle: Le propriétaire qui ne peut pas payer doit le reste (DE-S1)
     # Validée par JF le 2026-11-29
@@ -124,12 +124,12 @@ Fonctionnalité: Dépannage
 
     @simplification
     Exemple: Le dépanneur vient quand même, et le montant manquant devient une dette
-      Quand le monde avance jusqu'au tick 164
+      Quand le monde avance jusqu'au tick 198
       Alors "Aube" est à quai à "B1"
       Et la caisse de "propriétaire de Aube" contient 0 crédits
       Et les dettes de "propriétaire de Aube" sont
         | créancier                | montant |
-        | propriétaire de Entraide | 44970 |
+        | propriétaire de Entraide | 45310 |
 
   Règle: Après une autre panne, le vaisseau est remorqué jusqu'à la base (DE-S2)
     # Validée par JF le 2026-11-29
@@ -154,14 +154,14 @@ Fonctionnalité: Dépannage
 
     @simplification
     Exemple: À la base, l'appel est levé et seul le carburant du dépanneur est facturé
-      Quand le monde avance jusqu'au tick 88
+      Quand le monde avance jusqu'au tick 121
       Alors "Aube" est à quai à "B1"
       Et "Entraide" est à quai à "B1"
       Et aucun appel n'est en cours
       Et le réservoir de "Aube" contient 23633 kg, à 1 kg près
       Et le réservoir de "Entraide" contient 24000 kg
-      Et la caisse de "propriétaire de Aube" contient 159050 crédits
-      Et la caisse de "propriétaire de Entraide" contient 40950 crédits
+      Et la caisse de "propriétaire de Aube" contient 158860 crédits
+      Et la caisse de "propriétaire de Entraide" contient 41140 crédits
 
   Règle: En vol, la propulsion du vaisseau est coupée au départ du dépanneur (DE-S3)
     # Validée par JF le 2026-11-29
@@ -185,9 +185,9 @@ Fonctionnalité: Dépannage
     @simplification
     Exemple: Le vaisseau pris en vol est ramené à la base
       Étant donné l'appel de détresse "system_failure" de "Aube" déclaré
-      Quand le monde avance jusqu'au tick 60
+      Quand le monde avance jusqu'au tick 95
       Alors "Aube" est à quai à "B1"
-      Et la caisse de "propriétaire de Entraide" contient 30670 crédits
+      Et la caisse de "propriétaire de Entraide" contient 30860 crédits
 
   Règle: Les appels sont servis dans leur ordre par le dépanneur capable le plus proche ; sinon ils attendent (DE-S4)
     # Validée par JF le 2026-11-29
@@ -272,8 +272,8 @@ Fonctionnalité: Dépannage
       Et l'appel de détresse "system_failure" de "Brume" déclaré
       Et le monde avancé jusqu'au tick 21
       Et l'appel de détresse "system_failure" de "Aube" déclaré
-      Quand le monde avance jusqu'au tick 88
-      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 88
+      Quand le monde avance jusqu'au tick 121
+      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 121
       Et "Brume" est à quai à "B1"
       Et "Entraide" vole vers "Aube"
 

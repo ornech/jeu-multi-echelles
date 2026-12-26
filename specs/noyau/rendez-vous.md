@@ -125,8 +125,8 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol, q
 | Étape | Résultat |
 | --- | --- |
 | Deimos → Phobos au temps 0, coupure à 600 000 ms | 367 kg brûlés ; position (−21 843 123 ; −7 355 120) m ; vitesse (2 617 938 ; 658 124) mm/s |
-| rendez-vous depuis Deimos à 1 200 000 ms | durée 1 646 052 ms ; fin au tick 48 ; 1 660 kg brûlés |
-| à couple, à 7 080 000 ms | position (−4 878 885 ; −3 090 476) m |
+| rendez-vous depuis Deimos à 1 200 000 ms | durée 1 646 007 ms ; fin au tick 48 ; 1 660 kg brûlés |
+| à couple, à 7 080 000 ms | position (−4 879 595 ; −3 090 999) m |
 | même rendez-vous avec 1 000 kg | panne à 2 101 026 ms, au tick 36 |
 
 ## 4. Simplifications

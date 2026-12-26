@@ -360,11 +360,14 @@ fn mp_t01_the_pilot_sees_its_vessel_and_engines() {
             .expect("a fuel")
     );
     assert_eq!(flight.legs, progress.legs);
-    let thrust = |leg: Option<&kernel::FlightLeg>| leg.expect("a leg").thrust_nm_s2;
-    let (first, last) = (thrust(flight.legs.first()), thrust(flight.legs.last()));
+    let first = flight.legs.first().expect("a leg").thrust_nm_s2;
     assert_ne!(first, (0, 0));
+    // Not the last leg: on the last way to a berth the engine only holds the station.
     assert!(
-        i128::from(first.0) * i128::from(last.0) + i128::from(first.1) * i128::from(last.1) < 0,
+        flight.legs.iter().any(|leg| {
+            let (x, y) = leg.thrust_nm_s2;
+            i128::from(first.0) * i128::from(x) + i128::from(first.1) * i128::from(y) < 0
+        }),
         "the switch turns the thrust"
     );
 }

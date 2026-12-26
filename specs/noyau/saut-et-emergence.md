@@ -65,7 +65,7 @@ Projection pilote : pendant le transit, l'objet vaisseau porte `jump` (début et
 | `charge_duration` | 1 heure de jeu, de vide à pleine | puissance du réacteur |
 | rayon de zone de contrôle | 200 000 km par défaut | portée du contrôle de trafic |
 | `clearance_duration` | 30 min de jeu au moins, soit 75 s réelles à k = 24 (CHOIX FICTIF provisoire, JF, 2026-12-20 : retenu pour le rendu) | séquence de départ commandée par le contrôle de trafic |
-| `approach_duration` | 30 min de jeu, soit 75 s réelles à k = 24, de la limite de la zone au lieu (CHOIX FICTIF provisoire, JF, 2026-12-20 : vitesse irréaliste, retenue pour le rendu) | séquence d'approche commençant à CONTACT |
+| `approach_duration` | 30 min de jeu, soit 75 s réelles à k = 24, de la limite de la zone à la finale, qui s'y ajoute (89 s réelles, `trajectoire-a-bascule-libre.md`, 3.6) (CHOIX FICTIF provisoire, JF, 2026-12-20 : vitesse irréaliste, retenue pour le rendu) | séquence d'approche commençant à CONTACT |
 | `jump_speed` | 24 ua par jour de jeu (Terre–Cérès à 2,8 ua : 7 min réelles) | physique du champ |
 | `jump_overdrives` | 1 ; 1,5 ; 2 (DÉCISION DE CONCEPTION provisoire) | rendement du champ selon la puissance injectée |
 | `cooldown` | 1 heure de jeu | refroidissement du champ |

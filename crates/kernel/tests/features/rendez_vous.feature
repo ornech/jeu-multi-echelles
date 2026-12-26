@@ -123,8 +123,8 @@ Fonctionnalité: Rendez-vous
     Exemple: À couple, le vaisseau accompagne sa cible sans rien brûler
       Étant donné le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² programmé
       Quand le monde avance jusqu'au tick 118
-      Alors au temps 7080000, la position de "Aube" est x = -4878885 m et y = -3090476 m, à 500 m près
-      Et au temps 7080000, la position de "Secours" est x = -4878885 m et y = -3090476 m, à 500 m près
+      Alors au temps 7080000, la position de "Aube" est x = -4879595 m et y = -3090999 m, à 500 m près
+      Et au temps 7080000, la position de "Secours" est x = -4879595 m et y = -3090999 m, à 500 m près
       Et le réservoir de "Secours" contient 22340 kg, à 1 kg près
 
   Règle: Un rendez-vous impossible est refusé ou finit en panne sèche (RV-S3)

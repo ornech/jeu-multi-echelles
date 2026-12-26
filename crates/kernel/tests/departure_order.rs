@@ -935,17 +935,18 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     let at = |kernel: &Kernel, time| kernel.vessel_position(vessel, time).expect("seen");
     let glide = [at(&kernel, start), at(&kernel, start + 900_000)];
     let flight = flight_view(&kernel, start + 900_000).expect("the glide as a flight");
-    // As any other trip: from as still as the station to as still as it, in half an hour.
-    let half_an_hour = start + 1_800_000;
-    assert!((half_an_hour - 60_000..=half_an_hour).contains(&flight.end_ms));
-    assert_eq!(flight_view(&kernel, start + 1_800_000), None);
-    let station = at(&kernel, start + 1_800_000);
-    kernel.advance_to(emerged + 29).expect("advanced");
+    // As any other trip: from as still as the station to as still as it, in half an hour, then
+    // the slow last way to the berth.
+    let docked = start + 1_800_000 + 2_142_857;
+    assert!((docked - 60_000..=docked).contains(&flight.end_ms));
+    assert_eq!(flight_view(&kernel, docked), None);
+    let station = at(&kernel, docked);
+    kernel.advance_to(emerged + 65).expect("advanced");
     assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
-    kernel.advance_to(emerged + 30).expect("advanced");
+    kernel.advance_to(emerged + 66).expect("advanced");
     assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
     assert_eq!(kernel.moored_at(vessel), Some(id(P1)));
-    assert!(metres_between(at(&kernel, ms(emerged + 30)), station) < 1_000_000);
+    assert!(metres_between(at(&kernel, ms(emerged + 66)), station) < 1_000_000);
     // At the limit of the control zone, 200 000 km, or halfway when the places are closer.
     let apart = kernel
         .distance_between(id(B1), id(P1), start)
@@ -958,7 +959,10 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
         "{reach} for {expected}"
     );
     // Half the time gone, it is more than half way: it slows down gently at the end.
-    let left = metres_between(glide[1], station);
+    let then = kernel
+        .place_position(id(P1), start + 900_000)
+        .expect("the station");
+    let left = metres_between(glide[1], then);
     assert!((reach / 5..reach / 2).contains(&left), "{left} of {reach}");
 }
 

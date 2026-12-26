@@ -16,7 +16,7 @@ use crate::credit::Credit;
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::{Ledger, LedgerDirection, LedgerRegistry};
 use crate::market::{ComponentFact, as_pairs};
-use crate::route::Manner;
+use crate::route::{FINAL_MS, Manner};
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::space::{
     Obstacle, OrbitalPoint, Ring, STATION_KEEP_OFF_M, Space, SpaceError, TripEnd, orbital_motion,
@@ -74,7 +74,7 @@ const CLEARANCE_MARGIN_M: i64 = 1_000;
 /// Radius of the control zone of an establishment, in metres: 200 000 km. A jump emerges at
 /// its limit (specs/noyau/saut-et-emergence.md, rule 5). CHOIX FICTIF provisoire.
 const CONTROL_RADIUS_M: i64 = 200_000_000;
-/// Time a vessel takes from its emergence to the establishment, at a constant speed: 30 min,
+/// Time a vessel takes from its emergence to an orbit, or to the last way to a berth: 30 min,
 /// 75 s of real time at k = 24. CHOIX FICTIF provisoire (JF, 2026-12-20): chosen for the view,
 /// not for the speed.
 const APPROACH_MS: i64 = 1_800_000;
@@ -543,7 +543,8 @@ fn emergence(
 
 /// The approach after an emergence (specs/noyau/saut-et-emergence.md, rule 6): the vessel leaves
 /// the point it emerges at as still as the place, and flies to it as any other trip does. The
-/// thrust is the one that makes it last `APPROACH_MS`, whatever the engines: provisional.
+/// thrust is the one that makes it last `APPROACH_MS`, the last way to a berth apart, whatever the
+/// engines: provisional.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Inbound {
     /// The place the jump left.
@@ -577,18 +578,23 @@ impl Inbound {
         // its square root.
         let away = (side_m[0].pow(2) + side_m[1].pow(2)).isqrt();
         let longest = i128::from(APPROACH_MS);
+        let last_way_ms = match to {
+            TripEnd::Place(_) => FINAL_MS,
+            _ => 0,
+        };
         let mut thrust = 4_000_000_000 * away / longest.pow(2) + 1;
         for _ in 0..APPROACH_TRIES {
             let acceleration = i64::try_from(thrust).map_err(|_| FlightError::Overflow)?;
             let trajectory = around.space.trip(from_side, to, start_ms, acceleration)?;
-            if trajectory.duration_ms <= APPROACH_MS {
+            let lasted_ms = trajectory.duration_ms - last_way_ms;
+            if lasted_ms <= APPROACH_MS {
                 return Ok(Self {
                     from,
                     start_ms,
                     trajectory,
                 });
             }
-            let lasted = i128::from(trajectory.duration_ms);
+            let lasted = i128::from(lasted_ms);
             thrust = thrust * lasted.pow(2) / longest.pow(2) * 101 / 100 + 1;
         }
         Err(FlightError::Space(SpaceError::NotConverged))

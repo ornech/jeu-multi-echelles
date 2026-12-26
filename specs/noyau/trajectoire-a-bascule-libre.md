@@ -91,13 +91,13 @@ Trajet **direct** (3.2), calculé le 2026-11-28 hors du noyau :
 | Deimos → Phobos | 0 | 981 | 10 578 739 | 4 816 494 | 14 724 |
 | Phobos → Deimos | 0 | 9 810 | 3 614 637 | 1 801 471 | 32 658 |
 
-Trajet **complet** (3.6), relevé dans le noyau le 2026-12-26. L'Aube, de Deimos vers Phobos, départ au temps 0, à 9 810 mm/s² : durée 4 604 012 ms, arrivée au tick 77.
+Trajet **complet** (3.6), relevé dans le noyau le 2026-12-26. L'Aube, de Deimos vers Phobos, départ au temps 0, à 9 810 mm/s² : durée 6 431 800 ms, arrivée au tick 108.
 
 | Masse au départ (kg) | Carburant à bord (kg) | Résultat |
 | --- | --- | --- |
-| 84 000 ou 124 000 | 24 000 | arrivée, 4 397 kg brûlés |
-| 64 397 | 4 397 | arrivée, réservoir à 0 |
-| 62 130 | 2 130 | panne à 2 050 193 ms, à 16 179 m/s |
+| 84 000 ou 124 000 | 24 000 | arrivée, 4 507 kg brûlés |
+| 64 507 | 4 507 | arrivée, réservoir à 0 |
+| 62 130 | 2 130 | panne à 2 050 206 ms, à 16 178 m/s |
 | 62 000 | 2 000 | panne à 1 943 285 ms, à 15 621 m/s |
 | 61 000 | 1 000 | panne à 1 120 917 ms, à 7 607 m/s |
 
@@ -110,6 +110,7 @@ Révision de 2026-12-26 (demande de JF : un trajet unique, calculé par le noyau
 - **Parties.** Un trajet est une suite de parties à accélération constante, chacune avec son heure de début, sa position, sa vitesse et sa poussée. La suivante commence où la précédente finit. Position et vitesse en vol, panne, dérive, rencontre et radar se lisent dans cette liste.
 - **Contournement.** Quand un trajet direct passe dans un astre du système, le noyau le fait passer par des points d'un cercle autour de lui, du côté le plus court, et garde le premier cercle que la poussée permet de suivre (1,15 à 1,80 rayon). Un détour de moins de 45° n'a qu'un point.
 - **Bouts en douceur.** Un vaisseau quitte un lieu et le rejoint doucement : ce qui reste à parcourir se divise par le même nombre dans le même temps. La durée de cette division est un quarantième du trajet direct, 168 s au plus ; le départ va deux fois plus vite. Au sol, le vaisseau descend en pente douce, de 1 pour 11.
+- **Finale** (demande de JF du 2026-12-26 : 250 km/h au plus à 3 km, puis une baisse plus lente qu'en haute altitude). Vers un quai, le vaisseau passe à 3 km à 2,8 m/s du monde, soit 242 km/h à l'écran (24 fois le temps réel), puis perd sa vitesse régulièrement jusqu'à l'arrêt : 36 min du monde, 89 s réelles. Au-dessus, la division ci-dessus mène à cette vitesse et non à zéro. Un rendez-vous et l'attente près d'une station n'ont pas de finale.
 - **Décollage** (demande de JF du 2026-12-26 : ni décollage vertical, ni rase-mottes inutile). Le vaisseau quitte le sol lentement, puis monte vers sa destination, à 27° au moins et 63° au plus au-dessus de l'horizon ; la division dure 24 s au plus.
 - **Exceptions.** Un trajet qui part d'une dérive commence sans douceur ; une poussée trop faible pour tenir les bouts en douceur donne un trajet sans eux. Un dernier passage que rien n'évite après trois détours est accepté.
 
@@ -148,6 +149,7 @@ Les autres restent, dont la gravité du corps central ignorée. Au sol de la col
 | BL-T06 | BL-I4 | Rejeu complet et rejeu depuis un instantané pris avant et après la bascule donnent les mêmes faits et positions. | métamorphique |
 | BL-T07 | 3.4 | Aucune durée réalisable donne `travel_not_converged`, état et FactLog inchangés. | négatif |
 | BL-T08 | 3.6 | Quelle que soit la destination, un décollage part lentement, puis monte sans aller à la verticale ni raser le sol. | exemple |
+| BL-T09 | 3.6 | Depuis un saut, le sol ou une station, vers le sol ou une station, le vaisseau est à 3 km à 2,8 m/s au plus et ralentit régulièrement jusqu'à l'arrêt. | exemple |
 
 Les critères existants des positions et du vol restent, avec les valeurs ci-dessus.
 

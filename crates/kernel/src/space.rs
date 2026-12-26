@@ -308,7 +308,7 @@ impl Round {
 /// An end of a trip.
 #[derive(Clone, Copy)]
 pub(crate) enum TripEnd<'a> {
-    /// A place, left or reached gently.
+    /// A place, left gently, or reached by the last way to a berth.
     Place((EntityId, Option<EntityKind>)),
     /// The point where a vessel waits beside a place, reached gently.
     Beside((EntityId, Option<EntityKind>)),
@@ -931,8 +931,13 @@ impl Space {
             TripEnd::Place(_) | TripEnd::Beside(_) => Stop {
                 motion: place,
                 manner: track.manner(&bodies),
+                berth: matches!(end, TripEnd::Place(_)),
             },
-            TripEnd::Moving { motion, manner, .. } => Stop { motion, manner },
+            TripEnd::Moving { motion, manner, .. } => Stop {
+                motion,
+                manner,
+                berth: false,
+            },
         };
         Route {
             bodies: &bodies,

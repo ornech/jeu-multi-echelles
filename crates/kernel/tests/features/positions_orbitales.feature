@@ -42,9 +42,9 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     @simplification
     Exemple: La destination se rapproche pendant le trajet
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 9810 mm/s²
-      Alors la durée estimée est 4604012 ms, à 20 ms près
-      Et l'arrivée estimée est au temps 4604012, à 20 ms près
-      Et la longueur estimée est 25967 km, à 1 km près
+      Alors la durée estimée est 6431800 ms, à 20 ms près
+      Et l'arrivée estimée est au temps 6431800, à 20 ms près
+      Et la longueur estimée est 22222 km, à 1 km près
       Et la demande n'enregistre aucun fait
 
     Exemple: Un départ avant le temps 0 est refusé
@@ -61,9 +61,9 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
 
       Exemples:
         | accélération | durée    |
-        | 9810         | 4604012  |
-        | 2943         | 8280097  |
-        | 981          | 12106107 |
+        | 9810         | 6431800  |
+        | 2943         | 9760072  |
+        | 981          | 13560227 |
 
     Exemple: Une accélération nulle est refusée
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 0 mm/s²
@@ -76,7 +76,7 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     @simplification
     Exemple: Mars est sur la route
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 28800000, à 9810 mm/s²
-      Alors la durée estimée est 4691017 ms, à 20 ms près
+      Alors la durée estimée est 6513739 ms, à 20 ms près
 
     Exemple: Un trajet vers la lune d'un autre corps central est refusé
       Étant donné ces corps célestes
@@ -99,4 +99,4 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     Exemple: Une fois la station rattachée, le trajet est estimé
       Étant donné une station "Q1" rattachée à "phobos"
       Quand un trajet de "B1" à "Q1" est estimé, départ au temps 0, à 9810 mm/s²
-      Alors la durée estimée est 4604012 ms, à 20 ms près
+      Alors la durée estimée est 6431800 ms, à 20 ms près

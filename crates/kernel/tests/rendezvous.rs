@@ -131,12 +131,12 @@ fn rv_t01_the_control_values_are_found_again() {
     kernel.advance_to(118).expect("advanced");
     let (tick, done) = only(&kernel, COMPLETED);
     assert_eq!(tick, 48);
-    close("duration", done["arrived_at"] - time(20), 1_646_052, 20);
+    close("duration", done["arrived_at"] - time(20), 1_646_007, 20);
     close("burned", done["burned"], 1_660, 1);
     for vessel in [AUBE, SECOURS] {
         let at = position(&kernel, vessel, 7_080_000);
-        close("x alongside", at.0, -4_878_885, 500);
-        close("y alongside", at.1, -3_090_476, 500);
+        close("x alongside", at.0, -4_879_595, 500);
+        close("y alongside", at.1, -3_090_999, 500);
     }
 
     let mut kernel = pair(1_000);

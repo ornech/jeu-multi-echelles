@@ -96,11 +96,11 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol et
 
 | Étape | Résultat |
 | --- | --- |
-| coupure, reprise vers Deimos au tick 20 | durée 1 520 285 ms ; arrivée au tick 46 ; 1 605 kg brûlés |
-| remorquage au tick 60 vers Deimos à 7 000 mm/s², remorqueur à 22 340 kg, remorqué à 23 633 kg | masse 165 973 kg, au plus 7 329 mm/s² ; arrivée au tick 113 ; 2 341 kg brûlés |
+| coupure, reprise vers Deimos au tick 20 | durée 3 576 941 ms ; arrivée au tick 80 ; 1 625 kg brûlés |
+| remorquage au tick 60 vers Deimos à 7 000 mm/s², remorqueur à 22 340 kg, remorqué à 23 633 kg | masse 165 973 kg, au plus 7 329 mm/s² ; arrivée au tick 146 ; 2 359 kg brûlés |
 | même remorquage, au tick 70 | position (−13 342 971 ; −5 842 050) m |
 | panne sèche à 1 000 kg ; rendez-vous au tick 30, 24 000 kg à bord | fin au tick 97 ; 3 865 kg brûlés, 20 135 kg restent |
-| transfert de 8 000 kg, puis reprises vers Deimos au tick 118 | arrivées au tick 228 ; 6 555 kg brûlés chacun |
+| transfert de 8 000 kg, puis reprises vers Deimos au tick 118 | arrivées au tick 255 ; 6 570 kg brûlés chacun |
 
 ## 4. Simplifications
 

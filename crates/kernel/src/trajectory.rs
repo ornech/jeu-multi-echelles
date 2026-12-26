@@ -792,7 +792,11 @@ mod tests {
             (&from as &dyn Fn(_) -> _, Manner::Turning),
             (&to, Manner::Sharp),
         ]
-        .map(|(motion, manner)| Stop { motion, manner });
+        .map(|(motion, manner)| Stop {
+            motion,
+            manner,
+            berth: false,
+        });
         let route = Route {
             bodies: &[],
             acceleration_mm_s2,

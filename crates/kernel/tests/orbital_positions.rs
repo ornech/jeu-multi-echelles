@@ -221,8 +221,8 @@ fn po_t03_the_same_reads_give_the_same_integers_in_any_order() {
 /// first and last reference times.
 #[rustfmt::skip]
 const FROZEN: [[i64; 6]; 2] = [
-    [-22_427_313, -6_878_426, 32_193_289, 4_604_012, 2_025_276, 25_967_337],
-    [17_501_687, 15_620_118, 14_178_600, 3_090_031, 1_484_055, 18_358_367],
+    [-22_427_313, -6_878_426, 32_193_289, 6_431_800, 2_025_211, 22_222_016],
+    [17_501_687, 15_620_118, 14_178_600, 5_041_313, 2_719_978, 22_455_923],
 ];
 
 /// PO-T04 (PO-I2).
@@ -275,13 +275,13 @@ fn bl_t01_po_t06_the_control_estimates_are_found() {
     // Departure place, arrival place, departure, acceleration, duration, switch, km.
     #[rustfmt::skip]
     let cases = [
-        (B, P, 0, ONE_G, 4_604_012, 2_025_276, 25_967),
-        (B, P, 3_600_000, ONE_G, 4_269_744, 1_864_681, 21_095),
-        (B, P, 28_800_000, ONE_G, 4_691_017, 2_128_836, 32_781),
-        (B, P, 86_400_000, ONE_G, 3_067_961, 2_741_305, 14_234),
-        (B, P, 0, 2_943, 8_280_097, 3_517_285, 18_345),
-        (B, P, 0, 981, 12_106_107, 5_231_292, 14_105),
-        (P, B, 0, ONE_G, 4_623_175, 2_090_737, 32_736),
+        (B, P, 0, ONE_G, 6_431_800, 2_025_211, 22_222),
+        (B, P, 3_600_000, ONE_G, 6_124_624, 1_864_599, 17_316),
+        (B, P, 28_800_000, ONE_G, 6_513_739, 2_128_772, 31_855),
+        (B, P, 86_400_000, ONE_G, 5_018_971, 2_735_601, 16_479),
+        (B, P, 0, 2_943, 9_760_072, 3_517_158, 15_734),
+        (B, P, 0, 981, 13_560_227, 5_231_057, 15_197),
+        (P, B, 0, ONE_G, 6_449_422, 2_090_671, 32_821),
     ];
     for (from, to, departure, acceleration, duration, switch, km) in cases {
         let found = kernel
@@ -354,7 +354,7 @@ fn po_t08_a_departure_without_a_feasible_duration_is_refused() {
 
 /// Trips from a central body to the far moon and back at 1 g, in ms, when the near moon is not
 /// on the way (specs/noyau/colonie-et-navette.md, section 2).
-const SURFACE_TRIPS_MS: [i64; 2] = [3_952_506, 3_952_765];
+const SURFACE_TRIPS_MS: [i64; 2] = [5_835_048, 5_835_309];
 
 /// CN-T01 (specs/noyau/colonie-et-navette.md, section 2): a place on a central body.
 #[test]
@@ -475,8 +475,8 @@ fn po_t09_each_refused_query_has_its_code() {
     assert_eq!(travel(B, P, 0, 0), Err("travel_bad_acceleration"));
     assert_eq!(travel(B, P, 0, -1), Err("travel_bad_acceleration"));
     assert_eq!(travel(B, P, i64::MAX, ONE_G), Err("depassement"));
-    // A very high acceleration still takes a millisecond.
-    assert_eq!(travel(B, P, 0, i64::MAX), Ok(1));
+    // A very high acceleration leaves the last way to the berth.
+    assert_eq!(travel(B, P, 0, i64::MAX), Ok(2_142_849));
     assert_eq!(
         kernel
             .travel_estimate(B, REMOTE, 0, 1)

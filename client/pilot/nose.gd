@@ -8,6 +8,9 @@ const Flight := preload("res://pilot/mfd/flight.gd")
 const Motion := preload("res://pilot/motion.gd")
 ## Its way tells nothing at the very ends, where it is at rest at a place: it is read this far inside.
 const ENDS_MS := 1000.0
+## The last way to a berth is so slow that its way tells little by the end: from this long before the
+## arrival, 12 real seconds, the vessel keeps its nose on the place, and turns with it.
+const BERTHING_MS := 300000.0
 ## The share of a flight over which the place it goes to replaces the one it leaves: near either, the
 ## vessel is so slow that the least part of the other would turn it.
 const CROSSING := Vector2(0.25, 0.75)
@@ -21,8 +24,9 @@ const AT_PLACE_M_S := 1.0
 static func of(sky: SkyState, flight: Dictionary, time_ms: float) -> Vector2:
 	var departure := float(flight.departure_ms)
 	var arrival := float(flight.arrival_ms)
-	var at := maxf(minf(time_ms, minf(arrival, float(flight.end_ms)) - ENDS_MS),
-			departure + ENDS_MS)
+	var dock := sky.reached(flight)
+	var ends := arrival - (ENDS_MS if dock.is_empty() else BERTHING_MS)
+	var at := maxf(minf(time_ms, minf(ends, float(flight.end_ms) - ENDS_MS)), departure + ENDS_MS)
 	var left := _left(sky, flight, at)
 	var reached := left if bool(flight.get("clearance", false)) and not left.is_empty() \
 			else _reached(sky, flight, at)
@@ -30,8 +34,12 @@ static func of(sky: SkyState, flight: Dictionary, time_ms: float) -> Vector2:
 		left = reached
 	var gone := smoothstep(CROSSING.x, CROSSING.y, inverse_lerp(departure, arrival, at))
 	var own := Flight.exact(flight, at)
-	return Vector2(own[2] - lerpf(left[2], reached[2], gone),
+	var way := Vector2(own[2] - lerpf(left[2], reached[2], gone),
 			own[3] - lerpf(left[3], reached[3], gone)).normalized()
+	var held := minf(time_ms, arrival)
+	if dock.is_empty() or held <= ends:
+		return way
+	return way.rotated(sky.bearing(dock, held) - sky.bearing(dock, ends))
 
 
 ## The place `flight` leaves, at `time_ms`; empty when it leaves none.

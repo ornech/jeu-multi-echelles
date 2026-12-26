@@ -216,26 +216,26 @@ fn rs_t02_a_full_cycle_gives_the_expected_facts_at_the_expected_ticks() {
     expected.extend([
         (46, "vessel.refuel.completed", Some(refuel)),
         (46, "vessel.destination.programmed", Some(departure)),
-        // 3 952 506 ms of flight from 2 760 000 ms end during tick 112.
-        (112, "vessel.flight.arrived", None),
-        (112, "vessel.docking.completed", None),
+        // 5 835 309 ms of flight from 2 760 000 ms end during tick 144.
+        (144, "vessel.flight.arrived", None),
+        (144, "vessel.docking.completed", None),
         (
-            127,
+            159,
             "cargo.container.unloaded",
             Some(unloaded(9_001, 10_000)),
         ),
         (
-            142,
+            174,
             "cargo.container.unloaded",
             Some(unloaded(9_002, 10_000)),
         ),
         (
-            157,
+            189,
             "cargo.container.unloaded",
             Some(unloaded(9_003, 5_000)),
         ),
-        (157, "supply.call.due", Some(call(B, A, 0, 0))),
-        (157, "supply.call.assessed", Some(answer(0, 0))),
+        (189, "supply.call.due", Some(call(B, A, 0, 0))),
+        (189, "supply.call.assessed", Some(answer(0, 0))),
     ]);
     let shape: Vec<(u64, &str)> = found.iter().map(|e| (e.0, e.1.as_str())).collect();
     let wanted: Vec<(u64, &str)> = expected.iter().map(|e| (e.0, e.1)).collect();
@@ -313,12 +313,12 @@ fn an_empty_carrier_goes_where_the_goods_are_and_loads_there() {
     // A full tank: nothing to refuel.
     assert!(facts(&kernel, "vessel.refuel.completed").is_empty());
     assert_eq!(facts(&kernel, "vessel.destination.programmed").len(), 1);
-    // 3 952 506 ms of flight from 60 000 ms end during tick 67.
-    kernel.advance_to(67).expect("advanced");
+    // 5 835 309 ms of flight from 60 000 ms end during tick 99.
+    kernel.advance_to(99).expect("advanced");
     let due = facts(&kernel, "supply.call.due");
     assert_eq!(due.len(), 2);
-    assert_eq!((due[1].0, &due[1].1), (67, &call(B, A, 25_000, 0)));
-    kernel.advance_to(82).expect("advanced");
+    assert_eq!((due[1].0, &due[1].1), (99, &call(B, A, 25_000, 0)));
+    kernel.advance_to(114).expect("advanced");
     let purchases = facts(&kernel, "cargo.container.purchased");
     assert_eq!(purchases.len(), 1);
     assert_eq!(purchases[0].1["buyer"], A);
@@ -351,7 +351,7 @@ fn a_container_emptied_by_a_scenario_abandons_the_unloading() {
         ("good", 1),
         ("quantity", 10_000),
     ];
-    send(&mut kernel, 114, "cargo.container.unloaded", &values).expect("emptied");
+    send(&mut kernel, 146, "cargo.container.unloaded", &values).expect("emptied");
     kernel.advance_to(500).expect("advanced");
     assert_eq!(facts(&kernel, "cargo.container.unloaded").len(), 1);
     assert_eq!(carried(&kernel), 15_000);
@@ -469,7 +469,7 @@ fn random_run(seed: u64, last: u64) -> (Kernel, Setup) {
 fn rs_t03_to_t05_random_worlds_conserve_and_respect_the_bounds() {
     let (mut purchases, mut unloadings, mut relocations, mut loadings) = (0, 0, 0, 0);
     for seed in 0..40 {
-        let (kernel, setup) = random_run(seed, 4_000);
+        let (kernel, setup) = random_run(seed, 4_800);
         assert_eq!(kernel.check_live_state(), Ok(()), "seed {seed}");
         let mut market = Market::default();
         let mut balances = BTreeMap::from([(A, setup.balances[0]), (B, setup.balances[1])]);
@@ -598,7 +598,7 @@ fn rs_t03_to_t05_random_worlds_conserve_and_respect_the_bounds() {
 /// next facts.
 #[test]
 fn rs_t06_a_snapshot_during_any_operation_gives_the_same_following_facts() {
-    for tick in [1, 5, 31, 60, 100, 113] {
+    for tick in [1, 5, 31, 60, 130, 146] {
         let mut kernel = world(&shipping());
         kernel.advance_to(tick).expect("advanced");
         let snapshot = kernel.snapshot(tick).expect("taken");

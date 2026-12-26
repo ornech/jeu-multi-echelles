@@ -190,9 +190,9 @@ fn rt_t01_the_control_values_are_found_again() {
     resume(&mut kernel, 20, number(AUBE), B1, LIMIT).expect("resumed");
     kernel.advance_to(100).expect("advanced");
     let (tick, done) = only(&kernel, ARRIVED);
-    assert_eq!(tick, 46);
-    close("duration", done["arrived_at"] - time(20), 1_520_285, 20);
-    close("burned", done["burned"], 1_605, 1);
+    assert_eq!(tick, 80);
+    close("duration", done["arrived_at"] - time(20), 3_576_941, 20);
+    close("burned", done["burned"], 1_625, 1);
 
     // The tow.
     let mut kernel = alongside(TANK, 60);
@@ -227,14 +227,14 @@ fn rt_t01_the_control_values_are_found_again() {
     assert_eq!(progress(SECOURS).origin, id(B1));
     kernel.advance_to(200).expect("advanced");
     let (tick, done) = only(&kernel, ARRIVED);
-    assert_eq!(tick, 113);
-    close("duration", done["arrived_at"] - time(60), 3_176_200, 20);
-    close("burned", done["burned"], 2_341, 1);
+    assert_eq!(tick, 146);
+    close("duration", done["arrived_at"] - time(60), 5_101_693, 20);
+    close("burned", done["burned"], 2_359, 1);
     let docked: Vec<u64> = recorded(&kernel, "vessel.docking.completed")
         .iter()
         .map(|fact| fact.tick())
         .collect();
-    assert_eq!(docked, [113, 113]);
+    assert_eq!(docked, [146, 146]);
 
     // A dry vessel receives fuel; both then leave.
     let mut kernel = dry_and_joined();
@@ -249,9 +249,9 @@ fn rt_t01_the_control_values_are_found_again() {
     kernel.advance_to(400).expect("advanced");
     let mut arrivals = facts(&kernel, ARRIVED);
     arrivals.sort_by_key(|(_, fields)| fields["vessel_id"]);
-    for ((tick, done), burned) in arrivals.into_iter().zip([6_555, 6_555]) {
-        assert_eq!(tick, 228);
-        close("duration", done["arrived_at"] - time(118), 6_570_520, 20);
+    for ((tick, done), burned) in arrivals.into_iter().zip([6_570, 6_570]) {
+        assert_eq!(tick, 255);
+        close("duration", done["arrived_at"] - time(118), 8_190_055, 20);
         close("burned", done["burned"], burned, 1);
     }
 }
