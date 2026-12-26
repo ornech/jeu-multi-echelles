@@ -230,13 +230,15 @@ var _object_maintenance
 var _door_states := {}
 var _repair_door: Node2D
 const REPAIR_REACH := 1.1
+## How many entries of a long list the digits pick from at a time.
+const PAGE := 9
 ## The menu of the orders (3.7): closed (empty), the kinds, or the rooms of an order that names one.
 var order_menu := ""
 ## The name of the crew member the menu of the orders speaks to.
 var order_to := ""
 var order_by_intercom := false
-## The first room shown by the list of rooms.
-var _rooms_from := 0
+## The first entry shown of a list longer than the digits.
+var _page_from := 0
 ## The last entry of each crew member in the message `aboard`, by name.
 var _crew_entries := {}
 var _crew_handles := {}
@@ -1543,7 +1545,7 @@ func _open_intercom_menu() -> void:
 	order_menu = "intercom_members"
 	order_to = ""
 	order_by_intercom = true
-	_rooms_from = 0
+	_page_from = 0
 	_show_state()
 
 
@@ -1580,10 +1582,13 @@ func _choose(digit: int) -> void:
 		return
 	if order_menu == "shipyard_parts":
 		var parts := _parts_sold_in(_shop_shown)
+		var index := _pick(digit, parts.size())
+		if index < 0:
+			return
 		order_menu = ""
-		if digit >= 1 and digit <= parts.size() and not _shop_pending:
+		if not _shop_pending:
 			_shop_pending = true
-			equipment_order_requested.emit(_port_module_of(shown_room), int(parts[digit - 1].offer))
+			equipment_order_requested.emit(_port_module_of(shown_room), int(parts[index].offer))
 		return
 	if order_menu == "shipyard_deal":
 		order_menu = ""
@@ -1613,16 +1618,33 @@ func _choose(digit: int) -> void:
 		var kind: String = kinds[digit - 1]
 		if kind == str(orders.with_room):
 			order_menu = "rooms"
-			_rooms_from = 0
+			_page_from = 0
 			return
 		_send(kind, "")
 	elif order_menu == "rooms":
-		if digit == 0:
-			_rooms_from = _rooms_from + 9 if _rooms_from + 9 < plan.pieces.size() else 0
-			return
-		var index := _rooms_from + digit - 1
-		if index < plan.pieces.size():
+		var index := _pick(digit, plan.pieces.size())
+		if index >= 0:
 			_send(str(orders.with_room), str(plan.pieces[index].piece))
+
+
+## The index `digit` picks in a list of `count` entries shown nine at a time, -1 for none: 0 turns
+## the page.
+func _pick(digit: int, count: int) -> int:
+	if digit == 0:
+		_page_from = _page_from + PAGE if _page_from + PAGE < count else 0
+		return -1
+	var index := _page_from + digit - 1
+	return index if index < count else -1
+
+
+## The page shown of a list, each entry with its digit.
+func _page_lines(entries: PackedStringArray) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for index in range(_page_from, mini(_page_from + PAGE, entries.size())):
+		lines.append("%d : %s" % [index - _page_from + 1, entries[index]])
+	if entries.size() > PAGE:
+		lines.append(texts.text("client.aboard.order_more"))
+	return lines
 
 
 func _send(kind: String, room: String) -> void:
@@ -1691,10 +1713,10 @@ func _order_lines() -> PackedStringArray:
 		for i in kinds.size():
 			lines.append("%d : %s" % [i + 1, texts.text("client.aboard.order." + str(kinds[i]))])
 	else:
-		for i in range(_rooms_from, mini(_rooms_from + 9, plan.pieces.size())):
-			lines.append("%d : %s" % [i - _rooms_from + 1, room_name(str(plan.pieces[i].piece))])
-		if plan.pieces.size() > 9:
-			lines.append(texts.text("client.aboard.order_more"))
+		var rooms := PackedStringArray()
+		for piece: Dictionary in plan.pieces:
+			rooms.append(room_name(str(piece.piece)))
+		lines.append_array(_page_lines(rooms))
 	lines.append(texts.text("client.aboard.order_cancel"))
 	return lines
 
@@ -7017,6 +7039,7 @@ func _choose_vessel(digit: int) -> void:
 	elif digit == offers.size() + docked_here.size() + 1 \
 			and not _parts_sold_in(_shop_shown).is_empty():
 		order_menu = "shipyard_parts"
+		_page_from = 0
 
 
 func _shipyard_lines() -> PackedStringArray:
@@ -7040,7 +7063,7 @@ func _shipyard_lines() -> PackedStringArray:
 
 
 func _parts_lines() -> PackedStringArray:
-	var listed := PackedStringArray([texts.text("client.shipyard.parts")])
+	var parts := PackedStringArray()
 	for sold: Dictionary in _parts_sold_in(_shop_shown):
 		var changes := PackedStringArray()
 		for change: Dictionary in sold.changes:
@@ -7050,9 +7073,11 @@ func _parts_lines() -> PackedStringArray:
 		var named := texts.text(str(sold.designation))
 		if int(sold.parts) > 1:
 			named = texts.text("client.shipyard.several", {"parts": int(sold.parts), "name": named})
-		listed.append("%d : %s" % [listed.size(), texts.text("client.shipyard.part", {
+		parts.append(texts.text("client.shipyard.part", {
 			"name": named, "changes": ", ".join(changes), "price": int(sold.price_credits),
-			"delay": _hours(float(sold.fitting_ms))})])
+			"delay": _hours(float(sold.fitting_ms))}))
+	var listed := PackedStringArray([texts.text("client.shipyard.parts")])
+	listed.append_array(_page_lines(parts))
 	listed.append(texts.text("client.aboard.order_cancel"))
 	return listed
 

@@ -395,6 +395,21 @@ func _check_parts(view: Node) -> void:
 	check(parts[1].contains("640") and parts[1].contains("0 → 20 %") and parts[1].contains("2 h 00"), "a part tells its price, its effect and the length of the work")
 	view._choose(1)
 	check(orders == [[4, 31]], "a part is ordered at the counter")
+	view._shop_pending = false
+	var offered: Array = view._equipment_offers.duplicate()
+	for offer in range(41, 52):
+		offered.append(offered[0].merged({"offer": offer}, true))
+	var few: Array = view._equipment_offers
+	view._equipment_offers = offered
+	view.order_menu = "shipyard"
+	view._choose(4)
+	check(view._order_lines().size() == 12, "a long list shows nine parts and how to see the rest")
+	view._choose(0)
+	check(view._order_lines().size() == 6, "the next page shows the parts left")
+	view._choose(3)
+	check(orders.back() == [4, 51], "a part of the next page is ordered with its digit")
+	orders.pop_back()
+	view._equipment_offers = few
 	view.equipment_shop_result({"type": "intent.result", "outcome": "accepted"})
 	check(view.notice == view.texts.text("client.shipyard.fitting_started"), "the beginning of the work is announced")
 	view._fitting_left_ms = 5400000.0
