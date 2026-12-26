@@ -737,7 +737,7 @@ impl Server {
 }
 
 /// A message that passed every check of this layer, with the account it came from. The account
-/// stays inside the server: it is never written into a message sent to the client.
+/// stays inside the server, but as the name of the character of a user (`Server::recognise`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
     pub account: String,

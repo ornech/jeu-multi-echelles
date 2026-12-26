@@ -42,6 +42,27 @@ fn vessel_of(kernel: &Kernel, character: EntityId) -> EntityId {
     kernel.vessel_view(character).expect("a vessel").vessel
 }
 
+/// The players are called by the name they connect under; the others keep that of their character,
+/// and nothing of the world changes, so that a game started before resumes.
+#[test]
+fn the_users_bear_their_connection_name() {
+    let mut kernel = FRIEND.kernel.clone();
+    let friend = kernel.controlled_character("friend").expect("seated");
+    let own = kernel.character_name(friend).expect("named").to_owned();
+    let mut unnamed = kernel.clone();
+    kernel.name_characters_after(["friend".to_owned(), "nobody".to_owned()].into());
+    assert_eq!(kernel.character_name(friend), Some("friend"));
+    let hash = |kernel: &mut Kernel| {
+        kernel.advance_to(TICK).expect("the world advances");
+        kernel.snapshot(TICK).expect("snapshot").state_hash()
+    };
+    assert_eq!(hash(&mut kernel.clone()), hash(&mut unnamed));
+    let local = kernel.controlled_character("compte-test").expect("seated");
+    assert_ne!(kernel.character_name(local), Some("compte-test"));
+    kernel.name_characters_after([].into());
+    assert_eq!(kernel.character_name(friend), Some(own.as_str()));
+}
+
 #[test]
 fn a_late_player_receives_what_the_start_would_have_given_it() {
     let mut kernel = under_way();

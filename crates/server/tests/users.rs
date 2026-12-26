@@ -145,6 +145,33 @@ async fn a_user_added_while_the_server_runs_enters_the_game() {
     std::fs::remove_dir_all(&folder).expect("test folder removed");
 }
 
+/// The players of the list are called by the name they connect under, to themselves and to others.
+#[test]
+fn a_user_is_called_by_its_connection_name() {
+    let probe = common::Probe::load();
+    let server = Server::with_world(
+        common::enrolments_of(&[]),
+        Arc::new(common::ManualClock::default()),
+        Box::new(common::CountingEntropy::default()),
+        Box::new(probe.clone()),
+        common::world_time(),
+    );
+    let seat: users::Seat = serde_json::from_value(json!({
+        "account": common::ACCOUNT, "vessel": "", "establishment": "", "moored": true,
+    }))
+    .expect("a seat");
+    let called = || {
+        let kernel = probe.kernel.lock().unwrap();
+        let character = kernel
+            .controlled_character(common::ACCOUNT)
+            .expect("played");
+        kernel.character_name(character).expect("named").to_owned()
+    };
+    assert_ne!(called(), common::ACCOUNT);
+    server.recognise(&[seat]);
+    assert_eq!(called(), common::ACCOUNT);
+}
+
 /// A save is deleted on demand, also while the server runs, and a game the present data no longer
 /// lets anyone resume does not become a save when a new one replaces it.
 #[test]

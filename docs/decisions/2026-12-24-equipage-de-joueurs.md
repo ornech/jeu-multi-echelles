@@ -33,13 +33,13 @@
 - `server manage` sert une page sur la machine du serveur seulement. Elle lance et arrête le serveur, garde ou restaure une partie, et inscrit les utilisateurs.
 - Restaurer garde la sauvegarde ; la partie en cours rejoint les sauvegardes.
 - La page supprime une sauvegarde, ou d'un coup toutes celles qu'une évolution des données du monde a rendues impossibles à reprendre. Une partie devenue impossible à reprendre n'est pas gardée quand une nouvelle la remplace ; la page l'annonce avant.
-- Un utilisateur a un nom, un vaisseau de départ et une invitation personnelle, créée par le serveur. Le vaisseau prend effet à la prochaine nouvelle partie, une nouvelle invitation au prochain lancement.
+- Un utilisateur a un nom, un vaisseau de départ et une invitation personnelle, créée par le serveur. Un utilisateur ajouté entre tout de suite dans la partie en cours, et son personnage porte son nom. Changer le vaisseau de quelqu'un qui joue déjà demande une nouvelle partie ; une nouvelle invitation vaut aussitôt.
 - Les types de vaisseaux proposés sont une donnée : `vaisseaux_proposes` dans `data/monde-depart/partie.toml`.
 - Un utilisateur peut partir seul à bord : les autres places du vaisseau restent libres pour des joueurs.
 
 ### Connexion
 - Le certificat du serveur est conservé d'un lancement à l'autre.
-- L'invitation est une ligne : l'adresse, le certificat du serveur, puis un code personnel. Le joueur la colle dans l'écran de connexion ; rien n'est à renvoyer, aucune clé n'est montrée. Exemple : JF ajoute Titi, commence une nouvelle partie et lui envoie son invitation ; Titi la colle et joue.
+- L'invitation est une ligne : l'adresse, le certificat du serveur, puis un code personnel. Le joueur la colle dans l'écran de connexion ; rien n'est à renvoyer, aucune clé n'est montrée. Exemple : JF ajoute Titi et lui envoie son invitation ; Titi la colle et joue.
 - L'invitation sert autant de fois que voulu, sur n'importe quel ordinateur (`2026-12-24-cle-tiree-de-l-invitation.md`).
 
 ## 3. Conséquences

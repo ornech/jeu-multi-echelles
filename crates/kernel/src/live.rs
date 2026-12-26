@@ -951,6 +951,11 @@ impl LiveLog {
         self.state = state;
     }
 
+    /// Changes how characters are called, nothing of the world: no fact, no state hash.
+    pub(crate) fn set_naming_accounts(&mut self, accounts: BTreeSet<String>) {
+        self.state.entities.set_naming_accounts(accounts);
+    }
+
     pub(crate) fn as_fact_log(&self) -> &FactLog {
         &self.facts
     }

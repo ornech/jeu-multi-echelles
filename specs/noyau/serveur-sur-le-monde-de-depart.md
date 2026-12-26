@@ -42,7 +42,7 @@ metier = "commandant"            # facultatif
 ```
 
 - `racine` : entier positif. La même racine et les mêmes fichiers redonnent le même monde et les mêmes personnages contrôlés (GE-T01).
-- `compte` : identifiant de compte, non vide, unique dans le fichier. Il n'est jamais envoyé à un client.
+- `compte` : identifiant de compte, non vide, unique dans le fichier. Il n'est jamais envoyé à un client, sauf celui d'un utilisateur de la page du serveur : c'est le nom que porte son personnage (section 8).
 - `etablissement` : nom d'un établissement de `lieux.toml`.
 - `situation` : `a_quai` (vaisseau amarré à l'établissement) ou `en_attente` (vaisseau en attente près de lui, non amarré). Le compte de test est `en_attente` : à quai, le radar est éteint (`radar-de-bord.md`, RB5) ; en attente, il fonctionne (réponse de JF du 2026-12-04).
 - `metier` (facultatif) : métier du personnage contrôlé, non vide. Le compte de test a le métier qui commande (`data/catalogue/metier_qui_commande.json`), pour que ses ordres à l'équipage soient reçus (`marche-de-l-equipage.md` ; réponse de JF du 2026-12-05 : « Personnage commandant »).
@@ -102,6 +102,7 @@ Ajouter un utilisateur suffit : il entre dans la partie en cours, sans nouvelle 
 3. **Où est le vaisseau** : au premier dock libre de son port qui l'admet ; sinon en attente près de lui, comme à l'état zéro.
 4. **Des faits** : l'arrivée est inscrite au FactLog au tick en cours, tout ou rien, par les mêmes faits que l'état zéro emploie comme descriptions. L'état zéro et son empreinte ne changent pas : la partie se reprend comme avant.
 5. **Refus** : un compte qui contrôle déjà un personnage, ou à qui le monde décrit ne donne aucun vaisseau, n'entre pas, et rien n'est inscrit. Le serveur le signale une fois et continue.
+6. **Son nom** : le personnage d'un utilisateur porte son nom de connexion partout où un nom est montré. Le serveur l'indique au noyau à chaque lancement : aucun fait n'est inscrit, une partie déjà commencée en bénéficie.
 
 Changer le vaisseau d'un joueur déjà dans la partie demande toujours une nouvelle partie.
 
@@ -111,3 +112,4 @@ Changer le vaisseau d'un joueur déjà dans la partie demande toujours une nouve
 | SM-T09 | Deux arrivées donnent des entités et des immatriculations distinctes ; les mêmes arrivées redonnent le même FactLog. |
 | SM-T10 | Sans dock libre, le vaisseau attend près du port. |
 | SM-T11 | Un utilisateur ajouté pendant que le serveur tourne entre dans la partie et son invitation l'ouvre. |
+| SM-T12 | Le personnage d'un utilisateur porte son nom de connexion, pour lui et pour les autres. |

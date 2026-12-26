@@ -252,6 +252,10 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().controlled_character(account)
     }
 
+    fn name_characters_after(&mut self, accounts: std::collections::BTreeSet<String>) {
+        self.kernel.lock().unwrap().name_characters_after(accounts);
+    }
+
     fn needs_of(&self, character: EntityId, tick: u64) -> Option<kernel::NeedsView> {
         self.kernel.lock().unwrap().needs_of(character, tick)
     }

@@ -27,6 +27,16 @@ impl Server {
             .collect()
     }
 
+    /// Lets in the devices invited for `seats`, under the names of these users.
+    pub fn recognise(&self, seats: &[Seat]) {
+        self.invite(users::invited_keys(seats));
+        if let Some(world) = self.world() {
+            let accounts = seats.iter().map(|seat| seat.account.clone()).collect();
+            let mut port = world.port.lock().expect("world lock");
+            port.name_characters_after(accounts);
+        }
+    }
+
     /// Lets `user` enter the world at the tick reached, with what the starting world under the
     /// repository root `data` would have given it. `Ok(false)`: the tick is closed, the next one
     /// will do.
@@ -65,7 +75,7 @@ pub async fn run(
         if let Ok(seats) = users::planned(&state)
             && known.as_ref() != Some(&seats)
         {
-            server.invite(users::invited_keys(&seats));
+            server.recognise(&seats);
             known = Some(seats);
         }
         for user in server.absent(known.as_deref().unwrap_or_default()) {

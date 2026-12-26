@@ -8,6 +8,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::Kernel;
+use crate::creation::EntityKind;
 use crate::fact::{EntityId, FactPayload, Owner};
 use crate::fact_log::FactLogError;
 use crate::flight::{Flight, delivery_dock};
@@ -346,8 +347,9 @@ impl Kernel {
         let taken: BTreeSet<&str> = self
             .entities()
             .known()
-            .keys()
-            .filter_map(|id| self.entities().name_of(*id))
+            .iter()
+            .filter(|(_, kind)| **kind == EntityKind::Vessel)
+            .filter_map(|(id, _)| self.entities().name_of(*id))
             .collect();
         (1_u64..)
             .map(|rank| format!("{series}-{rank:02}"))

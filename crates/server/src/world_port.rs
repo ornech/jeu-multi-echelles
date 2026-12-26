@@ -38,6 +38,8 @@ pub trait WorldPort: Send {
         None
     }
     fn controlled_character(&self, account: &str) -> Option<EntityId>;
+    /// Gives the characters of `accounts`, and of them only, the name of their account.
+    fn name_characters_after(&mut self, _accounts: BTreeSet<String>) {}
     /// Lets the player of `account` in with what `world`, a zero state with a seat for it, gives
     /// it there. `Ok(false)`: `tick` is closed, the next one will do.
     fn welcome(
@@ -570,6 +572,9 @@ impl WorldPort for Kernel {
 
     fn controlled_character(&self, account: &str) -> Option<EntityId> {
         Kernel::controlled_character(self, account)
+    }
+    fn name_characters_after(&mut self, accounts: BTreeSet<String>) {
+        Kernel::name_characters_after(self, accounts);
     }
 
     fn welcome(&mut self, tick: u64, account: &str, world: &[FactPayload]) -> Result<bool, String> {

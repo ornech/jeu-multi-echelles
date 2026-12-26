@@ -172,6 +172,9 @@ pub(crate) struct Entities {
     /// Characters an account controls, with the assignment.
     #[serde(serialize_with = "as_pairs")]
     controlled: BTreeMap<EntityId, usize>,
+    /// Accounts whose characters bear their name: told by the server, no part of the world.
+    #[serde(skip)]
+    naming_accounts: BTreeSet<String>,
     /// Members of each crew, with their role; nested pairs, a canonical map having text keys.
     #[serde(
         serialize_with = "crew_pairs",
@@ -375,10 +378,10 @@ impl Entities {
 
     /// Proper noun of a citable entity (character, vessel or place): its creation fact's name,
     /// or else the name of the vessel that constitutes the place. `None` for any other entity.
+    /// The character of a naming account bears the name of that account.
     pub(crate) fn name_of(&self, entity: EntityId) -> Option<&str> {
-        self.names
-            .get(&entity)
-            .map(String::as_str)
+        self.connection_name(entity)
+            .or_else(|| self.names.get(&entity).map(String::as_str))
             .or_else(|| self.place_name(entity))
     }
 
@@ -551,6 +554,18 @@ impl Entities {
     /// last `robot.model_version.installed` fact.
     pub(crate) fn installed_version_of(&self, robot: EntityId) -> Option<&str> {
         self.versions.get(&robot).map(String::as_str)
+    }
+
+    pub(crate) fn set_naming_accounts(&mut self, accounts: BTreeSet<String>) {
+        self.naming_accounts = accounts;
+    }
+
+    fn connection_name(&self, character: EntityId) -> Option<&str> {
+        self.controlled.get(&character)?;
+        self.naming_accounts
+            .iter()
+            .find(|account| self.controlled_by(account) == Some(character))
+            .map(String::as_str)
     }
 
     /// The character an account controls.

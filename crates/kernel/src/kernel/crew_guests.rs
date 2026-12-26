@@ -1,5 +1,6 @@
 //! Intents of the crews of played characters (`docs/decisions/2026-12-24-equipage-de-joueurs.md`).
 
+use alloc::collections::BTreeSet;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -67,6 +68,11 @@ impl Kernel {
     /// Proper noun of a character.
     pub fn character_name(&self, character: EntityId) -> Option<&str> {
         self.log.state().entities.name_of(character)
+    }
+
+    /// Gives the characters of `accounts`, and of them only, the name of their account.
+    pub fn name_characters_after(&mut self, accounts: BTreeSet<String>) {
+        self.log.set_naming_accounts(accounts);
     }
 
     /// Whether an account plays `character`.
