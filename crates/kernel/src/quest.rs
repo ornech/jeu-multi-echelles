@@ -1,6 +1,7 @@
 //! Small quests: the personal parcel (`specs/noyau/quete-du-colis-personnel.md`), the parcel
-//! whose recipient sends something back, the item an inhabitant asks for, and the band a State
-//! wants driven away from one of its places.
+//! whose recipient sends something back, the item an inhabitant asks for, the band a State wants
+//! driven away from one of its places, and the goods a contact sends without papers to a State
+//! that forbids them.
 //!
 //! A template is a definition fact; the world draws, at each period and for each eligible
 //! station, whether a request is published. A published request materializes a requester
@@ -13,6 +14,8 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use serde::Serialize;
 
+use crate::customs;
+use crate::delivery::{CONTRACT_COMPLETED, CONTRACT_FAILED, PART_DEFAULTED};
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::market::{ComponentFact, as_pairs};
 use crate::personal_items::ItemTypeId;
@@ -61,7 +64,7 @@ pub(crate) const ANSWERED: &str = "answered";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuestError {
     DuplicateTemplate,
-    /// Not exactly one of a parcel to carry, items to find and a band to hunt.
+    /// Not exactly one of a parcel to carry, items to find, a band to hunt and goods to smuggle.
     NoTask,
     NoReward,
     UnknownItemType,
@@ -99,6 +102,9 @@ pub struct QuestTemplate {
     /// Whether a State asks for a band to be driven away, instead of an item or a parcel.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
     pub hunt: bool,
+    /// Whether a contact sends goods without papers, for a price of their own.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub smuggling: bool,
     pub rewards: Vec<ItemTypeId>,
     /// The sums a requester may give instead of an item, in credits.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -140,6 +146,26 @@ pub struct Hunt {
     pub band: EntityId,
 }
 
+/// Goods a contact sends without papers to a place whose State forbids them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Smuggled {
+    pub destination: EntityId,
+    pub good: i64,
+    pub quantity: i64,
+    /// In thousandths of a credit.
+    pub payment: i64,
+    /// The part of the delivery contract its acceptance opened.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contract: Option<EntityId>,
+}
+
+/// What the world around a station lets its quests ask for.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Openings<'a> {
+    pub hunts: &'a [Hunt],
+    pub loads: &'a [Smuggled],
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct QuestRequest {
     pub template: u64,
@@ -153,6 +179,8 @@ pub struct QuestRequest {
     pub accepted: Option<(EntityId, u64)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hunt: Option<Hunt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smuggled: Option<Smuggled>,
 }
 
 impl QuestRequest {
@@ -302,6 +330,7 @@ impl Quests {
             reply_type,
             wanted,
             hunt,
+            smuggling,
             rewards,
             sums,
             period_ticks,
@@ -315,16 +344,17 @@ impl Quests {
         if self.templates.contains_key(template) {
             return Err(QuestError::DuplicateTemplate);
         }
-        // One task: a parcel to carry, whatever comes back, an item to find or a band to hunt.
-        let tasks = [parcel_type.is_some(), !wanted.is_empty(), *hunt];
+        // One task: a parcel to carry, whatever comes back, an item to find, a band to hunt or
+        // goods to smuggle.
+        let tasks = [parcel_type.is_some(), !wanted.is_empty(), *hunt, *smuggling];
         if tasks.into_iter().filter(|task| *task).count() != 1
             || (reply_type.is_some() && parcel_type.is_none())
         {
             return Err(QuestError::NoTask);
         }
-        // A State pays its hunters in credits.
-        let unpaid = sums.is_empty() && (rewards.is_empty() || *hunt);
-        if unpaid || sums.contains(&0) || (*hunt && !rewards.is_empty()) {
+        // A State pays its hunters in credits; the price of smuggling comes with each offer.
+        let paid = !sums.is_empty() || !rewards.is_empty();
+        if paid == *smuggling || sums.contains(&0) || (*hunt && !rewards.is_empty()) {
             return Err(QuestError::NoReward);
         }
         let mut items = parcel_type
@@ -357,6 +387,7 @@ impl Quests {
                 reply_type,
                 wanted,
                 hunt,
+                smuggling,
                 rewards,
                 sums,
                 period_ticks,
@@ -370,6 +401,7 @@ impl Quests {
                     reply_type: *reply_type,
                     wanted: wanted.clone(),
                     hunt: *hunt,
+                    smuggling: *smuggling,
                     rewards: rewards.clone(),
                     sums: sums.clone(),
                     period_ticks: *period_ticks,
@@ -439,6 +471,16 @@ impl Quests {
                             place: EntityId(place),
                             band: EntityId(band),
                         }),
+                        smuggled: id("destination")
+                            .zip(field("good"))
+                            .zip(field("quantity").zip(field("payment")))
+                            .map(|((destination, good), (quantity, payment))| Smuggled {
+                                destination: EntityId(destination),
+                                good,
+                                quantity,
+                                payment,
+                                contract: None,
+                            }),
                     });
                 }
             }
@@ -450,12 +492,26 @@ impl Quests {
                 {
                     item.stage = QuestStage::Accepted;
                     item.accepted = Some((EntityId(character), due));
+                    if let Some(smuggled) = &mut item.smuggled {
+                        smuggled.contract = id("contract").map(EntityId);
+                    }
                 }
             }
             REPLY_ENTRUSTED => self.close(request, &[QuestStage::Accepted], QuestStage::Answered),
             DELIVERED | HUNTED => self.close(request, &UNDER_WAY, QuestStage::Delivered),
             EXPIRED => self.close(request, &[QuestStage::Offered], QuestStage::Expired),
             FAILED => self.close(request, &UNDER_WAY, QuestStage::Failed),
+            // Smuggled goods end with their contract.
+            CONTRACT_COMPLETED | CONTRACT_FAILED | PART_DEFAULTED | customs::SEIZED => {
+                let part = id("contract").or_else(|| id("part")).map(EntityId);
+                let request = part.and_then(|part| self.smuggled_by(part));
+                let stage = if declared.fact.name == CONTRACT_COMPLETED {
+                    QuestStage::Delivered
+                } else {
+                    QuestStage::Failed
+                };
+                self.close(request, &UNDER_WAY, stage);
+            }
             _ => {}
         }
     }
@@ -468,6 +524,16 @@ impl Quests {
         }
     }
 
+    /// The request whose goods travel without papers under this part of a contract.
+    pub(crate) fn smuggled_by(&self, part: EntityId) -> Option<EntityId> {
+        self.requests
+            .iter()
+            .find(|(_, request)| {
+                (request.smuggled.as_ref()).is_some_and(|goods| goods.contract == Some(part))
+            })
+            .map(|(id, _)| *id)
+    }
+
     /// The first thing owed at `tick` or before: closings come before a draw of the same
     /// tick, so that a station whose offer expires may publish again.
     pub(crate) fn next_due(&self, tick: u64) -> Option<QuestDue> {
@@ -476,7 +542,10 @@ impl Quests {
             .iter()
             .filter_map(|(id, request)| match (request.stage, request.accepted) {
                 (QuestStage::Offered, _) => Some((request.valid_until, *id, EXPIRED)),
-                (QuestStage::Accepted | QuestStage::Answered, Some((_, due))) => {
+                // The contract of smuggled goods keeps its own deadlines.
+                (QuestStage::Accepted | QuestStage::Answered, Some((_, due)))
+                    if request.smuggled.is_none() =>
+                {
                     Some((due, *id, FAILED))
                 }
                 _ => None,
@@ -613,8 +682,8 @@ impl Quests {
     /// The facts that publish a request of `template` at `station` for the period, while the
     /// station has fewer open offers than its target (QC-R3, QC-R4): the materialization of
     /// the requester, that of the recipient, then the publication. An item asked for goes to the
-    /// requester itself, and a hunt takes one of the `grounds` of the station: nobody else is
-    /// materialized. A station without any ground offers no hunt.
+    /// requester itself, a hunt takes one of the grounds of the station, and smuggling one of its
+    /// loads (`openings`): nobody else is materialized. A station without any offers none.
     pub(crate) fn publication(
         &self,
         seed: u64,
@@ -622,7 +691,7 @@ impl Quests {
         (template, period): (u64, u64),
         station: EntityId,
         population: &Population,
-        grounds: &[Hunt],
+        openings: Openings,
     ) -> Option<Vec<ComponentFact>> {
         let definition = self.templates.get(&template)?;
         let open = self.open_count(template, station);
@@ -649,10 +718,17 @@ impl Quests {
             let at = rng::bounded(&key, index, bound).ok()?;
             items.get(usize::try_from(at).ok()?).copied()
         };
+        let rank = |count: usize| -> Option<usize> {
+            let bound = u64::try_from(count).ok().filter(|n| *n > 0)?;
+            usize::try_from(rng::bounded(&key, 2, bound).ok()?).ok()
+        };
         let hunt = if definition.hunt {
-            let bound = u64::try_from(grounds.len()).ok().filter(|n| *n > 0)?;
-            let at = rng::bounded(&key, 2, bound).ok()?;
-            Some(*grounds.get(usize::try_from(at).ok()?)?)
+            Some(*openings.hunts.get(rank(openings.hunts.len())?)?)
+        } else {
+            None
+        };
+        let smuggled = if definition.smuggling {
+            Some(*openings.loads.get(rank(openings.loads.len())?)?)
         } else {
             None
         };
@@ -717,7 +793,15 @@ impl Quests {
                 .chain(
                     hunt.into_iter()
                         .flat_map(|hunt| [("place", hunt.place.0), ("band", hunt.band.0)]),
-                ),
+                )
+                .chain(smuggled.into_iter().flat_map(|goods| {
+                    [
+                        ("destination", goods.destination.0),
+                        ("good", goods.good.unsigned_abs()),
+                        ("quantity", goods.quantity.unsigned_abs()),
+                        ("payment", goods.payment.unsigned_abs()),
+                    ]
+                })),
             ),
         });
         Some(facts)
@@ -806,6 +890,7 @@ mod tests {
             reply_type: None,
             wanted: Vec::new(),
             hunt: false,
+            smuggling: false,
             rewards: Vec::from([ItemTypeId(2)]),
             sums: Vec::new(),
             period_ticks: 60,

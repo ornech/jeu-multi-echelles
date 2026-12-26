@@ -4482,3 +4482,81 @@ msgstr "MARINE {state} · AMENDE {due}"
 
 msgid "client.pilot.fined_debt"
 msgstr "MARINE {state} · AMENDE {due} · DETTE {rest}"
+
+msgid "quest.smuggling.offered"
+msgstr "{requester} : « J'ai {quantity} {unit} de ceci : {good}. À livrer à {recipient_station} d'ici {days} jours, sans papiers. Là-bas, c'est interdit : si la douane fouille votre cale, elle saisit tout et vous met à l'amende. »"
+
+msgid "quest.smuggling.accepted"
+msgstr "À livrer sans papiers à {recipient_station} : {good}, {quantity} {unit}. Le conteneur attend au quai de {requester_station}."
+
+msgid "quest.no_vessel"
+msgstr "Il vous faut un vaisseau à quai ici pour prendre ce chargement."
+
+msgid "quest.goods_gone"
+msgstr "Le chargement n'est plus disponible."
+
+msgid "client.aboard.quest_smuggling_hail"
+msgstr "Psst… Un vaisseau à vous ? J'ai du travail."
+
+msgid "client.alert.inspect"
+msgstr "ACCEPTER"
+
+msgid "client.alert.suspect"
+msgstr "SUSPECT"
+
+msgid "client.alert.closed"
+msgstr "FERMÉS"
+
+msgid "client.alert.name.customs"
+msgstr "DOUANE"
+
+msgid "client.alert.name.seized"
+msgstr "SAISIE"
+
+msgid "client.alert.name.ports"
+msgstr "PORTS"
+
+msgid "client.combat.customs.began"
+msgstr "DOUANE {state} · INSPECTION EXIGÉE"
+
+msgid "client.combat.customs.outcome.repelled"
+msgstr "DOUANE · REPOUSSÉE · STATUT SUSPECT"
+
+msgid "client.combat.customs.outcome.escaped"
+msgstr "DOUANE · DISTANCÉE · STATUT SUSPECT"
+
+msgid "client.combat.customs.outcome.surrendered"
+msgstr "DOUANE · À BORD"
+
+msgid "client.combat.customs.outcome.defeated"
+msgstr "DOUANE · À BORD"
+
+msgid "client.pilot.inspection_clear"
+msgstr "DOUANE {state} · SAISIE 0"
+
+msgid "client.pilot.inspection_seized"
+msgstr "DOUANE {state} · SAISIE {seized}"
+
+msgid "client.pilot.inspection_fine"
+msgstr "AMENDE {due}"
+
+msgid "client.pilot.inspection_debt"
+msgstr "DETTE {rest}"
+
+msgid "client.pilot.inspection_closed"
+msgstr "PORTS FERMÉS"
+
+msgid "client.mfd.comm.inspection"
+msgstr "Douane {state}"
+
+msgid "client.mfd.comm.seized"
+msgstr "SAISIE {n}"
+
+msgid "client.mfd.comm.ports"
+msgstr "Ports {state}"
+
+msgid "client.mfd.comm.closed"
+msgstr "FERMÉS"
+
+msgid "client.mfd.plan.prohibited"
+msgstr "Interdit"

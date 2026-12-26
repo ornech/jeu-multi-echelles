@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.customs.drawn.v1.schema.json",
+  "title": "vessel.customs.drawn",
+  "description": "The draw of a vessel that has just docked with goods from another State: whether the customs come aboard.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "place",
+    "organization",
+    "inspected"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Vessel at its berth."
+    },
+    "place": {
+      "type": "integer",
+      "description": "Station it docked at."
+    },
+    "organization": {
+      "type": "integer",
+      "description": "State whose customs draw the vessel."
+    },
+    "inspected": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "1 when the customs come aboard, 0 otherwise."
+    }
+  }
+}

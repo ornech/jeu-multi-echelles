@@ -812,6 +812,16 @@ impl DeliveryContracts {
                     let _ = self.seize(EntityId(contract as u64));
                 }
             }
+            // The customs take goods without papers, whose container no inspection has judged.
+            crate::customs::SEIZED => {
+                if let Some(contract) = field("contract") {
+                    let contract = EntityId(contract as u64);
+                    if let Ok(item) = self.contract_mut(contract) {
+                        item.status = ContractStatus::Seized;
+                    }
+                    self.reindex(contract);
+                }
+            }
             CONTRACT_COMPLETED => {
                 if let (Some(contract), Some(destination)) =
                     (field("contract"), field("destination"))

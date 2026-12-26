@@ -55,6 +55,17 @@ static func _transponder(screen: Control) -> void:
 	if known.has("fined"):
 		y = screen.row(y, screen.t("comm.fine"), Amounts.credit(int(known.fined.due),
 				int(known.fined.decimals)), screen.RED)
+	if known.has("inspection"):
+		var found: Dictionary = known.inspection
+		y = screen.row(y, screen.t("comm.inspection", {"state": str(found.state)}),
+				screen.t("comm.seized", {"n": int(found.seized)}),
+				screen.RED if int(found.seized) > 0 else screen.GREEN)
+		if found.has("fine"):
+			y = screen.row(y, screen.t("comm.fine"), Amounts.credit(int(found.fine.due),
+					int(found.fine.decimals)), screen.RED)
+		if found.has("closed_until_ms"):
+			y = screen.row(y, screen.t("comm.ports", {"state": str(found.state)}),
+					screen.t("comm.closed"), screen.RED)
 	if known.get("kept_out", false):
 		screen.row(y, screen.t("comm.kept_out"), screen.t("comm.kept_out_mute" if off
 				else "comm.kept_out_navy"), screen.RED)

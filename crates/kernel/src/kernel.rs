@@ -21,6 +21,7 @@ use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::credit::{Credit, CreditError, Debt};
 use crate::crew_order::CrewState;
+use crate::customs::{Customs, Offence};
 use crate::delivery::{
     AutonomousCandidate, AutonomousDraftInput, ContractStatus, DeliveryContracts, DeliveryError,
     InspectionResult, InspectionState, Manifest,
@@ -37,8 +38,8 @@ use crate::flight::{
 use crate::industry::{Industry, IndustryError};
 use crate::intent::{self, CrewCommand, DepartureRefusal, Intent, IntentBody, IntentRejection};
 use crate::interception::{
-    AftermathView, Damage, InterceptionDue, InterceptionPolicy, InterceptionView, Interceptions,
-    Outcome,
+    AftermathView, Damage, InspectionView, InterceptionDue, InterceptionPolicy, InterceptionView,
+    Interceptions, Outcome,
 };
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
@@ -56,7 +57,7 @@ use crate::protocol::ParamSource;
 use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
 };
-use crate::quest::{QuestDue, QuestRequest, QuestReward, QuestStage, Quests};
+use crate::quest::{Openings, QuestDue, QuestRequest, QuestReward, QuestStage, Quests, Smuggled};
 use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
@@ -369,6 +370,7 @@ pub struct Policies {
     pub interception: Option<InterceptionPolicy>,
     pub reputation: Option<crate::reputation::ReputationPolicy>,
     pub guests: Option<crate::crew_guest::GuestPolicy>,
+    pub customs: Option<crate::customs::CustomsPolicy>,
 }
 
 impl Kernel {
@@ -452,6 +454,7 @@ impl Kernel {
         state.interceptions.set_policy(policies.interception);
         state.reputation.set_policy(policies.reputation);
         state.guests.set_policy(policies.guests);
+        state.customs.set_policy(policies.customs);
         for (index, object) in objects.into_iter().enumerate() {
             zero_state::check(&mut state, &object, &holding)
                 .map_err(|cause| ZeroStateError::Object { index, cause })?;
@@ -620,6 +623,7 @@ impl Kernel {
             || DeliveryContracts::is_component_type(&source.fact)
             || Quests::is_component_type(&source.fact)
             || Interceptions::is_component_type(&source.fact)
+            || Customs::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -2813,6 +2817,7 @@ impl Kernel {
             .template(item.template)
             .ok_or(IntentRejection::Quest("quest.unknown_request"))?;
         let (requester, station) = (item.requester, item.station);
+        let smuggled = item.smuggled;
         let (parcel_type, delay) = (template.parcel_type, template.delay_ticks);
         if !self.in_station_port(intent.character, station) {
             return Err(IntentRejection::Quest("quest.not_in_hall"));
@@ -2823,6 +2828,15 @@ impl Kernel {
         let hands = crate::personal_items::ItemLocation::Carried(intent.character);
         if parcel_type.is_some() && !self.personal_items().has_room(&hands) {
             return Err(IntentRejection::PersonalItem("personal_item.hands_full"));
+        }
+        if let Some(goods) = smuggled {
+            return self.accept_smuggling(
+                tick,
+                intent,
+                (request, requester, station),
+                goods,
+                delay,
+            );
         }
         let parcel = parcel_type.map(|kind| {
             [
@@ -2850,6 +2864,92 @@ impl Kernel {
                 payload,
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// Accepts to carry goods without papers: the request and a contract only its carrier knows,
+    /// whose containers are prepared at once.
+    fn accept_smuggling(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        (request, requester, station): (u64, EntityId, EntityId),
+        goods: Smuggled,
+        delay: u64,
+    ) -> Result<&Fact, IntentRejection> {
+        let character = intent.character;
+        let vessel = self
+            .entities()
+            .location_of(character)
+            .and_then(|place| self.entities().vessel_at(place))
+            .filter(|vessel| self.entities().moored_at(*vessel) == Some(station))
+            .ok_or(IntentRejection::Quest("quest.no_vessel"))?;
+        let state = self.log.state();
+        if state.unpromised_stock(station, goods.good) < goods.quantity {
+            return Err(IntentRejection::Quest("quest.goods_gone"));
+        }
+        let overflow = IntentRejection::Delivery(DeliveryError::Overflow);
+        let offer = state.delivery.next_generated_id().ok_or(overflow)?;
+        let part = EntityId(offer.0 + 1);
+        let due = tick.saturating_add(delay);
+        let amount = |value: i64| value.unsigned_abs();
+        let accepted = crate::quest::declared(
+            crate::quest::ACCEPTED,
+            [
+                ("request", request),
+                ("character", character.0),
+                ("requester", requester.0),
+                ("due", due),
+                ("contract", part.0),
+            ],
+        );
+        let contract = crate::quest::declared(
+            crate::delivery::CONTRACT_DECLARED,
+            [
+                ("contract", offer.0),
+                ("offer_station", station.0),
+                ("destination", goods.destination.0),
+                ("good", amount(goods.good)),
+                ("quantity", amount(goods.quantity)),
+                ("payment", amount(goods.payment)),
+            ],
+        );
+        let mut taken = crate::quest::declared(
+            crate::delivery::PART_ACCEPTED,
+            [
+                ("offer", offer.0),
+                ("part", part.0),
+                ("character", character.0),
+                ("ship", vessel.0),
+                ("quantity", amount(goods.quantity)),
+                ("payment", amount(goods.payment)),
+                ("deposit", 0),
+                ("beneficiary", character.0),
+                ("due_at", due),
+            ],
+        );
+        taken.fact.version = crate::delivery::PART_ACCEPTED_V2;
+        self.append_with_rules(
+            tick,
+            Some(character),
+            Some(crate::fact::Producer::Intent(intent.intent_id.clone())),
+            [accepted, contract, taken.clone()]
+                .map(FactPayload::Declared)
+                .into(),
+        )
+        .map_err(IntentRejection::Log)?;
+        self.pack_part(tick, offer, &taken)?;
+        self.intent_fact(intent)
+    }
+
+    /// The goods the State of `station` forbids to bring in from another State.
+    pub fn prohibited_goods(&self, station: EntityId) -> Vec<i64> {
+        let state = self.log.state();
+        state
+            .interceptions
+            .state_of(station)
+            .into_iter()
+            .flat_map(|authority| state.customs.prohibited(authority))
+            .collect()
     }
 
     /// What a quest gives once done, known as soon as it is offered.
@@ -3159,10 +3259,15 @@ impl Kernel {
 
     /// The tick until which the port of `station` is closed to the character.
     pub fn port_closed_until(&self, station: EntityId, character: EntityId) -> Option<u64> {
-        self.log
-            .state()
+        let state = self.log.state();
+        let customs = state
+            .interceptions
+            .state_of(station)
+            .and_then(|authority| state.customs.closed_until(authority, character));
+        state
             .port_incidents
             .banned_until(station, character)
+            .max(customs)
     }
 
     /// What the character still owes for its fines, in thousandths of a credit.
@@ -6136,13 +6241,27 @@ impl Kernel {
             quantity: field("quantity"),
         };
         let part = field("part");
-        let cargo = &self.log.state().cargo;
+        let state = self.log.state();
+        let cargo = &state.cargo;
         let first_new = cargo
             .next_container_id(self.entities().known().keys().next_back().copied())
             .ok_or(IntentRejection::Cargo(CargoError::Overflow))?;
-        let plan = cargo
-            .plan_packing(&consignment, first_new)
-            .map_err(IntentRejection::Cargo)?;
+        // Goods without papers travel in containers of their own.
+        let hides = |part: EntityId| state.quests.smuggled_by(part).is_some();
+        let plan = match state.customs.policy().filter(|_| hides(entity("part"))) {
+            Some(policy) => (first_new.0..)
+                .take(usize::try_from(policy.smuggling.containers).unwrap_or(0))
+                .map(|id| (EntityId(id), policy.smuggling.load))
+                .collect(),
+            None => cargo
+                .plan_packing(&consignment, first_new, |container| {
+                    state
+                        .delivery
+                        .accepted_for_container(container)
+                        .is_some_and(|other| hides(other.contract))
+                })
+                .map_err(IntentRejection::Cargo)?,
+        };
         let preparation = cargo.format().map_or(0, |format| format.preparation);
         let already_prepared: Vec<EntityId> = plan
             .iter()
@@ -7316,6 +7435,8 @@ impl Kernel {
             return Err(IntentRejection::Delivery(DeliveryError::InspectionRequired));
         }
         let settlement = self.log.state().delivery.settlement(contract, tick);
+        // What travels without papers pays neither commission nor port fee.
+        let declared = self.log.state().quests.smuggled_by(contract).is_none();
         let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
         // The goods already entered the stock with the unloading: the completion moves none.
         let completion = DeclaredFact {
@@ -7372,7 +7493,7 @@ impl Kernel {
             .delivery
             .commerce()
             .commission(contract, due)
-            .filter(|(issuer, amount)| *issuer != character && *amount > 0)
+            .filter(|(issuer, amount)| declared && *issuer != character && *amount > 0)
             .map(|(issuer, amount)| DeclaredFact {
                 fact: crate::rule::TypeRef {
                     name: crate::credit::BILL_ISSUED.into(),
@@ -7404,6 +7525,7 @@ impl Kernel {
             .state()
             .delivery
             .zone_tariff(item.offer_station, station)
+            .filter(|_| declared)
             .map(|zone| zone.expenses((due - paid_away).max(0), received.min(item.quantity)))
             .unwrap_or((0, 0));
         // The crew shares equally: each player receives its part, the others spend theirs in the
@@ -8277,7 +8399,19 @@ impl Kernel {
             Ok(VesselState::Holding { station }) if state.interceptions.turns_away(vessel, station)
         );
         let hides = mute || passive || signature < 100;
-        let told = encounter.is_some() || damage.is_some() || aftermath.is_some();
+        let inspection = state.customs.finding(vessel, tick).and_then(|finding| {
+            let name = state.population.organization_name(finding.state)?;
+            Some(InspectionView {
+                tick: finding.tick,
+                state: name.to_string(),
+                seized: finding.seized,
+                fine: finding.fines.get(&character).copied(),
+                closed_until: (state.customs.closed_until(finding.state, character))
+                    .filter(|until| tick < *until),
+            })
+        });
+        let told =
+            encounter.is_some() || damage.is_some() || aftermath.is_some() || inspection.is_some();
         if !told && !hides && !kept_out && summons.is_none() {
             return None;
         }
@@ -8311,6 +8445,7 @@ impl Kernel {
             }),
             damage,
             fittings: self.fittings_of(vessel),
+            inspection,
             aftermath: aftermath.map(|known| {
                 let name = |id: EntityId| state.entities.name_of(id).map(ToString::to_string);
                 AftermathView {
@@ -8326,6 +8461,7 @@ impl Kernel {
                         .navy
                         .and_then(|navy| state.population.organization_name(navy))
                         .map(ToString::to_string),
+                    customs: known.customs,
                     bail: known.bails.get(&character).copied(),
                     lost: known
                         .lost
@@ -8959,6 +9095,7 @@ impl Kernel {
             && self.log.state().job_due(tick).is_none()
             && self.log.state().quest_due(tick).is_none()
             && self.log.state().interception_due(tick).is_none()
+            && self.log.state().customs.next_due(tick).is_none()
             && !self.quests_missing()
         {
             return Ok(());
@@ -9005,6 +9142,12 @@ impl Kernel {
                     .is_none_or(|other| due.tick() <= other)
             {
                 self.advance_interception(&registry, due)?;
+                continue;
+            }
+            if let Some((at, vessel, authority)) = self.log.state().customs.next_due(tick)
+                && self.first_other_due(tick).is_none_or(|other| at <= other)
+            {
+                self.draw_customs(&registry, at, vessel, authority)?;
                 continue;
             }
             if let Some(due) = self.log.state().quest_due(tick)
@@ -9348,6 +9491,7 @@ impl Kernel {
                             }),
                     ),
                     refuge.is_some(),
+                    state.patrol_chance(vessel, tick),
                 ) {
                     let fled = fact.fact.fields.contains_key("fled");
                     self.record_component_and_apply(registry, fact)?;
@@ -9374,13 +9518,12 @@ impl Kernel {
                 self.append_with_rules(tick, None, None, facts)
             }
             InterceptionDue::Unanswered { tick, vessel } => {
-                let navy = self
-                    .log
-                    .state()
-                    .interceptions
-                    .encounter(vessel)
-                    .and_then(|open| open.navy);
-                let bails = navy.map(|navy| self.bail_facts(tick, vessel, navy));
+                let open = self.log.state().interceptions.encounter(vessel);
+                let customs = open.is_some_and(|open| open.customs);
+                let navy = open.and_then(|open| open.navy);
+                let bails = navy
+                    .filter(|_| !customs)
+                    .map(|navy| self.bail_facts(tick, vessel, navy));
                 let fact = Interceptions::ended(vessel, Outcome::Surrendered, Damage::default());
                 self.record_component_and_apply(
                     registry,
@@ -9394,9 +9537,84 @@ impl Kernel {
                     let bails = bails.into_iter().map(FactPayload::Declared).collect();
                     return self.append_with_rules(tick, None, None, bails);
                 }
-                self.plunder(tick, vessel)
+                match navy {
+                    Some(navy) => self.inspect(tick, vessel, navy),
+                    None => self.plunder(tick, vessel),
+                }
             }
         }
+    }
+
+    /// Draws whether the customs come aboard a vessel that has just docked.
+    fn draw_customs(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        vessel: EntityId,
+        authority: EntityId,
+    ) -> Result<(), FactLogError> {
+        let state = self.log.state();
+        let suspect = state.is_suspect(vessel, authority, tick);
+        let Some(drawn) = state.customs.draw(self.log.seed(), vessel, suspect) else {
+            return Ok(());
+        };
+        let inspected = drawn.fact.fields.get("inspected") == Some(&1);
+        self.record_component_and_apply(registry, drawn)?;
+        if inspected {
+            self.inspect(tick, vessel, authority)?;
+        }
+        Ok(())
+    }
+
+    /// The customs of `authority` go through the holds of a vessel: they take the goods sent to
+    /// the State without papers, fine whoever carries them, and leave the rest alone.
+    fn inspect(
+        &mut self,
+        tick: u64,
+        vessel: EntityId,
+        authority: EntityId,
+    ) -> Result<(), FactLogError> {
+        let state = self.log.state();
+        let parts = state.smuggled_aboard(vessel, authority);
+        let least = state.customs.policy().map_or(0, |policy| policy.fine);
+        let mut facts = Vec::new();
+        let mut carriers: BTreeMap<EntityId, (u64, i64)> = BTreeMap::new();
+        for (part, containers) in &parts {
+            facts.push(Customs::seized(vessel, authority, *part));
+            let Some(contract) = state.delivery.contract(*part) else {
+                continue;
+            };
+            let Some(carrier) = contract.accepted_by else {
+                continue;
+            };
+            let (seized, promised) = carriers.entry(carrier).or_default();
+            *seized += containers.len() as u64;
+            *promised = promised.saturating_add(contract.payment);
+        }
+        for (carrier, (seized, promised)) in &carriers {
+            let due = least.max(*promised);
+            let paid = self.credit_available(*carrier).unwrap_or(0).clamp(0, due);
+            let bill = Some(police_bill(authority, *carrier, paid))
+                .filter(|bill| state.credit.check_bill(bill).is_ok());
+            let offence = Offence {
+                carrier: *carrier,
+                seized: *seized,
+                due,
+                paid: if bill.is_some() { paid } else { 0 },
+                closed_until: state.customs.closure(authority, *carrier, tick),
+            };
+            facts.push(Customs::inspected(vessel, authority, Some(offence)));
+            facts.extend(bill);
+        }
+        if carriers.is_empty() {
+            facts.push(Customs::inspected(vessel, authority, None));
+        }
+        let facts = facts.into_iter().map(FactPayload::Declared).collect();
+        self.append_with_rules(tick, None, None, facts)?;
+        for container in parts.into_values().flatten() {
+            self.empty_container(tick, container, "seized")?;
+        }
+        Ok(())
     }
 
     /// The departure of pirates who leave the station they wait at for the nearest other one they
@@ -9495,7 +9713,8 @@ impl Kernel {
             facts.extend(self.bounty_facts(tick, vessel, intent.character));
             facts.extend(self.fulfilled_hunts(tick, vessel));
         }
-        if let Some(navy) = encounter.navy.filter(|_| outcome.is_looted()) {
+        let boarded = encounter.navy.filter(|_| outcome.is_looted());
+        if let Some(navy) = boarded.filter(|_| !encounter.customs) {
             facts.extend(self.bail_facts(tick, vessel, navy));
         }
         facts.extend(self.wounds(tick, vessel, intent.character, damage));
@@ -9538,6 +9757,10 @@ impl Kernel {
         }
         if outcome.is_looted() && encounter.navy.is_none() {
             self.plunder(tick, vessel).map_err(IntentRejection::Log)?;
+        }
+        if let Some(navy) = boarded.filter(|_| encounter.customs) {
+            self.inspect(tick, vessel, navy)
+                .map_err(IntentRejection::Log)?;
         }
         self.intent_fact(intent)
     }
@@ -9703,19 +9926,30 @@ impl Kernel {
 
     /// The attacker empties the holds of a vessel.
     fn plunder(&mut self, tick: u64, vessel: EntityId) -> Result<(), FactLogError> {
-        let registry = self.catalog().ledger_registry();
         for container in self.log.state().cargo.containers_of(vessel) {
-            let facts = self.log.state().cargo.plan_damage(container, 1000);
-            for (index, fact) in facts.into_iter().enumerate() {
-                self.record_component_and_apply(
-                    &registry,
-                    ComponentFact {
-                        tick,
-                        cause: format!("container:{}:plundered:{index}", container.0),
-                        fact,
-                    },
-                )?;
-            }
+            self.empty_container(tick, container, "plundered")?;
+        }
+        Ok(())
+    }
+
+    /// Takes everything out of a container, which `reason` explains.
+    fn empty_container(
+        &mut self,
+        tick: u64,
+        container: EntityId,
+        reason: &str,
+    ) -> Result<(), FactLogError> {
+        let registry = self.catalog().ledger_registry();
+        let facts = self.log.state().cargo.plan_damage(container, 1000);
+        for (index, fact) in facts.into_iter().enumerate() {
+            self.record_component_and_apply(
+                &registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("container:{}:{reason}:{index}", container.0),
+                    fact,
+                },
+            )?;
         }
         Ok(())
     }
@@ -9857,6 +10091,7 @@ impl Kernel {
             state.job_due(tick),
             state.quest_due(tick).map(|due| due.tick()),
             state.interception_due(tick).map(InterceptionDue::tick),
+            state.customs.next_due(tick).map(|(due, ..)| due),
         ]
         .into_iter()
         .flatten()
@@ -10645,6 +10880,7 @@ impl Kernel {
                 .iter()
                 .copied()
                 .filter(|station| *station != destination)
+                .filter(|station| !state.is_prohibited(*station, destination, good))
                 .filter_map(|station| {
                     let line = state.market.line(number(station), good)?;
                     let surplus = line
@@ -10893,13 +11129,18 @@ impl Kernel {
         self.record_component_and_apply(registry, Quests::period_drawn(tick, template, period))?;
         let seed = self.log.seed();
         for station in Quests::stations(self.population()) {
+            let hunts = self.hunting_grounds(station);
+            let loads = self.smuggling_loads(station);
             while let Some(facts) = self.log.state().quests.publication(
                 seed,
                 tick,
                 (template, period),
                 station,
                 self.population(),
-                &self.hunting_grounds(station),
+                Openings {
+                    hunts: &hunts,
+                    loads: &loads,
+                },
             ) {
                 for fact in facts {
                     self.record_component_and_apply(registry, fact)?;
@@ -10914,6 +11155,44 @@ impl Kernel {
         let served: Vec<EntityId> = self.entities().docked_places().collect();
         let interceptions = &self.log.state().interceptions;
         interceptions.hunting_grounds(station, &served)
+    }
+
+    /// What a contact of `station` can send without papers: a good it holds, to each station of
+    /// another State that forbids it.
+    fn smuggling_loads(&self, station: EntityId) -> Vec<Smuggled> {
+        let state = self.log.state();
+        let Some(terms) = state.customs.policy().map(|policy| policy.smuggling) else {
+            return Vec::new();
+        };
+        let quantity = terms.quantity();
+        let sold = |station: EntityId, good: i64| {
+            i64::try_from(station.0).is_ok_and(|id| state.market.line(id, good).is_some())
+        };
+        let mut loads = Vec::new();
+        for destination in state.entities.docked_places() {
+            let Some(authority) = state.interceptions.state_of(destination) else {
+                continue;
+            };
+            for good in state.customs.prohibited(authority) {
+                if !state.is_prohibited(station, destination, good)
+                    || !sold(destination, good)
+                    || state.unpromised_stock(station, good) < quantity
+                {
+                    continue;
+                }
+                let payment = state
+                    .freight_tariff(station, destination, good)
+                    .and_then(|tariff| tariff.checked_mul(quantity)?.checked_mul(terms.freights));
+                loads.extend(payment.map(|payment| Smuggled {
+                    destination,
+                    good,
+                    quantity,
+                    payment,
+                    contract: None,
+                }));
+            }
+        }
+        loads
     }
 
     /// Whether a station has no open request of a template whose offers are replaced (QC-R3).
@@ -10942,13 +11221,18 @@ impl Kernel {
                 if self.log.state().quests.open_count(template, station) > 0 {
                     continue;
                 }
+                let hunts = self.hunting_grounds(station);
+                let loads = self.smuggling_loads(station);
                 while let Some(facts) = self.log.state().quests.publication(
                     seed,
                     tick,
                     (template, period),
                     station,
                     self.population(),
-                    &self.hunting_grounds(station),
+                    Openings {
+                        hunts: &hunts,
+                        loads: &loads,
+                    },
                 ) {
                     for fact in facts {
                         self.record_component_and_apply(registry, fact)?;

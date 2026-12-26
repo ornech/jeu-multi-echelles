@@ -13,7 +13,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
     AboardAccess, AboardMarketLine, AboardState, Aftermath, Armament, Attack, AuthBody,
     CounterClerk, CrewInvitation, CrewWhereabouts, DockedVessel, DoorState, Frame, Gauges,
-    HandlingTask, Hello, Interception, LostGoods, NavyHail, Need, PilotContainer,
+    GoodsAmount, HandlingTask, Hello, Inspection, Interception, NavyHail, Need, PilotContainer,
     PilotEstablishment, PilotFlight, PilotModule, PilotState, PilotStock, PilotVessel,
     PlayerInPort, Players, RadarBlip, RadarState, ServerMessage, SettledBounty, SignalBody, Signed,
     StationPasser, StationPolice, StationShot, StationTradeCounter, Summons, SystemDamage,
@@ -2028,6 +2028,7 @@ fn interception(
                 navy: navy.map(|(state, fires)| NavyHail {
                     state,
                     fires_ms: ms(fires),
+                    customs: encounter.customs,
                 }),
                 fires_ms: encounter.fires.map(ms),
             },
@@ -2048,17 +2049,27 @@ fn interception(
                 .zip(aftermath.bail)
                 .map(|(state, (due, paid))| settled((state, due, paid))),
             navy: aftermath.navy,
+            customs: aftermath.customs,
             wounded: aftermath.wounded,
             self_wounded: aftermath.self_wounded,
             lost: aftermath
                 .lost
                 .into_iter()
-                .map(|(good, quantity)| LostGoods {
+                .map(|(good, quantity)| GoodsAmount {
                     good_designation: port.good_designation(good).unwrap_or_default(),
                     unit: port.good_unit(good).unwrap_or_default(),
                     quantity,
                 })
                 .collect(),
+        }),
+        inspection: view.inspection.map(|found| Inspection {
+            ended_ms: ms(found.tick),
+            fine: found
+                .fine
+                .map(|(due, paid)| settled((found.state.clone(), due, paid))),
+            state: found.state,
+            seized: found.seized,
+            closed_until_ms: found.closed_until.map(ms),
         }),
     }
 }

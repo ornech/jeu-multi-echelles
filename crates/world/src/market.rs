@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, DeliveryContracts, Distress, FactPayload, Flight, Industry, Interceptions,
-    Market, Population, Quests, Relations, Rescue, RuleDefinition, Supply,
+    Cargo, Credit, CustomsPolicy, DeliveryContracts, Distress, FactPayload, Flight, Industry,
+    Interceptions, Market, Population, Quests, Relations, Rescue, RuleDefinition, Supply,
 };
 use serde_json::json;
 
@@ -150,6 +150,13 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
             src.interception
                 .is_some()
                 .then(Interceptions::fact_types)
+                .into_iter()
+                .flatten(),
+        )
+        .chain(
+            src.customs
+                .is_some()
+                .then(CustomsPolicy::fact_types)
                 .into_iter()
                 .flatten(),
         )

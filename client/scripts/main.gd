@@ -1363,6 +1363,7 @@ func _aboard_message(message: Dictionary) -> void:
 			_announce(texts.text("client.pilot.kept_out_mute" if aboard.interception.get("mute", false)
 					else "client.pilot.kept_out_navy"))
 		_tell_summons(before, aboard.interception)
+		_tell_inspection(before.get("inspection", {}), aboard.interception.get("inspection", {}))
 		watch_face.receive(message)
 		combat.following = aboard.is_guest()
 		combat.take(message, pilot.sky.time_rate)
@@ -1651,6 +1652,12 @@ func _tell_summons(before: Dictionary, now: Dictionary) -> void:
 		_alert(texts.text("client.pilot.fined" if rest <= 0 else "client.pilot.fined_debt", {
 				"state": str(now.fined.state), "due": Amounts.credit(int(now.fined.due), decimals),
 				"rest": Amounts.credit(rest, decimals)}))
+
+
+## Tells once what the customs found aboard.
+func _tell_inspection(before: Dictionary, now: Dictionary) -> void:
+	if not now.is_empty() and now.ended_ms != before.get("ended_ms"):
+		_announce(Aftermath.inspection(now, texts))
 
 
 ## What the attack cost and brought, as the server settled it; its sounds follow one another.

@@ -20,6 +20,7 @@
     "pirate_repousse": {"$ref": "#/$defs/acte"},
     "cargaison_cedee": {"$ref": "#/$defs/acte"},
     "chasse_remplie": {"$ref": "#/$defs/acte", "description": "Le client est l'État qui a proposé le contrat de chasse."},
+    "contrebande_saisie": {"$ref": "#/$defs/acte", "description": "Le client est l'État dont la douane a saisi la marchandise, ou à laquelle le vaisseau s'est soustrait."},
     "borne": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Aucun compte ne dépasse ce nombre de points, en bien comme en mal."},
     "paliers": {
       "type": "array",
@@ -39,6 +40,6 @@
     "provisoire": {"const": true},
     "remplace_par": {"type": "string", "minLength": 1}
   },
-  "required": ["livraison", "defaut", "pirate_repousse", "cargaison_cedee", "chasse_remplie", "borne", "paliers", "statut", "source", "provisoire", "remplace_par"],
+  "required": ["livraison", "defaut", "pirate_repousse", "cargaison_cedee", "chasse_remplie", "contrebande_saisie", "borne", "paliers", "statut", "source", "provisoire", "remplace_par"],
   "additionalProperties": false
 }

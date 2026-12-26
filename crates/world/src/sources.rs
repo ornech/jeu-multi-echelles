@@ -93,6 +93,8 @@ pub struct Sources {
     pub reputation: Option<kernel::ReputationPolicy>,
     /// Players in the crew of another one; `None`: nobody may invite.
     pub guests: Option<kernel::GuestPolicy>,
+    /// What each State forbids to bring in, and its customs; `None`: nothing is inspected.
+    pub customs: Option<kernel::CustomsPolicy>,
     /// The given and family names of the population, which materialized inhabitants are
     /// named from (QC-R4).
     pub inhabitant_names: Option<(Vec<String>, Vec<String>)>,
@@ -119,6 +121,10 @@ impl Sources {
         self.guests = Some(guests);
         self
     }
+    pub fn with_customs(mut self, customs: kernel::CustomsPolicy) -> Self {
+        self.customs = Some(customs);
+        self
+    }
     /// What the zero state of these sources comes with.
     pub fn policies(&self) -> kernel::Policies {
         kernel::Policies {
@@ -127,6 +133,7 @@ impl Sources {
             interception: self.interception.clone(),
             reputation: self.reputation.clone(),
             guests: self.guests.clone(),
+            customs: self.customs.clone(),
         }
     }
     pub fn with_inhabitant_names(mut self, given: Vec<String>, family: Vec<String>) -> Self {
@@ -357,6 +364,7 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
         interception: None,
         reputation: None,
         guests: None,
+        customs: None,
         inhabitant_names: None,
         schemas,
     })

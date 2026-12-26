@@ -105,6 +105,9 @@ var passive := false
 var summoned_by := ""
 var summons_s := 0.0
 var fined: Dictionary = {}
+## What the customs found aboard last, {ended_ms, state, seized, fine, closed_until_ms}, as long as
+## it is told.
+var inspection: Dictionary = {}
 
 ## The target designated on the radar: its identifier, where it is, whether it is the attacker.
 var _designated: Dictionary = {}
@@ -157,6 +160,7 @@ func take(message: Dictionary, time_rate: float) -> void:
 	summoned_by = str(summons.get("state", ""))
 	summons_s = maxf((float(summons.get("until_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
 	fined = state.get("fined", {})
+	inspection = state.get("inspection", {})
 	_take_aftermath(state.get("aftermath", {}))
 	repaired_in_s = maxf((float(damage.get("repaired_ms", world_ms)) - world_ms) / world_ms_per_s, 0.0)
 	our_class = str(message.get("vessel_class", ""))
@@ -275,15 +279,20 @@ func navy() -> String:
 	return str(attack.get("navy", {}).get("state", ""))
 
 
+## Whether that navy only wants to look into the holds.
+func customs() -> bool:
+	return attack.get("navy", {}).get("customs", false)
+
+
 ## Whether the attacker still holds its fire: the navy until it is fired at, pirates taken by
 ## surprise until they have recovered.
 func warned() -> bool:
 	return warning_s > 0.0 and (navy() == "" or not _provoked)
 
 
-## The key of a text of the fight, which the navy words in its own way.
+## The key of a text of the fight, which the navy and the customs word in their own way.
 func wording(key: String) -> String:
-	return "client.combat." + ("navy." if navy() != "" else "") + key
+	return "client.combat." + ("customs." if customs() else "navy." if navy() != "" else "") + key
 
 
 ## Whether the attacker is in sight: during the fight and while it leaves.
@@ -396,7 +405,7 @@ func can_fire() -> bool:
 	return _armed and turret_works() and not moored
 
 
-## Gives the cargo up, or oneself to the navy.
+## Gives the cargo up, oneself to the navy, or lets the customs aboard.
 func surrender() -> void:
 	if fighting():
 		_end(SURRENDERED)

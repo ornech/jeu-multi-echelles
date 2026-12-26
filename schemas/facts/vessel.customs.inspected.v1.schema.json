@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.customs.inspected.v1.schema.json",
+  "title": "vessel.customs.inspected",
+  "description": "The end of an inspection by the customs, for each carrier at fault or once for a vessel in order.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "organization",
+    "seized"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Inspected vessel."
+    },
+    "organization": {
+      "type": "integer",
+      "description": "State whose customs came aboard."
+    },
+    "seized": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Containers taken from the carrier, 0 for a vessel in order."
+    },
+    "character": {
+      "type": "integer",
+      "description": "Carrier at fault, absent for a vessel in order."
+    },
+    "due": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fine, in thousandths of a credit, present with the carrier."
+    },
+    "paid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Part of it paid at once; the rest is owed to the State."
+    },
+    "closed_until": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Tick at which the ports of the State open again to the carrier, present for a repeat."
+    }
+  }
+}

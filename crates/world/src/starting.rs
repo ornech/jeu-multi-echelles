@@ -133,6 +133,17 @@ pub fn load_files(
     .map_err(StartingError::World)?;
     let reputation = reputation_policy(&reputation)
         .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
+    let customs_file = data.join("data/monde-depart/douane.json");
+    let customs = read_json(&customs_file).map_err(StartingError::World)?;
+    check_parameter(
+        &Layout::under(data),
+        "douane.schema.json",
+        &customs,
+        &customs_file.display().to_string(),
+    )
+    .map_err(StartingError::World)?;
+    let customs = customs_policy(&customs, &sources)
+        .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::FactMalformed)))?;
     let crew_file = data.join("data/monde-depart/equipage.json");
     let crew = read_json(&crew_file).map_err(StartingError::World)?;
     check_parameter(
@@ -148,7 +159,8 @@ pub fn load_files(
     sources = sources
         .with_guests(guests)
         .with_interception(interception)
-        .with_reputation(reputation);
+        .with_reputation(reputation)
+        .with_customs(customs);
     add_personal_loadouts(&mut sources).map_err(StartingError::World)?;
     crate::validate(&sources).map_err(StartingError::World)?;
     let layouts =
@@ -550,8 +562,44 @@ fn reputation_policy(row: &Value) -> Option<kernel::ReputationPolicy> {
         repelled: deed("pirate_repousse")?,
         surrendered: deed("cargaison_cedee")?,
         hunted: deed("chasse_remplie")?,
+        smuggled: deed("contrebande_saisie")?,
         limit: row["borne"].as_i64()?,
         tiers: tiers.collect::<Option<_>>()?,
+    })
+}
+
+/// The customs of each State; `None` for a State or a good the world does not know.
+fn customs_policy(row: &Value, sources: &Sources) -> Option<kernel::CustomsPolicy> {
+    let number = |name: &str| u32::try_from(row[name].as_u64()?).ok();
+    let organisations = &sources.world.get("organisation")?.rows;
+    let goods = &sources.catalogue.get("bien")?.rows;
+    let prohibited = row["interdits"].as_array()?.iter().map(|entry| {
+        let state = organisations
+            .iter()
+            .find(|organisation| organisation["nom"] == entry["etat"])?;
+        let codes = entry["biens"].as_array()?.iter().map(|good| {
+            let known = goods.iter().find(|known| known["id"] == *good)?;
+            known["code"].as_i64()
+        });
+        let codes = codes.collect::<Option<_>>()?;
+        Some((EntityId(state["id"].as_u64()?), codes))
+    });
+    let smuggling = &row["contrebande"];
+    Some(kernel::CustomsPolicy {
+        prohibited: prohibited.collect::<Option<_>>()?,
+        berth: number("controle_a_quai_pour_mille")?,
+        suspect: number("controle_si_suspect_pour_mille")?,
+        threshold: row["suspect_a_partir_de_points"].as_i64()?,
+        patrol: number("controle_en_vol_pour_mille")?,
+        fine: thousandths(&row["amende_minimale_credits"])?,
+        window: number("recidive")?,
+        closure: number("fermeture_des_ports")?,
+        notice: number("avis")?,
+        smuggling: kernel::SmugglingTerms {
+            containers: u32::try_from(smuggling["conteneurs"].as_u64()?).ok()?,
+            load: smuggling["charge_par_conteneur"].as_i64()?,
+            freights: smuggling["paiement_en_frets"].as_i64()?,
+        },
     })
 }
 

@@ -303,6 +303,7 @@ GABARIT_DE_QUÊTE	durée de validité			normal_attribute	False
 GABARIT_DE_QUÊTE	délai de livraison			normal_attribute	False					
 GABARIT_DE_QUÊTE	objets demandés			normal_attribute	False					
 GABARIT_DE_QUÊTE	chasse			normal_attribute	False					
+GABARIT_DE_QUÊTE	contrebande			normal_attribute	False					
 GABARIT_DE_QUÊTE	récompenses			normal_attribute	False					
 GABARIT_DE_QUÊTE	sommes			normal_attribute	False					
 GABARIT_DE_QUÊTE	statut			normal_attribute	False					

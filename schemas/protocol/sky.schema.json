@@ -169,6 +169,14 @@
             "minimum": -90000000000,
             "maximum": 90000000000,
             "description": "Latitude of a station on the ground, positive to the north, for the display only: the kernel keeps its longitude alone."
+          },
+          "prohibited": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Designation keys of the goods its State forbids to bring in from another State (specs/noyau/contrebande-et-douane.md)."
           }
         }
       }

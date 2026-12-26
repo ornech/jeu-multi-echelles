@@ -56,6 +56,12 @@
       "type": "integer",
       "minimum": 0,
       "description": "What it showed the navy over them, present with the next one."
+    },
+    "customs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "The navy only comes to inspect the cargo, absent otherwise."
     }
   }
 }

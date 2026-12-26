@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/quest.request.accepted.v1.schema.json",
   "title": "quest.request.accepted",
-  "description": "A character accepted a request: the parcel, unless the requester asks for an item, is created, owned by the requester and carried by the character (QC-R10).",
+  "description": "A character accepted a request: the parcel, unless the requester entrusts none, is created, owned by the requester and carried by the character (QC-R10).",
   "x-kinds": [
     "world"
   ],
@@ -41,6 +41,11 @@
     "due": {
       "type": "integer",
       "minimum": 0
+    },
+    "contract": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Contract of the goods to smuggle, absent for the other quests."
     }
   }
 }

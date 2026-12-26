@@ -866,6 +866,11 @@ pub(crate) fn perceived_quests(
         return Vec::new();
     };
     let name = |id: EntityId| quests.inhabitant_name(id).unwrap_or_default();
+    let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
+    let whole = |sum: i64| {
+        let unit = 10_i64.pow(u32::try_from(decimals).unwrap_or_default());
+        u64::try_from(sum / unit).unwrap_or_default()
+    };
     quests
         .requests()
         .filter_map(|(id, request)| {
@@ -885,9 +890,10 @@ pub(crate) fn perceived_quests(
                 _ => return None,
             };
             let (person, station) = request.meeting();
-            // A band is met in space: nobody awaits its hunter.
+            // A band is met in space, and secret goods go through the docks: nobody awaits them.
             let here = due.is_none()
                 || (request.hunt.is_none()
+                    && request.smuggled.is_none()
                     && port.in_station_port(character, station)
                     && port.crew_dead_at(person).is_none());
             let place = |station| port.place_name(station).unwrap_or_default();
@@ -896,11 +902,24 @@ pub(crate) fn perceived_quests(
             let (reward, reward_credits) = match terms.reward {
                 Some(kernel::QuestReward::Item(item)) => (Some(designation(item)), None),
                 Some(kernel::QuestReward::Sum(credits)) => (None, Some(credits)),
-                None => (None, None),
+                None => (
+                    None,
+                    request.smuggled.as_ref().map(|goods| whole(goods.payment)),
+                ),
             };
             let [target_band, target_place, asking_state] = terms
                 .target
                 .map_or([const { None }; 3], |names| names.map(Some));
+            let destination = request
+                .smuggled
+                .as_ref()
+                .map_or(request.recipient_station, |goods| goods.destination);
+            let smuggled =
+                (request.smuggled.as_ref()).map(|goods| protocol::message::GoodsAmount {
+                    good_designation: port.good_designation(goods.good).unwrap_or_default(),
+                    unit: port.good_unit(goods.good).unwrap_or_default(),
+                    quantity: goods.quantity,
+                });
             Some((
                 id,
                 protocol::message::AboardQuest {
@@ -909,12 +928,13 @@ pub(crate) fn perceived_quests(
                     text: template.texts.get(stage).cloned().unwrap_or_default(),
                     requester: name(request.requester),
                     recipient: name(request.recipient),
-                    recipient_station: place(request.recipient_station),
+                    recipient_station: place(destination),
                     requester_station: place(request.station),
                     item: terms.wanted.map(designation),
                     target_band,
                     target_place,
                     asking_state,
+                    smuggled,
                     reward,
                     reward_credits,
                     ready: terms.ready,

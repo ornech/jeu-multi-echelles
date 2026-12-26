@@ -63,6 +63,8 @@ pub enum DrawType {
     Interception,
     /// Wounds of the people aboard a vessel hit by pirates.
     Wound,
+    /// Inspection of a vessel at its berth (`specs/noyau/contrebande-et-douane.md`).
+    Customs,
 }
 
 impl DrawType {
@@ -80,6 +82,7 @@ impl DrawType {
             DrawType::QuestReward => 9,
             DrawType::Interception => 10,
             DrawType::Wound => 11,
+            DrawType::Customs => 12,
         }
     }
 
@@ -97,6 +100,7 @@ impl DrawType {
             9 => Ok(DrawType::QuestReward),
             10 => Ok(DrawType::Interception),
             11 => Ok(DrawType::Wound),
+            12 => Ok(DrawType::Customs),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }

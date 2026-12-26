@@ -33,7 +33,7 @@ CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
 CRAN_DE_PROPULSION: clé de cran, ordre, consigne normalisée
 DOTATION_DE_DÉPART: id dotation de départ, quantité, statut, source
 ENTRÉE: id entrée, catégorie, contenu, tick
-GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, chasse, récompenses, sommes, statut, source, provisoire, remplacé par
+GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, chasse, contrebande, récompenses, sommes, statut, source, provisoire, remplacé par
 GENRE_RÉSERVÉ: id genre réservé, statut, source
 GROUPE_DE_PROPULSION: id groupe de propulsion, désignation
 GROUPE_PROPULSION_INSTALLÉ: id groupe installé

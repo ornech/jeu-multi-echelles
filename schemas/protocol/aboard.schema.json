@@ -763,7 +763,8 @@
               "required": ["state", "fires_ms"],
               "properties": {
                 "state": {"type": "string"},
-                "fires_ms": {"type": "integer", "minimum": 0}
+                "fires_ms": {"type": "integer", "minimum": 0},
+                "customs": {"type": "boolean", "description": "That navy only wants to look into the holds."}
               }
             }
           }
@@ -777,6 +778,29 @@
             "turret": {"type": "boolean"},
             "radar": {"type": "boolean"},
             "repaired_ms": {"type": "integer", "minimum": 0}
+          }
+        },
+        "inspection": {
+          "type": "object",
+          "description": "The State whose customs came aboard, the containers they seized, and what the reader owed for them (specs/noyau/contrebande-et-douane.md).",
+          "additionalProperties": false,
+          "required": ["ended_ms", "state", "seized"],
+          "properties": {
+            "ended_ms": {"type": "integer", "minimum": 0},
+            "state": {"type": "string"},
+            "seized": {"type": "integer", "minimum": 0},
+            "closed_until_ms": {"type": "integer", "minimum": 0, "description": "Until when the ports of that State are closed to the reader."},
+            "fine": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["state", "due", "paid", "decimals"],
+              "properties": {
+                "state": {"type": "string"},
+                "due": {"type": "integer", "minimum": 0},
+                "paid": {"type": "integer", "minimum": 0},
+                "decimals": {"type": "integer", "minimum": 0}
+              }
+            }
           }
         },
         "aftermath": {
@@ -799,6 +823,7 @@
               }
             },
             "navy": {"type": "string", "description": "The State whose navy stopped the vessel."},
+            "customs": {"type": "boolean", "description": "That navy only wanted to look into the holds."},
             "bail": {
               "type": "object",
               "description": "What the reader owed that State, and paid.",
@@ -964,6 +989,17 @@
           "asking_state": {
             "type": "string",
             "description": "Name of the State that asks for the hunt, at the police counters of its places."
+          },
+          "smuggled": {
+            "type": "object",
+            "description": "The goods to bring in secretly to recipient_station, whose State forbids them.",
+            "additionalProperties": false,
+            "required": ["good_designation", "unit", "quantity"],
+            "properties": {
+              "good_designation": {"type": "string"},
+              "unit": {"type": "string"},
+              "quantity": {"type": "integer", "minimum": 1}
+            }
           },
           "reward": {
             "type": "string",

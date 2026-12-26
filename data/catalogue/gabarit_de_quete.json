@@ -57,5 +57,18 @@
     "source": "aucune",
     "provisoire": "drawn_quest_count",
     "remplace_par": "bandes signalées d'après les déplacements réels des vaisseaux pirates (specs/noyau/interception.md)"
+  },
+  {
+    "id": "5",
+    "cle_de_texte": "quest.smuggling",
+    "periode_de_declenchement": 1440,
+    "offres_maximales": 1,
+    "duree_de_validite": 7200,
+    "delai_de_livraison": 10080,
+    "contrebande": true,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "drawn_quest_count",
+    "remplace_par": "réseaux de contrebande et demande réelle des biens interdits (specs/noyau/contrebande-et-douane.md)"
   }
 ]

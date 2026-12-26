@@ -1,6 +1,6 @@
 //! What the clients think of a carrier, drawn from what it did: deliveries, defaults, attackers
-//! repelled, cargo given up. The points stay out of the player's sight; only the contracts a
-//! client reserves to better known carriers show.
+//! repelled, cargo given up, goods smuggled. The points stay out of the player's sight; only the
+//! contracts a client reserves to better known carriers show.
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
@@ -11,6 +11,7 @@ use crate::cargo::Cargo;
 use crate::delivery::{CONTRACT_COMPLETED, CONTRACT_FAILED, DeliveryContracts, PART_DEFAULTED};
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::interception::{self, Outcome};
+use crate::quest::Quests;
 
 /// Points a deed gives with every client, and with the client of the contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -36,6 +37,8 @@ pub struct ReputationPolicy {
     pub surrendered: Deed,
     /// A hunting contract fulfilled for a State, its client.
     pub hunted: Deed,
+    /// Goods a State forbids, found aboard or taken out of its reach: the State is the client.
+    pub smuggled: Deed,
     /// Neither count goes beyond this many points, up or down.
     pub limit: i64,
     pub tiers: Vec<Tier>,
@@ -70,18 +73,32 @@ impl Reputation {
         let Some(policy) = &self.policy else {
             return false;
         };
-        let known = client.and_then(|client| self.clients.get(&(character, client)));
-        let points =
-            self.everywhere.get(&character).copied().unwrap_or(0) + known.copied().unwrap_or(0);
+        let points = match client {
+            Some(client) => self.points(character, client),
+            None => self.everywhere.get(&character).copied().unwrap_or(0),
+        };
         policy
             .tiers
             .iter()
             .any(|tier| payment >= tier.payment && points < tier.points)
     }
 
+    /// What an organisation thinks of a carrier.
+    pub(crate) fn points(&self, character: EntityId, client: EntityId) -> i64 {
+        let known = self.clients.get(&(character, client));
+        self.everywhere.get(&character).copied().unwrap_or(0) + known.copied().unwrap_or(0)
+    }
+
     /// Follows a fact already taken into account by the contracts, but not yet by the cargo a
-    /// looter empties right after its encounter.
-    pub(crate) fn follow(&mut self, fact: &Fact, delivery: &DeliveryContracts, cargo: &Cargo) {
+    /// looter empties right after its encounter. Nobody hears of goods without papers, delivered
+    /// or lost.
+    pub(crate) fn follow(
+        &mut self,
+        fact: &Fact,
+        delivery: &DeliveryContracts,
+        cargo: &Cargo,
+        quests: &Quests,
+    ) {
         let Some(policy) = &self.policy else {
             return;
         };
@@ -117,7 +134,9 @@ impl Reputation {
                             })
                             .collect();
                         for (contract, carrier) in betrayed {
-                            if !delivery.is_autonomous(contract) {
+                            if !delivery.is_autonomous(contract)
+                                && quests.smuggled_by(contract).is_none()
+                            {
                                 self.earn(carrier, delivery.issuer_of(contract), deed);
                             }
                         }
@@ -131,7 +150,7 @@ impl Reputation {
         let Some(contract) = id("contract").or_else(|| id("part")) else {
             return;
         };
-        if delivery.is_autonomous(contract) {
+        if delivery.is_autonomous(contract) || quests.smuggled_by(contract).is_some() {
             return;
         }
         if let Some(carrier) = delivery.contract(contract).and_then(|c| c.accepted_by) {
@@ -144,6 +163,14 @@ impl Reputation {
         if let Some(policy) = &self.policy {
             let deed = policy.hunted;
             self.earn(hunter, Some(state), deed);
+        }
+    }
+
+    /// The customs of `state` hold goods it forbids against `carrier`.
+    pub(crate) fn smuggled(&mut self, carrier: EntityId, state: EntityId) {
+        if let Some(policy) = &self.policy {
+            let deed = policy.smuggled;
+            self.earn(carrier, Some(state), deed);
         }
     }
 
@@ -186,6 +213,7 @@ mod tests {
             repelled: deed(2, 0),
             surrendered: deed(0, -1),
             hunted: deed(0, 3),
+            smuggled: deed(0, -3),
             limit: 3,
             tiers: [(2_000, -2), (4_000, 3)]
                 .map(|(payment, points)| Tier { payment, points })

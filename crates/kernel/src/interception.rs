@@ -1,6 +1,6 @@
-//! Pirates on the way of a vessel, and the navy after a wanted character: when one closes
-//! in, what the encounter left behind, and how long the damage lasts. The fight itself is played by the client, which sends the
-//! resulting state (docs/decisions/2026-12-17-roles-client-et-moteur.md).
+//! Pirates on the way of a vessel, the navy after a wanted character, and its patrols that stop a
+//! vessel for the customs: when one closes in, what the encounter left behind, and how long the
+//! damage lasts. The fight itself is played by the client, which sends the resulting state (docs/decisions/2026-12-17-roles-client-et-moteur.md).
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
@@ -192,6 +192,9 @@ struct Watch {
     /// The State whose navy summons mute vessels there.
     #[serde(skip_serializing_if = "Option::is_none")]
     patrolled: Option<EntityId>,
+    /// It has just come out of a jump: a patrol may stop it for the customs.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    arriving: bool,
     /// The tick of the chances all the passes are measured against.
     since: u64,
     /// The passes that share the danger, and those behind.
@@ -348,6 +351,9 @@ pub struct Encounter {
     pub fires: Option<u64>,
     /// The attacker has come in range.
     pub reached: bool,
+    /// The navy only wants to inspect the cargo.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub customs: bool,
 }
 
 /// What the people aboard a vessel know of its encounter and of its damage.
@@ -376,6 +382,21 @@ pub struct InterceptionView {
     pub damage: Option<(Damage, u64)>,
     pub fittings: Fittings,
     pub aftermath: Option<AftermathView>,
+    pub inspection: Option<InspectionView>,
+}
+
+/// What the customs found aboard, as the character who asks knows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InspectionView {
+    pub tick: u64,
+    /// The State whose customs came aboard.
+    pub state: String,
+    /// The containers seized.
+    pub seized: i64,
+    /// What the character owed for them, and paid.
+    pub fine: Option<(i64, i64)>,
+    /// Until when the ports of that State are closed to the character.
+    pub closed_until: Option<u64>,
 }
 
 /// What the last encounter of a vessel cost and brought.
@@ -390,20 +411,23 @@ pub(crate) struct Aftermath {
     pub(crate) lost: BTreeMap<i64, i64>,
     /// The State whose navy stopped the vessel; `None` for pirates.
     pub(crate) navy: Option<EntityId>,
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub(crate) customs: bool,
     /// What each wanted character aboard owed that State, and paid.
     #[serde(serialize_with = "crate::market::as_pairs")]
     pub(crate) bails: BTreeMap<EntityId, (i64, i64)>,
 }
 
 impl Aftermath {
-    fn new(ended: u64, outcome: Outcome, navy: Option<EntityId>) -> Self {
+    fn new(ended: u64, outcome: Outcome, open: Option<&Encounter>) -> Self {
         Self {
             ended,
             outcome,
             bounty: None,
             wounded: Vec::new(),
             lost: BTreeMap::new(),
-            navy,
+            navy: open.and_then(|open| open.navy),
+            customs: open.is_some_and(|open| open.customs),
             bails: BTreeMap::new(),
         }
     }
@@ -431,6 +455,8 @@ pub struct AftermathView {
     pub lost: Vec<(i64, i64)>,
     /// The State whose navy stopped the vessel.
     pub navy: Option<String>,
+    /// It only wanted to inspect the cargo.
+    pub customs: bool,
     /// What the character who asks owed that State, and paid.
     pub bail: Option<(i64, i64)>,
 }
@@ -656,6 +682,13 @@ impl Interceptions {
     pub(crate) fn may_jump(&self, vessel: EntityId, tick: u64) -> bool {
         self.encounter(vessel)
             .is_none_or(|open| tick < self.contact(&open))
+    }
+
+    /// The State whose patrols may stop a vessel for the customs: that of the place where it has
+    /// just come out of its jump.
+    pub(crate) fn patrolled_arrival(&self, vessel: EntityId) -> Option<EntityId> {
+        let watch = self.watched.get(&vessel).filter(|watch| watch.arriving)?;
+        watch.patrolled
     }
 
     /// The band of a vessel that may attack.
@@ -885,8 +918,9 @@ impl Interceptions {
     /// The draw of a watched vessel; one that no player is aboard any more meets nobody. The navy
     /// comes first: for someone aboard it still wants, else for a mute vessel it finds, which it
     /// summons. Pirates the vessel joined are taken by surprise when its transponder was off; else
-    /// they fight at once, or leave when they can (`may_flee`). Without any of them, the next pass
-    /// follows, if there is one.
+    /// they fight at once, or leave when they can (`may_flee`). A patrol then has `customs` chances out of
+    /// a thousand to stop it for its cargo. Without any of them, the next pass follows, if there is
+    /// one.
     pub(crate) fn draw(
         &self,
         seed: u64,
@@ -894,6 +928,7 @@ impl Interceptions {
         tick: u64,
         (played, wanted): (bool, bool),
         may_flee: bool,
+        customs: u32,
     ) -> Option<ComponentFact> {
         let vessel = prey.vessel;
         let policy = self.policy.as_ref()?;
@@ -926,6 +961,14 @@ impl Interceptions {
         {
             fields.push(("authority", state.0));
             fields.push(("answer_by", tick + answer));
+        } else if let Some((attacker, state)) = played
+            .then(|| self.customs_patrol(seed, watch, prey, tick, customs))
+            .flatten()
+        {
+            fields.push(("attacker", attacker.0));
+            fields.push(("until", contact + self.warning() + held));
+            fields.push(("authority", state.0));
+            fields.push(("customs", 1));
         } else if let Some(attacker) = played
             .then(|| {
                 watch
@@ -989,13 +1032,7 @@ impl Interceptions {
     /// names it, seldom when it is mute and the navy only has its echo.
     fn patrol(&self, seed: u64, prey: Prey, state: EntityId, tick: u64) -> Option<EntityId> {
         let navy = self.policy.as_ref()?.navy.as_ref()?;
-        let fleet: Vec<EntityId> = navy
-            .fleets
-            .get(&state)?
-            .iter()
-            .copied()
-            .filter(|vessel| *vessel != prey.vessel)
-            .collect();
+        let fleet = Self::fleet(navy, state, prey.vessel)?;
         let chance = if self.is_silent(prey.vessel) {
             less(navy.silent.into(), prey.fittings.detection)
         } else {
@@ -1007,6 +1044,40 @@ impl Interceptions {
             return None;
         }
         fleet.get(usize::try_from(drawn / 1000).ok()?).copied()
+    }
+
+    /// The vessels of the navy of `state`, apart from the one it looks for.
+    fn fleet(navy: &NavyPolicy, state: EntityId, sought: EntityId) -> Option<Vec<EntityId>> {
+        let fleet = navy.fleets.get(&state)?.iter().copied();
+        Some(fleet.filter(|vessel| *vessel != sought).collect())
+    }
+
+    /// The patrol that stops a vessel out of its jump for the customs of its State: the less the
+    /// vessel shows, the more often it goes by. A mute one is summoned instead.
+    fn customs_patrol(
+        &self,
+        seed: u64,
+        watch: &Watch,
+        prey: Prey,
+        tick: u64,
+        chance: u32,
+    ) -> Option<(EntityId, EntityId)> {
+        let state = watch.patrolled.filter(|_| watch.arriving)?;
+        if self.is_silent(prey.vessel) {
+            return None;
+        }
+        let fleet = Self::fleet(self.policy.as_ref()?.navy.as_ref()?, state, prey.vessel)?;
+        let key = rng::DrawKey {
+            draw_type: rng::DrawType::Customs,
+            ..key(seed, prey.vessel, state, tick)?
+        };
+        let drawn = rng::bounded(&key, 0, u64::try_from(fleet.len()).ok()? * 1000).ok()?;
+        let signature = u64::from(self.signature(prey.vessel, prey.thrusting, tick));
+        if less(chance.into(), prey.fittings.detection) * signature <= drawn % 1000 * 100 {
+            return None;
+        }
+        let patrol = fleet.get(usize::try_from(drawn / 1000).ok()?).copied()?;
+        Some((patrol, state))
     }
 
     /// The vessel of the hunted band that its hunter meets.
@@ -1201,6 +1272,7 @@ impl Interceptions {
             navy,
             joined: awaited.and_then(|watch| watch.joined),
             patrolled: patrolled.or_else(|| awaited.and_then(|watch| watch.patrolled)),
+            arriving: awaited.map_or(exposure.enters && !exposure.leaves, |watch| watch.arriving),
             since: awaited.map_or(tick, |watch| watch.since),
             passes: awaited.map_or(passes, |watch| watch.passes),
             passed: awaited.map_or(0, |watch| watch.passed),
@@ -1237,6 +1309,7 @@ impl Interceptions {
                 navy,
                 joined: Some(other),
                 patrolled: None,
+                arriving: false,
                 since: tick,
                 passes: 1,
                 passed: 0,
@@ -1293,7 +1366,7 @@ impl Interceptions {
                     // The jump leaves the attacker behind.
                     if let Some(open) = open.filter(|_| declared.fact.name == flight::JUMP_STARTED)
                     {
-                        let left = Aftermath::new(tick, Outcome::Escaped, open.navy);
+                        let left = Aftermath::new(tick, Outcome::Escaped, Some(&open));
                         self.aftermaths.insert(vessel, left);
                     }
                 }
@@ -1355,6 +1428,7 @@ impl Interceptions {
                             navy,
                             fires,
                             reached: false,
+                            customs: declared.fields.get("customs") == Some(&1),
                         },
                     );
                 }
@@ -1379,14 +1453,14 @@ impl Interceptions {
                     return;
                 };
                 let band = self.meeting(vessel).map(|met| met.band);
-                let navy = self.open.remove(&vessel).and_then(|open| open.navy);
+                let open = self.open.remove(&vessel);
                 if let Some(outcome) = declared
                     .fields
                     .get("outcome")
                     .and_then(|code| Outcome::from_code(*code))
                 {
                     self.aftermaths
-                        .insert(vessel, Aftermath::new(tick, outcome, navy));
+                        .insert(vessel, Aftermath::new(tick, outcome, open.as_ref()));
                     if let Some(band) = band.filter(|_| outcome == Outcome::Repelled) {
                         self.repelled.insert((vessel, band), tick);
                     }

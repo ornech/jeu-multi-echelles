@@ -1174,6 +1174,8 @@ pub enum FactPayload {
         /// Whether a State asks for a band to be driven away instead.
         #[serde(default, skip_serializing_if = "core::ops::Not::not")]
         hunt: bool,
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        smuggling: bool,
         rewards: Vec<ItemTypeId>,
         /// The sums a requester may give instead of an item, in credits.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1850,6 +1852,8 @@ enum FactPayloadByType {
         /// Whether a State asks for a band to be driven away instead.
         #[serde(default, skip_serializing_if = "core::ops::Not::not")]
         hunt: bool,
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        smuggling: bool,
         rewards: Vec<ItemTypeId>,
         /// The sums a requester may give instead of an item, in credits.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]

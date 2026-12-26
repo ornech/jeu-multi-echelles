@@ -1,6 +1,6 @@
 % Gabarits de quête (specs/noyau/quete-du-colis-personnel.md, QC-R1) : un colis à porter, avec ou sans
-% réponse à rapporter, un objet demandé, ou une bande à repousser (contrat de chasse) ; en échange, un objet ou une somme en crédits entiers.
-GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, chasse, récompenses, sommes, statut, source, provisoire, remplacé par
+% réponse à rapporter, un objet demandé, une bande à repousser (contrat de chasse), ou des marchandises à passer sans papiers (contrebande) ; en échange, un objet ou une somme en crédits entiers.
+GABARIT_DE_QUÊTE: id gabarit de quête, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, chasse, contrebande, récompenses, sommes, statut, source, provisoire, remplacé par
 OBJET: id objet
 TRANSPORTER_COLIS, 01 GABARIT_DE_QUÊTE, 0N OBJET
 RAPPORTER_COLIS, 01 GABARIT_DE_QUÊTE, 0N OBJET

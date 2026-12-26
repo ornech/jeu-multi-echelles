@@ -343,6 +343,12 @@ static func _list(screen: Control) -> void:
 		if not reachable(screen, listed) and out_of_reach(screen, listed.distance_m, 100):
 			length += " " + screen.t("plan.out")
 		y = screen.choice(y, screen.texts.place(str(listed.name)), length, index == at)
+	var forbidden := PackedStringArray()
+	for good: String in found[at].get("prohibited", []):
+		forbidden.append(screen.texts.text(good))
+	if not forbidden.is_empty():
+		screen.row(screen.SIDE - 14 - screen.LINE, screen.t("plan.prohibited"),
+				", ".join(forbidden), screen.AMBER)
 	screen.row(screen.SIDE - 14, title(screen, found[at]).body, "%d/%d" % [at + 1, found.size()])
 
 

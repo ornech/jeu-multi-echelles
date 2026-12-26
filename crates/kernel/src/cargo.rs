@@ -1216,11 +1216,13 @@ pub(crate) struct Consignment {
 impl Cargo {
     /// The containers that take a consignment, in order: the most recent admissible container
     /// is completed, then full containers are opened, then a last partial one. `first_new` is
-    /// the identifier of the first container opened, the next ones follow it.
+    /// the identifier of the first container opened, the next ones follow it. A `sealed` container
+    /// takes nothing more.
     pub(crate) fn plan_packing(
         &self,
         consignment: &Consignment,
         first_new: EntityId,
+        sealed: impl Fn(EntityId) -> bool,
     ) -> Result<Vec<(EntityId, i64)>, CargoError> {
         let format = self.format.as_ref().ok_or(CargoError::BadFormat)?;
         if self.good_units.get(&consignment.good) != Some(&format.unit) {
@@ -1231,11 +1233,12 @@ impl Cargo {
         }
         let mut left = consignment.quantity;
         let mut plan = Vec::new();
-        let admissible = self.containers.iter().rev().find(|(_, container)| {
+        let admissible = self.containers.iter().rev().find(|(id, container)| {
             container.place == ContainerPlace::Storage(consignment.station)
                 && container.owner == Some(consignment.owner)
                 && container.destination == Some(consignment.destination)
                 && container.carrier == Some(consignment.carrier)
+                && !sealed(**id)
         });
         if let Some((id, container)) = admissible {
             let held = container

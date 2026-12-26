@@ -10,6 +10,9 @@ use kernel::{
 };
 use world::starting::StartingWorld;
 
+#[path = "interception/customs.rs"]
+mod customs;
+
 const DEPARTURE: u64 = 10;
 
 fn time_of(tick: u64) -> i64 {
@@ -73,11 +76,15 @@ fn world_with(change: impl Fn(&mut InterceptionPolicy)) -> Kernel {
 
 /// The same with any of its policies changed.
 fn world_under(change: impl Fn(&mut Policies)) -> Kernel {
-    world_defined(change, Vec::new())
+    world_defined(change, Vec::new(), Some(container_aboard()))
 }
 
-/// The same with some more definitions.
-fn world_defined(change: impl Fn(&mut Policies), more: Vec<FactPayload>) -> Kernel {
+/// The same with some more definitions, and what the test puts aboard.
+fn world_defined(
+    change: impl Fn(&mut Policies),
+    more: Vec<FactPayload>,
+    aboard: Option<FactPayload>,
+) -> Kernel {
     let source = source();
     let definitions = source
         .kernel
@@ -106,7 +113,7 @@ fn world_defined(change: impl Fn(&mut Policies), more: Vec<FactPayload>) -> Kern
     let mut policies = source.sources.policies();
     change(&mut policies);
     let mut objects = source.objects.clone();
-    objects.push(container_aboard());
+    objects.extend(aboard);
     let mut kernel = Kernel::from_genesis("r1", definitions).unwrap();
     kernel
         .import_zero_state_with_layouts(objects, policies, layouts)
@@ -752,6 +759,7 @@ fn world_fitted(properties: &[(&str, i64)]) -> Kernel {
     world_defined(
         |policies| everywhere(1000)(policies.interception.as_mut().unwrap()),
         fitted,
+        Some(container_aboard()),
     )
 }
 
@@ -812,6 +820,7 @@ impl Voyage {
         let kernel = world_defined(
             |policies| patrolled(policies.interception.as_mut().unwrap()),
             vec![FactPayload::FactTypeDefined(Box::new(notice))],
+            Some(container_aboard()),
         );
         Self::aboard(kernel, loaded)
     }
@@ -846,14 +855,19 @@ impl Voyage {
     /// Jumps to the first place with a dock that `chosen` accepts, once cleared; the tick of
     /// the jump is returned.
     fn jump(&mut self, chosen: impl Fn(EntityId) -> bool) -> u64 {
+        self.jump_from(DEPARTURE, chosen)
+    }
+
+    /// The same for a vessel that leaves its berth at `tick`.
+    fn jump_from(&mut self, tick: u64, chosen: impl Fn(EntityId) -> bool) -> u64 {
         let (_, berth, _) = moored();
         let mut docks = self.kernel.docks().into_iter();
         let destination = docks
             .find(|(place, _, _)| *place != berth && chosen(*place))
             .unwrap()
             .1;
-        self.order_clearance(DEPARTURE).unwrap();
-        (DEPARTURE..DEPARTURE + 400)
+        self.order_clearance(tick).unwrap();
+        (tick..tick + 400)
             .find(|tick| {
                 self.kernel.advance_to(*tick).unwrap();
                 let order = IntentBody::JumpOrder {

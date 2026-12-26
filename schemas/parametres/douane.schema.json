@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "douane-du-monde-de-depart",
+  "description": "Biens que chaque État interdit de faire entrer, contrôles de sa douane et contrebande proposée. Durées en ticks.",
+  "type": "object",
+  "properties": {
+    "interdits": {
+      "type": "array",
+      "description": "Biens qu'un État interdit de faire entrer depuis un autre État ; un État absent n'interdit rien.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "etat": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nom de l'État, tel qu'il figure parmi les organisations."
+          },
+          "biens": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Identifiants des biens dans le catalogue."
+          }
+        },
+        "required": [
+          "etat",
+          "biens"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "controle_a_quai_pour_mille": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Chance d'une inspection à l'accostage d'un vaisseau chargé de marchandises d'un autre État."
+    },
+    "controle_si_suspect_pour_mille": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "La même quand une personne à bord a mauvaise réputation auprès de l'État."
+    },
+    "suspect_a_partir_de_points": {
+      "type": "integer",
+      "minimum": -1000,
+      "maximum": 1000,
+      "description": "Nombre de points de réputation à partir duquel, en descendant, une personne est suspecte."
+    },
+    "controle_en_vol_pour_mille": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Chance qu'une patrouille arrête un vaisseau à la sortie d'un saut, avant l'effet de sa discrétion."
+    },
+    "amende_minimale_credits": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "Amende la plus faible ; au-delà, l'amende est la somme promise pour la marchandise."
+    },
+    "recidive": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "Délai depuis la dernière saisie pendant lequel une nouvelle compte comme une récidive."
+    },
+    "fermeture_des_ports": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "Durée pendant laquelle les ports de l'État sont fermés au récidiviste."
+    },
+    "avis": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "description": "Durée pendant laquelle le résultat d'une inspection s'affiche, sans nouvelle inspection du même État."
+    },
+    "contrebande": {
+      "type": "object",
+      "properties": {
+        "conteneurs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Conteneurs confiés par le contact."
+        },
+        "charge_par_conteneur": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000,
+          "description": "Quantité dans chacun, dans l'unité du bien."
+        },
+        "paiement_en_frets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Paiement, en nombre de fois le fret ordinaire du trajet."
+        }
+      },
+      "required": [
+        "conteneurs",
+        "charge_par_conteneur",
+        "paiement_en_frets"
+      ],
+      "additionalProperties": false
+    },
+    "statut": {
+      "const": "DÉCISION DE CONCEPTION"
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "const": true
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "interdits",
+    "controle_a_quai_pour_mille",
+    "controle_si_suspect_pour_mille",
+    "suspect_a_partir_de_points",
+    "controle_en_vol_pour_mille",
+    "amende_minimale_credits",
+    "recidive",
+    "fermeture_des_ports",
+    "avis",
+    "contrebande",
+    "statut",
+    "source",
+    "provisoire",
+    "remplace_par"
+  ],
+  "additionalProperties": false
+}

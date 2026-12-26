@@ -49,7 +49,7 @@ fn starting_world_imports_the_quantified_economic_cartography() {
         .filter(|contract| loaded.kernel.delivery_part(contract.contract).is_none())
         .count();
     assert_eq!(
-        offers, 701,
+        offers, 702,
         "the component state is the single source for visible contracts"
     );
     assert!(contracts.iter().all(|contract| contract.quantity > 0));

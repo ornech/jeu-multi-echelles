@@ -19,13 +19,14 @@ use crate::contact::Contacts;
 use crate::creation::{Entities, EntityKind};
 use crate::credit::{Credit, CreditError};
 use crate::crew_health::CrewHealth;
+use crate::customs::{self, Customs};
 use crate::delivery::{AutonomousCandidate, DeliveryContracts};
 use crate::distress::{Distress, DistressError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError, VesselState};
 use crate::industry::{self, Industry, IndustryError};
-use crate::interception::{InterceptionDue, Interceptions};
+use crate::interception::{self, InterceptionDue, Interceptions, Outcome};
 use crate::journal::{Hash, verify_chain_from};
 use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
@@ -99,6 +100,15 @@ fn unstored(old: &[Fact], retention: &Retention, rules: &Rulebook) -> Vec<Unstor
     by_type.into_values().collect()
 }
 
+/// What a fact does to the encounter of a vessel with a navy.
+#[derive(Clone, Copy)]
+struct Stopped {
+    /// The fact is not the end of the encounter.
+    ongoing: bool,
+    /// Who kept the customs of which State from the cargo.
+    evaded: Option<(EntityId, EntityId)>,
+}
+
 /// What the facts of a log give. The rules are kept apart, in [`LiveLog`]: a fact enters them
 /// only once its own rules have read the tables.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -149,6 +159,8 @@ pub(crate) struct LiveState {
     pub(crate) quests: Quests,
     #[serde(skip_serializing_if = "Interceptions::is_unused")]
     pub(crate) interceptions: Interceptions,
+    #[serde(skip_serializing_if = "Customs::is_unused")]
+    pub(crate) customs: Customs,
     #[serde(skip_serializing_if = "Reputation::is_unused")]
     pub(crate) reputation: Reputation,
     #[serde(skip_serializing_if = "Flight::is_unused")]
@@ -284,9 +296,18 @@ impl LiveState {
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
         }
+        let stopped = self.stopped_by_navy(fact);
         self.interceptions.follow(fact);
         self.follow_rendezvous(fact);
-        self.reputation.follow(fact, &self.delivery, &self.cargo);
+        // What the crew does to a navy is no deed against pirates.
+        if stopped.is_none_or(|navy| navy.ongoing) {
+            self.reputation
+                .follow(fact, &self.delivery, &self.cargo, &self.quests);
+        }
+        if let Some((culprit, state)) = stopped.and_then(|navy| navy.evaded) {
+            self.reputation.smuggled(culprit, state);
+        }
+        self.follow_customs(fact);
         if let Some((hunter, place)) = self.quests.hunt_fulfilled_by(fact)
             && let Some(state) = self.interceptions.state_of(place)
         {
@@ -499,6 +520,135 @@ impl LiveState {
     /// What the encounters owe the world at `tick` or before (`specs/noyau/interception.md`).
     pub(crate) fn interception_due(&self, tick: u64) -> Option<InterceptionDue> {
         self.interceptions.next_due(tick)
+    }
+
+    /// How `fact` ends the encounter of a vessel with a navy, not yet followed.
+    fn stopped_by_navy(&self, fact: &Fact) -> Option<Stopped> {
+        let FactPayload::Declared(declared) = fact.payload() else {
+            return None;
+        };
+        let ended = declared.fact.name == interception::ENDED;
+        if !ended && declared.fact.name != flight::JUMP_STARTED {
+            return None;
+        }
+        let vessel = u64::try_from(*declared.fields.get("vessel_id")?).ok()?;
+        let vessel = EntityId(vessel);
+        let open = self.interceptions.encounter(vessel)?;
+        let state = open.navy?;
+        let outcome = declared.fields.get("outcome").copied();
+        let boarded = outcome
+            .and_then(Outcome::from_code)
+            .is_some_and(Outcome::is_looted);
+        // Whoever jumps away or drives a patrol off has kept the customs from its cargo.
+        let culprit = fact
+            .executor()
+            .or_else(|| self.presence.commander_of(vessel))
+            .filter(|_| open.customs && !boarded);
+        Some(Stopped {
+            ongoing: !ended,
+            evaded: culprit.map(|culprit| (culprit, state)),
+        })
+    }
+
+    /// A vessel at its berth awaits the customs when it brings goods from another State, and an
+    /// inspection costs the carriers at fault their reputation.
+    fn follow_customs(&mut self, fact: &Fact) {
+        self.customs.follow(fact);
+        let FactPayload::Declared(declared) = fact.payload() else {
+            return;
+        };
+        let entity = |name: &str| {
+            let id = declared.fields.get(name)?;
+            u64::try_from(*id).ok().map(EntityId)
+        };
+        match declared.fact.name.as_str() {
+            flight::DOCKING_COMPLETED => {
+                if let (Some(vessel), Some(place)) = (entity("vessel_id"), entity("station"))
+                    && let Some(state) = self.interceptions.state_of(place)
+                    && self.is_inspectable(vessel, state, fact.tick())
+                {
+                    self.customs.expect(vessel, place, state, fact.tick());
+                }
+            }
+            customs::INSPECTED => {
+                if let (Some(carrier), Some(state)) = (entity("character"), entity("organization"))
+                {
+                    self.reputation.smuggled(carrier, state);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether the customs of `state` have something to look for aboard `vessel`: a State that
+    /// forbids some goods, a player aboard, goods from another State, and no inspection just made.
+    pub(crate) fn is_inspectable(&self, vessel: EntityId, state: EntityId, tick: u64) -> bool {
+        self.customs.prohibited(state).next().is_some()
+            && !self.customs.has_cleared(vessel, state, tick)
+            && self.is_played_aboard(vessel, tick)
+            && self
+                .cargo
+                .containers_of(vessel)
+                .into_iter()
+                .any(|container| {
+                    let laden = self
+                        .cargo
+                        .container(container)
+                        .is_some_and(|container| container.content().is_some());
+                    laden
+                        && self
+                            .delivery
+                            .accepted_for_container(container)
+                            .and_then(|part| self.interceptions.state_of(part.offer_station))
+                            .is_some_and(|origin| origin != state)
+                })
+    }
+
+    /// The parts of contracts whose goods travel aboard `vessel` without papers to a State that
+    /// forbids them, each with its containers.
+    pub(crate) fn smuggled_aboard(
+        &self,
+        vessel: EntityId,
+        state: EntityId,
+    ) -> BTreeMap<EntityId, Vec<EntityId>> {
+        let mut parts: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+        for container in self.cargo.containers_of(vessel) {
+            if let Some(part) = self.delivery.accepted_for_container(container)
+                && self.customs.forbids(state, part.good)
+                && self.quests.smuggled_by(part.contract).is_some()
+            {
+                parts.entry(part.contract).or_default().push(container);
+            }
+        }
+        parts
+    }
+
+    /// Whether the State of `to` forbids to bring `good` in from the State of `from`.
+    pub(crate) fn is_prohibited(&self, from: EntityId, to: EntityId, good: i64) -> bool {
+        let state_of = |station| self.interceptions.state_of(station);
+        state_of(to).is_some_and(|state| {
+            self.customs.forbids(state, good)
+                && state_of(from).is_some_and(|origin| origin != state)
+        })
+    }
+
+    /// The chance, out of a thousand, that a patrol of the customs stops `vessel`.
+    pub(crate) fn patrol_chance(&self, vessel: EntityId, tick: u64) -> u32 {
+        let Some(policy) = self.customs.policy() else {
+            return 0;
+        };
+        self.interceptions
+            .patrolled_arrival(vessel)
+            .filter(|state| self.is_inspectable(vessel, *state, tick))
+            .map_or(0, |_| policy.patrol)
+    }
+
+    /// Whether the customs of `state` distrust someone aboard `vessel`.
+    pub(crate) fn is_suspect(&self, vessel: EntityId, state: EntityId, tick: u64) -> bool {
+        self.customs.policy().is_some_and(|policy| {
+            self.played_aboard(vessel, tick)
+                .any(|character| self.reputation.points(character, state) <= policy.threshold)
+        })
     }
 
     /// A played vessel that has just joined another, still there, meets it when it is one of the

@@ -46,7 +46,7 @@
 - ÊTRE_AFFIRMABLE (_#id type de fait_, _#id catégorie_)
 - ÊTRE_ENVERS (_#id organisation de_, _#id organisation envers_, niveau, statut, source)
 - ÉVÉNEMENT_À_SIGNALER (_id événement à signaler_, statut, source, provisoire, remplacé par)
-- GABARIT_DE_QUÊTE (_id gabarit de quête_, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, chasse, récompenses, sommes, statut, source, provisoire, remplacé par, #id objet 1?, #id objet 2?)
+- GABARIT_DE_QUÊTE (_id gabarit de quête_, clé de texte, période de déclenchement, offres maximales, durée de validité, délai de livraison, objets demandés, chasse, contrebande, récompenses, sommes, statut, source, provisoire, remplacé par, #id objet 1?, #id objet 2?)
 - GENRE_RÉSERVÉ (_id genre réservé_, statut, source)
 - GROUPE_DE_PROPULSION (_id groupe de propulsion_, désignation)
 - GROUPE_PROPULSION_INSTALLÉ (_id groupe installé_, #id groupe de propulsion!, #id système!)

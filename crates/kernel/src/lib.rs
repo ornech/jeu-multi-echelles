@@ -19,6 +19,7 @@ mod credit;
 mod crew_guest;
 mod crew_health;
 mod crew_order;
+mod customs;
 mod delivery;
 mod demography;
 mod distress;
@@ -83,6 +84,7 @@ pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
 pub use crew_guest::GuestPolicy;
 pub use crew_order::CrewState;
+pub use customs::{CustomsPolicy, SmugglingTerms};
 pub use delivery::{
     AutonomousCandidate, AutonomousContractDraft, AutonomousDraftInput, ContractSchedule,
     ContractStatus, DeliveryContract, DeliveryContracts, DeliveryError, GoodTolerance,
@@ -115,7 +117,8 @@ pub use intent::{
 };
 pub use interception::{
     AftermathView, Attacker, Damage, Discretion, Encounter, FittingProperties, Fittings,
-    InterceptionPolicy, InterceptionView, Interceptions, NavyPolicy, Outcome, Territory,
+    InspectionView, InterceptionPolicy, InterceptionView, Interceptions, NavyPolicy, Outcome,
+    Territory,
 };
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{
@@ -151,7 +154,9 @@ pub use query::{
     VesselMarketLineView, VesselModuleView, VesselOfferView, VesselPlanView, VesselPropertyView,
     VesselSystemView, VesselView,
 };
-pub use quest::{Hunt, QuestError, QuestRequest, QuestReward, QuestStage, QuestTemplate, Quests};
+pub use quest::{
+    Hunt, QuestError, QuestRequest, QuestReward, QuestStage, QuestTemplate, Quests, Smuggled,
+};
 pub use radar::{Blip, RadarImage};
 pub use regimes::{
     Accumulation, AccumulationError, DECAY_TABLE, DECAY_VALUE_MAX, DecayError, DecayState,

@@ -1176,6 +1176,11 @@ Un **objet réparable** (`repairable object`) est un meuble dont la scène autor
 | blessure (reçue à bord pendant une attaque) | `Wound` |
 | suites d'une attaque (prime, blessés, cargaison perdue) | `Aftermath` |
 | réputation (d'un transporteur auprès des clients) | `Reputation` |
+| douane (d'un État : contrôle ce qui entre chez lui) | `Customs` |
+| bien interdit (qu'un État refuse de laisser entrer) | `prohibited` |
+| inspection (des soutes par la douane) | `Inspection` |
+| saisie (de la marchandise de contrebande) | `Seized` |
+| transport discret (contrebande confiée par un habitant) | `Smuggled` |
 | contrat réservé (à des transporteurs mieux connus) | `Reserved` |
 | membre d'équipage invité (joueur dans l'équipage d'un autre) | `Guest` |
 | utilisateur (joueur inscrit sur un serveur) | `User` |

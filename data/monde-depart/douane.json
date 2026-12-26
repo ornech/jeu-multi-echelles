@@ -1,0 +1,25 @@
+{
+  "interdits": [
+    {"etat": "République de Tycho", "biens": ["metal"]},
+    {"etat": "Union de Mare Serenitatis", "biens": ["preserved_food"]},
+    {"etat": "Autorité de Shackleton", "biens": ["oxygen"]},
+    {"etat": "Fédération de Tharsis", "biens": ["medicine"]},
+    {"etat": "Commune de Hellas", "biens": ["mechanical_parts"]},
+    {"etat": "Consortium de Kourou", "biens": ["sugar"]},
+    {"etat": "Ligue de Lagrange", "biens": ["electronics"]},
+    {"etat": "Protectorat de Cérès", "biens": ["water"]}
+  ],
+  "controle_a_quai_pour_mille": 200,
+  "controle_si_suspect_pour_mille": 500,
+  "suspect_a_partir_de_points": -3,
+  "controle_en_vol_pour_mille": 200,
+  "amende_minimale_credits": 1000,
+  "recidive": 1440,
+  "fermeture_des_ports": 1440,
+  "avis": 240,
+  "contrebande": {"conteneurs": 1, "charge_par_conteneur": 1000, "paiement_en_frets": 4},
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "JF, 2026-12-25 (chaque État a une courte liste d'interdits ; un contact au bar propose un transport discret bien payé ; contrôle au quai et en patrouille ; saisie, amende, réputation en baisse et port interdit un temps en cas de récidive) ; biens interdits et valeurs choisis par Claude le 2026-12-26, à confirmer par JF",
+  "provisoire": true,
+  "remplace_par": "Lois votées par chaque État et travail réel de ses douaniers"
+}

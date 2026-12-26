@@ -701,7 +701,7 @@ fn the_quest_templates_become_definition_facts() {
         .filter(|f| matches!(f, FactPayload::QuestTemplateDefined { .. }))
         .map(|f| serde_json::to_value(f).unwrap())
         .collect();
-    assert_eq!(templates.len(), 4);
+    assert_eq!(templates.len(), 5);
     let texts = |key: &str, steps: &[&str]| {
         let texts = steps
             .iter()
@@ -744,6 +744,9 @@ fn the_quest_templates_become_definition_facts() {
         templates[3]["texts"],
         texts("quest.pirate_hunt", &steps[..6])
     );
+    assert_eq!(templates[4]["smuggling"], true);
+    assert_eq!(templates[4]["sums"], Value::Null);
+    assert_eq!(templates[4]["texts"], texts("quest.smuggling", &steps[..6]));
     Kernel::from_genesis("r1", facts).expect("the kernel admits the templates");
 }
 

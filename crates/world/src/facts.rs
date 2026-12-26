@@ -1018,6 +1018,7 @@ fn quest_templates(c: &BTreeMap<String, Table>) -> Result<Vec<FactPayload>, Load
             reply_type,
             wanted: items("objets_demandes")?,
             hunt: r.row.get("chasse").and_then(Value::as_bool) == Some(true),
+            smuggling: r.row.get("contrebande").and_then(Value::as_bool) == Some(true),
             rewards: items("recompenses")?,
             sums,
             period_ticks: r.number("periode_de_declenchement")?,

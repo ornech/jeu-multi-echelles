@@ -6101,6 +6101,9 @@ func test_plan_page() -> bool:
 	message.vessel.max_acceleration_mm_s2 = 2500
 	var sky := _sky_message()
 	sky.docks = _docks()
+	for dock: Dictionary in sky.docks:
+		if dock.name == "Quai Élan":
+			dock["prohibited"] = ["good.medicine"]
 	var view := PilotView.new(Texts.new())
 	view.size = Vector2(1600, 1000)
 	root.add_child(view)
@@ -6118,6 +6121,9 @@ func test_plan_page() -> bool:
 			"listed: %s" % [names])
 	expect(PlanPage.position(screen) == screen.t("nav.berth_title", {"station": "Quai Berceau"}),
 			"the berth is told as %s" % PlanPage.position(screen))
+	expect(screen.t("plan.prohibited") in screen.drawn
+			and screen.texts.text("good.medicine") in screen.drawn,
+			"the goods forbidden there are hidden: %s" % [screen.drawn])
 	message.vessel.holding = true
 	view.take_pilot(message, Time.get_ticks_msec())
 	await _redrawn(view)
@@ -8193,6 +8199,37 @@ func test_quest_hunt() -> bool:
 	return true
 
 
+## A secret run names its goods, their quantity, where they are forbidden and what it pays; no parcel
+## changes hands, and nobody waits for the player once it is accepted.
+func test_quest_smuggling() -> bool:
+	var run := {"handle": 1, "stage": "offered", "text": "quest.smuggling.offered",
+		"requester": "Ada", "requester_station": "quest-test", "recipient": "Ada",
+		"recipient_station": "Port Tharsis", "reward_credits": 5200, "ready": false,
+		"smuggled": {"good_designation": "good.medicine", "unit": "unit.kilogram", "quantity": 1000},
+		"delay_ms": 7 * 86_400_000, "here": true}
+	expect(not QuestTexts.entrusts_parcel(run), "a secret run entrusts a parcel")
+	var view := _new_aboard()
+	view.take_port_layout({"dock": 1, "layout": _quest_port_layout()})
+	view.dock_name = "quest-test"
+	var message := _polo_message()
+	message["quests"] = [run]
+	view.receive(message)
+	expect(view.quest_requesters.has(AboardView._quest_person_id(run)), "nobody offers the run")
+	expect(QuestTexts.hail(view.texts, run) == view.texts.text("client.aboard.quest_smuggling_hail"),
+			"the contact hails like anybody")
+	var said := _quest_said(view, run)
+	for word: String in [view.texts.text("good.medicine"), "1000", "Port Tharsis", "interdit"]:
+		expect(word in said, "the offer hides %s: %s" % [word, said])
+	expect("200" in said, "the offer hides what it pays: %s" % said)
+	run.merge({"stage": "accepted", "text": "quest.smuggling.accepted", "here": false}, true)
+	view.receive(message)
+	expect(view.quest_requesters.is_empty(), "somebody waits for the carrier")
+	var told := str(QuestTexts.params(view.texts, run).said)
+	expect("Port Tharsis" in told and "1000" in told, "the run hides its goods: %s" % told)
+	view.free()
+	return true
+
+
 ## A port with a police counter offers its hunts there, not through a stranger of the hall; the
 ## Datapad tells a fulfilled contract from one that ran out.
 func test_hunts_at_the_police_counter() -> bool:
@@ -9435,6 +9472,61 @@ func test_navy_hail() -> bool:
 	bail.paid = 500000
 	var told: String = Aftermath.lines(aftermath, texts).notice
 	expect("DETTE" in told and "Tharsis" in told, "the debt left is hidden: %s" % told)
+	return true
+
+
+## The customs ask to come aboard: the key lets them in, and what they found is told by MFD COMM and
+## the strip as a parameter and a value.
+func test_customs() -> bool:
+	var texts := Texts.new()
+	var message := _attacked_message([{"hp": 6}])
+	message.interception.attack.navy = {"state": "Tharsis", "fires_ms": 1000000 + 12 * 60000,
+			"customs": true}
+	var fight := Combat.new()
+	fight.take(message, 24.0)
+	var strip := Annunciator.new(texts)
+	strip.combat = fight
+	var cells: Array = strip.read().cells
+	expect(cells[0] == ["DOUANE", "Tharsis"], "hail: %s" % [cells])
+	expect(strip.yielding() == "ACCEPTER", "the key says %s" % strip.yielding())
+	for key: String in ["began", "outcome.repelled", "outcome.escaped", "outcome.surrendered",
+			"outcome.defeated"]:
+		var words := texts.text(fight.wording(key), {"state": "Tharsis"})
+		expect(words.begins_with("DOUANE"), "%s: %s" % [key, words])
+	var clear := {"ended_ms": 1000000, "state": "Tharsis", "seized": 0}
+	var found := {"ended_ms": 1000000, "state": "Tharsis", "seized": 1, "closed_until_ms": 90000000,
+			"fine": {"state": "Tharsis", "due": 1500000, "paid": 500000, "decimals": 3}}
+	message.interception = {"inspection": found}
+	fight.take(message, 24.0)
+	cells = strip.read().cells
+	expect(cells.map(func(cell: Array) -> String: return cell[0])
+			== ["DOUANE", "SAISIE", "AMENDE", "PORTS"], "found: %s" % [cells])
+	message.interception = {"inspection": clear}
+	fight.take(message, 24.0)
+	expect(strip.read().cells.size() == 2, "nothing found: %s" % [strip.read().cells])
+	fight.free()
+	var told := Aftermath.inspection(found, texts)
+	for word: String in ["Tharsis", "SAISIE 1", "AMENDE", "DETTE"]:
+		expect(word in told, "the inspection hides %s: %s" % [word, told])
+	expect("AMENDE" not in Aftermath.inspection(clear, texts), "a clear hold is fined")
+	expect(not Aftermath.lines({"ended_ms": 1, "outcome": "surrendered", "customs": true}, texts)
+			.has("notice"), "the customs are told as pirates finding nothing")
+	var view := PilotView.new(texts)
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.turn_eyes()
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
+	var source := CommSource.new()
+	source.interception = {"inspection": found}
+	var screen: MfdScreen = view.units[0].screen
+	screen.aboard = source
+	view.show_page("comm", 0)
+	await _redrawn(view)
+	for row: String in [screen.t("comm.inspection", {"state": "Tharsis"}),
+			screen.t("comm.seized", {"n": 1}), screen.t("comm.closed")]:
+		expect(row in screen.drawn, "COMM hides %s: %s" % [row, screen.drawn])
+	view.queue_free()
 	return true
 
 

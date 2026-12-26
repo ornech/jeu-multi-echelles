@@ -38,6 +38,9 @@
     "chasse": {
       "type": "boolean"
     },
+    "contrebande": {
+      "type": "boolean"
+    },
     "recompenses": {
       "type": "array",
       "items": {
@@ -130,7 +133,8 @@
       "columns": [
         "transporter_colis",
         "objets_demandes",
-        "chasse"
+        "chasse",
+        "contrebande"
       ]
     },
     {

@@ -1073,6 +1073,10 @@ impl WorldPort for Kernel {
                     }
                 }),
                 latitude_ndeg: None,
+                prohibited: Kernel::prohibited_goods(self, place)
+                    .into_iter()
+                    .filter_map(|good| WorldPort::good_designation(self, good))
+                    .collect(),
             })
             .collect()
     }

@@ -150,6 +150,7 @@ impl QuestWorld {
             reply_type: None,
             wanted: Vec::new(),
             hunt: false,
+            smuggling: false,
             sums: Vec::new(),
             rewards: self
                 .items

@@ -1090,6 +1090,9 @@ pub struct SkyDock {
     /// The latitude of a station on the ground, for the display.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latitude_ndeg: Option<i64>,
+    /// Designation keys of the goods its State forbids to bring in from another State.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prohibited: Vec<String>,
 }
 
 /// The place of a station around its body, in the common plane: its distance from the centre and
@@ -1519,6 +1522,9 @@ pub struct AboardQuest {
     /// Name of the State that asks for the hunt, at the police counters of its places.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asking_state: Option<String>,
+    /// The goods to bring in secretly to `recipient_station`, whose State forbids them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smuggled: Option<GoodsAmount>,
     /// Designation key of the item given in return.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reward: Option<String>,
@@ -1841,6 +1847,24 @@ pub struct Interception {
     pub damage: Option<SystemDamage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aftermath: Option<Aftermath>,
+    /// What the customs found aboard, told for a while.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inspection: Option<Inspection>,
+}
+
+/// The State whose customs came aboard, the containers they seized, and what the reader owed for
+/// them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inspection {
+    pub ended_ms: u64,
+    pub state: String,
+    pub seized: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fine: Option<SettledBounty>,
+    /// Until when the ports of that State are closed to the reader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_until_ms: Option<u64>,
 }
 
 /// The State that summons a mute vessel, and when it fines its commander.
@@ -1862,6 +1886,9 @@ pub struct Aftermath {
     /// The State whose navy stopped the vessel; absent for pirates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navy: Option<String>,
+    /// That navy only wanted to look into the holds.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub customs: bool,
     /// What the reader owed that State, and paid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bail: Option<SettledBounty>,
@@ -1871,7 +1898,7 @@ pub struct Aftermath {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub self_wounded: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub lost: Vec<LostGoods>,
+    pub lost: Vec<GoodsAmount>,
 }
 
 /// A sum settled with a State. The bounty of the State that controls the place: `paid` falls short of `due` when its treasury does.
@@ -1884,10 +1911,10 @@ pub struct SettledBounty {
     pub decimals: i64,
 }
 
-/// Goods given up or destroyed, under the catalogue keys the client translates (A12).
+/// A quantity of a good, under the catalogue keys the client translates (A12).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct LostGoods {
+pub struct GoodsAmount {
     pub good_designation: String,
     pub unit: String,
     pub quantity: i64,
@@ -1927,12 +1954,15 @@ pub struct Attack {
     pub fires_ms: Option<u64>,
 }
 
-/// A navy that wants someone aboard: it hails first, and opens fire at `fires_ms`.
+/// A navy that wants someone aboard, or to look into the holds (`customs`): it hails first, and
+/// opens fire at `fires_ms`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NavyHail {
     pub state: String,
     pub fires_ms: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub customs: bool,
 }
 
 /// The systems out of order until the crew has repaired them.

@@ -64,16 +64,19 @@ func read(dry := false, braking := {}, ground := {}) -> Dictionary:
 	if combat != null and not combat.fined.is_empty():
 		return _said(0, [_cell("fine", Amounts.credit(int(combat.fined.due),
 				int(combat.fined.decimals))), _cell("navy", str(combat.fined.state))])
+	if combat != null and not combat.inspection.is_empty():
+		return _said(0, _inspection())
 	if radar != null and radar.passive and radar.state == "on":
 		return _said(0, [_cell("radar", _t("passive"))], true)
 	return _said(0, [_cell("0", _t("none"))], true)
 
 
-## The words of the key that gives the cargo up, or pays the navy; empty without a fight.
+## The words of the key that gives the cargo up, pays the navy or lets the customs aboard; empty
+## without a fight.
 func yielding() -> String:
 	if combat == null or not combat.fighting():
 		return ""
-	return _t("yield" if combat.navy() == "" else "pay")
+	return _t("yield" if combat.navy() == "" else "inspect" if combat.customs() else "pay")
 
 
 ## The systems out of order.
@@ -84,7 +87,7 @@ func broken_systems() -> Array[String]:
 
 func _fight() -> Array:
 	var who := _cell("attacker", str(combat.attack.get("registration", ""))) \
-			if combat.navy() == "" else _cell("navy", combat.navy())
+			if combat.navy() == "" else _cell(_authority(), combat.navy())
 	var metres := _km(combat.attacker.length())
 	if combat.warned():
 		return [who, _cell("distance", metres), _cell("fire" if combat.navy() != "" else "reply",
@@ -99,8 +102,24 @@ func _fight() -> Array:
 func _outcome() -> Array:
 	var cells := [_cell("fight", _t("outcome." + combat.outcome()))]
 	if combat.navy() != "" and combat.outcome() in WANTED:
-		cells.append(_cell("status", _t("wanted")))
+		cells.append(_cell("status", _t("suspect" if combat.customs() else "wanted")))
 	return cells
+
+
+## What the last inspection of the customs found.
+func _inspection() -> Array:
+	var found := combat.inspection
+	var cells := [_cell("customs", str(found.state)),
+			_cell("seized", str(int(found.seized)) if int(found.seized) > 0 else _t("none"))]
+	if found.has("fine"):
+		cells.append(_cell("fine", Amounts.credit(int(found.fine.due), int(found.fine.decimals))))
+	if found.has("closed_until_ms"):
+		cells.append(_cell("ports", _t("closed")))
+	return cells
+
+
+func _authority() -> String:
+	return "customs" if combat.customs() else "navy"
 
 
 func _said(level: int, cells: Array, idle := false) -> Dictionary:

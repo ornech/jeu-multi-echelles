@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/definition.quest_template.v1.schema.json",
   "title": "definition.quest_template",
-  "description": "Defines a quest template: parcel to carry and its reply, items asked for, or band to drive away; rewards in items or whole credits, timing and text keys of its steps (QC-R1).",
+  "description": "Defines a quest template: parcel to carry and its reply, items asked for, band to drive away, or goods to smuggle; rewards in items or whole credits, timing and text keys of its steps (QC-R1).",
   "x-kinds": [
     "world"
   ],
@@ -41,6 +41,9 @@
       }
     },
     "hunt": {
+      "type": "boolean"
+    },
+    "smuggling": {
       "type": "boolean"
     },
     "rewards": {

@@ -542,8 +542,9 @@ impl PortIncidents {
                     self.wanted.remove(&(authority, target));
                 }
             }
-            // The navy collected in space what the police of its State was waiting for.
-            crate::interception::BAIL | crate::interception::FINED => {
+            // The navy collected in space what the police of its State was waiting for; the customs
+            // leave what a carrier could not pay to it.
+            crate::interception::BAIL | crate::interception::FINED | crate::customs::INSPECTED => {
                 if let (Some(authority), Some(target), Some(due), Some(paid)) = (
                     id("organization"),
                     id("character"),
