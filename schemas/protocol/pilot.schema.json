@@ -49,6 +49,10 @@
       "minItems": 2,
       "maxItems": 2
     },
+    "ground_ms": {
+      "type": "integer",
+      "description": "World time at which a vessel nobody steers is braked off the ground, once announced (specs/noyau/pilotage-auto-manuel.md, section 4.5). Absent without such a danger."
+    },
     "flight": {
       "type": "object",
       "additionalProperties": false,
@@ -179,6 +183,10 @@
         "emerged": {
           "type": "boolean",
           "description": "The approach after a jump: the vessel has just emerged where the flight starts. Absent means false."
+        },
+        "assisted": {
+          "type": "boolean",
+          "description": "A tug keeps the vessel off the ground and brings it to its destination (specs/noyau/pilotage-auto-manuel.md, section 4.5). Absent means false."
         },
         "manual": {
           "type": "object",

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.ground.avoided.v1.schema.json",
+  "title": "vessel.ground.avoided",
+  "description": "A vessel adrift or flown by hand is braked off the body in its way, then goes to a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "acceleration",
+    "assisted",
+    "fuel_kg"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the station the vessel then goes to."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Highest acceleration of the vessel on this flight, in mm/s2."
+    },
+    "assisted": {
+      "type": "integer",
+      "description": "1 when a tug brakes and brings back the vessel, 0 when its own engines do."
+    },
+    "fuel_kg": {
+      "type": "integer",
+      "description": "Fuel the flight takes, in kg: that of the vessel, or that the tug bills."
+    }
+  }
+}

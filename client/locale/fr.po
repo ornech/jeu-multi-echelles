@@ -4369,6 +4369,18 @@ msgstr "FREIN"
 msgid "client.alert.name.braking"
 msgstr "FREINAGE"
 
+msgid "client.alert.name.collision"
+msgstr "COLLISION"
+
+msgid "client.alert.body"
+msgstr "ASTRE"
+
+msgid "client.alert.name.tug"
+msgstr "REMORQUEUR"
+
+msgid "client.alert.engaged"
+msgstr "ENGAGÉ"
+
 msgid "client.alert.missed"
 msgstr "MANQUÉ"
 

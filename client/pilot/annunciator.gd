@@ -22,13 +22,17 @@ func _init(catalogue: RefCounted) -> void:
 
 ## The level of alert, 0 to 3, the cells to show, each [name, value], and whether they only tell
 ## that all is quiet. `dry`: the flight has run out of fuel. `braking`: the braking point of a flight
-## by hand, near or behind, {in_s, missed}; empty without one.
-func read(dry := false, braking := {}) -> Dictionary:
+## by hand, near or behind, {in_s, missed}; empty without one. `ground`: the body the vessel falls on,
+## {in_s} before it is braked, or {tug} once a tug holds it; empty without one.
+func read(dry := false, braking := {}, ground := {}) -> Dictionary:
 	if combat != null and combat.fighting():
 		return _said(Alarms.CAUTION if combat.approaching() or combat.warned() else Alarms.DANGER,
 				_fight())
 	if combat != null and combat.showing() and combat.outcome() != "":
 		return _said(0, _outcome())
+	if ground.has("in_s"):
+		return _said(Alarms.DANGER, [_cell("collision", _t("body")),
+				_cell("braking", _s(ground.in_s))])
 	if dry:
 		return _said(Alarms.DANGER, [_cell("fuel", Figures.mass(texts, 0.0))])
 	if radar != null and not radar.alerts.is_empty():
@@ -39,6 +43,8 @@ func read(dry := false, braking := {}) -> Dictionary:
 	if not braking.is_empty():
 		return _said(Alarms.CAUTION, [_cell("braking", _t("missed") if braking.missed
 				else _s(braking.in_s))])
+	if ground.has("tug"):
+		return _said(0, [_cell("tug", _t("engaged"))])
 	if combat != null and combat.summoned_by != "":
 		return _said(Alarms.CAUTION, [_cell("summons", combat.summoned_by),
 				_cell("transponder", _t("off")), _cell("delay", _s(combat.summons_s))])

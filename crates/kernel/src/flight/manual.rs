@@ -29,7 +29,7 @@ const AT_BRAKING_POINT: i64 = 2;
 /// Fraction bits of the axis.
 const AXIS: u32 = 30;
 /// A vessel left to itself in MANUAL drifts for good after 90 days: the same straight line.
-const LONGEST_MS: i64 = 90 * 86_400_000;
+pub(super) const LONGEST_MS: i64 = 90 * 86_400_000;
 /// The braking point is looked for by steps of an hour at most.
 const LONGEST_STEP_MS: i64 = 3_600_000;
 /// A vessel is too late when it needs more than the way left by one part in this many: the
@@ -47,7 +47,7 @@ pub(super) struct Manual {
     programmed_mm_s2: i64,
     /// The last tick at which the vessel can still brake, when there is one ahead.
     #[serde(skip_serializing_if = "Option::is_none")]
-    braking: Option<u64>,
+    pub(super) braking: Option<u64>,
     warned: bool,
     /// The vessel can no longer stop before its destination, and the engine said so.
     missed: bool,
@@ -189,7 +189,7 @@ impl Trip {
         })
     }
 
-    fn motion(&self, time_ms: i64) -> Result<Motion, FlightError> {
+    pub(super) fn motion(&self, time_ms: i64) -> Result<Motion, FlightError> {
         Ok(self.trajectory.motion(time_ms - self.departure_ms)?)
     }
 }
@@ -205,10 +205,13 @@ impl Flight {
     /// them too, unless the vessel `hides`: it then glides with cold engines.
     pub(crate) fn is_thrusting(&self, vessel: EntityId, hides: bool) -> bool {
         match self.flown(vessel) {
-            Some(trip) => trip
-                .manual
-                .as_ref()
-                .is_none_or(|manual| manual.setpoint != 0),
+            Some(trip) => {
+                !trip.assisted
+                    && trip
+                        .manual
+                        .as_ref()
+                        .is_none_or(|manual| manual.setpoint != 0)
+            }
             None => match self.courses.get(&vessel) {
                 Some(Course::Approaching { .. }) => !hides,
                 course => matches!(course, Some(Course::Circling(_))),
@@ -376,11 +379,13 @@ impl Flight {
             .map(Some)
     }
 
-    /// The flight of a vessel whose thrust can be commanded: neither a tug, nor a vessel on its
-    /// way to a jump.
+    /// The flight of a vessel whose thrust can be commanded: neither a tug, nor a vessel a tug
+    /// brings back, nor one on its way to a jump.
     fn steered(&self, vessel: EntityId) -> Result<&Trip, FlightError> {
         match self.courses.get(&vessel) {
-            Some(Course::Flying(trip)) if trip.clearance || trip.towed.is_some() => {
+            Some(Course::Flying(trip))
+                if trip.clearance || trip.towed.is_some() || trip.assisted =>
+            {
                 Err(FlightError::InManoeuvre)
             }
             Some(Course::Flying(trip)) => Ok(trip),

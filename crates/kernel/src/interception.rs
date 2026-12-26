@@ -1245,6 +1245,15 @@ impl Interceptions {
         );
     }
 
+    /// Adds damage to a vessel; the repair starts over.
+    fn harm(&mut self, vessel: EntityId, fresh: Damage, repair: u32, tick: u64) {
+        let damage = self
+            .damage(vessel, tick)
+            .map_or(fresh, |(earlier, _)| fresh.with(earlier));
+        let done = tick + u64::from(repair);
+        self.repairs.insert(vessel, Repair { damage, done });
+    }
+
     pub(crate) fn follow(&mut self, fact: &Fact) {
         let FactPayload::Declared(declared) = fact.payload() else {
             return;
@@ -1391,11 +1400,19 @@ impl Interceptions {
                 if fresh.is_none() {
                     return;
                 }
-                let done = tick + u64::from(policy.repair);
-                let damage = self
-                    .damage(vessel, tick)
-                    .map_or(fresh, |(earlier, _)| fresh.with(earlier));
-                self.repairs.insert(vessel, Repair { damage, done });
+                let repair = policy.repair;
+                self.harm(vessel, fresh, repair, tick);
+            }
+            // Braking at the last moment strains the engines; a tug spares them.
+            flight::GROUND_AVOIDED if declared.fields.get("assisted") == Some(&0) => {
+                let strained = Damage {
+                    propulsion: true,
+                    ..Damage::default()
+                };
+                let repair = policy.repair;
+                if let Some(vessel) = entity(declared, "vessel_id") {
+                    self.harm(vessel, strained, repair, tick);
+                }
             }
             BOUNTY => {
                 let amount = |name: &str| declared.fields.get(name).copied();

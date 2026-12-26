@@ -8449,8 +8449,10 @@ impl Kernel {
                 clearance: p.clearance,
                 braking: p.braking,
                 emerged: p.emerged,
+                assisted: p.assisted,
                 manual: p.manual,
             }),
+            ground_ms: state.flight.announced_ground(vessel, time_ms),
             vessel: self.pilot_vessel(vessel, time_ms),
             establishments: place
                 .into_iter()

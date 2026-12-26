@@ -715,6 +715,8 @@ func _follow_alarm(now: int) -> void:
 			causes[str(alert.blip.registration)] = int(alert.level)
 		if not _braking(now).is_empty():
 			causes["braking"] = Alarms.CAUTION
+		if _ground(now).has("in_s"):
+			causes["ground"] = Alarms.DANGER
 	alarms.take(causes, now)
 	sound.warn(alarms.sounding)
 	_red = alarms.level == Alarms.DANGER and (_red or alarms.sounding < Alarms.DANGER)
@@ -728,6 +730,17 @@ func _braking(now: int) -> Dictionary:
 		return {}
 	return {"missed": bool(hand.get("missed", false)), "in_s": maxf(float(hand.get("braking_ms", 0))
 			- sky.world_ms(now), 0.0) / 1000.0 / maxf(sky.time_rate, 0.001)}
+
+
+## The body a vessel nobody steers falls on (specs/noyau/pilotage-auto-manuel.md, 4.5): {in_s} from
+## the warning of the kernel to the braking off it, {tug} when a tug does it; empty otherwise.
+func _ground(now: int) -> Dictionary:
+	if not sky.on():
+		return {}
+	if sky.pilot.has("ground_ms"):
+		return {"in_s": maxf(float(sky.pilot.ground_ms) - sky.world_ms(now), 0.0) / 1000.0
+				/ maxf(sky.time_rate, 0.001)}
+	return {"tug": true} if bool(sky.pilot.get("flight", {}).get("assisted", false)) else {}
 
 
 ## The light of a submarine at action stations: red once the danger has been told, or silenced,
@@ -763,10 +776,15 @@ func _watch(now: int) -> void:
 	radar.circle = {} if unit == null else unit.screen.circle()
 
 
+## What presses the most, as the annunciator reads it.
+func alert_said(now: int) -> Dictionary:
+	return annunciator.read(sky.ran_dry(now), _braking(now), _ground(now))
+
+
 ## Shows what presses on the strips and the lamp. The last MFD and the strip of the dashboard tell
 ## what the game has to tell only when no alert is on.
 func _tell_alerts(now: int) -> void:
-	var said := annunciator.read(sky.ran_dry(now), _braking(now))
+	var said := alert_said(now)
 	var pressing: bool = said.level >= Alarms.CAUTION
 	var sounds := alarms.sounding >= Alarms.CAUTION
 	var yielding := annunciator.yielding()

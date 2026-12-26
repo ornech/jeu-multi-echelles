@@ -848,6 +848,8 @@ Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée
 | consigne de poussée (dix-millièmes de l'accélération maximale, 0 à 10 000) | `thrust setpoint` |
 | morceau de poussée (partie d'un vol entre deux changements de poussée, à accélération constante) | `thrust segment` |
 | top de freinage (dernier instant où la poussée maximale vers l'arrière arrête encore le vaisseau à destination) | `braking point` |
+| freinage de secours (le noyau arrête au dernier moment utile, devant un astre, un vaisseau qu'aucun plan ne conduit) | `ground avoidance` |
+| remorqueur d'office (remorqueur qui retient devant un astre un vaisseau incapable de freiner, facturé comme un dépannage) | `assisted` |
 | sortie du hangar (séquence visuelle entre le quai et le vol dégagé) | `hangar egress` |
 | phase visuelle du vol (état d'affichage d'une étape du trajet) | `flight display phase` |
 | panne sèche | `fuel exhaustion` |

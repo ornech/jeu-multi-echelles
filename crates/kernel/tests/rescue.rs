@@ -258,6 +258,8 @@ struct Told {
     delivered: i64,
     target_home: bool,
     rescuer_home: bool,
+    /// The target was kept off the ground meanwhile, by itself or by a tug: the rescuer goes home by itself.
+    recalled: bool,
     bills: Vec<i64>,
 }
 
@@ -274,6 +276,8 @@ fn told(kernel: &Kernel) -> Vec<Told> {
     // The consumption of the flight under way of each vessel, by vessel.
     let mut flown: BTreeMap<i64, i64> = BTreeMap::new();
     let mut bases: BTreeMap<i64, i64> = BTreeMap::new();
+    // The vessels a tug kept off the ground: it is billed apart, without a mission.
+    let mut tugged: Vec<&str> = Vec::new();
     for (fact, name, fields) in declared(kernel) {
         let vessel = fields.get("vessel_id").copied();
         let open = |m: &Told| !m.over();
@@ -301,6 +305,7 @@ fn told(kernel: &Kernel) -> Vec<Told> {
                     delivered: 0,
                     target_home: false,
                     rescuer_home: false,
+                    recalled: false,
                     bills: Vec::new(),
                 });
             }
@@ -339,6 +344,21 @@ fn told(kernel: &Kernel) -> Vec<Told> {
                     }
                 }
             }
+            market_support::GROUND_AVOIDED => {
+                if fields["assisted"] == 1 {
+                    tugged.push(fact.id());
+                }
+                let served = missions.iter_mut().filter(|m| !m.over());
+                for mission in served.filter(|m| Some(m.target) == vessel) {
+                    mission.target_home = true;
+                    mission.rescuer_home = true;
+                    mission.recalled = true;
+                }
+            }
+            BILLED
+                if fact
+                    .causation()
+                    .is_some_and(|cause| tugged.contains(&cause)) => {}
             BILLED => {
                 // Paid to the owner of the rescuer by that of the target.
                 let found = missions.iter_mut().rev().find(|m| {
@@ -383,8 +403,11 @@ fn check_balances(kernel: &Kernel, tick: u64) {
 
 /// Calls and failures drawn at random: the clients leave, refuel, cut their engine and call;
 /// nothing else moves a rescuer than the component. Returns the kernel and its last tick.
-fn random_run(seed: u64, check: &mut impl FnMut(&Kernel, u64)) -> (Kernel, u64) {
+fn random_run(seed: u64, watched: bool, check: &mut impl FnMut(&Kernel, u64)) -> (Kernel, u64) {
     let mut kernel = world_with(&RESCUERS);
+    if watched {
+        watch_the_ground(&mut kernel);
+    }
     for vessel in CLIENTS {
         fill(&mut kernel, 0, vessel, between(seed, vessel, 500, TANK)).expect("filled");
     }
@@ -450,10 +473,11 @@ fn told_targets(kernel: &Kernel) -> Vec<i64> {
 /// brings both vessels home and has the bill of section 3.7.
 #[test]
 fn de_t02_the_invariants_hold_on_random_runs() {
-    let (mut transfers, mut tows) = (0, 0);
-    for seed in 0..6 {
+    let (mut transfers, mut tows, mut tugged) = (0, 0, 0);
+    // The second half with the ground watched: a tug may end a mission before its time.
+    for seed in 0..12 {
         let mut seen = 0;
-        let (kernel, last) = random_run(seed, &mut |kernel, tick| {
+        let (kernel, last) = random_run(seed, seed >= 6, &mut |kernel, tick| {
             // The log is read again only once it has grown.
             if kernel.fact_log().len() != seen {
                 seen = kernel.fact_log().len();
@@ -466,19 +490,37 @@ fn de_t02_the_invariants_hold_on_random_runs() {
         for mission in &missions {
             assert!(mission.over(), "seed {seed}: {mission:?}");
             let fuel = mission.burned[0] + mission.burned[1] + mission.delivered;
-            assert_eq!(mission.bills, [fuel * PRICE], "seed {seed}: {mission:?}");
+            if !mission.recalled {
+                assert_eq!(mission.bills, [fuel * PRICE], "seed {seed}: {mission:?}");
+            }
             match mission.response {
                 1 => transfers += 1,
                 _ => tows += 1,
             }
         }
-        let bills = declared(&kernel)
+        let tugs = facts(&kernel, market_support::GROUND_AVOIDED)
             .iter()
-            .filter(|(_, name, _)| *name == BILLED)
+            .filter(|(_, fields)| fields["assisted"] == 1)
             .count();
-        assert_eq!(bills, missions.len(), "seed {seed}");
+        let of_missions: usize = missions.iter().map(|m| m.bills.len()).sum();
+        assert_eq!(
+            facts(&kernel, BILLED).len(),
+            of_missions + tugs,
+            "seed {seed}"
+        );
+        for rescuer in RESCUERS {
+            let state = state(&kernel, rescuer);
+            assert!(
+                matches!(state, VesselState::Moored { .. }),
+                "seed {seed}: {state:?}"
+            );
+        }
+        tugged += tugs;
     }
-    assert!(transfers > 5 && tows > 5, "{transfers} {tows}");
+    assert!(
+        transfers > 5 && tows > 5 && tugged > 0,
+        "{transfers} {tows} {tugged}"
+    );
 }
 
 /// DE-T04 (DE-I5): the same facts give the same missions, replayed in full or from a snapshot
@@ -486,7 +528,7 @@ fn de_t02_the_invariants_hold_on_random_runs() {
 #[test]
 fn de_t04_a_replay_gives_the_same_missions() {
     for seed in 0..3 {
-        let [first, second] = [0, 1].map(|_| random_run(seed, &mut |_, _| {}));
+        let [first, second] = [0, 1].map(|_| random_run(seed, seed == 2, &mut |_, _| {}));
         assert_eq!(first.0.fact_log(), second.0.fact_log(), "seed {seed}");
         assert_eq!(
             state_hash(&first.0, first.1),
@@ -833,4 +875,63 @@ fn de_t11_the_component_names_no_data_identifier() {
         }
     }
     assert!(literals > 10, "the guard must read the component");
+}
+
+fn watch_the_ground(kernel: &mut Kernel) {
+    let types = vec![market_support::fact_type(market_support::GROUND_AVOIDED)];
+    kernel
+        .record_rules(0, types, Vec::new())
+        .expect("admitted type");
+}
+
+/// A vessel run dry on its way down: a tug keeps it off the ground and brings it back. Its call
+/// is lifted, its owner pays the fuel of the tug, into debt if need be, and the rescuer that was
+/// coming goes home.
+#[test]
+fn a_vessel_kept_off_the_ground_by_a_tug_is_billed() {
+    let vessel = CLIENTS[0];
+    let mut kernel = world_with(&RESCUERS);
+    watch_the_ground(&mut kernel);
+    fill(&mut kernel, 0, vessel, 1_300).expect("filled");
+    program(&mut kernel, 0, vessel, P1, LIMIT / 2).expect("programmed");
+    kernel.advance_to(300).expect("advanced");
+    assert_eq!(facts(&kernel, STARTED).len(), 1, "a rescuer had left");
+    let avoided = facts(&kernel, market_support::GROUND_AVOIDED);
+    assert_eq!(avoided.len(), 1);
+    let (tick, avoided) = &avoided[0];
+    assert_eq!(avoided["assisted"], 1);
+    let amount = avoided["fuel_kg"] * PRICE;
+    assert!(amount > 1_000_000, "more than the owner has");
+    let bills = facts(&kernel, BILLED);
+    assert_eq!(bills.len(), 1);
+    assert_eq!(bills[0].0, *tick);
+    assert_eq!(bills[0].1["debtor"], owner(vessel));
+    assert_eq!(bills[0].1["amount"], amount);
+    assert_eq!(kernel.credit_balance(id(owner(vessel))), Some(0));
+    let owed: i64 = kernel
+        .debts(id(owner(vessel)))
+        .iter()
+        .map(|d| d.amount)
+        .sum();
+    assert_eq!(owed, amount - 1_000_000);
+    let lifted = facts(&kernel, "vessel.distress.cancelled");
+    assert_eq!(
+        lifted.iter().map(|(at, _)| *at).collect::<Vec<_>>(),
+        [*tick]
+    );
+    assert_eq!(
+        state(&kernel, vessel),
+        VesselState::Moored { station: id(P1) }
+    );
+    for rescuer in RESCUERS {
+        assert_eq!(
+            state(&kernel, rescuer),
+            VesselState::Moored { station: id(B1) }
+        );
+        assert_eq!(
+            kernel.fuel_on_board(EntityId(rescuer), 300 * TICK_MS),
+            Ok(TANK)
+        );
+    }
+    assert_eq!(kernel.check_live_state(), Ok(()));
 }

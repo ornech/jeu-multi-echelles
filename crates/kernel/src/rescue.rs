@@ -131,6 +131,8 @@ enum Stage {
     Outbound,
     /// The rescuer is alongside: the way back is to be flown.
     OnSite(Moment),
+    /// The target needs no help any more: the rescuer is to go home.
+    Recalled(Moment),
     Returning {
         /// Once home: its call is lifted, then the bill made.
         target: Berth,
@@ -151,12 +153,29 @@ struct Mission {
 }
 
 impl Mission {
-    /// Whether what happens to the vessel helped still matters: one whose tank is filled goes
-    /// where its pilot wants.
+    /// Whether what happens to the vessel helped still matters: one whose tank is filled, or that
+    /// is served, goes where its pilot wants.
     fn concerns(&self, vessel: EntityId) -> bool {
         self.target == vessel
-            && !(self.answer == Answer::Refuel && matches!(self.stage, Stage::Returning { .. }))
+            && match &self.stage {
+                Stage::Recalled(_)
+                | Stage::Returning {
+                    target: Berth::Served,
+                    ..
+                } => false,
+                Stage::Returning { .. } => self.answer != Answer::Refuel,
+                _ => true,
+            }
     }
+}
+
+/// A vessel kept off the ground: its call is lifted and, brought back by a tug, it is billed the
+/// fuel of the tug.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct Saved {
+    at: Moment,
+    destination: EntityId,
+    fuel: i64,
 }
 
 /// How far the refuelling a player asked for has got.
@@ -213,6 +232,11 @@ pub struct Rescue {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     requests: BTreeMap<EntityId, Moment>,
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    saved: BTreeMap<EntityId, Saved>,
     /// What the last look saw: the calling vessels that can be joined, and whether each is in
     /// flight; the rescuers that are free.
     #[serde(serialize_with = "as_pairs")]
@@ -547,9 +571,13 @@ impl Rescue {
             self.review = None;
         }
         self.requests.retain(|_, at| !over(at));
+        self.saved.retain(|_, saved| !over(&saved.at));
         // A mission whose next flight could not be written ends there.
         self.missions.retain(|_, mission| {
-            !matches!(&mission.stage, Stage::Leaving(at) | Stage::OnSite(at) if over(at))
+            !matches!(
+                &mission.stage,
+                Stage::Leaving(at) | Stage::OnSite(at) | Stage::Recalled(at) if over(at)
+            )
         });
         for mission in self.missions.values_mut() {
             if let Stage::Returning {
@@ -618,6 +646,8 @@ impl Rescue {
             }
             distress::DECLARED => self.review = Some(now()),
             credit::BILL_ISSUED => {
+                self.saved
+                    .retain(|_, saved| fact.causation() != Some(saved.at.cause.as_str()));
                 for mission in self.missions.values_mut() {
                     if let Stage::Returning { target, billed, .. } = &mut mission.stage
                         && target
@@ -665,6 +695,10 @@ impl Rescue {
         let Some(vessel) = named[0] else {
             return;
         };
+        if name == flight::GROUND_AVOIDED {
+            self.save(vessel, declared, &now);
+            return;
+        }
         for (&rescuer, mission) in &mut self.missions {
             let of_rescuer = vessel == rescuer;
             if !of_rescuer && !mission.concerns(vessel) {
@@ -692,6 +726,13 @@ impl Rescue {
                 }
                 (Stage::OnSite(_), flight::FUEL_TRANSFERRED) => {
                     mission.delivered = field(declared, "quantity").unwrap_or(0);
+                }
+                (Stage::Recalled(_), flight::RESUMPTION_PROGRAMMED) => {
+                    mission.stage = Stage::Returning {
+                        target: Berth::Served,
+                        rescuer: Berth::Away,
+                        billed: true,
+                    };
                 }
                 (Stage::OnSite(_), flight::RESUMPTION_PROGRAMMED) if of_rescuer => {
                     mission.burned[1] = flown();
@@ -728,6 +769,53 @@ impl Rescue {
                 _ => {}
             }
         }
+    }
+
+    /// A vessel kept off the ground goes to a station: whoever was coming to help it goes home.
+    fn save(&mut self, vessel: EntityId, avoidance: &DeclaredFact, now: &Moment) {
+        let read = |name| field(avoidance, name).ok();
+        self.missions.retain(|_, mission| {
+            !mission.concerns(vessel) || !matches!(mission.stage, Stage::Leaving(_))
+        });
+        for mission in self.missions.values_mut() {
+            if mission.concerns(vessel) {
+                mission.stage = Stage::Recalled(now.clone());
+            }
+        }
+        self.requests.remove(&vessel);
+        if let (Some(destination), Some(assisted), Some(fuel)) = (
+            read("destination").and_then(entity),
+            read("assisted"),
+            read("fuel_kg"),
+        ) {
+            let saved = Saved {
+                at: now.clone(),
+                destination,
+                fuel: if assisted == 0 { 0 } else { fuel },
+            };
+            self.saved.insert(vessel, saved);
+        }
+    }
+
+    /// The next fact owed about a vessel kept off the ground.
+    fn step_of_saved(
+        &self,
+        vessel: EntityId,
+        saved: &Saved,
+        around: &Around,
+    ) -> Option<ComponentFact> {
+        if around.distress.calls().any(|call| call.vessel == vessel) {
+            let fields = [("vessel_id", integer(vessel))];
+            return Some(component_fact(&saved.at, distress::CANCELLED, &fields));
+        }
+        // The tug is that of the service of the station, or else of the first one.
+        let (rescuer, service) = self
+            .services
+            .iter()
+            .find(|(_, service)| service.base == saved.destination)
+            .or_else(|| self.services.first_key_value())?;
+        let bill = self.bill_of(vessel, *rescuer, saved.fuel, service, around)?;
+        Some(component_fact(&saved.at, credit::BILL_ISSUED, &bill))
     }
 
     /// Ends the missions that have nothing left to do: both vessels home, the call lifted, the
@@ -777,7 +865,7 @@ impl Rescue {
             Stage::OnSite(at) => {
                 // Once the rescuer has left, only the target is to fly.
                 if !around.flight.is_alongside(rescuer, target) {
-                    return Self::departure_of_target(at, service, target, around);
+                    return Self::departure(at, service, target, around);
                 }
                 let back = around.flight.mission_return(
                     pair,
@@ -821,6 +909,12 @@ impl Rescue {
                 };
                 Some(component_fact(at, name, fields))
             }
+            Stage::Recalled(at) => {
+                if around.flight.is_flying(rescuer) {
+                    return Some(component_fact(at, flight::ENGINE_CUT, &[("vessel_id", id)]));
+                }
+                Self::departure(at, service, rescuer, around)
+            }
             Stage::Returning {
                 target: home,
                 rescuer: berth,
@@ -840,12 +934,7 @@ impl Rescue {
                         let fields = [("vessel_id", other)];
                         return Some(component_fact(at, distress::CANCELLED, &fields));
                     }
-                    let (debtor, creditor, amount) = self.bill(rescuer, mission, around)?;
-                    let fields = [
-                        ("debtor", integer(debtor)),
-                        ("creditor", integer(creditor)),
-                        ("amount", amount),
-                    ];
+                    let fields = self.bill(rescuer, mission, around)?;
                     (!billed).then(|| component_fact(at, credit::BILL_ISSUED, &fields))
                 });
                 let refill = berth.docked().and_then(|at| {
@@ -862,43 +951,60 @@ impl Rescue {
         }
     }
 
-    /// The flight back of a target once refuelled, at the acceleration its mass allows.
-    fn departure_of_target(
+    /// The flight of a vessel to the base of the service, at the acceleration its mass allows.
+    fn departure(
         at: &Moment,
         service: Service,
-        target: EntityId,
+        vessel: EntityId,
         around: &Around,
     ) -> Option<ComponentFact> {
         let allowed = around
             .flight
-            .acceleration_cap(target, around.flying.cargo)
+            .acceleration_cap(vessel, around.flying.cargo)
             .ok()?;
         let fields = [
-            ("vessel_id", integer(target)),
+            ("vessel_id", integer(vessel)),
             ("destination", integer(service.base)),
             ("acceleration", service.acceleration_mm_s2.min(allowed)),
         ];
         Some(component_fact(at, flight::RESUMPTION_PROGRAMMED, &fields))
     }
 
-    /// Who pays whom, and how much (section 3.7); none when no bill is due.
+    /// The bill of a mission (section 3.7); none when none is due.
     fn bill(
         &self,
         rescuer: EntityId,
         mission: &Mission,
         around: &Around,
-    ) -> Option<(EntityId, EntityId, i64)> {
-        let debtor = *self.owners.get(&mission.target)?;
-        let creditor = *self.owners.get(&rescuer)?;
-        around.credit.balance(debtor)?;
+    ) -> Option<[(&'static str, i64); 3]> {
         // A call for help pays the trip of the rescuer; a fuel request, only what it receives.
         let trip = match mission.answer {
             Answer::Refuel => 0,
             _ => mission.burned[0].checked_add(mission.burned[1])?,
         };
         let fuel = trip.checked_add(mission.delivered)?;
-        let amount = fuel.checked_mul(self.services.get(&rescuer)?.fuel_price)?;
-        (debtor != creditor && amount > 0).then_some((debtor, creditor, amount))
+        let service = self.services.get(&rescuer)?;
+        self.bill_of(mission.target, rescuer, fuel, service, around)
+    }
+
+    /// What the owner of a vessel owes that of its rescuer for some fuel.
+    fn bill_of(
+        &self,
+        target: EntityId,
+        rescuer: EntityId,
+        fuel: i64,
+        service: &Service,
+        around: &Around,
+    ) -> Option<[(&'static str, i64); 3]> {
+        let debtor = *self.owners.get(&target)?;
+        let creditor = *self.owners.get(&rescuer)?;
+        around.credit.balance(debtor)?;
+        let amount = fuel.checked_mul(service.fuel_price)?;
+        (debtor != creditor && amount > 0).then_some([
+            ("debtor", integer(debtor)),
+            ("creditor", integer(creditor)),
+            ("amount", amount),
+        ])
     }
 
     /// The next fact the services owe at `tick` or before, among those the other components
@@ -909,6 +1015,12 @@ impl Rescue {
         around: &Around,
         accepts: impl Fn(&DeclaredFact, u64) -> bool,
     ) -> Option<ComponentFact> {
+        let saved = self
+            .saved
+            .iter()
+            .filter_map(|(&vessel, saved)| self.step_of_saved(vessel, saved, around))
+            .filter(|step| step.tick <= tick && accepts(&step.fact, step.tick))
+            .min_by_key(|step| step.tick);
         let missions = self
             .missions
             .iter()
@@ -925,8 +1037,8 @@ impl Rescue {
             .iter()
             .filter(|(_, at)| at.tick <= tick)
             .find_map(|(&vessel, at)| self.start(vessel, Answer::Refuel, at, around));
-        // At one tick, a mission under way before a new one, and a request before the calls.
-        [missions, request, review]
+        // At one tick, a vessel just saved first, then a mission under way before a new one, and a request before the calls.
+        [saved, missions, request, review]
             .into_iter()
             .flatten()
             .min_by_key(|step| step.tick)

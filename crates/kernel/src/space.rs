@@ -710,6 +710,39 @@ impl Space {
         Ok(true)
     }
 
+    /// The first body a trajectory that starts at `start_ms`, in the frame of the system of
+    /// `near`, meets between two instants of it, and when.
+    pub(crate) fn grounded(
+        &self,
+        near: (EntityId, Option<EntityKind>),
+        flown: &Trajectory,
+        start_ms: i64,
+        (from, until): (i64, i64),
+        acceleration_mm_s2: i64,
+    ) -> Result<Option<(i64, Round)>, SpaceError> {
+        let route = Route {
+            bodies: &[],
+            acceleration_mm_s2,
+        };
+        let (mut first, mut until) = (None, until);
+        for body in self.system_bodies(self.track(near)?.system)? {
+            if let Some(at) = route.grounded(flown, start_ms, &body, (from, until))? {
+                until = at;
+                first = Some((at, body));
+            }
+        }
+        Ok(first)
+    }
+
+    /// Whether two places belong to one system.
+    pub(crate) fn same_system(
+        &self,
+        first: (EntityId, Option<EntityKind>),
+        second: (EntityId, Option<EntityKind>),
+    ) -> bool {
+        matches!((self.track(first), self.track(second)), (Ok(a), Ok(b)) if a.system == b.system)
+    }
+
     /// Distance between two places, in the frame of their system, or of their root when their
     /// systems differ (section 3.4).
     pub(crate) fn distance(

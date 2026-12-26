@@ -59,7 +59,7 @@ L'accélération du morceau est *a_max* × consigne / 10 000, selon le sens. C'e
 
 ### 4.3 Arrivée et arrêt
 
-Tant que le pilote agit, le noyau ne freine pas à sa place : les règles d'arrivée d'`ordre-de-depart.md` ne s'appliquent qu'en AUTO. Un vaisseau en MANUEL qui passe au point d'un lieu à une vitesse supérieure à la tolérance d'amarrage ne s'amarre pas : il continue. La collision vaisseau-astre reste calculée par le noyau (`2026-12-17-roles-client-et-moteur.md`). Le filet de sécurité est le top de freinage (section 4.4).
+Tant que le pilote agit, le noyau ne freine pas à sa place : les règles d'arrivée d'`ordre-de-depart.md` ne s'appliquent qu'en AUTO. Un vaisseau en MANUEL qui passe au point d'un lieu à une vitesse supérieure à la tolérance d'amarrage ne s'amarre pas : il continue. La collision vaisseau-astre reste calculée par le noyau (`2026-12-17-roles-client-et-moteur.md`), qui l'évite (section 4.5). Le filet de sécurité est le top de freinage (section 4.4).
 
 ### 4.4 Top de freinage, alarme et reprise en AUTO
 
@@ -73,6 +73,19 @@ Le **top de freinage** est le dernier instant où une poussée maximale vers l'a
 ### 4.4 Panne sèche
 
 Inchangée : à la panne, position et vitesse sont figées dans le fait, puis dérive en ligne droite (`drift_straight_line`).
+
+### 4.5 Astre sur la route : freinage de secours
+
+Règle de JF du 2026-12-26 (`docs/decisions/2026-12-26-freinage-de-secours.md`). Elle vaut pour tout vaisseau qu'aucun plan ne conduit : en MANUEL, à la dérive, à couple d'un autre ou en rond autour d'un point.
+
+1. **Veille.** Quand la route d'un tel vaisseau change, le noyau cherche le premier astre qu'elle touche, sur 90 jours au plus, puis le dernier tick auquel une poussée maximale contre la vitesse, vue de l'astre, arrête encore le vaisseau à 1 km du sol au moins. La reprise en AUTO de la section 4.4, si elle vient avant, met fin à la recherche.
+2. **Alarme.** L'instant du freinage est annoncé avec le préavis du top de freinage. Aucun fait : il se déduit de l'état, le message `pilot` le porte (`ground_ms`).
+3. **Freinage.** Au tick trouvé, si rien n'a changé, le noyau écrit `vessel.ground.avoided.v1` (`assisted` = 0) : le vaisseau s'arrête, puis va à sa destination si elle est dans le même système et que le carburant suffit, sinon au lieu le plus proche. Le reste du vol est un trajet ordinaire. Sa propulsion est endommagée, comme après un combat, et se répare de même.
+4. **Remorqueur d'office.** Si le vaisseau ne peut plus freiner seul (réservoir vide, propulsion en panne, vitesse trop grande), le même fait porte `assisted` = 1 : un remorqueur le retient et le mène au lieu le plus proche. Son carburant n'est pas entamé, sa propulsion n'est pas endommagée. La facture est décrite en 3.12 de `service-de-depannage.md`.
+
+Exemple : une navette à sec dérive vers la Lune à 3 km/s. L'alarme sonne 30 s avant l'instant limite ; à cet instant, un remorqueur la retient et la mène à la station la plus proche.
+
+Une partie dont les définitions de faits ne contiennent pas `vessel.ground.avoided` n'est pas veillée : le vaisseau y traverse l'astre, comme avant.
 
 ## 5. Ce qui change dans l'état et les faits
 
@@ -89,6 +102,7 @@ Inchangée : à la panne, position et vitesse sont figées dans le fait, puis d�
 | `manual_fixed_axis` | MANUEL pousse sur l'axe de la destination du plan quitté | cap piloté |
 | `instant_thrust_change` | la poussée change sans montée en régime | inertie du réacteur, limites de variation |
 | `instant_reversal` | inversion sans durée (inchangée) | durée d'inversion |
+| `rescue_always_in_time` | le remorqueur d'office arrive toujours à temps, quelle que soit la distance, avec la poussée qu'il faut | dépanneurs du monde, délai réel, perte du vaisseau |
 | `braking_point_full_thrust` | le top suppose un freinage à *a_max* sur l'axe, sans inversion durable ni gravité | freinage réel (durée d'inversion, gravité) |
 
 ## 7. Invariants et critères d'acceptation
@@ -106,9 +120,13 @@ Inchangée : à la panne, position et vitesse sont figées dans le fait, puis d�
 - **PM-T8** MANUEL, action trop tardive : `braking_missed`, le vaisseau reste en MANUEL.
 - **PM-T3** MANUEL, consigne 0 : vaisseau à la dérive sans panne ; consigne maximale « arrière » : décélère.
 - **PM-T4** MANUEL, passage sur un lieu trop vite : pas d'amarrage.
+- **PM-T9** À la dérive vers un astre, avec du carburant : le vaisseau freine seul, reste à plus de 1 km du sol et arrive à un lieu.
+- **PM-T10** Même route sans carburant ou trop vite : un remorqueur le retient, son propriétaire est facturé, le reste en dette.
+- **PM-T11** Un freinage de secours endommage la propulsion ; un remorqueur, non.
+- **PM-T12** L'instant du freinage n'est annoncé que pendant le préavis ; une manœuvre du pilote qui dégage la route lève l'alarme.
 - **PM-T5** Rejeu identique avec trois changements de consigne à des ticks différents.
 
-Les scénarios sont dans `crates/kernel/tests/features/pilotage_auto_manuel.feature` ; ils reprennent PM-T1 à PM-T8.
+Les scénarios sont dans `crates/kernel/tests/features/pilotage_auto_manuel.feature` ; ils reprennent PM-T1 à PM-T8. PM-T9 à PM-T12 sont des tests Rust (`crates/kernel/tests/ground.rs`, `rescue.rs`, `crates/server/tests/interception.rs`).
 
 ## 8. Réponses de JF
 
@@ -122,7 +140,7 @@ Aucune question restante.
 - **Préavis** : 30 s vécues par le joueur, soit 720 s du monde (12 ticks) au rythme 24 ; donnée `preavis_de_freinage` de la limite de vol. Trente secondes du monde dureraient à peine plus d'une seconde devant l'écran.
 - **Refus** `thrust.in_manoeuvre` : pendant un dégagement, un remorquage ou le freinage qui précède un saut, la manette ne commande pas. `thrust.not_pilot` est rendu par le contrôle des droits du poste, commun à tous les ordres du vaisseau.
 - **Horizon** : un vol à la main est calculé sur 90 jours au plus ; le client ne montre jamais cet horizon comme une arrivée.
-- **Client** : la manette se tire vers l'avant ou vers l'arrière depuis le zéro central ; AUTO rend le vol au calculateur. L'alarme de freinage est la cellule « FREINAGE » et ses secondes, dans la bande d'état, au niveau de prudence.
+- **Client** : la manette se tire vers l'avant ou vers l'arrière depuis le zéro central ; AUTO rend le vol au calculateur. L'alarme de freinage est la cellule « FREINAGE » et ses secondes, dans la bande d'état, au niveau de prudence. L'astre sur la route est « COLLISION : ASTRE » et « FREINAGE » avec ses secondes, au niveau de danger ; le remorqueur, « REMORQUEUR : ENGAGÉ », sans alarme.
 
 ## 9. Termes au glossaire
 

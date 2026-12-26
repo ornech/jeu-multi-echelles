@@ -1008,6 +1008,7 @@ impl Connection {
             velocity_mm_s: None,
             flight: None,
             vessel: None,
+            ground_ms: None,
             establishments: Vec::new(),
         };
         let kernel::PilotView::On(image) = port.pilot_view(character, time_ms) else {
@@ -1022,6 +1023,7 @@ impl Connection {
             y_m: Some(image.position.y_m),
             velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
             flight: image.flight.map(pilot_flight).map(Box::new),
+            ground_ms: image.ground_ms,
             establishments: image
                 .establishments
                 .into_iter()
@@ -2162,6 +2164,7 @@ fn pilot_flight(f: kernel::PilotFlight) -> PilotFlight {
         clearance: f.clearance,
         braking: f.braking,
         emerged: f.emerged,
+        assisted: f.assisted,
         manual: f.manual.map(pilot_thrust),
     }
 }

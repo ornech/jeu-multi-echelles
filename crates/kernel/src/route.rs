@@ -43,6 +43,8 @@ const TURNING_TENTHS: i128 = 7;
 const GRAZE_NM: i128 = 1_000 * NM_PER_M;
 /// The search for a crossing never moves on by less.
 const SHORTEST_STEP_MS: i64 = 100;
+/// Nor by more, while a vessel comes out of a body.
+const LONGEST_STEP_MS: i64 = 60_000;
 
 /// How a trip starts or ends.
 #[derive(Clone, Copy)]
@@ -370,8 +372,9 @@ impl Route<'_> {
         body: &Round,
         until: i64,
     ) -> Result<Option<i64>, SpaceError> {
+        let hidden = i128::from(body.radius_m) * NM_PER_M - GRAZE_NM;
         for end in [0, flown.duration_ms] {
-            if Self::gap(flown, time_ms, body, end)?.0 <= 0 {
+            if Self::gap((flown, time_ms), (body, hidden), end)?.0 <= 0 {
                 return Ok(None);
             }
         }
@@ -387,32 +390,82 @@ impl Route<'_> {
         body: &Round,
         until: i64,
     ) -> Result<Option<i64>, SpaceError> {
-        let thrust = 2 * i128::from(self.acceleration_mm_s2);
-        let mut at = 0;
+        let hidden = i128::from(body.radius_m) * NM_PER_M - GRAZE_NM;
+        self.below((flown, time_ms), (body, hidden), (0, until))
+    }
+
+    /// When the vessel meets the ground of a body between two instants. One that starts within
+    /// the body meets it only once it stops coming out of it.
+    pub(crate) fn grounded(
+        &self,
+        flown: &Trajectory,
+        time_ms: i64,
+        body: &Round,
+        (from, until): (i64, i64),
+    ) -> Result<Option<i64>, SpaceError> {
+        let ground = i128::from(body.radius_m) * NM_PER_M;
+        let mut at = from;
         while at < until {
-            let (gap, speed) = Self::gap(flown, time_ms, body, at)?;
+            let (vessel, centre) = (flown.motion(at)?, body.motion(time_ms + at)?);
+            let (away, speed) = (minus(&vessel, &centre), difference(&vessel, &centre));
+            let depth = ground - length(away);
+            if depth < 0 {
+                return self.below((flown, time_ms), (body, ground), (at, until));
+            }
+            if dot(away, speed) < 0 {
+                return Ok(Some(at));
+            }
+            let out = i64::try_from(depth / length(speed).max(1)).unwrap_or(until);
+            at += out.clamp(SHORTEST_STEP_MS, LONGEST_STEP_MS);
+        }
+        Ok(None)
+    }
+
+    /// Whether the vessel stays at least `height_nm` above the ground of a body.
+    pub(crate) fn keeps_above(
+        &self,
+        flown: &Trajectory,
+        time_ms: i64,
+        body: &Round,
+        height_nm: i128,
+    ) -> Result<bool, SpaceError> {
+        let reach = i128::from(body.radius_m) * NM_PER_M + height_nm;
+        let span = (0, flown.duration_ms + 1);
+        self.below((flown, time_ms), (body, reach), span)
+            .map(|at| at.is_none())
+    }
+
+    /// When the vessel is first within `reach` of the centre of a body, between two instants.
+    fn below(
+        &self,
+        (flown, time_ms): (&Trajectory, i64),
+        (body, reach): (&Round, i128),
+        (from, until): (i64, i64),
+    ) -> Result<Option<i64>, SpaceError> {
+        let thrust = 2 * i128::from(self.acceleration_mm_s2);
+        let mut at = from;
+        while at < until {
+            let (gap, speed) = Self::gap((flown, time_ms), (body, reach), at)?;
             if gap <= 0 {
                 return Ok(Some(at));
             }
             let square = speed.pow(2).saturating_add(thrust.saturating_mul(gap));
             let fall = 2 * gap / (speed + isqrt(square)).max(1);
-            at += i64::try_from(fall).unwrap_or(until).max(SHORTEST_STEP_MS);
+            at = at.saturating_add(i64::try_from(fall).unwrap_or(until).max(SHORTEST_STEP_MS));
         }
         Ok(None)
     }
 
-    /// How far from the ground of a body a flight is after `at`, a graze apart, and its speed seen
+    /// How far from the circle `reach` around a body a flight is after `at`, and its speed seen
     /// from that body.
     fn gap(
-        flown: &Trajectory,
-        time_ms: i64,
-        body: &Round,
+        (flown, time_ms): (&Trajectory, i64),
+        (body, reach): (&Round, i128),
         at: i64,
     ) -> Result<(i128, i128), SpaceError> {
-        let hidden = i128::from(body.radius_m) * NM_PER_M - GRAZE_NM;
         let (vessel, body) = (flown.motion(at)?, body.motion(time_ms + at)?);
         let speed = length(difference(&vessel, &body));
-        Ok((length(minus(&vessel, &body)) - hidden, speed))
+        Ok((length(minus(&vessel, &body)) - reach, speed))
     }
 
     /// The vessel seen from a body at both ends of a flight: where it is, and its velocity.
@@ -632,12 +685,12 @@ fn nearest(from: Vector, to: Vector) -> Vector {
     [0, 1].map(|axis| from[axis] + ((ahead[axis] * along) >> UNIT))
 }
 
-fn minus(a: &Motion, b: &Motion) -> Vector {
+pub(crate) fn minus(a: &Motion, b: &Motion) -> Vector {
     [0, 1].map(|axis| a.position_nm[axis] - b.position_nm[axis])
 }
 
 /// The velocity of `a` seen from `b`.
-fn difference(a: &Motion, b: &Motion) -> Vector {
+pub(crate) fn difference(a: &Motion, b: &Motion) -> Vector {
     [0, 1].map(|axis| i128::from(a.velocity_um_s[axis]) - i128::from(b.velocity_um_s[axis]))
 }
 

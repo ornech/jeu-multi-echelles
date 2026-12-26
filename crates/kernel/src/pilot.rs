@@ -27,6 +27,9 @@ pub struct PilotImage {
     /// (x, y) in mm/s; zero out of a flight.
     pub velocity_mm_s: (i64, i64),
     pub flight: Option<PilotFlight>,
+    /// When a vessel nobody steers is braked off the ground, once announced
+    /// (specs/noyau/pilotage-auto-manuel.md, section 4.5).
+    pub ground_ms: Option<i64>,
     /// `None` when the class of the vessel lacks a property of the convention of the flight
     /// (specs/noyau/mfd-pilote.md, section 3.1).
     pub vessel: Option<PilotVessel>,
@@ -198,4 +201,6 @@ pub struct PilotFlight {
     pub braking: bool,
     /// The approach after a jump: the vessel has just emerged where the flight starts.
     pub emerged: bool,
+    /// A tug keeps the vessel off the ground and brings it to its destination.
+    pub assisted: bool,
 }

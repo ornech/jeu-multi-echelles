@@ -9,6 +9,7 @@
 - Source des règles : `aucune` ; statut DÉCISION DE CONCEPTION
 - Code : fait le 2026-11-29 (DE-T01 à T11, scénarios DE-S1 à S5, marqués validés par JF)
 - Mise à jour du 2026-12-24 : plein demandé en vol par un joueur (section 3.11), `docs/decisions/2026-12-24-ravitaillement-en-vol.md` (proposée)
+- Mise à jour du 2026-12-26 : vaisseau retenu devant un astre (section 3.12), `docs/decisions/2026-12-26-freinage-de-secours.md` (proposée)
 
 ## 1. Objet
 
@@ -192,6 +193,14 @@ De la demande à la fin du plein, le vaisseau dérive et tout départ est refus�
 **Facture.** Montant = carburant transféré × prix du service ; le trajet reste à la charge du transporteur. Une somme supérieure au solde devient une dette, comme pour toute facture (`specs/noyau/credits-et-achats.md`).
 
 Un dépanneur ne prend aucun contrat de fret.
+
+### 3.12 Vaisseau retenu devant un astre
+
+Au fait `vessel.ground.avoided` (`specs/noyau/pilotage-auto-manuel.md`, 4.5), au même tick :
+
+1. l'appel en cours du vaisseau est levé, qu'il ait freiné seul ou non ;
+2. le dépanneur en route vers lui, ou à couple sans avoir fini, est rappelé : coupure, puis reprise vers sa base. Une mission pas encore partie est abandonnée. Aucune des deux n'est facturée ;
+3. si un remorqueur a retenu le vaisseau, son propriétaire paie le carburant que le vaisseau aurait brûlé × prix du service basé au lieu d'arrivée, à défaut du premier service. Le reste devient une dette. Sans service au monde, rien n'est dû.
 
 ## 4. Simplifications
 

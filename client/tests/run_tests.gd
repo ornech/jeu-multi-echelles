@@ -5229,6 +5229,32 @@ func test_braking_warned() -> bool:
 	return true
 
 
+## The body the vessel falls on: the danger, with the seconds before it is braked, over the braking
+## of the plan; then the tug, told without an alarm.
+func test_ground_warned() -> bool:
+	var flight := _hand_flight()
+	flight.manual.warned = true
+	var message := _pilot_message_at(10080000, flight)
+	message.ground_ms = 10080000 + 480000
+	var view: PilotView = await _drawn_pilot(message)
+	view.show()
+	await process_frame
+	var seconds := ceili(480.0 / view.sky.time_rate)
+	var said: Dictionary = view.alert_said(Time.get_ticks_msec())
+	expect(said.level == Alarms.DANGER and said.cells == [["COLLISION", "ASTRE"],
+			["FREINAGE", "%d s" % seconds]], "the strip says %s" % [said])
+	expect(view.alarms.sounding == Alarms.DANGER, "no alarm for the ground")
+	flight = _flight()
+	flight.assisted = true
+	view.take_pilot(_pilot_message_at(10080000, flight), Time.get_ticks_msec())
+	await process_frame
+	said = view.alert_said(Time.get_ticks_msec())
+	expect(said.level == 0 and said.cells == [["REMORQUEUR", "ENGAGÉ"]], "a tug says %s" % [said])
+	expect(view.alarms.sounding == 0, "an alarm for the tug")
+	view.free()
+	return true
+
+
 ## The cockpit follows the vessel without a key pressed: the keys of each page, the gas lever at what
 ## the engines give, the answer to an order that goes after a while, no figure of an absent engine.
 func test_cockpit_follows_the_vessel() -> bool:

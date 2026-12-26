@@ -60,10 +60,15 @@ pub fn credit_types() -> Vec<FactTypeDefinition> {
     .collect()
 }
 
-/// The fact types of the flights, which a world with a flight limit or filled tanks adds.
+/// Keeps the vessels nobody steers off the ground.
+pub const GROUND_AVOIDED: &str = "vessel.ground.avoided";
+
+/// The fact types of the flights, which a world with a flight limit or filled tanks adds. The
+/// ground is not watched: the stations of the test worlds stand at the centre of their body.
 pub fn flight_types() -> Vec<FactTypeDefinition> {
     kernel::Flight::fact_types()
         .iter()
+        .filter(|fact| fact.name != GROUND_AVOIDED)
         .map(|fact| versioned_type(&fact.name, fact.version))
         .collect()
 }

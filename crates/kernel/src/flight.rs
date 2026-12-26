@@ -25,11 +25,14 @@ use crate::time::TickDuration;
 use crate::trajectory::{FlightLeg, Motion, Trajectory, whole};
 
 mod circling;
+mod ground;
 mod manual;
 mod mission;
 
 pub(crate) use circling::CIRCLING_PROGRAMMED;
 use circling::Circling;
+pub(crate) use ground::GROUND_AVOIDED;
+use ground::Ground;
 use manual::Manual;
 pub use manual::ManualThrust;
 pub(crate) use manual::{BRAKING_ALARM, BRAKING_MISSED, THRUST_CHANGED};
@@ -310,6 +313,8 @@ pub struct FlightProgress {
     pub braking: bool,
     /// The approach after a jump: the vessel has just emerged where the flight starts.
     pub emerged: bool,
+    /// A tug keeps the vessel off the ground and brings it to its destination.
+    pub assisted: bool,
     /// The thrust of a vessel flown by hand: `end_ms` is then no arrival.
     pub manual: Option<ManualThrust>,
 }
@@ -343,6 +348,9 @@ struct Trip {
     /// The vessel this flight takes along.
     #[serde(skip_serializing_if = "Option::is_none")]
     towed: Option<EntityId>,
+    /// Flown by a tug that keeps the vessel off the ground of a body: its own engines are cold.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    assisted: bool,
     /// A clearance before a jump: `destination` is the station of the jump, `target` the
     /// point the vessel stops at.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
@@ -719,6 +727,12 @@ pub struct Flight {
     /// Index: the tick at which the engine writes the next fact of a vessel.
     #[serde(skip)]
     due: BTreeSet<(u64, EntityId)>,
+    /// Whether the world defines the fact of an avoided ground: an older world has no such watch.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    watches_ground: bool,
+    /// Index: the vessels nobody steers, and when the engine keeps each off the ground.
+    #[serde(skip)]
+    grounds: BTreeMap<EntityId, Ground>,
 }
 
 /// Where a vessel is moored: the station, and its dock when numbered.
@@ -945,7 +959,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 22] {
+    pub fn fact_types() -> [TypeRef; 23] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -969,6 +983,7 @@ impl Flight {
             THRUST_CHANGED,
             BRAKING_ALARM,
             BRAKING_MISSED,
+            GROUND_AVOIDED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -1000,6 +1015,7 @@ impl Flight {
             CLEARANCE_COMPLETED,
             BRAKING_ALARM,
             BRAKING_MISSED,
+            GROUND_AVOIDED,
         ]
         .contains(&fact.name.as_str())
     }
@@ -2493,6 +2509,9 @@ impl Flight {
         around: &Around,
     ) -> Option<(EntityId, Option<Berth>)> {
         match fact.payload() {
+            FactPayload::FactTypeDefined(definition) if definition.name == GROUND_AVOIDED => {
+                self.watches_ground = true;
+            }
             FactPayload::FlightLimitDefined {
                 max_acceleration,
                 braking_notice_ms,
@@ -2549,6 +2568,7 @@ impl Flight {
                             .map(|station| (station, around.entities.dock_of(vessel)))
                     });
                 let berth = self.follow_flight(fact, declared, around);
+                self.watch_grounds(fact.id(), fact.tick(), around);
                 // A vessel that leaves its dock frees it.
                 if let (Some((station, dock)), Some((_, None))) = (freed, berth) {
                     self.call_holder(station, dock, fact.id(), fact.tick(), around);
@@ -2687,6 +2707,7 @@ impl Flight {
             THRUST_CHANGED => self.change_thrust(vessel, declared, fact.id(), around, tick)?,
             BRAKING_ALARM => self.follow_braking(vessel, false, around, tick)?,
             BRAKING_MISSED => self.follow_braking(vessel, true, around, tick)?,
+            GROUND_AVOIDED => self.follow_avoidance(vessel, declared, fact.id(), around, tick)?,
             JUMP_PROGRAMMED => {
                 let trip = self.plan_braking(declared, around, tick, fact.id()).ok()?;
                 let (burned, _) = self.launched(vessel, around, tick).ok()?;
@@ -2921,7 +2942,13 @@ impl Flight {
     /// The next fact the engine owes a vessel at `tick` or before: how its flight ends, or
     /// its docking. By tick, then by vessel.
     pub(crate) fn next_due(&self, tick: u64, around: &Around) -> Option<ComponentFact> {
-        let (at, vessel) = self.due.first().copied().filter(|&(at, _)| at <= tick)?;
+        let first = self.due.first().copied().filter(|&(at, _)| at <= tick);
+        // What a flight planned comes before what nobody steers.
+        let sooner = first.map_or(tick, |(at, _)| at.saturating_sub(1));
+        if let Some(avoided) = self.next_avoidance(sooner, around) {
+            return Some(avoided);
+        }
+        let (at, vessel) = first?;
         let owed = self.owed(at, vessel, around);
         Some(owed.expect("a programmed flight was computed up to its end"))
     }
@@ -3189,6 +3216,7 @@ impl Flight {
             clearance: trip.clearance,
             braking: trip.jump_overdrive_pct.is_some(),
             emerged: false,
+            assisted: trip.assisted,
             manual: Self::thrust_shown(trip, time_ms, around)?,
         }))
     }
@@ -3239,6 +3267,7 @@ impl Flight {
             clearance: false,
             braking: false,
             emerged: true,
+            assisted: false,
             manual: None,
         }))
     }
@@ -3426,6 +3455,7 @@ impl Trip {
             pursuit: false,
             beside: false,
             towed: None,
+            assisted: false,
             clearance: false,
             jump_overdrive_pct: None,
             jump_orbit: None,

@@ -11,6 +11,10 @@ use kernel::{
 use world::starting::StartingWorld;
 
 const DEPARTURE: u64 = 10;
+
+fn time_of(tick: u64) -> i64 {
+    i64::try_from(tick).unwrap() * 60_000
+}
 const NOTICE: &str = "station.police.wanted.issued";
 /// A container put aboard by the test: the vessel starts without any.
 const CONTAINER: EntityId = EntityId(990_000_000);
@@ -1466,6 +1470,18 @@ impl Voyage {
             .expect("commanded");
     }
 
+    /// When the vessel is to be kept off the ground, once its pilot is told.
+    fn ground(&self, tick: u64) -> Option<i64> {
+        match self.kernel.pilot_view(self.player, time_of(tick)) {
+            PilotView::On(image) => image.ground_ms,
+            _ => None,
+        }
+    }
+
+    fn damaged(&self, tick: u64) -> Option<(Damage, u64)> {
+        self.kernel.interception_of(self.player, tick)?.damage
+    }
+
     fn signature(&self, tick: u64) -> u32 {
         self.kernel
             .interception_of(self.player, tick)
@@ -1638,4 +1654,51 @@ fn an_approach_is_quiet_for_a_vessel_that_sends_nothing() {
     assert_eq!(voyage.signature(jumped), 70);
     voyage.radar(jumped, false);
     assert_eq!(voyage.signature(jumped), 25);
+}
+
+/// PM-T11 and PM-T12 (specs/noyau/pilotage-auto-manuel.md, section 4.5): a pilot who lets the
+/// vessel drift towards a body is told of it for the notice of a braking, then the vessel saves
+/// itself at the cost of its engines, which the crew repairs.
+#[test]
+fn a_vessel_drifting_to_the_ground_brakes_and_damages_its_engines() {
+    const CUT: u64 = DEPARTURE + 20;
+    const NOTICE_MS: i64 = 720_000;
+    // A place that turns with its body stands on the ground.
+    let (_, berth, _) = moored();
+    let world = Voyage::under(everywhere(0), true);
+    let places = world.kernel.docks().into_iter();
+    let grounds: Vec<String> = places
+        .filter(|(place, _, _)| *place != berth)
+        .filter(|(place, _, _)| matches!(world.kernel.stand(*place), Some((false, _, _))))
+        .map(|(_, name, _)| name)
+        .collect();
+    // Some ways, cut short, miss the body: the first that meets it is watched.
+    let falling = |name: String| {
+        let mut voyage = Voyage::under(everywhere(0), true);
+        voyage.kernel.advance_to(DEPARTURE).unwrap();
+        voyage.order_departure(DEPARTURE, name).ok()?;
+        voyage.kernel.advance_to(CUT).unwrap();
+        voyage.submit(CUT, IntentBody::NavReset).ok()?;
+        let told = (CUT + 1..CUT + 100).find(|tick| {
+            voyage.kernel.advance_to(*tick).unwrap();
+            voyage.ground(*tick).is_some()
+        })?;
+        Some((voyage, told))
+    };
+    let (mut voyage, told) = grounds.into_iter().find_map(falling).expect("no ground");
+
+    let at = voyage.ground(told).unwrap();
+    assert!((1..=NOTICE_MS).contains(&(at - time_of(told))));
+    let braked = (told + 1..=told + 20)
+        .find(|tick| {
+            voyage.kernel.advance_to(*tick).unwrap();
+            assert!(voyage.ground(*tick).is_none_or(|same| same == at));
+            voyage.damaged(*tick).is_some()
+        })
+        .expect("no braking");
+    assert!(time_of(braked) <= at && voyage.ground(braked).is_none());
+    let (damage, repaired) = voyage.damaged(braked).unwrap();
+    assert!(damage.propulsion && !damage.turret && !damage.radar);
+    voyage.kernel.advance_to(repaired).unwrap();
+    assert!(voyage.damaged(repaired).is_none());
 }

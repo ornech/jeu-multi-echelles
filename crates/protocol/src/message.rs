@@ -863,6 +863,10 @@ pub enum ServerMessage {
         /// What PROP and DATA show (specs/noyau/mfd-pilote.md, section 3.1).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         vessel: Option<PilotVessel>,
+        /// When a vessel nobody steers is braked off the ground, once announced
+        /// (specs/noyau/pilotage-auto-manuel.md, section 4.5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ground_ms: Option<i64>,
         /// The establishment left and the one reached, as the windshield shows them.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         establishments: Vec<PilotEstablishment>,
@@ -1263,6 +1267,9 @@ pub struct PilotFlight {
     /// The approach after a jump: the vessel has just emerged where the flight starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub emerged: bool,
+    /// A tug keeps the vessel off the ground and brings it to `to`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub assisted: bool,
     /// The thrust the pilot commands; none while the engine flies the plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manual: Option<PilotThrust>,
