@@ -70,7 +70,8 @@ La touche de page PLAN s'ajoute après COMM (`client/data/pilote.json`). La page
 
 - la ligne de recherche et, dessous, au plus 12 stations dont le nom ou le libellé du corps contient le texte tapé, sans tenir compte de la casse ni des accents ; la station choisie est mise en évidence ; la station de `berth` n'apparaît pas ;
 - pour la station choisie : son corps, la distance actuelle, la durée et le carburant brûlé estimés à l'accélération réglée, le carburant restant à l'arrivée, ou « PANNE SÈCHE PRÉVUE » s'il manque ;
-- « HORS DE PORTÉE » au lieu de l'estimation quand le corps central de la station (son corps, ou le centre de celui-ci donné par `sky`) n'est pas le repère `frame` du vaisseau ; DÉPART est alors inactive ;
+- pour une station hors du système du vaisseau, que les moteurs ne quittent pas : l'estimation du saut seulement ; DÉPART est la même touche (`saut-et-emergence.md`, règle 1 bis) ;
+- pour la destination du vaisseau, l'état de la ligne : DÉGAGÉE, ou le nom de l'obstacle ;
 - la dernière réponse à un ordre : « ORDRE ACCEPTÉ » ou le texte du refus.
 
 Touches latérales :
@@ -79,10 +80,8 @@ Touches latérales :
 | --- | --- |
 | RECH. | ouvre la saisie : les caractères tapés vont à la recherche, Retour arrière efface, Entrée ou Échap ferment la saisie ; pendant la saisie, E et Échap n'ont pas leur effet habituel |
 | DEST ↑ / DEST ↓ | station précédente ou suivante de la liste filtrée |
-| ACC − / ACC + | cran précédent ou suivant de `accelerations_mm_s2` (`client/data/pilote.json`), parmi ceux qui ne dépassent pas `max_acceleration_mm_s2` |
-| DÉPART | envoie l'ordre pour la station choisie et le cran réglé ; inactive sans station choisie ou hors de portée |
-
-Les crans de départ : 500, 1 000, 2 000, 3 000, 5 000 et 9 810 mm/s² ; réglage d'affichage, non valeur du monde. Le cran réglé à l'ouverture est le plus grand permis qui ne dépasse pas 1 000 mm/s².
+| PROFIL | profil de trajet suivant (`profils-de-trajet.md`), puis retour au premier |
+| DÉPART | envoie l'ordre pour la station choisie et le profil réglé ; inactive sans station choisie |
 
 **Estimation de la page.** Calcul d'affichage du client : la distance *L* va du vaisseau au corps de la station, positions calculées depuis `sky` à l'heure affichée ; durée ≈ 2 √(*L*/*a*) ; carburant brûlé ≈ *m₀* (1 − exp(−*a T* / *v*)). Les valeurs sont précédées de « ≈ ». Le noyau seul tranche, à l'ordre, avec son estimation de `positions-orbitales.md`, 3.6.
 

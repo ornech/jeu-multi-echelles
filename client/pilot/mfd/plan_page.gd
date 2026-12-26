@@ -1,10 +1,10 @@
 extends RefCounted
 ## PLAN (specs/noyau/ordre-de-depart.md, 3.4; specs/noyau/saut-et-emergence.md): every station
-## with a dock, nearest first, each with the way to reach it: a flight when it turns around the
-## central body of the vessel, a jump otherwise. A search and a body filter narrow the list; a
-## second sub-page holds the estimate of the flight or of the jump to the station chosen. DÉPART sends a flight order;
-## for a jump, it sends the clearance from the berth and gives the station to the jump lever of the
-## cockpit, which fires the jump. The estimate is a display computation; the kernel alone decides, at the order.
+## with a dock, nearest first. A search and a body filter narrow the list; the other sub-pages
+## hold the estimate of the flight of the engines, for a station of the same system, and that of the
+## jump. DÉPART makes the station chosen the destination of the vessel: the engines fly there, or
+## get clear for the jump; the lever of the cockpit fires the jump whenever the line is free. The
+## estimate is a display computation; the kernel alone decides, at the order.
 ## Active-flight progress is displayed on PROG; PLAN only prepares a departure.
 ## A body without station is listed too, always reached by a jump that ends on the orbit set with
 ## ALT and SENS (specs/noyau/mise-en-orbite.md).
@@ -202,7 +202,7 @@ static func can_depart(screen: Control) -> bool:
 	return not dock.is_empty() and acceleration(screen) > 0 and reachable(screen, dock)
 
 
-## Whether the chosen station is reached by a jump.
+## Whether the chosen station is reached by a jump only.
 static func can_jump(screen: Control) -> bool:
 	var dock := chosen(screen)
 	return not dock.is_empty() and not reachable(screen, dock)
@@ -261,15 +261,25 @@ static func orbit(screen: Control, dock: Dictionary) -> Dictionary:
 			if is_orbit(dock) else {}
 
 
+## The orbit a jump takes around the body `to` when none was set: the highest, the way the bodies
+## turn; empty for a station.
+static func opening_orbit(sky: RefCounted, to: String) -> Dictionary:
+	for entry: Dictionary in sky.orbits:
+		if entry.body == to:
+			return {"altitude_m": int(entry.highest_m), "retrograde": false}
+	return {}
+
+
 ## Whether a full reserve is not enough for the jump over `length_m` at `pct` percent; false when
 ## the vessel does not tell what it holds.
 static func out_of_reach(screen: Control, length_m: float, pct: int) -> bool:
 	return float(screen.vessel().get("jump_reserve_capacity_m", INF)) < length_m * pct / 100.0
 
 
-## Whether DÉPART can send a clearance order towards the chosen station of a jump.
+## Whether DÉPART can send a clearance order towards the chosen station of a jump: from the open it
+## goes aside of what hides it, or only sets the course.
 static func can_clear(screen: Control) -> bool:
-	return can_jump(screen) and moored(screen) and acceleration(screen) > 0 \
+	return can_jump(screen) and acceleration(screen) > 0 \
 			and clearance_distance(screen) > 0
 
 
@@ -295,9 +305,10 @@ static func _duration(screen: Control, length_s: float) -> String:
 	return screen.t("plan.days", {"d": days, "time": rest}) if days > 0 else rest
 
 
-## What the page can show: the destinations, then the trip or the jump to the one chosen.
+## What the page can show: the destinations, then the trip of the engines, within the system only,
+## and the jump to the one chosen.
 static func subs(screen: Control) -> Array:
-	return ["destinations", "jump" if can_jump(screen) else "trip"]
+	return ["destinations", "jump"] if can_jump(screen) else ["destinations", "trip", "jump"]
 
 
 static func paint(screen: Control) -> void:
@@ -328,10 +339,10 @@ static func _list(screen: Control) -> void:
 	var y: float = screen.TOP
 	for index in range(first, mini(first + LISTED, found.size())):
 		var listed: Dictionary = found[index]
-		var mode := "flight" if reachable(screen, listed) else ("out"
-				if out_of_reach(screen, listed.distance_m, 100) else "jump")
-		y = screen.choice(y, screen.texts.place(str(listed.name)), "%s %s" % [_length(screen,
-				float(listed.distance_m)), screen.t("plan.mode." + mode)], index == at)
+		var length := _length(screen, float(listed.distance_m))
+		if not reachable(screen, listed) and out_of_reach(screen, listed.distance_m, 100):
+			length += " " + screen.t("plan.out")
+		y = screen.choice(y, screen.texts.place(str(listed.name)), length, index == at)
 	screen.row(screen.SIDE - 14, title(screen, found[at]).body, "%d/%d" % [at + 1, found.size()])
 
 
@@ -387,11 +398,14 @@ static func _estimate(screen: Control, dock: Dictionary) -> void:
 			else "plan.back_no"), screen.GREEN if found.back else screen.AMBER)
 
 
-## The chosen station out of the system of the vessel, and the jump to it: the distance and the
+## The station chosen and the jump to it: the distance and the
 ## time in transit at the overdrive set, and the reserve the jump burns, the distance times the
 ## overdrive (specs/noyau/saut-et-emergence.md, rule 4). For an orbit, its altitude, its direction
 ## and its lap too.
 static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
+	if dock.is_empty():
+		screen.title(screen.t("plan.none"))
+		return
 	screen.title(screen.t("plan.station", title(screen, dock)))
 	var length := float(dock.distance_m)
 	var pct := overdrive(screen)
@@ -420,11 +434,15 @@ static func _jump_estimate(screen: Control, dock: Dictionary) -> void:
 			float(vessel.get("jump_reserve_capacity_m", 0)) / Flight.AU_M, 1)})
 			if never else screen.t("plan.reserve_enough" if enough else "plan.reserve_short"),
 			screen.RED if never else (screen.GREEN if enough else screen.AMBER))
-	y = screen.row(y, screen.t("plan.clearance"), Figures.kilometres(screen.texts,
-			clearance_distance(screen)) if moored(screen)
-			else screen.t("plan.clear_done"), screen.AMBER if moored(screen) else screen.GREEN)
+	var bound: Dictionary = vessel.get("destination", {})
+	if bound.get("name", "") == dock.name:
+		var hidden := str(bound.get("obstacle", ""))
+		y = screen.row(y, screen.t("plan.line"), screen.t("plan.line_free") if hidden.is_empty()
+				else screen.texts.place(hidden), screen.GREEN if hidden.is_empty() else screen.AMBER)
 	var at := step_index(screen)
-	if moored(screen) and at >= 0:
+	if moored(screen) and can_clear(screen):
+		y = screen.row(y, screen.t("plan.clearance"), Figures.kilometres(screen.texts,
+				clearance_distance(screen)))
 		screen.row(y, screen.t("plan.col.profile"), screen.t("profile." + profiles(screen)[at].key))
 
 

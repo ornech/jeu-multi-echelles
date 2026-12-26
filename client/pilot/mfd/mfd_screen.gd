@@ -24,10 +24,10 @@ signal depart_asked(to: String, acceleration_mm_s2: int)
 ## DÉPART pressed on PLAN at a berth: the clearance from the berth before a jump to the station `to`
 ## (specs/noyau/saut-et-emergence.md, rule 1 bis).
 signal clearance_asked(to: String, acceleration_mm_s2: int, distance_m: int)
-## DÉPART or SURCH pressed on PLAN: the station of the jump the lever fires, at
-## `distance_m`, the overdrive set, in percent, and the orbit to take around a body without station,
-## {altitude_m, retrograde}, empty for a station (specs/noyau/mise-en-orbite.md).
-signal jump_target_chosen(to: String, distance_m: float, overdrive_pct: int, orbit: Dictionary)
+## The jump to `to` set on PLAN, on DÉPART or off a berth: the overdrive, in percent, and the orbit
+## to take around a body without station, {altitude_m, retrograde}, empty for a station
+## (specs/noyau/mise-en-orbite.md).
+signal jump_tuned(to: String, overdrive_pct: int, orbit: Dictionary)
 ## RESET NAV pressed on PLAN: the engines stop and the programming is cleared.
 signal nav_reset_asked
 ## The key of the transponder pressed on COMM: the state wanted.
@@ -256,13 +256,11 @@ func _data_keys(found: Dictionary) -> void:
 
 func _plan_keys(found: Dictionary) -> void:
 	found[4] = [t("key.nav_reset"), null, _reset_nav]
-	# One key, however the station is reached: DÉPART flies there, or prepares the jump.
+	# One key for every destination: DÉPART flies there, or gets clear for the jump.
 	if PlanPage.can_depart(self):
 		found[ORDER_KEY] = [t("key.depart"), null, _depart]
 	elif PlanPage.can_clear(self):
 		found[ORDER_KEY] = [t("key.depart"), null, _clear]
-	elif PlanPage.can_jump(self) and not PlanPage.moored(self):
-		found[ORDER_KEY] = [t("key.depart"), null, _prepare]
 	if sub() == "destinations":
 		found[6] = [t("key.previous"), null, _choose.bind(-1)]
 		found[7] = [t("key.next"), null, _choose.bind(1)]
@@ -270,13 +268,15 @@ func _plan_keys(found: Dictionary) -> void:
 		found[9] = [t("key.body"), not body_filter.is_empty(), _next_body]
 		return
 	if sub() == "trip" or PlanPage.moored(self):
-		found[2] = [t("key.slower"), null, _step.bind(-1)]
-		found[3] = [t("key.faster"), null, _step.bind(1)]
+		var at := PlanPage.step_index(self)
+		if at >= 0:
+			found[3] = [t("key.profile", {"v": t("profile." + PlanPage.profiles(self)[at].key)}),
+					null, _next_profile]
 	if sub() == "trip":
 		return
-	if PlanPage.can_clear(self):
+	if PlanPage.can_clear(self) and PlanPage.moored(self):
 		found[6] = [t("key.distance", {"km": PlanPage.clearance_distance(self) / 1000}), null, _farther]
-	if PlanPage.can_jump(self) and not PlanPage.overdrives(self).is_empty():
+	if not PlanPage.chosen(self).is_empty() and not PlanPage.overdrives(self).is_empty():
 		found[7] = [t("key.overdrive", {"v": PlanPage.factor(self, PlanPage.overdrive(self))}), null,
 				_overdrive]
 	if PlanPage.is_orbit(PlanPage.chosen(self)):
@@ -372,10 +372,8 @@ func _next_body() -> void:
 	chosen_name = ""
 
 
-func _step(by: int) -> void:
-	var permitted := PlanPage.profiles(self)
-	if not permitted.is_empty():
-		step = clampi(PlanPage.step_index(self) + by, 0, permitted.size() - 1)
+func _next_profile() -> void:
+	step = (PlanPage.step_index(self) + 1) % PlanPage.profiles(self).size()
 
 
 ## DIST: the next clearance distance offered, back to the least after the farthest.
@@ -501,20 +499,16 @@ func _keep_choice() -> void:
 func _depart() -> void:
 	answer = {}
 	_keep_choice()
+	_tune()
 	depart_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self))
 
 
 func _clear() -> void:
 	answer = {}
 	_keep_choice()
-	_target()
+	_tune()
 	clearance_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self),
 			PlanPage.clearance_distance(self))
-
-
-func _prepare() -> void:
-	_keep_choice()
-	_target()
 
 
 ## SURCH: the next overdrive offered, back to the first after the highest. Off the berth the lever
@@ -522,7 +516,7 @@ func _prepare() -> void:
 func _overdrive() -> void:
 	overdrive_at = (overdrive_at + 1) % PlanPage.overdrives(self).size()
 	if not PlanPage.moored(self):
-		_target()
+		_tune()
 
 
 ## ALT: the next altitude of the orbit, back to the lowest after the highest; SENS: the other
@@ -530,13 +524,13 @@ func _overdrive() -> void:
 func _higher() -> void:
 	altitude_at = (altitude_at + 1) % PlanPage.ALTITUDES
 	if not PlanPage.moored(self):
-		_target()
+		_tune()
 
 
 func _turn_back() -> void:
 	retrograde = not retrograde
 	if not PlanPage.moored(self):
-		_target()
+		_tune()
 
 
 func _switch_transponder() -> void:
@@ -569,10 +563,9 @@ func clear_plan() -> void:
 	answer = {}
 
 
-func _target() -> void:
+func _tune() -> void:
 	var dock := PlanPage.chosen(self)
-	jump_target_chosen.emit(str(dock.name), float(dock.distance_m), PlanPage.overdrive(self),
-			PlanPage.orbit(self, dock))
+	jump_tuned.emit(str(dock.name), PlanPage.overdrive(self), PlanPage.orbit(self, dock))
 
 
 func _flip(property: String) -> void:

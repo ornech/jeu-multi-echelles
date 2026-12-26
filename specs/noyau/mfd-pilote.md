@@ -65,7 +65,7 @@ Elle vaut pour toutes les pages, présentes et à venir. **La lisibilité passe 
 | Page | Sous-pages |
 | --- | --- |
 | NAV | en vol : CARTE, ROUTE, VAISSEAU, HORAIRE ; pendant un saut : TRANSIT ; à quai : CARTE, QUAI ; en attente : CARTE, VAISSEAU |
-| PLAN | DESTINATIONS, puis SAUT ou TRAJET selon la destination |
+| PLAN | DESTINATIONS, TRAJET (dans le système), SAUT |
 | PROG | avant départ : CONTRÔLE ; en vol : ÉTAPES, RÉSERVES |
 | RADAR | SCOPE, CIBLES |
 | PROP | CARBURANT, MOTEUR |

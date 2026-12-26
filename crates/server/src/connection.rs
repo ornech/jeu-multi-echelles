@@ -1078,6 +1078,7 @@ impl Connection {
                 jump_reserve_m: v.jump_reserve,
                 jump_reserve_capacity_m: v.jump_reserve_capacity,
                 jump_hold: v.jump_hold.map(String::from),
+                destination: v.destination.map(pilot_destination),
                 jump: v.jump.map(|j| protocol::message::PilotJump {
                     started_ms: j.started_ms,
                     emerges_ms: j.emerges_ms,
@@ -1226,6 +1227,7 @@ impl Connection {
                 jump_reserve_m: v.jump_reserve,
                 jump_reserve_capacity_m: v.jump_reserve_capacity,
                 jump_hold: v.jump_hold.map(String::from),
+                destination: v.destination.map(pilot_destination),
                 jump: v.jump.map(|j| protocol::message::PilotJump {
                     started_ms: j.started_ms,
                     emerges_ms: j.emerges_ms,
@@ -2241,6 +2243,14 @@ fn pilot_thrust(manual: kernel::ManualThrust) -> protocol::message::PilotThrust 
         aim_x_m: manual.aim.x_m,
         aim_y_m: manual.aim.y_m,
         aim_velocity_mm_s: manual.aim_velocity_mm_s,
+    }
+}
+
+fn pilot_destination(to: kernel::PilotDestination) -> protocol::message::PilotDestination {
+    protocol::message::PilotDestination {
+        name: to.name,
+        length_m: to.length_m,
+        obstacle: to.obstacle,
     }
 }
 

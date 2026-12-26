@@ -9,7 +9,8 @@ mod market_support;
 use flight_support::*;
 use kernel::{
     DepartureRefusal, EntityId, FactPayload, Intent, IntentBody, IntentRejection, IntentStatus,
-    Kernel, OrbitOrder, OrbitalPoint, PilotFlight, PilotJump, PilotOrbit, PilotView, VesselState,
+    Kernel, OrbitOrder, OrbitalPoint, PilotDestination, PilotFlight, PilotJump, PilotOrbit,
+    PilotView, VesselState,
 };
 
 const VESSEL: u64 = 11;
@@ -1264,6 +1265,7 @@ fn mo_t04_a_jump_to_a_body_without_station_ends_in_the_orbit_asked_for() {
         let vessel = EntityId(VESSEL);
         let orbiting = VesselState::Orbiting { place: id(GIANT) };
         assert_eq!(kernel.vessel_state(vessel), Ok(orbiting));
+        assert_eq!(bound_for(&kernel, tick), None, "still bound for its orbit");
         let orbit = orbit_view(&kernel, ms(tick)).expect("an orbit");
         assert_eq!(orbit.body, GIANT_BODY);
         assert_eq!(orbit.altitude_m, 1_000_000);
@@ -1420,4 +1422,157 @@ fn mo_t07_a_vessel_joins_another_in_orbit() {
         );
     }
     kernel.check_live_state().expect("same state together");
+}
+
+/// A station on a body right across the central body from B1, turning with it: always hidden.
+const HIDDEN: i64 = 5_030;
+const HIDDEN_BODY: &str = "test_hidden";
+
+/// The world with the hidden station; gives its name.
+fn hidden_world() -> (Kernel, String) {
+    let mut kernel = world();
+    let mut station = place(HIDDEN);
+    if let FactPayload::PlaceCreationCompleted { docks, .. } = &mut station {
+        *docks = Some(DOCKS);
+    }
+    accept(
+        &mut kernel,
+        vec![
+            body(
+                HIDDEN_BODY,
+                Some((23_458_413, 285_137_431_840, 17_050_705_314)),
+            ),
+            station,
+            FactPayload::PlaceBodyDeclared {
+                place: id(HIDDEN),
+                body: HIDDEN_BODY.to_string(),
+                anchor: None,
+                distance_m: None,
+                angle_ndeg: None,
+            },
+        ],
+    );
+    let name = dock_name(&kernel, HIDDEN).expect("the hidden station");
+    (kernel, name)
+}
+
+fn bound_for(kernel: &Kernel, tick: u64) -> Option<PilotDestination> {
+    match kernel.pilot_view(CREW, ms(tick)) {
+        PilotView::On(image) => image.vessel.expect("the vessel").destination,
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    }
+}
+
+/// SE-T18 (rule 1): the jump opens during the departure itself, ten kilometres from the station
+/// left, without waiting for its end; the pilot view gives the destination and its distance.
+#[test]
+fn se_t18_the_jump_opens_during_the_departure() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    assert_eq!(bound_for(&kernel, 0), None, "a destination at the berth");
+    kernel
+        .submit_intent(1, &clearance_to(&to, "clear", 10 * CLEARANCE_M))
+        .expect("an accepted clearance");
+    let mut tick = 2;
+    kernel.advance_to(tick).expect("advanced");
+    assert_eq!(jump_hold(&kernel, tick), Some("departure.too_close"));
+    while jump_hold(&kernel, tick).is_some() {
+        tick += 1;
+        assert!(tick < 1_000, "the jump never opens");
+        kernel.advance_to(tick).expect("advanced");
+    }
+    assert_eq!(written(&kernel, "vessel.clearance.completed"), 0);
+    let bound = bound_for(&kernel, tick).expect("a destination");
+    assert_eq!((bound.name.as_str(), bound.obstacle), (to.as_str(), None));
+    assert!(bound.length_m > 1_000_000, "{} m", bound.length_m);
+    kernel
+        .submit_intent(tick, &jump(&to, "jump"))
+        .expect("a jump during the departure");
+    assert_eq!(written(&kernel, "vessel.jump.started"), 1);
+    kernel.check_live_state().expect("same state");
+}
+
+/// SE-T19 (rule 1): a flight of the engines within the system opens the jump just the same.
+#[test]
+fn se_t19_a_flight_of_the_engines_opens_the_jump() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = launched_at(&mut kernel, &to, 5_000_000);
+    assert_eq!(bound_for(&kernel, tick).expect("a destination").name, to);
+    assert_eq!(jump_hold(&kernel, tick), None);
+}
+
+/// SE-T20 (rule 1): a body across the line holds the jump back and is named; the departure then
+/// goes aside of it, and the line is free at its end.
+#[test]
+fn se_t20_a_body_across_the_line_holds_the_jump_back() {
+    let (mut kernel, to) = hidden_world();
+    kernel
+        .submit_intent(1, &clearance(&to, "clear"))
+        .expect("an accepted clearance");
+    let mut tick = 2;
+    kernel.advance_to(tick).expect("advanced");
+    while jump_hold(&kernel, tick) == Some("departure.too_close") {
+        tick += 1;
+        kernel.advance_to(tick).expect("advanced");
+    }
+    assert_eq!(jump_hold(&kernel, tick), Some("departure.obstructed"));
+    let bound = bound_for(&kernel, tick).expect("a destination");
+    assert_eq!(bound.obstacle.as_deref(), Some("mars"));
+    let len = kernel.fact_log().len();
+    assert_eq!(
+        kernel.submit_intent(tick, &jump(&to, "early")).map(drop),
+        Err(IntentRejection::Departure(DepartureRefusal::Obstructed))
+    );
+    assert_eq!(kernel.fact_log().len(), len);
+    let tick = cleared(&mut kernel, &to);
+    assert_eq!(jump_hold(&kernel, tick), None);
+    assert_eq!(
+        bound_for(&kernel, tick).expect("a destination").obstacle,
+        None
+    );
+    kernel
+        .submit_intent(tick, &jump(&to, "jump"))
+        .expect("a jump once the line is free");
+    kernel.check_live_state().expect("same state");
+}
+
+/// SE-T21 (rule 1 bis): one order leaves for any destination. In the open with a free line it
+/// only sets the course; hidden, it goes aside; a navigation reset forgets the destination.
+#[test]
+fn se_t21_one_order_from_the_open() {
+    let (mut kernel, hidden) = hidden_world();
+    let to = elsewhere(&kernel);
+    let tick = cleared(&mut kernel, &to);
+    kernel
+        .submit_intent(tick, &clearance(&to, "course"))
+        .expect("an accepted course");
+    assert_eq!(flight_view(&kernel, ms(tick)), None, "a needless move");
+    assert_eq!(bound_for(&kernel, tick).expect("a destination").name, to);
+    kernel
+        .submit_intent(tick, &clearance(&hidden, "aside"))
+        .expect("an accepted departure");
+    assert!(flight_view(&kernel, ms(tick)).is_some_and(|flight| flight.clearance));
+    assert_eq!(
+        bound_for(&kernel, tick).expect("a destination").name,
+        hidden
+    );
+    kernel
+        .submit_intent(tick + 1, &reset("reset"))
+        .expect("an accepted reset");
+    assert_eq!(bound_for(&kernel, tick + 1), None);
+    kernel
+        .submit_intent(tick + 1, &clearance(&hidden, "again"))
+        .expect("an accepted departure");
+    let mut later = tick + 1;
+    while flight_view(&kernel, ms(later)).is_some() {
+        later += 10;
+        assert!(later < tick + 10_000, "the departure never ends");
+        kernel.advance_to(later).expect("advanced");
+    }
+    assert_eq!(jump_hold(&kernel, later), None);
+    kernel.check_live_state().expect("same state");
+    let before = bound_for(&kernel, later);
+    kernel.rebuild_live_state();
+    assert_eq!(bound_for(&kernel, later), before);
 }

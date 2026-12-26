@@ -6491,8 +6491,7 @@ func test_plan_nav_reset() -> bool:
 	await _redrawn(view)
 	unit.press(_whole_key(unit, "key.next"))
 	await _open(unit, "trip")
-	unit.press(_whole_key(unit, "key.faster"))
-	view.jump_lever.aim("Quai Élan", 1.0e9)
+	unit.press(_key(unit, "key.profile"))
 	view.depart_result({"type": "intent.result", "outcome": "accepted"})
 	expect(not screen.chosen_name.is_empty() and screen.step >= 0, "nothing programmed")
 	var asked := [0]
@@ -6502,7 +6501,6 @@ func test_plan_nav_reset() -> bool:
 	expect(asked[0] == 1, "RESET NAV asked %d times" % asked[0])
 	expect(screen.chosen_name.is_empty() and screen.step == -1 and screen.answer.is_empty(),
 			"the programming stays: %s, %d, %s" % [screen.chosen_name, screen.step, screen.answer])
-	expect(view.jump_lever.target.is_empty(), "the lever keeps %s" % view.jump_lever.target)
 	view.depart_result({"type": "intent.result", "outcome": "rejected",
 		"reason": "departure.not_in_flight"})
 	await _redrawn(view)
@@ -6703,12 +6701,11 @@ func test_plan_page() -> bool:
 	var picked: String = PlanPage.matches(screen)[2].name
 	expect(PlanPage.chosen(screen).name == picked, "DEST chose %s" % PlanPage.chosen(screen).name)
 	await _open(unit, "trip")
-	for press in 4:
-		unit.press(_whole_key(unit, "key.faster"))
-	expect(PlanPage.acceleration(screen) == 2500, "PROFIL ↓ reaches %d"
-			% PlanPage.acceleration(screen))
-	unit.press(_whole_key(unit, "key.slower"))
-	expect(PlanPage.acceleration(screen) == 1250, "PROFIL ↑ gives %d" % PlanPage.acceleration(screen))
+	var turned := []
+	for press in 3:
+		unit.press(_key(unit, "key.profile"))
+		turned.append(PlanPage.acceleration(screen))
+	expect(turned == [2500, 625, 1250], "PROFIL goes through %s" % [turned])
 	await _redrawn(view)
 	for key in ["plan.col.top_speed", "plan.col.burned", "plan.col.delta_v", "plan.col.back"]:
 		expect(screen.t(key) in screen.drawn, "column %s is not shown" % key)
@@ -6739,11 +6736,11 @@ func test_plan_page() -> bool:
 	_typed(view, "lointain")
 	_pressed(view, KEY_ENTER)
 	await _redrawn(view)
-	expect(Array(screen.drawn).any(func(line: String) -> bool:
-			return line.ends_with(screen.t("plan.mode.jump"))), "the jump is not listed: %s" % [screen.drawn])
+	expect(screen.drawn.has("▶ Quai Lointain"), "the far station is not listed: %s" % [screen.drawn])
+	expect(PlanPage.subs(screen) == ["destinations", "jump"], "the engines go out of the system")
 	await _open(unit, "jump")
 	expect(_key(unit, "key.depart") >= 0, "DÉPART is not offered for a jump")
-	expect(_key(unit, "key.faster") >= 0, "ACC is not offered for the clearance of a jump")
+	expect(_key(unit, "key.profile") >= 0, "PROFIL is not offered for the clearance of a jump")
 	# The lines of the jump estimate, down the left edge, never overlap.
 	var lefts: Array[float] = []
 	for at in screen.drawn.size():
@@ -6764,7 +6761,7 @@ func test_plan_page() -> bool:
 			"SURCH gives %d: %s" % [PlanPage.overdrive(screen), screen.drawn])
 	expect(screen.t("plan.about", {"v": PlanPage._duration(screen, length / (speed * 2.0))})
 			in screen.drawn, "the transit is not halved: %s" % [screen.drawn])
-	# At a berth, DÉPART: the clearance, and the station given to the lever.
+	# At a berth, DÉPART: the clearance, and the jump set given to the lever.
 	var cleared := []
 	view.clearance_asked.connect(func(to: String, acceleration: int, distance: int) -> void:
 		cleared.append([to, acceleration, distance]))
@@ -6774,29 +6771,35 @@ func test_plan_page() -> bool:
 	unit.press(_key(unit, "key.distance"))
 	unit.press(_key(unit, "key.depart"))
 	expect(cleared == [["Quai Lointain", 1250, 200000]], "DÉPART towards a jump asked %s" % [cleared])
-	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.overdrive_pct == 200,
-			"the lever aims at %s ×%d" % [view.jump_lever.target, view.jump_lever.overdrive_pct])
-	# Past the highest overdrive SURCH comes back to the first; at a berth the lever waits.
-	unit.press(_key(unit, "key.overdrive"))
-	expect(PlanPage.overdrive(screen) == 100 and view.jump_lever.overdrive_pct == 200,
-			"SURCH at a berth: %d, lever %d" % [PlanPage.overdrive(screen), view.jump_lever.overdrive_pct])
 	expect(view.jump_lever.state == JumpLever.MOORED, "at a berth the lamp is %s"
 			% view.jump_lever.state)
-	# Off the berth, no flight, the reserve full: DÉPART, then the lever is ready.
+	# Off the berth, bound for the station, the reserve full: the lever is ready without another order.
 	var drifting := message.duplicate(true)
 	drifting.vessel.berth = null
 	drifting.vessel.jump_reserve_m = 1e15
 	drifting.vessel.jump_reserve_capacity_m = 1e15
-	view.jump_lever.aim("", 0.0)
+	drifting.vessel.destination = {"name": "Quai Lointain", "length_m": 1.0e12}
 	view.take_pilot(drifting, Time.get_ticks_msec())
 	view.sky.stopped = true
 	await _redrawn(view)
-	unit.press(_key(unit, "key.depart"))
-	expect(cleared.size() == 1, "off the berth DÉPART asks a clearance: %s" % [cleared])
-	view.take_pilot(drifting, Time.get_ticks_msec())
+	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY
+			and view.jump_lever.overdrive_pct == 200, "the lever takes %s, %s, ×%d" % [
+			view.jump_lever.target, view.jump_lever.state, view.jump_lever.overdrive_pct])
+	expect(screen.drawn.has(screen.t("plan.line_free")), "the free line is not told: %s" % [screen.drawn])
+	# Something across the line: PLAN and the lever name it, and DÉPART goes aside of it.
+	var hidden := drifting.duplicate(true)
+	hidden.vessel.jump_hold = "departure.obstructed"
+	hidden.vessel.destination.obstacle = "Quai Élan"
+	view.take_pilot(hidden, Time.get_ticks_msec())
+	view._follow_lever(Time.get_ticks_msec())
 	view.sky.stopped = true
-	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY,
-			"DÉPART gives %s, %s" % [view.jump_lever.target, view.jump_lever.state])
+	await _redrawn(view)
+	expect(view.jump_lever.state == JumpLever.HELD and view.jump_lever._lamp.text.contains("QUAI ÉLAN"),
+			"the obstacle is not named: %s" % view.jump_lever._lamp.text)
+	expect(screen.drawn.has("Quai Élan"), "PLAN hides the obstacle: %s" % [screen.drawn])
+	expect(_whole_key(unit, "key.distance") < 0, "a clearance distance off the berth")
+	unit.press(_key(unit, "key.depart"))
+	expect(cleared.size() == 2, "off the berth DÉPART asks nothing: %s" % [cleared])
 	# At full speed the lamp says that TIRER brakes first.
 	var fast := drifting.duplicate(true)
 	fast.vessel.jump_hold = "departure.too_fast"
@@ -6810,14 +6813,14 @@ func test_plan_page() -> bool:
 	view.sky.stopped = true
 	# Off the berth SURCH aims the lever at once.
 	unit.press(_key(unit, "key.overdrive"))
-	expect(view.jump_lever.overdrive_pct == 150, "SURCH off the berth gives the lever %d"
+	expect(view.jump_lever.overdrive_pct == 100, "SURCH off the berth gives the lever %d"
 			% view.jump_lever.overdrive_pct)
 	# The lever fires the jump at the overdrive, and the refusal of the kernel goes to it.
 	var jumps := []
 	view.jump_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
 		jumps.append([to, overdrive, orbit]))
 	view.jump_lever._fired()
-	expect(jumps == [["Quai Lointain", 150, {}]], "TIRER asked %s" % [jumps])
+	expect(jumps == [["Quai Lointain", 100, {}]], "TIRER asked %s" % [jumps])
 	view.depart_result({"type": "intent.result", "outcome": "rejected",
 		"reason": "departure.too_fast"})
 	expect(view.jump_lever._lamp.text == view.texts.text("client.pilot.jump.refused"),
@@ -6841,6 +6844,7 @@ func test_plan_page() -> bool:
 		unit.press(_whole_key(unit, "key.body"))
 	expect(screen.body_filter.is_empty() and PlanPage.matches(screen).size() == _docks().size() - 1,
 			"CORPS does not come back to every body: %s" % screen.body_filter)
+	view._follow_lever(Time.get_ticks_msec())
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -6968,9 +6972,9 @@ func test_plan_orbit() -> bool:
 	var chosen := PlanPage.chosen(screen)
 	expect(chosen.name == body.body, "the search finds %s" % chosen)
 	await _redrawn(view)
-	expect(_whole_key(unit, "key.faster") < 0, "a profile for a jump to an orbit")
+	expect(_key(unit, "key.profile") < 0, "a profile for a jump to an orbit")
 	await _open(unit, "jump")
-	expect(_whole_key(unit, "key.faster") < 0, "a profile on the page of the jump")
+	expect(_key(unit, "key.profile") < 0, "a profile on the page of the jump")
 	expect(PlanPage.altitude(screen, chosen) == int(body.highest_m), "does not open on the highest")
 	var alt := _key(unit, "key.altitude")
 	expect(alt >= 0, "no ALT key")
@@ -7004,7 +7008,7 @@ func test_plan_orbit() -> bool:
 	await _redrawn(view)
 	await _open(unit, "destinations")
 	expect(Array(screen.drawn).any(func(line: String) -> bool:
-			return line.ends_with(screen.t("plan.mode.out"))), "out of reach not told: %s" % [screen.drawn])
+			return line.ends_with(screen.t("plan.out"))), "out of reach not told: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -7039,9 +7043,18 @@ func test_nav_orbit() -> bool:
 			expect(PlanPage.position(screen).contains(name), "the orbit is told as %s"
 					% PlanPage.position(screen))
 			expect(PlanPage.matches(screen).all(func(dock: Dictionary) -> bool:
+	var bound := message.duplicate(true)
+	bound.vessel.destination = {"name": body.body, "length_m": 1.0e12}
+	view.take_pilot(bound, Time.get_ticks_msec())
+	view._follow_lever(Time.get_ticks_msec())
 				return dock.name != body.body), "the body orbited is offered")
 			for view_at in 3:
 				screen.view = view_at
+	# A destination PLAN set nothing for, after a new start of the game: the orbit PLAN opens with.
+	view.jump_lever.tune("", 100, {})
+	view.jump_lever._fired()
+	expect(jumps.back() == [body.body, 100, {"altitude_m": int(body.highest_m), "retrograde": false}],
+			"TIRER asked %s" % [jumps.back()])
 				view.show_page("nav", 0)
 				await _redrawn(view)
 			expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
@@ -7067,12 +7080,13 @@ func test_jump_lever() -> bool:
 	expect(JumpLever.lamp(fast, flight, to, 1.0) == JumpLever.BRAKES_FIRST,
 			"a vessel too fast is not told it brakes first")
 	expect(JumpLever.lamp(fast, flight, to, 5e11) == JumpLever.CHARGING, "the braking hides the charge")
-	expect(JumpLever.lamp(held.call("departure.too_close"), {"clearance": true}, to, 1.0)
-			== JumpLever.CLEARING, "a clearance under way is not told")
+	# Non-regression: the jump waited for the end of the clearance.
+	expect(JumpLever.lamp(full, {"clearance": true}, to, 1.0) == JumpLever.READY,
+			"the clearance under way hides that the jump is open")
 	expect(JumpLever.lamp(fast, {"clearance": true, "braking": true}, to, 1.0) == JumpLever.BRAKING,
 			"the braking under way is not told")
 	# Non-regression: the lamp said PRÊT while the kernel would refuse.
-	for why: String in ["departure.too_close", "departure.propulsion_damaged", "departure.refuelling",
+	for why: String in ["departure.too_close", "departure.obstructed", "departure.propulsion_damaged", "departure.refuelling",
 			"departure.at_shipyard", "departure.in_flight", "departure.refused", "interception.in_range"]:
 		expect(JumpLever.lamp(held.call(why), {}, to, 1.0) == JumpLever.HELD, "%s is told ready" % why)
 	expect(JumpLever.lamp(full, {}, to, 5e11) == JumpLever.CHARGING, "not charging")
@@ -7090,15 +7104,15 @@ func test_jump_lever() -> bool:
 	expect(lever._target_label.text == lever.texts.text("client.pilot.jump.no_target")
 			and lever._lamp.text.is_empty(), "without a target: %s, %s"
 			% [lever._target_label.text, lever._lamp.text])
-	lever.aim(to, 3e11)
+	full.destination = {"name": to, "length_m": 3e11}
+	lever.follow(full, {})
+	expect(lever.target == to, "the lever does not take the destination of the vessel")
 	# Each reason has its words, and TIRER stays out.
-	for why: String in ["departure.too_close", "departure.propulsion_damaged", "departure.refuelling",
-			"departure.at_shipyard", "departure.in_flight", "departure.refused", "interception.in_range"]:
+	for why: String in ["departure.too_close", "departure.obstructed", "departure.propulsion_damaged",
+			"departure.refuelling", "departure.at_shipyard", "departure.in_flight", "departure.refused",
+			"interception.in_range"]:
 		lever.follow(held.call(why), {})
 		lever._fired()
-	lever.follow(full, {"clearance": true}, 3720000.0)
-	expect(lever._lamp.text.contains("01:02:00"), "the time left to clear: %s" % lever._lamp.text)
-	lever._fired()
 	expect(lever.texts.missing.is_empty(), "missing: %s" % [lever.texts.missing])
 	expect(fired.is_empty(), "TIRER fired a jump held back: %s" % [fired])
 	lever.follow(full, {})
@@ -7115,7 +7129,7 @@ func test_jump_lever() -> bool:
 	expect(lever._lamp.text == lever.texts.text("client.pilot.jump.ready"),
 			"the refusal stays: %s" % lever._lamp.text)
 	# The overdrive doubles the reserve the jump burns: 6e11 m, more than the 4e11 m held.
-	lever.aim(to, 3e11, 200)
+	lever.tune(to, 200, {})
 	expect(lever.state == JumpLever.CHARGING, "×2 is %s" % lever.state)
 	# The jump under way: the lever forgets it.
 	lever.follow(full.merged({"jump": {"to": to}}), {})
@@ -7172,6 +7186,9 @@ func _unmarked(drawn: Array) -> Array:
 		if text.left(1) in [ProgPage.PASSED, ProgPage.CURRENT, ProgPage.COMING]:
 			parted.append_array([text.left(1), text.substr(2)])
 		else:
+	# What PLAN set for another destination does not follow.
+	lever.follow(full.merged({"destination": {"name": "Quai Élan", "length_m": 1e9}}, true), {})
+	expect(lever.overdrive_pct == 100, "the overdrive of another jump: %d" % lever.overdrive_pct)
 			parted.append(text)
 	return parted
 

@@ -96,6 +96,33 @@ pub struct TravelEstimate {
     pub distance_m: i64,
 }
 
+/// What stands between a vessel and its destination
+/// (specs/noyau/saut-et-emergence.md, rule 1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Obstacle {
+    pub what: ObstacleName,
+    /// How far aside a vessel moves to see past it, in metres, across its line.
+    pub aside_m: i64,
+    /// Whether it moves to the left of its line, the shortest way.
+    pub left: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ObstacleName {
+    /// Label key of the body.
+    Body(String),
+    Place(EntityId),
+}
+
+/// How far from the destination a body no longer counts, in metres: the vessel emerges on the
+/// free side of what surrounds its destination. CHOIX FICTIF provisoire.
+const FREE_SIDE_M: i128 = 5_000_000_000;
+/// How near a line passes another station without being held, in metres.
+/// CHOIX FICTIF provisoire.
+pub(crate) const STATION_KEEP_OFF_M: i64 = 10_000;
+/// How deep a line may graze a body, in metres: a ground base stands on it.
+const GRAZE_M: i64 = 1_000;
+
 /// The bodies of the world, reachable one at a time by their identifier: nothing can walk
 /// them (PO-I4).
 mod bodies {
@@ -648,6 +675,88 @@ impl Space {
             point(&whole_track(&first)?, time_ms)?,
             point(&whole_track(&second)?, time_ms)?,
         ))
+    }
+
+    /// What hides the destination `to` from a vessel at `own_m`, in the frame of the system of
+    /// `frame`: the nearest body or station its line crosses. A body around the vessel or around
+    /// its destination hides nothing.
+    pub(crate) fn obstacle(
+        &self,
+        (frame, own_m): ((EntityId, Option<EntityKind>), [i128; 2]),
+        to: (EntityId, Option<EntityKind>),
+        time_ms: i64,
+    ) -> Result<Option<Obstacle>, SpaceError> {
+        check_time(time_ms)?;
+        let at = |circles: &[Circle]| {
+            point(circles, time_ms).map(|p| [i128::from(p.x_m), i128::from(p.y_m)])
+        };
+        let (left, aim) = (self.track(frame)?, self.track(to)?);
+        if left.root != aim.root {
+            return Err(SpaceError::DifferentCenter);
+        }
+        let system = at(&self.above(left.system)?)?;
+        let own = [own_m[0] + system[0], own_m[1] + system[1]];
+        let mut circles = aim.circles.clone();
+        circles.extend(self.above(aim.system)?);
+        let end = at(&circles)?;
+        let line = [end[0] - own[0], end[1] - own[1]];
+        let length = (line[0].pow(2) + line[1].pow(2)).isqrt();
+        if length == 0 {
+            return Ok(None);
+        }
+        let limit = (length / 2).max(length - FREE_SIDE_M);
+        let away =
+            |a: [i128; 2], b: [i128; 2]| ((a[0] - b[0]).pow(2) + (a[1] - b[1]).pow(2)).isqrt();
+        let mut nearest: Option<(i128, Obstacle)> = None;
+        let mut met = |centre: [i128; 2], radius_m: i64, graze_m: i64, what: ObstacleName| {
+            let (radius, hidden) = (i128::from(radius_m), i128::from(radius_m - graze_m));
+            let from = [centre[0] - own[0], centre[1] - own[1]];
+            let along = ((from[0] * line[0] + from[1] * line[1]) / length).clamp(0, limit);
+            let closest = [0, 1].map(|axis| own[axis] + line[axis] * along / length);
+            if away(centre, closest) >= hidden
+                || away(centre, own) < hidden
+                || away(centre, end) < hidden
+                || nearest.as_ref().is_some_and(|(found, _)| *found <= along)
+            {
+                return;
+            }
+            // How far to the left of the centre the line passes.
+            let miss = (from[0] * line[1] - from[1] * line[0]) / length;
+            let aside = (radius * 5 / 4 - miss.abs()).max(0) * length / (length - along);
+            if let Ok(aside_m) = i64::try_from(aside) {
+                let left = miss >= 0;
+                nearest = Some((
+                    along,
+                    Obstacle {
+                        what,
+                        aside_m,
+                        left,
+                    },
+                ));
+            }
+        };
+        let mut seen = BTreeSet::new();
+        for (&place, attachment) in &self.attachments {
+            let chain = self.chain(&attachment.body)?;
+            for (index, (name, body)) in chain.iter().enumerate() {
+                if seen.insert(*name) {
+                    let circles: Vec<Circle> = chain[index..]
+                        .iter()
+                        .filter_map(|(_, body)| body.orbit.as_ref().map(|orbit| orbit.circle()))
+                        .collect();
+                    let what = ObstacleName::Body(body.designation.clone());
+                    met(at(&circles)?, body.radius_m, GRAZE_M, what);
+                }
+            }
+            if place != to.0 && attachment.anchor != PlaceAnchor::Centre {
+                let track = self.track((place, Some(EntityKind::Place)))?;
+                let mut circles = track.circles;
+                circles.extend(self.above(track.system)?);
+                let what = ObstacleName::Place(place);
+                met(at(&circles)?, STATION_KEEP_OFF_M, 0, what);
+            }
+        }
+        Ok(nearest.map(|(_, obstacle)| obstacle))
     }
 
     /// The tracks of two places of the same system.

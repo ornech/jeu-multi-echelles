@@ -876,7 +876,9 @@ Statut : provisoire, introduits avec `specs/noyau/saut-et-emergence.md` (propos�
 | dégagement (courte poussée qui éloigne le vaisseau du lieu de départ jusqu'à la distance de saut) | `clearance` |
 | réserve de saut (énergie de l'hyperdrive, exprimée en distance de saut, rechargée par le réacteur) | `jump reserve` |
 | surcharge de saut (facteur choisi par le joueur : le saut dure d'autant moins et consomme d'autant plus de réserve) | `jump overdrive` |
-| manette de saut (commande en deux temps du poste de pilotage : armer, puis tirer) | `jump lever` |
+| manette de saut (commande du poste de pilotage qui déclenche le saut vers la destination du vaisseau) | `jump lever` |
+| ligne dégagée (ni astre ni station entre le vaisseau et sa destination) | `clear line` |
+| obstacle (astre ou station qui barre la ligne) | `obstacle` |
 | indicateur de route (page NAV : vaisseau au centre, ligne vers la destination, flèche de vitesse) | `route indicator` |
 | écart de route (angle signé entre la ligne de visée de la destination et la vitesse relative) | `route error` |
 | prochain point (page NAV : prochain événement du trajet, avec distance, temps et vitesse visée) | `next point` |

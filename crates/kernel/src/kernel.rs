@@ -46,8 +46,8 @@ use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::pilot::{
-    PilotCircle, PilotContainer, PilotEstablishment, PilotFlight, PilotImage, PilotJump,
-    PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
+    PilotCircle, PilotContainer, PilotDestination, PilotEstablishment, PilotFlight, PilotImage,
+    PilotJump, PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
 };
 use crate::population::{Population, PopulationError};
 use crate::port_incident::{Gravity, PortPolice, Struck};
@@ -68,7 +68,7 @@ use crate::rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, DeclaredFact, Emitter, EvalError,
     FactTypeDefinition, RuleDefinition, admit,
 };
-use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
+use crate::space::{ObstacleName, OrbitalPoint, SpaceError, TravelEstimate};
 use crate::speech::{self, Line, Occasion, SpeechMemory, Utterance};
 use crate::supply::{Supply, SupplyError};
 use crate::time::TickDuration;
@@ -1739,7 +1739,8 @@ impl Kernel {
                     let field = |name: &str| declared.fields.get(name).copied();
                     declared.fact.name == flight::CLEARANCE_PROGRAMMED
                         && field("acceleration") == Some(*acceleration_mm_s2)
-                        && field("distance") == Some(*distance_m)
+                        // The kernel turns it aside, or drops it when nothing holds the vessel.
+                        && field("distance").is_some_and(|m| m <= 0 || m == *distance_m)
                         && field("destination")
                             .and_then(|id| u64::try_from(id).ok())
                             .and_then(|id| self.entities().place_name(EntityId(id)))
@@ -5510,24 +5511,73 @@ impl Kernel {
         }
     }
 
-    /// Why a jump of `vessel` would be refused at `time_ms` whatever its destination, for the lamp
-    /// of the lever (specs/noyau/saut-et-emergence.md, rule 1 bis).
+    /// Why a jump of `vessel` to its destination would be refused at `time_ms`, for the lamp of the
+    /// lever (specs/noyau/saut-et-emergence.md, rule 1 bis).
     fn jump_hold(&self, vessel: EntityId, time_ms: i64) -> Option<&'static str> {
         let tick = u64::try_from(time_ms / flight::TICK_MS).ok()?;
         let state = self.log.state();
+        let around = state.around_flight();
         self.free_to_jump(vessel, tick)
             .and_then(|()| {
-                state
-                    .flight
-                    .jump_hold(vessel, &state.around_flight(), tick)
-                    .map_err(|error| IntentRejection::Departure(jump_refusal(&error)))
+                let held = state.flight.jump_hold(vessel, &around, tick);
+                if matches!(held, Ok(()) | Err(FlightError::TooFast))
+                    && let Ok(Some(destination)) = state.flight.destination(vessel, &around)
+                {
+                    self.clear_line(vessel, destination, tick)?;
+                }
+                held.map_err(|error| IntentRejection::Departure(jump_refusal(&error)))
             })
             .err()
             .map(|refusal| refusal.reason())
     }
 
+    /// Whether nothing stands between `vessel` and `destination` (rule 1).
+    fn clear_line(
+        &self,
+        vessel: EntityId,
+        destination: EntityId,
+        tick: u64,
+    ) -> Result<(), IntentRejection> {
+        let state = self.log.state();
+        match state
+            .flight
+            .obstacle(vessel, destination, &state.around_flight(), tick)
+        {
+            Ok(None) => Ok(()),
+            Ok(Some(_)) => Err(IntentRejection::Departure(DepartureRefusal::Obstructed)),
+            Err(error) => Err(IntentRejection::Departure(jump_refusal(&error))),
+        }
+    }
+
+    /// Where the vessel under way is bound for, and what the jump there needs and meets
+    /// (specs/noyau/saut-et-emergence.md, rule 1 bis).
+    fn pilot_destination(&self, vessel: EntityId, time_ms: i64) -> Option<PilotDestination> {
+        let tick = u64::try_from(time_ms / flight::TICK_MS).ok()?;
+        let state = self.log.state();
+        let around = state.around_flight();
+        let destination = state.flight.destination(vessel, &around).ok()??;
+        let length_m = state
+            .flight
+            .jump_length(vessel, destination, &around, tick)
+            .ok()?;
+        let obstacle = state
+            .flight
+            .obstacle(vessel, destination, &around, tick)
+            .ok()?
+            .and_then(|obstacle| match obstacle.what {
+                ObstacleName::Body(designation) => Some(designation),
+                ObstacleName::Place(place) => self.entities().place_name(place).map(String::from),
+            });
+        Some(PilotDestination {
+            name: self.entities().place_name(destination)?.to_string(),
+            length_m,
+            obstacle,
+        })
+    }
+
     /// A clearance order (specs/noyau/saut-et-emergence.md, rule 1 bis): the vessel leaves its
-    /// station towards the jump destination and stops at the clearance distance.
+    /// station towards the destination, or aside of what hides it, and stops at the clearance
+    /// distance. Already in the open with a clear line, it only sets its course.
     fn order_clearance(
         &mut self,
         tick: u64,
@@ -5555,7 +5605,16 @@ impl Kernel {
             {
                 return Err(refused(DepartureRefusal::SamePlace));
             }
-            Ok(VesselState::Moored { .. } | VesselState::Holding { .. }) => {}
+            Ok(VesselState::Orbiting { place }) if place == station => {
+                return Err(refused(DepartureRefusal::SamePlace));
+            }
+            Ok(
+                VesselState::Moored { .. }
+                | VesselState::Holding { .. }
+                | VesselState::Adrift
+                | VesselState::Orbiting { .. }
+                | VesselState::Alongside { .. },
+            ) => {}
             Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
             Err(_) => return Err(refused(DepartureRefusal::Refused)),
         }
@@ -5575,6 +5634,22 @@ impl Kernel {
         if state.cargo.ramp_state(vessel) != crate::cargo::RAMP_CLOSED {
             return Err(refused(DepartureRefusal::RampOpen));
         }
+        let obstacle = state
+            .flight
+            .obstacle(vessel, station, &around, tick)
+            .map_err(|error| refused(jump_refusal(&error)))?;
+        let distance = match obstacle {
+            Some(obstacle) => -obstacle.aside_m.max(flight::CLEARANCE_M),
+            // In the open with a clear line, the vessel has nothing to clear.
+            None if matches!(
+                state.flight.jump_hold(vessel, &around, tick),
+                Ok(()) | Err(FlightError::TooFast)
+            ) =>
+            {
+                0
+            }
+            None => distance,
+        };
         let entity =
             |id: EntityId| i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused));
         let clearance = DeclaredFact {
@@ -5598,6 +5673,8 @@ impl Kernel {
                 SubmitError::Flight(FlightError::Space(SpaceError::DifferentCenter)) => {
                     refused(DepartureRefusal::OutOfReach)
                 }
+                SubmitError::Flight(FlightError::Awaited) => refused(DepartureRefusal::Awaited),
+                SubmitError::Flight(FlightError::EmptyTank) => refused(DepartureRefusal::EmptyTank),
                 _ => refused(DepartureRefusal::Refused),
             })?;
         self.damage_unsecured(tick, vessel)
@@ -5653,6 +5730,7 @@ impl Kernel {
             }
             Err(error) => return Err(refused(jump_refusal(&error))),
         };
+        self.clear_line(vessel, station, tick)?;
         let jump = DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: String::from(name),
@@ -8486,6 +8564,7 @@ impl Kernel {
             jump_reserve: state.flight.jump_reserve(vessel, time_ms),
             jump_reserve_capacity: Flight::jump_reserve_capacity(),
             jump_hold: self.jump_hold(vessel, time_ms),
+            destination: self.pilot_destination(vessel, time_ms),
             orbit: state.flight.orbit(vessel).and_then(|(place, ring)| {
                 let (body_radius_m, _) = state.space.orbited(place)?;
                 Some(PilotOrbit {

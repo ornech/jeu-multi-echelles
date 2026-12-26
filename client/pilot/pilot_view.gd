@@ -44,6 +44,7 @@ const RadarPanel := preload("res://panels/radar_panel.gd")
 const Alarms := preload("res://pilot/alarms.gd")
 const ThrottleControl := preload("res://pilot/throttle_control.gd")
 const JumpLever := preload("res://pilot/jump_lever.gd")
+const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const Dashboard := preload("res://pilot/dashboard.gd")
 const PanelKeys := preload("res://pilot/mfd/panel_button.gd")
 const Cabin := preload("res://pilot/cabin.gd")
@@ -169,9 +170,9 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.sky = sky
 		unit.screen.settings = settings
 		unit.page_chosen.connect(show_page.bind(units.size()))
-		unit.screen.depart_asked.connect(_depart)
+		unit.screen.depart_asked.connect(depart_asked.emit)
 		unit.screen.clearance_asked.connect(clearance_asked.emit)
-		unit.screen.jump_target_chosen.connect(_aim)
+		unit.screen.jump_tuned.connect(_tune)
 		unit.screen.nav_reset_asked.connect(_reset_nav)
 		unit.screen.transponder_asked.connect(transponder_asked.emit)
 		unit.screen.radar_asked.connect(radar_asked.emit)
@@ -533,9 +534,8 @@ func _follow_lever(now_ms: int) -> void:
 	var flight: Dictionary = sky.pilot.get("flight", {})
 	if sky.world_ms(now_ms) >= float(flight.get("arrival_ms", 0)):
 		flight = {}
-	var preparing := jump_lever.state in [JumpLever.CHARGING, JumpLever.CLEARING]
-	jump_lever.follow(sky.operational().get("vessel", {}), flight,
-			float(flight.get("arrival_ms", 0)) - sky.world_ms(now_ms))
+	var preparing := jump_lever.state in [JumpLever.CHARGING, JumpLever.HELD]
+	jump_lever.follow(sky.operational().get("vessel", {}), flight)
 	if preparing and jump_lever.state == JumpLever.READY:
 		_say("ready")
 
@@ -570,28 +570,24 @@ func _hear(now_ms: int, delta: float) -> void:
 			and sky.world_ms(now_ms) < float(flight.arrival_ms))
 
 
-## The station of the jump chosen on PLAN, given to the lever.
-func _aim(to: String, distance_m: float, overdrive_pct: int, orbit: Dictionary) -> void:
-	jump_lever.aim(to, distance_m, overdrive_pct, orbit)
+## The jump as PLAN sets it, given to the lever.
+func _tune(to: String, overdrive_pct: int, orbit: Dictionary) -> void:
+	jump_lever.tune(to, overdrive_pct, orbit)
 
 
-## DÉPART towards a station a flight reaches: the lever forgets the jump prepared before.
-func _depart(to: String, acceleration: int) -> void:
-	jump_lever.clear()
-	depart_asked.emit(to, acceleration)
-
-
-## RESET NAV: the lever loses its target and every PLAN page its programming.
+## RESET NAV: every PLAN page loses its programming; the kernel forgets the destination.
 func _reset_nav() -> void:
-	jump_lever.clear()
 	for unit in units:
 		unit.screen.clear_plan()
 		unit.refresh()
 	nav_reset_asked.emit()
 
 
+## TIRER. A body no orbit was set for takes the one PLAN opens with.
 func _fire(to: String, overdrive_pct: int, orbit: Dictionary) -> void:
 	_jump_pending = true
+	if orbit.is_empty():
+		orbit = PlanPage.opening_orbit(sky, to)
 	jump_asked.emit(to, overdrive_pct, orbit)
 
 

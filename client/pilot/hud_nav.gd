@@ -10,7 +10,8 @@ const STEPS := 90
 const MARK := Color("ffd84c")
 
 
-## What the small NAV says at `time`: {to, lines: [[name, value]]}. Empty at rest at a berth.
+## What the small NAV says at `time`: {to, lines: [[name, value]]}. Empty
+## without a destination.
 static func read(sky: SkyState, texts: RefCounted, time: float) -> Dictionary:
 	var jump: Dictionary = sky.operational().get("vessel", {}).get("jump", {})
 	if not jump.is_empty() and time < float(jump.get("emerges_ms", 0)):
@@ -19,7 +20,11 @@ static func read(sky: SkyState, texts: RefCounted, time: float) -> Dictionary:
 				MfdScreen.span(float(jump.emerges_ms) - time)]]}
 	var flight: Dictionary = sky.operational().get("flight", {})
 	if flight.is_empty() or time >= float(flight.end_ms):
-		return {}
+		# Bound for somewhere without a thrust: the jump there is to come.
+		var bound: Dictionary = sky.operational().get("vessel", {}).get("destination", {})
+		return {} if bound.is_empty() else {"to": texts.place(str(bound.name)), "lines": [
+				[texts.text("client.pilot.hud.distance"),
+				Figures.kilometres(texts, float(bound.length_m))]]}
 	var near := Flight.approach(sky, flight, time)
 	var lines := [[texts.text("client.pilot.hud.distance"), Figures.kilometres(texts, near.distance)]]
 	if not flight.has("manual"):

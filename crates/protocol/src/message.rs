@@ -922,10 +922,13 @@ pub struct PilotVessel {
     pub jump_reserve_m: i64,
     #[serde(default)]
     pub jump_reserve_capacity_m: i64,
-    /// Why a jump would be refused, whatever its destination (specs/noyau/saut-et-emergence.md,
+    /// Why a jump to the destination would be refused (specs/noyau/saut-et-emergence.md,
     /// rule 1 bis).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jump_hold: Option<String>,
+    /// Where the vessel under way is bound for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<PilotDestination>,
     /// The jump under way, played over the windshield (specs/noyau/saut-et-emergence.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jump: Option<PilotJump>,
@@ -993,6 +996,17 @@ pub struct PilotOrbit {
     pub y_m: i64,
     /// Negative for a retrograde orbit.
     pub mean_motion_ndeg_per_day: i64,
+}
+
+/// The destination of a vessel under way (specs/noyau/saut-et-emergence.md, rule 1 bis).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PilotDestination {
+    pub name: String,
+    /// Length of the jump there, in metres.
+    pub length_m: i64,
+    /// What stands on the line there: label key of a body, or name of a station.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub obstacle: Option<String>,
 }
 
 /// The powered circle of a vessel around the one it joined (specs/noyau/rendez-vous.md, section

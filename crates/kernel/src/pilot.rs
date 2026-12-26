@@ -44,6 +44,17 @@ pub struct PilotEstablishment {
     pub stocks: Vec<(String, i64)>,
 }
 
+/// The destination of a vessel under way, reached by its engines or by a jump
+/// (specs/noyau/saut-et-emergence.md, rule 1 bis).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PilotDestination {
+    pub name: String,
+    /// Length of the jump there, in metres.
+    pub length_m: i64,
+    /// What stands on the line there: label key of a body, or name of a station.
+    pub obstacle: Option<String>,
+}
+
 /// The vessel of the character: what PROP and DATA show. Masses, thrust and speeds in the
 /// units of the convention of the flight (kg, N, m/s).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +81,8 @@ pub struct PilotVessel {
     pub jump_reserve_capacity: i64,
     /// Why a jump would be refused, whatever its destination; `None` when nothing holds it back.
     pub jump_hold: Option<&'static str>,
+    /// Where the vessel under way is bound for; none at a berth.
+    pub destination: Option<PilotDestination>,
     /// The circle it travels around a body, even before it reaches it.
     pub orbit: Option<PilotOrbit>,
     /// The circle it travels around a vessel under thrust, from its first lap.

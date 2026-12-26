@@ -78,7 +78,8 @@ Le titre de la page devient « À QUAI : <station> » au lieu de « aucun vol »
 Deux champs s'ajoutent. Ils sont facultatifs dans le message (valeur par défaut à la lecture) :
 
 - `flight.clearance` (booléen) : le vol est un dégagement avant un saut. Sa destination nommée est alors la station du saut, et son point d'arrivée le point de dérive ;
-- `vessel.jump.to` (nom du lieu) : la destination du saut en cours.
+- `vessel.jump.to` (nom du lieu) : la destination du saut en cours ;
+- `vessel.destination` (nom, distance du saut, et obstacle sur la ligne s'il y en a un) : la destination de l'ordinateur de bord, hors d'un saut (`saut-et-emergence.md`, règles 1 bis et 1 quater). Le HUD la montre avec sa distance même sans vol.
 
 Les deux sont déduits de l'état du moteur (cours du vaisseau). Ce sont des croyances du personnage, puisqu'il a lui-même donné l'ordre (A15).
 

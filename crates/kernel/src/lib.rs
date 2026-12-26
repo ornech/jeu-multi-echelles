@@ -132,8 +132,8 @@ pub use personal_items::{
     PersonalItemInstance, PersonalItemType, PersonalItems, initial_uniform_item,
 };
 pub use pilot::{
-    PilotCircle, PilotContainer, PilotEstablishment, PilotFlight, PilotImage, PilotJump,
-    PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
+    PilotCircle, PilotContainer, PilotDestination, PilotEstablishment, PilotFlight, PilotImage,
+    PilotJump, PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
 pub use port_incident::{Gravity, PortPolice, PortPresence, PortSanction, PortShot, PortVictim};

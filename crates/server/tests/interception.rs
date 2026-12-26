@@ -397,11 +397,8 @@ fn a_defeated_vessel_drifts_until_its_engines_are_repaired() {
     voyage.kernel.advance_to(repaired).unwrap();
     let view = voyage.kernel.interception_of(voyage.player, repaired);
     assert!(view.is_none_or(|view| view.damage.is_none() && view.aftermath.is_none()));
-    // Still on the flight it was attacked on: only that one holds it back now.
-    assert_eq!(
-        voyage.order_clearance(repaired),
-        Err("departure.in_flight".to_owned())
-    );
+    // Adrift since, it goes on from where it is.
+    assert_eq!(voyage.order_clearance(repaired), Ok(()));
 }
 
 /// IN-T06: no answer without an attack.

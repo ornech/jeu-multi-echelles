@@ -1815,11 +1815,8 @@ msgstr "DEST\n↑"
 msgid "client.mfd.key.next"
 msgstr "DEST\n↓"
 
-msgid "client.mfd.key.slower"
-msgstr "PROFIL\n↑"
-
-msgid "client.mfd.key.faster"
-msgstr "PROFIL\n↓"
+msgid "client.mfd.key.profile"
+msgstr "PROFIL\n{v}"
 
 msgid "client.mfd.key.depart"
 msgstr "DÉPART"
@@ -1851,12 +1848,6 @@ msgstr "{body} · {n}"
 msgid "client.mfd.plan.every_body"
 msgstr "TOUS CORPS"
 
-msgid "client.mfd.plan.mode.flight"
-msgstr "VOL"
-
-msgid "client.mfd.plan.mode.jump"
-msgstr "SAUT"
-
 msgid "client.mfd.plan.mkm"
 msgstr "{v} Mkm"
 
@@ -1881,7 +1872,7 @@ msgstr "RÉTROGRADE"
 msgid "client.mfd.plan.lap"
 msgstr "Tour"
 
-msgid "client.mfd.plan.mode.out"
+msgid "client.mfd.plan.out"
 msgstr "HORS PORTÉE"
 
 msgid "client.mfd.plan.transit"
@@ -1911,11 +1902,14 @@ msgstr "en charge"
 msgid "client.mfd.plan.reserve_never"
 msgstr "{need} UA > {max} UA"
 
+msgid "client.mfd.plan.line"
+msgstr "Ligne"
+
+msgid "client.mfd.plan.line_free"
+msgstr "DÉGAGÉE"
+
 msgid "client.mfd.plan.clearance"
 msgstr "Dégagement"
-
-msgid "client.mfd.plan.clear_done"
-msgstr "FAIT"
 
 msgid "client.mfd.plan.search"
 msgstr "RECHERCHE : {text}"
@@ -2040,6 +2034,9 @@ msgstr "REFUS · NOYAU"
 msgid "departure.too_close"
 msgstr "REFUS · STATION TROP PROCHE"
 
+msgid "departure.obstructed"
+msgstr "REFUS · OBSTACLE SUR LA LIGNE"
+
 msgid "departure.bad_orbit"
 msgstr "REFUS · ORBITE IMPOSSIBLE"
 
@@ -2062,7 +2059,7 @@ msgid "client.pilot.jump.target"
 msgstr "{name} ×{v}"
 
 msgid "client.pilot.jump.no_target"
-msgstr "Aucune cible"
+msgstr "Aucune destination"
 
 msgid "client.pilot.jump.ready"
 msgstr "PRÊT"
@@ -2073,11 +2070,11 @@ msgstr "CHARGE {n} %"
 msgid "client.pilot.jump.moored"
 msgstr "À QUAI"
 
-msgid "client.pilot.jump.clearing"
-msgstr "DÉGAGEMENT {time}"
-
 msgid "client.pilot.jump.held.departure.too_close"
 msgstr "TROP PRÈS"
+
+msgid "client.pilot.jump.held.departure.obstructed"
+msgstr "OBSTACLE\n{name}"
 
 msgid "client.pilot.jump.held.departure.propulsion_damaged"
 msgstr "PROPULSION H.S."
