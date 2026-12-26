@@ -1,4 +1,4 @@
-//! Technical guarantees of `specs/noyau/rendez-vous.md`, section 6, RV-T01 to RV-T07, RV-T09, RV-T10.
+//! Technical guarantees of `specs/noyau/rendez-vous.md`, section 6, RV-T01 to RV-T07, RV-T09, RV-T10, RV-T13.
 //! RV-T08 is carried by the frozen reference hashes (`live_state_reference.rs`,
 //! `canonical_reference.rs`), which this component leaves unchanged. The world is that of the
 //! flight tests.
@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 
 use flight_support::*;
 use kernel::{
-    AdmissionCause, EntityId, Fact, FactPayload, Kernel, SubmitError, TypeRef, VesselState,
-    philox4x64_10,
+    AdmissionCause, EntityId, Fact, FactPayload, Kernel, PlaceAnchor, SubmitError, TypeRef,
+    VesselState, philox4x64_10,
 };
 use market_support::TICK_MS;
 
@@ -807,4 +807,90 @@ fn rv_t10_a_vessel_in_flight_turns_to_the_one_it_joins() {
         }
     );
     assert_eq!(kernel.check_live_state(), Ok(()));
+}
+
+/// A base on the ground of a moon, the centre of that moon, and a vessel too large for docks.
+const GROUND: i64 = 5_010;
+const CENTRE: i64 = 5_011;
+const GIANT: u64 = 32;
+const MOON_RADIUS_M: i64 = 1_000_000;
+
+/// SECOURS at B1, and GIANT on its way from B1 to the base, where it waits without a dock.
+fn towards_the_ground() -> Kernel {
+    let mut kernel = pair(TANK);
+    let mut moon = body("test_moon", Some((30_000_000, 100_000_000_000, 0)));
+    if let FactPayload::SpaceBodyDefined {
+        rotation_initial_ndeg,
+        rotation_ndeg_per_day,
+        ..
+    } = &mut moon
+    {
+        *rotation_initial_ndeg = Some(0);
+        *rotation_ndeg_per_day = Some(360_000_000_000);
+    }
+    let attached = |station, anchor, distance_m, angle_ndeg| FactPayload::PlaceBodyDeclared {
+        place: id(station),
+        body: "test_moon".to_string(),
+        anchor,
+        distance_m,
+        angle_ndeg,
+    };
+    let mut facts = vec![moon, place(GROUND), place(CENTRE)];
+    let turning = Some(PlaceAnchor::Rotation);
+    facts.push(attached(GROUND, turning, Some(MOON_RADIUS_M), Some(0)));
+    facts.push(attached(CENTRE, None, None, None));
+    facts.extend(class_facts(GIANT, &[DRIVE, HOLD], Some(false)));
+    facts.extend(registration(GIANT, B1, &[DRIVE, HOLD]));
+    accept(&mut kernel, facts);
+    fill(&mut kernel, 0, GIANT, TANK).expect("filled");
+    program(&mut kernel, 0, GIANT, GROUND, LIMIT / 10).expect("programmed");
+    kernel
+}
+
+/// Metres between `vessel` and the ground of the moon.
+fn height(kernel: &Kernel, vessel: u64, time_ms: i64) -> i64 {
+    let (x, y) = position(kernel, vessel, time_ms);
+    let centre = kernel
+        .place_position(id(CENTRE), time_ms)
+        .expect("a centre");
+    let (dx, dy) = (i128::from(x - centre.x_m), i128::from(y - centre.y_m));
+    i64::try_from((dx * dx + dy * dy).isqrt()).unwrap() - MOON_RADIUS_M
+}
+
+/// RV-T13 (section 3.4 bis): joining a vessel that waits at a base of the ground, or lands there,
+/// ends above the base and stays there: never on the ground, nor on a way that meets it.
+#[test]
+fn rv_t13_a_vessel_at_a_base_of_the_ground_is_joined_above_it() {
+    let landed = {
+        let mut kernel = towards_the_ground();
+        kernel.advance_to(2_000).expect("advanced");
+        let (tick, _) = only(&kernel, "vessel.flight.arrived");
+        tick
+    };
+    for leaving in [landed - 40, landed - 10, landed - 2, landed + 5] {
+        let mut kernel = towards_the_ground();
+        kernel.advance_to(leaving).expect("advanced");
+        pursue(&mut kernel, leaving, SECOURS, GIANT).expect("programmed");
+        let under_way = kernel.clone();
+        kernel.advance_to(landed + 2_000).expect("advanced");
+        let (_, done) = only(&kernel, COMPLETED);
+        let end = done["arrived_at"];
+        for step in 0..=100 {
+            let at = time(leaving) + (end - time(leaving)) * step / 100;
+            assert!(height(&under_way, SECOURS, at) > 0, "{step} % of the way");
+        }
+        assert_eq!(state(&kernel, SECOURS), VesselState::Adrift);
+        for later in [landed + 2_000, landed + 5_000] {
+            close("height", height(&kernel, SECOURS, time(later)), 12_000, 5);
+        }
+        assert_eq!(kernel.check_live_state(), Ok(()));
+
+        // It leaves from there, and can be cut loose.
+        let mut leaves = kernel.clone();
+        let now = landed + 2_000;
+        pursue(&mut leaves, now, SECOURS, AUBE).expect_err("AUBE is moored");
+        cut(&mut leaves, now, number(SECOURS)).expect("cut");
+        assert_eq!(state(&leaves, SECOURS), VesselState::Adrift);
+        close("cut", height(&leaves, SECOURS, time(now)), 12_000, 5);
+    }
 }

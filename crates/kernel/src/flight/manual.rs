@@ -598,7 +598,7 @@ impl Flight {
         tick: u64,
     ) -> Option<()> {
         let trip = self.plan_thrust(fact, around, tick, cause).ok()??;
-        let (burned, _) = self.if_cut(vessel, tick).ok()?;
+        let (burned, _) = self.if_cut(vessel, tick, around).ok()?;
         self.destroy(vessel, burned);
         self.due.retain(|&(_, due)| due != vessel);
         self.start(vessel, trip, tick)

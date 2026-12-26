@@ -81,6 +81,7 @@ Choix de JF du 2026-12-24 : un joueur rejoint **tout vaisseau que son radar dét
 - Un vaisseau hors de portée du radar, ou dont le transpondeur est coupé, est refusé (`departure.not_detected`).
 - Le fait est `vessel.rendezvous.programmed` avec le champ `pursuit`. L'arrivée vise la position et la vitesse qu'aura la cible.
 - Cible à la dérive : le vaisseau finit à couple (3.4). Sinon, il finit **à la dérive près d'elle**, sans demander de dock.
+- Cible en attente près d'une station, ou qui y arrive avant lui : le vaisseau finit **12 km au-dessus de la station**, tenu là par ses moteurs et prêt au saut, jusqu'à son prochain départ ou une coupure (bug signalé par JF le 2026-12-26 : la cible attendait une base au sol, le vaisseau percutait l'astre). Il en va de même quand la cible va vers une station et que la dérive près d'elle rencontrerait un astre en moins d'une heure.
 - `@simplification` : le trajet de la cible est celui connu au départ. Si elle en change, le rendez-vous la manque ; encore sous poussée, elle s'éloigne ensuite. Remplacée par une correction du trajet en route.
 
 ### 3.4 ter Trajectoire circulaire autour du vaisseau rejoint
@@ -167,6 +168,7 @@ Bornes du cercle, CHOIX FICTIF provisoire : rayon de 500 m à 5 km, tour de 5 à
 | RV-T10 | 3.4 bis | Un vaisseau en vol se détourne vers celui qu'il rejoint ; une cible à quai est refusée. | exemple |
 | RV-T11 | 3.4 ter | Le cercle tient son rayon, brûle au débit de son accélération et finit en ligne droite, à la coupure comme à la panne sèche ; chaque refus est obtenu et le rejeu est identique. | exemple |
 | RV-T12 | 3.4 ter | Au client, le cercle n'est proposé que bord à bord et si les moteurs le tiennent ; le vaisseau entouré est vu à sa distance et n'est jamais signalé comme trafic. | exemple |
+| RV-T13 | 3.4 bis | Un vaisseau qui attend une base au sol est rejoint au-dessus d'elle, et celui qui le rejoint y reste. | exemple |
 
 ## 7. Scénarios d'acceptation
 

@@ -22,8 +22,15 @@ const NEAR_NM: i128 = 50 * NM_PER_M;
 const REACH_SHARE: i128 = 3;
 /// The part of the thrust a gentle end uses, in tenths: the rest follows the place.
 const HELD_TENTHS: i128 = 9;
-/// On the ground, how far a vessel moves along it for one up.
+/// Coming down on the ground, how far a vessel moves along it for one down.
 const GLIDE_RATIO: i128 = 11;
+/// Taking off, a vessel climbs towards its way, by at least one up for this many along the ground
+/// and at most this many up for one along.
+const CLIMB_RATIO: i128 = 2;
+/// A vessel takes off quicker than it lands: the longest fold of a climb, and the share of the
+/// radius of the body it climbs along.
+const LONGEST_CLIMB_FOLD_MS: i64 = 24_000;
+const CLIMB_REACH_SHARE: i128 = 8;
 
 /// The radius of the circles a route tries to turn on around a body, in hundredths of its own.
 const ROUND_PERCENTS: [i128; 4] = [115, 125, 145, 180];
@@ -46,7 +53,7 @@ pub(crate) enum Manner<'a> {
     Turning,
     /// Gently, straight to it: a station or a vessel, near this body if any.
     Gentle(Option<&'a Round>),
-    /// Gently, gliding over the ground of this body.
+    /// Gently, from or to the ground of this body: a climb, or a long glide.
     Grazing(&'a Round),
 }
 
@@ -189,8 +196,17 @@ impl Route<'_> {
             let up = unit(minus(&(stop.motion)(time_ms)?, &body.motion(time_ms)?));
             let [height, left] = [dot(up, towards), cross(up, towards)].map(|part| part >> UNIT);
             let side = if left >= 0 { 1 } else { -1 };
-            let parts = if grazing || height * GLIDE_RATIO < 1 << UNIT {
-                unit([1, side * GLIDE_RATIO])
+            let parts = if grazing && sense > 0 {
+                let aside = left.abs();
+                if height * CLIMB_RATIO < aside {
+                    slope(1, side * CLIMB_RATIO)
+                } else if height > aside * CLIMB_RATIO {
+                    slope(CLIMB_RATIO, side)
+                } else {
+                    unit([height, left])
+                }
+            } else if grazing || height * GLIDE_RATIO < 1 << UNIT {
+                slope(1, side * GLIDE_RATIO)
             } else {
                 [height, left]
             };
@@ -206,7 +222,12 @@ impl Route<'_> {
         let knots = match stop.manner {
             Manner::Sharp | Manner::Turning => Vec::new(),
             Manner::Grazing(body) => {
-                let reach = reach.min(i128::from(body.radius_m) * NM_PER_M / 2);
+                let (share, fold_ms) = if sense > 0 {
+                    (CLIMB_REACH_SHARE, fold_ms.min(LONGEST_CLIMB_FOLD_MS))
+                } else {
+                    (2, fold_ms)
+                };
+                let reach = reach.min(i128::from(body.radius_m) * NM_PER_M / share);
                 self.knots(fold_ms, reach, grazing)
             }
             Manner::Gentle(_) => self.knots(fold_ms, reach, grazing),
@@ -340,8 +361,8 @@ impl Route<'_> {
         Ok(first.map(|(_, body)| body))
     }
 
-    /// When the trajectory enters a body, if it does before `until`. From each instant, the
-    /// search moves on by the time the vessel would need to fall straight on it.
+    /// When the trajectory enters a body, if it does before `until` and neither starts nor ends
+    /// within it.
     fn crossing(
         &self,
         flown: &Trajectory,
@@ -349,19 +370,27 @@ impl Route<'_> {
         body: &Round,
         until: i64,
     ) -> Result<Option<i64>, SpaceError> {
-        let hidden = i128::from(body.radius_m) * NM_PER_M - GRAZE_NM;
-        let seen = |at: i64| {
-            let (vessel, body) = (flown.motion(at)?, body.motion(time_ms + at)?);
-            let speed = length(difference(&vessel, &body));
-            Ok::<_, SpaceError>((length(minus(&vessel, &body)) - hidden, speed))
-        };
-        if seen(0)?.0 <= 0 || seen(flown.duration_ms)?.0 <= 0 {
-            return Ok(None);
+        for end in [0, flown.duration_ms] {
+            if Self::gap(flown, time_ms, body, end)?.0 <= 0 {
+                return Ok(None);
+            }
         }
+        self.entered(flown, time_ms, body, until)
+    }
+
+    /// When the trajectory is within a body, if it is before `until`, wherever it ends. From each
+    /// instant, the search moves on by the time the vessel would need to fall straight on it.
+    pub(crate) fn entered(
+        &self,
+        flown: &Trajectory,
+        time_ms: i64,
+        body: &Round,
+        until: i64,
+    ) -> Result<Option<i64>, SpaceError> {
         let thrust = 2 * i128::from(self.acceleration_mm_s2);
         let mut at = 0;
         while at < until {
-            let (gap, speed) = seen(at)?;
+            let (gap, speed) = Self::gap(flown, time_ms, body, at)?;
             if gap <= 0 {
                 return Ok(Some(at));
             }
@@ -370,6 +399,20 @@ impl Route<'_> {
             at += i64::try_from(fall).unwrap_or(until).max(SHORTEST_STEP_MS);
         }
         Ok(None)
+    }
+
+    /// How far from the ground of a body a flight is after `at`, a graze apart, and its speed seen
+    /// from that body.
+    fn gap(
+        flown: &Trajectory,
+        time_ms: i64,
+        body: &Round,
+        at: i64,
+    ) -> Result<(i128, i128), SpaceError> {
+        let hidden = i128::from(body.radius_m) * NM_PER_M - GRAZE_NM;
+        let (vessel, body) = (flown.motion(at)?, body.motion(time_ms + at)?);
+        let speed = length(difference(&vessel, &body));
+        Ok((length(minus(&vessel, &body)) - hidden, speed))
     }
 
     /// The vessel seen from a body at both ends of a flight: where it is, and its velocity.
@@ -523,6 +566,17 @@ impl Glide<'_> {
             ],
         })
     }
+}
+
+/// Whether a trajectory starts away from the centre of a body.
+pub(crate) fn leaves(flown: &Trajectory, time_ms: i64, body: &Round) -> Result<bool, SpaceError> {
+    let (vessel, body) = (flown.motion(0)?, body.motion(time_ms)?);
+    Ok(dot(minus(&vessel, &body), difference(&vessel, &body)) > 0)
+}
+
+/// The direction that goes `up` for `aside`, two small numbers.
+fn slope(up: i128, aside: i128) -> Vector {
+    unit([up << UNIT, aside << UNIT])
 }
 
 /// Where a line from `from` touches the circle, going round it on `side`; below the circle,
@@ -749,5 +803,52 @@ mod tests {
             }
         }
         assert!(bent > 300, "{bent} ways bent");
+    }
+
+    /// BL-T08 (section 3.6): whatever the destination, a vessel leaves the ground slowly, then
+    /// climbs neither straight up nor along the ground.
+    #[test]
+    fn bl_t08_a_takeoff_climbs_on_a_slope() {
+        let bodies = [Round::drawn(6_371_000, None)];
+        let ground = |phase| move |t| orbit_motion(Some((6_371_000, 4_178_000, phase)), t);
+        let base = ground(0);
+        for ways in 0..24 {
+            let far = (384_400_000, 152_504, DAY_NDEG / 24 * ways);
+            let there = |t| orbit_motion(Some(far), t);
+            let route = Route {
+                bodies: &bodies,
+                acceleration_mm_s2: 9_810,
+            };
+            let [from, to] = [
+                (&base as &dyn Fn(_) -> _, Manner::Grazing(&bodies[0])),
+                (&there, Manner::Gentle(None)),
+            ]
+            .map(|(motion, manner)| Stop { motion, manner });
+            let made = route.plan(&from, &to, 0).expect("a way");
+            // Height and way over the ground, in metres, in the frame that turns with the base.
+            let flown = |time_ms| {
+                let place = base(time_ms).unwrap();
+                let up = unit(place.position_nm);
+                let gone = minus(&made.motion(time_ms).unwrap(), &place);
+                [dot(gone, up), cross(up, gone).abs()].map(|way| (way >> UNIT) / NM_PER_M)
+            };
+            assert!(flown(60_000)[0] < 1_000, "{ways}: a gentle start");
+            let mut climbed = 0;
+            for time_ms in (0..600_000).step_by(5_000) {
+                let [height, aside] = flown(time_ms);
+                if (5_000..40_000).contains(&height) {
+                    climbed += 1;
+                    assert!(
+                        height * 5 > aside * 2,
+                        "{ways}: {height} m up, {aside} m on"
+                    );
+                    assert!(
+                        aside * 5 > height * 2,
+                        "{ways}: {height} m up, {aside} m on"
+                    );
+                }
+            }
+            assert!(climbed > 5, "{ways}: {climbed}");
+        }
     }
 }

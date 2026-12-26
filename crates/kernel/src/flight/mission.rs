@@ -59,7 +59,7 @@ impl Flight {
     /// flight.
     pub(crate) fn joinable(&self, vessel: EntityId) -> Option<bool> {
         match self.courses.get(&vessel)? {
-            Course::Flying(_) => Some(true),
+            Course::Flying(_) | Course::Beside { .. } => Some(true),
             Course::Adrift(_) => Some(false),
             _ => None,
         }
@@ -67,11 +67,11 @@ impl Flight {
 
     /// What a vessel in space holds at `tick`, and the drift cutting its thrust would leave it
     /// on: the tank recorded in flight is still that of the departure.
-    fn once_cut(&self, vessel: EntityId, tick: u64) -> Option<(i64, Drift)> {
+    fn once_cut(&self, vessel: EntityId, tick: u64, around: &Around) -> Option<(i64, Drift)> {
         match self.courses.get(&vessel)? {
             Course::Adrift(drift) => Some((self.tank(vessel), *drift)),
-            Course::Flying(_) => {
-                let (burned, drift) = self.if_cut(vessel, tick).ok()?;
+            Course::Flying(_) | Course::Beside { .. } => {
+                let (burned, drift) = self.if_cut(vessel, tick, around).ok()?;
                 Some((self.tank(vessel) - burned, drift))
             }
             _ => None,
@@ -81,7 +81,7 @@ impl Flight {
     /// Whether a vessel in space has no room for fuel at `tick`.
     pub(crate) fn is_full(&self, vessel: EntityId, tick: u64, around: &Around) -> bool {
         let used = self
-            .once_cut(vessel, tick)
+            .once_cut(vessel, tick, around)
             .map(|(held, _)| self.tank(vessel) - held);
         matches!((self.room(vessel, around), used), (Ok(room), Some(used)) if room + used == 0)
     }
@@ -127,7 +127,7 @@ impl Flight {
         around: &Around,
     ) -> Option<Approach> {
         let Pair { rescuer, target } = pair;
-        let (held, drift) = self.once_cut(target, tick)?;
+        let (held, drift) = self.once_cut(target, tick, around)?;
         let origin = around.entities.moored_at(rescuer)?;
         let fuel = self.tank(rescuer);
         let burn = self.leg(rescuer, order.acceleration_mm_s2, around).ok()?;

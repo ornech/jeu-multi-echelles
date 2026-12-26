@@ -16,7 +16,7 @@ use serde::{Serialize, Serializer};
 use crate::creation::EntityKind;
 use crate::fact::{EntityId, FactPayload, PlaceAnchor};
 use crate::market::as_pairs;
-use crate::route::{Manner, Route, Stop};
+use crate::route::{Manner, Route, Stop, leaves};
 use crate::trajectory::{Motion, Trajectory, whole};
 
 use bodies::{Bodies, Body, Circle, Orbit, Rotation};
@@ -121,6 +121,9 @@ const FREE_SIDE_M: i128 = 5_000_000_000;
 /// How near a line passes another station without being held, in metres.
 /// CHOIX FICTIF provisoire.
 pub(crate) const STATION_KEEP_OFF_M: i64 = 10_000;
+/// How far beyond a station a vessel waits beside it, in metres: out of the reach within which
+/// the station forbids a jump.
+const WAITING_M: i64 = 12_000;
 /// How deep a line may graze a body, in metres: a ground base stands on it.
 const GRAZE_M: i64 = 1_000;
 
@@ -275,6 +278,8 @@ struct Track<'a> {
     body: &'a str,
     attachment: &'a Attachment,
     circles: Vec<Circle>,
+    /// How far beyond the place itself, in metres.
+    height_m: i64,
 }
 
 /// A body a route goes round, moving in the frame of its system.
@@ -305,6 +310,8 @@ impl Round {
 pub(crate) enum TripEnd<'a> {
     /// A place, left or reached gently.
     Place((EntityId, Option<EntityKind>)),
+    /// The point where a vessel waits beside a place, reached gently.
+    Beside((EntityId, Option<EntityKind>)),
     /// What moves in the frame of the system of the place `near`, by the time of the world.
     Moving {
         near: (EntityId, Option<EntityKind>),
@@ -588,6 +595,7 @@ impl Space {
             body: &attachment.body,
             attachment,
             circles,
+            height_m: 0,
         })
     }
 
@@ -665,6 +673,41 @@ impl Space {
     ) -> Result<Motion, SpaceError> {
         check_time(time_ms)?;
         motion(&self.track(place)?.circles, time_ms)
+    }
+
+    /// Where a vessel waits beside a place: straight above it, seen from its body, and turning
+    /// with it.
+    pub(crate) fn motion_beside(
+        &self,
+        place: (EntityId, Option<EntityKind>),
+        time_ms: i64,
+    ) -> Result<Motion, SpaceError> {
+        check_time(time_ms)?;
+        motion(&self.track(place)?.raised().circles, time_ms)
+    }
+
+    /// Whether a trajectory that starts at `start_ms`, in the frame of the system of `near`,
+    /// meets none of its bodies.
+    pub(crate) fn is_clear(
+        &self,
+        near: (EntityId, Option<EntityKind>),
+        flown: &Trajectory,
+        start_ms: i64,
+    ) -> Result<bool, SpaceError> {
+        let bodies = self.system_bodies(self.track(near)?.system)?;
+        let route = Route {
+            bodies: &bodies,
+            acceleration_mm_s2: 1_000,
+        };
+        for body in &bodies {
+            match route.entered(flown, start_ms, body, flown.duration_ms)? {
+                None => {}
+                // Just off the ground and going up: a straight way out never comes back.
+                Some(0) if leaves(flown, start_ms, body)? => {}
+                Some(_) => return Ok(false),
+            }
+        }
+        Ok(true)
     }
 
     /// Distance between two places, in the frame of their system, or of their root when their
@@ -836,6 +879,7 @@ impl Space {
         }
         let track = |end| match end {
             TripEnd::Place(place) => self.track(place),
+            TripEnd::Beside(place) => self.track(place).map(Track::raised),
             TripEnd::Moving { near, .. } => self.track(near),
         };
         let (first, second) = (track(from)?, track(to)?);
@@ -851,7 +895,7 @@ impl Space {
         let bodies = self.system_bodies(first.system)?;
         let (leaving, landing) = (first.on_circles(), second.on_circles());
         let stop = |end, track: &Track<'_>, place| match end {
-            TripEnd::Place(_) => Stop {
+            TripEnd::Place(_) | TripEnd::Beside(_) => Stop {
                 motion: place,
                 manner: track.manner(&bodies),
             },
@@ -901,13 +945,27 @@ impl Track<'_> {
         |time_ms| motion(&self.circles, time_ms)
     }
 
+    /// The point where a vessel waits beside the place.
+    fn raised(mut self) -> Self {
+        // The first circle of a place at the centre of its body is the orbit of that body.
+        if self.attachment.anchor != PlaceAnchor::Centre
+            && let Some(circle) = self.circles.first_mut()
+        {
+            circle.radius_m += WAITING_M;
+            self.height_m = WAITING_M;
+        }
+        self
+    }
+
     /// How a vessel leaves the place or comes to it: over the ground of its body, or straight
     /// to a station.
     fn manner<'b>(&self, bodies: &'b [Round]) -> Manner<'b> {
         let body = bodies.iter().find(|body| body.name == self.body);
         match (self.attachment.anchor, body) {
             (PlaceAnchor::Centre, _) | (_, None) => Manner::Gentle(None),
-            (_, Some(body)) if self.attachment.distance_m <= body.radius_m => Manner::Grazing(body),
+            (_, Some(body)) if self.attachment.distance_m + self.height_m <= body.radius_m => {
+                Manner::Grazing(body)
+            }
             (_, Some(body)) => Manner::Gentle(Some(body)),
         }
     }

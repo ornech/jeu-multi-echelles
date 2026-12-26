@@ -109,7 +109,8 @@ Révision de 2026-12-26 (demande de JF : un trajet unique, calculé par le noyau
 
 - **Parties.** Un trajet est une suite de parties à accélération constante, chacune avec son heure de début, sa position, sa vitesse et sa poussée. La suivante commence où la précédente finit. Position et vitesse en vol, panne, dérive, rencontre et radar se lisent dans cette liste.
 - **Contournement.** Quand un trajet direct passe dans un astre du système, le noyau le fait passer par des points d'un cercle autour de lui, du côté le plus court, et garde le premier cercle que la poussée permet de suivre (1,15 à 1,80 rayon). Un détour de moins de 45° n'a qu'un point.
-- **Bouts en douceur.** Un vaisseau quitte un lieu et le rejoint doucement : ce qui reste à parcourir se divise par le même nombre dans le même temps. La durée de cette division est un quarantième du trajet direct, 168 s au plus ; le départ va deux fois plus vite. Au sol, le vaisseau suit l'horizon, en pente de 1 pour 11.
+- **Bouts en douceur.** Un vaisseau quitte un lieu et le rejoint doucement : ce qui reste à parcourir se divise par le même nombre dans le même temps. La durée de cette division est un quarantième du trajet direct, 168 s au plus ; le départ va deux fois plus vite. Au sol, le vaisseau descend en pente douce, de 1 pour 11.
+- **Décollage** (demande de JF du 2026-12-26 : ni décollage vertical, ni rase-mottes inutile). Le vaisseau quitte le sol lentement, puis monte vers sa destination, à 27° au moins et 63° au plus au-dessus de l'horizon ; la division dure 24 s au plus.
 - **Exceptions.** Un trajet qui part d'une dérive commence sans douceur ; une poussée trop faible pour tenir les bouts en douceur donne un trajet sans eux. Un dernier passage que rien n'évite après trois détours est accepté.
 
 Exemple, de la station capitale de Kourou à la base de Baïkonour : le vaisseau s'écarte du quai, fait le tour de la Terre au-dessus de l'atmosphère, puis descend vers la base et s'y pose presque à l'arrêt.
@@ -146,6 +147,7 @@ Les autres restent, dont la gravité du corps central ignorée. Au sol de la col
 | FL-T02 | 3.5, 3.6 | Les cas de vol sont retrouvés, panne et dérive comprises. | exemple |
 | BL-T06 | BL-I4 | Rejeu complet et rejeu depuis un instantané pris avant et après la bascule donnent les mêmes faits et positions. | métamorphique |
 | BL-T07 | 3.4 | Aucune durée réalisable donne `travel_not_converged`, état et FactLog inchangés. | négatif |
+| BL-T08 | 3.6 | Quelle que soit la destination, un décollage part lentement, puis monte sans aller à la verticale ni raser le sol. | exemple |
 
 Les critères existants des positions et du vol restent, avec les valeurs ci-dessus.
 

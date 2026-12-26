@@ -88,6 +88,8 @@ const JUMP_BRAKED_SPEED_MM_S: i64 = 9_900_000;
 /// Capacity of the jump reserve, in metres of jump: 8 astronomical units.
 /// CHOIX FICTIF provisoire.
 const JUMP_RESERVE_M: i64 = 8 * 149_597_870_700;
+/// How long the way of a vessel left adrift near the one it joined must meet no body: an hour.
+const CLEAR_DRIFT_MS: i64 = 3_600_000;
 /// Time the reactor takes to fill an empty jump reserve: one hour of game time.
 /// CHOIX FICTIF provisoire.
 const JUMP_CHARGE_MS: i64 = 3_600_000;
@@ -335,6 +337,9 @@ struct Trip {
     /// A rendezvous with a vessel that is not adrift: it ends adrift close to it, not linked.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
     pursuit: bool,
+    /// A pursuit of a vessel at a station, or about to reach one: it ends beside that station.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    beside: bool,
     /// The vessel this flight takes along.
     #[serde(skip_serializing_if = "Option::is_none")]
     towed: Option<EntityId>,
@@ -655,6 +660,11 @@ enum Course {
     /// Around a body without establishment.
     Orbiting(Orbit),
     Adrift(Drift),
+    /// Beside a station, held there by its engines without asking for a dock: it has joined a
+    /// vessel that waits or arrives there.
+    Beside {
+        station: EntityId,
+    },
     /// With a vessel it has joined, along the drift of that vessel.
     Alongside {
         target: EntityId,
@@ -1149,13 +1159,14 @@ impl Flight {
         match self.courses.get(&vessel) {
             Some(Course::Adrift(drift)) => Ok((0, *drift)),
             Some(Course::Orbiting(orbit)) => Ok((0, orbit.left_at(time_of(tick)?, around)?)),
+            Some(Course::Beside { .. }) => self.if_cut(vessel, tick, around),
             Some(Course::Flying(trip)) if trip.towed.is_none() => match trip.target {
                 Some(end) if trip.clearance && time_of(tick)? >= trip.end_ms => {
                     Ok((trip.burned(trip.end_ms)?, end))
                 }
-                _ => self.if_cut(vessel, tick),
+                _ => self.if_cut(vessel, tick, around),
             },
-            Some(Course::Circling(_)) => self.if_cut(vessel, tick),
+            Some(Course::Circling(_)) => self.if_cut(vessel, tick, around),
             Some(Course::Holding { .. }) => Err(FlightError::TooClose),
             None if around.entities.moored_at(vessel).is_some() => Err(FlightError::TooClose),
             _ => Err(FlightError::NotAdrift),
@@ -1705,7 +1716,7 @@ impl Flight {
             return Err(FlightError::UnknownReason);
         }
         let berth = match self.courses.get(&vessel) {
-            Some(Course::Adrift(_)) => None,
+            Some(Course::Adrift(_) | Course::Beside { .. }) => None,
             _ => Some(self.origin(vessel, around).ok_or(FlightError::NotMoored)?),
         };
         let acceleration = field(fact, "acceleration")?;
@@ -1806,9 +1817,11 @@ impl Flight {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => (None, Err(*drift)),
             // Its circle is small: the flight aims at the centre.
             Some(Course::Circling(circling)) => (None, Err(circling.centre)),
-            Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => {
-                (None, Ok(*station))
-            }
+            Some(
+                Course::Approaching { station, .. }
+                | Course::Holding { station, .. }
+                | Course::Beside { station },
+            ) => (None, Ok(*station)),
             Some(Course::Orbiting(own)) => {
                 orbit = Some(own);
                 (None, Ok(own.place))
@@ -1847,18 +1860,48 @@ impl Flight {
             tick,
             cause,
         };
-        let to = TripEnd::Moving {
-            near: place(near),
-            motion: &motion,
-            manner: Manner::Gentle(None),
+        let fly = |to: TripEnd<'_>| {
+            let planned = Self::trip_to((origin, own.ok()), (to, None), &leg, around)?;
+            if planned.runs_dry {
+                return Err(FlightError::FuelTooLow);
+            }
+            let arrival_ms = departure_ms
+                .checked_add(planned.trajectory.duration_ms)
+                .ok_or(FlightError::Overflow)?;
+            Ok((planned, arrival_ms))
         };
-        let mut planned = Self::trip_to((origin, own.ok()), (to, None), &leg, around)?;
-        if planned.runs_dry {
-            return Err(FlightError::FuelTooLow);
-        }
-        let arrival_ms = departure_ms
-            .checked_add(planned.trajectory.duration_ms)
-            .ok_or(FlightError::Overflow)?;
+        let on_its_way = || {
+            fly(TripEnd::Moving {
+                near: place(near),
+                motion: &motion,
+                manner: Manner::Gentle(None),
+            })
+        };
+        // A target at a station, or that gets there first, is met beside it: the station may
+        // stand on the ground. So is one whose way would throw the vessel against a body.
+        let (mut planned, arrival_ms) = match after {
+            Ok(station) if orbit.is_none() => {
+                let met = match trip {
+                    Some(trip) => {
+                        let (planned, arrival_ms) = on_its_way()?;
+                        let safe = arrival_ms < trip.end_ms
+                            && trip.drift_at(arrival_ms)?.is_clear(around)?;
+                        safe.then_some((planned, arrival_ms))
+                    }
+                    None => None,
+                };
+                if let Some(met) = met {
+                    met
+                } else {
+                    let (mut planned, arrival_ms) = fly(TripEnd::Beside(place(station)))?;
+                    planned.target = Some(Drift::beside(station, arrival_ms, around)?);
+                    planned.pursuit = true;
+                    planned.beside = true;
+                    return Ok(planned);
+                }
+            }
+            _ => on_its_way()?,
+        };
         let flown = trip.filter(|trip| arrival_ms < trip.end_ms);
         let (drift, pursuit) = match (flown, after) {
             (Some(trip), _) => (trip.drift_at(arrival_ms)?, true),
@@ -1866,14 +1909,10 @@ impl Flight {
                 let adrift = matches!(self.courses.get(&target), Some(Course::Adrift(_)));
                 (drift, !adrift)
             }
-            (None, Ok(station)) => {
-                let there = match orbit {
-                    Some(orbit) => orbit.motion(arrival_ms, around)?,
-                    None => around.space.motion_of(place(station), arrival_ms)?,
-                };
-                let drift = Drift::along(station, arrival_ms, &there)?;
-                (drift, true)
-            }
+            (None, Ok(station)) => (
+                Drift::along(station, arrival_ms, &motion(arrival_ms)?)?,
+                true,
+            ),
         };
         planned.target = Some(drift);
         planned.pursuit = pursuit;
@@ -1999,6 +2038,7 @@ impl Flight {
             (i128::from(distance), i128::from(dx), i128::from(dy))
         };
         let reach = reach + reach.signum() * i128::from(CLEARANCE_MARGIN_M);
+        let chosen = burn.acceleration_mm_s2;
         let burn = Burn {
             acceleration_mm_s2: clearance_acceleration(reach.abs(), burn.acceleration_mm_s2),
             ..burn
@@ -2027,7 +2067,23 @@ impl Flight {
             tick,
             cause,
         };
-        let mut trip = Self::interception_trip((origin, own), drift, Manner::Sharp, &leg, around)?;
+        let fly =
+            |leg: &Leg| Self::interception_trip((origin, own), drift, Manner::Sharp, leg, around);
+        let mut trip = fly(&leg)?;
+        // A way that goes round a body is longer than the reach: the thrust makes up for it.
+        let real = quickened(&trip, chosen);
+        if real > trip.acceleration_mm_s2 {
+            let quicker = fly(&Leg {
+                burn: Burn {
+                    acceleration_mm_s2: real,
+                    ..leg.burn
+                },
+                ..leg
+            })?;
+            if !quicker.runs_dry {
+                trip = quicker;
+            }
+        }
         trip.clearance = true;
         Ok(Some(trip))
     }
@@ -2218,6 +2274,7 @@ impl Flight {
         Ok(match self.courses.get(&vessel) {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => Some(*drift),
             Some(Course::Orbiting(orbit)) => Some(orbit.left_at(time_ms, around)?),
+            Some(Course::Beside { station }) => Some(Drift::beside(*station, time_ms, around)?),
             _ => None,
         })
     }
@@ -2227,6 +2284,7 @@ impl Flight {
         match self.courses.get(&vessel)? {
             Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
             Course::Orbiting(orbit) => Some(orbit.place),
+            Course::Beside { station } => Some(*station),
             Course::Circling(circling) => Some(circling.centre.from),
             _ => None,
         }
@@ -2396,18 +2454,24 @@ impl Flight {
         {
             return Ok((vessel, 0, *drift));
         }
-        let (burned, drift) = self.if_cut(vessel, tick)?;
+        let (burned, drift) = self.if_cut(vessel, tick, around)?;
         Ok((vessel, burned, drift))
     }
 
     /// The fuel a vessel in flight has burned at `tick`, and the drift it would take there.
-    fn if_cut(&self, vessel: EntityId, tick: u64) -> Result<(i64, Drift), FlightError> {
+    fn if_cut(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        around: &Around,
+    ) -> Result<(i64, Drift), FlightError> {
         let time_ms = time_of(tick)?;
         match self.courses.get(&vessel) {
             Some(Course::Flying(trip)) => Ok((trip.burned(time_ms)?, trip.drift_at(time_ms)?)),
             Some(Course::Circling(circling)) => {
                 Ok((circling.burned(time_ms), circling.drift_at(time_ms)?))
             }
+            Some(Course::Beside { station }) => Ok((0, Drift::beside(*station, time_ms, around)?)),
             _ => Err(FlightError::NotFlying),
         }
     }
@@ -2648,7 +2712,11 @@ impl Flight {
                     return None;
                 };
                 let drift = trip.target?;
-                let joined = if trip.pursuit {
+                let joined = if trip.beside {
+                    Course::Beside {
+                        station: drift.from,
+                    }
+                } else if trip.pursuit {
                     // A target still on its orbit is followed on it.
                     match self.courses.get(&trip.destination) {
                         Some(Course::Orbiting(orbit))
@@ -3034,7 +3102,7 @@ impl Flight {
                 destination: *destination,
             },
             Some(Course::Orbiting(orbit)) => VesselState::Orbiting { place: orbit.place },
-            Some(Course::Adrift(_)) => VesselState::Adrift,
+            Some(Course::Adrift(_) | Course::Beside { .. }) => VesselState::Adrift,
             Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
             Some(Course::Circling(circling)) => VesselState::Circling {
                 target: circling.target,
@@ -3213,6 +3281,7 @@ impl Flight {
             Course::Holding { station, .. } => Some(*station),
             Course::Adrift(drift) | Course::Alongside { drift, .. } => Some(drift.from),
             Course::Orbiting(orbit) => Some(orbit.place),
+            Course::Beside { station } => Some(*station),
             Course::Circling(circling) => Some(circling.centre.from),
             _ => None,
         }
@@ -3242,6 +3311,9 @@ impl Flight {
                 ..
             }) if time_ms < approach.end_ms() => return Ok(approach.at(time_ms)?.0),
             Some(Course::Circling(circling)) => return circling.at(time_ms),
+            Some(Course::Beside { station }) => {
+                return Drift::beside(*station, time_ms, around)?.at(time_ms);
+            }
             Some(Course::Orbiting(orbit)) => {
                 let at = orbit.motion(time_ms, around)?.position_nm;
                 return Ok(OrbitalPoint {
@@ -3352,6 +3424,7 @@ impl Trip {
             destination: leg.vessel_to,
             target,
             pursuit: false,
+            beside: false,
             towed: None,
             clearance: false,
             jump_overdrive_pct: None,
@@ -3446,6 +3519,23 @@ impl Trip {
 }
 
 impl Drift {
+    /// The line a vessel beside a station leaves it on at `time_ms`.
+    fn beside(station: EntityId, time_ms: i64, around: &Around) -> Result<Self, FlightError> {
+        let place = (station, around.entities.known().get(&station).copied());
+        Self::along(
+            station,
+            time_ms,
+            &around.space.motion_beside(place, time_ms)?,
+        )
+    }
+
+    /// Whether it meets no body for `CLEAR_DRIFT_MS`.
+    fn is_clear(&self, around: &Around) -> Result<bool, FlightError> {
+        let near = (self.from, around.entities.known().get(&self.from).copied());
+        let line = Trajectory::under(self.motion(self.start_ms)?, [0, 0], CLEAR_DRIFT_MS);
+        Ok(around.space.is_clear(near, &line, self.start_ms)?)
+    }
+
     /// The straight line from a position at a velocity, at `time_ms`.
     fn along(from: EntityId, time_ms: i64, motion: &Motion) -> Result<Self, FlightError> {
         Ok(Self {
@@ -3502,6 +3592,14 @@ fn jump_cost(length_m: i64, overdrive_pct: i64) -> i128 {
 fn clearance_acceleration(reach_m: i128, chosen: i64) -> i64 {
     let gentle = 4_000_000_000 * reach_m / i128::from(CLEARANCE_MS).pow(2);
     chosen.min(i64::try_from(gentle).unwrap_or(i64::MAX)).max(1)
+}
+
+/// The acceleration that brings a clearance longer than `CLEARANCE_MS` back to it, at most
+/// `chosen`: a way takes a time that goes as the inverse of the square root of the thrust.
+fn quickened(trip: &Trip, chosen: i64) -> i64 {
+    let longer = i128::from(trip.trajectory.duration_ms.max(CLEARANCE_MS)).pow(2);
+    let wanted = i128::from(trip.acceleration_mm_s2) * longer / i128::from(CLEARANCE_MS).pow(2);
+    chosen.min(i64::try_from(wanted).unwrap_or(i64::MAX))
 }
 
 /// How long a jump of `length_m` at `overdrive_pct` lasts, in milliseconds, rounded up
