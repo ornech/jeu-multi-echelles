@@ -1202,56 +1202,25 @@ impl Cargo {
     }
 }
 
-/// What a part of a contract hands to the logistics of its offer station (R11-R13).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Consignment {
-    pub(crate) station: EntityId,
-    pub(crate) owner: EntityId,
-    pub(crate) destination: EntityId,
-    pub(crate) carrier: EntityId,
-    pub(crate) good: i64,
-    pub(crate) quantity: i64,
-}
-
 impl Cargo {
-    /// The containers that take a consignment, in order: the most recent admissible container
-    /// is completed, then full containers are opened, then a last partial one. `first_new` is
-    /// the identifier of the first container opened, the next ones follow it. A `sealed` container
-    /// takes nothing more.
+    /// The containers that take a consignment, in order: new ones, all full but the last. A
+    /// container is for one contract only, whatever room it has left. `first_new` is the
+    /// identifier of the first one, the next ones follow it.
     pub(crate) fn plan_packing(
         &self,
-        consignment: &Consignment,
+        good: i64,
+        quantity: i64,
         first_new: EntityId,
-        sealed: impl Fn(EntityId) -> bool,
     ) -> Result<Vec<(EntityId, i64)>, CargoError> {
         let format = self.format.as_ref().ok_or(CargoError::BadFormat)?;
-        if self.good_units.get(&consignment.good) != Some(&format.unit) {
+        if self.good_units.get(&good) != Some(&format.unit) {
             return Err(CargoError::UnitMismatch);
         }
-        if consignment.quantity <= 0 {
+        if quantity <= 0 || format.capacity <= 0 {
             return Err(CargoError::BadQuantity);
         }
-        let mut left = consignment.quantity;
+        let mut left = quantity;
         let mut plan = Vec::new();
-        let admissible = self.containers.iter().rev().find(|(id, container)| {
-            container.place == ContainerPlace::Storage(consignment.station)
-                && container.owner == Some(consignment.owner)
-                && container.destination == Some(consignment.destination)
-                && container.carrier == Some(consignment.carrier)
-                && !sealed(**id)
-        });
-        if let Some((id, container)) = admissible {
-            let held = container
-                .lines
-                .iter()
-                .fold(0i64, |total, line| total.saturating_add(line.quantity));
-            let room = format.capacity.saturating_sub(held);
-            if room > 0 {
-                let taken = room.min(left);
-                plan.push((*id, taken));
-                left -= taken;
-            }
-        }
         let mut next = first_new.0;
         while left > 0 {
             let taken = format.capacity.min(left);
@@ -1442,11 +1411,6 @@ impl Cargo {
                 c.carrier == Some(carrier) && c.place == ContainerPlace::DropZone(station)
             })
             .map(|(id, _)| *id)
-    }
-
-    /// The tick at which a container is ready, when its preparation has started.
-    pub(crate) fn ready_at_of(&self, container: EntityId) -> Option<u64> {
-        self.containers.get(&container).and_then(|c| c.ready_at)
     }
 
     /// The tick at which the last container in preparation at `station` is ready.

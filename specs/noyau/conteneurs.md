@@ -17,12 +17,12 @@ Après une acceptation au terminal, le noyau remplit seul les conteneurs. La log
 
 Dans le périmètre :
 - le format standard du conteneur ;
-- le remplissage et la règle de partage ;
+- le remplissage : un conteneur par part de contrat ;
 - la propriété et l'identifiant des conteneurs ;
 - la préparation et le dépôt sur le tarmac ;
 - la notification ;
 - le retour au stockage après un départ sans les conteneurs, et la nouvelle demande au terminal ;
-- les lignes inactives d'un conteneur partagé.
+- les lignes inactives d'un conteneur.
 
 Hors périmètre :
 - manutention, rampe, arrimage et chargement dans la soute (B5) ;
@@ -74,28 +74,17 @@ Hors périmètre :
 
   Un conteneur n'est jamais recréé pour la même marchandise.
 
-### 3.4 Remplissage et partage
+### 3.4 Remplissage
 
 - R11. L'acceptation d'une part de contrat (B3) retire la quantité du stock de la station d'offre et la met en lignes de conteneurs, au même tick. Si le stock ne suffit pas, l'acceptation est refusée avec `cargo_stock_insufficient`. Le panier de B1+B2 reçoit ce motif.
-- R12. Un conteneur peut recevoir une nouvelle ligne seulement si toutes ces conditions sont réunies :
-  - le conteneur se trouve au stockage, ou en préparation, de la même station d'offre ;
-  - il a le même propriétaire (donneur d'ordre) et le même comptoir destinataire ;
-  - il est confié au même personnage transporteur ;
-  - il lui reste de la place.
-
-  Un conteneur ne contient donc jamais deux destinations (B4.3). La condition sur le même transporteur est ajoutée par Claude (section 9) : deux transporteurs différents ne peuvent pas emporter le même conteneur.
-- R13. Le remplissage suit cet ordre :
-  1. compléter le conteneur admissible créé le plus récemment ;
-  2. ouvrir de nouveaux conteneurs pleins ;
-  3. mettre le reste dans un dernier conteneur partiel.
-
-  Le nombre de conteneurs ouverts est donc le plus petit possible (B4.3). Un conteneur déjà sur la zone de dépôt n'est pas complété.
+- R12. Un conteneur est ouvert pour une seule part de contrat, donc pour une seule destination, même s'il lui reste de la place. Une acceptation ne complète jamais un conteneur existant (demande de JF, 2026-12-26 : un conteneur partagé ne livrait que l'un de ses contrats).
+- R13. Une part remplit des conteneurs neufs, tous pleins sauf le dernier.
 - R14. Chaque couple (conteneur, part) donne une seule ligne. Les lignes d'un conteneur permettent de retrouver les biens et les quantités de chaque contrat.
 
 ### 3.5 Préparation, dépôt et notification
 
 - R15. La logistique de chaque station prépare ensemble les conteneurs d'une même part de contrat. Tous les conteneurs demandés par une acceptation au tick t sont prêts à max(t, prêt du lot précédent à cette station) + durée de préparation. Exemple : trois conteneurs demandés par la même acceptation sont tous prêts à t+30.
-- R16. Un conteneur ouvert ou complété par une acceptation alors qu'il est au stockage sans préparation entre en préparation. Un conteneur complété pendant sa préparation garde son tick de fin de préparation.
+- R16. Un conteneur ouvert par une acceptation entre en préparation.
 - R17. Quand sa préparation se termine, le conteneur passe du stockage à la zone de dépôt (fait `cargo.container.staged`). Le client montre le conteneur sur la zone de dépôt dès ce fait, et seulement d'après ce fait (B4.5). Un cavalier-porteur automatique l'apporte à sa place et vient chercher les conteneurs livrés ou retournés au stockage. Il n'est qu'une représentation du client : aucun fait ne le décrit et il ne retarde rien dans le noyau.
 - R17 bis. Le client calcule l'aire de chargement à partir de l'écoutille du vaisseau et de ce qui l'entoure au quai : une place par conteneur, une aire de livraison pour ceux qui sortent de la soute, et le sol où le personnage marche autour de chacun. Un conteneur posé au sol est toujours à portée du personnage, quels que soient le vaisseau et le quai. Un conteneur garde sa place tant qu'il reste au sol. Sont exclus de la prise les conteneurs encore sur le cavalier-porteur et ceux qu'il vient chercher.
 - R18. La notification `logistics.containers.available` est émise pour le transporteur quand le dernier de ses conteneurs en préparation à cette station arrive sur la zone de dépôt. Elle porte le nombre de ses conteneurs présents sur cette zone. Elle est destinée au Datapad. Son affichage attend B8 ; d'ici là, le client l'affiche dans sa ligne d'état.
@@ -163,14 +152,14 @@ Codes de refus nouveaux :
 | Id | Règle | Garantie | Nature |
 | --- | --- | --- | --- |
 | CT-T01 | R11, R13 | L'acceptation des 10 000 kg de l'offre ouvre un seul conteneur plein au stockage et baisse le stock de 10 000 kg. | acceptation |
-| CT-T02 | R12, R14 | Deux parts de 5 000 kg acceptées par le même personnage partagent un conteneur à deux lignes. | acceptation |
+| CT-T02 | R12, R14 | Deux parts de 5 000 kg acceptées par le même personnage occupent deux conteneurs, un par part. | acceptation |
 | CT-T03 | R12 | Deux parts acceptées par deux personnages occupent deux conteneurs. | acceptation |
 | CT-T04 | R15, R17, R18 | 30 ticks après l'acceptation, le conteneur est sur la zone de dépôt et la notification est émise. | acceptation |
 | CT-T05 | R19, R20 | Le départ du transporteur avec des conteneurs sur la zone de dépôt les ramène au stockage, et la part reste acceptée. | acceptation |
 | CT-T06 | R21 | La remise à disposition au terminal les ramène sur la zone de dépôt 30 ticks plus tard ; chaque code de refus est obtenu. | acceptation, négatif |
-| CT-T07 | R22, R23 | Une part défaillante rend sa ligne inactive ; le conteneur et l'autre ligne restent. | acceptation |
+| CT-T07 | R22, R23 | Une part défaillante rend sa ligne inactive ; son conteneur reste, l'autre part aussi. | acceptation |
 | CT-T08 | CT-I1, CT-I2, CT-I6 | Sur des suites tirées au hasard d'acceptations, d'échéances et de départs, le bilan de chaque bien est nul, et chaque conteneur et chaque part restent dans leurs bornes. | propriété |
-| CT-T09 | R13 | Pour une suite de parts d'un même groupe, le nombre de conteneurs ouverts égale la somme des quantités divisée par la capacité, arrondie au supérieur. | propriété |
+| CT-T09 | R13 | Pour une part, le nombre de conteneurs ouverts égale sa quantité divisée par la capacité, arrondie au supérieur. | propriété |
 | CT-T10 | CT-I5, R10 | Rejeu complet et rejeu depuis un instantané donnent les mêmes conteneurs, avec les mêmes identifiants et les mêmes lignes. | métamorphique |
 | CT-T11 | R11 | Une acceptation au-delà du stock est refusée avec `cargo_stock_insufficient`, sans changer l'état ni le FactLog. | négatif |
 | CT-T12 | CT-I8 | La garde des identifiants de catalogue ne trouve aucune valeur du format dans le noyau. | négatif |
@@ -219,7 +208,5 @@ Arbitrages de JF du 2026-12-11 :
 - validation de l'ensemble de la spécification.
 
 Choix de Claude, confirmés par la validation :
-- condition du même transporteur dans le partage (R12) ;
 - équipe unique par station (R15) ;
-- conteneur sur la zone de dépôt non complété (R13) ;
 - notification par fait noyau, affichée provisoirement dans la ligne d'état (R18).

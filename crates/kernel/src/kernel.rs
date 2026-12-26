@@ -6234,14 +6234,6 @@ impl Kernel {
             .contract(offer)
             .copied()
             .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
-        let consignment = crate::cargo::Consignment {
-            station: item.offer_station,
-            owner: item.destination,
-            destination: item.destination,
-            carrier: entity("character"),
-            good: item.good,
-            quantity: field("quantity"),
-        };
         let part = field("part");
         let state = self.log.state();
         let cargo = &state.cargo;
@@ -6256,20 +6248,10 @@ impl Kernel {
                 .map(|id| (EntityId(id), policy.smuggling.load))
                 .collect(),
             None => cargo
-                .plan_packing(&consignment, first_new, |container| {
-                    state
-                        .delivery
-                        .accepted_for_container(container)
-                        .is_some_and(|other| hides(other.contract))
-                })
+                .plan_packing(item.good, field("quantity"), first_new)
                 .map_err(IntentRejection::Cargo)?,
         };
         let preparation = cargo.format().map_or(0, |format| format.preparation);
-        let already_prepared: Vec<EntityId> = plan
-            .iter()
-            .filter(|(id, _)| cargo.ready_at_of(*id).is_some())
-            .map(|(id, _)| *id)
-            .collect();
         let registry = self.catalog().ledger_registry();
         let station = i64::try_from(item.offer_station.0).unwrap_or(i64::MAX);
         let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
@@ -6285,9 +6267,9 @@ impl Kernel {
                     ("part", part),
                     ("good", item.good),
                     ("quantity", *quantity),
-                    ("owner", id(consignment.owner)),
-                    ("destination", id(consignment.destination)),
-                    ("carrier", id(consignment.carrier)),
+                    ("owner", id(item.destination)),
+                    ("destination", id(item.destination)),
+                    ("carrier", field("character")),
                 ]
                 .into_iter()
                 .map(|(name, value)| (name.into(), value))
@@ -6315,9 +6297,6 @@ impl Kernel {
             .max(queue_end)
             .saturating_add(u64::try_from(preparation).unwrap_or(0));
         for (container, _) in &plan {
-            if already_prepared.contains(container) {
-                continue;
-            }
             let fact = DeclaredFact {
                 fact: crate::rule::TypeRef {
                     name: crate::cargo::PREPARATION_STARTED.into(),

@@ -46,7 +46,7 @@ Hors périmètre : la négociation (règle A10, bloc B3.3 ultérieur ; le champ 
 - R13. Le panier est validé par une intention unique `delivery.basket.submit` portant les lignes et le vaisseau. Le noyau revérifie, au tick de validation, pour chaque ligne : offre encore ouverte, quantité ≤ reste, caution couverte, capacité cargo du vaisseau (marchandises embarquées et engagements déjà affectés compris).
 - R14. Tout ou rien : si une ligne échoue, aucun contrat n'est créé ; la réponse est un panier révisé (par ligne : ok, quantité disponible réduite, ou indisponible, avec le motif) et demande une nouvelle confirmation. Le noyau n'accepte jamais une quantité différente de celle présentée sans cette confirmation.
 - R15. Si toutes les lignes passent, chaque ligne devient un contrat indépendant (règles de B3) ; la validation est atomique.
-- R16. Le panier affiche : biens, quantités, destinations, conteneurs nécessaires (quantité ÷ capacité du conteneur standard, arrondie au supérieur ; valeur fournie par B4, absente tant que B4 n'existe pas), rémunération totale, cautions totales, incompatibilités (capacité, caution, offre périmée).
+- R16. Le panier affiche : biens, quantités, destinations, conteneurs nécessaires (pour chaque part, quantité ÷ capacité du conteneur standard, arrondie au supérieur ; valeur fournie par B4, absente tant que B4 n'existe pas), rémunération totale, cautions totales, incompatibilités (capacité, caution, offre périmée).
 
 ### 3.5 Terminal et scène (client)
 

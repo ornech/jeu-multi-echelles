@@ -1,5 +1,5 @@
 # language: fr
-# Validée par JF le 2026-12-11.
+# Validée par JF le 2026-12-11 ; un conteneur par contrat depuis le 2026-12-26 (demande de JF).
 # Origine : specs/noyau/conteneurs.md
 
 @validated @simplification
@@ -19,11 +19,11 @@ Fonctionnalité: Conteneurs et mise à disposition
       Et il porte une ligne de 10000 kg de "sugar" pour la part acceptée
       Et le stock de "sugar" de la station d'offre a baissé de 10000 kg
 
-    Scénario: Deux parts du même transporteur partagent un conteneur
+    Scénario: Deux parts occupent deux conteneurs, même s'il reste de la place
       Quand le joueur accepte 5000 kg de l'offre
       Et 10 ticks plus tard le joueur accepte 5000 kg de l'offre
-      Alors 1 conteneur porte 2 lignes de 5000 kg, une par part
-      Et ce conteneur est prêt 30 ticks après la première acceptation
+      Alors 2 conteneurs portent chacun une ligne de 5000 kg, un par part
+      Et le second conteneur est prêt 30 ticks après le premier
 
     Scénario: Deux transporteurs ne partagent pas un conteneur
       Étant donné un second personnage au comptoir d'offre, son vaisseau amarré
@@ -70,10 +70,10 @@ Fonctionnalité: Conteneurs et mise à disposition
       Quand le joueur demande au terminal la remise à disposition
       Alors la demande est refusée avec le motif "cargo_nothing_stored"
 
-  Règle: Un contrat défaillant ne vide pas un conteneur partagé
+  Règle: Un contrat défaillant ne vide pas son conteneur
 
     Scénario: Ligne inactive conservée
-      Étant donné un conteneur portant 2 lignes de 5000 kg du joueur
+      Étant donné 2 conteneurs portant chacun une part de 5000 kg du joueur
       Quand la première part devient défaillante
-      Alors le conteneur porte toujours 2 lignes
+      Alors chaque conteneur porte toujours sa ligne
       Et seule la seconde ligne est active

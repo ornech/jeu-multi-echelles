@@ -316,8 +316,8 @@ fn moored_again(world: &mut GenesisWorld) {
     }
 }
 
-#[given(regex = r"^un conteneur portant 2 lignes de 5000 kg du joueur$")]
-fn two_lines(world: &mut GenesisWorld) {
+#[given(regex = r"^2 conteneurs portant chacun une part de 5000 kg du joueur$")]
+fn two_parts(world: &mut GenesisWorld) {
     let c = state(world);
     c.accept(base().character, 5_000);
     c.advance(10);
@@ -456,25 +456,27 @@ fn stock_dropped(world: &mut GenesisWorld, quantity: i64) {
     assert_eq!(c.stock_before - stock, quantity);
 }
 
-#[then(regex = r"^1 conteneur porte 2 lignes de 5000 kg, une par part$")]
-fn two_lines_shared(world: &mut GenesisWorld) {
+#[then(regex = r"^2 conteneurs portent chacun une ligne de 5000 kg, un par part$")]
+fn one_container_per_part(world: &mut GenesisWorld) {
     let c = state(world);
     let parts: Vec<EntityId> = c.parts.iter().map(|(part, _)| *part).collect();
     let containers = c.containers();
-    assert_eq!(containers.len(), 1, "{containers:?}");
-    let lines = &containers[0].1.lines;
-    assert_eq!(lines.len(), 2);
-    for (line, part) in lines.iter().zip(parts) {
+    assert_eq!(containers.len(), 2, "{containers:?}");
+    for ((_, container), part) in containers.iter().zip(parts) {
+        let [line] = container.lines.as_slice() else {
+            panic!("{container:?}");
+        };
         assert_eq!((line.quantity, line.part), (5_000, Some(part)));
     }
 }
 
-#[then("ce conteneur est prêt 30 ticks après la première acceptation")]
-fn ready_after_first(world: &mut GenesisWorld) {
+#[then("le second conteneur est prêt 30 ticks après le premier")]
+fn ready_after_the_first(world: &mut GenesisWorld) {
     let c = state(world);
     let first = c.first_accept_tick;
     let containers = c.containers();
-    assert_eq!(containers[0].1.ready_at, Some(first + 30));
+    let ready: Vec<_> = containers.iter().map(|(_, c)| c.ready_at).collect();
+    assert_eq!(ready, [Some(first + 30), Some(first + 60)]);
 }
 
 #[then(regex = r"^2 conteneurs sont au stockage, un par transporteur$")]
@@ -600,17 +602,21 @@ fn dropped_again(world: &mut GenesisWorld) {
     assert_eq!(c.facts("cargo.container.packed").len(), 1);
 }
 
-#[then("le conteneur porte toujours 2 lignes")]
-fn still_two_lines(world: &mut GenesisWorld) {
+#[then("chaque conteneur porte toujours sa ligne")]
+fn still_one_line_each(world: &mut GenesisWorld) {
     let containers = state(world).containers();
-    assert_eq!(containers.len(), 1, "{containers:?}");
-    assert_eq!(containers[0].1.lines.len(), 2);
+    assert_eq!(containers.len(), 2, "{containers:?}");
+    assert!(containers.iter().all(|(_, c)| c.lines.len() == 1));
 }
 
 #[then("seule la seconde ligne est active")]
 fn only_second_active(world: &mut GenesisWorld) {
     let c = state(world);
-    let lines = c.containers()[0].1.lines.clone();
+    let lines: Vec<_> = c
+        .containers()
+        .into_iter()
+        .flat_map(|(_, container)| container.lines.clone())
+        .collect();
     let active: Vec<bool> = lines
         .iter()
         .map(|line| {
