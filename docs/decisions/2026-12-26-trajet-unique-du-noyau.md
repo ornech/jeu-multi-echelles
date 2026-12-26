@@ -19,6 +19,6 @@
 
 ## 3. Conséquences
 - Un long trajet dure environ 34 min du monde de plus (85 s réelles), un trajet d'une heure environ 17 min ; le carburant augmente de 1 à 2 %.
-- Les valeurs attendues des scénarios validés qui citent une durée, un tick ou un carburant sont recalculées ; leur sens ne change pas.
+- Les valeurs attendues des scénarios validés qui citent une durée, un tick ou un carburant sont recalculées. Un seul change de sens, PO-S4 (`positions_orbitales.feature`) : le trajet contourne la planète placée sur sa route, au lieu de la traverser.
 - Une partie enregistrée se recharge (essai du 2026-12-26 sur 39 475 faits) ; un vol en cours à ce moment prend le nouveau tracé, son heure d'arrivée change.
 - Le pilotage manuel et la dérive traversent toujours un astre sans effet : la collision est une règle à décider par JF.
