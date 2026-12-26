@@ -393,6 +393,8 @@ func _check_parts(view: Node) -> void:
 	var parts: PackedStringArray = view._order_lines()
 	check(view.order_menu == "shipyard_parts" and parts.size() == 3, "only the parts of this yard are offered")
 	check(parts[1].contains("640") and parts[1].contains("0 → 20 %") and parts[1].contains("2 h 00"), "a part tells its price, its effect and the length of the work")
+	view._equipment_offers[0].changes[0].designation = "property.cannon_rate"
+	check(view._order_lines()[1].contains("Accrochage"), "a cannon tells how well it locks")
 	view._choose(1)
 	check(orders == [[4, 31]], "a part is ordered at the counter")
 	view._shop_pending = false

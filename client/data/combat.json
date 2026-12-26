@@ -1,5 +1,5 @@
 {
-  "_comment": "The fight around an attacked vessel, computed by the client; the kernel only receives its outcome. Lengths in metres, times in real seconds, hulls out of 100. attacker: class-independent pilot; hit_chance is that of one bolt at a vessel of reference_m, in proportion to the length of ours. crew: a member of the crew at the turret when the player is elsewhere, spread_deg the error of the aim on each axis. player: the gunner's post, turn_deg_per_px the mouse; the turret follows it at follow_per_s of the gap, no faster than traverse_deg_s (azimuth, elevation), the order staying within ahead_deg; muzzle_m the mouth of the right barrel, eye_m the height of the eye above the deck. A projectile is spent beyond range_m; without an attacker the barrels converge at converge_m. lock: right click, the turret then turns by itself towards the target designated; the lock holds once it has been within within_deg for acquire_s, and the error of its aim is spread_deg. detected_km: how far the attacker is when it is detected; it then closes in until the moment the kernel tells, where it is at arrival_m. radar_km the ranges of the radar of the turret, radar_start_km the one at opening. chance_max: a long vessel is not hit more often. The radar fails below radar_below of our hull, the turret below turret_below. relay: with several players aboard, the leading game tells the fight every interval_s, and is taken to be gone after silence_s without a word. levels in dB.",
+  "_comment": "The fight around an attacked vessel, computed by the client; the kernel only receives its outcome. Lengths in metres, times in real seconds, hulls out of 100. attacker: class-independent pilot; hit_chance is that of one bolt at a vessel of reference_m, in proportion to the length of ours. crew: a member of the crew at the turret when the player is elsewhere, spread_deg the error of the aim on each axis. player: the gunner's post, turn_deg_per_px the mouse; the turret follows it at follow_per_s of the gap, no faster than traverse_deg_s (azimuth, elevation), the order staying within ahead_deg; muzzle_m the mouth of the right barrel, eye_m the height of the eye above the deck. A projectile is spent beyond range_m; without an attacker the barrels converge at converge_m. lock: right click, the turret then turns by itself towards the target designated; the lock holds once it has been within within_deg for acquire_s, and the error of its aim is spread_deg; both come with the cannon fitted, the last grade whose rate (in % above the first cannon) it reaches. detected_km: how far the attacker is when it is detected; it then closes in until the moment the kernel tells, where it is at arrival_m. radar_km the ranges of the radar of the turret, radar_start_km the one at opening. chance_max: a long vessel is not hit more often. The radar fails below radar_below of our hull, the turret below turret_below. relay: with several players aboard, the leading game tells the fight every interval_s, and is taken to be gone after silence_s without a word. levels in dB.",
   "statut": "DÉCISION DE CONCEPTION",
   "bolt_m_s": 900,
   "range_m": 3000,
@@ -22,7 +22,12 @@
     "turn_deg_per_px": 0.08, "follow_per_s": 8, "traverse_deg_s": [50, 35], "ahead_deg": 30,
     "pitch_deg": [-25, 80], "field_of_view": 46
   },
-  "lock": {"acquire_s": 1.2, "within_deg": 4, "spread_deg": 0.6},
+  "lock": {"within_deg": 4, "grades": [
+    {"rate": 0, "acquire_s": 2.5, "spread_deg": 1.3},
+    {"rate": 50, "acquire_s": 2.0, "spread_deg": 1.0},
+    {"rate": 100, "acquire_s": 1.2, "spread_deg": 0.6},
+    {"rate": 200, "acquire_s": 0.5, "spread_deg": 0.2}
+  ]},
   "torpedo": {"speed_m_s": 300, "turn_deg_s": 60, "range_m": 3000, "interval_s": 6, "damage": 70},
   "radar_km": [3, 100, 1000, 10000, 30000],
   "radar_start_km": 10000,

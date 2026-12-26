@@ -83,6 +83,7 @@ const DockedShip := preload("res://deck/docked_ship.tscn")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const JumpPassage := preload("res://pilot/jump_passage.gd")
+const Combat := preload("res://pilot/combat.gd")
 const Starfield := preload("res://deck/starfield.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
@@ -7164,6 +7165,11 @@ func item_icon(sprite: String) -> Texture2D:
 				if not sprite.is_empty() and ResourceLoader.exists(path) else null
 	return _item_icons[sprite]
 
+			if change.designation == "property.cannon_rate":
+				var grade := Combat.lock_grade(float(change.after))
+				changes.append(texts.text("client.shipyard.lock", {
+					"seconds": String.num(grade.acquire_s, 1).replace(".", ","),
+					"spread": String.num(grade.spread_deg, 1).replace(".", ",")}))
 
 func _draw_floor_item(c: CanvasItem, item: Dictionary) -> void:
 	var centre := floor_point(int(item.get("item", 0))) * PX

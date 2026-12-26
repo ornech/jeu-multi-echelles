@@ -11,6 +11,7 @@
 
 ## 2. Conception proposée par Claude
 - **Canons** : même emplacement que le canon lourd, un seul modèle à la fois. Le canon lourd ajoute des dégâts, les trois autres de la cadence : +50 %, +100 %, +200 %.
+- **Accrochage** (demande de JF du 2026-12-26) : plus la cadence est élevée, plus la tourelle accroche vite et vise juste. Le canon d'origine est le moins précis ; le canon lourd accroche comme lui.
 - **Emplacements de torpille** : aucun sur le Slocum, deux sur le Nansen, quatre sur le Polo.
 - **Achat** : une torpille par emplacement libre ; sans emplacement libre, l'achat est refusé.
 - **Tir** : depuis la tourelle, contre l'agresseur accroché et à portée. La torpille est guidée tant que l'accrochage tient. Elle est lente et le délai entre deux tirs est long : l'agresseur peut encore frapper avant l'impact.

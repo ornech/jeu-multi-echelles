@@ -138,9 +138,11 @@ var _leader_silence := INF
 var _gunner_silence := INF
 var _telling_in := 0.0
 
+static var _shared_settings := {}
+
 
 func _init() -> void:
-	settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+	settings = _read_settings().duplicate(true)
 	rng.randomize()
 
 
@@ -494,7 +496,7 @@ func _track(delta: float) -> void:
 			deg_to_rad(rates[0]) * delta), -PI, PI)
 	pitch = move_toward(pitch, wanted_pitch, deg_to_rad(rates[1]) * delta)
 	if (-aim().z).angle_to(to) <= deg_to_rad(float(settings.lock.within_deg)):
-		lock = minf(lock + delta / float(settings.lock.acquire_s), 1.0)
+		lock = minf(lock + delta / float(lock_grade(cannon_rate).acquire_s), 1.0)
 	else:
 		lock = 0.0
 
@@ -646,7 +648,7 @@ func _we_fire(delta: float) -> void:
 		if not trigger:
 			return
 		wanted = -aim().z
-		spread = float((settings.lock if tracking else settings.player).spread_deg)
+		spread = float((lock_grade(cannon_rate) if tracking else settings.player).spread_deg)
 		_our_wait = float(settings.player.interval_s) / _rate()
 	else:
 		if not _crew_gunner or not fighting() or not leads() or navy() != "" and not _provoked \
@@ -667,6 +669,21 @@ func _we_fire(delta: float) -> void:
 	bolt.life = float(settings.range_m) / float(settings.bolt_m_s)
 	fired.emit(true)
 	_tell_bolt(bolt)
+
+
+## How fast and how precisely a cannon of this rate holds its target.
+static func lock_grade(rate: float) -> Dictionary:
+	var reached := {}
+	for grade: Dictionary in _read_settings().lock.grades:
+		if rate >= float(grade.rate):
+			reached = grade
+	return reached
+
+
+static func _read_settings() -> Dictionary:
+	if _shared_settings.is_empty():
+		_shared_settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+	return _shared_settings
 
 
 ## How many times faster than the first one our cannon fires.

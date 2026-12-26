@@ -9112,6 +9112,12 @@ func test_cannon_rate() -> bool:
 	var bare: int = shots.call(0)
 	expect(absi(shots.call(100) - 2 * bare) <= 2, "twice the rate")
 	expect(absi(shots.call(200) - 3 * bare) <= 6, "three times: %d, %d" % [bare, shots.call(200)])
+	var before := {}
+	for rate in [0, 50, 100, 200]:
+		var grade := Combat.lock_grade(rate)
+		expect(before.is_empty() or grade.acquire_s < before.acquire_s
+				and grade.spread_deg < before.spread_deg, "a faster cannon locks better: %d" % rate)
+		before = grade
 	return true
 
 
@@ -9596,7 +9602,7 @@ func test_turret_lock() -> bool:
 	fight = _fight()
 	fight.designate({"id": "R01", "hostile": false, "at": Vector3(3000, 0, 0)})
 	fight.toggle_lock()
-	for i in 240:
+	for i in 420:
 		fight.step(1.0 / 60.0)
 	expect(fight.locked() and is_equal_approx(fight.yaw, PI / 2.0), "a contact is followed too")
 	fight.designate({"id": "R02", "hostile": false, "at": Vector3(-3000, 0, 0)})

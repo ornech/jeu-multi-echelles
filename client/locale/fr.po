@@ -3859,6 +3859,9 @@ msgstr "{parts} × {name}"
 msgid "client.shipyard.change"
 msgstr "{property} {before} → {after} {unit}"
 
+msgid "client.shipyard.lock"
+msgstr "Accrochage {seconds} s à ± {spread}°"
+
 msgid "client.shipyard.hours"
 msgstr "{hours} h {minutes}"
 
