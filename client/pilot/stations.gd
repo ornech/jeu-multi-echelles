@@ -7,10 +7,6 @@ const Station := preload("res://pilot/station.gd")
 const Windshield := preload("res://pilot/windshield.gd")
 ## A station is built when it comes within the first distance, dropped beyond the second.
 const SEEN_M := Vector2(60000.0, 80000.0)
-## The world is known by images, and in floats: a station shown follows its place, over this time, and
-## goes there at once from farther than JUMP_M.
-const SETTLES_S := 0.15
-const JUMP_M := 5000.0
 ## Where a station is seen from when we wait for a berth, within WAITING_M of it, and the time to go there.
 const ASIDE := Vector3(-520.0, -90.0, -1100.0)
 const WAITING_M := 3000.0
@@ -27,10 +23,10 @@ func _init(bases: Dictionary) -> void:
 	_settings = bases
 
 
-## The stations around at `now_ms`, for the vessel whose eye is at `eye` and whose axes in the scene of
+## The stations around at `now_ms`, for the vessel whose axes in the scene of
 ## the windshield are `attitude`, its middle at `middle` from the eye and its hull `half` as wide.
-func follow(sky: SkyState, now_ms: int, eye: Vector2, attitude: Basis, middle: Vector3, half: float,
-		route: Dictionary, delta: float) -> void:
+func follow(sky: SkyState, now_ms: int, attitude: Basis, middle: Vector3, half: float,
+		delta: float) -> void:
 	var time := sky.world_ms(now_ms)
 	var berth := str(sky.pilot.vessel.berth) if sky.moored() else ""
 	var kept := {}
@@ -38,7 +34,7 @@ func follow(sky: SkyState, now_ms: int, eye: Vector2, attitude: Basis, middle: V
 		var named := str(dock.name)
 		if dock.get("latitude_ndeg") != null:
 			continue
-		var away := sky.to_dock(dock, time, eye, route)
+		var away := sky.to_dock(dock, time)
 		if berth != named and away.length() > (SEEN_M.y if _shown.has(named) else SEEN_M.x):
 			continue
 		kept[named] = true
@@ -49,7 +45,7 @@ func follow(sky: SkyState, now_ms: int, eye: Vector2, attitude: Basis, middle: V
 		var one: Dictionary = _shown[named]
 		if one.known != known:
 			_build(one, named, known)
-		_place(one, sky, dock, time, away, attitude, berth == named, route, delta)
+		_place(one, sky, dock, time, away, attitude, berth == named, delta)
 		var aside := smoothstep(0.0, 1.0, float(one.aside))
 		var axes: Basis = attitude.inverse() * _turned(sky, dock, time) * (one.held as Basis)
 		one.node.transform = Transform3D(axes, middle + attitude.inverse() * Windshield.in_scene(one.offset)
@@ -88,14 +84,10 @@ func _build(one: Dictionary, named: String, known: Dictionary) -> void:
 	add_child(one.node)
 
 
-## Moves what is shown of a station towards its place `away` from us, and its axes, while we are there,
-## towards ours; on the way, they are those we shall have at the end.
+## Puts what is shown of a station `away` from us, and moves its axes, while we are there, towards ours; on the way, they are those we shall have at the end.
 func _place(one: Dictionary, sky: SkyState, dock: Dictionary, time: float, away: Vector2,
-		attitude: Basis, ours: bool, route: Dictionary, delta: float) -> void:
-	var wanted := Vector2.ZERO if ours else away
-	var share := 1.0 - exp(-delta / SETTLES_S)
-	one.offset = wanted if (one.offset as Vector2).distance_to(wanted) > JUMP_M \
-			else (one.offset as Vector2).lerp(wanted, share)
+		attitude: Basis, ours: bool, delta: float) -> void:
+	one.offset = away
 	var waits: bool = not ours and sky.pilot.get("flight", {}).is_empty() and away.length() < WAITING_M
 	one.aside = move_toward(float(one.aside), 1.0 if waits else 0.0, delta / ASIDE_S)
 	if ours:
@@ -110,7 +102,7 @@ func _place(one: Dictionary, sky: SkyState, dock: Dictionary, time: float, away:
 		return
 	one.flight = flight
 	# The way up is that of our vessel when nothing below tells it.
-	var berth := sky.berth_axes(dock, time, route)
+	var berth := sky.berth_axes(dock, time)
 	var up := Windshield.upright(berth.aim,
 			Windshield.level(berth.aim, berth.down, 0.0 if attitude.x.y > 0.0 else 180.0))
 	one.held = (_turned(sky, dock, berth.time_ms).inverse()
@@ -119,8 +111,7 @@ func _place(one: Dictionary, sky: SkyState, dock: Dictionary, time: float, away:
 
 ## How a station has turned around its body, in the scene.
 func _turned(sky: SkyState, dock: Dictionary, time: float) -> Basis:
-	var out := sky.dock_at(dock, time) - sky.from_frame(str(dock.body), time)
-	return Basis(Vector3.UP, out.angle())
+	return Basis(Vector3.UP, sky.bearing(dock, time))
 
 
 func _known(sky: SkyState, named: String) -> Dictionary:

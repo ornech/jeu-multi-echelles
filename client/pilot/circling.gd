@@ -4,26 +4,29 @@ extends RefCounted
 ## m/s and world ms.
 
 const Orbiting := preload("res://pilot/orbiting.gd")
+const Motion := preload("res://pilot/motion.gd")
 
 
-## The vessel at `time_ms`: {"position", "velocity"} in the frame of the message, and "out", where it
-## is from the centre. The first lap widens the circle; once dry, the vessel goes straight on.
-static func state(circle: Dictionary, time_ms: float) -> Dictionary:
+## The vessel in the frame of the message at `time_ms`, as a motion of motion.gd.
+static func course(circle: Dictionary, time_ms: float) -> PackedFloat64Array:
+	var centre := PackedFloat64Array([float(circle.centre_x_m), float(circle.centre_y_m),
+			float(circle.centre_velocity_x_mm_s) / 1000.0, float(circle.centre_velocity_y_mm_s) / 1000.0])
+	return Motion.plus(Motion.on(centre, (time_ms - float(circle.start_ms)) / 1000.0),
+			out(circle, time_ms))
+
+
+## The vessel seen from the centre. The first lap widens the circle; once dry, it goes straight on.
+static func out(circle: Dictionary, time_ms: float) -> PackedFloat64Array:
 	var start := float(circle.start_ms)
 	var held := clampf(time_ms, start, maxf(float(circle.dry_ms), start))
 	var lap := float(circle.lap_ms)
 	var done := clampf((held - start) / lap, 0.0, 1.0)
 	var wide := done * done * (3.0 - 2.0 * done)
 	var widening := 6.0 * done * (1.0 - done) / (lap / 1000.0)
-	var ring := Orbiting.circle({"x_m": circle.radius_m, "y_m": 0, "start_ms": start,
-			"mean_motion_ndeg_per_day": circle.mean_motion_ndeg_per_day}, held)
-	var pace: Vector2 = ring.velocity * wide + ring.position * widening
-	var out: Vector2 = ring.position * wide + pace * maxf(time_ms - held, 0.0) / 1000.0
-	var drift := Vector2(float(circle.centre_velocity_x_mm_s),
-			float(circle.centre_velocity_y_mm_s)) / 1000.0
-	var centre := Vector2(float(circle.centre_x_m), float(circle.centre_y_m)) \
-			+ drift * (time_ms - start) / 1000.0
-	return {"position": centre + out, "velocity": drift + pace, "out": out}
+	var ring := Motion.turning(turned(circle, held), float(circle.radius_m), Orbiting.rate(circle))
+	return Motion.on(PackedFloat64Array([ring[0] * wide, ring[1] * wide,
+			ring[2] * wide + ring[0] * widening, ring[3] * wide + ring[1] * widening]),
+			(time_ms - held) / 1000.0)
 
 
 ## How far it has turned at `time_ms`, in radians, counter-clockwise.

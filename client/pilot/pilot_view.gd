@@ -51,6 +51,7 @@ const Cabin := preload("res://pilot/cabin.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Circling := preload("res://pilot/circling.gd")
+const Motion := preload("res://pilot/motion.gd")
 const Combat := preload("res://pilot/combat.gd")
 const NearField := preload("res://pilot/near_field.gd")
 const Gunsight := preload("res://pilot/gunsight.gd")
@@ -141,7 +142,7 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(near_field)
 	add_child(hyperspace)
 	glass.texts = texts
-	sky.route_settings = settings.get("route", {})
+	sky.aim_settings = settings.aim
 	glass.sky = sky
 	glass.camera = windshield.camera
 	add_child(glass)
@@ -425,7 +426,7 @@ func _follow_circle(now: int) -> void:
 	if circle.is_empty():
 		return
 	var time := sky.world_ms(now)
-	var out: Vector2 = Circling.state(circle, time).out
+	var out: Vector2 = Motion.position(Circling.out(circle, time))
 	near_field.around = {"distance": out.length(), "radius": float(circle.radius_m),
 			"turned": Circling.turned(circle, time)}
 	for blip: Dictionary in radar.blips:
@@ -552,7 +553,7 @@ func _hear(now_ms: int, delta: float) -> void:
 	var heard := visible and sky.on()
 	var vessel: Dictionary = sky.pilot.get("vessel", {})
 	var flight: Dictionary = sky.pilot.get("flight", {})
-	var given := Flight.signed_share(flight, sky.world_ms(now_ms),
+	var given := Flight.signed_share(sky, sky.world_ms(now_ms),
 			float(vessel.get("max_acceleration_mm_s2", 0))) if heard else 0.0
 	var thrust := absf(given)
 	if heard:
@@ -693,12 +694,11 @@ func _converging_place(now: int) -> bool:
 func _stations_near(now: int) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var time := sky.world_ms(now)
-	var here := sky.vessel(now)
 	var farthest := float(radar.scales[-1]) * 1000.0
 	for dock: Dictionary in sky.docks:
 		if dock.get("latitude_ndeg") != null:
 			continue
-		var there := sky.dock_at(dock, time) - here
+		var there := sky.to_dock(dock, time)
 		if there.length() <= farthest:
 			found.append({"name": str(dock.name), "at": [there.x, there.y]})
 	return found
@@ -832,8 +832,7 @@ func _process(delta: float) -> void:
 			glass.marked.append(str(gunsight.target.id))
 		gunsight.field_of_view = angle
 		near_field.beside = _class_beside()
-		near_field.show_stations(combat, sky, now, glass.scene, windshield.attitude,
-				settings.get("route", {}), delta)
+		near_field.show_stations(combat, sky, now, glass.scene, windshield.attitude, delta)
 		near_field.show_fight(combat, look, windshield.sunlight, angle, delta)
 		_arm(manned and not covered)
 	_follow_alarm(now)

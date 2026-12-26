@@ -66,7 +66,7 @@ static func paint(canvas: CanvasItem, room: Rect2, sky: SkyState, time: float, i
 	for step in STEPS + 1:
 		var at := lerpf(float(flight.departure_ms), last, float(step) / STEPS)
 		times.append(at)
-		way.append(seen.call(Flight.along(sky, flight, at).position, at))
+		way.append(seen.call(Flight.state(flight, at).position, at))
 	var bounds := Rect2(own, Vector2.ZERO)
 	for point in way:
 		bounds = bounds.expand(point)

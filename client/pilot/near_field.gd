@@ -187,12 +187,12 @@ func _surface(at: Vector3, out: Vector3) -> Vector3:
 
 ## Places the stations around for `scene`, the scene of the windshield, our vessel having `attitude` in it.
 func show_stations(combat: Node, sky: SkyState, now_ms: int, scene: Dictionary, attitude: Basis,
-		route: Dictionary, delta: float) -> void:
+		delta: float) -> void:
 	if not sky.on() or scene.is_empty():
 		return
-	stations.follow(sky, now_ms, scene.camera.position, attitude,
+	stations.follow(sky, now_ms, attitude,
 			combat.hull_from_turret() if combat.at_turret else Vector3.ZERO,
-			Hull.dimensions(combat.our_class).x / 2.0, route, delta)
+			Hull.dimensions(combat.our_class).x / 2.0, delta)
 
 
 ## Shows `combat` seen by a camera turned by `look`, `sun` being the way the light goes, both in

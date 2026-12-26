@@ -152,16 +152,14 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 		screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.engines_off"), colour)
 		return
 	var flight: Dictionary = now.flight
-	# Before the switch, the thrust of the moment: a flight that starts with a turn has two.
-	var first: Vector2 = Flight.state(flight, clampf(screen.time_ms(), float(flight.departure_ms),
-			float(flight.switch_at_ms) - 1.0)).thrust
-	var second: Vector2 = Flight.state(flight, float(flight.arrival_ms) - 1.0).thrust
-	var before: bool = screen.time_ms() < float(flight.switch_at_ms)
+	var switch := float(flight.switch_at_ms)
+	var push: Vector2 = Flight.state(flight, screen.time_ms()).thrust
 	if not flight.has("manual"):
-		_needle(screen, second if before else first, screen.GREY_DIM, 2.0)
-	_needle(screen, first if before else second, colour, 5.0)
-	var heading := fposmod(rad_to_deg((first if before else second).angle()), 360.0)
-	screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading", {"v": Figures.decimal(heading, 1)}), colour)
+		_needle(screen, Flight.state(flight, switch if screen.time_ms() < switch else switch - 1.0)
+				.thrust, screen.GREY_DIM, 2.0)
+	_needle(screen, push, colour, 5.0)
+	screen.centred(ATTITUDE_AT.x, 340, screen.t("prop.heading",
+			{"v": Figures.decimal(fposmod(rad_to_deg(push.angle()), 360.0), 1)}), colour)
 
 
 static func _needle(screen: Control, vector: Vector2, colour: Color, width: float) -> void:

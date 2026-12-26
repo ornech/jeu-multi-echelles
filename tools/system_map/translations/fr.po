@@ -1248,12 +1248,6 @@ msgstr "plein"
 msgid "step.panne"
 msgstr "panne sèche"
 
-msgid "simplification.bodies_not_avoided"
-msgstr "trajectoire d'un vol"
-
-msgid "value.bodies_not_avoided"
-msgstr "les astres sont ignorés et peuvent être traversés ; remplacée par le contournement"
-
 msgid "simplification.central_gravity_ignored"
 msgstr "gravité"
 

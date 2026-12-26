@@ -35,7 +35,6 @@ func show_page(page: String, sky: Variant, settings: Dictionary, subject := "") 
 		return false
 	screen.page = page
 	screen.sky = sky
-	sky.route_settings = settings.get("route", {})
 	screen.settings = settings
 	screen.subject = subject
 	screen.queue_redraw()

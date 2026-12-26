@@ -40,6 +40,8 @@ const Hyperspace := preload("res://pilot/hyperspace.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
+const FlightSuite := preload("res://tests/flight_suite.gd")
+const Motion := preload("res://pilot/motion.gd")
 const Orbiting := preload("res://pilot/orbiting.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
@@ -3850,9 +3852,16 @@ func _flight() -> Dictionary:
 		"to_body": _satellite(), "departure_ms": 0, "switch_at_ms": 7200000,
 		"arrival_ms": 14400000, "end_ms": 14400000, "runs_dry": false,
 		"departure_x_m": 0, "departure_y_m": 0, "arrival_x_m": 51840000, "arrival_y_m": 0,
-		"departure_velocity_um_s": [0, 0], "arrival_velocity_um_s": [0, 0],
-		"thrust_nm_s2": [[1000000000, 0], [-1000000000, 0]],
+		"legs": [_leg(0, Vector2.ZERO, Vector2.ZERO, Vector2.RIGHT),
+				_leg(7200000, Vector2(25920000, 0), Vector2(7200, 0), Vector2.LEFT)],
 		"departure_fuel_kg": 20000, "end_fuel_kg": 12000}
+
+
+## A part of a flight under one acceleration, from a place in m and a velocity in m/s.
+func _leg(start_ms: int, position: Vector2, velocity: Vector2, thrust: Vector2) -> Dictionary:
+	return {"start_ms": start_ms, "position_mm": [position.x * 1.0e3, position.y * 1.0e3],
+		"velocity_um_s": [velocity.x * 1.0e6, velocity.y * 1.0e6],
+		"thrust_nm_s2": [thrust.x * 1.0e9, thrust.y * 1.0e9]}
 
 
 ## A body that turns around another centre than `_frame`: its stations are reached by a jump.
@@ -3892,9 +3901,14 @@ func _feed_file() -> String:
 
 func _sky(message: Dictionary, now_ms: int) -> SkyState:
 	var sky := SkyState.new()
+	sky.aim_settings = _pilot_settings().aim
 	sky.take_sky(_sky_message())
 	sky.take_pilot(message, now_ms)
 	return sky
+
+
+func _pilot_settings() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
 
 
 # VP-T06 (3.4): the client places each satellite within 10 m of the kernel.
@@ -3904,7 +3918,7 @@ func test_pilot_orbits() -> bool:
 	expect(reference.positions.size() > 10, "no reference")
 	for row: Array in reference.positions:
 		for at: Array in [["far", 1], ["near", 3]]:
-			var found := SkyState.orbit_point(reference[at[0]], float(row[0]))
+			var found := Motion.position(SkyState.orbit(reference[at[0]], float(row[0])))
 			var kernel := Vector2(float(row[at[1]]), float(row[at[1] + 1]))
 			expect(found.distance_to(kernel) < 10.0,
 					"%s at %d: %s, the kernel %s" % [at[0], row[0], found, kernel])
@@ -3926,10 +3940,10 @@ func test_pilot_windshield() -> bool:
 	around.sort()
 	expect(keys == around, "the spheres are %s, the bodies around %s" % [keys, around])
 	var time := sky.world_ms(1000)
-	var eye: Vector2 = sky.camera(sky.vessel(1000), time, float(settings.eye_m)).position
+	var eye: PackedFloat64Array = sky.camera(time, float(settings.eye_m)).eye
 	for key: String in windshield.spheres:
 		var sphere: MeshInstance3D = windshield.spheres[key]
-		var distance := (SkyState.orbit_point(sky.bodies[key], time) - eye).length()
+		var distance := Motion.distance(Motion.minus(sky.carried(key, time), eye))
 		var real := asin(float(sky.bodies[key].radius_m) / distance)
 		var shown := asin(sphere.scale.x / sphere.position.length())
 		expect(absf(shown / real - 1.0) < 0.01, "%s: %f, real %f" % [key, shown, real])
@@ -4009,52 +4023,26 @@ func test_hyperspace_passage() -> bool:
 
 
 # VP-T09 (3.5): a vessel at the centre of its central body sees the body ahead, the camera out of
-# the sphere.
+# the sphere; near the surface the camera does not jump.
 func test_pilot_outside() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var eye_m := float(_pilot_settings().eye_m)
 	var sky := _sky(_pilot_message(0, 0), 0)
-	var eye := sky.camera(Vector2.ZERO, 0.0, float(settings.eye_m))
+	var seen := sky.camera(0.0, eye_m)
 	var radius := float(sky.bodies[_frame()].radius_m)
-	expect((eye.position as Vector2).length() >= radius + float(settings.eye_m) - 1.0,
-			"the camera is inside the body: %s" % eye.position)
-	var towards: Vector2 = (Vector2.ZERO - eye.position).normalized()
-	expect(towards.dot(eye.aim) > 0.999, "the body is not ahead: %s" % eye.aim)
+	expect(Motion.distance(seen.eye) >= radius + eye_m - 1.0, "the camera is inside the body: %s"
+			% [seen.eye])
+	expect(-Motion.position(seen.eye).normalized().dot(seen.aim) > 0.999,
+			"the body is not ahead: %s" % seen.aim)
+	var near := _sky(_pilot_message(radius / 2.0, 0), 0).camera(600000.0, eye_m)
+	var next := _sky(_pilot_message(radius / 2.0, 1000), 0).camera(600000.0, eye_m)
+	expect(Motion.distance(Motion.minus(near.eye, next.eye)) < 10000.0,
+			"the camera jumps: %s then %s" % [near.eye, next.eye])
 	return true
 
 
-# Cockpit view: in flight the vessel follows the trajectory of the two thrusts and looks along the
-# thrust, then along the approach axis after the switch; at quay it stays on its orbit and looks
-# prograde; the camera kept out of a body moves with the vessel; the windshield turns smoothly.
+# Regression: the camera swung to a new aim fast, then stopped short; it gathers its turn, keeps to a
+# bounded rate and settles without a jolt.
 func test_pilot_axis() -> bool:
-	var flight := _flight()
-	flight.thrust_nm_s2 = [[1000000000, 0], [0, -1000000000]]
-	var sky := _sky(_pilot_message(30000000, -20000000, flight), 0)
-	var along: Vector2 = Flight.state(flight, 3600000.0).position
-	var flying: Vector2 = sky.motion(3600000.0).position
-	expect(flying.distance_to(along) < 1.0,
-			"the vessel at %s, the trajectory at %s" % [flying, along])
-	expect(sky.aim(along, 3600000.0).dot(Vector2.RIGHT) > 0.999, "not along the first thrust")
-	expect(sky.aim(along, 10000000.0).dot(Vector2(0, 1)) > 0.999,
-			"not along the approach axis: %s" % sky.aim(along, 10000000.0))
-	var radius := 7000000.0
-	var speed := 7500000
-	var moored := _pilot_message(radius, 0)
-	moored.velocity_mm_s = [0, speed]
-	moored.vessel = {"berth": "A base"}
-	var quay := _sky(moored, 0)
-	for hours: int in [1, 5, 12]:
-		var orbiting: Dictionary = quay.motion(600000.0 + hours * 3600000.0)
-		expect(absf((orbiting.position as Vector2).length() / radius - 1.0) < 0.0001,
-				"off the orbit after %d h: %s" % [hours, orbiting.position])
-		expect(absf((orbiting.position as Vector2).normalized().dot(orbiting.nose)) < 0.0001,
-				"not prograde after %d h" % hours)
-	var lowest := 800000.0
-	var body := float(quay.bodies[_frame()].radius_m)
-	var near: Vector2 = quay.camera(Vector2(body / 2.0, 0), 600000.0, lowest).position
-	var next: Vector2 = quay.camera(Vector2(body / 2.0, 1000), 600000.0, lowest).position
-	expect(near.distance_to(next) < 10000.0, "the camera jumps: %s then %s" % [near, next])
-	# Regression: the camera swung to a new aim fast, then stopped short; it gathers its turn, keeps
-	# to a bounded rate and settles without a jolt.
 	var left := 90.0
 	var rate := 0.0
 	var lasted := 0
@@ -4069,49 +4057,17 @@ func test_pilot_axis() -> bool:
 	return true
 
 
-# Regression: a hop between two ground bases of one body showed the straight trajectory of the
-# kernel through the body, speeding up on the approach, the camera high above the base at quay and
-# the horizon tilted. The route shown keeps out of the body at a steady speed, ends on the bases,
-# the camera rests on the surface at quay and the body stays below.
-func test_pilot_hop() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var route: Dictionary = settings.route
+# On the ground the body is below the camera, which looks along the horizon, and the light comes from
+# the root of the sky.
+func test_windshield_on_the_ground() -> bool:
+	var settings := _pilot_settings()
 	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
-	var from := Vector2.from_angle(0.2) * radius
 	var to := Vector2.from_angle(2.6) * radius
-	var flight := _flight()
-	flight.to_body = _frame()
-	flight.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": to.x,
-			"arrival_y_m": to.y}, true)
-	var sky := _sky(_pilot_message(from.x, from.y, flight), 0)
-	var arrival := float(flight.arrival_ms)
-	expect(sky.shown(1.0, route).position.distance_to(from) < radius * 0.001, "not from the base")
-	expect(sky.shown(arrival - 1.0, route).position.distance_to(to) < radius * 0.001,
-			"not to the base")
-	var mid: Vector2 = sky.shown(arrival / 2.0, route).position
-	expect(absf(mid.length() / radius - 1.0 - float(route.altitude_radii)) < 0.001,
-			"not in low orbit at mid-flight: %f radii" % (mid.length() / radius))
-	var steps := 200
-	var last: Vector2 = sky.shown(0.0, route).position
-	var speeds: Array[float] = []
-	for step in range(1, steps + 1):
-		var at: Vector2 = sky.shown(minf(arrival * step / steps, arrival - 1.0), route).position
-		expect(at.length() >= radius * 0.9999, "inside the body at step %d" % step)
-		speeds.append(at.distance_to(last))
-		last = at
-	var cruise := speeds[steps / 2]
-	for step in range(steps / 2, steps):
-		expect(speeds[step] <= cruise * 1.02, "speeding up on the approach at step %d" % step)
-	var moored := _pilot_message(to.x, to.y)
-	var turning := to.orthogonal().normalized() * 240000.0
-	moored.velocity_mm_s = [turning.x, turning.y]
-	var quay := _sky(moored, 0)
-	var eye: Dictionary = quay.camera(quay.shown(600000.0, route).position, 600000.0,
-			float(settings.eye_m), route)
-	expect((eye.position as Vector2).length() < radius * 1.001, "the camera above the base")
+	var quay := _sky(_pilot_message(to.x, to.y), 0)
 	var windshield := Windshield.new(settings)
 	root.add_child(windshield)
 	var placed := windshield.show_sky(quay, 0)
+	expect(Motion.distance(placed.camera.eye) < radius * 1.001, "the camera above the base")
 	var away := -Windshield.in_scene(placed.down).normalized()
 	expect(windshield.camera.global_basis.y.dot(away) > 0.999, "the body not below the camera")
 	# Regression: a fixed light left the ground under the camera in the dark; it comes from the root.
@@ -4120,7 +4076,14 @@ func test_pilot_hop() -> bool:
 	expect(windshield.viewport.find_world_3d().environment.ambient_light_color.is_equal_approx(
 			Color(str(settings.ambient_light))), "the night side without the ambient light set")
 	windshield.free()
-	# Regression: the vessel flipped when it looked straight at the body or away from it.
+	# Regression: at rest on a ground base, the camera looked straight at the ground.
+	var level := quay.aim(600000.0)
+	expect(absf(level.dot(to.normalized())) < 0.001, "not along the horizon at rest: %s" % level)
+	return true
+
+
+# Regression: the vessel flipped when it looked straight at the body or away from it.
+func test_windshield_upright() -> bool:
 	for side in [0.0, 180.0]:
 		for ahead in [Vector2(1, 0.01), Vector2(1, -0.01), Vector2(-1, 0.01)]:
 			expect(Windshield.level(Vector2.RIGHT, ahead, side) == side,
@@ -4129,180 +4092,6 @@ func test_pilot_hop() -> bool:
 		var up := Windshield.upright(Vector2.RIGHT, Windshield.level(Vector2.RIGHT, under, 0.0))
 		expect(up.dot(-Windshield.in_scene(under).normalized()) > 0.999,
 				"the body at %s not below: %s" % [under, up])
-	# Regression: at rest on a ground base, the camera looked straight at the ground.
-	var still := _sky(_pilot_message(to.x, to.y), 0)
-	var level: Vector2 = still.aim(to, 600000.0, route)
-	expect(absf(level.dot(to.normalized())) < 0.001, "not along the horizon at rest: %s" % level)
-	var after := _pilot_message(to.x, to.y, flight)
-	after.velocity_mm_s = [0, 0]
-	var landed := _sky(after, 0)
-	var heading: Vector2 = landed.aim(to, arrival + 600000.0, route)
-	expect(heading.dot(sky.shown(arrival - 1.0, route).nose) > 0.9,
-			"not the way the hop went: %s" % heading)
-	return true
-
-
-# Regression: the picture of a clearance invented its own route and orbit, up to 112 000 km from the
-# vessel of the kernel: the next order or RESET NAV then moved the vessel at once against the Moon.
-# A clearance, then its drift, stay where the kernel has them; only the low orbit lifts them.
-func test_clearance_follows_the_kernel() -> bool:
-	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS)).route
-	var span := 1800000.0
-	for key in [_frame(), _satellite()]:
-		var radius := float(_sky(_pilot_message(0, 0), 0).bodies[key].radius_m)
-		for radii in [1.0, 1.5, 3.4, 33.5, 234.0]:
-			for bearing in [0.0, 1.2, -1.5]:
-				var what := "%s, %.1f radii, bearing %.1f" % [key, radii, bearing]
-				var away := Vector2.from_angle(0.7 + bearing) * 5.0e6
-				var flight := _clearing(key, Vector2.from_angle(0.7) * radius * radii, away, span)
-				var sky := _planned_sky(flight, route)
-				var shown := func(time_ms: float) -> Dictionary: return sky.shown(time_ms, route)
-				for step in range(1, 100):
-					_check_by_kernel(sky, flight, key, span * step / 100.0, route, what)
-				var pointed := sky.aim(shown.call(span - 1.0).position, span - 1.0, route)
-				var end := NavPage.Flight.exact(flight, span)
-				for reset in [false, true]:
-					# The drift, then the message that answers RESET NAV much later.
-					var at := span * 4.0 if reset else span
-					var now := NavPage.Flight.exact(flight, at)
-					var last: Dictionary = shown.call(at)
-					var ended := _pilot_message(roundi(now[0]), roundi(now[1]))
-					ended.velocity_mm_s = [roundi(end[2] * 1000.0), roundi(end[3] * 1000.0)]
-					ended.time_ms = int(at)
-					sky.take_pilot(ended, 0)
-					expect(sky.cleared(), "not waiting by its body, " + what)
-					for later: float in [at, at + 600000.0]:
-						_check_by_kernel(sky, flight, key, later, route, what)
-					var after: Dictionary = shown.call(at)
-					var room: float = after.position.length() * 1.0e-6 + 100.0
-					expect(after.position.distance_to(last.position) < room,
-							"the vessel jumps by %.0f m, %s"
-							% [after.position.distance_to(last.position), what])
-					expect(sky.aim(after.position, at, route).dot(pointed) > 0.9999,
-							"the nose turns, " + what)
-	return true
-
-
-## `sky` shows the vessel where the kernel has it, above the low orbit of `key` at least once away
-## from its place: never further from it than the height of that orbit.
-func _check_by_kernel(sky: SkyState, flight: Dictionary, key: String, time_ms: float,
-		route: Dictionary, what: String) -> void:
-	var truth := NavPage.Flight.exact(flight, time_ms)
-	var at: Vector2 = sky.shown(time_ms, route).position
-	var centre: Vector2 = NavPage.Flight.body_state(sky, key, time_ms).position
-	var radius := float(sky.bodies[key].radius_m)
-	var from := Vector2(truth[0] - centre.x, truth[1] - centre.y)
-	var lift: float = SkyState.Route.lift(sky.bodies[key], from.length(), route)
-	var apart := at.distance_to(Vector2(truth[0], truth[1]))
-	var room := at.length() * 1.0e-6 + 100.0
-	expect(apart <= radius * float(route.altitude_radii) + room,
-			"%.0f km off the kernel at %.0f s, %s" % [apart / 1000.0, time_ms / 1000.0, what])
-	if from.length() > radius * (1.0 + float(route.altitude_radii)) \
-			and Vector2(flight.departure_x_m, flight.departure_y_m).length() > radius * 1.1:
-		expect(lift == 0.0 and apart <= room,
-				"%.0f m off the kernel at %.0f s, %s" % [apart, time_ms / 1000.0, what])
-	expect(at.distance_to(centre) >= radius * 0.9999 - room, "inside the body, " + what)
-
-
-## The clearance of the kernel: carried by the body `key` it leaves, engines on then braking along
-## `away`, `span` ms long.
-func _clearing(key: String, place: Vector2, away: Vector2, span: float) -> Dictionary:
-	var sky := _sky(_pilot_message(0, 0), 0)
-	var body: Dictionary = NavPage.Flight.body_state(sky, key, 0.0)
-	var from: Vector2 = body.position + place
-	var to: Vector2 = from + body.velocity * span / 1000.0 + away
-	var push := away * 4.0 / pow(span / 1000.0, 2.0) * 1.0e9
-	var flight := _flight()
-	flight.merge({"clearance": true, "from_body": key, "to_body": _frame(),
-			"departure_x_m": roundi(from.x), "departure_y_m": roundi(from.y),
-			"arrival_x_m": roundi(to.x), "arrival_y_m": roundi(to.y),
-			"switch_at_ms": span / 2.0, "arrival_ms": span, "end_ms": span,
-			"thrust_nm_s2": [[push.x, push.y], [-push.x, -push.y]],
-			"departure_velocity_um_s": [body.velocity.x * 1.0e6, body.velocity.y * 1.0e6],
-			"arrival_velocity_um_s": [body.velocity.x * 1.0e6, body.velocity.y * 1.0e6]}, true)
-	return flight
-
-
-## A flight that joins a vessel on the other side of the body goes round it.
-func test_joining_goes_round_the_body() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
-	var arrival := 1800000.0
-	var from := Vector2.from_angle(0.3) * radius * 1.5
-	for to: Vector2 in [Vector2.from_angle(2.9) * radius * 1.5, Vector2.from_angle(2.9) * radius * 0.5]:
-		var joining := _flight()
-		joining.erase("to_body")
-		var push := (to - from) * 4.0 / pow(arrival / 1000.0, 2.0) * 1.0e9
-		joining.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": to.x,
-				"arrival_y_m": to.y, "switch_at_ms": arrival / 2.0, "arrival_ms": arrival,
-				"end_ms": arrival, "thrust_nm_s2": [[push.x, push.y], [-push.x, -push.y]]}, true)
-		var sky := _sky(_pilot_message(from.x, from.y, joining), 0)
-		for step in range(1, 100):
-			var at: Vector2 = sky.shown(arrival * step / 100.0, settings.route).position
-			expect(at.length() >= radius * 0.9999, "inside the body at step %d" % step)
-	return true
-
-
-# Regression: a departure or an approach stopped, jumped or turned at once along its way. The
-# position, the speed and the nose never break, the approach never speeds up, and the pages of the
-# NAV follow the same route.
-func test_pilot_route_unbroken() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var route: Dictionary = settings.route
-	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
-	var span := 1800000.0
-	for turn in 12:
-		var base := Vector2.from_angle(TAU * turn / 12.0) * radius
-		for place in [Vector2.RIGHT * radius, Vector2.RIGHT * radius * 1.5,
-				Vector2.RIGHT * radius * 3.4, Vector2.RIGHT * radius * 234.0]:
-			var name := "%.1f radii, turn %d" % [place.length() / radius, turn]
-			var leaving := _clearing(_frame(), place, base.normalized() * 1000000.0, span)
-			if place.length() <= radius * 1.1 and base.x >= 0.0:
-				_check_unbroken(leaving, route, radius, "departure from " + name)
-			for reach in [2.0e8, 2.0e7]:
-				var from: Vector2 = place + base.normalized() * reach
-				if from.length() < radius * 1.1:
-					continue
-				var coming := _route_flight(from, place, span, false)
-				_check_unbroken(coming, route, radius, "approach to %s from %.0f km"
-						% [name, reach / 1000.0])
-	# Between the balance points on the two sides of a moon, the jump ends by the moon or in it.
-	for from: Vector2 in [Vector2.LEFT * 2.0, Vector2(-0.3, 0.1), Vector2(-1.2, 0.0)]:
-		_check_unbroken(_route_flight(from * radius, Vector2.RIGHT * radius * 33.5, span, false),
-				route, radius, "approach to 33.5 radii behind the body")
-	return true
-
-
-# Regression: a hop from a station in high orbit to a ground base turned around the body on the
-# orbit of the station, up to more than a whole turn, and arrived at full speed. It takes the
-# shortest way round the body, is the fastest half way and slows down all the way to its end.
-func test_pilot_hop_shortest() -> bool:
-	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS)).route
-	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
-	var span := 6180000.0
-	var high := Vector2.RIGHT * radius * 6.61
-	for turn in 24:
-		var angle := TAU * turn / 24.0
-		var base := Vector2.from_angle(angle) * radius
-		var arc := absf(high.angle_to(base))
-		var reach := acos(1.0 / 6.61)
-		var shortest := high.distance_to(base) if arc <= reach \
-				else radius * (tan(reach) + arc - reach)
-		for ends: Array in [[high, base], [base, high]]:
-			var name := "hop %s at %.0f degrees" % ["down" if ends[0] == high else "up",
-					rad_to_deg(angle)]
-			var flight := _hop_flight(ends[0], ends[1], span)
-			_check_unbroken(flight, route, radius, name)
-			var made: Dictionary = _planned_sky(flight, route).planned(flight)
-			# Straight above the base, the route still turns a quarter to come in along the ground.
-			expect(made.length < shortest * 1.15 + radius * 0.6,
-					"%s: %.2f radii instead of %.2f" % [name, made.length / radius, shortest / radius])
-			var paces: Array[float] = []
-			for step in 101:
-				paces.append(SkyState.Route.at(made, span * step / 100.0).velocity.length())
-			var top: float = paces.max()
-			expect(absi(paces.find(top) - 50) <= 12, "%s: the fastest at %d %%" % [name, paces.find(top)])
-			expect(maxf(paces[5], paces[95]) < top * 0.05, name + ": fast at an end")
 	return true
 
 
@@ -4316,237 +4105,66 @@ func test_windshield_angle_of_view() -> bool:
 			"%f degrees" % windshield.camera.fov)
 	var tall := rad_to_deg(2.0 * atan(tan(deg_to_rad(windshield.camera.fov / 2.0)) / 4.0))
 	windshield.free()
-	var sky := _sky(_pilot_message(0, 0), 0)
-	var radius := float(sky.bodies[_frame()].radius_m)
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
 	for height in [0.0, 0.01, 0.03, 0.06, 0.12]:
-		var at: Vector2 = Vector2.RIGHT * radius * (1.0 + height)
-		var eye: Dictionary = sky.camera(at, 0.0, float(settings.eye_m), settings.route)
-		var down := rad_to_deg(absf((eye.aim as Vector2).angle_to(-eye.position)))
-		var horizon := down - rad_to_deg(asin(minf(radius / eye.position.length(), 1.0)))
+		var sky := _sky(_pilot_message(radius * (1.0 + height), 0), 0)
+		var seen := sky.camera(600000.0, float(settings.eye_m))
+		var down := rad_to_deg(absf((seen.aim as Vector2).angle_to(-Motion.position(seen.eye))))
+		var horizon := down - rad_to_deg(asin(minf(radius / Motion.distance(seen.eye), 1.0)))
 		expect(horizon > -0.1 and horizon < tall / 2.0,
 				"%.2f radii up, the horizon %.1f degrees down" % [height, horizon])
 	return true
 
 
-# The page NAV opens on the route of an approach, and a key still chooses another view.
+# The page NAV opens on the route of a flight, and a key still chooses another view.
 func test_nav_opens_on_the_route() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
-	var place := Vector2.RIGHT * radius
-	var coming := _route_flight(place + Vector2.ONE * 2.0e7, place, 1800000.0, false)
 	var view := MfdView.new(Texts.new())
-	# Regression: a flight without a curved route opened on the whole system.
-	var straight := _sky(_pilot_message(9000000, 6000000, _flight()), 0)
-	expect(straight.planned(_flight()).is_empty(), "the flight has a curved route")
-	view.show_page("nav", straight, settings, "")
-	expect(NavPage.VIEWS[NavPage.view_of(view.screen)] == "route", "the trip is not shown first")
-	view.show_page("nav", _planned_sky(coming, settings.route), settings, "")
+	view.show_page("nav", _sky(_pilot_message(9000000, 6000000, _flight()), 0), _pilot_settings(), "")
 	expect(NavPage.VIEWS[NavPage.view_of(view.screen)] == "route", "the route is not shown first")
 	view.screen.view = 0
 	expect(NavPage.view_of(view.screen) == 0, "the key does not choose the view")
-	expect(Flight.target(view.screen.sky, coming, 0.0).position.distance_to(place) < radius * 0.02,
-			"the indicator does not aim at the base")
 	view.free()
 	return true
-
-
-func _planned_sky(flight: Dictionary, route: Dictionary) -> SkyState:
-	var sky := _sky(_pilot_message(flight.departure_x_m, flight.departure_y_m, flight), 0)
-	sky.route_settings = route
-	return sky
-
-
-func _route_flight(from: Vector2, to: Vector2, span: float, clearance: bool) -> Dictionary:
-	var flight := _flight()
-	var speed := (to - from) / (span / 1000.0) * 1.0e6
-	flight.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": to.x,
-			"arrival_y_m": to.y, "switch_at_ms": 0, "arrival_ms": span, "end_ms": span,
-			"clearance": clearance, "from_body": _frame() if clearance else _satellite(),
-			"to_body": _satellite() if clearance else _frame()}, true)
-	if not clearance:
-		flight.merge({"thrust_nm_s2": [[0, 0], [0, 0]],
-				"departure_velocity_um_s": [speed.x, speed.y],
-				"arrival_velocity_um_s": [speed.x, speed.y]}, true)
-	return flight
-
-
-func _hop_flight(from: Vector2, to: Vector2, span: float) -> Dictionary:
-	var flight := _route_flight(from, to, span, false)
-	var push := (to - from) * 4.0 / pow(span / 1000.0, 2.0) * 1.0e9
-	flight.merge({"from_body": _frame(), "switch_at_ms": span / 2.0,
-			"thrust_nm_s2": [[push.x, push.y], [-push.x, -push.y]],
-			"departure_velocity_um_s": [0, 0], "arrival_velocity_um_s": [0, 0]}, true)
-	return flight
 
 
 # Regression: the sky stepped at every `pilot` message, each coming a little early or late, and at
 # quay on a turning body; the view turns and moves without a step from one image to the next.
 func test_pilot_no_step() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var sky := _sky(_pilot_message(0, 0), 0)
-	var radius := float(sky.bodies[_frame()].radius_m)
+	var world := _sky_message()
+	var body: Dictionary = _sky(_pilot_message(0, 0), 0).bodies[_frame()]
+	var rate := deg_to_rad(float(body.rotation_ndeg_per_day) / 1.0e9) / 86400.0
 	var late := [0, 300, -250, 900, 100, -400, 600, 0]
-	for from: Vector2 in [Vector2(radius, 0), Vector2(radius * 1.5, 0)]:
-		sky = _sky(_pilot_message(from.x, from.y), 0)
-		sky.route_settings = settings.route
+	for radii: float in [1.0, 1.5]:
+		world.docks = [{"name": "Quai", "body": _frame(), "stand": {"aligned": false,
+				"distance_m": float(body.radius_m) * radii, "angle_ndeg": 0}}]
+		var moored := func(time_ms: float) -> Dictionary:
+			var message := _pilot_message(0, 0)
+			message.time_ms = time_ms
+			message.vessel.berth = "Quai"
+			return message
+		var sky := _sky(moored.call(600000.0), 0)
+		sky.take_sky(world)
 		var cuts := sky.cuts
-		var windshield := Windshield.new(settings)
+		var windshield := Windshield.new(_pilot_settings())
 		root.add_child(windshield)
-		var rate: float = SkyState.Route.place_rate(sky.bodies[_frame()], from, settings.route)
-		var last: Vector2 = windshield.show_sky(sky, 1).camera.position
+		var last := Motion.position(windshield.show_sky(sky, 1).camera.eye)
 		var turned := windshield.camera.global_basis.get_rotation_quaternion()
 		var due := 1
 		for now in range(51, 20000, 50):
 			if due < late.size() and now >= due * 2500 + int(late[due]):
-				var time := 600000.0 + due * 2500 * sky.time_rate
-				var place := from.rotated(rate * (time - 600000.0) / 1000.0)
-				var message := _pilot_message(place.x, place.y)
-				message.time_ms = time
-				sky.take_pilot(message, now)
+				sky.take_pilot(moored.call(600000.0 + due * 2500 * sky.time_rate), now)
 				due += 1
-			var at: Vector2 = windshield.show_sky(sky, now).camera.position
+			var at := Motion.position(windshield.show_sky(sky, now).camera.eye)
 			var expected := absf(rate) * 0.05 * sky.time_rate
 			expect(absf(last.angle_to(at)) < expected * 1.5 + 1.0e-6,
-					"the place steps at %d ms from %s" % [now, from])
+					"the place steps at %d ms, %.1f radii" % [now, radii])
 			var turn := windshield.camera.global_basis.get_rotation_quaternion()
 			expect(turned.angle_to(turn) < expected * 1.5 + deg_to_rad(0.05),
-					"the camera steps at %d ms from %s" % [now, from])
+					"the camera steps at %d ms, %.1f radii" % [now, radii])
 			last = at
 			turned = turn
 		expect(due == late.size() and sky.cuts == cuts, "the view started anew")
 		windshield.free()
-	return true
-
-
-# Regression: a vessel in a jump has no central body in its messages: the planet vanished and the
-# camera swung while the jump was charging. The body stays until the emergence, taken at once.
-func test_pilot_through_the_jump() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var sky := _sky(_pilot_message(20000000, 0), 0)
-	sky.route_settings = settings.route
-	var before := sky.scene(2500, float(settings.bounded_m), float(settings.eye_m), settings.route)
-	var jumping := _pilot_message(0, 0)
-	jumping.erase("frame")
-	jumping.time_ms = 600000 + 2500 * sky.time_rate
-	jumping.vessel.jump = {"started_ms": jumping.time_ms, "emerges_ms": jumping.time_ms + 3600000}
-	var cuts := sky.cuts
-	sky.take_pilot(jumping, 2500)
-	var held := sky.scene(2500, float(settings.bounded_m), float(settings.eye_m), settings.route)
-	expect((held.camera.position as Vector2).distance_to(before.camera.position) < 1000.0,
-			"the vessel leaves its place while the jump charges")
-	expect((held.camera.aim as Vector2).dot(before.camera.aim) > 0.999, "the aim swings")
-	expect(sky.cuts == cuts, "the view starts anew at the order")
-	var out := _pilot_message(0, 30000000)
-	out.time_ms = jumping.time_ms + 3600000
-	sky.take_pilot(out, 152500)
-	expect(sky.cuts == cuts + 1, "the emergence does not start the view anew")
-	return true
-
-
-func _check_unbroken(flight: Dictionary, route: Dictionary, radius: float, what: String) -> void:
-	var sky := _planned_sky(flight, route)
-	var made: Dictionary = sky.planned(flight)
-	expect(not made.is_empty(), "no route: " + what)
-	if made.is_empty():
-		return
-	var span := float(flight.arrival_ms)
-	var steps := 3000
-	var last := {}
-	var top := 0.0
-	var worst := {"speed": 0.0, "gap": 0.0, "turn": 0.0, "low": INF, "rise": 0.0}
-	var states: Array[Dictionary] = []
-	for step in steps * 6 / 5:
-		var now: Dictionary = SkyState.Route.at(made, span * step / steps)
-		states.append(now)
-		top = maxf(top, now.velocity.length())
-	var slowest := INF
-	for step in states.size():
-		var now := states[step]
-		worst.low = minf(worst.low, now.position.length() / radius)
-		if not last.is_empty():
-			var between: Vector2 = (now.velocity + last.velocity) / 2.0 * span / steps / 1000.0
-			worst.speed = maxf(worst.speed, (now.velocity - last.velocity).length() / top)
-			# Positions hold 24 bits.
-			var gap: float = (now.position - last.position - between).length() \
-					- now.position.length() * 2.5e-7
-			worst.gap = maxf(worst.gap, gap / (top * span / steps / 1000.0))
-			worst.turn = maxf(worst.turn, absf(now.nose.angle_to(last.nose)))
-			if step <= steps:
-				worst.rise = maxf(worst.rise, (now.velocity.length() - slowest) / top)
-				slowest = minf(slowest, now.velocity.length())
-		last = now
-	if OS.has_environment("ROUTE_DEBUG"):
-		print("ROUTE ", what, " ", worst)
-	expect(worst.speed < 0.02, "the speed breaks (%f): %s" % [worst.speed, what])
-	expect(worst.gap < 0.05, "the position breaks (%f): %s" % [worst.gap, what])
-	expect(worst.turn < 0.05, "the nose turns at once (%f): %s" % [worst.turn, what])
-	expect(worst.low > 0.999, "under the ground (%f): %s" % [worst.low, what])
-	if made.kind == "approach":
-		expect(worst.rise < 0.05, "speeding up on the approach (%f): %s" % [worst.rise, what])
-		expect(SkyState.Route.at(made, span).position.distance_to(Vector2(flight.arrival_x_m,
-				flight.arrival_y_m)) < radius * 0.001, "not at the place of arrival: " + what)
-	var on_map: Dictionary = NavPage.Flight.along(sky, flight, span * 0.3)
-	expect(on_map.position.is_equal_approx(SkyState.Route.at(made, span * 0.3).position),
-			"the NAV off the route shown: " + what)
-
-
-# Regression: a flight taken up again near a body went through the ground, and so did the vessel
-# left adrift: the kernel does not avoid the bodies.
-func test_pilot_resumed_out_of_the_ground() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var route: Dictionary = settings.route
-	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
-	var span := 1800000.0
-	var base := Vector2.LEFT * radius
-	for from: Vector2 in [Vector2(0.46, 0.05), Vector2(1.02, 0.0), Vector2(1.2, 0.3), Vector2(3.0, -1.0)]:
-		for speed: Vector2 in [Vector2.ZERO, Vector2(-8000, 0), Vector2(6000, 6000), Vector2(0, -12000)]:
-			for origin in [_frame(), _satellite()]:
-				var flight := _hop_flight(from * radius, base, span)
-				flight.from_body = origin
-				flight.departure_velocity_um_s = [speed.x * 1.0e6, speed.y * 1.0e6]
-				_check_unbroken(flight, route, radius, "taken up at %s, %s m/s" % [from, speed])
-	# A turn at the start changes nothing when the way goes through the body.
-	var curved := _hop_flight(Vector2(1.5, 0.2) * radius, base, span)
-	curved.turn = {"end_ms": 1, "x_m": curved.departure_x_m, "y_m": curved.departure_y_m,
-			"velocity_um_s": curved.departure_velocity_um_s, "thrust_nm_s2": [0, 0]}
-	curved.from_body = _satellite()
-	_check_unbroken(curved, route, radius, "taken up on a curve")
-	var drifting := _pilot_message(0.46 * radius, 0.0)
-	drifting.velocity_mm_s = [-3000000, 1000000]
-	drifting.vessel = {"berth": null}
-	var sky := _sky(drifting, 0)
-	sky.route_settings = route
-	expect(sky.shown(1000.0, route).position.length() > radius, "adrift under the ground")
-	expect(NavPage.Flight.vessel(sky, 1000.0).position.length() > radius,
-			"the NAV shows a vessel adrift under the ground")
-	drifting.vessel = {"berth": "A base"}
-	sky.take_pilot(drifting, 0)
-	expect(sky.shown(1000.0, route).position.length() < radius, "a berth is moved")
-	return true
-
-
-# Regression: after RESET NAV the vessel turned at once to the end of the flight it had left, and
-# circled the central body instead of drifting on.
-func test_cut_flight_keeps_heading() -> bool:
-	var flight := _flight()
-	flight.thrust_nm_s2 = [[1000000000, 0], [0, -1000000000]]
-	var sky := _sky(_pilot_message(30000000, -20000000, flight), 0)
-	var time := 3600000.0
-	var before: Dictionary = sky.motion(time)
-	var looked: Vector2 = sky.aim(before.position, time)
-	var cut := _pilot_message(before.position.x, before.position.y)
-	cut.time_ms = time
-	cut.velocity_mm_s = [before.velocity.x * 1000.0, before.velocity.y * 1000.0]
-	cut.vessel = {"berth": null}
-	sky.take_pilot(cut, roundi((time - sky.world_ms(0)) / sky.time_rate))
-	expect(sky.cut_short, "the flight is not cut")
-	for after: float in [0.0, 60000.0, 3600000.0]:
-		var now: Dictionary = sky.motion(time + after)
-		expect((now.velocity as Vector2).distance_to(before.velocity) < 1.0,
-				"velocity %s instead of %s" % [now.velocity, before.velocity])
-		var there: Vector2 = before.position + before.velocity * after / 1000.0
-		expect((now.position as Vector2).distance_to(there) < 100.0, "it does not drift straight on")
-		expect(sky.aim(now.position, time + after).dot(looked) > 0.9999, "the vessel turned")
 	return true
 
 
@@ -4592,8 +4210,10 @@ func test_globe_under_base() -> bool:
 	var sky: SkyState
 	var world := {"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000,
 			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366}],
-			"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000},
-			{"name": "South", "body": "body.earth", "latitude_ndeg": -28500000000}]}
+			"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000,
+			"stand": {"aligned": false, "distance_m": 6371000, "angle_ndeg": 63305000000}},
+			{"name": "South", "body": "body.earth", "latitude_ndeg": -28500000000,
+			"stand": {"aligned": false, "distance_m": 6371000, "angle_ndeg": 153000000000}}]}
 	var time := 7200000.0
 	for base: Array in [["North", 45.965, 63.305], ["South", -28.5, 153.0]]:
 		sky = SkyState.new()
@@ -4615,13 +4235,13 @@ func test_globe_under_base() -> bool:
 	var arrival := time + 1000000.0
 	var end := Vector2.from_angle(sky.spin(sky.bodies["body.earth"], arrival)
 			+ deg_to_rad(63.305)) * 6371000.0
-	flight.merge({"to": "North", "departure_ms": time, "arrival_ms": arrival,
-			"arrival_x_m": end.x, "arrival_y_m": end.y}, true)
-	var start: Basis = sky.lean("body.earth", time)
+	flight.merge({"from": "South", "to": "North", "from_body": "body.earth", "to_body": "body.earth",
+			"departure_ms": time, "arrival_ms": arrival, "arrival_x_m": end.x, "arrival_y_m": end.y}, true)
+	var start := sky.globes.lean(sky, "body.earth", time)
 	sky.take_pilot({"state": "on", "time_ms": time, "frame": "body.earth", "x_m": 7000000, "y_m": 0,
 			"flight": flight, "vessel": {"berth": null}}, 0)
-	expect(sky.lean("body.earth", time).is_equal_approx(start), "the globe jumps at the start")
-	var reached: Vector3 = sky.lean("body.earth", arrival).inverse() * shown.in_scene(end).normalized()
+	expect(sky.globes.lean(sky, "body.earth", time).is_equal_approx(start), "the globe jumps at the start")
+	var reached: Vector3 = sky.globes.lean(sky, "body.earth", arrival).inverse() * shown.in_scene(end).normalized()
 	expect(absf(rad_to_deg(asin(reached.y)) - 45.965) < 0.1, "the flight does not lead over the base")
 	shown.free()
 	return true
@@ -4630,182 +4250,67 @@ func test_globe_under_base() -> bool:
 # Regression: at a berth on a moon, the nose pointed at the planet, and the ground of the base left
 # was drawn under the vessel, there as at a station. The ground is that of the body it stands on.
 func test_berth_on_a_moon() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
 	var time := 7200000.0
-	var world := {"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000,
-			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366},
-			{"body": "body.moon", "radius_m": 1737400, "centre": "body.earth",
-			"orbit_radius_m": 385682357, "mean_motion_ndeg_per_day": 13128503567,
-			"initial_phase_ndeg": 118936969507, "rotation_initial_ndeg": 298963562782,
-			"rotation_ndeg_per_day": 13176358150}],
-			"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000},
-			{"name": "Crater", "body": "body.moon", "latitude_ndeg": -43300000000}]}
-	var moored := func(name: String, at: Vector2) -> SkyState:
-		var sky := SkyState.new()
-		sky.route_settings = settings.route
+	var moored := func(body: String, named: String, stand: Dictionary) -> SkyState:
+		var world := _sky_message()
+		world.docks = [{"name": named, "body": body, "latitude_ndeg": -43300000000, "stand": stand}]
+		var message := _pilot_message(0, 0)
+		message.time_ms = time
+		message.vessel.berth = named
+		var sky := _sky(message, 0)
 		sky.take_sky(world)
-		var flight := _flight()
-		flight.merge({"from": "North", "to": name, "departure_ms": 0, "switch_at_ms": time / 2.0,
-				"arrival_ms": time, "end_ms": time, "departure_x_m": 6371000,
-				"arrival_x_m": at.x, "arrival_y_m": at.y}, true)
-		sky.take_pilot({"state": "on", "time_ms": time - 1000.0, "frame": "body.earth", "x_m": at.x,
-				"y_m": at.y, "flight": flight, "vessel": {"berth": null}}, 0)
-		sky.take_pilot({"state": "on", "time_ms": time, "frame": "body.earth", "x_m": at.x,
-				"y_m": at.y, "velocity_mm_s": [0, 0], "vessel": {"berth": name}}, 1)
 		return sky
+	var moon := _satellite()
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[moon].radius_m)
 	for degrees: float in [-22.0, 90.0, 200.0]:
-		var out := Vector2.from_angle(deg_to_rad(degrees)) * 1737400.0
-		var at := SkyState.orbit_point({"centre": "body.earth", "orbit_radius_m": 385682357.0,
-				"mean_motion_ndeg_per_day": 13128503567.0, "initial_phase_ndeg": 118936969507.0},
-				time) + out
-		var sky: SkyState = moored.call("Crater", at)
-		var scene := sky.scene(1, 1.0e4, 25.0, settings.route)
-		expect(scene.ground.body == "body.moon" and scene.ground.base == "Crater"
-				and float(scene.ground.height_m) < 26.0, "the ground is not that of the moon")
-		expect(absf(out.normalized().dot(scene.camera.aim)) < 0.01, "the nose is not level")
-		expect((scene.down as Vector2).normalized().dot(out.normalized()) < -0.99,
-				"the moon is not below")
-		var later := time + 3600000.0
-		var there: Vector2 = sky.motion(later).position
-		var centre := SkyState.orbit_point(sky.bodies["body.moon"], later)
-		var turned := sky.spin(sky.bodies["body.moon"], later) - sky.spin(sky.bodies["body.moon"], time)
-		expect(there.distance_to(centre + out.rotated(turned)) < 100.0, "the place leaves the moon")
-	var station: SkyState = moored.call("Ring", Vector2(-6371000.0 * 1.06, 0.0))
-	var seen := station.scene(1, 1.0e4, 25.0, settings.route).ground as Dictionary
-	expect(seen.body == "body.earth" and float(seen.height_m) > 300000.0,
-			"the ground of the base left is under the station")
+		var sky: SkyState = moored.call(moon, "Crater", {"aligned": false, "distance_m": radius,
+				"angle_ndeg": degrees * 1.0e9})
+		var scene := sky.scene(0, 1.0e4, 25.0)
+		expect(scene.ground.body == moon and scene.ground.base == "Crater"
+				and float(scene.ground.height_m) < 26.0, "the ground is not that of the moon: %s"
+				% [scene.ground])
+		var out := Motion.position(Motion.minus(sky.course(time), sky.carried(moon, time))).normalized()
+		expect(absf(out.dot(scene.camera.aim)) < 0.01, "the nose is not level")
+		expect((scene.down as Vector2).normalized().dot(out) < -0.99, "the moon is not below")
+	var planet := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var station: SkyState = moored.call(_frame(), "Ring", {"aligned": false, "angle_ndeg": 0,
+			"distance_m": planet * 1.06})
+	var seen: Dictionary = station.scene(0, 1.0e4, 25.0).ground
+	expect(seen.body == _frame() and float(seen.height_m) > planet * 0.05,
+			"the station is on the ground: %s" % [seen])
 	return true
 
 
-# Regression: once arrived, the vessel turned at the message that moors it, and a station in high orbit
-# trembled, metres away, before it jumped to the berth. It comes to the berth and stays there.
-func test_moored_without_a_jump() -> bool:
-	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS)).route
-	var time := 720000000.0
-	var dock := {"name": "Ring", "body": "body.earth",
-			"stand": {"aligned": false, "distance_m": 42164000, "angle_ndeg": 40000000000}}
-	for degrees: float in [-150.0, -70.0, 20.0, 110.0]:
-		var sky := SkyState.new()
-		sky.route_settings = route
-		sky.take_sky({"time_rate": 24, "docks": [dock], "bodies": [{"body": "body.earth",
-				"radius_m": 6371000, "rotation_initial_ndeg": 280460618000,
-				"rotation_ndeg_per_day": 360985647366}]})
-		sky.take_pilot({"state": "on", "time_ms": time - 30000.0, "frame": "body.earth", "x_m": 0,
-				"y_m": 0, "vessel": {"berth": null}}, 0)
-		var to := sky.dock_at(dock, time)
-		var pace := (sky.dock_at(dock, time + 10000.0) - to) / 10.0
-		var from := to.rotated(deg_to_rad(degrees)) * 1.5
-		var flight := _flight()
-		flight.merge({"to": "Ring", "to_body": "body.earth", "from_body": "body.earth",
-				"departure_ms": time - 7200000.0, "switch_at_ms": time - 3600000.0, "arrival_ms": time,
-				"end_ms": time, "departure_x_m": from.x, "departure_y_m": from.y,
-				"arrival_x_m": to.x, "arrival_y_m": to.y, "thrust_nm_s2": [[0, 0], [0, 0]],
-				"arrival_velocity_um_s": [pace.x * 1.0e6, pace.y * 1.0e6]}, true)
-		sky.take_pilot({"state": "on", "time_ms": time - 30000.0, "frame": "body.earth", "x_m": to.x,
-				"y_m": to.y, "flight": flight, "vessel": {"berth": null}}, 1)
-		var way := func(at_ms: float) -> Vector2:
-			return sky.to_dock(dock, at_ms, sky.shown(at_ms, route).position, route)
-		var place: Vector2 = sky.shown(time - 60000.0, route).position
-		expect((way.call(time - 60000.0) as Vector2).distance_to(
-				sky.dock_at(dock, time - 60000.0) - place) < 20.0, "the station is out of its place")
-		var last := INF
-		for step in range(-20, 1):
-			var left: float = (way.call(time + step * 1000.0) as Vector2).length()
-			expect(left < last, "the station does not come nearer: %s then %s" % [last, left])
-			last = left
-		expect(last < 0.01 and way.call(time + 20000.0).length() < 0.01, "the station is off the berth")
-		var before := sky.aim(sky.shown(time + 20000.0, route).position, time + 20000.0, route)
-		sky.take_pilot({"state": "on", "time_ms": time + 20000.0, "frame": "body.earth",
-				"x_m": sky.dock_at(dock, time + 20000.0).x, "y_m": sky.dock_at(dock, time + 20000.0).y,
-				"velocity_mm_s": [0, 0], "vessel": {"berth": "Ring"}}, 2)
-		var after := sky.aim(sky.shown(time + 20000.0, route).position, time + 20000.0, route)
-		expect(absf(before.angle_to(after)) < 1.0e-3, "the vessel turns once moored, by %s"
-				% before.angle_to(after))
-		var later := time + 7200000.0
-		var turned := sky.spin(sky.bodies["body.earth"], later) \
-				- sky.spin(sky.bodies["body.earth"], time + 20000.0)
-		expect(absf(sky.aim(sky.shown(later, route).position, later, route).angle_to(
-				after.rotated(turned))) < 1.0e-3, "the vessel turns away from its berth")
-	return true
-
-
-# Regression: near the ground the vessel stopped going forward and fell, then the ground slid
-# aside. It glides down to the base, always towards it, along a gentle slope; the ground is drawn
-# from near, then the base with its stocks.
+# The ground of a landing is drawn from near, then the base with its stocks.
 func test_descent_to_a_base() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var radius := 6371000.0
-	var sky: SkyState
-	var flight: Dictionary
-	var to: Vector2
-	var span := 0.0
-	for trip: Array in [[1800000.0, 3.0, 1.0, true], [1800000.0, 3.0, 1.0, false],
-			[6180000.0, 1.1, 1.4, true], [6180000.0, 6.6, 0.4, false], [21600000.0, 6.0, 2.0, true],
-			[21600000.0, 6.0, -2.0, false]]:
-		span = trip[0]
-		var what := "%.0f s, %.1f radii, %.1f" % [span / 1000.0, trip[1], trip[2]]
-		sky = SkyState.new()
-		sky.route_settings = settings.route
-		sky.take_sky({"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": radius,
-				"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366}],
-				"docks": [{"name": "North", "body": "body.earth", "latitude_ndeg": 45965000000}]})
-		var body: Dictionary = sky.bodies["body.earth"]
-		to = Vector2.from_angle(sky.spin(body, span) + deg_to_rad(63.305)) * radius
-		var from: Vector2 = to.normalized().rotated(-trip[2]) * radius * trip[1]
-		var turning: Vector2 = to.orthogonal() \
-				* -SkyState.Route.place_rate(body, to, settings.route) * 1.0e6
-		flight = _route_flight(from, to, span, false) if trip[3] else _hop_flight(from, to, span)
-		flight.merge({"from": "", "to": "North", "from_body": "body.earth", "to_body": "body.earth"},
-				true)
-		if not trip[3]:
-			flight.arrival_velocity_um_s = [turning.x, turning.y]
-		sky.take_pilot({"state": "on", "time_ms": 0, "frame": "body.earth", "x_m": from.x,
-				"y_m": from.y, "velocity_mm_s": [0, 0], "flight": flight, "vessel": {"berth": null}}, 0)
-		var last := {}
-		var seen := 0
-		for step in 1000:
-			var time := span * step / 1000.0
-			var at: Vector2 = sky.shown(time, settings.route).position
-			var ground: Dictionary = sky.ground(at, time, float(settings.eye_m), settings.route,
-					Vector2.ZERO)
-			if ground.whole < 1.0 or ground.height_m > 100000.0:
-				last = {}
-				continue
-			expect(absf(ground.from_base.y) < 50.0, "%s: %f m aside at %d" % [what,
-					ground.from_base.y, step])
-			if not last.is_empty() and absf(last.from_base.x) > 100.0:
-				var forward := absf(last.from_base.x) - absf(ground.from_base.x)
-				var fall: float = last.height_m - ground.height_m
-				expect(forward > 0.0 and fall < forward * 0.35, "%s: %f m down for %f m at %d"
-						% [what, fall, forward, step])
-				seen += 1
-			last = ground
-		expect(seen > 20, "%s: only %d steps seen of the descent" % [what, seen])
-	var windshield := Windshield.new(settings)
+	var flights := FlightSuite.new()
+	var images := flights.images("hop")
+	var landing := images[flights.moored_at("hop") - 1]
+	var named := str(landing.flight.to)
+	var sky := flights.sky_after("hop", flights.moored_at("hop") - 1)
+	var windshield := Windshield.new(_pilot_settings())
 	root.add_child(windshield)
-	var landing := {"state": "on", "time_ms": span * 0.99, "frame": "body.earth", "x_m": to.x,
-			"y_m": to.y, "velocity_mm_s": [0, 0], "flight": flight, "vessel": {"berth": null},
-			"establishments": [{"name": "North", "inhabitants": 800, "docks": 4, "stocks": [
-			{"good": "good.metal", "stock_kg": 25000}, {"good": "good.water", "stock_kg": 41000}]}]}
-	sky.take_pilot(landing, 0)
-	windshield.show_sky(sky, 0)
-	expect(windshield.low == "body.earth", "the ground is not drawn from near")
-	expect(windshield.base.visible and windshield.base.shown == "North", "no base on the ground")
+	landing.establishments = [{"name": named, "inhabitants": 800, "docks": 4, "stocks": [
+			{"good": "good.metal", "stock_kg": 25000}, {"good": "good.water", "stock_kg": 41000}]}]
+	var now := FlightSuite.came_ms(flights.moored_at("hop") - 1)
+	sky.take_pilot(landing, now)
+	windshield.show_sky(sky, now)
+	expect(windshield.low == str(landing.flight.to_body), "the ground is not drawn from near")
+	expect(windshield.base.visible and windshield.base.shown == named, "no base on the ground")
 	expect(windshield.base.containers == 3 and windshield.base.tanks == 2,
 			"%d containers, %d tanks" % [windshield.base.containers, windshield.base.tanks])
 	# Regression: the base was built again, longer than a frame, each time a stock changed.
 	var pad: Node = windshield.base.get_child(0)
 	landing = landing.duplicate(true)
 	landing.establishments[0].stocks[0].stock_kg = 65000
-	sky.take_pilot(landing, 0)
-	windshield.show_sky(sky, 0)
+	sky.take_pilot(landing, now)
+	windshield.show_sky(sky, now)
 	expect(windshield.base.get_child(0) == pad, "the base in sight is built again")
-	landing.time_ms = span * 0.5
-	sky.take_pilot(landing, 1000)
-	windshield.show_sky(sky, 1000)
+	var half := flights.moored_at("hop") / 2
+	windshield.show_sky(flights.sky_after("hop", half), FlightSuite.came_ms(half - 1))
 	expect(not windshield.base.visible, "the base seen from high above")
 	# What stands far away dips under the horizon of the vessel.
-	var far := Windshield.on_ground(Vector3(0, 0, -20000), radius, 25.0)
+	var far := Windshield.on_ground(Vector3(0, 0, -20000), 6371000.0, 25.0)
 	expect(absf(far.origin.y + 25.0 + 31.4) < 0.5 and absf(far.origin.z + 20000.0) < 1.0,
 			str(far.origin))
 	windshield.free()
@@ -4827,219 +4332,6 @@ func test_depth_always_written() -> bool:
 			expect(before == "\t", "%s writes its depth on some paths only" % file)
 	expect(found > 0, "no shader writes its depth")
 	return failures.is_empty()
-
-
-# The law of a route covers the whole way in the time of the flight, without a break, and leaves the
-# time to see the last kilometres.
-func test_pacing() -> bool:
-	const Pacing := preload("res://pilot/pacing.gd")
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var fold := float(settings.route.arrival_fold_s)
-	var near := float(settings.route.arrival_near_m)
-	for way: Array in [[4.0e8, 17640.0, true], [4.0e8, 17640.0, false], [2.0e7, 1800.0, false],
-			[3.0e6, 1200.0, true], [500.0, 600.0, true], [0.0, 60.0, true]]:
-		var law := Pacing.plan(way[0], way[1], fold, near, way[2])
-		expect(absf(Pacing.at(law, way[1])[0] - way[0]) < 1.0e-3 and Pacing.at(law, way[1])[1] < 1.0e-3,
-				"%s: does not end at rest at the place" % [way])
-		expect(absf(Pacing.at(law, 0.0)[0]) <= way[0] * 1.0e-6 + 1.0e-3, "%s: starts elsewhere" % [way])
-		var last := Pacing.at(law, 0.0)
-		var step: float = way[1] / 4000.0
-		for i in range(1, 4001):
-			var now := Pacing.at(law, i * step)
-			expect(now[0] >= last[0] - 1.0e-6 and absf(now[0] - last[0] - (now[1] + last[1]) / 2.0 * step)
-					<= way[0] * 1.0e-5 + 1.0e-6, "%s: a break at step %d" % [way, i])
-			last = now
-	# From the Moon's distance: the last ten kilometres last, for the player, more than 20 s.
-	var law := Pacing.plan(4.0e8, 17640.0, fold, near)
-	var seen := 0
-	while 4.0e8 - Pacing.at(law, 17640.0 - seen * 24.0)[0] < 10000.0:
-		seen += 1
-	expect(seen > 20, "the last 10 km last %d s" % seen)
-	return failures.is_empty()
-
-
-# Regression: from one body to another, the vessel came down on the Moon in one second, at 24 000 km/h.
-# It leaves its place and comes to the other one as a hop does, and is handed over without a break.
-func test_flight_between_bodies() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var sky := SkyState.new()
-	sky.route_settings = settings.route
-	sky.take_sky({"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000.0,
-			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366},
-			{"body": "body.moon", "centre": "body.earth", "radius_m": 1737400.0,
-			"orbit_radius_m": 385682357, "mean_motion_ndeg_per_day": 13128503567,
-			"initial_phase_ndeg": 118936969507, "rotation_initial_ndeg": 0,
-			"rotation_ndeg_per_day": 13176358150}],
-			"docks": [{"name": "Cape", "body": "body.earth", "latitude_ndeg": 28000000000},
-			{"name": "South", "body": "body.moon", "latitude_ndeg": -45965000000}]})
-	var span := 17640000.0
-	for start: float in [0.0, 21600000.0, 43200000.0, 64800000.0]:
-		for ends: Array in [["body.earth", "body.moon"], ["body.moon", "body.earth"]]:
-			var what := "%s at %d h" % [ends[0], start / 3600000.0]
-			var flight := {"departure_ms": start, "arrival_ms": start + span, "end_ms": start + span,
-					"switch_at_ms": start + span / 2.0, "from": "", "from_body": ends[0],
-					"to_body": ends[1], "to": "South" if ends[1] == "body.moon" else "Cape",
-					"runs_dry": false}
-			var at: Array[Vector2] = []
-			var going: Array[Vector2] = []
-			for i in 2:
-				var body: Dictionary = sky.bodies[ends[i]]
-				var time := start + span * i
-				var place := Vector2.from_angle(sky.spin(body, time)
-						+ deg_to_rad(30.0 if ends[i] == "body.moon" else -80.0)) * float(body.radius_m)
-				var velocity := -place.orthogonal() \
-						* SkyState.Route.place_rate(body, place, settings.route)
-				if ends[i] == "body.moon":
-					var there := SkyState.Route._carried(body, time)
-					place += Vector2(there[0], there[1])
-					velocity += Vector2(there[2], there[3])
-				at.append(place)
-				going.append(velocity)
-				var end: String = ["departure", "arrival"][i]
-				flight[end + "_x_m"] = place.x
-				flight[end + "_y_m"] = place.y
-				flight[end + "_velocity_um_s"] = [velocity.x * 1.0e6, velocity.y * 1.0e6]
-			var half := span / 2000.0
-			var first := (at[1] - at[0] - going[0] * half * 2.0 - (going[1] - going[0]) * half * 0.5) \
-					/ half / half
-			var second := (going[1] - going[0]) / half - first
-			flight.thrust_nm_s2 = [[first.x * 1.0e9, first.y * 1.0e9], [second.x * 1.0e9, second.y * 1.0e9]]
-			var route := SkyState.Route.plan(sky.bodies, "body.earth", flight, settings.route)
-			expect(route.get("kind", "") == "crossing" and not route.leaving.is_empty(), "%s: no route" % what)
-			if not failures.is_empty():
-				return false
-			for end in 2:
-				var there: Dictionary = SkyState.Route.at(route, start + span * end)
-				expect(there.position.distance_to(at[end]) < 100.0 and there.velocity.distance_to(going[end])
-						< 20.0, "%s: end %d is %f m away, %f m/s off" % [what, end,
-						there.position.distance_to(at[end]), there.velocity.distance_to(going[end])])
-			var last: Dictionary = SkyState.Route.at(route, start)
-			var step := span / 8000.0
-			for i in range(1, 8001):
-				var time := start + i * step
-				var now: Dictionary = SkyState.Route.at(route, time)
-				var way: Vector2 = now.position - last.position
-				var told: Vector2 = (now.velocity + last.velocity) / 2.0 * step / 1000.0
-				expect(way.distance_to(told) < 200.0 + told.length() * 0.02, "%s: a jump of %f m at %f"
-						% [what, way.distance_to(told), i / 8000.0])
-				expect(absf((last.nose as Vector2).angle_to(now.nose)) < 0.1, "%s: the nose turns by %f at %f"
-						% [what, (last.nose as Vector2).angle_to(now.nose), i / 8000.0])
-				for key: String in sky.bodies:
-					var centre := Vector2.ZERO
-					if key == "body.moon":
-						var there := SkyState.Route._carried(sky.bodies[key], time)
-						centre = Vector2(there[0], there[1])
-					expect(now.position.distance_to(centre) > float(sky.bodies[key].radius_m) - 100.0,
-							"%s: under the ground of %s at %f" % [what, key, i / 8000.0])
-				last = now
-			# The last ten kilometres are seen for more than 20 s of the player, over the ground of the base.
-			sky.pilot = {}
-			sky.take_pilot({"state": "on", "time_ms": start, "frame": "body.earth", "x_m": at[0].x,
-					"y_m": at[0].y, "velocity_mm_s": [0, 0], "flight": flight, "vessel": {"berth": null}}, 0)
-			var near := start + span - 20.0 * 24000.0
-			var own: Dictionary = sky.shown(near, settings.route)
-			var ground: Dictionary = sky.ground(own.position, near, float(settings.eye_m), settings.route,
-					Vector2.ZERO)
-			expect(ground.body == ends[1] and absf(ground.from_base.x) < 10000.0
-					and absf(ground.from_base.x) > 100.0, "%s: 20 s before the berth, %s m away over %s"
-					% [what, ground.get("from_base"), ground.body])
-			# The base is straight ahead during the whole descent: it was more than a kilometre aside.
-			for left: float in [60.0, 40.0, 20.0, 10.0]:
-				var time := start + span - left * 24000.0
-				var shown: Dictionary = sky.shown(time, settings.route)
-				var over: Dictionary = sky.ground(shown.position, time, float(settings.eye_m),
-						settings.route, Vector2.ZERO)
-				var place := Vector2.from_angle(sky.spin(sky.bodies[ends[1]], time)
-						+ deg_to_rad(30.0 if ends[1] == "body.moon" else -80.0)) \
-						* float(sky.bodies[ends[1]].radius_m) + sky.orbit_point(sky.bodies[ends[1]], time)
-				expect(absf(over.from_base.y) < 1.0 and over.base == flight.to and over.whole == 1.0,
-						"%s: %d s before the berth the base is %f m aside" % [what, left, over.from_base.y])
-				expect((place - shown.position).dot(shown.nose) > 0.0,
-						"%s: %d s before the berth the base is behind" % [what, left])
-	return failures.is_empty()
-
-
-# Regression: around a moon, whose places are told from its planet, an approach went straight at an
-# even speed and stopped dead, and the ground and the stations jumped by the 32 m of a Vector2.
-func test_descent_to_a_moon() -> bool:
-	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
-	var radius := 1737400.0
-	var sky := SkyState.new()
-	sky.route_settings = settings.route
-	sky.take_sky({"time_rate": 24, "bodies": [{"body": "body.earth", "radius_m": 6371000.0,
-			"rotation_initial_ndeg": 280460618000, "rotation_ndeg_per_day": 360985647366},
-			{"body": "body.moon", "centre": "body.earth", "radius_m": radius,
-			"orbit_radius_m": 385682357, "mean_motion_ndeg_per_day": 13128503567,
-			"initial_phase_ndeg": 118936969507, "rotation_initial_ndeg": 0,
-			"rotation_ndeg_per_day": 13176358150}],
-			"docks": [{"name": "South", "body": "body.moon", "latitude_ndeg": -45965000000},
-			{"name": "High", "body": "body.moon", "stand": {"aligned": false,
-			"angle_ndeg": 20000000000, "distance_m": 3000000}}]})
-	var moon: Dictionary = sky.bodies["body.moon"]
-	var span := 1800000.0
-	var out := Vector2.from_angle(sky.spin(moon, span) + deg_to_rad(30.0)) * radius
-	for hop: bool in [false, true]:
-		var what := "hop" if hop else "approach"
-		var from: Vector2 = out.normalized().rotated(-1.0) * radius * (1.1 if hop else 3.0)
-		var flight := _hop_flight(from, out, span) if hop else _route_flight(from, out, span, false)
-		flight.merge({"from": "", "to": "South", "from_body": "body.moon", "to_body": "body.moon"},
-				true)
-		for end: String in ["departure", "arrival"]:
-			var there := SkyState.Route._carried(moon, float(flight[end + "_ms"]))
-			flight[end + "_x_m"] = float(flight[end + "_x_m"]) + there[0]
-			flight[end + "_y_m"] = float(flight[end + "_y_m"]) + there[1]
-			var velocity: Array = flight[end + "_velocity_um_s"]
-			flight[end + "_velocity_um_s"] = [velocity[0] + there[2] * 1.0e6,
-					velocity[1] + there[3] * 1.0e6]
-		if hop:
-			var turning: Vector2 = out.orthogonal() \
-					* -SkyState.Route.place_rate(moon, out, settings.route) * 1.0e6
-			flight.arrival_velocity_um_s[0] += turning.x
-			flight.arrival_velocity_um_s[1] += turning.y
-		sky.take_pilot({"state": "on", "time_ms": 0, "frame": "body.earth",
-				"x_m": flight.departure_x_m, "y_m": flight.departure_y_m, "velocity_mm_s": [0, 0],
-				"flight": flight, "vessel": {"berth": null}}, 0)
-		expect(sky.followed(0.0, settings.route).get("kind", "") == what, "%s: no route" % what)
-		var last := {}
-		var seen := 0
-		for step in 2001:
-			var time := span * (0.9 + step / 20000.0)
-			var own: Dictionary = sky.shown(time, settings.route)
-			var ground: Dictionary = sky.ground(own.position, time, float(settings.eye_m),
-					settings.route, Vector2.ZERO)
-			expect(ground.body == "body.moon", "%s: over %s" % [what, ground.body])
-			if ground.whole < 1.0 or ground.height_m > 100000.0:
-				last = {}
-				continue
-			ground.pace = 0.0
-			if not last.is_empty() and absf(last.from_base.x) > 10.0:
-				var forward := absf(last.from_base.x) - absf(ground.from_base.x)
-				var fall: float = last.height_m - ground.height_m
-				expect(absf(ground.from_base.y) < 50.0 and forward > 0.0 and fall < forward * 0.35
-						and (last.pace == 0.0 or forward < last.pace * 1.001),
-						"%s: %f m down for %f m after %f at %d" % [what, fall, forward, last.pace,
-						step])
-				ground.pace = forward
-				seen += 1
-			last = ground
-		expect(seen > 20, "%s: only %d steps seen of the descent" % [what, seen])
-		expect(absf(last.from_base.x) < 1.0, "%s: ends %f m away" % [what, last.from_base.x])
-		var sight := Flight.approach(sky, flight, span)
-		expect(sight.distance < 100.0, "%s: the target %f m away" % [what, sight.distance])
-	# A station of the moon comes near without a jump.
-	var steps := PackedFloat64Array()
-	var before := Vector2.INF
-	for step in 200:
-		var time := span * 0.9 + step * 10.0
-		var away: Vector2 = sky.to_dock(sky.docks[1], time,
-				sky.shown(time, settings.route).position, settings.route)
-		if before != Vector2.INF:
-			steps.append(away.distance_to(before))
-		before = away
-	for index in range(1, steps.size()):
-		expect(absf(steps[index] - steps[index - 1]) < 2.0, "the station jumps by %f m after %f"
-				% [steps[index], steps[index - 1]])
-	return true
 
 
 # The terminal of a station without a market opens on its offers.
@@ -5072,20 +4364,10 @@ func test_item_icons_loaded_once() -> bool:
 	return true
 
 
-# MP-T02 (mfd-pilote.md, 3.1): the trajectory the client retraces from the two thrusts holds the
-# positions of the kernel within 10 m.
-func test_mfd_trajectory() -> bool:
-	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
-			"res://tests/trajectory.json"))
-	expect(reference.flights.size() > 1, "no reference")
-	var turned: Array = reference.flights.filter(func(flight: Dictionary) -> bool: return flight.has("turn"))
-	expect(turned.size() == 1, "one flight starts with a turn")
-	for flight: Dictionary in reference.flights:
-		for row: Array in flight.positions:
-			var found: Vector2 = Flight.state(flight, float(row[0])).position
-			var kernel := Vector2(float(row[1]), float(row[2]))
-			expect(found.distance_to(kernel) < 10.0,
-					"at %d: %s, the kernel %s" % [row[0], found, kernel])
+# MP-T02 (mfd-pilote.md, 3.1), VP (vue-pilote.md, 3.4 and 3.5): the flights the kernel flies are shown
+# as they are, from the berth left to the one reached (flight_suite.gd).
+func test_flights_of_the_kernel() -> bool:
+	expect(FlightSuite.new().run() == 0, "a flight of the kernel is not shown as it is")
 	return true
 
 
@@ -5823,12 +5105,11 @@ func _hand_flight(backward := false) -> Dictionary:
 	var flight := _flight()
 	flight.departure_ms = 7200000
 	flight.departure_x_m = 25920000
-	flight.departure_velocity_um_s = [7200000000, 0]
 	flight.switch_at_ms = 7200000 + 90 * 86400000
 	flight.arrival_ms = flight.switch_at_ms
 	flight.end_ms = flight.switch_at_ms
-	var push := -500000000 if backward else 500000000
-	flight.thrust_nm_s2 = [[push, 0], [push, 0]]
+	flight.legs = [_leg(7200000, Vector2(25920000, 0), Vector2(7200, 0),
+			Vector2.LEFT * 0.5 if backward else Vector2.RIGHT * 0.5)]
 	flight.manual = {"setpoint": 5000, "braking_ms": 10800000, "aim_x_m": 90000000, "aim_y_m": 0,
 			"aim_velocity_mm_s": [1000, 0]}
 	if backward:
@@ -5911,11 +5192,11 @@ func test_flight_by_hand_shown() -> bool:
 	view.show_page("prop", 0)
 	await _open(view.units[0], "engine")
 	expect(_drawn_part(screen, screen.t("prop.mode.manual")), "no mode in %s" % [screen.drawn])
-	expect(view.sky.motion(time).nose.is_equal_approx(Vector2.RIGHT), "the nose ahead")
+	expect(view.sky.aim(time).is_equal_approx(Vector2.RIGHT), "the nose ahead")
 	var back := _hand_flight(true)
 	back.manual.erase("braking_ms")
 	view.take_pilot(_pilot_message_at(9000000, back), Time.get_ticks_msec())
-	expect(view.sky.motion(time).nose.is_equal_approx(Vector2.RIGHT), "pushing back turns the vessel")
+	expect(view.sky.aim(time).is_equal_approx(Vector2.RIGHT), "pushing back turns the vessel")
 	expect(Flight.next_point(view.sky, back, time).point == "drift", "a braking point on no way to one")
 	expect(Flight.shown_end(view.sky, back) < float(back.end_ms) / 100.0, "the way goes to the horizon")
 	view.free()
@@ -6144,26 +5425,28 @@ func test_circle_motion() -> bool:
 	var Circling := preload("res://pilot/circling.gd")
 	for retrograde: bool in [false, true]:
 		var circle: Dictionary = _circle_message(600000, retrograde).vessel.circle
-		expect((Circling.state(circle, 600000.0).out as Vector2).is_zero_approx(), "starts apart")
+		expect(Motion.distance(Circling.out(circle, 600000.0)) < 0.001, "starts apart")
 		for time_ms: float in [700000.0, 900000.0, 1500000.0, 5000000.0, 6500000.0]:
-			var before: Vector2 = Circling.state(circle, time_ms - 1000.0).out
-			var after: Vector2 = Circling.state(circle, time_ms + 1000.0).out
-			var now: Dictionary = Circling.state(circle, time_ms)
-			var pace: Vector2 = now.velocity - Vector2(20.0, 0.0)
+			var before := Motion.position(Circling.out(circle, time_ms - 1000.0))
+			var after := Motion.position(Circling.out(circle, time_ms + 1000.0))
+			var now := Circling.out(circle, time_ms)
+			var out := Motion.position(now)
+			var pace := Motion.velocity(now)
 			expect(((after - before) / 2.0).distance_to(pace) < 0.02,
 					"speed at %d: %s, not %s" % [time_ms, pace, (after - before) / 2.0])
 			if time_ms > 1200000.0 and time_ms < 6000000.0:
-				expect(absf(now.out.length() - 1000.0) < 0.1, "radius %f" % now.out.length())
-				expect(Circling.nose(circle, time_ms).dot(-now.out.normalized()) > 0.9999, "nose")
-				expect((now.out.cross(pace) < 0.0) == retrograde, "wrong way round")
-		expect(Circling.state(circle, 6500000.0).out.length() > 1500.0, "dry, it still turns")
+				expect(absf(out.length() - 1000.0) < 0.1, "radius %f" % out.length())
+				expect(Circling.nose(circle, time_ms).dot(-out.normalized()) > 0.9999, "nose")
+				expect((out.cross(pace) < 0.0) == retrograde, "wrong way round")
+		expect(Motion.distance(Circling.out(circle, 6500000.0)) > 1500.0, "dry, it still turns")
 	expect(Circling.acceleration(1000.0, 600.0) == 110, "1 km in 10 min takes 110 mm/s²")
 	var sky := _sky(_circle_message(1500000), 0)
-	expect(not sky.adrift() and sky.followed(1500000.0, sky.route_settings).is_empty(), "adrift")
-	var looked := sky.aim(sky.vessel(0), sky.world_ms(0), sky.route_settings)
+	expect(not sky.adrift() and sky.course(1500000.0) == Circling.course(sky.circling(), 1500000.0),
+			"adrift")
+	var looked := sky.aim(sky.world_ms(0))
 	sky.take_pilot(_pilot_message(5.0e7, 0).merged({"time_ms": 1500000}, true), 0)
 	expect(sky.adrift(), "not adrift after the cut")
-	expect(sky.aim(sky.vessel(0), sky.world_ms(0), sky.route_settings).dot(looked) > 0.999,
+	expect(sky.aim(sky.world_ms(0)).dot(looked) > 0.999,
 			"the cut turns the vessel")
 	return true
 
@@ -6218,10 +5501,10 @@ func test_radar_circle() -> bool:
 	expect(view.near_field.visible, "the vessel we go around is not seen")
 	var at: Vector3 = view.near_field._beside.position
 	expect(at.distance_to(Vector3(0, 0, -1000)) < 1.0, "seen at %s" % at)
-	var out: Vector2 = preload("res://pilot/circling.gd").state(view.sky.circling(),
-			view.sky.world_ms(Time.get_ticks_msec())).out
+	var nose := preload("res://pilot/circling.gd").nose(view.sky.circling(),
+			view.sky.world_ms(Time.get_ticks_msec()))
 	var shown := radar.at(radar.target(), 0)
-	expect(Vector2(shown[0], shown[1]).distance_to(-out) < 5.0, "on the radar at %s" % [shown])
+	expect(Vector2(shown[0], shown[1]).distance_to(nose * 1000.0) < 5.0, "on the radar at %s" % [shown])
 	expect(radar.conflicts(Time.get_ticks_msec()).is_empty(), "the vessel we go around alerts")
 	view.take_radar(_radar_message(3, [_blip(-800, 600, "A")]))
 	expect(radar.traffic().is_empty(), "the vessel we go around is traffic")
@@ -6231,7 +5514,7 @@ func test_radar_circle() -> bool:
 		await _redrawn(view)
 	await _open(view.units[0], "engine")
 	expect(view.units[0].screen.drawn.has(view.units[0].screen.t("prop.heading", {"v": Figures.decimal(
-			fposmod(rad_to_deg((-out).angle()), 360.0), 1)})), "PROP: %s" % [view.units[0].screen.drawn])
+			fposmod(rad_to_deg(nose.angle()), 360.0), 1)})), "PROP: %s" % [view.units[0].screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	fight.free()
@@ -6994,50 +6277,39 @@ func _orbit_message(body: Dictionary, retrograde: bool, time_ms: int) -> Diction
 		"mean_motion_ndeg_per_day": (-1.0 if retrograde else 1.0) * 360.0e9 * 86400.0 / lap_s}
 	message.vessel.erase("berth")
 	if time_ms < 1800000:
-		var from := SkyState.orbit_point(sky.bodies[body.body], 0.0) if message.frame != body.body \
+		var from := Motion.position(sky.carried(body.body, 0.0)) if message.frame != body.body \
 				else Vector2.ZERO
 		from += Vector2(radius, (1.0 if retrograde else -1.0) * 2.0e7)
 		message.flight = _flight()
 		message.flight.merge({"from": body.body, "to": body.body, "from_body": message.frame,
 			"to_body": body.body, "switch_at_ms": 0, "end_ms": 1800000, "arrival_ms": 1800000,
-			"departure_x_m": from.x, "departure_y_m": from.y, "thrust_nm_s2": [[0, 0], [0, 0]],
+			"departure_x_m": from.x, "departure_y_m": from.y, "legs": [_leg(0, from,
+				Vector2(0.0, (-1.0 if retrograde else 1.0) * 2.0e7 / 1800.0), Vector2.ZERO)],
 			"end_fuel_kg": 20000}, true)
 	return message
 
 
-# MO-T09: the line meets the circle without a break of place, speed or nose, both ways round, and
-# around a moon as around a planet; the vessel then stays at its altitude, the body below it.
+# MO-T09: both ways round, and around a moon as around a planet, the vessel stays at its altitude, the
+# body below it. How it comes to its circle is that of the kernel (flight_suite.gd).
 func test_orbit_motion() -> bool:
 	for moon: bool in [false, true]:
 		for retrograde: bool in [false, true]:
 			var body := _orbited(moon)
 			expect(not body.is_empty(), "no body to orbit, moon %s" % moon)
 			var what := "%s, retrograde %s" % [body.body, retrograde]
-			var sky := _sky(_orbit_message(body, retrograde, 600000), 0)
-			var before := sky.motion(1799000.0)
-			var joined := sky.motion(1800000.0)
-			expect((before.position as Vector2).distance_to(joined.position)
-					< (joined.velocity as Vector2).length() * 1.0 + 200.0, "break of place: " + what)
-			expect((before.velocity as Vector2).distance_to(joined.velocity) < 20.0,
-					"break of speed: %s, %s then %s" % [what, before.velocity, joined.velocity])
-			expect((before.nose as Vector2).dot(joined.nose) > 0.999, "the nose swings: " + what)
-			sky = _sky(_orbit_message(body, retrograde, 7200000), 0)
+			var sky := _sky(_orbit_message(body, retrograde, 7200000), 0)
 			var orbit: Dictionary = sky.orbiting()
-			var first := {}
 			for minute in 60:
 				var time := 7200000.0 + minute * 60000.0
-				var now := sky.motion(time)
-				var centre := Flight.body_state(sky, body.body, time)
-				var out: Vector2 = now.position - centre.position
-				var pace: Vector2 = now.velocity - centre.velocity
+				var now := Motion.minus(sky.course(time), sky.carried(body.body, time))
+				var out := Motion.position(now)
+				var pace := Motion.velocity(now)
 				expect(absf(out.length() / Orbiting.radius(orbit) - 1.0) < 1e-4,
 						"off the circle: " + what)
 				expect(absf(pace.normalized().dot(out.normalized())) < 1e-3, "speed: " + what)
 				expect((out.cross(pace) < 0.0) == retrograde, "wrong way round: " + what)
-				first = now if first.is_empty() else first
-			var settings: Dictionary = JSON.parse_string(
-					FileAccess.get_file_as_string(PilotView.SETTINGS))
-			var scene := sky.scene(0, float(settings.bounded_m), float(settings.eye_m), settings.route)
+			var settings := _pilot_settings()
+			var scene := sky.scene(0, float(settings.bounded_m), float(settings.eye_m))
 			expect(not scene.down.is_zero_approx(), "no body below: " + what)
 			expect(not sky.adrift(), "told adrift: " + what)
 	return true
@@ -7580,12 +6852,12 @@ func test_systems_are_frames() -> bool:
 	expect(root != "" and not satellite.is_empty(), "no world with systems in the catalogue")
 	var system: String = satellite.centre
 	sky.take_pilot({"type": "pilot", "state": "on", "frame": system, "time_ms": 0}, 0)
-	expect(SkyState.orbit_point(sky.bodies[system], 0.0) == Vector2.ZERO, "system off the origin")
+	expect(Motion.distance(sky.carried(system, 0.0)) == 0.0, "system off the origin")
 	expect(sky.bodies[system].get("system_centre") == root, "orbit of the system lost")
 	var around := sky.around()
 	expect(around.has(satellite.body) and around[0] == system, "frame: %s" % [around])
 	expect(not around.has(root), "the root is in the frame")
-	var distance := SkyState.orbit_point(sky.bodies[satellite.body], 0.0).length()
+	var distance := Motion.distance(SkyState.orbit(sky.bodies[satellite.body], 0.0))
 	expect(absf(distance / float(satellite.orbit_radius_m) - 1.0) < 1e-6, "satellite at %f" % distance)
 	return true
 
@@ -9545,21 +8817,21 @@ func test_radar_page_clicked() -> bool:
 ## A station is a landmark where it is, even far from the root of the sky, and no alert is given
 ## beside it.
 func test_stations_on_the_radar() -> bool:
-	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0))
 	var now := Time.get_ticks_msec()
-	view.sky.docks = [{"name": "Quai d'essai", "body": _satellite()}]
-	var there := view.sky.from_frame(_satellite(), view.sky.world_ms(now))
+	view.sky.docks = [{"name": "Quai d'essai", "body": _satellite(),
+			"stand": {"aligned": false, "distance_m": 0, "angle_ndeg": 0}}]
+	var there := Motion.position(view.sky.carried(_satellite(), view.sky.world_ms(now)))
 	expect(there.length() > 1.0e6, "the station is at the centre: %s" % there)
 	view.sky.pilot.x_m = there.x + 150000.0
 	view.sky.pilot.y_m = there.y
-	view.sky.pilot.erase("flight")
 	var near := view._stations_near(now)
 	expect(near.size() == 1 and absf(near[0].at[0] + 150000.0) < 100.0, "%s" % [near])
 	expect(view._converging_place(now), "an alert beside a station")
 	view.sky.pilot.x_m = there.x + 1500000.0
 	expect(not view._converging_place(now), "no alert far from a station")
 	# A station in orbit is where it stands, not at the centre of its body.
-	view.sky.docks[0]["stand"] = {"aligned": false, "distance_m": 9000000, "angle_ndeg": 90000000000}
+	view.sky.docks[0].stand.distance_m = 9000000
 	view.sky.pilot.x_m = there.x
 	var moved: Dictionary = view._stations_near(now)[0]
 	expect(absf(Vector2(moved.at[0], moved.at[1]).length() - 9000000.0) < 1000.0, "%s" % [moved])
@@ -9583,7 +8855,7 @@ func test_station_in_sight() -> bool:
 			"distance_m": 3 * int(view.sky.bodies[_satellite()].radius_m), "angle_ndeg": 0}}]
 	view.take_sky(sky)
 	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
-	var at := view.sky.dock_at(sky.docks[0], 600000.0)
+	var at := Motion.position(view.sky.place(sky.docks[0], 600000.0))
 	var goods: Dictionary = view.settings.bases.goods
 	var moored := _pilot_message(at.x, at.y)
 	moored.vessel["berth"] = named
@@ -9610,13 +8882,11 @@ func test_station_in_sight() -> bool:
 	for step: Array in [[1000.0, true], [50000.0, true], [90000.0, false]]:
 		var away := _pilot_message(at.x + step[0], at.y)
 		away.time_ms = 600000 + int(step[0])
-		var stand := view.sky.dock_at(sky.docks[0], float(away.time_ms))
+		var stand := Motion.position(view.sky.place(sky.docks[0], float(away.time_ms)))
 		away.x_m = stand.x + step[0]
 		away.y_m = stand.y
-		view.sky.cuts += 1
 		view.sky.pilot = {}
 		view.take_pilot(away, Time.get_ticks_msec())
-		view.sky._gap = Vector2.ZERO
 		view._process(0.016)
 		station = stations.shown(named)
 		expect((station != null) == step[1], "at %d m: %s" % [step[0], station])
@@ -9635,8 +8905,8 @@ func test_way_left_to_a_station() -> bool:
 			"stand": {"aligned": false, "distance_m": 9000000, "angle_ndeg": 0}}]
 	var time := float(flight.arrival_ms) - 60000.0
 	var target := Flight.target(view.sky, flight, time)
-	expect(target.position.distance_to(view.sky.dock_at(view.sky.docks[0], time)) < 1.0, "%s" % [target])
-	var later := view.sky.dock_at(view.sky.docks[0], time + 100000.0)
+	expect(target.position.distance_to(Motion.position(view.sky.place(view.sky.docks[0], time))) < 1.0, "%s" % [target])
+	var later := Motion.position(view.sky.place(view.sky.docks[0], time + 100000.0))
 	expect((target.position + target.velocity * 100.0).distance_to(later) < 2000.0, "%s, %s" % [target, later])
 	view.free()
 	return true

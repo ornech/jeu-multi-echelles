@@ -169,8 +169,7 @@ func globe(key: String, placed: Dictionary) -> Basis:
 
 ## Places the camera and the spheres for the sky at `now_ms`; returns the scene placed.
 func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
-	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.eye_m),
-			settings.get("route", {}))
+	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.eye_m))
 	var seen := {}
 	var distances := {}
 	for placed: Dictionary in scene.bodies:

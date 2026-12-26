@@ -3,6 +3,7 @@ extends RefCounted
 ## 3.3), from the `orbit` of the `pilot` message. Display only: the kernel decides. Everything is
 ## seen from the centre of the body, in metres, m/s and world ms.
 
+const Motion := preload("res://pilot/motion.gd")
 const DAY_S := 86400.0
 
 
@@ -20,25 +21,12 @@ static func start(orbit: Dictionary) -> Vector2:
 	return Vector2(float(orbit.x_m), float(orbit.y_m))
 
 
-## On the circle at `time_ms`: {"position", "velocity"}.
-static func circle(orbit: Dictionary, time_ms: float) -> Dictionary:
+## On the circle at `time_ms`, as a motion of motion.gd.
+static func circle(orbit: Dictionary, time_ms: float) -> PackedFloat64Array:
 	var turn := rate(orbit)
-	var position := start(orbit).rotated(turn * (time_ms - float(orbit.start_ms)) / 1000.0)
-	return {"position": position, "velocity": position.orthogonal() * -turn}
-
-
-## Before the circle: on the straight line from `from`, at `departure_ms`, to where it joins it. The
-## kernel gives the ends alone; the pace shown slows down to the speed of the orbit, along which
-## the line arrives, so nothing breaks there.
-static func insertion(orbit: Dictionary, from: Vector2, departure_ms: float,
-		time_ms: float) -> Dictionary:
-	var way := start(orbit) - from
-	var span_s := maxf(float(orbit.start_ms) - departure_ms, 1.0) / 1000.0
-	var left := 1.0 - clampf((time_ms - departure_ms) / 1000.0 / span_s, 0.0, 1.0)
-	var even := minf(absf(rate(orbit)) * radius(orbit) * span_s / maxf(way.length(), 1.0), 1.0)
-	var done := even * (1.0 - left) + (1.0 - even) * (1.0 - left ** 4)
-	var pace := even + (1.0 - even) * 4.0 * left ** 3
-	return {"position": from + way * done, "velocity": way * pace / span_s}
+	var joined := atan2(float(orbit.y_m), float(orbit.x_m))
+	var wide := sqrt(float(orbit.x_m) * float(orbit.x_m) + float(orbit.y_m) * float(orbit.y_m))
+	return Motion.turning(joined + turn * (time_ms - float(orbit.start_ms)) / 1000.0, wide, turn)
 
 
 ## The time of a lap, in ms, at `radius_m` from the centre of a body whose gravitational parameter

@@ -76,8 +76,6 @@ static func flight_stages(screen: Control, flight: Dictionary) -> Array[Dictiona
 		{"name": screen.t("prog.braking" if bool(flight.get("braking", false))
 				else "prog.departure"), "at": float(flight.get("departure_ms", 0))},
 	]
-	if flight.has("turn"):
-		stages.append({"name": screen.t("prog.turn_end"), "at": float(flight.turn.end_ms)})
 	var switch_at := float(flight.get("switch_at_ms", 0))
 	var arrival := float(flight.get("arrival_ms", 0))
 	if bool(flight.get("runs_dry", false)):

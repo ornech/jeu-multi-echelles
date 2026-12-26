@@ -2322,7 +2322,7 @@ func test_flight_tiles() -> bool:
 				"flight tile of %s at %d, %s" % [key, at, expected.kind])
 		var header: Array = _tile_texts("header")
 		var simplified := _tile_texts("simplifications").any(func(line: String) -> bool:
-			return line.contains(texts.text("value.bodies_not_avoided")))
+			return line.contains(texts.text("value.central_gravity_ignored")))
 		expect(simplified == (expected.kind == "flying"), "simplifications at %d" % at)
 		match expected.kind:
 			"docked":

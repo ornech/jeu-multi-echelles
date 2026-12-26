@@ -15,8 +15,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "client/tests"
 # Scripts of the folder that have their own runner, are loaded by it, or are not tests.
-OTHERS = {"run_tests", "canteen_suite", "needs_suite", "game_controls", "interior_roundtrip",
-          "make_interior", "added_panel"}
+OTHERS = {"run_tests", "canteen_suite", "flight_suite", "needs_suite", "game_controls",
+          "interior_roundtrip", "make_interior", "added_panel"}
 TIMEOUT_S = 90
 FAILURE = re.compile(r"SCRIPT ERROR|Parse Error|FAIL")
 

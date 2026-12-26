@@ -23,7 +23,6 @@ const NO_FILL := -1.0
 ## What a vessel in flight lets see (carte-vaisseaux-en-mouvement.md, 4), the
 ## place at the centre of a body being shown for every object.
 const FLIGHT_SIMPLIFICATIONS := [
-	["simplification.bodies_not_avoided", "value.bodies_not_avoided"],
 	["simplification.central_gravity_ignored", "value.central_gravity_ignored"],
 	["simplification.constant_acceleration", "value.constant_acceleration"],
 	["simplification.instant_docking", "value.instant_docking"],
