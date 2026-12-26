@@ -4118,17 +4118,20 @@ func test_pilot_outside() -> bool:
 # Regression: the camera swung to a new aim fast, then stopped short; it gathers its turn, keeps to a
 # bounded rate and settles without a jolt.
 func test_pilot_axis() -> bool:
+	var settings := _pilot_settings()
+	var most := float(settings.camera_turn_deg_s)
+	var gain := float(settings.camera_gain_deg_s2)
 	var left := 90.0
 	var rate := 0.0
 	var lasted := 0
 	while absf(left) > 0.01 and lasted < 20000:
-		var turn := Windshield.swung(left, rate, 50, 20)
-		expect(absf(turn[1]) <= 20.001, "turning too fast: %s" % [turn])
-		expect(absf(turn[1] - rate) <= 2.5, "a jolt at %d ms: %s then %s" % [lasted, rate, turn[1]])
+		var turn := Windshield.swung(left, rate, 50, most, gain)
+		expect(absf(turn[1]) <= most + 0.001, "turning too fast: %s" % [turn])
+		expect(absf(turn[1] - rate) <= gain * 0.05 + 0.4, "a jolt at %d ms: %s then %s" % [lasted, rate, turn[1]])
 		left -= turn[0]
 		rate = turn[1]
 		lasted += 50
-	expect(lasted > 4500 and lasted < 8000, "the turn of 90 degrees lasts %d ms" % lasted)
+	expect(lasted > 11000 and lasted < 18000, "the turn of 90 degrees lasts %d ms" % lasted)
 	return true
 
 

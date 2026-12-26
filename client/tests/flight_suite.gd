@@ -209,9 +209,9 @@ func _check_departure(named: String) -> void:
 		rate = turn[1]
 		var way := Motion.velocity(gone).normalized()
 		var what := "%s, %d ms after the berth" % [named, real]
-		if real > 1600:
+		if real > 3000:
 			check(shown.dot(way) > 0.0, what + ": backs out")
-		if real > 3500:
+		if real > 7000:
 			check(shown.dot(way) > cos(deg_to_rad(3.0)), "%s: %.1f degrees off its way" % [what,
 					rad_to_deg(shown.angle_to(way))])
 

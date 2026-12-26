@@ -114,7 +114,7 @@ Direction de la caméra (réponse de JF) :
 - moteurs coupés en vol (RESET NAV, panne), dans la direction regardée au moment de la coupure : le vaisseau garde sa vitesse et son orientation ;
 - sinon, vers l'horizon de l'astre qui occupe le plus le ciel : à un quai de la Lune, la Lune et non la Terre.
 
-En vol, la visée ne quitte jamais le mouvement, montée comprise. Au départ, le vaisseau pivote vers sa route avant de prendre de la vitesse (`camera_leave`) : il ne recule pas. En orbite et au repos, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
+En vol, la visée ne quitte jamais le mouvement, montée comprise. Au départ, le vaisseau pivote vers sa route avant de prendre de la vitesse (`camera_leave`) : il ne recule pas. En vol, il change de cap lentement (`camera_turn_deg_s`, `camera_gain_deg_s2`), comme une masse qui prend puis perd sa rotation. Sur les derniers mètres avant un quai, trop lents pour donner une direction, le nez garde son cap et tourne avec le quai. En orbite et au repos, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
 
 La lumière suit les images de référence de JF (2026-12-26) : coques froides sous un soleil dur, ombre profonde mais lisible ; bande bleue de la Terre, ciel ocre de Mars. Réglages : `hull_light`, `atmospheres` et `grounds` de `client/data/pilote.json`.
 

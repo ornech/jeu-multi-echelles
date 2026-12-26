@@ -35,8 +35,6 @@ const SPEED_OVER_S := 0.3
 const STANDING_M := 90000.0
 ## How far the base below is drawn from, in metres.
 const BASE_SEEN_M := 60000.0
-## How fast the camera gathers and loses its turn, in degrees a second squared.
-const TURN_GAIN_DEG_S2 := 20.0
 ## The real time between two images past which the camera takes its aim at once.
 const PAUSE_MS := 1000.0
 ## The body stays on the side it was below while the camera looks this near the line to its centre,
@@ -310,7 +308,7 @@ static func on_ground(away: Vector3, radius_m: float, height_m: float) -> Transf
 ## fast, before it has gone any way: it never backs out.
 func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool, leaves: bool) -> void:
 	var rate := float(settings.get("camera_turn_deg_s", 0))
-	var gain := TURN_GAIN_DEG_S2
+	var gain := float(settings.get("camera_gain_deg_s2", 0))
 	if leaves:
 		rate = float(settings.camera_leave.turn_deg_s)
 		gain = float(settings.camera_leave.gain_deg_s2)
@@ -350,9 +348,9 @@ static func upright(aim: Vector2, roll: float) -> Vector3:
 
 ## The turn made in `elapsed_ms` real milliseconds with `left` degrees to go, from a turn at
 ## `rate` degrees a second, and the rate after it: at most `most`, gathered and lost at
-## `TURN_GAIN_DEG_S2`, so the turn starts and settles without a jolt.
+## `gain` degrees a second squared, so the turn starts and settles without a jolt.
 static func swung(left: float, rate: float, elapsed_ms: float, most: float,
-		gain := TURN_GAIN_DEG_S2) -> Array[float]:
+		gain: float) -> Array[float]:
 	var seconds := maxf(elapsed_ms, 0.0) / 1000.0
 	if seconds == 0.0:
 		return [0.0, rate]
