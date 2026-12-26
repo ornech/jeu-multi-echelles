@@ -978,7 +978,7 @@ msgid "client.aboard.order.release"
 msgstr "Libérer"
 
 msgid "client.aboard.order_more"
-msgstr "0 : autres pièces"
+msgstr "0 : suite de la liste"
 
 msgid "client.aboard.order_cancel"
 msgstr "F ou Échap : annuler"

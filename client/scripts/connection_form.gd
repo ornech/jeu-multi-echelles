@@ -7,7 +7,8 @@ signal submitted
 
 const Texts := preload("res://scripts/texts.gd")
 ## The certificate of the invited server, where the agent reads it.
-const INVITED_CERTIFICATE := "user://invited_server.der"
+## One file by certificate: two games of this machine on two servers never take that of the other.
+const INVITED_CERTIFICATE := "user://invited_%s.der"
 ## The first byte of any certificate (DER sequence).
 const DER_SEQUENCE := 0x30
 
@@ -64,12 +65,22 @@ func use_arguments(agent_path: String, address: String) -> void:
 func write_certificate() -> String:
 	var certificate: PackedByteArray = read_invitation(fields["invitation"].text) \
 			.get("certificate", PackedByteArray())
-	var file := FileAccess.open(INVITED_CERTIFICATE, FileAccess.WRITE)
-	if certificate.is_empty() or file == null:
+	if certificate.is_empty():
+		return ""
+	var path := certificate_path(certificate)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
 		return ""
 	file.store_buffer(certificate)
 	file.close()
-	return ProjectSettings.globalize_path(INVITED_CERTIFICATE)
+	return ProjectSettings.globalize_path(path)
+
+
+static func certificate_path(certificate: PackedByteArray) -> String:
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(certificate)
+	return INVITED_CERTIFICATE % hashing.finish().hex_encode().left(16)
 
 
 func show_notice(text: String) -> void:

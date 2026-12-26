@@ -174,11 +174,14 @@ printf '{"type":"refusal","reason":"auth.unknown_device"}'
 	form.fields["invitation"].text = " 10.0.0.2:8443#MIIB-_ 8#%s\n" % code
 	form.connect_button.pressed.emit()
 	var sent := FileAccess.get_file_as_string(trace)
+	var written: String = form.certificate_path("308201fbff".hex_decode())
+	expect(written != form.certificate_path("308201fbfe".hex_decode()),
+			"two servers share the file of their certificate")
 	expect(main.refusal == "auth.unknown_device" and sent.contains("--server 10.0.0.2:8443")
 			and sent.contains("--invitation " + code)
-			and sent.contains("--trust " + ProjectSettings.globalize_path(form.INVITED_CERTIFICATE)),
+			and sent.contains("--trust " + ProjectSettings.globalize_path(written)),
 			"the agent is not sent to the invited server: %s" % sent)
-	expect(FileAccess.get_file_as_bytes(form.INVITED_CERTIFICATE).hex_encode() == "308201fbff",
+	expect(FileAccess.get_file_as_bytes(written).hex_encode() == "308201fbff",
 			"the certificate of the invitation is not the one written")
 	form.save_choice()
 	main.free()
@@ -3153,6 +3156,14 @@ func test_counter_desk() -> bool:
 			func(node: Node) -> bool: return node is Label and not node.is_queued_for_deletion())
 	expect(told.size() == 1 and told[0].text.contains("Mars"),
 			"the clerk does not tell the one contract taken: %d" % told.size())
+	# A refusal is told with its values, never with the name of a value between braces.
+	unit.visible = false
+	expect(desk._refused({"type": "refusal", "reason": "client.connection_failed",
+			"params": {"detail": "BadSignature"}}), "a refusal is taken for an answer")
+	var refused := desk._body.get_children().filter(
+			func(node: Node) -> bool: return node is Label and not node.is_queued_for_deletion())
+	expect(refused.size() == 1 and refused[0].text.contains("BadSignature")
+			and not refused[0].text.contains("{"), "the refusal shows the name of its value")
 	# A counter without offers names the nearest stations that have some.
 	desk._contracts = {"payment_decimals": 2, "contracts": [], "elsewhere": [
 		{"station": 5, "name": "Canaveral", "distance": 1250000}]}

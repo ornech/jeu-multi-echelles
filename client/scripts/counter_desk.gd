@@ -117,7 +117,8 @@ func _finish(answer: Dictionary, done: Callable) -> void:
 
 func _refused(answer: Dictionary) -> bool:
 	if answer.get("type") == "refusal" or answer.get("outcome") == "rejected":
-		var reason := texts.text(str(answer.get("reason", "panel.error.unreadable")))
+		var reason := texts.text(str(answer.get("reason", "panel.error.unreadable")),
+				answer.get("params", {}))
 		if _unit.visible:
 			_unit.report(reason, true)
 		else:

@@ -578,7 +578,8 @@ func _personal_storage_done(action: String, answer: Dictionary) -> void:
 	if action in ["transfer", "equip"]:
 		if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
 			if personal_storage_panel != null:
-				personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "log.write_refused"))))
+				personal_storage_panel.show_notice(texts.text(
+						str(answer.get("reason", "log.write_refused")), answer.get("params", {})))
 		# Once every move is answered, the server's lists become the truth again.
 		if _personal_storage_queue.is_empty():
 			_personal_storage_queue.append(["query", func() -> Dictionary:
@@ -594,7 +595,8 @@ func _personal_storage_received(answer: Dictionary) -> void:
 	if personal_storage_panel == null:
 		return
 	if answer.get("type") != "view" or answer.get("view") != "personal_items":
-		personal_storage_panel.show_notice(texts.text(str(answer.get("reason", "client.feed_failed"))))
+		personal_storage_panel.show_notice(texts.text(
+						str(answer.get("reason", "client.feed_failed")), answer.get("params", {})))
 		return
 	_personal_carried_items.clear()
 	_personal_stored_items.clear()
