@@ -50,6 +50,12 @@ fn a_restored_save_brings_its_users_back() {
     let friend = json!({ "account": "friend", "vessel": vessels[0]["vessel"], "alone": true });
     ask(&mut manager, "/user", &friend).expect("user added");
     assert_eq!(users::of_current_run(&state), Ok(Vec::new()));
+    // Its invitation would open nothing: it is not given before that new game.
+    let invitation = json!({ "account": "friend" });
+    assert_eq!(
+        ask(&mut manager, "/user/invitation", &invitation),
+        Err("users.not_in_game".to_owned())
+    );
     assert_eq!(users::enrolments(&state, &[]).as_deref(), Ok(""));
     let enrolled = users::enrolments(&state, &["friend".to_owned()]).expect("enrolments");
     let line: Value = serde_json::from_str(enrolled.trim()).expect("one line");
@@ -57,6 +63,7 @@ fn a_restored_save_brings_its_users_back() {
 
     let copy = ask(&mut manager, "/copy", &json!({})).expect("copy")["run"].clone();
     ask(&mut manager, "/reset", &json!({})).expect("new game");
+    ask(&mut manager, "/user/invitation", &invitation).expect("the invitation opens this game");
     let seats = users::of_current_run(&state).expect("users of the run");
     assert_eq!(seats.len(), 1);
     assert!(seats[0].alone && seats[0].invitation.is_none());
@@ -156,19 +163,24 @@ fn users_share_neither_vessel_nor_invitation() {
         assert_eq!(ask(&mut manager, "/user", &refused), Err(reason.to_owned()));
     }
     ask(&mut manager, "/user", &user("b", 1)).expect("added");
-    let mut told = |path: &str| {
-        if !path.is_empty() {
-            ask(&mut manager, path, &json!({ "account": "a" })).expect("done");
-        }
-        ask(&mut manager, "/state", &Value::Null).expect("state")["users"].clone()
+    let given = |manager: &mut Manager| {
+        ["a", "b"].map(|account| {
+            ask(manager, "/user/invitation", &json!({ "account": account })).expect("invitation")
+        })
     };
-    let before = told("");
-    assert_ne!(before[0]["invitation"], before[1]["invitation"]);
-    assert_eq!(told(""), before, "an invitation lasts");
-    let after = told("/user/invite");
-    assert_ne!(after[0]["invitation"], before[0]["invitation"]);
+    let before = given(&mut manager);
+    assert_ne!(before[0], before[1]);
+    assert_eq!(given(&mut manager), before, "an invitation lasts");
+    let a = json!({ "account": "a" });
+    ask(&mut manager, "/user/invite", &a).expect("invited again");
+    let after = given(&mut manager);
+    assert_ne!(after[0], before[0]);
     assert_eq!(after[1], before[1]);
-    assert_eq!(told("/user/remove").as_array().map(Vec::len), Some(1));
+    ask(&mut manager, "/user/remove", &a).expect("removed");
+    assert_eq!(
+        ask(&mut manager, "/user/invitation", &a),
+        Err("users.unknown".to_owned())
+    );
     ask(&mut manager, "/user", &user("c", 0)).expect("the vessel is free");
     std::fs::remove_dir_all(&folder).expect("test folder removed");
 }
@@ -181,8 +193,9 @@ fn a_former_user_receives_an_invitation() {
     std::fs::create_dir_all(&state).expect("state folder");
     let former = json!([{ "account": "former", "vessel": "V", "establishment": "E", "moored": true, "public_key": "x" }]);
     std::fs::write(state.join("users.json"), former.to_string()).expect("written");
-    let told = ask(&mut manager(&folder), "/state", &Value::Null).expect("state");
-    let invitation = told["users"][0]["invitation"].as_str().expect("invitation");
+    let former = json!({ "account": "former" });
+    let told = ask(&mut manager(&folder), "/user/invitation", &former).expect("told");
+    let invitation = told["invitation"].as_str().expect("invitation");
     let code = invitation.split('#').nth(1).expect("certificate#code");
     assert_eq!(code.len(), 22);
     let key = encode_device_key(&invitation_key(code).verifying_key());

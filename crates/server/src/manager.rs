@@ -104,6 +104,7 @@ impl Manager {
                 body["alone"] == true,
             )
             .map(|()| json!({})),
+            ("POST", "/user/invitation") => self.invitation(text("account")),
             ("POST", "/user/invite") => {
                 users::invite_again(&self.places.state, text("account")).map(|()| json!({}))
             }
@@ -185,7 +186,7 @@ impl Manager {
             "status": status,
             "network": running && self.network,
             "failure": failure,
-            "users": self.told_users(accounts.first())?,
+            "users": self.told_users()?,
             // The account of the game file is that of this machine.
             "local_account": accounts.first(),
             // The invitations name this machine by its network, or by itself when it is closed.
@@ -194,22 +195,35 @@ impl Manager {
         }))
     }
 
-    /// The users with what each one's invitation holds after the address: `certificate#code`;
-    /// none for that of this machine, that the server knows by itself.
-    fn told_users(&self, local: Option<&String>) -> Result<Vec<Value>, String> {
+    /// What the invitation of a user holds after the address: `certificate#code`. Refused as long
+    /// as the current game has no seat for that user: the server would let nobody in with it.
+    fn invitation(&self, account: &str) -> Result<Value, String> {
+        let state = &self.places.state;
+        let seat = users::invited(state)?
+            .into_iter()
+            .find(|seat| seat.account == account)
+            .ok_or("users.unknown")?;
+        if !users::of_current_run(state)?
+            .iter()
+            .any(|seated| seated.account == account)
+        {
+            return Err("users.not_in_game".to_owned());
+        }
         let certificate = Identity::kept(&self.identity())?.certificate_text();
-        Ok(users::invited(&self.places.state)?
+        let code = seat.invitation.unwrap_or_default();
+        Ok(json!({ "invitation": format!("{certificate}#{code}") }))
+    }
+
+    fn told_users(&self) -> Result<Vec<Value>, String> {
+        Ok(users::planned(&self.places.state)?
             .into_iter()
             .map(|seat| {
-                let code = seat.invitation.unwrap_or_default();
-                let guest = local != Some(&seat.account);
                 json!({
                     "account": seat.account,
                     "vessel": seat.vessel,
                     "establishment": seat.establishment,
                     "moored": seat.moored,
                     "alone": seat.alone,
-                    "invitation": guest.then(|| format!("{certificate}#{code}")),
                 })
             })
             .collect())
