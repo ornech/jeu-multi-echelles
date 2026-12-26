@@ -230,6 +230,9 @@ func _paint_elevation(middle: Vector2) -> void:
 		_stroke(Vector2(middle.x - (8.0 if major else 4.0), y), Vector2(middle.x, y), DIM, 1.0)
 		if major:
 			_write(Vector2(middle.x - 12.0, y + 4.0), str(degree), DIM, 1.0, 11)
+	# Below this stop the guns would enter our hull.
+	var stop := Vector2(middle.x + 2.0, height.call(rad_to_deg(combat.lowest_pitch(combat.yaw))))
+	_stroke(Vector2(stop.x, middle.y + RADIUS), stop, DIM, 4.0)
 	var colour := INK if combat.turret_works() else WARN
 	var wanted: float = height.call(rad_to_deg(combat.wanted_pitch))
 	_stroke(Vector2(middle.x, wanted), Vector2(middle.x + 8.0, wanted), Color(INK, 0.5), 1.4)

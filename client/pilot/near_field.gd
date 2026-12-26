@@ -34,6 +34,7 @@ const TRAIL_M := 100.0
 ## than a real one, which would vanish.
 const TRACER_RAD := 0.0046
 const TRACER_NEAR_M := 30.0
+const GUN_STEEL := Color(0.42, 0.44, 0.47)
 ## The canopy: how far it stands from the eye, and its bars, from one point to the next in halves of
 ## the view at that distance.
 const CANOPY_M := 2.0
@@ -73,6 +74,7 @@ var _deck_impacts: Array[Impact] = []
 var _next_deck_impact := 0
 ## The barrels follow the camera, which is the eye of the gunner: the left one, then the right one.
 var _barrels: Array[Node3D] = []
+var _gun_carriage: Node3D
 var _muzzle_flash: MeshInstance3D
 var _muzzle_light := OmniLight3D.new()
 var _canopy := Node3D.new()
@@ -274,6 +276,8 @@ func _place_barrels(combat: Node) -> void:
 	if _barrels.is_empty():
 		for side: float in [-1.0, 1.0]:
 			_barrels.append(_barrel(combat.muzzle(side)))
+		_gun_carriage = _carriage(combat.muzzle(1.0))
+	_gun_carriage.visible = combat.at_turret
 	for index in _barrels.size():
 		var side := -1.0 if index == 0 else 1.0
 		_barrels[index].visible = combat.at_turret
@@ -318,18 +322,54 @@ func _build_canopy() -> void:
 func _barrel(mouth: Vector3) -> Node3D:
 	var kit := Structure.new(7)
 	kit.tiles = [1.6, 1.1, 48.0, 1.0, 12.0, 32.0]
-	var steel := Color(0.42, 0.44, 0.47)
 	# The radius, then where the part begins and ends behind the mouth.
-	for part: Vector3 in [Vector3(0.075, 0.0, 6.0), Vector3(0.115, 0.0, 0.5), Vector3(0.10, 0.62, 0.68),
-			Vector3(0.095, 1.6, 1.66), Vector3(0.13, 2.2, 6.0), Vector3(0.155, 2.2, 2.3), Vector3(0.155, 3.0, 3.1)]:
-		kit.tube(mouth + Vector3(0, 0, part.z), mouth + Vector3(0, 0, part.y), part.x, part.x, Structure.PLATING,
-				steel, 20)
+	for part: Vector3 in [Vector3(0.075, 0.0, 4.0), Vector3(0.115, 0.0, 0.5),
+			Vector3(0.10, 0.62, 0.68), Vector3(0.095, 1.5, 1.56), Vector3(0.13, 1.9, 4.0),
+			Vector3(0.155, 1.9, 2.0), Vector3(0.155, 2.4, 2.5)]:
+		kit.tube(mouth + Vector3(0, 0, part.z), mouth + Vector3(0, 0, part.y), part.x, part.x,
+				Structure.PLATING, GUN_STEEL, 20)
 	kit.tube(mouth - Vector3(0, 0, 0.004), mouth + Vector3(0, 0, 0.3), 0.07, 0.06, Structure.CELLS,
 			Structure.DARK * 0.3, 16)
 	for side: float in [-1.0, 1.0]:
-		kit.tube(mouth + Vector3(side * 0.12, -0.09, 6.0), mouth + Vector3(side * 0.12, -0.09, 1.7), 0.028, 0.028,
-				Structure.PLATING, steel * 0.7, 8)
-	kit.block(mouth + Vector3(0, 0.14, 3.6), Vector3(0.10, 0.10, 0.8), Structure.MACHINERY, steel, 0.02)
+		kit.tube(mouth + Vector3(side * 0.12, -0.09, 4.0), mouth + Vector3(side * 0.12, -0.09, 1.7),
+				0.028, 0.028, Structure.PLATING, GUN_STEEL * 0.7, 8)
+	var holder := _made_of(kit)
+	camera.add_child(holder)
+	return holder
+
+
+## What the two barrels slide in: a shield with a sleeve around each of them, the trunnion across,
+## the recoil brakes and the arms which go down to the ring of the turret. `mouth` is that of the
+## barrel on the right.
+func _carriage(mouth: Vector3) -> Node3D:
+	var kit := Structure.new(11)
+	kit.tiles = [1.6, 1.1, 48.0, 1.0, 12.0, 32.0]
+	var axis := Vector3(0, mouth.y, mouth.z + 3.0)
+	var paint := Color(0.40, 0.42, 0.44)
+	kit.block(axis + Vector3(0, -0.12, 0.35), Vector3(0.95, 0.34, 1.1), Structure.MACHINERY,
+			GUN_STEEL, 0.05)
+	kit.block(axis + Vector3(0, 0.08, 0.35), Vector3(0.5, 0.08, 0.9), Structure.PLATING, paint, 0.02)
+	kit.tube(axis + Vector3(-1.3, -0.12, 0.4), axis + Vector3(1.3, -0.12, 0.4), 0.13, 0.13,
+			Structure.PLATING, GUN_STEEL * 0.8, 16)
+	kit.tube(axis + Vector3(0, -0.02, 0.0), axis + Vector3(0, -0.02, -0.9), 0.09, 0.07,
+			Structure.PLATING, GUN_STEEL * 1.2, 14)
+	for side: float in [-1.0, 1.0]:
+		var barrel := Vector3(side * mouth.x, axis.y, axis.z)
+		kit.block(barrel + Vector3(0, -0.02, 0.35), Vector3(0.46, 0.42, 1.0), Structure.PLATING, paint,
+				0.06)
+		kit.tube(barrel + Vector3(0, 0, -0.1), barrel + Vector3(0, 0, -0.45), 0.24, 0.185,
+				Structure.PLATING, GUN_STEEL, 18)
+		kit.tube(barrel + Vector3(0, 0, -0.45), barrel + Vector3(0, 0, -0.52), 0.2, 0.2,
+				Structure.PLATING, GUN_STEEL * 0.6, 18)
+		for bolt in 4:
+			kit.block(barrel + Vector3(side * 0.17, 0.2, 0.02 + bolt * 0.22), Vector3(0.05, 0.03, 0.05),
+					Structure.PLATING, GUN_STEEL * 1.3)
+		kit.block(barrel + Vector3(side * 0.46, -0.24, 0.4), Vector3(0.14, 0.7, 0.75), Structure.PLATING,
+				paint * 0.85, 0.04)
+		kit.tube(barrel + Vector3(side * 0.52, -0.12, 0.4), barrel + Vector3(side * 0.6, -0.12, 0.4),
+				0.2, 0.2, Structure.PLATING, GUN_STEEL * 1.2, 16)
+		kit.tube(barrel + Vector3(side * 0.3, -0.02, 0.9), barrel + Vector3(side * 0.34, -0.3, 2.2),
+				0.05, 0.05, Structure.PLATING, GUN_STEEL * 0.55, 8)
 	var holder := _made_of(kit)
 	camera.add_child(holder)
 	return holder

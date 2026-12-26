@@ -7,6 +7,7 @@ extends Node
 ## the others lead.
 
 const Hull := preload("res://pilot/hull.gd")
+const TurretStops := preload("res://pilot/turret_stops.gd")
 const SETTINGS := "res://data/combat.json"
 
 ## The outcomes the kernel knows.
@@ -319,7 +320,7 @@ func hull_from_turret() -> Vector3:
 ## How high the eye of our gunner is over the foot of the turret, lower on a small craft, whose hull
 ## would else be out of sight.
 func eye_m() -> float:
-	return minf(settings.player.eye_m, _our_size.y * 0.3)
+	return minf(settings.player.eye_m, _our_size.y * 0.5)
 
 
 func turret_works() -> bool:
@@ -487,14 +488,13 @@ func _track(delta: float) -> void:
 		release()
 		return
 	var to: Vector3 = lead() if _designated.get("hostile", false) else _designated.at
-	var limits: Array = settings.player.pitch_deg
 	wanted_yaw = atan2(to.x, -to.z)
-	wanted_pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), deg_to_rad(limits[0]),
-			deg_to_rad(limits[1]))
+	wanted_pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), lowest_pitch(wanted_yaw),
+			highest_pitch())
 	var rates: Array = settings.player.traverse_deg_s
 	yaw = wrapf(yaw + clampf(angle_difference(yaw, wanted_yaw), -deg_to_rad(rates[0]) * delta,
 			deg_to_rad(rates[0]) * delta), -PI, PI)
-	pitch = move_toward(pitch, wanted_pitch, deg_to_rad(rates[1]) * delta)
+	pitch = maxf(move_toward(pitch, wanted_pitch, deg_to_rad(rates[1]) * delta), lowest_pitch(yaw))
 	if (-aim().z).angle_to(to) <= deg_to_rad(float(settings.lock.within_deg)):
 		lock = minf(lock + delta / float(lock_grade(cannon_rate).acquire_s), 1.0)
 	else:
@@ -508,11 +508,10 @@ func turn(moved: Vector2) -> void:
 		return
 	var step := deg_to_rad(float(settings.player.turn_deg_per_px))
 	var ahead := deg_to_rad(float(settings.player.ahead_deg))
-	var limits: Array = settings.player.pitch_deg
 	wanted_yaw = wrapf(yaw + clampf(angle_difference(yaw, wanted_yaw) + moved.x * step, -ahead, ahead),
 			-PI, PI)
 	wanted_pitch = clampf(clampf(wanted_pitch - moved.y * step, pitch - ahead, pitch + ahead),
-			deg_to_rad(limits[0]), deg_to_rad(limits[1]))
+			lowest_pitch(wanted_yaw), highest_pitch())
 
 
 ## The motors bring the turret to the wanted aim, slowing down as it gets there.
@@ -523,7 +522,18 @@ func _traverse(delta: float) -> void:
 	var rates: Array = settings.player.traverse_deg_s
 	var most := Vector2(deg_to_rad(rates[0]), deg_to_rad(rates[1])) * delta
 	yaw = wrapf(yaw + clampf(angle_difference(yaw, wanted_yaw) * share, -most.x, most.x), -PI, PI)
-	pitch += clampf((wanted_pitch - pitch) * share, -most.y, most.y)
+	pitch = maxf(pitch + clampf((wanted_pitch - pitch) * share, -most.y, most.y), lowest_pitch(yaw))
+
+
+## How low the guns may point towards `bearing` without entering our own hull.
+func lowest_pitch(bearing: float) -> float:
+	if not _armed:
+		return deg_to_rad(settings.player.pitch_deg[0])
+	return TurretStops.at(TurretStops.around(our_class, eye_m(), settings.player), bearing)
+
+
+func highest_pitch() -> float:
+	return deg_to_rad(settings.player.pitch_deg[1])
 
 
 ## The turret in the frame of the vessel.

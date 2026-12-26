@@ -9796,7 +9796,6 @@ func test_turret_own_hull() -> bool:
 	view.man_turret(true)
 	view._process(0.016)
 	expect(near._own != null and near._own.visible, "our hull is seen from the turret")
-	var size := Hull.dimensions(fight.our_class)
 	var under: Vector3 = fight.hull_from_turret() + Hull.mount(fight.our_class)
 	expect(under.distance_to(Vector3(0, -fight.eye_m(), 0)) < 0.01,
 			"the turret is right below the eye, not at %s" % under)
@@ -9804,9 +9803,16 @@ func test_turret_own_hull() -> bool:
 		var by := Hull.mount("vessel_class." + armed)
 		var beside := Hull.on_deck("vessel_class." + armed, by.x + 4.0, by.z)
 		expect(beside.y <= by.y + 0.01, "nothing of a %s stands beside the eye of its gunner" % armed)
-	# The nose enters the view of a turret lowered as far as it goes.
-	var nose: Vector3 = fight.hull_from_turret() + Hull.on_deck(fight.our_class, 0.0, -size.z * 0.4)
-	var lowest := float(fight.settings.player.pitch_deg[0])
+	# The nose of a long hull enters the view of a turret lowered as far as it goes. That of a
+	# small craft stays under its guns: an eye low enough to see it would put them in the hull.
+	var long_fight := Combat.new()
+	var attacked := _attacked_message()
+	attacked.vessel_class = "vessel_class.light_freighter"
+	long_fight.take(attacked, 24.0)
+	var nose: Vector3 = long_fight.hull_from_turret() + Hull.on_deck(long_fight.our_class, 0.0,
+			-Hull.dimensions(long_fight.our_class).z * 0.4)
+	var lowest := rad_to_deg(long_fight.lowest_pitch(0.0))
+	long_fight.free()
 	var half_height := rad_to_deg(atan(tan(deg_to_rad(view.field_of_view() / 2.0)) * 9.0 / 16.0))
 	var below := rad_to_deg(atan2(nose.y, -nose.z))
 	expect(below > lowest - half_height, "the nose, %.0f degrees down, is in view" % below)
@@ -9828,6 +9834,42 @@ func test_turret_own_hull() -> bool:
 	expect(not near._own.visible, "our hull stays at the turret")
 	view.free()
 	fight.free()
+	return true
+
+
+## Wherever the turret turns, pushed down as far as it goes, its barrels stay out of our hull.
+func test_turret_clears_the_hull() -> bool:
+	for armed: String in ["nansen", "light_freighter", "hopper", "hellas"]:
+		var fight := Combat.new()
+		fight.take({"vessel_class": "vessel_class." + armed, "world_time_ms": 0}, 24.0)
+		var hull := Hull.build(fight.our_class, Color.WHITE, 1)
+		var solids: Array[TriangleMesh] = []
+		for part in hull.get_children():
+			if part is MeshInstance3D:
+				solids.append(part.mesh.generate_triangle_mesh())
+		var crossed := func(aim: Basis) -> bool:
+			for side: float in [-1.0, 1.0]:
+				var mouth: Vector3 = fight.muzzle(side)
+				var from: Vector3 = aim * (mouth + Vector3(0, 0, 4.0)) - fight.hull_from_turret()
+				var to: Vector3 = aim * mouth - fight.hull_from_turret()
+				for solid in solids:
+					if not solid.intersect_segment(from, to).is_empty():
+						return true
+			return false
+		var unbounded := 0
+		for step in 180:
+			var before: float = fight.pitch
+			fight.turn(Vector2(25.0, 400.0))
+			fight.step(0.05)
+			expect(not crossed.call(fight.aim()), "a barrel of a %s enters its hull at %.0f degrees"
+					% [armed, rad_to_deg(fight.yaw)])
+			expect(absf(fight.pitch - before) < deg_to_rad(4.0), "the barrels of a %s jump" % armed)
+			var lowest := deg_to_rad(fight.settings.player.pitch_deg[0])
+			unbounded += int(crossed.call(Basis(Vector3.UP, -fight.yaw) * Basis(Vector3.RIGHT, lowest)))
+		if armed == "light_freighter":
+			expect(unbounded > 0, "the hull of a %s asks for no stop: this test proves nothing" % armed)
+		hull.free()
+		fight.free()
 	return true
 
 
