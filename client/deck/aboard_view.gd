@@ -439,8 +439,10 @@ const RAMP_LENGTH_M := 1.8
 ## Hazard marking colour: a worn ochre, not a bright yellow (JF, 2026-12-11).
 const HAZARD_OCHRE := Color("#9c8248")
 var ramp := 0
-## When the last ramp command left, in seconds; negative when none is awaiting confirmation.
+## Whether the first view has told the state of the ramp.
 var _ramp_known := false
+## How many commands moved the ramp or the gangway: the games of a crew follow the highest count.
+var _hull_turn := 0
 var _ramp_fraction := 0.0
 var _ramp_sound: Node
 var _vessel_plan: DeckPlan
@@ -916,6 +918,9 @@ func _tell_changes(before: Dictionary, message: Dictionary) -> void:
 		if players.get("crew", []).has(member.get("handle")):
 			crew[int(member.handle)] = str(member.name)
 	if not before.is_empty() and is_guest() != bool(before.get("guest", false)):
+		# Another vessel: its crew tells the state of its hull.
+		_hull_turn = 0
+		_ramp_known = false
 		if is_guest():
 			told_changes.append(texts.text("client.crew.entered", {
 					"vessel": str(before.get("invitation", {}).get("vessel", ""))}))
@@ -948,17 +953,22 @@ func hear(message: Dictionary) -> void:
 	var payload: Dictionary = message.get("payload", {})
 	match str(message.get("kind", "")):
 		"move":
-			other_players.place(name, _point_told(payload), payload)
+			var of_crew := _crew_players.values().has(name)
+			other_players.place(name, _point_told(payload, of_crew), payload)
+			if of_crew:
+				_take_hull(payload.get("hull", {}))
 		"say":
 			other_players.say(name, str(payload.get("text", "")))
 
 
 ## A place told relative to its room, on this deck: the rooms of a port stand elsewhere on the
-## deck of another vessel.
-func _point_told(told_place: Dictionary) -> Vector2:
+## deck of another vessel. The loading ground is the one of the vessel: only its crew shares it.
+func _point_told(told_place: Dictionary, of_crew: bool) -> Vector2:
 	var room := str(told_place.get("room", ""))
 	var x := int(told_place.get("x", 0))
 	var y := int(told_place.get("y", 0))
+	if bool(told_place.get("outside", false)):
+		return Vector2(x, y) / 1000.0 if of_crew else Vector2.INF
 	if room.begins_with("port_"):
 		return Vector2.INF if _port_passers == null else _port_passers.point_from_local(room, x, y)
 	var piece := plan.piece_named(room)
@@ -972,14 +982,18 @@ func _tell_place(delta: float) -> void:
 		return
 	var room := "" if outside else shown_room
 	var local := Vector2i.ZERO
-	if room.begins_with("port_"):
+	if outside:
+		local = Vector2i((position_m * 1000.0).round())
+	elif room.begins_with("port_"):
 		local = _port_passers.local_from_point(room, position_m) if _port_passers != null \
 				else Vector2i(-1, -1)
 		if local.x < 0:
 			room = ""
 	elif not room.is_empty():
 		local = Vector2i(((position_m - plan.piece_named(room).rect.position) * 1000.0).round())
-	var place := {"room": room, "x": local.x, "y": local.y, "armed": pistol_drawn,
+	var place := {"room": room, "outside": outside, "x": local.x, "y": local.y,
+			"facing": [snappedf(facing_m.x, 0.01), snappedf(facing_m.y, 0.01)],
+			"carrying": _in_hands(), "hull": _hull_told(), "armed": pistol_drawn,
 			"seated": sitting, "down": knocked_out or dead, "uniform": wardrobe.worn_uniform,
 			"uniform_type": wardrobe.worn_type}
 	if place == _told_place and _told_since < TELL_STILL_S:
@@ -987,6 +1001,44 @@ func _tell_place(delta: float) -> void:
 	_told_place = place
 	_told_since = 0.0
 	told.emit("move", place)
+
+
+## The container this game holds: carried, or set down and not yet confirmed by the server.
+func _in_hands() -> int:
+	if carrying_container >= 0:
+		return carrying_container
+	if not _presumed.is_empty():
+		return int(_presumed.keys()[0])
+	if not bool(_presumed_delivery.get("confirmed", true)):
+		return int(_presumed_delivery.id)
+	return -1
+
+
+## The ramp and the gangway as this game last knew them commanded.
+func _hull_told() -> Dictionary:
+	return {"turn": _hull_turn, "ramp": _ramp_wanted(), "gangway": _gangway_open}
+
+
+## The last command given to the ramp or the gangway holds for the whole crew. Of two commands given
+## at once, the one that opens prevails.
+func _take_hull(hull: Dictionary) -> void:
+	if _hull_rank(hull) <= _hull_rank(_hull_told()):
+		return
+	_hull_turn = int(hull.turn)
+	if bool(hull.ramp) != _ramp_wanted():
+		if _ramp_wanted() and _ramp_taken():
+			_hull_turn += 1
+		else:
+			ramp = 1 if bool(hull.ramp) else 3
+	if _gangway_open != bool(hull.gangway):
+		_gangway_open = bool(hull.gangway)
+		if _gangway != null:
+			_gangway.request(_gangway_open)
+
+
+static func _hull_rank(hull: Dictionary) -> int:
+	return int(hull.get("turn", -1)) * 4 + 2 * int(bool(hull.get("ramp", false))) \
+			+ int(bool(hull.get("gangway", false)))
 
 
 ## The player speaks to those at hand.
@@ -1026,9 +1078,11 @@ func _crew_actions() -> Array:
 					"captain": invitation.captain, "vessel": invitation.vessel,
 					"distance": NAME_REACH_M, "priority": 70})
 	if is_guest():
-		if docked:
-			actions.append({"action": "crew_leave", "passive": true, "distance": 1.0e6,
-					"priority": 0})
+		var leave := {"action": "crew_leave", "passive": true, "apart": true,
+				"distance": 1.0e6, "priority": 0}
+		if not docked:
+			leave["refused"] = "client.actions.not_docked"
+		actions.append(leave)
 		return actions
 	var beside := "" if other_players == null else other_players.nearest(position_m, NAME_REACH_M)
 	if beside.is_empty() or not docked:
@@ -1039,6 +1093,7 @@ func _crew_actions() -> Array:
 			"distance": position_m.distance_to(other_players.position_of(beside)), "priority": 20}
 	if member > 0:
 		action["passive"] = true
+		action["apart"] = true
 	actions.append(action)
 	return actions
 
@@ -1968,7 +2023,8 @@ func _cargo_id_near() -> int:
 ## presumed there and the placement request is still in flight.
 func _can_take_from_slot(index: int) -> bool:
 	var item := _cargo_in_slot(index)
-	return not item.is_empty() and not _presumed.has(int(item.get("id", 0)))
+	var id := int(item.get("id", 0))
+	return not item.is_empty() and not _presumed.has(id) and not _held_by_other(id)
 
 
 ## The container set on the slot of prop `index` (slots are numbered from 1, as drawn), whatever
@@ -2162,12 +2218,13 @@ func _input_in_radial(event: InputEvent) -> bool:
 
 
 ## The actions within reach as the menu shows them: what the character can do with its own items and
-## clothes holds in a single entry, which opens them.
+## clothes holds in a single entry, which opens them. An action marked `apart` keeps its own entry.
 func _radial_ring() -> Array:
 	var ring: Array = []
 	var items: Array = []
 	for action: Dictionary in actions_near():
-		(items if bool(action.get("passive", false)) else ring).append(action)
+		var own := bool(action.get("passive", false)) and not bool(action.get("apart", false))
+		(items if own else ring).append(action)
 	if items.size() < 2:
 		return ring + items
 	var group := {"action": "items", "key": "items", "entries": items}
@@ -2590,7 +2647,7 @@ func _process(delta: float) -> void:
 		_airlock_lamp_drawn = lamp
 		_airlock_indicator_layer.queue_redraw()
 	_interaction_time += delta
-	var ramp_target := 1.0 if ramp == 1 or ramp == 2 else 0.0
+	var ramp_target := 1.0 if _ramp_wanted() else 0.0
 	var ramp_moving := not is_equal_approx(_ramp_fraction, ramp_target)
 	if not ramp_moving:
 		if ramp == 1:
@@ -2644,20 +2701,34 @@ func _follow_cargo_drawing() -> void:
 	if _ramp_fraction != _ramp_drawn:
 		_ramp_drawn = _ramp_fraction
 		_ramp_layer.queue_redraw()
-	var shown := [_ramp_fraction, ramp, _resting_crates(), _carried_crate()]
+	var shown := [_ramp_fraction, ramp, _resting_crates(), _carried_crates()]
 	if shown != _cargo_drawn:
 		_cargo_drawn = shown
 		_cargo_layer.queue_redraw()
 
 
-## The container the character carries and where it holds it; empty hands give an empty answer.
-func _carried_crate() -> Dictionary:
-	if carrying_container < 0:
-		return {}
-	var item := _cargo_by_id(carrying_container)
-	if item.is_empty():
-		item = _staged_by_id(carrying_container)
-	return {"item": item, "centre": _carried_centre()}
+## The containers in the hands of the character and of the others of its crew, and where each is held.
+func _carried_crates() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if carrying_container >= 0:
+		found.append({"item": _container_by_id(carrying_container), "centre": _carried_centre()})
+	if other_players == null:
+		return found
+	for hands: Dictionary in other_players.loaded():
+		var item := _container_by_id(hands.container)
+		if not item.is_empty():
+			found.append({"item": item, "centre": _held_centre(hands.at, hands.facing)})
+	return found
+
+
+func _container_by_id(id: int) -> Dictionary:
+	var item := _cargo_by_id(id)
+	return _staged_by_id(id) if item.is_empty() else item
+
+
+## Whether another player of the crew carries this container.
+func _held_by_other(id: int) -> bool:
+	return other_players != null and other_players.carries(id)
 
 
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
@@ -2860,6 +2931,8 @@ func _approached_doors() -> Dictionary:
 		people.append(walker.position_m)
 	if _port_passers != null:
 		people.append_array(_port_passers.standing_points())
+	if other_players != null:
+		people.append_array(other_players.standing_points())
 	var found := {}
 	for at in people:
 		for index: int in _door_cells.get(_door_cell(at), []):
@@ -6162,6 +6235,7 @@ func _request_gangway(open: bool) -> void:
 	if _gangway == null or (not open and _gangway_taken()):
 		return
 	_gangway_open = open
+	_hull_turn += 1
 	_gangway.request(open)
 
 
@@ -6334,7 +6408,9 @@ func _cargo_hatches() -> Array[Dictionary]:
 ## The crates drawn on slot `number`: a crate in the hands is no longer on its slot.
 func _crates_on_slot(number: int) -> Array:
 	return cargo.filter(func(item: Dictionary) -> bool:
-			return int(item.get("slot", 0)) == number and int(item.get("id", 0)) != carrying_container)
+			var id := int(item.get("id", 0))
+			return int(item.get("slot", 0)) == number and id != carrying_container \
+					and not _held_by_other(id))
 
 
 func _paint_cargo_slots(c: CanvasItem) -> void:
@@ -6483,20 +6559,27 @@ func _outside_free(point: Vector2) -> bool:
 	return true
 
 
-## True while the character stands on the gangway of a cargo hatch: the ramp is never closed under them.
-func _in_gangway() -> bool:
+## True while someone stands on the ramp of a cargo hatch: it is never closed under them.
+func _ramp_taken() -> bool:
 	for hatch: Dictionary in _cargo_hatches():
-		if _gangway_rect(hatch).has_point(position_m):
+		var plate := _gangway_rect(hatch)
+		if plate.has_point(position_m) or other_players != null and other_players.anyone_in(plate):
 			return true
 	return false
 
 
+## Whether the ramp is open or opening.
+func _ramp_wanted() -> bool:
+	return ramp == 1 or ramp == 2
+
+
 ## Starts the movement of the ramp: it opens when shut or closing, and closes otherwise.
 func _request_ramp() -> void:
-	var open := ramp == 0 or ramp == 3
-	if not open and _in_gangway():
+	var open := not _ramp_wanted()
+	if not open and _ramp_taken():
 		return
 	ramp = 1 if open else 3
+	_hull_turn += 1
 
 
 ## The wall button that actuates the ramp, left of the cargo hatch (provisional primitive);
@@ -6626,8 +6709,7 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
 	for crate: Dictionary in _resting_crates():
 		_paint_crate(c, _crate_rect(crate.centre), _fill_of(crate.item))
-	var carried := _carried_crate()
-	if not carried.is_empty():
+	for carried: Dictionary in _carried_crates():
 		_paint_crate(c, _crate_rect(carried.centre), _fill_of(carried.item))
 
 
@@ -6774,16 +6856,19 @@ func _crate_rect(centre_m: Vector2) -> Rect2:
 
 ## Where the carried container is held: in front of the character, along its heading.
 func _carried_centre() -> Vector2:
+	return _held_centre(position_m, facing_m)
+
+
+func _held_centre(at: Vector2, facing: Vector2) -> Vector2:
 	var size := _crate_size_m()
-	var reach := absf(facing_m.x) * size.x * 0.5 + absf(facing_m.y) * size.y * 0.5
-	return position_m + facing_m * (reach + 0.35)
+	var reach := absf(facing.x) * size.x * 0.5 + absf(facing.y) * size.y * 0.5
+	return at + facing * (reach + 0.35)
 
 
 ## Whether a container held in front of `at`, towards `facing`, stands clear of walls and doors.
 func _crate_fits(at: Vector2, facing: Vector2, navigation: DeckPlan, openness: Array) -> bool:
 	var size := _crate_size_m()
-	var reach := absf(facing.x) * size.x * 0.5 + absf(facing.y) * size.y * 0.5
-	var centre := at + facing * (reach + 0.35)
+	var centre := _held_centre(at, facing)
 	var half := size * 0.5 - Vector2.ONE * 0.08
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1),
 			Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]:
@@ -6820,6 +6905,7 @@ func _staged_near() -> int:
 		if index < drop_zone.size():
 			var staged_id := int(drop_zone[index].get("id", 0))
 			if _presumed.has(staged_id) or not _cargo_by_id(staged_id).is_empty() \
+					or _held_by_other(staged_id) \
 					or not _staging.takeable(staged_id):
 				continue
 		# Reach is measured from the visible edge of the crate, not from its centre. Otherwise the
@@ -6909,7 +6995,7 @@ func _resting_crates() -> Array[Dictionary]:
 	for item: Dictionary in drop_zone:
 		var id := int(item.get("id", 0))
 		if id != carrying_container and not _presumed.has(id) and _cargo_by_id(id).is_empty() \
-				and _staging.on_ground(id):
+				and not _held_by_other(id) and _staging.on_ground(id):
 			found.append({"item": item, "centre": _staging.spot(id)})
 	if _carrier != null:
 		for job in _carrier.resting():
@@ -6931,6 +7017,9 @@ func _follow_staging() -> void:
 		held[int(task.get("container", -1))] = true
 	if carrying_container >= 0:
 		held[carrying_container] = true
+	if other_players != null:
+		for hands: Dictionary in other_players.loaded():
+			held[hands.container] = true
 	_staging.follow(drop_zone, held, _is_collected)
 
 
@@ -7076,6 +7165,11 @@ func _parts_lines() -> PackedStringArray:
 			changes.append(texts.text("client.shipyard.change", {
 				"property": texts.text(str(change.designation)), "before": int(change.before),
 				"after": int(change.after), "unit": texts.text("client." + str(change.unit))}))
+			if change.designation == "property.cannon_rate":
+				var grade := Combat.lock_grade(float(change.after))
+				changes.append(texts.text("client.shipyard.lock", {
+					"seconds": String.num(grade.acquire_s, 1).replace(".", ","),
+					"spread": String.num(grade.spread_deg, 1).replace(".", ",")}))
 		var named := texts.text(str(sold.designation))
 		if int(sold.parts) > 1:
 			named = texts.text("client.shipyard.several", {"parts": int(sold.parts), "name": named})
@@ -7165,11 +7259,6 @@ func item_icon(sprite: String) -> Texture2D:
 				if not sprite.is_empty() and ResourceLoader.exists(path) else null
 	return _item_icons[sprite]
 
-			if change.designation == "property.cannon_rate":
-				var grade := Combat.lock_grade(float(change.after))
-				changes.append(texts.text("client.shipyard.lock", {
-					"seconds": String.num(grade.acquire_s, 1).replace(".", ","),
-					"spread": String.num(grade.spread_deg, 1).replace(".", ",")}))
 
 func _draw_floor_item(c: CanvasItem, item: Dictionary) -> void:
 	var centre := floor_point(int(item.get("item", 0))) * PX
@@ -7343,10 +7432,10 @@ func _interaction_line(interaction: Dictionary) -> String:
 		"cargo":
 			return texts.text("client.aboard.use_cargo")
 		"ramp_button":
-			return texts.text("client.cargo.ramp_close" if ramp == 1 or ramp == 2
+			return texts.text("client.cargo.ramp_close" if _ramp_wanted()
 					else "client.cargo.ramp_open").replace("R :", "E :")
 		"cargo_door":
-			var ramp_key := "client.cargo.ramp_close" if ramp == 1 or ramp == 2 \
+			var ramp_key := "client.cargo.ramp_close" if _ramp_wanted() \
 					else "client.cargo.ramp_open"
 			return texts.text("client.cargo.open_door") + "\n" + texts.text(ramp_key)
 		"delivery":

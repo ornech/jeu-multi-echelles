@@ -9958,6 +9958,55 @@ func test_changes_of_players() -> bool:
 	return true
 
 
+## Two games of one crew show the same ramp, the same gangway, the same loading ground.
+func test_crew_shares_the_dock() -> bool:
+	var views: Array[AboardView] = []
+	var name := ""
+	for rank in 2:
+		var view := _new_aboard()
+		var message := _aboard_message()
+		name = str(message.crew[0].name)
+		message["players"] = {"guest": rank == 1, "crew": [message.crew[0].handle]}
+		message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000}]
+		view.receive(message)
+		view._set_docked(true)
+		views.append(view)
+	var here := views[0]
+	var there := views[1]
+	here.told.connect(func(kind: String, payload: Dictionary) -> void:
+		there.hear({"from": name, "kind": kind, "payload": _wired(payload)}))
+	var open := here._ramp_wanted()
+	here._request_ramp()
+	here._gangway_open = false
+	here._hull_turn += 1
+	here._tell_place(1.0)
+	expect(there._ramp_wanted() != open, "the ramp moves for the whole crew")
+	expect(not there._gangway_open, "so does the gangway")
+	there._request_ramp()
+	here._tell_place(3.0)
+	expect(there._ramp_wanted() == open, "an older command does not undo a newer one")
+	here.outside = true
+	here.position_m = there.position_m + Vector2(2.0, 0.0)
+	here.facing_m = Vector2.LEFT
+	here.carrying_container = 41
+	here._tell_place(3.0)
+	there.other_players.advance(0.016)
+	expect(there.other_players.position_of(name).distance_to(here.position_m) < 0.01,
+			"a player on the loading ground is seen there")
+	expect(there._carried_crates().size() == 1 and int(there._carried_crates()[0].item.id) == 41,
+			"with the container it carries")
+	expect(there._held_by_other(41), "which nobody else can take")
+	here.carrying_container = -1
+	here._tell_place(3.0)
+	expect(not there._held_by_other(41), "until it is set down")
+	there.hear({"from": "Somebody", "kind": "move", "payload": _wired(here._told_place)})
+	there.other_players.advance(0.016)
+	expect(not there.other_players.in_sight("Somebody"), "the loading ground is the one of the crew")
+	for view: AboardView in views:
+		view.free()
+	return true
+
+
 ## What a player can ask of its crew, from the players the server names.
 func test_crew_of_players() -> bool:
 	var view := _new_aboard()
@@ -9977,12 +10026,18 @@ func test_crew_of_players() -> bool:
 	expect(not view.crew_avatars.has(str(message.crew[0].name)), "a player is not part of the crowd")
 	expect(view.actions_near().any(func(a: Dictionary) -> bool: return a.action == "crew_leave"),
 			"a guest can leave")
+	expect(view._radial_ring().any(func(a: Dictionary) -> bool: return a.action == "crew_leave"),
+			"leaving the crew has its own entry")
+	view.docked = false
+	expect(view._radial_ring().any(func(a: Dictionary) -> bool:
+		return a.action == "crew_leave" and a.has("refused")), "in flight, the entry says why not")
+	view.docked = true
 	var words := []
 	view.told.connect(func(kind: String, payload: Dictionary) -> void: words.append([kind, payload]))
 	view._tell_place(1.0)
 	view._tell_place(0.3)
 	expect(words.size() == 1 and words[0][0] == "move", "a still character is told once: %s" % [words])
-	var place: Vector2 = view._point_told(_wired(words[0][1]))
+	var place: Vector2 = view._point_told(_wired(words[0][1]), true)
 	expect(place.distance_to(view.position_m) < 0.002, "the place told is the same on another deck")
 	view.hear({"from": str(message.crew[0].name), "kind": "move", "payload": _wired(words[0][1])})
 	view.other_players.advance(0.016)

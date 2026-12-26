@@ -50,7 +50,11 @@ func place(name: String, at: Vector2, told: Dictionary) -> void:
 	var person: Dictionary = _people[name]
 	person["target"] = at
 	person["silence"] = 0.0
+	person["container"] = int(told.get("carrying", -1))
 	var shown := _avatar_of(name)
+	var facing: Array = told.get("facing", [])
+	if facing.size() == 2:
+		person["facing"] = Vector2(float(facing[0]), float(facing[1]))
 	shown.pistol_drawn = bool(told.get("armed", false))
 	shown.seated = bool(told.get("seated", false))
 	shown.knocked_out = bool(told.get("down", false))
@@ -89,6 +93,30 @@ func nearest(at: Vector2, reach: float) -> String:
 			reach = apart
 			found = name
 	return found
+
+
+## Where the players in sight stand, in metres.
+func standing_points() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for name: String in _people:
+		if in_sight(name):
+			points.append(position_of(name))
+	return points
+
+
+## The containers in the hands of the players in sight: `{"container", "at", "facing"}`, in metres.
+func loaded() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for name: String in _people:
+		if int(_people[name].get("container", -1)) >= 0 and in_sight(name):
+			found.append({"container": int(_people[name].container), "at": position_of(name),
+					"facing": _people[name].avatar.facing})
+	return found
+
+
+## Whether one of them carries this container.
+func carries(container: int) -> bool:
+	return loaded().any(func(hands: Dictionary) -> bool: return hands.container == container)
 
 
 func anyone_in(area: Rect2) -> bool:

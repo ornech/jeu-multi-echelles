@@ -224,3 +224,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-26-freinage-de-secours.md | Devant un astre, en manuel ou à la dérive : alarme, freinage de secours, sinon remorqueur d’office facturé | proposée |
 | 2026-12-26-contrebande-et-douane.md | Biens interdits par État, transport discret au bar, contrôle au quai et en vol, saisie, amende, port fermé | proposée |
 | 2026-12-26-trajet-unique-du-noyau.md | Un seul trajet, calculé par le noyau en contournant les astres, affiché tel quel par le client | proposée |
+| 2026-12-26-partage-des-gains-du-combat.md | Prime de pirate et contrat de chasse partagés à parts égales entre les joueurs à bord | proposée |

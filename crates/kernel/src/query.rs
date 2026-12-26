@@ -17,6 +17,7 @@ use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, Message
 use crate::live::FactKey;
 use crate::market::Market;
 use crate::population::Population;
+use crate::presence::Presence;
 
 /// Why a query returned no view. An identifier (`domain.cause`), never a text (A12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -614,6 +615,7 @@ pub(crate) fn vessel_view(
     cargo: &Cargo,
     market: &Market,
     delivery: &DeliveryContracts,
+    presence: &Presence,
     character: EntityId,
 ) -> Result<VesselView, QueryRefusal> {
     if entities.known().get(&character) != Some(&EntityKind::Character) {
@@ -792,10 +794,22 @@ pub(crate) fn vessel_view(
             })
         })
         .collect();
+    // The whole crew loads what waits for the vessel: the goods of the contracts of its captain,
+    // and those the character answers for itself.
+    let mut carriers = vec![character];
+    carriers.extend(
+        presence
+            .commander_of(vessel)
+            .filter(|captain| *captain != character),
+    );
     let drop_zone = entities
         .moored_at(vessel)
         .into_iter()
-        .flat_map(|station| cargo.staged_for(character, station))
+        .flat_map(|station| {
+            carriers
+                .iter()
+                .flat_map(move |carrier| cargo.staged_for(*carrier, station))
+        })
         .filter_map(|id| {
             let container = cargo.container(id)?;
             let content = container.content();

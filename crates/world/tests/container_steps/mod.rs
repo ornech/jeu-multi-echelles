@@ -534,6 +534,21 @@ fn on_drop_zone(world: &mut GenesisWorld) {
         .expect("a vessel");
     let shown: Vec<EntityId> = view.drop_zone.iter().map(|c| c.id).collect();
     assert_eq!(shown, vec![containers[0].0]);
+    // The player who joined the crew sees it too: loading is the work of all aboard.
+    let mut aboard = state(world).kernel().clone();
+    let tick = state(world).tick;
+    let guest = base().second.expect("a second character");
+    let assigned = FactPayload::VesselCrewMemberAssigned {
+        vessel: view.vessel,
+        character: guest,
+        role: None,
+        reason: "crew_service".into(),
+    };
+    aboard.record_world_fact(tick, assigned).expect("assigned");
+    let seen = aboard.vessel_view(guest).expect("the same vessel");
+    assert_eq!(seen.vessel, view.vessel);
+    let seen: Vec<EntityId> = seen.drop_zone.iter().map(|c| c.id).collect();
+    assert_eq!(seen, shown);
 }
 
 #[then(regex = r"^le joueur reçoit la notification de (\d+) conteneurs? disponibles?$")]

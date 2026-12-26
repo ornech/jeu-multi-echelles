@@ -9774,28 +9774,44 @@ impl Kernel {
             return Vec::new();
         };
         let paid = self.credit_available(state).unwrap_or(0).clamp(0, due);
-        let bill = (|| {
-            let bill = DeclaredFact {
-                fact: crate::rule::TypeRef {
-                    name: crate::credit::BILL_ISSUED.into(),
-                    version: 1,
-                },
-                fields: [
-                    ("debtor".into(), i64::try_from(state.0).ok()?),
-                    ("creditor".into(), i64::try_from(character.0).ok()?),
-                    ("amount".into(), paid),
-                ]
-                .into_iter()
-                .collect(),
-            };
-            self.log.state().credit.check_bill(&bill).ok()?;
-            Some(bill)
-        })();
-        let paid = if bill.is_some() { paid } else { 0 };
+        let bills = self.shared_bills(vessel, character, state, paid);
+        let paid = if bills.is_empty() { 0 } else { paid };
         let bounty = crate::interception::Bounty { state, due, paid };
         let mut facts = vec![Interceptions::bounty_settled(vessel, character, bounty)];
-        facts.extend(bill);
+        facts.extend(bills);
         facts
+    }
+
+    /// The bills by which `debtor` pays what the players aboard `vessel` won in a fight, in equal
+    /// parts (docs/decisions/2026-12-26-partage-des-gains-du-combat.md). `holder` comes first and
+    /// takes the thousandths no equal part can hold. Empty when nothing can be paid.
+    fn shared_bills(
+        &self,
+        vessel: EntityId,
+        holder: EntityId,
+        debtor: EntityId,
+        amount: i64,
+    ) -> Vec<DeclaredFact> {
+        let state = self.log.state();
+        let guests = state.entities.crew_of(vessel);
+        let players: Vec<EntityId> = state
+            .presence
+            .commander_of(vessel)
+            .into_iter()
+            .chain(
+                guests
+                    .map(|(member, _)| *member)
+                    .filter(|member| state.guests.service(*member).is_some()),
+            )
+            .filter(|player| *player != holder && self.credit_available(*player).is_some())
+            .collect();
+        let part = amount / i64::try_from(players.len() + 1).unwrap_or(i64::MAX);
+        let others = part * i64::try_from(players.len()).unwrap_or(0);
+        core::iter::once((holder, amount - others))
+            .chain(players.into_iter().map(|player| (player, part)))
+            .map(|(player, part)| police_bill(player, debtor, part))
+            .filter(|bill| state.credit.check_bill(bill).is_ok())
+            .collect()
     }
 
     /// The hunting contracts the attacker driven away from `vessel` fulfils, each with the bill of
@@ -9816,8 +9832,8 @@ impl Kernel {
             let Some(amount) = self.credit_amount(credits).filter(|_| hunt == met) else {
                 continue;
             };
-            let bill = police_bill(holder, debtor, amount);
-            if state.credit.check_bill(&bill).is_err() {
+            let bills = self.shared_bills(vessel, holder, debtor, amount);
+            if bills.is_empty() {
                 continue;
             }
             facts.push(crate::quest::declared(
@@ -9828,7 +9844,7 @@ impl Kernel {
                     ("amount", amount.unsigned_abs()),
                 ],
             ));
-            facts.push(bill);
+            facts.extend(bills);
         }
         facts
     }
@@ -11641,6 +11657,7 @@ impl Kernel {
             &state.cargo,
             &state.market,
             &state.delivery,
+            &state.presence,
             character,
         )
     }

@@ -28,7 +28,24 @@ fn root() -> PathBuf {
 
 fn source() -> &'static StartingWorld {
     static WORLD: OnceLock<StartingWorld> = OnceLock::new();
-    WORLD.get_or_init(|| world::starting::load(&root()).expect("the starting world loads"))
+    WORLD.get_or_init(|| {
+        let mut files = starting_world::Sources::read(
+            &root().join("data/monde-depart"),
+            &root().join("data/catalogue"),
+        )
+        .expect("the starting files");
+        // A second account, without a vessel, for a player who joins the crew.
+        if files.game.matches("[[compte]]").count() < 2 {
+            let account = files.game.split_once("[[compte]]").expect("an account").1;
+            let second = account
+                .lines()
+                .filter(|line| !line.starts_with("vaisseau = "))
+                .map(|line| format!("{}\n", line.replace("compte-test", "compte-b")))
+                .collect::<String>();
+            files.game.push_str(&format!("\n[[compte]]{second}"));
+        }
+        world::starting::load_files(&root(), &files).expect("the starting world loads")
+    })
 }
 
 /// The declaration of a container in the hold of the player's vessel.
@@ -162,6 +179,49 @@ impl Voyage {
         }
         voyage.kernel.advance_to(DEPARTURE).unwrap();
         voyage
+    }
+
+    /// Another player joins the crew.
+    fn joined(&mut self, tick: u64) -> EntityId {
+        let guest = self
+            .kernel
+            .controlled_character(&source().accounts[1])
+            .expect("the second account controls a character");
+        let assigned = FactPayload::VesselCrewMemberAssigned {
+            vessel: self.vessel,
+            character: guest,
+            role: None,
+            reason: "crew_service".into(),
+        };
+        self.kernel.record_world_fact(tick, assigned).unwrap();
+        // The game records this fact from the answer to an invitation, without a definition.
+        let joined = kernel::FactTypeDefinition {
+            name: "crew.guest.joined".to_owned(),
+            version: 1,
+            emitters: vec![kernel::Emitter::IntentValidator],
+            fields: ["guest", "vessel", "former"]
+                .map(|field| (field.to_owned(), kernel::FieldKind::Integer))
+                .into(),
+            optional: Default::default(),
+            variables: BTreeMap::new(),
+        };
+        self.kernel
+            .record_rules(tick, vec![joined], Vec::new())
+            .unwrap();
+        let fact = kernel::TypeRef {
+            name: "crew.guest.joined".into(),
+            version: 1,
+        };
+        let fields = [
+            ("guest", i64::try_from(guest.0).unwrap()),
+            ("vessel", i64::try_from(self.vessel.0).unwrap()),
+            ("former", 0),
+        ]
+        .map(|(name, value)| (name.to_owned(), value));
+        self.kernel
+            .inject_source_fact(tick, kernel::Emitter::IntentValidator, fact, fields.into())
+            .unwrap();
+        guest
     }
 
     fn reach_bridge(&mut self, tick: u64) {
@@ -608,6 +668,31 @@ fn the_state_of_the_place_pays_the_bounty() {
         .unwrap();
     assert_eq!(voyage.balance(player), before.0);
     assert_eq!(voyage.aftermath(since + 1).unwrap().bounty, None);
+}
+
+/// The players aboard share a bounty and the sum of a hunt equally
+/// (docs/decisions/2026-12-26-partage-des-gains-du-combat.md).
+#[test]
+fn the_players_aboard_share_what_a_fight_earns() {
+    let (mut voyage, request, hunt) = Voyage::hunting();
+    let Some(kernel::QuestReward::Sum(sum)) = voyage.kernel.quest_reward(request) else {
+        panic!("a sum");
+    };
+    let guest = voyage.joined(DEPARTURE);
+    let jumped = voyage.jump(|place| place == hunt.place);
+    let since = voyage.attack_within(jumped, 5_000).expect("the band");
+    let state = voyage.payer();
+    let all = [voyage.player, guest, state];
+    let before = all.map(|holder| voyage.balance(holder));
+    voyage
+        .resolve(since + 1, Outcome::Repelled, Damage::default())
+        .unwrap();
+    let after = all.map(|holder| voyage.balance(holder));
+    let (_, _, bounty) = voyage.aftermath(since + 1).unwrap().bounty.unwrap();
+    let earned = bounty + i64::try_from(sum).unwrap() * 1000;
+    assert_eq!(after[0] - before[0], earned / 2);
+    assert_eq!(after[1] - before[1], earned / 2);
+    assert_eq!(before[2] - after[2], earned);
 }
 
 /// IN-T14: a treasury pays what it holds and no more; without a State there is no bounty.

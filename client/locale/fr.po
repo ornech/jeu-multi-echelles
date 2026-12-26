@@ -3280,6 +3280,9 @@ msgstr "E : passer en tenue civile"
 msgid "client.actions.hands_busy"
 msgstr "mains prises par le conteneur"
 
+msgid "client.actions.not_docked"
+msgstr "possible à quai seulement"
+
 msgid "client.actions.no_floor"
 msgstr "pas encore arrivé dans cette pièce"
 
@@ -3856,11 +3859,11 @@ msgstr "{name} — {changes} — {price} crédits, pose {delay}"
 msgid "client.shipyard.several"
 msgstr "{parts} × {name}"
 
-msgid "client.shipyard.change"
-msgstr "{property} {before} → {after} {unit}"
-
 msgid "client.shipyard.lock"
 msgstr "Accrochage {seconds} s à ± {spread}°"
+
+msgid "client.shipyard.change"
+msgstr "{property} {before} → {after} {unit}"
 
 msgid "client.shipyard.hours"
 msgstr "{hours} h {minutes}"

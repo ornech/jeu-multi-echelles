@@ -40,7 +40,7 @@ Choix de JF du 2026-12-24. Un joueur rejoint un vaisseau pirate vu au radar (`sp
 - `@simplification` : la cargaison volée sort du monde comme une perte. Remplacée par sa revente par les pirates.
 
 ### Prime
-- Un agresseur repoussé ou détruit rapporte une prime d'un montant unique à celui qui donne l'issue.
+- Un agresseur repoussé ou détruit rapporte une prime d'un montant unique, partagée entre les joueurs à bord (`docs/decisions/2026-12-26-partage-des-gains-du-combat.md`).
 - L'État qui contrôle le lieu quitté ou rejoint la paie sur son compte. Sans État, pas de prime.
 - Un trésor insuffisant verse ce qu'il contient ; le joueur voit la somme due et la somme versée.
 
