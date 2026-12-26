@@ -202,7 +202,10 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 		spheres[key].mesh.material.set_shader_parameter("sunward", sunward)
 		if rings.has(key):
 			rings[key].light(sunward)
-	_steer(scene.camera.aim, scene.down, float(now_ms - _shown_ms), sky.cuts != _cuts)
+	var left: Dictionary = settings.get("camera_leave", {})
+	var leaves := not left.is_empty() \
+			and sky.leaving(sky.world_ms(now_ms), float(left.for_s) * 1000.0)
+	_steer(scene.camera.aim, scene.down, float(now_ms - _shown_ms), sky.cuts != _cuts, leaves)
 	_shown_ms = now_ms
 	_cuts = sky.cuts
 	scene.camera.aim = _shown_aim
@@ -303,15 +306,20 @@ static func on_ground(away: Vector3, radius_m: float, height_m: float) -> Transf
 
 
 ## Turns the aim shown towards `wanted` and rolls the vessel so the body at offset `down` stays
-## below; at once with no rate, after a pause or when `cut`.
-func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool) -> void:
+## below; at once with no rate, after a pause or when `cut`. A vessel that `leaves` its berth turns
+## fast, before it has gone any way: it never backs out.
+func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool, leaves: bool) -> void:
 	var rate := float(settings.get("camera_turn_deg_s", 0))
+	var gain := TURN_GAIN_DEG_S2
+	if leaves:
+		rate = float(settings.camera_leave.turn_deg_s)
+		gain = float(settings.camera_leave.gain_deg_s2)
 	var at_once := cut or rate <= 0.0 or elapsed_ms > PAUSE_MS or _shown_aim.is_zero_approx()
 	if at_once:
 		_shown_aim = wanted.normalized()
 		_turn_rate = 0.0
 	else:
-		var turn := swung(rad_to_deg(_shown_aim.angle_to(wanted)), _turn_rate, elapsed_ms, rate)
+		var turn := swung(rad_to_deg(_shown_aim.angle_to(wanted)), _turn_rate, elapsed_ms, rate, gain)
 		_shown_aim = _shown_aim.rotated(deg_to_rad(turn[0])).normalized()
 		_turn_rate = turn[1]
 	_level = level(_shown_aim, down, _level)
@@ -319,7 +327,7 @@ func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool) -> voi
 		_roll = _level
 		_roll_rate = 0.0
 	else:
-		var roll := swung(_level - _roll, _roll_rate, elapsed_ms, rate)
+		var roll := swung(_level - _roll, _roll_rate, elapsed_ms, rate, gain)
 		_roll += roll[0]
 		_roll_rate = roll[1]
 
@@ -343,12 +351,13 @@ static func upright(aim: Vector2, roll: float) -> Vector3:
 ## The turn made in `elapsed_ms` real milliseconds with `left` degrees to go, from a turn at
 ## `rate` degrees a second, and the rate after it: at most `most`, gathered and lost at
 ## `TURN_GAIN_DEG_S2`, so the turn starts and settles without a jolt.
-static func swung(left: float, rate: float, elapsed_ms: float, most: float) -> Array[float]:
+static func swung(left: float, rate: float, elapsed_ms: float, most: float,
+		gain := TURN_GAIN_DEG_S2) -> Array[float]:
 	var seconds := maxf(elapsed_ms, 0.0) / 1000.0
 	if seconds == 0.0:
 		return [0.0, rate]
-	var wanted := signf(left) * minf(most, sqrt(TURN_GAIN_DEG_S2 * absf(left)))
-	var reached := move_toward(rate, wanted, TURN_GAIN_DEG_S2 * seconds)
+	var wanted := signf(left) * minf(most, sqrt(gain * absf(left)))
+	var reached := move_toward(rate, wanted, gain * seconds)
 	var step := (rate + reached) / 2.0 * seconds
 	if signf(step) == signf(left) and absf(step) >= absf(left):
 		return [left, 0.0]

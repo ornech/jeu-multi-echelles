@@ -29,6 +29,7 @@ func run() -> int:
 	for named: String in _flown.trips:
 		_check_followed(named)
 		_check_cut(named)
+		_check_departure(named)
 	for named: String in ["hop", "to_the_moon", "on_the_moon", "resumed", "jump_to_a_base"]:
 		_check_landing(named)
 	_check_through_the_jump()
@@ -181,6 +182,38 @@ func _check_cut(named: String) -> void:
 				check(drifting.aim(time).dot(looked) > 0.9999, "%s cut at image %d: the nose turns"
 						% [named, index])
 		seen.take_pilot(all[index], now)
+
+
+## Out of a berth: even moored the wrong way round, the vessel has turned to its way before it has gone
+## anywhere, then climbs with its nose along that way, seen from the place it leaves.
+func _check_departure(named: String) -> void:
+	var seen := sky_after(named, 2)
+	var flight: Dictionary = seen.pilot.flight
+	var dock := seen.dock_named(str(flight.from))
+	var departure := float(flight.departure_ms)
+	var leave: Dictionary = settings.camera_leave
+	check(seen.leaving(departure, float(leave.for_s) * 1000.0), named + ": does not leave")
+	check(not seen.leaving(departure + float(leave.for_s) * 1001.0 * seen.time_rate,
+			float(leave.for_s) * 1000.0), named + ": leaves for ever")
+	var shown := -seen.aim(departure)
+	var rate := 0.0
+	var last := minf(12000.0, (float(flight.arrival_ms) - departure) * 0.2 / seen.time_rate)
+	for real in range(0, roundi(last), LOOK_MS):
+		var time := departure + real * seen.time_rate
+		var own := Flight.exact(flight, time)
+		var gone := Motion.minus(own, seen.place(dock, time))
+		var nose: Vector2 = seen.camera(time, float(settings.eye_m)).aim
+		var turn := Windshield.swung(rad_to_deg(shown.angle_to(nose)), rate, LOOK_MS,
+				float(leave.turn_deg_s), float(leave.gain_deg_s2))
+		shown = shown.rotated(deg_to_rad(turn[0]))
+		rate = turn[1]
+		var way := Motion.velocity(gone).normalized()
+		var what := "%s, %d ms after the berth" % [named, real]
+		if real > 1600:
+			check(shown.dot(way) > 0.0, what + ": backs out")
+		if real > 3500:
+			check(shown.dot(way) > cos(deg_to_rad(3.0)), "%s: %.1f degrees off its way" % [what,
+					rad_to_deg(shown.angle_to(way))])
 
 
 ## Down on a base: that base straight ahead on the ground, along a gentle slope, ever slower, the last ten

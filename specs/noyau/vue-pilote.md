@@ -114,7 +114,7 @@ Direction de la caméra (réponse de JF) :
 - moteurs coupés en vol (RESET NAV, panne), dans la direction regardée au moment de la coupure : le vaisseau garde sa vitesse et son orientation ;
 - sinon, vers l'horizon de l'astre qui occupe le plus le ciel : à un quai de la Lune, la Lune et non la Terre.
 
-Près d'un astre, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
+En vol, la visée ne quitte jamais le mouvement, montée comprise. Au départ, le vaisseau pivote vers sa route avant de prendre de la vitesse (`camera_leave`) : il ne recule pas. En orbite et au repos, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
 
 La caméra ne descend jamais sous `eye_m` (25 m) au-dessus du sol d'un astre.
 

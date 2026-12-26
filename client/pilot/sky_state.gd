@@ -342,9 +342,8 @@ func around() -> Array[String]:
 ## round; along the nose of its flight (nose.gd), kept once that flight is over; the way it looked when
 ## its flight was cut or its jump started; at a berth, the way it came in, or else as `_rest`.
 func aim(time_ms: float) -> Vector2:
-	var orbiting_now := orbiting()
-	if not orbiting_now.is_empty() and time_ms >= float(orbiting_now.start_ms):
-		return Motion.velocity(Orbiting.circle(orbiting_now, time_ms)).normalized()
+	if _in_orbit(time_ms):
+		return Motion.velocity(Orbiting.circle(orbiting(), time_ms)).normalized()
 	if not circling().is_empty():
 		return Circling.nose(circling(), time_ms)
 	if _jumping(pilot) and not _held.is_zero_approx():
@@ -390,11 +389,20 @@ func _rest(at: PackedFloat64Array, time_ms: float) -> Vector2:
 	var near := float(bodies[key].radius_m) * float(aim_settings.get("near_radii", 0))
 	if not led and Motion.distance(out) > near:
 		return -up
-	return up.rotated(-PI / 2.0 if up.cross(Motion.velocity(out)) < 0.0 else PI / 2.0)
+	return _over_horizon(up.rotated(-PI / 2.0 if up.cross(Motion.velocity(out)) < 0.0 else PI / 2.0),
+			at, time_ms)
+
+
+## Whether the vessel has left its berth for less than `for_ms` real milliseconds at `time_ms`.
+func leaving(time_ms: float, for_ms: float) -> bool:
+	var flight: Dictionary = pilot.get("flight", {})
+	return not flight.is_empty() and not flight.has("manual") and not str(flight.get("from", "")).is_empty() \
+			and time_ms - float(flight.departure_ms) < for_ms * time_rate
 
 
 ## The camera at `time_ms`: its place in the frame and its aim. Lower than `eye_m` metres over a body,
-## it is pushed out along the radius to that height, so it never jumps.
+## it is pushed out along the radius to that height, so it never jumps. It leans to the horizon in orbit
+## only: in flight nothing bends it from its way.
 func camera(time_ms: float, eye_m: float) -> Dictionary:
 	var looking := aim(time_ms)
 	var eye := course(time_ms)
@@ -404,7 +412,12 @@ func camera(time_ms: float, eye_m: float) -> Dictionary:
 		if lift > 0.0:
 			var side := Motion.position(out).normalized() if Motion.distance(out) > 1.0 else -looking
 			eye = Motion.plus(eye, Motion.still(side.x * lift, side.y * lift))
-	return {"eye": eye, "aim": _over_horizon(looking, eye, time_ms)}
+	return {"eye": eye, "aim": _over_horizon(looking, eye, time_ms) if _in_orbit(time_ms) else looking}
+
+
+func _in_orbit(time_ms: float) -> bool:
+	var orbiting_now := orbiting()
+	return not orbiting_now.is_empty() and time_ms >= float(orbiting_now.start_ms)
 
 
 ## The way a vessel comes to rest at the station `dock`: its aim, the offset of the body it keeps `down`,
@@ -416,7 +429,7 @@ func berth_axes(dock: Dictionary, time_ms: float) -> Dictionary:
 	var then := maxf(float(flight.arrival_ms) - 1000.0, time_ms) if led else time_ms
 	var at := place(dock, then)
 	var key := below(at, then)
-	return {"aim": _over_horizon(aim(then) if led else _rest(at, then), at, then), "time_ms": then,
+	return {"aim": aim(then) if led else _rest(at, then), "time_ms": then,
 			"down": Motion.position(Motion.minus(carried(key, then), at)) if bodies.has(key)
 			else Vector2.ZERO}
 
