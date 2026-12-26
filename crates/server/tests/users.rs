@@ -1,11 +1,19 @@
 //! The users of the server, the saves and the manager that keeps them (`server manage`).
 
+mod common;
+
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
 use protocol::signing::{encode_device_key, invitation_key};
 use serde_json::{Value, json};
+use server::advance::period_ms;
+use server::connection::Server;
+use server::logging::Logs;
 use server::manager::{Manager, Places};
 use server::persistence::Store;
+use server::world_port::WorldTime;
 use server::{starting, users};
 
 fn root() -> PathBuf {
@@ -36,8 +44,7 @@ fn ask(manager: &mut Manager, path: &str, body: &Value) -> Result<Value, String>
     manager.answer(method, path, body)
 }
 
-/// A user added after the start of a game takes its seat at the next new game, and a save comes
-/// back with the users it had.
+/// A game opens with the users of its time, and a save comes back with those it had.
 #[test]
 fn a_restored_save_brings_its_users_back() {
     let folder = folder("restore");
@@ -50,20 +57,11 @@ fn a_restored_save_brings_its_users_back() {
     let friend = json!({ "account": "friend", "vessel": vessels[0]["vessel"], "alone": true });
     ask(&mut manager, "/user", &friend).expect("user added");
     assert_eq!(users::of_current_run(&state), Ok(Vec::new()));
-    // Its invitation would open nothing: it is not given before that new game.
     let invitation = json!({ "account": "friend" });
-    assert_eq!(
-        ask(&mut manager, "/user/invitation", &invitation),
-        Err("users.not_in_game".to_owned())
-    );
-    assert_eq!(users::enrolments(&state, &[]).as_deref(), Ok(""));
-    let enrolled = users::enrolments(&state, &["friend".to_owned()]).expect("enrolments");
-    let line: Value = serde_json::from_str(enrolled.trim()).expect("one line");
-    assert!(!line["public_key"].as_str().unwrap_or_default().is_empty());
+    ask(&mut manager, "/user/invitation", &invitation).expect("given at once");
 
     let copy = ask(&mut manager, "/copy", &json!({})).expect("copy")["run"].clone();
     ask(&mut manager, "/reset", &json!({})).expect("new game");
-    ask(&mut manager, "/user/invitation", &invitation).expect("the invitation opens this game");
     let seats = users::of_current_run(&state).expect("users of the run");
     assert_eq!(seats.len(), 1);
     assert!(seats[0].alone && seats[0].invitation.is_none());
@@ -88,6 +86,62 @@ fn a_restored_save_brings_its_users_back() {
     let saves = told["saves"].as_array().expect("saves");
     assert_eq!(saves.len(), 3);
     assert!(saves.iter().all(|save| save["fits"] == true));
+    std::fs::remove_dir_all(&folder).expect("test folder removed");
+}
+
+/// SM-T11: a user added while the server runs enters its world, and the game resumed has them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_user_added_while_the_server_runs_enters_the_game() {
+    let folder = folder("arrival");
+    let state = folder.join("world");
+    let mut manager = manager(&folder);
+    let start = starting::load(&root()).expect("starting world");
+    let (store, kernel, reached) =
+        Store::open(&state, start.kernel, &start.zero_snapshot).expect("first run");
+    let time = WorldTime {
+        k: 1000,
+        region_tick_ms: 60_000,
+    };
+    let clock = Arc::new(common::ManualClock::default());
+    let server = Server::with_restored_world(
+        common::enrolments_of(&[]),
+        clock.clone(),
+        Box::new(common::CountingEntropy::default()),
+        Box::new(kernel),
+        time,
+        Some(store),
+        reached,
+    );
+    clock.advance(2 * period_ms(time));
+    server.advance_step().expect("the world advances");
+    let vessels = ask(&mut manager, "/vessels", &Value::Null).expect("vessels");
+    let friend = json!({ "account": "friend", "vessel": vessels[0]["vessel"] });
+    ask(&mut manager, "/user", &friend).expect("user added");
+    let arrivals = tokio::spawn(server::arrivals::run(
+        Arc::clone(&server),
+        root(),
+        state.clone(),
+        Logs::default(),
+    ));
+    let mut told = Value::Null;
+    for _ in 0..600 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        told = ask(&mut manager, "/saves", &Value::Null).expect("saves");
+        if told["current"]["arrivals"] == json!(["friend"]) {
+            break;
+        }
+    }
+    assert_eq!(told["current"]["arrivals"], json!(["friend"]));
+    assert_eq!(told["current"]["fits"], true);
+    arrivals.abort();
+    assert!(arrivals.await.is_err());
+    drop(server);
+
+    let start = starting::load(&root()).expect("starting world");
+    let (store, resumed, _) =
+        Store::open(&state, start.kernel, &start.zero_snapshot).expect("resumed");
+    assert!(resumed.controlled_character("friend").is_some());
+    drop(store);
     std::fs::remove_dir_all(&folder).expect("test folder removed");
 }
 
@@ -199,10 +253,10 @@ fn a_former_user_receives_an_invitation() {
     let code = invitation.split('#').nth(1).expect("certificate#code");
     assert_eq!(code.len(), 22);
     let key = encode_device_key(&invitation_key(code).verifying_key());
-    let enrolled = || users::enrolments(&state, &["former".to_owned()]).expect("enrolments");
-    assert!(enrolled().contains(&key));
+    let opened = || users::invited_keys(&users::planned(&state).expect("users"));
+    assert_eq!(opened().get(&key).map(String::as_str), Some("former"));
     // A new invitation closes the door to the former one.
     users::invite_again(&state, "former").expect("invited again");
-    assert!(!enrolled().contains(&key));
+    assert!(!opened().contains_key(&key));
     std::fs::remove_dir_all(&folder).expect("test folder removed");
 }

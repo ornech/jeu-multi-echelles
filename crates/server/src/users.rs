@@ -1,7 +1,8 @@
 //! The users of the server: the seat each one takes in a new game, and the invitation that lets
 //! its player in.
-//! The list is kept beside the run (`users.json`); a run keeps the seats it was opened with, so
-//! a new user or another vessel waits for the next new game, a new invitation for the next start.
+//! The list is kept beside the run (`users.json`). A run keeps the seats it was opened with; a user
+//! added since enters its world as it goes (`arrivals.rs`). Another vessel waits for the next new
+//! game.
 
 use std::path::Path;
 
@@ -134,8 +135,7 @@ pub fn set(
     write(root, &seats)
 }
 
-/// Gives the user `account` another invitation: from the next start, the former one opens
-/// nothing.
+/// Gives the user `account` another invitation: the former one opens nothing any more.
 pub fn invite_again(root: &Path, account: &str) -> Result<(), String> {
     let mut seats = planned(root)?;
     let seat = seats
@@ -157,17 +157,13 @@ pub fn remove(root: &Path, account: &str) -> Result<(), String> {
     write(root, &seats)
 }
 
-/// The keys the invitations give the users the run knows, in the form of the enrollment file.
-pub fn enrolments(root: &Path, accounts: &[String]) -> Result<String, String> {
-    let mut lines = String::new();
-    for seat in invited(root)? {
-        if let (Some(code), true) = (&seat.invitation, accounts.contains(&seat.account)) {
-            let key = encode_device_key(&invitation_key(code).verifying_key());
-            lines.push_str(
-                &serde_json::json!({ "account": seat.account, "public_key": key }).to_string(),
-            );
-            lines.push('\n');
-        }
-    }
-    Ok(lines)
+/// The account each invitation opens, by the key drawn from it.
+pub fn invited_keys(seats: &[Seat]) -> crate::enrollment::InvitedKeys {
+    seats
+        .iter()
+        .filter_map(|seat| {
+            let key = invitation_key(seat.invitation.as_ref()?).verifying_key();
+            Some((encode_device_key(&key), seat.account.clone()))
+        })
+        .collect()
 }

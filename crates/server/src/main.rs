@@ -380,6 +380,7 @@ fn run(
         // The world advances by itself; an error of the advance stops the server
         // (specs/noyau/avance-du-monde.md, section 3.4).
         let advance = server::advance::run(Arc::clone(&server), logs);
+        let arrivals = server::arrivals::run(Arc::clone(&server), data, state, logs);
         let observatory = if access.local {
             Some(
                 TcpListener::bind(
@@ -395,6 +396,7 @@ fn run(
         let result = tokio::select! {
             served = server::net::serve_with_logs(listener, acceptor, Arc::clone(&server), logs) => served,
             advanced = advance => advanced,
+            arrived = arrivals => arrived,
             observed = async {
                 match observatory {
                     Some(listener) => server::observatory::serve(listener, Arc::clone(&server)).await,

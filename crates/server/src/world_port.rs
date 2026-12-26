@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use kernel::{
-    EntityId, FactPayload, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PilotView,
-    PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
+    ArrivalError, EntityId, FactLogError, FactPayload, Intent, IntentRejection, IntentStatus,
+    Kernel, LogbookView, PilotView, PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
 };
 use protocol::message::{DockStand, OfferingStation, SkyBody, SkyDock, SkyOrbit};
 
@@ -38,6 +38,16 @@ pub trait WorldPort: Send {
         None
     }
     fn controlled_character(&self, account: &str) -> Option<EntityId>;
+    /// Lets the player of `account` in with what `world`, a zero state with a seat for it, gives
+    /// it there. `Ok(false)`: `tick` is closed, the next one will do.
+    fn welcome(
+        &mut self,
+        _tick: u64,
+        _account: &str,
+        _world: &[FactPayload],
+    ) -> Result<bool, String> {
+        Err("world.arrivals_not_supported".to_owned())
+    }
     fn initial_affiliation_display_of(&self, _character: EntityId) -> Option<(String, String)> {
         None
     }
@@ -560,6 +570,14 @@ impl WorldPort for Kernel {
 
     fn controlled_character(&self, account: &str) -> Option<EntityId> {
         Kernel::controlled_character(self, account)
+    }
+
+    fn welcome(&mut self, tick: u64, account: &str, world: &[FactPayload]) -> Result<bool, String> {
+        match Kernel::welcome(self, tick, account, world) {
+            Ok(_) => Ok(true),
+            Err(ArrivalError::Log(FactLogError::TickClosed)) => Ok(false),
+            Err(e) => Err(format!("world.arrival_refused {e:?}")),
+        }
     }
 
     fn initial_affiliation_display_of(&self, character: EntityId) -> Option<(String, String)> {

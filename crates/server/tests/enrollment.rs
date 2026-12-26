@@ -25,6 +25,20 @@ fn a_well_formed_file_maps_each_device_to_its_account() {
     assert_eq!(e.account_of(&public(3)), None);
 }
 
+/// Another list of the invitations opens the door to the new ones and closes it to the others,
+/// without touching the devices of the file.
+#[test]
+fn the_invitations_change_while_the_server_runs() {
+    let mut e = Enrollments::parse(&line("compte-test", 1), known).expect("accepted");
+    let invited = |seed: u8| [(public(seed), "autre".to_owned())].into_iter().collect();
+    e.invite(invited(2));
+    assert_eq!(e.account_of(&public(2)), Some("autre"));
+    e.invite(invited(3));
+    assert_eq!(e.account_of(&public(2)), None);
+    assert_eq!(e.account_of(&public(3)), Some("autre"));
+    assert_eq!(e.account_of(&public(1)), Some("compte-test"));
+}
+
 #[test]
 fn a_malformed_line_is_refused_and_named_by_its_number() {
     let cases = [

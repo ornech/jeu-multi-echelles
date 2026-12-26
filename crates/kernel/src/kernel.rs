@@ -1,11 +1,13 @@
 //! Entry point of the kernel: records facts of the world; a robot reacts to
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
+mod arrivals;
 mod contact;
 mod crew_guests;
 mod doors;
 mod links;
 
+pub use arrivals::ArrivalError;
 pub use crew_guests::{InvitationView, PortPlayer};
 pub use links::{LinkStatus, RefuelView, VesselLink};
 

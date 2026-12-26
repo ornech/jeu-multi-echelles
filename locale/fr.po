@@ -52,7 +52,7 @@ msgid "protocol.intent_id_reused"
 msgstr "Cet identifiant d'intention a déjà servi pour une autre demande."
 
 msgid "auth.unknown_device"
-msgstr "Le serveur ne te connaît pas. Le joueur qui le tient doit commencer une nouvelle partie après t’avoir ajouté, ou t’envoyer une nouvelle invitation."
+msgstr "Le serveur ne te connaît pas. Si l’on vient de t’ajouter, réessaie dans quelques secondes ; sinon, demande une nouvelle invitation."
 
 msgid "auth.bad_challenge"
 msgstr "Le défi d'authentification est invalide ou expiré."

@@ -1,7 +1,7 @@
 # Composant : serveur sur le monde de départ
 
 - Statut : validée par JF le 2026-12-03 (« je valide », avec le fichier `partie.toml` et la lecture depuis les fichiers seuls)
-- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`) ; réponse de JF du 2026-12-04 (« en attente près de Kourou » : situation du vaisseau choisie par compte, pour que le radar du compte de test soit allumé dès la connexion) ; réponse de JF du 2026-12-05 (« Personnage commandant » : métier facultatif par compte)
+- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`) ; réponse de JF du 2026-12-04 (« en attente près de Kourou » : situation du vaisseau choisie par compte, pour que le radar du compte de test soit allumé dès la connexion) ; réponse de JF du 2026-12-05 (« Personnage commandant » : métier facultatif par compte) ; demande de JF du 2026-12-26 (rejoindre une partie déjà commencée : section 8)
 - Date : 2026-12-03
 - Porte visée : G3
 - Origine : `specs/noyau/genese-du-monde-de-depart.md` (validée par JF le 2026-12-03, section 6 et réponse Q4 : « le serveur démarre sur le monde de départ dès le premier palier ») ; `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, point 4) ; réponses de JF du 2026-12-03 (personnage tiré à un lieu, compte de test à Kourou)
@@ -92,3 +92,22 @@ Les scénarios suivront la validation de la présente spécification ; SM-T05 (o
 - La racine et les comptes vont dans un fichier du monde de départ plutôt qu'en option du serveur : un redémarrage ne peut pas oublier la racine.
 - Seuls les vaisseaux à quai fournissent des candidats, pour que le joueur commence à quai. Modifié par JF le 2026-12-04 : la situation (`a_quai` ou `en_attente`) est donnée par compte ; le compte de test commence en attente près de Kourou.
 - Le monde de départ n'est pas lu en base à ce palier.
+
+## 8. Un joueur rejoint une partie en cours
+
+Ajouter un utilisateur suffit : il entre dans la partie en cours, sans nouvelle partie ni redémarrage (demande de JF du 2026-12-26). Le serveur compare, à chaque tick de région, la liste des utilisateurs au monde, et fait entrer ceux qui n'y contrôlent aucun personnage. Un serveur arrêté le fait au lancement suivant.
+
+1. **Ce qu'il reçoit** : ce que l'état zéro lui aurait donné s'il avait été là au début, c'est-à-dire le vaisseau choisi, son équipage, son personnage, son compte, son Logbook et ses objets.
+2. **Personne ne perd rien** : ce sont des entités nouvelles. Le vaisseau est du même modèle, au même lieu, sous la première immatriculation libre de sa série ; les noms de l'équipage sont tirés parmi ceux de la population.
+3. **Où est le vaisseau** : au premier dock libre de son port qui l'admet ; sinon en attente près de lui, comme à l'état zéro.
+4. **Des faits** : l'arrivée est inscrite au FactLog au tick en cours, tout ou rien, par les mêmes faits que l'état zéro emploie comme descriptions. L'état zéro et son empreinte ne changent pas : la partie se reprend comme avant.
+5. **Refus** : un compte qui contrôle déjà un personnage, ou à qui le monde décrit ne donne aucun vaisseau, n'entre pas, et rien n'est inscrit. Le serveur le signale une fois et continue.
+
+Changer le vaisseau d'un joueur déjà dans la partie demande toujours une nouvelle partie.
+
+| Repère | Garantie |
+| --- | --- |
+| SM-T08 | Un joueur arrivé en cours de partie a le même équipage, le même solde, le même carburant et autant d'objets que s'il avait été là au début ; la partie reprise le contient. |
+| SM-T09 | Deux arrivées donnent des entités et des immatriculations distinctes ; les mêmes arrivées redonnent le même FactLog. |
+| SM-T10 | Sans dock libre, le vaisseau attend près du port. |
+| SM-T11 | Un utilisateur ajouté pendant que le serveur tourne entre dans la partie et son invitation l'ouvre. |

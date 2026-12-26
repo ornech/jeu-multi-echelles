@@ -25,6 +25,17 @@ struct SavedRun {
 }
 
 impl SavedRun {
+    /// The accounts given a character by a fact: the zero state holds none for those of the
+    /// start.
+    fn arrivals(&self) -> Vec<String> {
+        self.facts
+            .iter()
+            .filter(|fact| fact.contains("\"account\":"))
+            .filter_map(|fact| serde_json::from_str::<Value>(fact).ok())
+            .filter_map(|fact| fact["payload"]["account"].as_str().map(str::to_owned))
+            .collect()
+    }
+
     /// The tick the run resumes at.
     fn tick(&self) -> u64 {
         self.clean_tick.unwrap_or_else(|| {
@@ -44,6 +55,8 @@ pub struct Save {
     pub zero_hash: String,
     pub tick: u64,
     pub users: Vec<Seat>,
+    /// The accounts that joined it since, in their order.
+    pub arrivals: Vec<String>,
     /// The date of its file, in seconds of the Unix time.
     pub written_s: u64,
     /// The size of its file.
@@ -373,6 +386,7 @@ fn describe(path: &Path) -> Result<Save, String> {
     Ok(Save {
         run: saved.run,
         tick: saved.tick(),
+        arrivals: saved.arrivals(),
         zero_hash: saved.zero_hash,
         users: saved.users,
         written_s,

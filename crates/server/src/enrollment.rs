@@ -43,10 +43,15 @@ impl fmt::Display for EnrollmentError {
 
 impl std::error::Error for EnrollmentError {}
 
+/// The keys drawn from the invitations of the users, each with its account.
+pub type InvitedKeys = HashMap<String, String>;
+
 /// Device key (canonical base64url) to account.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Enrollments {
     by_key: HashMap<String, String>,
+    /// The keys drawn from the invitations of the users.
+    invited: InvitedKeys,
     local: Option<LocalDevice>,
 }
 
@@ -90,7 +95,7 @@ impl Enrollments {
         }
         Ok(Enrollments {
             by_key,
-            local: None,
+            ..Self::default()
         })
     }
 
@@ -112,8 +117,13 @@ impl Enrollments {
         self
     }
 
+    /// Replaces the keys of the invitations: a former one opens nothing any more.
+    pub fn invite(&mut self, invited: InvitedKeys) {
+        self.invited = invited;
+    }
+
     pub fn account_of(&self, device: &str) -> Option<&str> {
-        if let Some(account) = self.by_key.get(device) {
+        if let Some(account) = self.by_key.get(device).or_else(|| self.invited.get(device)) {
             return Some(account);
         }
         let local = self.local.as_ref()?;

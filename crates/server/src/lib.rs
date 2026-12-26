@@ -6,6 +6,7 @@
 //! The TLS/WebSocket stack is exercised by `tests/tls.rs`; `server run` plugs it onto this machine.
 
 pub mod advance;
+pub mod arrivals;
 mod attendance;
 pub mod clock;
 pub mod connection;

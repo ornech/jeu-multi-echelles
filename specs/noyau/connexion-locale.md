@@ -37,7 +37,7 @@ Un dossier fixe, `~/.sillage/`, réunit trois fichiers :
 
 `--key` et `--trust` deviennent facultatifs ; absents, ils valent `~/.sillage/device.key` et `~/.sillage/cert.der`. Quand la clé par défaut n'existe pas, l'agent la crée avec `device.pub`, puis se connecte. Une clé donnée explicitement et absente reste un refus local (`client.key.io`), comme avant.
 
-`--invitation <code>` remplace `--key` pour jouer chez un autre joueur : l'agent calcule la clé à partir du code, sans rien écrire. Le serveur calcule la même et inscrit sa partie publique au lancement. Deux fenêtres d'une même machine peuvent donc jouer deux joueurs.
+`--invitation <code>` remplace `--key` pour jouer chez un autre joueur : l'agent calcule la clé à partir du code, sans rien écrire. Le serveur calcule la même et inscrit sa partie publique dès que la liste des utilisateurs change, sans redémarrer ; une nouvelle invitation ferme aussitôt l'ancienne. Deux fenêtres d'une même machine peuvent donc jouer deux joueurs.
 
 ### 3.3 Serveur local
 

@@ -85,9 +85,8 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
 
 <section>
   <h2>Utilisateurs</h2>
-  <p class="doux">Ajoute un joueur, commence une nouvelle partie avec lui, puis envoie-lui son invitation : il la colle dans son écran de connexion, et c’est tout. Elle sert autant de fois qu’il veut, sur n’importe quel ordinateur : qui l’a joue à sa place. Un nouveau joueur ou un autre vaisseau attend toujours la prochaine nouvelle partie.</p>
+  <p class="doux">Ajoute un joueur, puis envoie-lui son invitation : il la colle dans son écran de connexion, et c’est tout. Il entre de lui-même dans la partie en cours, avec son vaisseau et son équipage. L’invitation sert autant de fois qu’il veut, sur n’importe quel ordinateur : qui l’a joue à sa place. Changer le vaisseau d’un joueur déjà dans la partie demande une nouvelle partie.</p>
   <p id="portee" class="doux"></p>
-  <div id="attente" class="encart" hidden></div>
   <div id="utilisateurs" class="defile"></div>
   <p id="ensemble" class="doux"></p>
   <h2 id="titre-fiche">Ajouter un utilisateur</h2>
@@ -119,7 +118,6 @@ const REFUS = {
   "manager.not_running": "Le serveur n’est pas lancé.",
   "manager.stop_pending": "Le serveur enregistre encore le monde. Attends quelques instants.",
   "users.account_malformed": "Donne un nom de 40 caractères au plus.",
-  "users.not_in_game": "Ce joueur n’est pas dans la partie en cours : son invitation n’ouvrirait rien. Commence une nouvelle partie avec lui.",
   "users.unknown": "Cet utilisateur n’existe plus.",
   "genesis.unknown_vessel": "Ce vaisseau est déjà pris.",
   "genesis.duplicate_account": "Ce nom est déjà pris.",
@@ -164,8 +162,8 @@ function boutons() {
   $("partie-attente").hidden = !["running", "starting", "elsewhere"].includes(s);
   for (const b of document.querySelectorAll(".supprimer")) b.disabled = occupe;
   $("enregistrer").disabled = occupe;
-  for (const b of document.querySelectorAll(".recommencer")) b.disabled = occupe || !["stopped", "running"].includes(s);
-  for (const b of document.querySelectorAll(".restaurer, .renouveler")) b.disabled = occupe || s !== "stopped";
+  for (const b of document.querySelectorAll(".restaurer")) b.disabled = occupe || s !== "stopped";
+  for (const b of document.querySelectorAll(".renouveler")) b.disabled = occupe;
 }
 async function lireEtat() {
   const avant = etat && etat.status;
@@ -177,8 +175,8 @@ async function lireEtat() {
   if (!$("adresse").value) $("adresse").value = etat.address;
   $("pare-feu").textContent = `sudo ufw allow ${etat.own_address.split(":").pop()}/tcp`;
   portee(); utilisateurs(); boutons();
-  // A server that has just started may have opened the first game.
-  if (avant && avant !== etat.status) await lirePartie();
+  // A server that has just started may have opened the first game, and a user may be entering it.
+  if ((avant && avant !== etat.status) || etat.users.some((u) => presence(u) === ENTREE)) await lirePartie();
 }
 function portee() {
   const ouvert = $("reseau").checked;
@@ -218,7 +216,11 @@ function bouton(texte, action, classe = "") {
   return b;
 }
 const taille = (octets) => octets < 1e6 ? "moins de 1 Mo" : `${Math.round(octets / 1e6).toLocaleString("fr-FR")} Mo`;
-const joueurs = (p) => p.users.map((u) => u.account).join(", ") || "cette machine seule";
+function joueurs(p) {
+  const noms = [...p.users.map((u) => u.account), ...p.arrivals];
+  if (!noms.length) return "cette machine seule";
+  return (noms.includes(etat.local_account) ? noms : ["cette machine", ...noms]).join(", ");
+}
 function supprimer(parties, question) {
   if (confirm(`${question} Cette suppression est définitive.`))
     agir("Suppression…", "/save/remove", { runs: parties.map((s) => s.run) }, parties.length > 1 ? "Sauvegardes supprimées." : "Sauvegarde supprimée.");
@@ -268,30 +270,20 @@ function ensemble(users, joueurs) {
     return `Pour jouer dans le même équipage dès le départ, partez du même lieu, l’un de vous avec un vaisseau qui a des places libres. Personne à rejoindre là où ${seuls.length > 1 ? "partent" : "part"} : ${seuls.map((u) => u.account).join(", ")}.`;
   return "Pour jouer dans le même équipage : retrouvez-vous à pied dans le port, puis le capitaine invite l’autre joueur en s’approchant.";
 }
-// The users the current game has no seat for, or in another vessel.
-function enAttente() {
-  if (!partie || !partie.current) return [];
-  return etat.users.filter((u) => !partie.current.users.some((p) => p.account === u.account && p.vessel === u.vessel && p.alone === u.alone));
-}
-async function recommencer() {
-  const enMarche = etat.status === "running", reseau = $("reseau").checked, perimee = !partie.current.fits;
-  if (!confirm(`Commencer une nouvelle partie avec tous les utilisateurs ? ${perimee ? "L’ancienne, qui ne peut plus être reprise, sera effacée." : "La partie en cours rejoint les sauvegardes."}${enMarche ? " Le serveur est arrêté puis relancé." : ""}`)) return;
-  if (enMarche && !await agir("Arrêt, enregistrement du monde…", "/stop", {}, "")) return;
-  if (!await agir("Création du monde…", "/reset", { discard: perimee }, "Nouvelle partie prête. Tu peux lancer le serveur.")) return;
-  if (enMarche) await agir("Lancement…", "/start", { network: reseau }, "Nouvelle partie lancée. Les invitations sont valables.");
-}
-function attente(retenus) {
-  const zone = $("attente"), texte = document.createElement("p");
-  zone.hidden = !retenus.length;
-  const noms = retenus.map((u) => u.account).join(", ");
-  texte.textContent = `Pas encore dans la partie en cours, ou pas avec ce vaisseau : ${noms}. Il faut une nouvelle partie.`;
-  zone.replaceChildren(texte, bouton("Nouvelle partie avec tout le monde", recommencer, "principal recommencer"));
+const ENTREE = "Entre dans la partie…";
+// Where a user stands towards the current game: one it has no character for enters it by itself.
+function presence(u) {
+  const p = partie && partie.current;
+  if (!p || !p.fits) return "Prêt pour la prochaine partie";
+  const place = p.users.find((x) => x.account === u.account);
+  if (place && (place.vessel !== u.vessel || place.alone !== u.alone)) return "Dans la partie avec son ancien vaisseau : le nouveau attend une nouvelle partie";
+  if (place || p.arrivals.includes(u.account)) return "Dans la partie";
+  if (u.account === etat.local_account) return "Dans la partie avec le vaisseau de départ : le nouveau attend une nouvelle partie";
+  return etat.status === "running" ? ENTREE : "Entrera au prochain lancement";
 }
 function utilisateurs() {
   if (!etat) return;
-  const local = etat.local_account, retenus = enAttente();
-  // Without a game, the first start opens one with everybody.
-  const absent = (u) => Boolean(partie && partie.current) && !partie.current.users.some((p) => p.account === u.account);
+  const local = etat.local_account;
   const lignes = etat.users.map((u) => {
     const v = vaisseaux.find((x) => x.vessel === u.vessel);
     return [
@@ -299,10 +291,10 @@ function utilisateurs() {
       (v ? nomDeClasse(v.class) + " " : "") + u.vessel + (u.alone ? ", seul à bord" : "")
         + (places(u) > 0 ? `, ${places(u)} place${places(u) > 1 ? "s" : ""} pour d’autres joueurs` : ", sans place pour un autre joueur"),
       u.establishment + (u.moored ? ", à quai" : ", en attente au large"),
-      absent(u) ? "Attend une nouvelle partie" : retenus.includes(u) ? "Dans la partie, avec son ancien vaisseau" : "Dans la partie",
-      [...(u.account === local || absent(u) ? [] : [bouton("Copier l’invitation", () => inviter(u), "principal"), " ", bouton("Nouvelle invitation", () => {
-        if (confirm(`Donner une nouvelle invitation à ${u.account} ? Au prochain lancement, l’ancienne ne servira plus.`))
-          agir("Invitation…", "/user/invite", { account: u.account }, "Nouvelle invitation prête, valable au prochain lancement.");
+      presence(u),
+      [...(u.account === local ? [] : [bouton("Copier l’invitation", () => inviter(u), "principal"), " ", bouton("Nouvelle invitation", () => {
+        if (confirm(`Donner une nouvelle invitation à ${u.account} ? L’ancienne ne servira plus.`))
+          agir("Invitation…", "/user/invite", { account: u.account }, "Nouvelle invitation prête : copie-la.");
       }, "renouveler"), " "]), bouton("Modifier", () => modifier(u)), " ", bouton("Retirer", () => {
         if (confirm(`Retirer ${u.account} ?`)) agir("Retrait…", "/user/remove", { account: u.account }, "Utilisateur retiré.");
       })],
@@ -312,10 +304,9 @@ function utilisateurs() {
     lignes.unshift([`${local} (cette machine)`, "Vaisseau du monde de départ", "", "Dans la partie",
       [bouton("Choisir un vaisseau", () => modifier({ account: local }))]]);
   // Redrawn only when it changes: a button keeps the focus.
-  const dessin = JSON.stringify([etat.users, vaisseaux.length, partie && partie.current && partie.current.users]);
+  const dessin = JSON.stringify([etat.users, vaisseaux.length, partie && partie.current, etat.status]);
   if (utilisateurs.dessin === dessin) return;
   utilisateurs.dessin = dessin;
-  attente(retenus);
   $("ensemble").textContent = ensemble(etat.users, lignes.length);
   $("utilisateurs").replaceChildren(tableau(["Nom", "Vaisseau", "Départ", "État", ""], lignes));
 }
@@ -323,17 +314,15 @@ function options(liste, valeurs, choisie) {
   liste.replaceChildren(...valeurs.map(([valeur, texte]) => new Option(texte, valeur, false, valeur === choisie)));
 }
 function choix(garde) {
-  const type = garde ? garde.class : $("type").value;
-  const types = [...new Set(vaisseaux.map((v) => v.class))].sort();
-  options($("type"), types.map((t) => {
-    const v = vaisseaux.find((x) => x.class === t);
-    return [t, `${nomDeClasse(t)} (${v.places} place${v.places > 1 ? "s" : ""})`];
-  }), type);
-  const duType = vaisseaux.filter((v) => v.class === $("type").value);
-  const lieu = garde ? garde.place : $("lieu").value;
-  options($("lieu"), [...new Set(duType.map((v) => v.place))].sort((a, b) => a.localeCompare(b, "fr")).map((l) => [l, l]), lieu);
   const pris = new Set(etat.users.filter((u) => u.account !== enEdition).map((u) => u.vessel));
-  const ici = duType.filter((v) => v.place === $("lieu").value && !pris.has(v.vessel));
+  const libres = vaisseaux.filter((v) => !pris.has(v.vessel));
+  options($("type"), [...new Set(libres.map((v) => v.class))].sort().map((t) => {
+    const v = libres.find((x) => x.class === t);
+    return [t, `${nomDeClasse(t)} (${v.places} place${v.places > 1 ? "s" : ""})`];
+  }), garde ? garde.class : $("type").value);
+  const duType = libres.filter((v) => v.class === $("type").value);
+  options($("lieu"), [...new Set(duType.map((v) => v.place))].sort((a, b) => a.localeCompare(b, "fr")).map((l) => [l, l]), garde ? garde.place : $("lieu").value);
+  const ici = duType.filter((v) => v.place === $("lieu").value);
   options($("vaisseau"), ici.map((v) => [v.vessel, `${v.vessel}, équipage de ${v.crew} sur ${v.places} place${v.places > 1 ? "s" : ""}`]), garde ? garde.vessel : undefined);
 }
 function modifier(u) {

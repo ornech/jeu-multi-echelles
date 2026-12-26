@@ -195,20 +195,13 @@ impl Manager {
         }))
     }
 
-    /// What the invitation of a user holds after the address: `certificate#code`. Refused as long
-    /// as the current game has no seat for that user: the server would let nobody in with it.
+    /// What the invitation of a user holds after the address: `certificate#code`.
     fn invitation(&self, account: &str) -> Result<Value, String> {
         let state = &self.places.state;
         let seat = users::invited(state)?
             .into_iter()
             .find(|seat| seat.account == account)
             .ok_or("users.unknown")?;
-        if !users::of_current_run(state)?
-            .iter()
-            .any(|seated| seated.account == account)
-        {
-            return Err("users.not_in_game".to_owned());
-        }
         let certificate = Identity::kept(&self.identity())?.certificate_text();
         let code = seat.invitation.unwrap_or_default();
         Ok(json!({ "invitation": format!("{certificate}#{code}") }))
@@ -299,6 +292,7 @@ impl Manager {
             "written": save.written_s,
             "bytes": save.bytes,
             "users": save.users,
+            "arrivals": save.arrivals,
             "fits": self.fits(save),
         }))
     }
@@ -309,18 +303,14 @@ impl Manager {
         let state = &self.places.state;
         let folder = &self.places.folder;
         std::fs::create_dir_all(state).map_err(|_| "manager.io")?;
-        let seats = users::of_current_run(state)?;
-        let mut files = starting::sources(&self.places.data)?;
-        files.game = starting_world::with_users(&files.game, &users::seated(&seats))
-            .map_err(|e| e.reason.to_owned())?;
+        let files = starting::sources(&self.places.data)?;
         let accounts = starting_world::game_accounts(&files).map_err(|e| e.reason.to_owned())?;
-        let mut enrolled = users::enrolments(state, &accounts)?;
+        // The invited users are let in by the server itself, that reads their list.
+        let mut enrolled = String::new();
         if network {
             // The device of this machine, that local play recognizes by itself.
             let own = std::fs::read_to_string(folder.join("device.pub")).unwrap_or_default();
-            if let (Some(account), false) = (accounts.first(), own.trim().is_empty())
-                && !enrolled.contains(own.trim())
-            {
+            if let (Some(account), false) = (accounts.first(), own.trim().is_empty()) {
                 enrolled
                     .push_str(&json!({ "account": account, "public_key": own.trim() }).to_string());
                 enrolled.push('\n');

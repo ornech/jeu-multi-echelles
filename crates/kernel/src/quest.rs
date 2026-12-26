@@ -250,8 +250,12 @@ impl Quests {
     /// The name of a materialized inhabitant, drawn from the population name lists by its
     /// seed (QC-R4).
     pub fn inhabitant_name(&self, inhabitant: EntityId) -> Option<String> {
+        self.name_of_seed(*self.seeds.get(&inhabitant)?)
+    }
+
+    /// The name `seed` draws from the population name lists.
+    pub(crate) fn name_of_seed(&self, seed: u64) -> Option<String> {
         let (given, family) = self.names.as_ref()?;
-        let seed = *self.seeds.get(&inhabitant)?;
         let given_count = given.len() as u64;
         let first = given.get((seed % given_count) as usize)?;
         let last = family.get(((seed / given_count) % family.len() as u64) as usize)?;

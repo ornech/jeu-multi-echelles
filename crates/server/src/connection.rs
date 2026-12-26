@@ -6,7 +6,7 @@
 //! S2: a server built with a world answers the verified message itself (`service`).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -355,7 +355,7 @@ pub const CHALLENGE_TTL_MS: u64 = 30_000;
 
 /// Shared by every connection: what does not belong to one connection.
 pub struct Server {
-    enrolments: Enrollments,
+    enrolments: RwLock<Enrollments>,
     clock: Arc<dyn Clock>,
     // Several connection tasks draw randomness: the generator is behind a lock.
     entropy: Mutex<Box<dyn Entropy>>,
@@ -385,7 +385,7 @@ impl Server {
         challenge_ttl_ms: u64,
     ) -> Arc<Server> {
         Arc::new(Server {
-            enrolments,
+            enrolments: RwLock::new(enrolments),
             clock,
             entropy: Mutex::new(entropy),
             challenge_ttl_ms,
@@ -455,7 +455,7 @@ impl Server {
         items: world::item_looks::ItemLooks,
     ) -> Arc<Server> {
         Arc::new(Server {
-            enrolments,
+            enrolments: RwLock::new(enrolments),
             clock,
             entropy: Mutex::new(entropy),
             challenge_ttl_ms: CHALLENGE_TTL_MS,
@@ -497,6 +497,14 @@ impl Server {
 
     pub(crate) fn world(&self) -> Option<&World> {
         self.world.as_ref()
+    }
+
+    /// Lets in the devices whose keys `invited` holds, in place of those invited before.
+    pub(crate) fn invite(&self, invited: crate::enrollment::InvitedKeys) {
+        self.enrolments
+            .write()
+            .expect("enrolments lock")
+            .invite(invited);
     }
 
     pub(crate) fn clock(&self) -> &Arc<dyn Clock> {
@@ -1780,6 +1788,8 @@ impl Connection {
         let Some(account) = self
             .server
             .enrolments
+            .read()
+            .expect("enrolments lock")
             .account_of(&encode_device_key(&key))
             .map(str::to_owned)
         else {
