@@ -35,7 +35,7 @@ func submit(slot: int, version: int, from: Vector2, goals: Array, urgent := fals
 	_running = true
 	_mutex.unlock()
 	if start:
-		WorkerThreadPool.add_task(_run)
+		WorkerThreadPool.add_task(_run.bind(self))
 
 
 func collect() -> Array:
@@ -61,7 +61,8 @@ func idle() -> bool:
 	return result
 
 
-func _run() -> void:
+## The task holds the search until it ends: its owner may let it go while it still works.
+func _run(_held: RefCounted) -> void:
 	while true:
 		_mutex.lock()
 		if _closed or _requests.is_empty():

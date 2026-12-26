@@ -7,12 +7,12 @@ const Passers := preload("res://deck/port_passers.gd")
 class SlowSearch extends "res://deck/path_search.gd":
 	var _began := false
 
-	func _run() -> void:
+	func _run(held: RefCounted) -> void:
 		_mutex.lock()
 		_began = true
 		_mutex.unlock()
 		OS.delay_msec(250)
-		super._run()
+		super._run(held)
 
 	func began() -> bool:
 		_mutex.lock()
@@ -83,6 +83,16 @@ func _run() -> void:
 	while not search.idle() and Time.get_ticks_msec() < limit:
 		await process_frame
 	await process_frame
+	search = SlowSearch.new(plan, 0.2)
+	search.submit(0, 0, Vector2(1, 1), [Vector2(9, 9)])
+	search.cancel()
+	var let_go: WeakRef = weakref(search)
+	search = null
+	check(let_go.get_ref() != null, "a search let go lives as long as its worker")
+	limit = Time.get_ticks_msec() + 3000
+	while let_go.get_ref() != null and Time.get_ticks_msec() < limit:
+		await process_frame
+	check(let_go.get_ref() == null, "and no longer")
 	print("async paths: failures=%d request=%.2f ms close=%.2f ms" % [
 		failures, request_us / 1000.0, close_us / 1000.0])
 	quit(1 if failures else 0)
