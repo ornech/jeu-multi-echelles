@@ -21,20 +21,23 @@ const AMBER := Color("ffb347")
 const GREEN := Color("63e6a0")
 const OUTLINE := Color("0b0f13")
 const RED_COCKPIT := Color(0.95, 0.3, 0.25)
+## Seconds between two drawings of the lamps and screens that blink.
+const GLOW_EVERY := 0.1
 ## The kinds of furniture this script knows how to draw (specs/noyau/amenagement-des-classes.md,
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
 		"clinic_boundary", "clinic_partition", "clinic_bed", "clinic_scope", "clinic_reception", "clinic_wait", "clinic_plant", "dorm_bed", "bar_stool", "bar_table", "cup", "counter", "delivery_counter", "service_counter", "shopfront", "shop_wall", "banquette", "cushion", "dining_table"]
 
-var _shop_wall_layer: Node2D
-var _furniture_layer: Node2D
+## The layers of the furniture and of the shop walls, a pair for each room.
+var _furniture_layers: Array[Node2D] = []
 var _damage_layer: Node2D
 var _broken_props := {}
 var _maintenance_props := {}
 var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
+var _glow_age := 0.0
 var _wall_layer: Layer
 ## The part of the highest thrust the engines give, from 0 (no jet) to 1.
 var thrust := 0.0
@@ -59,12 +62,13 @@ func build(model: DeckPlan) -> void:
 	burning.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	burning.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_plumes.material = burning
-	_layer(_paint_floors, -8)
+	_layer(_paint_nose_floor, -8)
+	_room_layers(_paint_floor, -8)
 	_layer(_paint_pod_pipes, -6)
-	_furniture_layer = _layer(_paint_props, 0)
+	_furniture_layers = _room_layers(_paint_props, 0)
 	_damage_layer = _layer(_paint_damage, 1)
 	_wall_layer = _layer(_paint_walls, 8)
-	_shop_wall_layer = _layer(_paint_shop_walls, 8)
+	_furniture_layers.append_array(_room_layers(_paint_shop_walls, 8))
 	_layer(_paint_pod_frames, 8)
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -85,8 +89,8 @@ func redden(share: float) -> void:
 
 
 func refresh_furniture() -> void:
-	_furniture_layer.queue_redraw()
-	_shop_wall_layer.queue_redraw()
+	for layer in _furniture_layers:
+		layer.queue_redraw()
 	_damage_layer.queue_redraw()
 
 
@@ -129,6 +133,8 @@ func _paint_damage(canvas: CanvasItem) -> void:
 
 
 func set_hatches_open(open: Dictionary) -> void:
+	if open == open_hatches:
+		return
 	open_hatches = open
 	if _wall_layer != null:
 		_wall_layer.queue_redraw()
@@ -144,7 +150,9 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _plumes != null and thrust > 0.0:
 		_plumes.queue_redraw()
-	if _glow != null:
+	_glow_age += delta
+	if _glow != null and _glow_age >= GLOW_EVERY:
+		_glow_age = 0.0
 		_glow.queue_redraw()
 
 
@@ -156,6 +164,15 @@ func _layer(painter: Callable, z: int) -> Node2D:
 	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(node)
 	return node
+
+
+## A layer for each room, whose painter also takes the room: the engine leaves out the rooms out of
+## sight, where a single layer would send it the whole station at every frame.
+func _room_layers(painter: Callable, z: int) -> Array[Node2D]:
+	var layers: Array[Node2D] = []
+	for piece: Dictionary in plan.pieces:
+		layers.append(_layer(painter.bind(piece), z))
+	return layers
 
 
 ## Walls stop light: the occluder is thinner than the wall, whose lit faces stay visible.
@@ -181,8 +198,8 @@ func _add_occluders() -> void:
 
 
 ## The floor of the nose, shaded along its walls, and the sill of the opening.
-func _paint_nose_floor(c: CanvasItem, neutral: String) -> void:
-	if plan.nose.is_empty():
+func _paint_nose_floor(c: CanvasItem) -> void:
+	if plan.nose.is_empty() or _has_painted_cockpit():
 		return
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
@@ -191,7 +208,7 @@ func _paint_nose_floor(c: CanvasItem, neutral: String) -> void:
 		points.append(p * PX)
 		uvs.append(p * PX / float(Materials.TILE))
 		middle += p * PX / float(plan.nose.size())
-	var floor := str(plan.nose_piece.look.get("floor", neutral))
+	var floor := str(plan.nose_piece.look.get("floor", _neutral_floor()))
 	c.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, materials.texture(floor))
 	for i in points.size() - 1:
 		var inward := (points[i + 1] - points[i]).orthogonal().normalized() * PX * 0.35
@@ -415,45 +432,45 @@ func _paint_pod_lamps(c: CanvasItem) -> void:
 			EnginePod.hub_light(c, _px(prop.rect).get_center())
 
 
-func _paint_floors(c: CanvasItem) -> void:
-	var neutral: String = plan.settings.get("default", {}).get("floor", "")
-	if not _has_painted_cockpit():
-		_paint_nose_floor(c, neutral)
-	for piece: Dictionary in plan.pieces:
-		if piece.look.has("cockpit_texture") or piece.piece == drawn_apart:
-			continue
-		var r := _px(piece.rect)
-		if piece.look.has("airlock_texture"):
-			var art: Texture2D = piece.look.airlock_texture
-			var source_size := art.get_size()
-			# The hatch leaf is drawn on the door layer so it vanishes when the hatch opens.
-			c.draw_texture_rect_region(art, r,
-					Rect2(Vector2.ZERO, Vector2(source_size.x, source_size.y * 0.815)))
-			continue
-		if piece.look.has("floor_texture"):
-			_draw_plated_strip(c, piece.look.floor_texture, r, 2.0 * PX)
-			continue
-		c.draw_texture_rect(materials.texture(str(piece.look.get("floor", neutral))), r, true)
-		if bool(piece.get("open_deck", false)):
-			continue
-		var reach := PX * 0.55
-		var a := r.position
-		var b := Vector2(r.end.x, r.position.y)
-		var d := Vector2(r.position.x, r.end.y)
-		_gradient_quad(c, a, b, Vector2(0, reach), 0.55)
-		_gradient_quad(c, a, d, Vector2(reach, 0), 0.50)
-		_gradient_quad(c, b, r.end, Vector2(-reach, 0), 0.38)
-		_gradient_quad(c, d, r.end, Vector2(0, -reach), 0.32)
+func _neutral_floor() -> String:
+	return plan.settings.get("default", {}).get("floor", "")
+
+
+func _paint_floor(c: CanvasItem, piece: Dictionary) -> void:
+	if piece.look.has("cockpit_texture") or piece.piece == drawn_apart:
+		return
+	var r := _px(piece.rect)
+	if piece.look.has("airlock_texture"):
+		var art: Texture2D = piece.look.airlock_texture
+		var source_size := art.get_size()
+		# The hatch leaf is drawn on the door layer so it vanishes when the hatch opens.
+		c.draw_texture_rect_region(art, r,
+				Rect2(Vector2.ZERO, Vector2(source_size.x, source_size.y * 0.815)))
+		return
+	if piece.look.has("floor_texture"):
+		_draw_plated_strip(c, piece.look.floor_texture, r, 2.0 * PX)
+		return
+	var texture := materials.texture(str(piece.look.get("floor", _neutral_floor())))
+	c.draw_texture_rect(texture, r, true)
+	if bool(piece.get("open_deck", false)):
+		return
+	var reach := PX * 0.55
+	var a := r.position
+	var b := Vector2(r.end.x, r.position.y)
+	var d := Vector2(r.position.x, r.end.y)
+	_gradient_quad(c, a, b, Vector2(0, reach), 0.55)
+	_gradient_quad(c, a, d, Vector2(reach, 0), 0.50)
+	_gradient_quad(c, b, r.end, Vector2(-reach, 0), 0.38)
+	_gradient_quad(c, d, r.end, Vector2(0, -reach), 0.32)
 
 
 # ---------------------------------------------------------------- walls
 
 ## Shop partitions use the port wall material on their exact collision rectangles.
-func _paint_shop_walls(c: CanvasItem) -> void:
+func _paint_shop_walls(c: CanvasItem, room: Dictionary) -> void:
 	for prop: Dictionary in plan.props:
-		if prop.kind != "shop_wall":
+		if prop.kind != "shop_wall" or prop.piece != room.piece:
 			continue
-		var room: Dictionary = plan.piece_named(str(prop.piece))
 		var texture := materials.texture(str(room.get("look", {}).get("wall", "wall")))
 		var r := _turned(c, prop)
 		_shadow(c, r, 3.0, 8.0)
@@ -691,8 +708,10 @@ func _load_image(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(loaded) if loaded != null else null
 
 
-func _paint_props(c: CanvasItem) -> void:
+func _paint_props(c: CanvasItem, room: Dictionary) -> void:
 	for prop: Dictionary in plan.props:
+		if prop.piece != room.piece:
+			continue
 		if _has_painted_cockpit() and prop.piece == plan.nose_piece.piece \
 				and prop.kind in ["cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet"]:
 			continue
@@ -703,7 +722,6 @@ func _paint_props(c: CanvasItem) -> void:
 			continue
 		match prop.kind:
 			"shopfront":
-				var room: Dictionary = plan.piece_named(str(prop.piece))
 				c.draw_texture_rect(materials.texture(str(room.get("look", {}).get("floor", "floor"))), r, true)
 			"shop_wall":
 				pass

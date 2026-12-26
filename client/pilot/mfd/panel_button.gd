@@ -14,6 +14,9 @@ const LIT := Color("5fe0b0")
 const LIT_LABEL := Color("a9ffdf")
 
 static var _caps: Dictionary[String, Texture2D] = {}
+## The box of each state of a key, shared by all the keys: giving a key new boxes makes it lay itself
+## out again.
+static var _boxes: Dictionary[String, StyleBoxTexture] = {}
 
 
 static func make(parent: Control, label: String, action: Callable) -> Button:
@@ -37,6 +40,9 @@ static func fit(button: Button, zoom: float) -> void:
 ## `lit` is true for a setting that is on or selected: its label glows. False for one that is off:
 ## its label is greyed, still easy to read. Null for a key that only acts, with nothing to be on or off.
 static func style(button: Button, lit: Variant = null) -> void:
+	if button.has_meta("lit") and button.get_meta("lit") == str(lit):
+		return
+	button.set_meta("lit", str(lit))
 	var on: bool = lit == true
 	var label := Color("d3d6ce")
 	if lit != null:
@@ -46,6 +52,12 @@ static func style(button: Button, lit: Variant = null) -> void:
 			"font_hover_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(name, label)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, _box(state, on))
+
+
+static func _box(state: String, on: bool) -> StyleBoxTexture:
+	var name := "%s%s" % [state, on]
+	if not _boxes.has(name):
 		var box := StyleBoxTexture.new()
 		box.texture = _cap(state, on)
 		box.set_texture_margin_all(MARGIN)
@@ -53,7 +65,8 @@ static func style(button: Button, lit: Variant = null) -> void:
 		box.content_margin_right = 4
 		box.content_margin_top = 1
 		box.content_margin_bottom = 4 if state != "pressed" else 1
-		button.add_theme_stylebox_override(state, box)
+		_boxes[name] = box
+	return _boxes[name]
 
 
 ## A key: a hollow cap of worn plastic, lit from above, in its dark well; a lamp along its foot when it

@@ -3,6 +3,8 @@ extends Node2D
 
 ## The tip of the drawn barrel, in the avatar's local pixels.
 const PISTOL_MUZZLE := Vector2(0.0, -53.0)
+## The swing of the limbs of a walk, in radians a second.
+const STRIDE := 9.0
 const UniformLook := preload("res://deck/uniform_look.gd")
 
 var cuffed := false:
@@ -129,7 +131,7 @@ func advance(delta: float, heading: Vector2) -> void:
 	_punch_left = maxf(0.0, _punch_left - delta)
 	moving = heading != Vector2.ZERO and not knocked_out
 	if moving:
-		_phase += delta * 9.0
+		_phase += delta * STRIDE
 		rotation = lerp_angle(rotation, heading.angle() + PI * 0.5, 1.0 - exp(-14.0 * delta))
 	elif facing != Vector2.ZERO:
 		rotation = lerp_angle(rotation, facing.angle() + PI * 0.5, 1.0 - exp(-6.0 * delta))
@@ -143,12 +145,12 @@ func advance(delta: float, heading: Vector2) -> void:
 		queue_redraw()
 
 
-## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
-## animated poses to twenty images a second: while it is unchanged the drawing is too.
+## Everything `_draw` depends on, the breath rounded to a tenth of a pixel, the walk to thirty images
+## a second and the animated poses to twenty: while it is unchanged the drawing is too.
 func _look() -> Array:
 	return [dead, knocked_out, _punch_left > 0.0, cuffed, moving, seated, carrying, holding_glass, inebriated, pistol_drawn, pose, suit, accent, lamp, helmet_color, uniform_faction,
 			badge, emblem, roundi(tray_food * 100.0), meal_tray_offset,
-			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
+			floori(_phase * 30.0 / STRIDE) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if dozing or not pose.is_empty() else 0, dozing]
 
 

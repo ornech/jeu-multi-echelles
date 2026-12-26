@@ -4,7 +4,8 @@ extends Node2D
 ## the large layers read. They are drawn again only when a door moves or the ambience changes.
 ##
 ## Each image is a viewport on the same world, which sees only its own sheets; a sheet covers a few
-## metres, so that only the lamps in reach of it count.
+## metres, so that only the lamps in reach of it count, and a door draws again only the sheets that
+## the lamps around it reach, once they are in sight: the rest of the images stays as it is.
 
 const SheetShader := preload("res://deck/light_sheet.gdshader")
 const MapShader := preload("res://deck/light_map.gdshader")
@@ -14,9 +15,8 @@ const SCALE := 0.25
 const TILE := 384.0
 ## The largest side of a map, in pixels: a wider deck is drawn coarser.
 const LARGEST := 2048.0
-## Seconds between two drawings: in sight of the change, and out of sight of it.
-const SEEN_EVERY := 0.1
-const UNSEEN_EVERY := 1.0
+## Seconds between two drawings.
+const DRAWN_EVERY := 0.1
 ## The light masks of the sheets and of the layers that read the maps.
 const SHEET_LIGHTS := 8
 const LAYER_LIGHTS := 4
@@ -31,12 +31,19 @@ var ambient := Color.WHITE:
 			return
 		ambient = value
 		_tell_ambient()
-		touch(true)
+		touch_all()
 
+## What the view shows of the deck, in pixels; without area, all of it.
+var shown_area := Rect2()
 var _maps: Array[SubViewport] = []
 var _sheets: Array[ShaderMaterial] = []
-var _stale := true
-var _seen := true
+var _tiles: Array[Polygon2D] = []
+## The lamps, and what each reaches.
+var _lamps: Array[PointLight2D] = []
+var _reaches: Array[Rect2] = []
+## What is to be drawn again, and whether all of it is.
+var _stale: Array[Rect2] = []
+var _all_stale := true
 var _since := 0.0
 var _glow: PointLight2D
 var _framing := Transform2D.IDENTITY
@@ -62,14 +69,18 @@ func configure(world: World2D, area: Rect2, lamps: Array[PointLight2D]) -> void:
 		map.size = size
 		map.world_2d = world
 		map.canvas_cull_mask = SHEET_LAYERS[i]
+		map.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 		map.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_maps.append(map)
 	surface.set_shader_parameter("light_map", _maps[0].get_texture())
 	surface.set_shader_parameter("direction_map", _maps[1].get_texture())
 	surface.set_shader_parameter("covered", Vector4(area.position.x, area.position.y,
 			size.x / scale_px, size.y / scale_px))
+	_lamps = lamps
 	for lamp in lamps:
 		lamp.range_item_cull_mask |= SHEET_LIGHTS
+		var reach := lamp.texture.get_size() * lamp.texture_scale
+		_reaches.append(Rect2(lamp.position + lamp.offset - reach * 0.5, reach))
 	_tell_ambient()
 
 
@@ -94,23 +105,49 @@ func carry_glow(lamp: PointLight2D) -> void:
 	_glow = lamp
 
 
-## What stops or colours the light has changed, in sight or not.
-func touch(seen: bool) -> void:
-	_seen = seen or (_stale and _seen)
-	_stale = true
+## What stops the light has moved at `point`.
+func touch(point: Vector2) -> void:
+	for reach in _reaches:
+		if reach.has_point(point) and not _stale.has(reach):
+			_stale.append(reach)
+
+
+func _in_sight(reach: Rect2) -> bool:
+	return not shown_area.has_area() or shown_area.intersects(reach)
+
+
+func touch_all() -> void:
+	_all_stale = true
 
 
 func _process(delta: float) -> void:
 	_since += delta
 	if is_instance_valid(_glow):
 		surface.set_shader_parameter("glow_at", _glow.global_position)
-	if not _stale or _since < (SEEN_EVERY if _seen else UNSEEN_EVERY):
+	var due := _stale.filter(_in_sight)
+	if _since < DRAWN_EVERY or not _all_stale and due.is_empty():
+		_light(_in_sight)
 		return
-	_stale = false
-	_seen = false
+	var drawn := Rect2()
+	for tile in _tiles:
+		var covered := Rect2(tile.position, Vector2(TILE, TILE))
+		tile.visible = _all_stale or due.any(covered.intersects)
+		if tile.visible:
+			drawn = drawn.merge(covered) if drawn.has_area() else covered
+	_light(func(reach: Rect2) -> bool: return _in_sight(reach) or drawn.intersects(reach))
+	_stale = _stale.filter(func(reach: Rect2) -> bool:
+		return not _all_stale and not _in_sight(reach))
+	_all_stale = false
 	_since = 0.0
 	for map in _maps:
 		map.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Only the lamps whose reach is `wanted` burn: each casts its shadows in every image that frames
+## it, and those of the deck frame them all.
+func _light(wanted: Callable) -> void:
+	for i in _lamps.size():
+		_lamps[i].visible = wanted.call(_reaches[i])
 
 
 func _tell_ambient() -> void:
@@ -132,3 +169,4 @@ func _add_tiles(area: Rect2, sheet: ShaderMaterial, layer: int) -> void:
 			tile.light_mask = SHEET_LIGHTS
 			tile.visibility_layer = layer
 			add_child(tile)
+			_tiles.append(tile)

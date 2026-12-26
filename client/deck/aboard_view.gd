@@ -413,6 +413,10 @@ var _dock_door: Door
 var _gangway_sound: Node
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
+var _ramp_layer: Layer
+## What the last drawing of the ramp and of the containers around the hatch showed.
+var _ramp_drawn := -1.0
+var _cargo_drawn: Array = []
 var _label_layer: Layer
 var _slot_layer: Layer
 var _drawing: DeckDrawing
@@ -827,8 +831,6 @@ func receive(message: Dictionary) -> void:
 	market = message.get("market", [])
 	_sync_cargo_positions()
 	_follow_staging()
-	if _cargo_layer != null:
-		_cargo_layer.queue_redraw()
 	if _slot_layer != null:
 		_slot_layer.queue_redraw()
 	for member: Dictionary in message.get("crew", []):
@@ -1759,7 +1761,7 @@ func _presume_delivery(id: int) -> void:
 	carrying_container = -1
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	drop_zone = _with_presumed_delivery(drop_zone)
-	_redraw_cargo()
+	_redraw_slots()
 
 
 ## The drop zone as shown: a crate set down but not yet seen by the server stays on the apron, and
@@ -1796,12 +1798,10 @@ func _revert_presumed_delivery() -> void:
 	cargo.append(item)
 	if carrying_container < 0:
 		carrying_container = id
-	_redraw_cargo()
+	_redraw_slots()
 
 
-func _redraw_cargo() -> void:
-	if _cargo_layer != null:
-		_cargo_layer.queue_redraw()
+func _redraw_slots() -> void:
 	if _slot_layer != null:
 		_slot_layer.queue_redraw()
 
@@ -1841,8 +1841,6 @@ func _presume_placement(id: int, slot: int) -> void:
 	carrying_container = -1
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	cargo.append(item)
-	if _cargo_layer != null:
-		_cargo_layer.queue_redraw()
 	if _slot_layer != null:
 		_slot_layer.queue_redraw()
 
@@ -1879,8 +1877,6 @@ func _revert_presumed_placement(id: int) -> void:
 	if carrying_container < 0:
 		carrying_container = id
 	_presumed.erase(id)
-	if _cargo_layer != null:
-		_cargo_layer.queue_redraw()
 	if _slot_layer != null:
 		_slot_layer.queue_redraw()
 
@@ -1902,8 +1898,6 @@ func placement_result(answer: Dictionary) -> void:
 		_presumed.erase(id)
 		# The crate rests on its slot: it is no longer on the apron, whatever an older view says.
 		drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
-		if _cargo_layer != null:
-			_cargo_layer.queue_redraw()
 		notice = _standing_notice()
 	elif _presumed.has(id) and str(answer.get("reason", "")) in BUSY_REASONS:
 		# The server is still moving this crate (or its equipment is busy): that is its own pace, not
@@ -1911,7 +1905,7 @@ func placement_result(answer: Dictionary) -> void:
 		_placed[id] = _presumed[id].item
 		_presumed.erase(id)
 		drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
-		_redraw_cargo()
+		_redraw_slots()
 	else:
 		_revert_presumed_placement(id)
 		notice = _refusal_text(answer)
@@ -2565,8 +2559,7 @@ func _process(delta: float) -> void:
 	_presence_left = maxf(0, _presence_left - delta)
 	_follow_police_target(delta)
 	if _port_passers != null:
-		_port_passers.shown_area = (_viewport.get_canvas_transform().affine_inverse()
-				* Rect2(Vector2.ZERO, _viewport.size)).grow(2.0 * PX)
+		_port_passers.shown_area = _seen_area().grow(2.0 * PX)
 		_port_passers.advance(delta, position_m, shown_room, _openness())
 	_watch_as_requesters(delta)
 	_age_corpses(delta * _sky.time_rate)
@@ -2586,6 +2579,8 @@ func _process(delta: float) -> void:
 	if _shot_layer != null and (had_shot or not _corpse_uniforms.is_empty()):
 		_shot_layer.queue_redraw()
 	_tick_holding(delta)
+	if _light_map != null:
+		_light_map.shown_area = _seen_area()
 	if _drawing != null:
 		_drawing.set_thrust(thrust_share(Time.get_ticks_msec()))
 	_airlock_indicator_time += delta
@@ -2603,8 +2598,6 @@ func _process(delta: float) -> void:
 			ramp = 0
 	if ramp_moving:
 		_ramp_fraction = move_toward(_ramp_fraction, ramp_target, delta / RAMP_OPEN_SECONDS)
-		if _cargo_layer != null:
-			_cargo_layer.queue_redraw()
 	_follow_ramp_sound(ramp_moving, ramp_target > 0.5, delta)
 	if _carrier != null and docked:
 		_carrier.advance(delta, position_m if outside else Vector2.INF)
@@ -2625,6 +2618,7 @@ func _process(delta: float) -> void:
 			and has_focus_in_tree():
 		heading = _input_heading()
 	advance(delta, heading)
+	_follow_cargo_drawing()
 	_sync_port_presence()
 	if plan != null and state == "aboard":
 		_tell_place(delta)
@@ -2640,6 +2634,29 @@ func _process(delta: float) -> void:
 	if _station_ambience != null:
 		_station_ambience.follow(position_m, shown_room, docked and state == "aboard", delta)
 	_follow_vessel_ambience(delta)
+
+
+## Draws the ramp and the containers around the hatch again when one of them has changed.
+func _follow_cargo_drawing() -> void:
+	if _cargo_layer == null:
+		return
+	if _ramp_fraction != _ramp_drawn:
+		_ramp_drawn = _ramp_fraction
+		_ramp_layer.queue_redraw()
+	var shown := [_ramp_fraction, ramp, _resting_crates(), _carried_crate()]
+	if shown != _cargo_drawn:
+		_cargo_drawn = shown
+		_cargo_layer.queue_redraw()
+
+
+## The container the character carries and where it holds it; empty hands give an empty answer.
+func _carried_crate() -> Dictionary:
+	if carrying_container < 0:
+		return {}
+	var item := _cargo_by_id(carrying_container)
+	if item.is_empty():
+		item = _staged_by_id(carrying_container)
+	return {"item": item, "centre": _carried_centre()}
 
 
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
@@ -2713,8 +2730,6 @@ func advance(delta: float, heading: Vector2) -> void:
 	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
 			position_m, heading.normalized(), plan, _openness())):
 		facing_m = heading.normalized()
-	if carrying_container >= 0 and _cargo_layer != null:
-		_cargo_layer.queue_redraw()
 	if outside:
 		if heading != Vector2.ZERO:
 			_walk_outside(heading * _walk_speed() * delta)
@@ -2722,8 +2737,6 @@ func advance(delta: float, heading: Vector2) -> void:
 		avatar.advance(delta, heading)
 		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
 		_update_hatch_state()
-		if _cargo_layer != null:
-			_cargo_layer.queue_redraw()
 		_show_state()
 		return
 	var navigation: DeckPlan = _vessel_plan if access_state == AccessState.FLIGHT else plan
@@ -2809,8 +2822,6 @@ func advance(delta: float, heading: Vector2) -> void:
 	avatar.advance(delta, heading)
 	camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
 	_update_hatch_state()
-	if _cargo_layer != null:
-		_cargo_layer.queue_redraw()
 	_show_state()
 
 
@@ -3061,8 +3072,6 @@ func handle_game_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "release":
 		carrying_container = -1
-		if _cargo_layer != null:
-			_cargo_layer.queue_redraw()
 		if _slot_layer != null:
 			_slot_layer.queue_redraw()
 		get_viewport().set_input_as_handled()
@@ -5299,6 +5308,8 @@ func _clear_world() -> void:
 	_dock_door = null
 	_airlock_indicator_layer = null
 	_cargo_layer = null
+	_ramp_layer = null
+	_cargo_drawn = []
 	_carrier = null
 	_label_layer = null
 	_slot_layer = null
@@ -5616,16 +5627,15 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
 	# The ramp plate lies on the ground: the character and the crate it carries walk over it.
-	var ramp_layer := Layer.new()
-	ramp_layer.z_index = -11
-	ramp_layer.painter = _paint_ramp_plates
-	_cargo_layer.add_child(ramp_layer)
-	_cargo_layer.draw.connect(ramp_layer.queue_redraw)
+	_ramp_layer = Layer.new()
+	_ramp_layer.z_index = -11
+	_ramp_layer.painter = _paint_ramp_plates
+	_cargo_layer.add_child(_ramp_layer)
 	_carrier = StraddleCarrier.new()
 	_carrier.z_index = 11
 	_carrier.paint_crate = func(c: CanvasItem, rect: Rect2, item: Dictionary) -> void:
 		_paint_crate(c, rect, _fill_of(item))
-	_carrier.moved.connect(_redraw_cargo)
+	_carrier.moved.connect(_redraw_slots)
 	_world.add_child(_carrier)
 	_staging.take_carrier(_carrier)
 	_slot_layer = Layer.new()
@@ -5794,7 +5804,7 @@ func _deck_area() -> Rect2:
 
 
 func _on_door_moved(door: Door) -> void:
-	_light_map.touch(_seen_area().grow(PX * 4.0).has_point(door.position))
+	_light_map.touch(door.position)
 
 
 ## What the view shows of the deck, in pixels.
@@ -6486,8 +6496,6 @@ func _request_ramp() -> void:
 	if not open and _in_gangway():
 		return
 	ramp = 1 if open else 3
-	if _cargo_layer != null:
-		_cargo_layer.queue_redraw()
 
 
 ## The wall button that actuates the ramp, left of the cargo hatch (provisional primitive);
@@ -6617,12 +6625,9 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
 	for crate: Dictionary in _resting_crates():
 		_paint_crate(c, _crate_rect(crate.centre), _fill_of(crate.item))
-	if carrying_container < 0:
-		return
-	var item := _cargo_by_id(carrying_container)
-	if item.is_empty():
-		item = _staged_by_id(carrying_container)
-	_paint_crate(c, _crate_rect(_carried_centre()), _fill_of(item))
+	var carried := _carried_crate()
+	if not carried.is_empty():
+		_paint_crate(c, _crate_rect(carried.centre), _fill_of(carried.item))
 
 
 func _fill_of(item: Dictionary) -> float:
