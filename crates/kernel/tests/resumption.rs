@@ -180,7 +180,7 @@ fn alongside(joiner_fuel: i64, tick: u64) -> Kernel {
     kernel
 }
 
-/// RT-T01: the control values of section 3.8, computed outside the kernel.
+/// RT-T01: the control values of section 3.8.
 #[test]
 fn rt_t01_the_control_values_are_found_again() {
     // The cut, then a resumption.
@@ -190,14 +190,14 @@ fn rt_t01_the_control_values_are_found_again() {
     resume(&mut kernel, 20, number(AUBE), B1, LIMIT).expect("resumed");
     kernel.advance_to(100).expect("advanced");
     let (tick, done) = only(&kernel, ARRIVED);
-    assert_eq!(tick, 58);
-    close("duration", done["arrived_at"] - time(20), 2_269_781, 20);
-    close("burned", done["burned"], 2_761, 1);
+    assert_eq!(tick, 46);
+    close("duration", done["arrived_at"] - time(20), 1_520_285, 20);
+    close("burned", done["burned"], 1_605, 1);
 
     // The tow.
     let mut kernel = alongside(TANK, 60);
-    close("tug", fuel(&kernel, SECOURS, time(60)), 21_232, 1);
-    close("towed", fuel(&kernel, AUBE, time(60)), 23_270, 1);
+    close("tug", fuel(&kernel, SECOURS, time(60)), 22_340, 1);
+    close("towed", fuel(&kernel, AUBE, time(60)), 23_633, 1);
     assert_refused(&mut kernel, 60, "flight_acceleration_too_high", |k| {
         tow(k, 60, number(SECOURS), number(AUBE), B1, 9_811)
     });
@@ -206,8 +206,8 @@ fn rt_t01_the_control_values_are_found_again() {
     tow(&mut kernel, 60, number(SECOURS), number(AUBE), B1, 7_000).expect("towed");
     kernel.advance_to(70).expect("advanced");
     let at = position(&kernel, AUBE, time(70));
-    close("x towed", at.0, -4_122_100, 500);
-    close("y towed", at.1, 1_615_992, 500);
+    close("x towed", at.0, -13_342_971, 500);
+    close("y towed", at.1, -5_842_050, 500);
     // RT-I3: the towed vessel is where its tug is, flies its flight and burns nothing.
     for time_ms in [time(60), time(70), time(100)] {
         assert_eq!(
@@ -227,31 +227,31 @@ fn rt_t01_the_control_values_are_found_again() {
     assert_eq!(progress(SECOURS).origin, id(B1));
     kernel.advance_to(200).expect("advanced");
     let (tick, done) = only(&kernel, ARRIVED);
-    assert_eq!(tick, 132);
-    close("duration", done["arrived_at"] - time(60), 4_273_157, 20);
-    close("burned", done["burned"], 3_708, 1);
+    assert_eq!(tick, 113);
+    close("duration", done["arrived_at"] - time(60), 3_176_200, 20);
+    close("burned", done["burned"], 2_341, 1);
     let docked: Vec<u64> = recorded(&kernel, "vessel.docking.completed")
         .iter()
         .map(|fact| fact.tick())
         .collect();
-    assert_eq!(docked, [132, 132]);
+    assert_eq!(docked, [113, 113]);
 
     // A dry vessel receives fuel; both then leave.
     let mut kernel = dry_and_joined();
     let (tick, done) = only(&kernel, COMPLETED);
-    assert_eq!(tick, 84);
-    close("burned", done["burned"], 3_920, 1);
+    assert_eq!(tick, 97);
+    close("burned", done["burned"], 3_865, 1);
     transfer(&mut kernel, 118, number(SECOURS), number(AUBE), 8_000).expect("transferred");
     assert_eq!(fuel(&kernel, AUBE, time(118)), 8_000);
-    close("giver", fuel(&kernel, SECOURS, time(118)), 12_080, 1);
+    close("giver", fuel(&kernel, SECOURS, time(118)), 12_135, 1);
     resume(&mut kernel, 118, number(AUBE), B1, LIMIT).expect("resumed");
     resume(&mut kernel, 118, number(SECOURS), B1, LIMIT).expect("resumed");
     kernel.advance_to(400).expect("advanced");
     let mut arrivals = facts(&kernel, ARRIVED);
     arrivals.sort_by_key(|(_, fields)| fields["vessel_id"]);
-    for ((tick, done), burned) in arrivals.into_iter().zip([6_674, 6_674]) {
-        assert_eq!(tick, 210);
-        close("duration", done["arrived_at"] - time(118), 5_488_387, 20);
+    for ((tick, done), burned) in arrivals.into_iter().zip([6_555, 6_555]) {
+        assert_eq!(tick, 228);
+        close("duration", done["arrived_at"] - time(118), 6_570_520, 20);
         close("burned", done["burned"], burned, 1);
     }
 }
@@ -310,12 +310,12 @@ fn a_resumption_too_fast_to_stop_starts_with_a_turn() {
         .flight_progress(EntityId(AUBE), time(at + 5))
         .expect("asked")
         .expect("a flight");
-    let turn = flight.turn.expect("a turn");
     assert!(!flight.runs_dry);
-    assert!(flight.departure_ms < turn.end_ms && turn.end_ms < flight.switch_at_ms);
     // Continuous where the turn ends: less than the way of two milliseconds, at 100 km/s at most.
-    let before = position(&kernel, AUBE, turn.end_ms - 1);
-    let after = position(&kernel, AUBE, turn.end_ms + 1);
+    let turned_ms = flight.legs[1].start_ms;
+    assert!(flight.departure_ms < turned_ms && turned_ms < flight.arrival_ms);
+    let before = position(&kernel, AUBE, turned_ms - 1);
+    let after = position(&kernel, AUBE, turned_ms + 1);
     close("x", before.0, after.0, 200);
     close("y", before.1, after.1, 200);
 

@@ -12,6 +12,7 @@ use super::{
 };
 use crate::fact::EntityId;
 use crate::propulsion::SETPOINT_MAX;
+use crate::route::Manner;
 use crate::rule::DeclaredFact;
 use crate::space::OrbitalPoint;
 use crate::trajectory::{KICK, Motion, Trajectory, whole};
@@ -412,7 +413,7 @@ impl Flight {
         burn.acceleration_mm_s2 = Manual::acceleration(setpoint, trip.limit_mm_s2);
         let push = i128::from(burn.acceleration_mm_s2) * if backward { -1 } else { 1 };
         let kick = axis.map(|unit| (i128::from(unit) * push) << (KICK - AXIS));
-        let trajectory = Trajectory::constant(trip.motion(time_ms)?, kick, LONGEST_MS)?;
+        let trajectory = Trajectory::under(trip.motion(time_ms)?, kick, LONGEST_MS);
         let leg = Leg {
             vessel_to: trip.destination,
             burn,
@@ -469,9 +470,10 @@ impl Flight {
         let drift = trip.drift_at(time_ms)?;
         let mut taken = match trip.target {
             Some(target) => {
-                Self::interception_trip((trip.origin, Some(drift)), target, leg, around)?
+                let from = (trip.origin, Some(drift));
+                Self::interception_trip(from, target, Manner::Gentle(None), &leg, around)?
             }
-            None => Self::departure_trip(drift, leg, around)?,
+            None => Self::trip_home(drift, &leg, around)?,
         };
         if taken.runs_dry {
             return Err(FlightError::NoFeasiblePlan);

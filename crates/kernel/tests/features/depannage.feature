@@ -88,8 +88,8 @@ Fonctionnalité: Dépannage
 
     @simplification
     Exemple: Le dépanneur part dès l'appel
-      Quand le monde avance jusqu'au tick 14
-      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 14
+      Quand le monde avance jusqu'au tick 19
+      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 19
       Et "Entraide" vole vers "Aube"
 
     @simplification
@@ -97,19 +97,19 @@ Fonctionnalité: Dépannage
       Quand le monde avance jusqu'au tick 114
       Alors "Aube" vole vers "B1"
       Et "Entraide" vole vers "B1"
-      Et le réservoir de "Aube" contient 1221 kg, à 1 kg près
-      Et le réservoir de "Entraide" contient 11312 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 2997 kg, à 1 kg près
+      Et le réservoir de "Entraide" contient 11962 kg, à 1 kg près
 
     @simplification
     Exemple: Au retour, l'appel est levé, la facture payée et le plein du dépanneur refait
-      Quand le monde avance jusqu'au tick 253
+      Quand le monde avance jusqu'au tick 164
       Alors "Aube" est à quai à "B1"
       Et "Entraide" est à quai à "B1"
       Et aucun appel n'est en cours
-      Et le réservoir de "Aube" contient 496 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 538 kg, à 1 kg près
       Et le réservoir de "Entraide" contient 24000 kg
-      Et la caisse de "propriétaire de Aube" contient 65870 crédits
-      Et la caisse de "propriétaire de Entraide" contient 134130 crédits
+      Et la caisse de "propriétaire de Aube" contient 55030 crédits
+      Et la caisse de "propriétaire de Entraide" contient 144970 crédits
 
   Règle: Le propriétaire qui ne peut pas payer doit le reste (DE-S1)
     # Validée par JF le 2026-11-29
@@ -124,12 +124,12 @@ Fonctionnalité: Dépannage
 
     @simplification
     Exemple: Le dépanneur vient quand même, et le montant manquant devient une dette
-      Quand le monde avance jusqu'au tick 253
+      Quand le monde avance jusqu'au tick 164
       Alors "Aube" est à quai à "B1"
       Et la caisse de "propriétaire de Aube" contient 0 crédits
       Et les dettes de "propriétaire de Aube" sont
         | créancier                | montant |
-        | propriétaire de Entraide | 34130 |
+        | propriétaire de Entraide | 44970 |
 
   Règle: Après une autre panne, le vaisseau est remorqué jusqu'à la base (DE-S2)
     # Validée par JF le 2026-11-29
@@ -148,20 +148,20 @@ Fonctionnalité: Dépannage
 
     @simplification
     Exemple: Arrivé à couple, le dépanneur remorque le vaisseau
-      Quand le monde avance jusqu'au tick 58
+      Quand le monde avance jusqu'au tick 48
       Alors "Entraide" vole vers "B1"
       Et "Aube" est remorqué par "Entraide"
 
     @simplification
     Exemple: À la base, l'appel est levé et seul le carburant du dépanneur est facturé
-      Quand le monde avance jusqu'au tick 127
+      Quand le monde avance jusqu'au tick 88
       Alors "Aube" est à quai à "B1"
       Et "Entraide" est à quai à "B1"
       Et aucun appel n'est en cours
-      Et le réservoir de "Aube" contient 23270 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 23633 kg, à 1 kg près
       Et le réservoir de "Entraide" contient 24000 kg
-      Et la caisse de "propriétaire de Aube" contient 130770 crédits
-      Et la caisse de "propriétaire de Entraide" contient 69230 crédits
+      Et la caisse de "propriétaire de Aube" contient 159050 crédits
+      Et la caisse de "propriétaire de Entraide" contient 40950 crédits
 
   Règle: En vol, la propulsion du vaisseau est coupée au départ du dépanneur (DE-S3)
     # Validée par JF le 2026-11-29
@@ -185,9 +185,9 @@ Fonctionnalité: Dépannage
     @simplification
     Exemple: Le vaisseau pris en vol est ramené à la base
       Étant donné l'appel de détresse "system_failure" de "Aube" déclaré
-      Quand le monde avance jusqu'au tick 100
+      Quand le monde avance jusqu'au tick 60
       Alors "Aube" est à quai à "B1"
-      Et la caisse de "propriétaire de Entraide" contient 57630 crédits
+      Et la caisse de "propriétaire de Entraide" contient 30670 crédits
 
   Règle: Les appels sont servis dans leur ordre par le dépanneur capable le plus proche ; sinon ils attendent (DE-S4)
     # Validée par JF le 2026-11-29
@@ -272,8 +272,8 @@ Fonctionnalité: Dépannage
       Et l'appel de détresse "system_failure" de "Brume" déclaré
       Et le monde avancé jusqu'au tick 21
       Et l'appel de détresse "system_failure" de "Aube" déclaré
-      Quand le monde avance jusqu'au tick 115
-      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 115
+      Quand le monde avance jusqu'au tick 88
+      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 88
       Et "Brume" est à quai à "B1"
       Et "Entraide" vole vers "Aube"
 

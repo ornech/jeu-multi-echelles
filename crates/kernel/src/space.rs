@@ -16,7 +16,8 @@ use serde::{Serialize, Serializer};
 use crate::creation::EntityKind;
 use crate::fact::{EntityId, FactPayload, PlaceAnchor};
 use crate::market::as_pairs;
-use crate::trajectory::{self, Motion, Trajectory, whole};
+use crate::route::{Manner, Route, Stop};
+use crate::trajectory::{Motion, Trajectory, whole};
 
 use bodies::{Bodies, Body, Circle, Orbit, Rotation};
 
@@ -90,7 +91,7 @@ pub struct OrbitalPoint {
 pub struct TravelEstimate {
     pub duration_ms: i64,
     pub arrival_ms: i64,
-    /// When the thrust changes direction, from the departure.
+    /// When the vessel starts braking for good, from the departure.
     pub switch_ms: i64,
     /// Straight-line distance from the departure point to the arrival point.
     pub distance_m: i64,
@@ -276,6 +277,42 @@ struct Track<'a> {
     circles: Vec<Circle>,
 }
 
+/// A body a route goes round, moving in the frame of its system.
+pub(crate) struct Round {
+    name: String,
+    pub(crate) radius_m: i64,
+    circles: Vec<Circle>,
+}
+
+impl Round {
+    pub(crate) fn motion(&self, time_ms: i64) -> Result<Motion, SpaceError> {
+        motion(&self.circles, time_ms)
+    }
+
+    /// Test support of the routes: a body on an orbit given as in `orbit_motion`.
+    #[cfg(test)]
+    pub(crate) fn drawn(radius_m: i64, orbit: Option<(i64, i64, i64)>) -> Self {
+        Round {
+            name: String::new(),
+            radius_m,
+            circles: orbit_circles(orbit),
+        }
+    }
+}
+
+/// An end of a trip.
+#[derive(Clone, Copy)]
+pub(crate) enum TripEnd<'a> {
+    /// A place, left or reached gently.
+    Place((EntityId, Option<EntityKind>)),
+    /// What moves in the frame of the system of the place `near`, by the time of the world.
+    Moving {
+        near: (EntityId, Option<EntityKind>),
+        motion: &'a dyn Fn(i64) -> Result<Motion, SpaceError>,
+        manner: Manner<'a>,
+    },
+}
+
 /// The bodies and the places attached to them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Space {
@@ -286,6 +323,9 @@ pub(crate) struct Space {
     /// are the bodies just below them (specs/noyau/positions-des-etablissements.md, 3.1).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     deep_roots: BTreeSet<String>,
+    /// The bodies around each body: read from the orbits, not a part of the state.
+    #[serde(skip)]
+    satellites: BTreeMap<String, Vec<String>>,
 }
 
 impl Space {
@@ -434,6 +474,10 @@ impl Space {
                 {
                     let root = String::from(*root);
                     self.deep_roots.insert(root);
+                }
+                if let Some(orbit) = &orbit {
+                    let around = self.satellites.entry(orbit.center.clone()).or_default();
+                    around.push(body.clone());
                 }
                 self.bodies.insert(
                     body.clone(),
@@ -759,25 +803,30 @@ impl Space {
         Ok(nearest.map(|(_, obstacle)| obstacle))
     }
 
-    /// The tracks of two places of the same system.
-    fn same_system(
-        &self,
-        from: (EntityId, Option<EntityKind>),
-        to: (EntityId, Option<EntityKind>),
-    ) -> Result<(Track<'_>, Track<'_>), SpaceError> {
-        let (first, second) = (self.track(from)?, self.track(to)?);
-        if first.system != second.system {
-            return Err(SpaceError::DifferentCenter);
-        }
-        Ok((first, second))
+    /// The bodies of a system: the one at its origin, then those around it.
+    fn system_bodies(&self, system: &str) -> Result<Vec<Round>, SpaceError> {
+        let satellites = self.satellites.get(system);
+        core::iter::once(system)
+            .chain(satellites.into_iter().flatten().map(String::as_str))
+            .map(|name| {
+                let body = self.bodies.get(name).ok_or(SpaceError::UnknownBody)?;
+                let orbit = body.orbit.as_ref().filter(|_| name != system);
+                Ok(Round {
+                    name: name.into(),
+                    radius_m: body.radius_m,
+                    circles: orbit.map(Orbit::circle).into_iter().collect(),
+                })
+            })
+            .collect()
     }
 
-    /// The trajectory under continuous thrust to where the destination will be on arrival,
-    /// at the velocity it will have (specs/noyau/trajectoire-a-bascule-libre.md).
-    pub(crate) fn trajectory(
+    /// The trip under thrust between two ends of the same system, reached where the second one
+    /// will be then, at its velocity, round the bodies in the way
+    /// (specs/noyau/trajectoire-a-bascule-libre.md).
+    pub(crate) fn trip(
         &self,
-        from: (EntityId, Option<EntityKind>),
-        to: (EntityId, Option<EntityKind>),
+        from: TripEnd<'_>,
+        to: TripEnd<'_>,
         departure_ms: i64,
         acceleration_mm_s2: i64,
     ) -> Result<Trajectory, SpaceError> {
@@ -785,82 +834,38 @@ impl Space {
         if acceleration_mm_s2 <= 0 {
             return Err(SpaceError::BadAcceleration);
         }
-        let first = self.track(from)?;
-        let second = self.track(to)?;
+        let track = |end| match end {
+            TripEnd::Place(place) => self.track(place),
+            TripEnd::Moving { near, .. } => self.track(near),
+        };
+        let (first, second) = (track(from)?, track(to)?);
         // Two places at the same spot of the same body.
-        if first.body == second.body && first.attachment == second.attachment {
+        if let (TripEnd::Place(_), TripEnd::Place(_)) = (from, to)
+            && first.attachment == second.attachment
+        {
             return Err(SpaceError::SameBody);
         }
         if first.system != second.system {
             return Err(SpaceError::DifferentCenter);
         }
-        let arrival = |duration_ms| {
-            let arrival_ms = departure_ms
-                .checked_add(duration_ms)
-                .ok_or(SpaceError::Overflow)?;
-            motion(&second.circles, arrival_ms)
-        };
-        trajectory::solve(
-            motion(&first.circles, departure_ms)?,
-            arrival,
-            acceleration_mm_s2,
-        )
-    }
-
-    /// The trajectory from a place to where a vessel drifting in the frame of `near` will be,
-    /// at its velocity (specs/noyau/rendez-vous.md, section 3.4).
-    pub(crate) fn interception(
-        &self,
-        from: (EntityId, Option<EntityKind>),
-        drifting: Option<Motion>,
-        near: (EntityId, Option<EntityKind>),
-        target: impl Fn(i64) -> Result<Motion, SpaceError>,
-        departure_ms: i64,
-        acceleration_mm_s2: i64,
-    ) -> Result<Trajectory, SpaceError> {
-        check_time(departure_ms)?;
-        let (first, _) = self.same_system(from, near)?;
-        let arrival = |duration_ms| {
-            target(
-                departure_ms
-                    .checked_add(duration_ms)
-                    .ok_or(SpaceError::Overflow)?,
-            )
-        };
-        trajectory::solve(
-            match drifting {
-                Some(start) => start,
-                None => motion(&first.circles, departure_ms)?,
+        let bodies = self.system_bodies(first.system)?;
+        let (leaving, landing) = (first.on_circles(), second.on_circles());
+        let stop = |end, track: &Track<'_>, place| match end {
+            TripEnd::Place(_) => Stop {
+                motion: place,
+                manner: track.manner(&bodies),
             },
-            arrival,
-            acceleration_mm_s2,
-        )
-    }
-
-    /// The trajectory from a vessel drifting in the frame of `near` to where a place will be,
-    /// at its velocity (specs/noyau/reprise-et-remorquage.md, section 3.3).
-    pub(crate) fn departure(
-        &self,
-        near: (EntityId, Option<EntityKind>),
-        from: Motion,
-        to: (EntityId, Option<EntityKind>),
-        departure_ms: i64,
-        acceleration_mm_s2: i64,
-        curved: bool,
-    ) -> Result<Trajectory, SpaceError> {
-        check_time(departure_ms)?;
-        let (_, second) = self.same_system(near, to)?;
-        let arrival = |duration_ms| {
-            let arrival_ms = departure_ms
-                .checked_add(duration_ms)
-                .ok_or(SpaceError::Overflow)?;
-            motion(&second.circles, arrival_ms)
+            TripEnd::Moving { motion, manner, .. } => Stop { motion, manner },
         };
-        if curved {
-            trajectory::solve_curved(from, arrival, acceleration_mm_s2)
-        } else {
-            trajectory::solve(from, arrival, acceleration_mm_s2)
+        Route {
+            bodies: &bodies,
+            acceleration_mm_s2,
         }
+        .plan(
+            &stop(from, &first, &leaving),
+            &stop(to, &second, &landing),
+            departure_ms,
+        )
     }
 
     pub(crate) fn estimate(
@@ -870,14 +875,15 @@ impl Space {
         departure_ms: i64,
         acceleration_mm_s2: i64,
     ) -> Result<TravelEstimate, SpaceError> {
-        let trajectory = self.trajectory(from, to, departure_ms, acceleration_mm_s2)?;
+        let (from, to) = (TripEnd::Place(from), TripEnd::Place(to));
+        let trajectory = self.trip(from, to, departure_ms, acceleration_mm_s2)?;
         let duration_ms = trajectory.duration_ms;
         Ok(TravelEstimate {
             duration_ms,
             arrival_ms: departure_ms
                 .checked_add(duration_ms)
                 .ok_or(SpaceError::Overflow)?,
-            switch_ms: trajectory.switch_ms,
+            switch_ms: trajectory.braking_ms()?,
             distance_m: segment(trajectory.at(0)?.0, trajectory.at(duration_ms)?.0)?,
         })
     }
@@ -886,6 +892,24 @@ impl Space {
     #[cfg(feature = "test-support")]
     pub(crate) fn consulted(&self) -> usize {
         self.bodies.probe.bodies()
+    }
+}
+
+impl Track<'_> {
+    /// The motion of the place, by the time of the world.
+    fn on_circles(&self) -> impl Fn(i64) -> Result<Motion, SpaceError> + '_ {
+        |time_ms| motion(&self.circles, time_ms)
+    }
+
+    /// How a vessel leaves the place or comes to it: over the ground of its body, or straight
+    /// to a station.
+    fn manner<'b>(&self, bodies: &'b [Round]) -> Manner<'b> {
+        let body = bodies.iter().find(|body| body.name == self.body);
+        match (self.attachment.anchor, body) {
+            (PlaceAnchor::Centre, _) | (_, None) => Manner::Gentle(None),
+            (_, Some(body)) if self.attachment.distance_m <= body.radius_m => Manner::Grazing(body),
+            (_, Some(body)) => Manner::Gentle(Some(body)),
+        }
     }
 }
 
@@ -984,7 +1008,12 @@ pub(crate) fn orbit_motion(
     orbit: Option<(i64, i64, i64)>,
     time_ms: i64,
 ) -> Result<Motion, SpaceError> {
-    let circles: Vec<Circle> = orbit
+    motion(&orbit_circles(orbit), time_ms)
+}
+
+#[cfg(test)]
+fn orbit_circles(orbit: Option<(i64, i64, i64)>) -> Vec<Circle> {
+    orbit
         .map(
             |(radius_m, mean_motion_ndeg_per_day, initial_phase_ndeg)| Circle {
                 radius_m,
@@ -993,8 +1022,7 @@ pub(crate) fn orbit_motion(
             },
         )
         .into_iter()
-        .collect();
-    motion(&circles, time_ms)
+        .collect()
 }
 
 /// A circle a vessel travels around a place at a constant rate, from the point it enters it at
@@ -1028,6 +1056,18 @@ impl Ring {
         Ok(Motion {
             position_nm: [(px * x - py * y) / radius, (px * y + py * x) / radius],
             velocity_um_s: [speed(vx * x - vy * y)?, speed(vx * y + vy * x)?],
+        })
+    }
+
+    /// The same circle, told from where it passes at `time_ms`.
+    pub(crate) fn entered_at(&self, time_ms: i64) -> Result<Self, SpaceError> {
+        let metres = |nm: i128| i64::try_from(nm / NM_PER_M).map_err(|_| SpaceError::Overflow);
+        let [x_nm, y_nm] = self.motion(time_ms)?.position_nm;
+        Ok(Self {
+            start_ms: time_ms,
+            x_m: metres(x_nm)?,
+            y_m: metres(y_nm)?,
+            ..*self
         })
     }
 }

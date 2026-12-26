@@ -1220,13 +1220,12 @@ pub enum PilotState {
     Unavailable,
 }
 
-/// A turn flown from the departure for lack of room to stop: its thrust, and how it ends.
+/// A stretch of a flight under an even thrust, up to the start of the next one or the arrival.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PilotTurn {
-    pub end_ms: i64,
-    pub x_m: i64,
-    pub y_m: i64,
+pub struct PilotLeg {
+    pub start_ms: i64,
+    pub position_mm: [i64; 2],
     pub velocity_um_s: [i64; 2],
     pub thrust_nm_s2: [i64; 2],
 }
@@ -1250,13 +1249,8 @@ pub struct PilotFlight {
     pub end_ms: i64,
     pub departure_x_m: i64,
     pub departure_y_m: i64,
-    pub departure_velocity_um_s: [i64; 2],
-    pub arrival_velocity_um_s: [i64; 2],
-    /// Before and after the switch, (x, y) in nm/s^2.
-    pub thrust_nm_s2: [[i64; 2]; 2],
-    /// The turn the flight starts with, before the first of the two thrusts.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub turn: Option<PilotTurn>,
+    /// The whole way, one stretch after the other.
+    pub legs: Vec<PilotLeg>,
     pub departure_fuel_kg: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel_kg: i64,
@@ -1266,6 +1260,9 @@ pub struct PilotFlight {
     /// A clearance that brakes a vessel already launched: the jump starts at its arrival.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub braking: bool,
+    /// The approach after a jump: the vessel has just emerged where the flight starts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub emerged: bool,
     /// The thrust the pilot commands; none while the engine flies the plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manual: Option<PilotThrust>,

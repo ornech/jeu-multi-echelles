@@ -87,10 +87,10 @@ Fonctionnalité: Appels de détresse
     Exemple: Le vaisseau à sec appelle au tick de sa panne
       Étant donné le réservoir de "Aube" rempli de 1000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 14
+      Quand le monde avance jusqu'au tick 19
       Alors les appels en cours sont
         | vaisseau | nature          | transpondeur | heure (ms) |
-        | Aube     | fuel_exhaustion | 7700         | 840000 |
+        | Aube     | fuel_exhaustion | 7700         | 1140000 |
       Et l'appel de "Aube" a pour cause sa panne sèche
       Et "Aube" est à la dérive
 
@@ -108,7 +108,7 @@ Fonctionnalité: Appels de détresse
     Exemple: Un vaisseau qui arrive n'appelle pas
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 61
+      Quand le monde avance jusqu'au tick 77
       Alors aucun appel n'est en cours
 
   Règle: Un appel dure jusqu'à sa levée et peut changer de nature (DS-S3)
@@ -119,7 +119,7 @@ Fonctionnalité: Appels de détresse
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et l'appel de détresse "hull_leak" de "Aube" déclaré
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 61
+      Quand le monde avance jusqu'au tick 77
       Alors "Aube" est à quai à "P1"
       Et les appels en cours sont
         | vaisseau | nature    | transpondeur | heure (ms) |

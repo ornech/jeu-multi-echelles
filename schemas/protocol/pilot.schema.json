@@ -64,9 +64,7 @@
         "end_ms",
         "departure_x_m",
         "departure_y_m",
-        "departure_velocity_um_s",
-        "arrival_velocity_um_s",
-        "thrust_nm_s2",
+        "legs",
         "departure_fuel_kg",
         "end_fuel_kg"
       ],
@@ -117,72 +115,47 @@
         "departure_y_m": {
           "type": "integer"
         },
-        "departure_velocity_um_s": {
+        "legs": {
           "type": "array",
+          "minItems": 1,
+          "description": "The whole way: stretches under an even thrust, each up to the start of the next one or the arrival. Positions in mm, velocities in um/s, accelerations in nm/s2.",
           "items": {
-            "type": "integer"
-          },
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "arrival_velocity_um_s": {
-          "type": "array",
-          "items": {
-            "type": "integer"
-          },
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "thrust_nm_s2": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "integer"
-            },
-            "minItems": 2,
-            "maxItems": 2
-          },
-          "minItems": 2,
-          "maxItems": 2,
-          "description": "Accelerations before and after the switch, in nm/s2."
-        },
-        "turn": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "A turn flown from the departure for lack of room to stop, before the first of the two thrusts: its thrust, and the time, position and velocity of its end.",
-          "required": [
-            "end_ms",
-            "x_m",
-            "y_m",
-            "velocity_um_s",
-            "thrust_nm_s2"
-          ],
-          "properties": {
-            "end_ms": {
-              "type": "integer"
-            },
-            "x_m": {
-              "type": "integer"
-            },
-            "y_m": {
-              "type": "integer"
-            },
-            "velocity_um_s": {
-              "type": "array",
-              "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start_ms",
+              "position_mm",
+              "velocity_um_s",
+              "thrust_nm_s2"
+            ],
+            "properties": {
+              "start_ms": {
                 "type": "integer"
               },
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "thrust_nm_s2": {
-              "type": "array",
-              "items": {
-                "type": "integer"
+              "position_mm": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
               },
-              "minItems": 2,
-              "maxItems": 2
+              "velocity_um_s": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "thrust_nm_s2": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
             }
           }
         },
@@ -202,6 +175,10 @@
         "braking": {
           "type": "boolean",
           "description": "A clearance that brakes a vessel already launched: the jump starts at its arrival. Absent means false."
+        },
+        "emerged": {
+          "type": "boolean",
+          "description": "The approach after a jump: the vessel has just emerged where the flight starts. Absent means false."
         },
         "manual": {
           "type": "object",

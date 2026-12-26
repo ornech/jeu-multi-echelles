@@ -119,7 +119,7 @@ Les genres d'étape et les textes nouveaux sont dans le fichier `.po` de la cart
 
 ## 4. Simplifications
 
-Aucune n'est ajoutée au monde. La fiche d'un vaisseau en vol montre celles qu'elle donne à voir : `bodies_not_avoided`, `central_gravity_ignored`, `constant_acceleration`, `instant_docking`, `place_at_body_centre`, `surface_landing_ignored`. Conséquence visible : un vol qui part de la colonie commence au centre de Mars et reste environ un quart d'heure à l'intérieur du globe.
+Aucune n'est ajoutée au monde. La fiche d'un vaisseau en vol montre celles qu'elle donne à voir : `central_gravity_ignored`, `constant_acceleration`, `instant_docking`, `place_at_body_centre`, `surface_landing_ignored`.
 
 ## 5. Invariants
 

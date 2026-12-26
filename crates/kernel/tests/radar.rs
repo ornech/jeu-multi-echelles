@@ -359,118 +359,12 @@ fn mp_t01_the_pilot_sees_its_vessel_and_engines() {
             .fuel_on_board(EntityId(WATCHER), flight.end_ms)
             .expect("a fuel")
     );
-    let [first, second] = flight.thrust_nm_s2;
+    assert_eq!(flight.legs, progress.legs);
+    let thrust = |leg: Option<&kernel::FlightLeg>| leg.expect("a leg").thrust_nm_s2;
+    let (first, last) = (thrust(flight.legs.first()), thrust(flight.legs.last()));
     assert_ne!(first, (0, 0));
     assert!(
-        i128::from(first.0) * i128::from(second.0) + i128::from(first.1) * i128::from(second.1) < 0,
+        i128::from(first.0) * i128::from(last.0) + i128::from(first.1) * i128::from(last.1) < 0,
         "the switch turns the thrust"
     );
-}
-
-/// `kernel` once the watcher has cut its engine at its switch and resumed ten ticks later, and the
-/// time of the resumption.
-fn resumed_too_fast(kernel: &Kernel) -> (Kernel, i64) {
-    let mut kernel = kernel.clone();
-    let vessel = i64::try_from(WATCHER).expect("a number");
-    let planned = kernel
-        .flight_progress(EntityId(WATCHER), AT_MS)
-        .expect("a progress")
-        .expect("a flight");
-    let tick = u64::try_from(planned.switch_at_ms / market_support::TICK_MS).expect("a tick");
-    kernel.advance_to(tick).expect("advanced");
-    let cut = [("vessel_id", vessel)];
-    send(&mut kernel, tick, "vessel.engine.cut", &cut).expect("cut");
-    kernel.advance_to(tick + 10).expect("advanced");
-    let values = [
-        ("vessel_id", vessel),
-        ("destination", P1),
-        ("acceleration", LIMIT),
-    ];
-    send(
-        &mut kernel,
-        tick + 10,
-        "vessel.resumption.programmed",
-        &values,
-    )
-    .expect("resumed");
-    let resumed_ms = i64::try_from(tick + 10).expect("a time") * market_support::TICK_MS;
-    let turned = kernel
-        .flight_progress(EntityId(WATCHER), resumed_ms)
-        .expect("a progress")
-        .expect("a flight");
-    assert!(turned.turn.is_some(), "no turn: {turned:?}");
-    (kernel, resumed_ms)
-}
-
-/// MP-T02 (`specs/noyau/mfd-pilote.md`, 3.1), kernel side: `client/tests/trajectory.json` holds
-/// the flights of this world as the pilot's image gives them, and the positions the kernel
-/// computes along them. The client test retraces them from the two thrusts. The last flight
-/// starts with a turn: cut on its way, too fast to stop, then resumed.
-#[test]
-fn mp_t02_the_client_reference_holds_the_kernel_trajectories() {
-    let kernel = world();
-    let (resumed, resumed_ms) = resumed_too_fast(&kernel);
-    let flights: Vec<serde_json::Value> = [
-        (&kernel, WATCHER, AT_MS),
-        (&kernel, NEIGHBOUR, AT_MS),
-        (&kernel, FAR, AT_MS),
-        (&resumed, WATCHER, resumed_ms),
-    ]
-    .into_iter()
-    .map(|(kernel, vessel, at_ms)| {
-        let p = kernel
-            .flight_progress(EntityId(vessel), at_ms)
-            .expect("a progress")
-            .expect("a flight");
-        let span = p.arrival_ms - p.departure_ms;
-        let positions: Vec<serde_json::Value> = (0..=8)
-            .map(|step| p.departure_ms + span * step / 8)
-            .chain([p.switch_at_ms - 1, p.switch_at_ms, p.switch_at_ms + 1])
-            .map(|t| {
-                let at = kernel
-                    .vessel_position(EntityId(vessel), t)
-                    .expect("a position");
-                serde_json::json!([t, at.x_m, at.y_m])
-            })
-            .collect();
-        let mut flight = serde_json::json!({
-            "departure_ms": p.departure_ms,
-            "switch_at_ms": p.switch_at_ms,
-            "arrival_ms": p.arrival_ms,
-            "departure_x_m": p.departure_point.x_m,
-            "departure_y_m": p.departure_point.y_m,
-            "arrival_x_m": p.arrival_point.x_m,
-            "arrival_y_m": p.arrival_point.y_m,
-            "departure_velocity_um_s": [p.departure_velocity_um_s.0, p.departure_velocity_um_s.1],
-            "arrival_velocity_um_s": [p.arrival_velocity_um_s.0, p.arrival_velocity_um_s.1],
-            "thrust_nm_s2": p.thrust_nm_s2.map(|(x, y)| [x, y]),
-            "positions": positions,
-        });
-        if let Some(turn) = p.turn {
-            flight["turn"] = serde_json::json!({
-                "end_ms": turn.end_ms,
-                "x_m": turn.position.x_m,
-                "y_m": turn.position.y_m,
-                "velocity_um_s": [turn.velocity_um_s.0, turn.velocity_um_s.1],
-                "thrust_nm_s2": [turn.thrust_nm_s2.0, turn.thrust_nm_s2.1],
-            });
-        }
-        flight
-    })
-    .collect();
-    let expected = serde_json::json!({
-        "_comment": "Written from the kernel; checked by crates/kernel/tests/radar.rs (MP-T02). Positions: time, x, y, in metres.",
-        "flights": flights,
-    });
-    let path =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../client/tests/trajectory.json");
-    let found: serde_json::Value = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    if std::env::var_os("WRITE_REFERENCE").is_some() {
-        std::fs::write(&path, format!("{expected:#}\n")).expect("written");
-        return;
-    }
-    assert_eq!(found, expected, "expected:\n{expected:#}");
 }

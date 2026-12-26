@@ -72,7 +72,7 @@ Statut : RÉEL, source `naifgenerickernels`, avec la marque provisoire.
 
 Constats sur ces valeurs :
 
-- au temps 0, l'écart angulaire des deux lunes est d'environ 155° : la ligne droite entre elles traverse Mars ;
+- au temps 0, l'écart angulaire des deux lunes est d'environ 155° : la ligne droite entre elles traverse Mars, que le trajet contourne ;
 - le mouvement moyen de l'export est un élément instantané à la date commune ; la période de rotation, dans le même export, donne environ 1 128,84° par jour pour Phobos (contre 1 127,97°) et 285,16° pour Deimos (contre 285,14°). L'écart au ciel réel grandit donc avec le temps, surtout pour Phobos.
 
 ### 3.3 Faits
@@ -119,7 +119,6 @@ Le résultat est une **estimation** : la demander n'écrit aucun fait.
 | `circular_orbit` | cercle parcouru à vitesse constante | orbite à deux corps (ellipse), puis éphémérides |
 | `common_orbital_plane` | toutes les orbites d'un corps central dans un même plan | orientation propre de chaque orbite |
 | `place_at_body_centre` | un lieu rattaché est au centre de son corps | position au sol ou en orbite |
-| `bodies_not_avoided` | la trajectoire ignore les astres et peut les traverser | contournement |
 | `central_gravity_ignored` | gravité du corps central ignorée | trajectoire sous gravité |
 | `surface_landing_ignored` | atterrissage, décollage, atmosphère et pesanteur d'un corps central ignorés | phases de descente et de montée |
 
@@ -225,7 +224,7 @@ PO-T12 et PO-T13 lisent l'export, absent du dépôt : ils s'exécutent là où i
 | PO-S1 | La distance entre la station B1 et une station sur Phobos change d'une heure à l'autre. |
 | PO-S2 | La durée d'un trajet tient compte de l'endroit où sera la destination à l'arrivée. |
 | PO-S3 | Une accélération plus faible allonge le trajet. |
-| PO-S4 | Un trajet reste possible quand la trajectoire traverse Mars. |
+| PO-S4 | Un trajet contourne Mars quand elle est sur la route. |
 | PO-S5 | Un trajet vers un lieu non rattaché est refusé. |
 
 ## 6. Cas limites

@@ -34,12 +34,12 @@ L'ordre de saut porte, pour un tel astre, `altitude_m` (au-dessus du rayon moyen
 ### 3.3 Insertion et cercle
 
 1. Le vaisseau émerge du côté d'où il vient, à la limite de la zone de contrôle, ou à mi-chemin si le lieu quitté est plus proche, et jamais à moins d'un quart de rayon de son orbite.
-2. Il glisse en ligne droite, en `approach_duration` (trente minutes), jusqu'au point où cette droite touche le cercle, dans le sens demandé : il n'y a pas de virage à l'arrivée. Aucun carburant n'est brûlé, comme pour l'approche d'une station après un saut (simplification de la règle 6 de `saut-et-emergence.md`).
+2. Il rejoint le cercle en `approach_duration` (trente minutes), dans le sens demandé et à la vitesse du cercle, par un trajet qui contourne l'astre (`trajectoire-a-bascule-libre.md`, 3.6). Aucun carburant n'est brûlé, comme pour l'approche d'une station après un saut (simplification de la règle 6 de `saut-et-emergence.md`).
 3. Il suit ensuite le cercle, à la vitesse que donne la masse de l'astre : *n*² = *GM* / *r*³. Il accompagne l'astre dans son propre mouvement.
-4. Du glissement ou du cercle, le vaisseau repart par un saut, sans dégagement ni freinage, ou par un vol ordinaire.
+4. De l'approche ou du cercle, le vaisseau repart par un saut, sans dégagement ni freinage, ou par un vol ordinaire.
 5. Un vaisseau qui en rejoint un autre en orbite tourne avec lui.
 
-Le message `pilot` porte `vessel.orbit` pendant le glissement et sur le cercle, et un `flight` sans poussée pendant le glissement seulement.
+Le message `pilot` porte `vessel.orbit` pendant l'approche et sur le cercle, et un `flight` sans poussée pendant l'approche seulement.
 
 ### 3.4 Pages et vue du poste de pilotage
 

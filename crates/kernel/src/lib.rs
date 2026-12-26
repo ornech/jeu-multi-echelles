@@ -58,6 +58,7 @@ mod reputation;
 mod rescue;
 mod retention;
 mod rng;
+mod route;
 mod routine;
 mod rule;
 mod shipyard;
@@ -67,6 +68,7 @@ mod speech;
 mod supply;
 mod time;
 mod trajectory;
+mod vector;
 mod zero_state;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
@@ -183,5 +185,5 @@ pub use supply::{Supply, SupplyError};
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,
 };
-pub use trajectory::TurnEnd;
+pub use trajectory::FlightLeg;
 pub use zero_state::{ZeroObjectError, ZeroStateError, is_zero_state_declaration};

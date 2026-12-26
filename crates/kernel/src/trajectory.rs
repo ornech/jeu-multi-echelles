@@ -1,11 +1,14 @@
-//! The free-switch trajectory between two moving places
+//! Trajectories under constant thrusts, and the free switch between two moving places
 //! (specs/noyau/trajectoire-a-bascule-libre.md): full thrust in one direction, then from the
 //! switch instant in a second one, from the position and velocity of the departure to those of
-//! the arrival. Integers only; no value of the world.
+//! the arrival. `route` puts them together round the bodies. Integers only; no value of the world.
+
+use alloc::vec::Vec;
 
 use serde::{Serialize, Serializer};
 
 use crate::space::{OrbitalPoint, SpaceError};
+use crate::vector::{UNIT, dot, length, unit};
 
 /// Fraction bits of the dimensionless terms of section 3.2.
 const Q: u32 = 60;
@@ -18,7 +21,10 @@ const FINE: u32 = 16;
 const DIVISOR_BITS: u32 = 66;
 /// A duration is found by doubling 1 ms at most this many times.
 const MAX_DOUBLINGS: u32 = 40;
+/// The way at the speed of both ends is looked for this many times: the arrival moves.
+const MAX_GUESSES: u32 = 8;
 const NM_PER_M: i128 = 1_000_000_000;
+const NM_PER_MM: i128 = 1_000_000;
 /// The thrust of a turn, in fifths: against the speed, and aside.
 const TURN_FIFTHS: [i128; 2] = [4, 3];
 /// The share of its speed the longest turn takes off, in quarters.
@@ -34,6 +40,16 @@ pub(crate) struct Motion {
     pub(crate) position_nm: [i128; 2],
     /// (x, y) in micrometres per second.
     pub(crate) velocity_um_s: [i64; 2],
+}
+
+impl Motion {
+    /// `other`, told from this one, in the frame of this one.
+    pub(crate) fn plus(&self, other: &Motion) -> Motion {
+        Motion {
+            position_nm: [0, 1].map(|axis| self.position_nm[axis] + other.position_nm[axis]),
+            velocity_um_s: [0, 1].map(|axis| self.velocity_um_s[axis] + other.velocity_um_s[axis]),
+        }
+    }
 }
 
 /// The canonical form holds no integer above 64 bits: whole metres, then nanometres.
@@ -58,40 +74,78 @@ struct Split {
     second: [i128; 2],
 }
 
-/// A thrust aside flown first, when the way left is too short to stop in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct Turn {
-    /// The departure.
-    from: Motion,
-    duration_ms: i64,
+impl Split {
+    /// The flight under both thrusts, each told from the end it leads from or to: the ends are
+    /// exact.
+    fn legs(&self, from: Motion, to: Motion, duration_ms: i64) -> [Leg; 2] {
+        // A share of at most one, of a duration below 2^41.
+        let switch_ms = ((self.share * i128::from(duration_ms) + ONE / 2) >> Q) as i64;
+        [
+            Leg {
+                start_ms: 0,
+                end_ms: switch_ms,
+                told_ms: 0,
+                told: from,
+                kick: self.first,
+            },
+            Leg {
+                start_ms: switch_ms,
+                end_ms: duration_ms,
+                told_ms: duration_ms,
+                told: to,
+                kick: self.second,
+            },
+        ]
+    }
+}
+
+/// A stretch flown under one thrust, told from the motion at one instant of it. Times are from the
+/// departure of the trajectory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+struct Leg {
+    start_ms: i64,
+    end_ms: i64,
+    told_ms: i64,
+    told: Motion,
     /// Acceleration, in units of 2^-40 mm/s^2.
-    #[serde(skip)]
+    #[serde(serialize_with = "in_kicks")]
     kick: [i128; 2],
 }
 
-/// How the turn that starts a trajectory ends: `thrust_nm_s2` led there from the departure.
+impl Leg {
+    /// The same leg, flown `spent_ms` later.
+    fn later(self, spent_ms: i64) -> Self {
+        Leg {
+            start_ms: self.start_ms + spent_ms,
+            end_ms: self.end_ms + spent_ms,
+            told_ms: self.told_ms + spent_ms,
+            ..self
+        }
+    }
+}
+
+/// A thrust stays far below 2^63 units.
+fn in_kicks<S: Serializer>(kick: &[i128; 2], serializer: S) -> Result<S::Ok, S::Error> {
+    kick.map(|axis| axis as i64).serialize(serializer)
+}
+
+/// A leg as the views show it: where it starts, how fast, and its thrust. Times are those of the
+/// world once the flight has given its departure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TurnEnd {
+pub struct FlightLeg {
+    pub start_ms: i64,
     pub end_ms: i64,
-    pub position: OrbitalPoint,
+    /// Finer than a metre: the last ones of a docking are flown in sight of the berth.
+    pub position_mm: (i64, i64),
     pub velocity_um_s: (i64, i64),
     pub thrust_nm_s2: (i64, i64),
 }
 
-/// A trajectory: its ends and its duration give all the rest, so they alone are serialized.
+/// A trajectory: legs one after the other, the first from the departure, the last to the arrival.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Trajectory {
-    /// Flown before `from`, which is then where it ends.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    turn: Option<Turn>,
-    from: Motion,
-    to: Motion,
+    legs: Vec<Leg>,
     pub(crate) duration_ms: i64,
-    /// From the departure.
-    #[serde(skip)]
-    pub(crate) switch_ms: i64,
-    #[serde(skip)]
-    split: Split,
 }
 
 /// `num / den` in units of 2^-60, for `|num| <= den` and a positive `den`.
@@ -177,8 +231,21 @@ pub(crate) fn solve(
         let split = split(&from, &end, duration_ms, acceleration_mm_s2)?;
         Ok::<_, SpaceError>(split.map(|split| (duration_ms, end, split)))
     };
+    // A vessel that keeps its speed gets there at once: slower, it would have to come back.
+    let mut kept = None;
+    let mut guess = cruise(&from, &to(0)?);
+    for _ in 0..MAX_GUESSES {
+        let Some(duration_ms) = guess.filter(|&guess| kept.is_none() && guess > 0) else {
+            break;
+        };
+        kept = tried(duration_ms)?;
+        guess = cruise(&from, &to(duration_ms)?);
+    }
     let (mut short, mut long, mut doublings) = (0, 1, 0);
     let mut found = loop {
+        if let Some(kept) = kept.take_if(|kept| kept.0 <= long) {
+            break kept;
+        }
         if let Some(found) = tried(long)? {
             break found;
         }
@@ -196,44 +263,34 @@ pub(crate) fn solve(
         }
     }
     let (duration_ms, to, split) = found;
-    // A share of at most one, of a duration below 2^41.
-    let switch_ms = ((split.share * i128::from(duration_ms) + ONE / 2) >> Q) as i64;
-    Ok(Trajectory {
-        turn: None,
-        from,
-        to,
-        duration_ms,
-        switch_ms,
-        split,
-    })
+    let mut made = Trajectory::starting(from);
+    for leg in split.legs(from, to, duration_ms) {
+        made.push(leg);
+    }
+    Ok(made)
 }
 
-/// The trajectory from `from` like `solve`, but for a vessel that cannot stop in the way left to
-/// it: rather than overshoot on a straight line and come back on it, it first pushes aside, away
-/// from the place, and curves round to it. The turn lasts in proportion to the distance missing.
-pub(crate) fn solve_curved(
+/// How long the way between two motions takes at the mean of their velocities; none when they do
+/// not lead there.
+fn cruise(from: &Motion, to: &Motion) -> Option<i64> {
+    let way = [0, 1].map(|axis| to.position_nm[axis] - from.position_nm[axis]);
+    let twice = [0, 1]
+        .map(|axis| i128::from(from.velocity_um_s[axis]) + i128::from(to.velocity_um_s[axis]));
+    let speed = dot(unit(way), twice) >> UNIT;
+    (speed > 0)
+        .then(|| i64::try_from(2 * length(way) / speed).ok())
+        .flatten()
+        .filter(|&duration_ms| duration_ms < 1 << MAX_DOUBLINGS)
+}
+
+/// The turn a vessel at `from` starts with when it cannot stop in the way left to a place at `to`:
+/// rather than overshoot on a straight line and come back on it, it first pushes aside, away from
+/// the place, and curves round to it. The turn lasts in proportion to the distance missing.
+pub(crate) fn turn(
     from: Motion,
-    to: impl Fn(i64) -> Result<Motion, SpaceError>,
+    to: &Motion,
     acceleration_mm_s2: i64,
-) -> Result<Trajectory, SpaceError> {
-    let Some(turn) = turn(from, &to(0)?, acceleration_mm_s2)? else {
-        return solve(from, to, acceleration_mm_s2);
-    };
-    let (position_nm, velocity) = moved(&turn.from, turn.kick, turn.duration_ms)?;
-    let turned = Motion {
-        position_nm,
-        velocity_um_s: in_um_s(velocity)?,
-    };
-    let spent = turn.duration_ms;
-    let mut trajectory = solve(turned, |left| to(spent + left), acceleration_mm_s2)?;
-    trajectory.duration_ms += spent;
-    trajectory.switch_ms += spent;
-    trajectory.turn = Some(turn);
-    Ok(trajectory)
-}
-
-/// The turn a vessel at `from` needs to reach a place at `to`, none when it has room to stop.
-fn turn(from: Motion, to: &Motion, acceleration_mm_s2: i64) -> Result<Option<Turn>, SpaceError> {
+) -> Result<Option<Trajectory>, SpaceError> {
     let (mut way, mut speeds) = ([0i128; 2], [0i128; 2]);
     for axis in 0..2 {
         way[axis] = to.position_nm[axis]
@@ -289,11 +346,8 @@ fn turn(from: Motion, to: &Motion, acceleration_mm_s2: i64) -> Result<Option<Tur
             .map(|product| product / (5 * speed))
             .ok_or(SpaceError::Overflow)
     };
-    Ok(Some(Turn {
-        from,
-        duration_ms,
-        kick: [kick(speeds[0], -speeds[1])?, kick(speeds[1], speeds[0])?],
-    }))
+    let kick = [kick(speeds[0], -speeds[1])?, kick(speeds[1], speeds[0])?];
+    Ok(Some(Trajectory::under(from, kick, duration_ms)))
 }
 
 /// `span` ms after `end`, or before it when negative, under `kick`: the position in nm, and the
@@ -328,74 +382,114 @@ fn in_nm_s2(kick: [i128; 2]) -> Result<(i64, i64), SpaceError> {
 }
 
 impl Trajectory {
-    /// The accelerations before and after the switch, as (x, y) in nm/s^2, rounded.
-    pub(crate) fn thrusts_nm_s2(&self) -> Result<[(i64, i64); 2], SpaceError> {
-        Ok([in_nm_s2(self.split.first)?, in_nm_s2(self.split.second)?])
-    }
-
-    /// The end of the turn it starts with, if any.
-    pub(crate) fn turn_end(&self) -> Result<Option<TurnEnd>, SpaceError> {
-        let Some(turn) = &self.turn else {
-            return Ok(None);
-        };
-        let [x_m, y_m] = self.from.position_nm;
-        let [x, y] = self.from.velocity_um_s;
-        Ok(Some(TurnEnd {
-            end_ms: turn.duration_ms,
-            position: OrbitalPoint {
-                x_m: whole(x_m, NM_PER_M)?,
-                y_m: whole(y_m, NM_PER_M)?,
-            },
-            velocity_um_s: (x, y),
-            thrust_nm_s2: in_nm_s2(turn.kick)?,
-        }))
-    }
-
-    /// The velocities at the departure and at the arrival, as (x, y) in um/s.
-    pub(crate) fn end_velocities_um_s(&self) -> [(i64, i64); 2] {
-        let start = self.turn.as_ref().map_or(&self.from, |turn| &turn.from);
-        [start.velocity_um_s, self.to.velocity_um_s].map(|[x, y]| (x, y))
-    }
-
-    /// One thrust all along, from `from`: what a pilot commands by hand
+    /// One thrust from `from`: the start of a longer trajectory, or what a pilot commands by hand
     /// (specs/noyau/pilotage-auto-manuel.md). `kick` is in units of 2^-40 mm/s^2.
-    pub(crate) fn constant(
-        from: Motion,
-        kick: [i128; 2],
-        duration_ms: i64,
-    ) -> Result<Self, SpaceError> {
-        let (position_nm, velocity) = moved(&from, kick, duration_ms)?;
-        Ok(Self {
-            turn: None,
-            from,
-            to: Motion {
-                position_nm,
-                velocity_um_s: in_um_s(velocity)?,
-            },
-            duration_ms,
-            switch_ms: duration_ms,
-            split: Split {
-                share: ONE,
-                first: kick,
-                second: kick,
-            },
-        })
+    pub(crate) fn under(from: Motion, kick: [i128; 2], duration_ms: i64) -> Self {
+        let mut made = Self {
+            legs: Vec::new(),
+            duration_ms: 0,
+        };
+        made.push(Leg {
+            start_ms: 0,
+            end_ms: duration_ms,
+            told_ms: 0,
+            told: from,
+            kick,
+        });
+        made
+    }
+
+    /// A trajectory of no duration yet, to go on from.
+    pub(crate) fn starting(from: Motion) -> Self {
+        Self::under(from, [0, 0], 0)
+    }
+
+    pub(crate) fn end(&self) -> Result<Motion, SpaceError> {
+        self.motion(self.duration_ms)
+    }
+
+    /// Goes on to `to`, reached `at_ms` after the departure. False, and nothing changes, when the
+    /// thrust cannot make it in that time.
+    pub(crate) fn join(
+        &mut self,
+        to: Motion,
+        at_ms: i64,
+        acceleration_mm_s2: i64,
+    ) -> Result<bool, SpaceError> {
+        let (from, span) = (self.end()?, at_ms - self.duration_ms);
+        let split = match span {
+            1.. => split(&from, &to, span, acceleration_mm_s2)?,
+            _ => None,
+        };
+        let Some(split) = split else {
+            return Ok(false);
+        };
+        let spent = self.duration_ms;
+        for leg in split.legs(from, to, span) {
+            self.push(leg.later(spent));
+        }
+        Ok(true)
+    }
+
+    /// When the vessel starts braking for good: from then on, every thrust leaves it closer to
+    /// the velocity it has at the end.
+    pub(crate) fn braking_ms(&self) -> Result<i64, SpaceError> {
+        let end = self.end()?.velocity_um_s.map(i128::from);
+        let excess = |time_ms| {
+            let speed = self.motion(time_ms)?.velocity_um_s.map(i128::from);
+            Ok((0..2)
+                .map(|axis| (speed[axis] - end[axis]).saturating_pow(2))
+                .fold(0, i128::saturating_add))
+        };
+        let mut from = self.duration_ms;
+        for leg in self.legs.iter().rev() {
+            if excess(leg.start_ms)? <= excess(leg.end_ms)? {
+                break;
+            }
+            from = leg.start_ms;
+        }
+        Ok(from)
+    }
+
+    /// The first thrust and the last one.
+    pub(crate) fn outer_kicks(&self) -> [[i128; 2]; 2] {
+        [self.legs[0].kick, self.legs[self.legs.len() - 1].kick]
+    }
+
+    /// An empty leg is none, unless the trajectory has no other.
+    fn push(&mut self, leg: Leg) {
+        if leg.end_ms > leg.start_ms {
+            if self.duration_ms == 0 {
+                self.legs.clear();
+            }
+        } else if !self.legs.is_empty() {
+            return;
+        }
+        self.duration_ms = leg.end_ms;
+        self.legs.push(leg);
+    }
+
+    /// This trajectory, then `next`, which starts where it ends.
+    pub(crate) fn then(mut self, next: Self) -> Self {
+        let spent = self.duration_ms;
+        for leg in next.legs {
+            self.push(leg.later(spent));
+        }
+        self
+    }
+
+    /// The leg flown `elapsed_ms` after the departure.
+    fn leg(&self, elapsed_ms: i64) -> &Leg {
+        let after = self.legs.partition_point(|leg| leg.end_ms <= elapsed_ms);
+        &self.legs[after.min(self.legs.len() - 1)]
     }
 
     /// Position in nm and velocity in units of 2^-16 um/s, `elapsed_ms` after the departure,
     /// within the duration.
     fn flown(&self, elapsed_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceError> {
         let elapsed = elapsed_ms.clamp(0, self.duration_ms);
-        let turned = self.turn.as_ref().map_or(0, |turn| turn.duration_ms);
-        // Before the switch, from the departure or the end of the turn; after it, back from the
-        // arrival.
-        let early = elapsed < self.duration_ms && elapsed <= self.switch_ms;
-        let (end, kick, span) = match &self.turn {
-            Some(turn) if elapsed < turned => (&turn.from, turn.kick, elapsed),
-            _ if early => (&self.from, self.split.first, elapsed - turned),
-            _ => (&self.to, self.split.second, elapsed - self.duration_ms),
-        };
-        moved(end, kick, span)
+        let leg = self.leg(elapsed);
+        moved(&leg.told, leg.kick, elapsed - leg.told_ms)
     }
 
     /// Position and velocity `elapsed_ms` after the departure, as another trajectory starts
@@ -413,14 +507,72 @@ impl Trajectory {
     pub(crate) fn at(&self, elapsed_ms: i64) -> Result<(OrbitalPoint, (i64, i64)), SpaceError> {
         let (position, velocity) = self.flown(elapsed_ms)?;
         let speed = |axis: usize| whole(velocity[axis] >> FINE, 1_000);
-        Ok((
-            OrbitalPoint {
-                x_m: whole(position[0], NM_PER_M)?,
-                y_m: whole(position[1], NM_PER_M)?,
-            },
-            (speed(0)?, speed(1)?),
-        ))
+        Ok((in_metres(position)?, (speed(0)?, speed(1)?)))
     }
+
+    /// The legs as the views show them, for a flight that left at `departure_ms`.
+    pub(crate) fn legs(&self, departure_ms: i64) -> Result<Vec<FlightLeg>, SpaceError> {
+        self.legs
+            .iter()
+            .map(|leg| {
+                let (position, velocity) = moved(&leg.told, leg.kick, leg.start_ms - leg.told_ms)?;
+                let [x, y] = in_um_s(velocity)?;
+                Ok(FlightLeg {
+                    start_ms: departure_ms + leg.start_ms,
+                    end_ms: departure_ms + leg.end_ms,
+                    position_mm: (
+                        whole(position[0], NM_PER_MM)?,
+                        whole(position[1], NM_PER_MM)?,
+                    ),
+                    velocity_um_s: (x, y),
+                    thrust_nm_s2: in_nm_s2(leg.kick)?,
+                })
+            })
+            .collect()
+    }
+
+    /// How long a thrust at `acceleration_mm_s2` burns what this trajectory burns in its first
+    /// `elapsed_ms`: a gentler leg counts for less. In milliseconds, rounded up.
+    pub(crate) fn thrust_ms(&self, elapsed_ms: i64, acceleration_mm_s2: i64) -> i64 {
+        const FULL: u128 = 1 << KICK;
+        let full = i128::from(acceleration_mm_s2.max(1));
+        let pushed: u128 = self
+            .legs
+            .iter()
+            .map(|leg| {
+                let flown = elapsed_ms.min(leg.end_ms) - leg.start_ms;
+                // Divided before the square, which no thrust makes overflow.
+                let [x, y] = leg.kick.map(|part| (part / full).unsigned_abs());
+                (x * x + y * y).isqrt() * u128::from(flown.max(0).unsigned_abs())
+            })
+            .sum();
+        // The rounding of a thrust at full acceleration must not cost a millisecond more.
+        let slack = FULL / 1_000;
+        i64::try_from(pushed.saturating_sub(slack).div_ceil(FULL)).unwrap_or(i64::MAX)
+    }
+
+    /// The first instant, in milliseconds from the departure, by which this trajectory has burned
+    /// what `thrust_ms` at `acceleration_mm_s2` burns.
+    pub(crate) fn burned_after(&self, thrust_ms: i64, acceleration_mm_s2: i64) -> i64 {
+        let (mut early, mut late) = (0, self.duration_ms);
+        while early < late {
+            let middle = early + (late - early) / 2;
+            if self.thrust_ms(middle, acceleration_mm_s2) >= thrust_ms {
+                late = middle;
+            } else {
+                early = middle + 1;
+            }
+        }
+        late
+    }
+}
+
+/// A position in nm, in whole metres.
+fn in_metres(position_nm: [i128; 2]) -> Result<OrbitalPoint, SpaceError> {
+    Ok(OrbitalPoint {
+        x_m: whole(position_nm[0], NM_PER_M)?,
+        y_m: whole(position_nm[1], NM_PER_M)?,
+    })
 }
 
 /// A velocity in units of 2^-16 um/s, in um/s.
@@ -442,6 +594,7 @@ pub(crate) fn whole(value: i128, unit: i128) -> Result<i64, SpaceError> {
 mod tests {
     use super::*;
     use crate::rng::philox4x64_10;
+    use crate::route::{Manner, Route, Stop};
     use crate::space::orbit_motion;
     use alloc::vec::Vec;
 
@@ -490,13 +643,20 @@ mod tests {
             assert_eq!(found.at(0).unwrap(), rounded(&start), "draw {i}");
             assert_eq!(found.at(found.duration_ms).unwrap(), rounded(&end), "{i}");
             // Both thrusts at the switch lead to the same place at the same velocity.
-            let switch = found.switch_ms;
-            assert!((0..=found.duration_ms).contains(&switch), "draw {i}");
-            let other = Trajectory {
-                switch_ms: switch - 1,
-                ..found.clone()
+            let legs = &found.legs;
+            assert!(legs.len() <= 2, "draw {i}");
+            assert_eq!((legs[0].start_ms, legs[0].told), (0, start), "draw {i}");
+            let switch = legs[legs.len() - 1].start_ms;
+            let seen = |leg: &Leg| {
+                let (position, velocity) =
+                    moved(&leg.told, leg.kick, switch - leg.told_ms).unwrap();
+                let motion = Motion {
+                    position_nm: position,
+                    velocity_um_s: in_um_s(velocity).unwrap(),
+                };
+                rounded(&motion)
             };
-            let (early, late) = (found.at(switch).unwrap(), other.at(switch).unwrap());
+            let (early, late) = (seen(&legs[0]), seen(&legs[legs.len() - 1]));
             assert!(early.0.x_m.abs_diff(late.0.x_m) <= 1, "draw {i}");
             assert!(early.0.y_m.abs_diff(late.0.y_m) <= 1, "draw {i}");
             // Half a millisecond of rounding of the switch, under both thrusts.
@@ -506,10 +666,37 @@ mod tests {
             // Neither thrust is above the programmed acceleration, to a millionth: the
             // duration is rounded up to the millisecond.
             let limit = (i128::from(acceleration) << KICK) / 1_000_000 * 1_000_001;
-            for [x, y] in [found.split.first, found.split.second] {
+            for [x, y] in found.outer_kicks() {
                 let (x, y) = (x >> 8, y >> 8);
                 assert!(x * x + y * y <= (limit >> 8).pow(2), "draw {i}");
             }
+        }
+    }
+
+    /// BL-T01 (section 3.5): the control flights between the two moons, computed outside the
+    /// kernel.
+    #[test]
+    fn bl_t01_the_control_flights_are_found() {
+        // Departure body, arrival body, departure, acceleration, duration, switch.
+        let cases = [
+            (0, 1, 0, 9_810, 3_600_665, 1_734_824),
+            (0, 1, 3_600_000, 9_810, 3_355_277, 1_601_742),
+            (0, 1, 28_800_000, 9_810, 3_646_030, 1_821_577),
+            (0, 1, 86_400_000, 9_810, 2_450_015, 1_213_400),
+            (0, 1, 0, 2_943, 6_515_990, 3_015_420),
+            (0, 1, 0, 981, 10_578_739, 4_816_494),
+            (1, 0, 0, 9_810, 3_614_637, 1_801_471),
+        ];
+        for (from, to, departure, acceleration, duration, switch) in cases {
+            let start = orbit_motion(ORBITS[from], departure).unwrap();
+            let arrival = |after| orbit_motion(ORBITS[to], departure + after);
+            let found = solve(start, arrival, acceleration).expect("a trajectory");
+            let braking = found.braking_ms().unwrap();
+            assert!(
+                found.duration_ms.abs_diff(duration) <= 20 && braking.abs_diff(switch) <= 20,
+                "{departure} at {acceleration}: {} {braking}",
+                found.duration_ms
+            );
         }
     }
 
@@ -557,7 +744,10 @@ mod tests {
             let rest = i64::try_from(target.isqrt()).unwrap();
             assert!(found.duration_ms.abs_diff(rest) <= 2, "{i}: {found:?}");
             let half = found.duration_ms / 2;
-            assert!(found.switch_ms.abs_diff(half) <= 1, "{i}: {found:?}");
+            assert!(
+                found.braking_ms().unwrap().abs_diff(half) <= 1,
+                "{i}: {found:?}"
+            );
         }
     }
 
@@ -567,10 +757,10 @@ mod tests {
         for i in 0..1_000 {
             let (start, _, acceleration) = drawn(i);
             let kick = [i128::from(acceleration) << KICK, 0];
-            let whole_way = Trajectory::constant(start, kick, 4_000_000).expect("a way");
+            let whole_way = Trajectory::under(start, kick, 4_000_000);
             assert_eq!(whole_way.at(0).unwrap(), rounded(&start), "draw {i}");
             let middle = whole_way.motion(1_500_000).expect("a motion");
-            let rest = Trajectory::constant(middle, kick, 2_500_000).expect("a way");
+            let rest = Trajectory::under(middle, kick, 2_500_000);
             let (straight, continued) = (
                 whole_way.at(4_000_000).unwrap(),
                 rest.at(2_500_000).unwrap(),
@@ -595,6 +785,21 @@ mod tests {
             .collect()
     }
 
+    /// The way of a vessel under way, to a place at rest.
+    fn curved(from: Motion, to: Motion, acceleration_mm_s2: i64) -> Trajectory {
+        let (from, to) = (|_| Ok(from), |_| Ok(to));
+        let [from, to] = [
+            (&from as &dyn Fn(_) -> _, Manner::Turning),
+            (&to, Manner::Sharp),
+        ]
+        .map(|(motion, manner)| Stop { motion, manner });
+        let route = Route {
+            bodies: &[],
+            acceleration_mm_s2,
+        };
+        route.plan(&from, &to, 0).expect("a way")
+    }
+
     /// A vessel too fast to stop curves round the place instead of crossing it: it still arrives
     /// at rest, within its thrust, without a break, and never stops on the way.
     #[test]
@@ -614,8 +819,8 @@ mod tests {
                 velocity_um_s: [30_000_000_000, 0],
             };
             let straight = solve(from, |_| Ok(rest), A).expect("solved");
-            let curved = solve_curved(from, |_| Ok(rest), A).expect("solved");
-            let turn = curved.turn_end().expect("read").expect("a turn");
+            let curved = curved(from, rest, A);
+            assert_eq!(curved.legs.len(), 3, "a turn, then a free switch");
             assert_eq!(curved.at(0).unwrap(), straight.at(0).unwrap());
             assert_eq!(
                 curved.at(curved.duration_ms).unwrap(),
@@ -625,15 +830,19 @@ mod tests {
                 curved.duration_ms < straight.duration_ms * 8 / 5,
                 "{curved:?}"
             );
-            let [first, second] = curved.thrusts_nm_s2().expect("read");
-            for (x, y) in [turn.thrust_nm_s2, first, second] {
+            for (x, y) in curved
+                .legs(0)
+                .expect("read")
+                .iter()
+                .map(|leg| leg.thrust_nm_s2)
+            {
                 assert!(
                     (i128::from(x).pow(2) + i128::from(y).pow(2)).isqrt()
                         <= i128::from(A) * 1_000_000 + 2
                 );
             }
             // On both sides of the end of the turn and of the switch, a millisecond apart.
-            for joint in [turn.end_ms, curved.switch_ms] {
+            for joint in [curved.legs[0].end_ms, curved.legs[1].end_ms] {
                 let (before, slow) = curved.at(joint - 1).unwrap();
                 let (after, fast) = curved.at(joint + 1).unwrap();
                 assert!(
@@ -662,11 +871,9 @@ mod tests {
     /// With room to stop, well aside of the place or past it, the way is that of `solve`.
     #[test]
     fn a_vessel_with_room_to_stop_does_not_turn() {
-        let rest = |_| {
-            Ok(Motion {
-                position_nm: [0, 0],
-                velocity_um_s: [0, 0],
-            })
+        let rest = Motion {
+            position_nm: [0, 0],
+            velocity_um_s: [0, 0],
         };
         for (x, y, speed) in [
             (-200_000_000, 0, 30_000_000_000),
@@ -678,7 +885,8 @@ mod tests {
                 position_nm: [i128::from(x) * NM_PER_M, i128::from(y) * NM_PER_M],
                 velocity_um_s: [speed, 0],
             };
-            assert_eq!(solve_curved(from, rest, 3_000), solve(from, rest, 3_000));
+            let straight = solve(from, |_| Ok(rest), 3_000).expect("solved");
+            assert_eq!(curved(from, rest, 3_000), straight);
         }
     }
 }

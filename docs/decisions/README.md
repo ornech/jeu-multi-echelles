@@ -221,3 +221,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-24-equilibre-des-gains.md | Équilibre des gains : part de l'équipage due seulement avec un équipage, deux conteneurs sur le Nansen, rythme visé | acceptée |
 | 2026-12-24-une-marine-par-etat.md | Une marine par État : Shackleton, Kourou, Lagrange et Cérès en reçoivent une | acceptée |
 | 2026-12-25-canons-et-torpilles.md | Trois canons de cadence croissante et torpilles à l'unité au chantier naval | proposée |
+| 2026-12-26-trajet-unique-du-noyau.md | Un seul trajet, calculé par le noyau en contournant les astres, affiché tel quel par le client | proposée |

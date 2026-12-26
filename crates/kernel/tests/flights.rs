@@ -99,7 +99,7 @@ fn between(seed: u64, i: u64, low: i64, high: i64) -> i64 {
     low + i64::try_from(sample % u64::try_from(high - low + 1).unwrap()).unwrap()
 }
 
-const FLIGHT_MS: i64 = 3_600_665;
+const FLIGHT_MS: i64 = 4_604_012;
 
 /// BL-T05, which holds the control values of FL-T02: the six flight cases, within the
 /// precision of section 3.4 of the trajectory.
@@ -107,29 +107,29 @@ const FLIGHT_MS: i64 = 3_600_665;
 fn bl_t05_fl_t02_the_control_values_are_found_again() {
     // Fuel on board, containers loaded, fuel burned on arrival.
     for (on_board, containers, burned) in
-        [(24_000, 0, 4_379), (24_000, 4, 4_379), (4_379, 0, 4_379)]
+        [(24_000, 0, 4_397), (24_000, 4, 4_397), (4_397, 0, 4_397)]
     {
         let mut kernel = world();
         load(&mut kernel, AUBE, containers);
         fill(&mut kernel, 0, AUBE, on_board).expect("filled");
         program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
-        kernel.advance_to(61).expect("advanced");
+        kernel.advance_to(77).expect("advanced");
         let (tick, arrival) = only(&kernel, "vessel.flight.arrived");
-        assert_eq!(tick, 61);
+        assert_eq!(tick, 77);
         close("arrival", arrival["arrived_at"], FLIGHT_MS, 20);
         close("burned", arrival["burned"], burned, 1);
         assert!(arrival["burned"] <= on_board);
     }
     // Fuel on board, time of exhaustion, speed there in m/s.
     for (on_board, dry_at, speed) in [
-        (2_130, 1_751_645, 16_375),
-        (2_000, 1_644_737, 15_659),
-        (1_000, 822_369, 7_644),
+        (2_130, 2_050_193, 16_179),
+        (2_000, 1_943_285, 15_621),
+        (1_000, 1_120_917, 7_607),
     ] {
         let mut kernel = world();
         fill(&mut kernel, 0, AUBE, on_board).expect("filled");
         program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
-        kernel.advance_to(61).expect("advanced");
+        kernel.advance_to(77).expect("advanced");
         assert!(facts(&kernel, "vessel.flight.arrived").is_empty());
         let (_, dry) = only(&kernel, "vessel.flight.exhausted");
         close("dry", dry["dry_at"], dry_at, 20);
@@ -143,31 +143,31 @@ fn bl_t05_fl_t02_the_control_values_are_found_again() {
     close(
         "in flight",
         24_000 - fuel(&kernel, AUBE, 1_800_000),
-        2_189,
+        1_826,
         1,
     );
     close(
-        "tick 60",
-        24_000 - fuel(&kernel, AUBE, 60 * TICK_MS),
-        4_378,
+        "tick 76",
+        24_000 - fuel(&kernel, AUBE, 76 * TICK_MS),
+        4_394,
         1,
     );
     let mut kernel = world();
     fill(&mut kernel, 0, AUBE, 1_000).expect("filled");
     program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
-    kernel.advance_to(14).expect("advanced");
+    kernel.advance_to(19).expect("advanced");
     let (tick, dry) = only(&kernel, "vessel.flight.exhausted");
-    assert_eq!(tick, 14);
-    for (name, expected) in [("x", -19_558_725), ("y", -5_810_465)] {
+    assert_eq!(tick, 19);
+    for (name, expected) in [("x", -19_484_643), ("y", -6_127_978)] {
         close(name, dry[name], expected, 500);
     }
-    for (name, expected) in [("velocity_x", 6_580_209), ("velocity_y", 3_889_081)] {
+    for (name, expected) in [("velocity_x", 6_437_173), ("velocity_y", 4_053_345)] {
         close(name, dry[name], expected, 1_000);
     }
     // An hour later: the errors on the position and the speed have grown.
     let (x, y) = position(&kernel, AUBE, 4_422_369);
-    close("x later", x, 4_130_027, 5_000);
-    close("y later", y, 8_190_226, 5_000);
+    close("x later", x, 1_767_375, 5_000);
+    close("y later", y, 7_253_946, 5_000);
 }
 
 /// CN-T02 (specs/noyau/colonie-et-navette.md, section 2): from the surface of a central body
@@ -192,14 +192,14 @@ fn cn_t02_a_flight_leaves_the_surface_docks_on_the_moon_and_comes_back() {
     register(&mut kernel, AUBE, surface, &[DRIVE, HOLD]);
     fill(&mut kernel, 0, AUBE, TANK).expect("filled");
     program(&mut kernel, 0, AUBE, B1, LIMIT).expect("programmed");
-    // 3 100 440 ms of flight end during tick 52.
-    kernel.advance_to(52).expect("advanced");
+    // 3 952 506 ms of flight end during tick 66.
+    kernel.advance_to(66).expect("advanced");
     assert_eq!(
         state(&kernel, AUBE),
         VesselState::Moored { station: id(B1) }
     );
-    program(&mut kernel, 52, AUBE, surface, LIMIT).expect("programmed back");
-    kernel.advance_to(104).expect("advanced");
+    program(&mut kernel, 66, AUBE, surface, LIMIT).expect("programmed back");
+    kernel.advance_to(140).expect("advanced");
     assert_eq!(
         state(&kernel, AUBE),
         VesselState::Moored {
@@ -526,15 +526,15 @@ fn fl_t07_a_flight_joins_its_stations_and_a_dry_vessel_goes_straight_on() {
 fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     let mut kernel = world();
     register(&mut kernel, 31, B1, &[DRIVE]);
-    // A deadline at the tick of the arrivals, 61.
+    // A deadline at the tick of the arrivals, 77.
     let line = Line {
         station: P1,
         good: GOOD,
         initial_stock: 100,
         initial_price: 1_000,
         production: 1,
-        period_ms: 61 * TICK_MS,
-        first_deadline_ms: 61 * TICK_MS,
+        period_ms: 77 * TICK_MS,
+        first_deadline_ms: 77 * TICK_MS,
         reference_demand: 0,
         reference_price: 1_000,
         demand_sensitivity: 0,
@@ -549,10 +549,10 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     for vessel in [31, AUBE] {
         program(&mut kernel, 0, vessel, P1, LIMIT).expect("programmed");
     }
-    kernel.advance_to(60).expect("advanced");
+    kernel.advance_to(76).expect("advanced");
     assert!(facts(&kernel, "vessel.flight.arrived").is_empty());
     let before = kernel.fact_log().len();
-    kernel.advance_to(61).expect("advanced");
+    kernel.advance_to(77).expect("advanced");
     let written: Vec<(String, u64, Option<i64>)> = kernel
         .fact_log()
         .iter()
@@ -565,7 +565,7 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
             (fact.fact_type().to_string(), fact.tick(), vessel)
         })
         .collect();
-    assert!(written.iter().all(|(_, tick, _)| *tick == 61));
+    assert!(written.iter().all(|(_, tick, _)| *tick == 77));
     let market = written
         .iter()
         .take_while(|(name, ..)| name.starts_with("market."))
@@ -998,7 +998,7 @@ fn check_progress(kernel: &Kernel, seed: u64, tick: u64) -> (Vec<String>, u64, u
             let draw = between(seed, 1_000_000 + 16 * tick + 4 * vessel + k, 0, 4_000_000);
             let time = now + draw;
             let progress = kernel.flight_progress(id, time).expect("a vessel");
-            assert_eq!(replay.flight_progress(id, time), Ok(progress));
+            assert_eq!(replay.flight_progress(id, time), Ok(progress.clone()));
             answers.push(format!("{progress:?}"));
             let VesselState::InFlight {
                 origin,
@@ -1199,7 +1199,7 @@ fn a_docking_fills_the_tank_of_a_players_vessel_only() {
         fill(&mut kernel, 0, vessel, TANK / 2).expect("filled");
         program(&mut kernel, 0, vessel, P1, LIMIT).expect("programmed");
     }
-    kernel.advance_to(61).expect("advanced");
+    kernel.advance_to(77).expect("advanced");
     assert_eq!(facts(&kernel, "vessel.docking.completed").len(), 2);
     let refuelled: Vec<_> = facts(&kernel, "vessel.refuel.completed")
         .into_iter()

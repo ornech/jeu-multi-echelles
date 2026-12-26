@@ -109,6 +109,6 @@ Fonctionnalité: Pilotage AUTO et MANUEL
   Règle: AUTO sans commande de poussée reste identique à l'existant (PM-I4)
 
     Exemple: Le vol programmé de vol_et_carburant.feature est inchangé
-      Quand le monde avance jusqu'au tick 61
-      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 61
-      Et le réservoir de "Aube" contient 19621 kg, à 1 kg près
+      Quand le monde avance jusqu'au tick 77
+      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 77
+      Et le réservoir de "Aube" contient 19603 kg, à 1 kg près

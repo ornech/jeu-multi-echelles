@@ -142,7 +142,10 @@ impl Flight {
         // An empty tank flies no rendezvous.
         let trip = Some(leg)
             .filter(|leg| leg.fuel > 0)
-            .and_then(|leg| Self::interception_trip((origin, None), drift, leg, around).ok())
+            .and_then(|leg| {
+                Self::interception_trip((origin, None), drift, Manner::Gentle(None), &leg, around)
+                    .ok()
+            })
             .filter(|trip| !trip.runs_dry)?;
         let out = trip.burned(trip.end_ms).ok()?;
         let left = fuel - out;
@@ -203,7 +206,7 @@ impl Flight {
                 tick,
                 cause: "",
             };
-            let trip = Self::departure_trip(drift, leg, around).ok()?;
+            let trip = Self::trip_home(drift, &leg, around).ok()?;
             Some((acceleration, trip))
         };
         // The fuel of a flight with the margin of the service, rounded up.
@@ -224,7 +227,7 @@ impl Flight {
                     }
                     // A tank that never runs dry, to read the whole consumption.
                     let (_, trip) = home(target, on_board.max(1))?;
-                    let flown = trip.burn().kilograms(trip.trajectory.duration_ms);
+                    let flown = trip.kilograms(trip.trajectory.duration_ms);
                     let needed = with_margin(flown)?;
                     if needed <= on_board {
                         break;
@@ -239,7 +242,7 @@ impl Flight {
                 // What the rescuer flies home with, were it to give nothing: it needs less once
                 // lighter.
                 let (_, trip) = home(rescuer, rescuer_fuel.max(1))?;
-                let flown = trip.burn().kilograms(trip.trajectory.duration_ms);
+                let flown = trip.kilograms(trip.trajectory.duration_ms);
                 let kept = with_margin(flown)?;
                 room.min(rescuer_fuel.checked_sub(kept)?).max(0)
             }

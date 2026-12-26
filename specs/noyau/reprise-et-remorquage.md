@@ -92,15 +92,15 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol et
 
 ### 3.8 Précision et valeurs de contrôle
 
-Écarts de `specs/noyau/vol-et-carburant.md`, section 3.10. Calculées le 2026-11-29 hors du noyau ; vaisseaux de 60 000 kg sans carburant, accélération de 9 810 mm/s² sauf mention. « Coupure » : celle de `specs/noyau/rendez-vous.md`, section 3.7 (dérive depuis 600 000 ms, 23 507 kg à bord).
+Écarts de `specs/noyau/vol-et-carburant.md`, section 3.10. Relevées dans le noyau le 2026-12-26 ; vaisseaux de 60 000 kg sans carburant, accélération de 9 810 mm/s² sauf mention. « Coupure » : celle de `specs/noyau/rendez-vous.md`, section 3.7 (dérive depuis 600 000 ms, 23 633 kg à bord).
 
 | Étape | Résultat |
 | --- | --- |
-| coupure, reprise vers Deimos au tick 20 | durée 2 269 781 ms ; arrivée au tick 58 ; 1 839 kg brûlés |
-| remorquage au tick 60 vers Deimos à 7 000 mm/s², remorqueur à 22 145 kg, remorqué à 23 507 kg | masse 165 652 kg, au plus 7 343 mm/s² ; arrivée au tick 132 ; 4 882 kg brûlés |
-| même remorquage, au tick 70 | position (−4 122 100 ; 1 615 992) m |
-| panne sèche à 1 000 kg ; rendez-vous au tick 30, 24 000 kg à bord | fin au tick 116 ; 4 127 kg brûlés, 19 873 kg restent |
-| transfert de 8 000 kg, puis reprises vers Deimos au tick 118 | arrivées au tick 259 ; le receveur brûle 5 403 kg, le donneur 5 711 kg |
+| coupure, reprise vers Deimos au tick 20 | durée 1 520 285 ms ; arrivée au tick 46 ; 1 605 kg brûlés |
+| remorquage au tick 60 vers Deimos à 7 000 mm/s², remorqueur à 22 340 kg, remorqué à 23 633 kg | masse 165 973 kg, au plus 7 329 mm/s² ; arrivée au tick 113 ; 2 341 kg brûlés |
+| même remorquage, au tick 70 | position (−13 342 971 ; −5 842 050) m |
+| panne sèche à 1 000 kg ; rendez-vous au tick 30, 24 000 kg à bord | fin au tick 97 ; 3 865 kg brûlés, 20 135 kg restent |
+| transfert de 8 000 kg, puis reprises vers Deimos au tick 118 | arrivées au tick 228 ; 6 555 kg brûlés chacun |
 
 ## 4. Simplifications
 

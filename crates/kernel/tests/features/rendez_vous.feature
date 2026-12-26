@@ -78,16 +78,16 @@ Fonctionnalité: Rendez-vous
     Exemple: La poussée s'arrête, le carburant reste à bord
       Quand la propulsion de "Aube" est coupée
       Alors "Aube" est à la dérive
-      Et le réservoir de "Aube" contient 23270 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 23633 kg, à 1 kg près
       Et la destination programmée de "Aube" est "P1"
 
     @simplification
     Exemple: Le vaisseau dérive en ligne droite
       Étant donné la propulsion de "Aube" coupée
       Quand le monde avance jusqu'au tick 60
-      Alors au temps 600000, la position de "Aube" est x = -20836041 m et y = -6519516 m, à 500 m près
-      Et au temps 3600000, la position de "Aube" est x = -6111898 m et y = 944989 m, à 500 m près
-      Et le réservoir de "Aube" contient 23270 kg, à 1 kg près
+      Alors au temps 600000, la position de "Aube" est x = -21843123 m et y = -7355120 m, à 500 m près
+      Et au temps 3600000, la position de "Aube" est x = -13989309 m et y = -5380748 m, à 500 m près
+      Et le réservoir de "Aube" contient 23633 kg, à 1 kg près
 
     @simplification
     Exemple: Un vaisseau qui ne vole pas n'a rien à couper
@@ -108,24 +108,24 @@ Fonctionnalité: Rendez-vous
     @simplification
     Exemple: En route, le vaisseau vole vers sa cible
       Quand le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² est programmé
-      Et le monde avance jusqu'au tick 57
+      Et le monde avance jusqu'au tick 47
       Alors "Secours" est en vol de "B1" vers "Aube"
 
     @simplification
     Exemple: Le vaisseau se place à couple
       Étant donné le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² programmé
-      Quand le monde avance jusqu'au tick 58
+      Quand le monde avance jusqu'au tick 48
       Alors "Secours" est à couple de "Aube"
-      Et la fin du rendez-vous de "Secours" avec "Aube" est enregistrée au tick 58
-      Et le réservoir de "Secours" contient 21232 kg, à 1 kg près
+      Et la fin du rendez-vous de "Secours" avec "Aube" est enregistrée au tick 48
+      Et le réservoir de "Secours" contient 22340 kg, à 1 kg près
 
     @simplification
     Exemple: À couple, le vaisseau accompagne sa cible sans rien brûler
       Étant donné le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² programmé
       Quand le monde avance jusqu'au tick 118
-      Alors au temps 7080000, la position de "Aube" est x = 10968107 m et y = 9603815 m, à 500 m près
-      Et au temps 7080000, la position de "Secours" est x = 10968107 m et y = 9603815 m, à 500 m près
-      Et le réservoir de "Secours" contient 21232 kg, à 1 kg près
+      Alors au temps 7080000, la position de "Aube" est x = -4878885 m et y = -3090476 m, à 500 m près
+      Et au temps 7080000, la position de "Secours" est x = -4878885 m et y = -3090476 m, à 500 m près
+      Et le réservoir de "Secours" contient 22340 kg, à 1 kg près
 
   Règle: Un rendez-vous impossible est refusé ou finit en panne sèche (RV-S3)
     # Validée par JF le 2026-11-29
@@ -154,5 +154,5 @@ Fonctionnalité: Rendez-vous
       Et le monde avancé jusqu'au tick 20
       Et le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² programmé
       Quand le monde avance jusqu'au tick 49
-      Alors la panne sèche de "Secours" est enregistrée au tick 34, à l'heure 2022369 ms à 20 ms près
+      Alors la panne sèche de "Secours" est enregistrée au tick 36, à l'heure 2101026 ms à 20 ms près
       Et "Secours" est à la dérive

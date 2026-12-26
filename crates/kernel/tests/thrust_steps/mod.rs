@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use cucumber::{given, then, when};
 use kernel::{
-    FactPayload, FlightProgress, Intent, IntentBody, ManualCommand, OrbitalPoint, VesselState,
+    FactPayload, FlightLeg, FlightProgress, Intent, IntentBody, ManualCommand, OrbitalPoint,
+    VesselState,
 };
 
 use crate::cargo_steps::{Berth, accepted, define_models, define_properties, record};
@@ -34,6 +35,8 @@ pub struct Thrust {
     pilot: String,
     /// The vessel just before the last command, and its fuel.
     before: Option<(FlightProgress, i64)>,
+    /// The way of the plan the pilot left.
+    planned: Vec<FlightLeg>,
     orders: u32,
 }
 
@@ -168,6 +171,11 @@ fn progress(world: &mut KernelWorld, vessel: &str) -> Option<FlightProgress> {
 
 fn command(world: &mut KernelWorld, pilot: &str, vessel: &str, manual: Option<ManualCommand>) {
     world.thrust.before = progress(world, vessel).map(|flight| (flight, tank(world, vessel)));
+    if let Some((flight, _)) = &world.thrust.before
+        && flight.manual.is_none()
+    {
+        world.thrust.planned = flight.legs.clone();
+    }
     world.thrust.orders += 1;
     let character = world.ensure_character(pilot);
     let intent = Intent {
@@ -308,15 +316,18 @@ fn alarmed(world: &mut KernelWorld, _vessel: String) {
     advance_to_fact(world, ALARM);
 }
 
-/// The pilot only cuts the engines at the alarm, then starts them again less than a tick before
-/// the braking point.
+/// The pilot only cuts the engines at the alarm, then starts them again on the last tick from
+/// which a drifting vessel would still stop.
 #[given(expr = "le top de freinage de {string} est dépassé sans plan de freinage réalisable")]
 fn brakes_too_late(world: &mut KernelWorld, vessel: String) {
     let setpoint = manual_of(world, &vessel).setpoint;
     advance_to_fact(world, ALARM);
     obeyed(world, &vessel, ahead(0));
-    let start_again = announced(world);
-    advance(world, start_again);
+    let braking_ms = manual_of(world, &vessel)
+        .braking_ms
+        .expect("a braking point");
+    let last = u64::try_from(braking_ms / TICK_MS).expect("a tick") - 1;
+    advance(world, last);
     obeyed(world, &vessel, ahead(setpoint));
     advance_to_fact(world, MISSED);
 }
@@ -475,25 +486,47 @@ fn towards(flight: &FlightProgress, from: OrbitalPoint, to: OrbitalPoint) -> i12
 fn slower(world: &mut KernelWorld, vessel: String, to: String) {
     let now = progress(world, &vessel).expect("in flight");
     let place = world.id_of(&to);
-    let (before, _) = world.thrust.before.expect("a command");
+    let (before, _) = world.thrust.before.as_ref().expect("a command");
     let aim = world
         .kernel
         .place_position(place, now_ms(world))
         .expect("a place");
     assert!(
-        towards(&now, before.position, aim) < towards(&before, before.position, aim),
+        towards(&now, before.position, aim) < towards(before, before.position, aim),
         "{now:?}"
     );
 }
 
-/// What the engines burned since the departure: full thrust until the pilot took over, then the
+/// What the plan the pilot left burned until `tick`, in kilograms: a mass flow times a time, for
+/// each stretch of its way.
+fn burned_by_plan(planned: &[FlightLeg], tick: u64, full_mm_s2: i64) -> i64 {
+    let until_ms = i64::try_from(tick).expect("a small tick") * TICK_MS;
+    // In g/s, nm/s^2 and ms.
+    let burned: i128 = planned
+        .iter()
+        .map(|leg| {
+            let (x, y) = (
+                i128::from(leg.thrust_nm_s2.0),
+                i128::from(leg.thrust_nm_s2.1),
+            );
+            let lasted_ms = (leg.end_ms.min(until_ms) - leg.start_ms).max(0);
+            i128::from(FLOW_G_S) * (x * x + y * y).isqrt() * i128::from(lasted_ms)
+        })
+        .sum();
+    let kilogram = i128::from(full_mm_s2) * 1_000_000_000_000;
+    i64::try_from((burned + kilogram - 1) / kilogram).expect("a small mass")
+}
+
+/// What the engines burned since the departure: the plan until the pilot took over, then the
 /// share of each command; a mass flow times a time.
 pub(crate) fn burned_by_hand(world: &mut KernelWorld, vessel: &str) -> i64 {
-    let mut burned = 0;
-    let (mut share, mut since) = (10_000, 0);
     let changes = changes(world, vessel);
+    let (taken_over, first) = &changes[0];
+    let full = world.thrust.acceleration;
+    let mut burned = burned_by_plan(&world.thrust.planned, *taken_over, full);
+    let (mut share, mut since) = (first["setpoint"], *taken_over);
     let end = (world.tick, BTreeMap::new());
-    for (tick, fields) in changes.iter().chain([&end]) {
+    for (tick, fields) in changes[1..].iter().chain([&end]) {
         let seconds = i64::try_from(tick - since).expect("a small tick") * TICK_MS / 1_000;
         let grams = FLOW_G_S * seconds * share / 10_000;
         // The tank gives whole kilograms, at each change of thrust.

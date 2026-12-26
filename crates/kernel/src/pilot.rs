@@ -172,6 +172,7 @@ pub struct PilotFlight {
     pub from: String,
     pub to: String,
     pub departure_ms: i64,
+    /// When the vessel turns over to brake for good.
     pub switch_at_ms: i64,
     pub arrival_ms: i64,
     pub runs_dry: bool,
@@ -182,13 +183,9 @@ pub struct PilotFlight {
     /// The arrival, or the time the vessel runs dry.
     pub end_ms: i64,
     pub departure: OrbitalPoint,
-    /// (x, y) in um/s, exact: with them the client retraces the trajectory.
-    pub departure_velocity_um_s: (i64, i64),
-    pub arrival_velocity_um_s: (i64, i64),
-    /// (x, y) in nm/s^2, before and after the switch.
-    pub thrust_nm_s2: [(i64, i64); 2],
-    /// The turn the flight starts with, before the first of the two thrusts.
-    pub turn: Option<crate::trajectory::TurnEnd>,
+    /// The whole way, one stretch of even thrust after the other: with it the client retraces
+    /// the flight.
+    pub legs: Vec<crate::trajectory::FlightLeg>,
     pub departure_fuel: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel: i64,
@@ -199,4 +196,6 @@ pub struct PilotFlight {
     pub manual: Option<crate::flight::ManualThrust>,
     /// A clearance that brakes a vessel already launched: the jump starts at its end.
     pub braking: bool,
+    /// The approach after a jump: the vessel has just emerged where the flight starts.
+    pub emerged: bool,
 }

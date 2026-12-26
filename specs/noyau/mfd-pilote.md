@@ -40,11 +40,12 @@ Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Il regard
 - dans `flight`, en plus :
   - `from_body`, `to_body` : clés de libellé des astres où se trouvent le départ et l'arrivée ;
   - `end_ms` : fin du vol, l'arrivée ou la panne sèche ;
-  - `departure_x_m`, `departure_y_m`, `departure_velocity_um_s`, `arrival_velocity_um_s` (en µm/s) ;
-  - `thrust_nm_s2` : les deux accélérations, avant et après la bascule, en nm/s² ;
+  - `departure_x_m`, `departure_y_m` : lieu du départ ;
+  - `legs` : les parties du trajet à accélération constante, chacune avec son début (`start_ms`), sa position (mm), sa vitesse (µm/s) et sa poussée (nm/s²) ;
+  - `emerged` : approche après un saut, sans poussée des moteurs ;
   - `departure_fuel_kg`, `end_fuel_kg` : carburant au départ, carburant restant à la fin du vol.
 
-Ce sont les valeurs mêmes du noyau, à sa précision interne. Avec elles, le client retrace la trajectoire à bascule (`trajectoire-a-bascule-libre.md`) sans la recalculer : avant la bascule, depuis le départ ; après, à rebours depuis l'arrivée, comme le noyau. Arrondies au mm/s², les poussées feraient dériver le tracé de plusieurs kilomètres sur un vol de quelques heures.
+Ce sont les parties mêmes du trajet du noyau (`trajectoire-a-bascule-libre.md`, 3.6). Le client les affiche telles quelles, au pare-brise comme sur les MFD : il ne recalcule ni ne corrige aucun trajet.
 
 Un vaisseau dont la classe ne déclare pas une propriété de la convention du vol n'a pas de bloc `vessel`.
 
@@ -161,7 +162,7 @@ La fiche technique du vaisseau, les masses, la cargaison et les équipements ne 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
 | MP-T01 | 3.1, MP-I3 | Sur un monde de test, un personnage au poste d'un vaisseau en vol reçoit le bloc `vessel` (carburant du noyau au temps demandé, débit et plafond d'accélération, caissons, modules) et, dans `flight`, les astres, les deux poussées, la fin, le carburant du départ et de l'arrivée, sans identifiant d'entité. | exemple |
-| MP-T02 | 3.1 | La position retracée par le client à partir des deux poussées concorde avec celle du noyau à 10 m près, à plusieurs instants de vols de test. | propriété |
+| MP-T02 | 3.1 | Sur des vols enregistrés depuis le noyau (`client/tests/flights.json`), le client montre à chaque image le vaisseau là où le noyau le dit, sans rupture de position, de vitesse ni de cap. | propriété |
 | MP-T03 | 3.1 | Sur le monde de départ, chaque `pilot` est conforme à son schéma. | exemple |
 | MP-T04 | 3.2 | Dans chaque situation (en vol, à quai, en attente, en saut), chaque sous-page de chaque page respecte la convention : tailles de texte, touches de même taille et de même police, libellés distincts, pages en haut et en bas, rien hors de l'écran ni l'un sur l'autre. | propriété |
 | MP-T05 | 3.3 | Pour un vol donné, NAV affiche distance, horaire et veille calculés depuis le message ; VUE change la vue de la carte, VECT et ORB leur voyant. | exemple |

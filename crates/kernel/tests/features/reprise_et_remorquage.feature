@@ -80,16 +80,16 @@ Fonctionnalité: Reprise de vol et remorquage
     @simplification
     Exemple: Le vaisseau repart vers la station choisie
       Quand la reprise de vol de "Aube" vers "B1" à 9810 mm/s² est programmée
-      Et le monde avance jusqu'au tick 57
+      Et le monde avance jusqu'au tick 45
       Alors "Aube" vole vers "B1"
       Et la destination programmée de "Aube" est "B1"
 
     @simplification
     Exemple: Le vaisseau arrive et s'amarre comme après tout vol
       Étant donné la reprise de vol de "Aube" vers "B1" à 9810 mm/s² programmée
-      Quand le monde avance jusqu'au tick 58
+      Quand le monde avance jusqu'au tick 46
       Alors "Aube" est à quai à "B1"
-      Et le réservoir de "Aube" contient 20509 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 22028 kg, à 1 kg près
 
     @simplification
     Exemple: Un vaisseau à quai n'a pas de vol à reprendre
@@ -111,7 +111,7 @@ Fonctionnalité: Reprise de vol et remorquage
     Exemple: Le carburant passe d'un réservoir à l'autre
       Quand 8000 kg de carburant sont transférés de "Secours" à "Aube"
       Alors le réservoir de "Aube" contient 8000 kg
-      Et le réservoir de "Secours" contient 12080 kg, à 1 kg près
+      Et le réservoir de "Secours" contient 12135 kg, à 1 kg près
 
     @simplification
     Exemple: Le vaisseau ravitaillé repart et le donneur, laissé seul, dérive
@@ -125,11 +125,11 @@ Fonctionnalité: Reprise de vol et remorquage
       Étant donné 8000 kg de carburant transférés de "Secours" à "Aube"
       Et la reprise de vol de "Aube" vers "B1" à 9810 mm/s² programmée
       Et la reprise de vol de "Secours" vers "B1" à 9810 mm/s² programmée
-      Quand le monde avance jusqu'au tick 259
+      Quand le monde avance jusqu'au tick 228
       Alors "Aube" est à quai à "B1"
       Et "Secours" est à quai à "B1"
-      Et le réservoir de "Aube" contient 1326 kg, à 1 kg près
-      Et le réservoir de "Secours" contient 5406 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 1445 kg, à 1 kg près
+      Et le réservoir de "Secours" contient 5580 kg, à 1 kg près
 
     @simplification
     Exemple: Un donneur ne transfère pas plus qu'il n'a
@@ -160,16 +160,16 @@ Fonctionnalité: Reprise de vol et remorquage
       Et le monde avance jusqu'au tick 70
       Alors "Secours" vole vers "B1"
       Et "Aube" est remorqué par "Secours"
-      Et au temps 4200000, la position de "Aube" est x = -4122100 m et y = 1615992 m, à 500 m près
+      Et au temps 4200000, la position de "Aube" est x = -13342971 m et y = -5842050 m, à 500 m près
 
     @simplification
     Exemple: À l'arrivée les deux vaisseaux sont amarrés
       Étant donné le remorquage de "Aube" par "Secours" vers "B1" à 7000 mm/s² programmé
-      Quand le monde avance jusqu'au tick 132
+      Quand le monde avance jusqu'au tick 113
       Alors "Secours" est à quai à "B1"
       Et "Aube" est à quai à "B1"
-      Et le réservoir de "Secours" contient 17524 kg, à 1 kg près
-      Et le réservoir de "Aube" contient 23270 kg, à 1 kg près
+      Et le réservoir de "Secours" contient 19999 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 23633 kg, à 1 kg près
 
     @simplification
     Exemple: Le remorquage n'a aucun effet sur l'accélération permise

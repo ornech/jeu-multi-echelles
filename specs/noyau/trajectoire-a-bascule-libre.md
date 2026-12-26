@@ -14,7 +14,7 @@ Un vaisseau part avec la vitesse du lieu qu'il quitte et arrive à la position e
 
 Exemple, de Deimos vers Phobos au temps 0, à 9 810 mm/s² : le vaisseau part à 1,35 km/s avec Deimos, bascule après 28 min 55 s et rejoint Phobos, à 2,14 km/s, après 60 min 1 s.
 
-Hors périmètre : rejoindre un vaisseau à la dérive et le secourir (navigation) ; attendre un créneau ; durée de l'inversion des réacteurs ; gravité ; contournement d'un astre ; approche et amarrage.
+Hors périmètre : rejoindre un vaisseau à la dérive et le secourir (navigation) ; attendre un créneau ; durée de l'inversion des réacteurs ; gravité ; amarrage.
 
 ## 2. Exigences couvertes
 
@@ -31,6 +31,8 @@ Hors périmètre : rejoindre un vaisseau à la dérive et le secourir (navigatio
 La vitesse d'un lieu est celle de son corps. Un corps en orbite circulaire a la vitesse tangente à son cercle, de grandeur rayon × mouvement moyen, dans le sens du mouvement. Un corps central a une vitesse nulle.
 
 ### 3.2 Calcul d'un trajet
+
+Un trajet complet est une suite de tels calculs (3.6) ; cette section en décrit un seul, « direct ».
 
 Entrées : celles de l'estimation actuelle (lieu de départ, lieu d'arrivée, heure de départ, accélération *a*).
 
@@ -65,7 +67,7 @@ L'estimation rend la durée, l'heure d'arrivée, la bascule et la distance à vo
 
 ### 3.3 bis Virage avant le trajet
 
-Un départ depuis une dérive, trop rapide pour s'arrêter avant l'arrivée, commence par un virage à accélération constante (`docs/decisions/2026-12-24-virage-d-approche.md`). Le trajet du 3.2 se calcule alors depuis la position, la vitesse et l'heure de la fin du virage. Position et vitesse sont continues à la jonction. La consommation compte le virage. Si le réservoir ne suffit pas au trajet courbe, le trajet du 3.2 part directement de la dérive.
+Un départ depuis une dérive, trop rapide pour s'arrêter avant l'arrivée, commence par un virage à accélération constante (`docs/decisions/2026-12-24-virage-d-approche.md`). Le trajet du 3.2 se calcule alors depuis la position, la vitesse et l'heure de la fin du virage. Le virage est la première partie du trajet (3.6). Position et vitesse sont continues à la jonction. La consommation compte le virage. Si le réservoir ne suffit pas au trajet courbe, le trajet du 3.2 part directement de la dérive.
 
 ### 3.4 Ce qui ne change pas
 
@@ -77,7 +79,7 @@ Le calcul est libre dans sa forme, entier ou en virgule fixe, sans bibliothèque
 
 ### 3.5 Valeurs de contrôle
 
-Calculées le 2026-11-28 hors du noyau.
+Trajet **direct** (3.2), calculé le 2026-11-28 hors du noyau :
 
 | Trajet | Départ (ms) | *a* (mm/s²) | Durée (ms) | Bascule (ms) | Vol d'oiseau (km) |
 | --- | --- | --- | --- | --- | --- |
@@ -89,25 +91,37 @@ Calculées le 2026-11-28 hors du noyau.
 | Deimos → Phobos | 0 | 981 | 10 578 739 | 4 816 494 | 14 724 |
 | Phobos → Deimos | 0 | 9 810 | 3 614 637 | 1 801 471 | 32 658 |
 
-L'Aube, de Deimos vers Phobos, départ au temps 0, à 9 810 mm/s² : arrivée au tick 61.
+Trajet **complet** (3.6), relevé dans le noyau le 2026-12-26. L'Aube, de Deimos vers Phobos, départ au temps 0, à 9 810 mm/s² : durée 4 604 012 ms, arrivée au tick 77.
 
 | Masse au départ (kg) | Carburant à bord (kg) | Résultat |
 | --- | --- | --- |
-| 84 000 | 24 000 | arrivée, 2 916 kg brûlés |
-| 124 000 | 24 000 | arrivée, 4 304 kg brûlés |
-| 62 158 | 2 158 | arrivée, réservoir à 0 |
-| 62 130 | 2 130 | panne à 3 556 004 ms, après la bascule, à 1 783 m/s |
-| 62 000 | 2 000 | panne à 3 342 490 ms, après la bascule, à 1 358 m/s |
-| 61 000 | 1 000 | panne à 1 684 944 ms, avant la bascule, à 16 052 m/s |
+| 84 000 ou 124 000 | 24 000 | arrivée, 4 397 kg brûlés |
+| 64 397 | 4 397 | arrivée, réservoir à 0 |
+| 62 130 | 2 130 | panne à 2 050 193 ms, à 16 179 m/s |
+| 62 000 | 2 000 | panne à 1 943 285 ms, à 15 621 m/s |
+| 61 000 | 1 000 | panne à 1 120 917 ms, à 7 607 m/s |
 
-Dernier cas : position à la panne (−11 085 316 ; −112 147) m, vitesse (13 066 564 ; 9 323 258) mm/s ; une heure plus tard, (35 954 316 ; 33 451 583) m.
+Dernier cas : position à la panne (−19 484 643 ; −6 127 978) m, vitesse (6 437 173 ; 4 053 345) mm/s.
+
+### 3.6 Trajet complet : contournement et bouts en douceur
+
+Révision de 2026-12-26 (demande de JF : un trajet unique, calculé par le noyau et affiché tel quel ; choix de JF du 2026-12-04 : les astres sont contournés par des points de passage).
+
+- **Parties.** Un trajet est une suite de parties à accélération constante, chacune avec son heure de début, sa position, sa vitesse et sa poussée. La suivante commence où la précédente finit. Position et vitesse en vol, panne, dérive, rencontre et radar se lisent dans cette liste.
+- **Contournement.** Quand un trajet direct passe dans un astre du système, le noyau le fait passer par des points d'un cercle autour de lui, du côté le plus court, et garde le premier cercle que la poussée permet de suivre (1,15 à 1,80 rayon). Un détour de moins de 45° n'a qu'un point.
+- **Bouts en douceur.** Un vaisseau quitte un lieu et le rejoint doucement : ce qui reste à parcourir se divise par le même nombre dans le même temps. La durée de cette division est un quarantième du trajet direct, 168 s au plus ; le départ va deux fois plus vite. Au sol, le vaisseau suit l'horizon, en pente de 1 pour 11.
+- **Exceptions.** Un trajet qui part d'une dérive commence sans douceur ; une poussée trop faible pour tenir les bouts en douceur donne un trajet sans eux. Un dernier passage que rien n'évite après trois détours est accepté.
+
+Exemple, de la station capitale de Kourou à la base de Baïkonour : le vaisseau s'écarte du quai, fait le tour de la Terre au-dessus de l'atmosphère, puis descend vers la base et s'y pose presque à l'arrêt.
+
+Les réglages (cercles, durée de division, parts de la poussée) sont des choix provisoires de Claude, dans le code du calcul : ils définissent la forme du trajet, pas une valeur du monde.
 
 ## 4. Simplifications
 
 | Identifiant | Changement |
 | --- | --- |
 | `endpoint_velocity_ignored` | supprimée |
-| `straight_path` | remplacée par `bodies_not_avoided` : la trajectoire ignore les astres et peut les traverser ; remplacée à terme par le contournement |
+| `straight_path` | supprimée : la trajectoire contourne les astres (3.6) |
 | `constant_acceleration` | poussée réglée à tout instant ; inversion des réacteurs à la bascule sans durée (`2026-12-04-inversion-des-reacteurs.md`) ; remplacée par un profil de manœuvres |
 
 Les autres restent, dont la gravité du corps central ignorée. Au sol de la colonie, rattachée au centre de Mars, la vitesse est nulle.
@@ -117,6 +131,7 @@ Les autres restent, dont la gravité du corps central ignorée. Au sol de la col
 - **BL-I1** La trajectoire commence à la position et à la vitesse du départ et finit à celles de l'arrivée ; elle est continue à la bascule.
 - **BL-I2** La grandeur de chaque accélération ne dépasse pas *a*.
 - **BL-I3** Entre deux lieux à l'arrêt, la durée est 2 √(d / a) et la bascule à mi-durée.
+- **BL-I5** Un trajet ne passe jamais dans un astre, ses deux bouts au sol exceptés.
 - **BL-I4** Mêmes entrées, même résultat, au rejeu comme depuis un instantané.
 
 ## 6. Critères d'acceptation
@@ -127,7 +142,8 @@ Les autres restent, dont la gravité du corps central ignorée. Au sol de la col
 | BL-T02 | BL-I1, BL-I2 | Sur des départs et des accélérations tirés au hasard, les bornes, la continuité et la grandeur des poussées sont vérifiées. | propriété |
 | BL-T03 | 3.2 | Sur les mêmes tirages, la durée est réalisable et la milliseconde précédente ne l'est pas. | propriété |
 | BL-T04 | BL-I3 | Le calcul seul, sur des couples de points à l'arrêt tirés au hasard, rend la formule d'arrêt. | propriété |
-| BL-T05 | 3.5 | Les six cas de vol sont retrouvés, panne et dérive comprises. | exemple |
+| BL-T05 | 3.6, BL-I1, BL-I2, BL-I5 | Sur des systèmes et des trajets tirés au hasard, le trajet complet commence et finit à ses lieux, sans rupture, dans la limite de sa poussée, sans passer dans un astre, et se répète à l'identique. | propriété |
+| FL-T02 | 3.5, 3.6 | Les cas de vol sont retrouvés, panne et dérive comprises. | exemple |
 | BL-T06 | BL-I4 | Rejeu complet et rejeu depuis un instantané pris avant et après la bascule donnent les mêmes faits et positions. | métamorphique |
 | BL-T07 | 3.4 | Aucune durée réalisable donne `travel_not_converged`, état et FactLog inchangés. | négatif |
 

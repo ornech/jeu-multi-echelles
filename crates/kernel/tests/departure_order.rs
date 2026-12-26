@@ -616,7 +616,20 @@ fn launched_at(kernel: &mut Kernel, to: &str, speed_mm_s: i64) -> u64 {
         .submit_intent(1, &order(to, LIMIT, "leave"))
         .expect("an accepted departure");
     let flight = flight_view(kernel, ms(2)).expect("a flight under way");
-    let ticks = u64::try_from(speed_mm_s * 1_000 / LIMIT / 60_000).unwrap() + 2;
+    let velocity = |tick| {
+        kernel
+            .flight_progress(EntityId(VESSEL), ms(tick))
+            .expect("asked")
+            .expect("a flight")
+            .velocity_mm_s
+    };
+    let left = velocity(1);
+    let ticks = (2..)
+        .find(|tick| {
+            let (x, y) = velocity(*tick);
+            ((x - left.0).pow(2) + (y - left.1).pow(2)).isqrt() > speed_mm_s
+        })
+        .expect("a tick");
     assert!(ms(ticks) < flight.switch_at_ms, "too short a flight");
     kernel.advance_to(ticks).expect("advanced");
     ticks
@@ -922,8 +935,9 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     let at = |kernel: &Kernel, time| kernel.vessel_position(vessel, time).expect("seen");
     let glide = [at(&kernel, start), at(&kernel, start + 900_000)];
     let flight = flight_view(&kernel, start + 900_000).expect("the glide as a flight");
-    assert_eq!(flight.end_ms, start + 1_800_000);
-    assert_eq!(flight.departure_velocity_um_s, flight.arrival_velocity_um_s);
+    // As any other trip: from as still as the station to as still as it, in half an hour.
+    let half_an_hour = start + 1_800_000;
+    assert!((half_an_hour - 60_000..=half_an_hour).contains(&flight.end_ms));
     assert_eq!(flight_view(&kernel, start + 1_800_000), None);
     let station = at(&kernel, start + 1_800_000);
     kernel.advance_to(emerged + 29).expect("advanced");
@@ -943,11 +957,9 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
         (reach - expected).abs() < 1_000_000,
         "{reach} for {expected}"
     );
-    let halfway = OrbitalPoint {
-        x_m: (glide[0].x_m + station.x_m) / 2,
-        y_m: (glide[0].y_m + station.y_m) / 2,
-    };
-    assert!(metres_between(glide[1], halfway) < 1_000);
+    // Half the time gone, it is more than half way: it slows down gently at the end.
+    let left = metres_between(glide[1], station);
+    assert!((reach / 5..reach / 2).contains(&left), "{left} of {reach}");
 }
 
 /// SE-10 (`specs/noyau/saut-et-emergence.md`, rule 4): at overdrive 2 the jump lasts no longer

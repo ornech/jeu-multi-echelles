@@ -221,8 +221,8 @@ fn po_t03_the_same_reads_give_the_same_integers_in_any_order() {
 /// first and last reference times.
 #[rustfmt::skip]
 const FROZEN: [[i64; 6]; 2] = [
-    [-22_427_313, -6_878_426, 32_193_289, 3_600_665, 1_734_824, 27_798_393],
-    [17_501_687, 15_620_118, 14_178_600, 2_447_147, 1_292_910, 17_130_085],
+    [-22_427_313, -6_878_426, 32_193_289, 4_604_012, 2_025_276, 25_967_337],
+    [17_501_687, 15_620_118, 14_178_600, 3_090_031, 1_484_055, 18_358_367],
 ];
 
 /// PO-T04 (PO-I2).
@@ -243,26 +243,28 @@ fn po_t04_thousands_of_reads_change_neither_the_log_nor_the_snapshot() {
 
 /// PO-T05 (PO-I4).
 #[test]
-fn po_t05_a_thousand_bodies_change_neither_the_result_nor_what_is_consulted() {
+fn po_t05_a_thousand_bodies_change_neither_the_result_nor_what_a_position_consults() {
     let small = world();
     let mut large = world();
     for i in 0..1_000 {
-        let orbit = (1_000_000 + i, 1_000_000_000 + i, i);
+        // Beyond any way between the places: a trip goes round the bodies it would cross.
+        let orbit = (10_000_000_000 + i, 1_000_000_000 + i, i);
         accept(
             &mut large,
             vec![body(&format!("extra-{i}"), Some("centre"), Some(orbit))],
         );
     }
     let consulted = |kernel: &Kernel| {
+        let t = 86_400_000;
         let before = kernel.space_consulted();
-        let result = reads(kernel, 86_400_000);
-        (result, kernel.space_consulted() - before)
+        kernel.place_position(B, t).unwrap();
+        kernel.distance_between(B, P, t).unwrap();
+        kernel.space_consulted() - before
     };
-    let (result, count) = consulted(&small);
-    assert_eq!(consulted(&large), (result, count));
+    assert_eq!(reads(&large, 86_400_000), reads(&small, 86_400_000));
     // For each place, its body and the central body: two for the position, four for the
-    // distance, four for the estimate (specs/noyau/positions-des-etablissements.md, 3.4).
-    assert_eq!(count, 10);
+    // distance (specs/noyau/positions-des-etablissements.md, 3.4).
+    assert_eq!([consulted(&small), consulted(&large)], [6, 6]);
 }
 
 /// BL-T01, which holds the control durations of PO-T06
@@ -273,13 +275,13 @@ fn bl_t01_po_t06_the_control_estimates_are_found() {
     // Departure place, arrival place, departure, acceleration, duration, switch, km.
     #[rustfmt::skip]
     let cases = [
-        (B, P, 0, ONE_G, 3_600_665, 1_734_824, 27_798),
-        (B, P, 3_600_000, ONE_G, 3_355_277, 1_601_742, 23_042),
-        (B, P, 28_800_000, ONE_G, 3_646_030, 1_821_577, 32_797),
-        (B, P, 86_400_000, ONE_G, 2_450_015, 1_213_400, 14_080),
-        (B, P, 0, 2_943, 6_515_990, 3_015_420, 22_043),
-        (B, P, 0, 981, 10_578_739, 4_816_494, 14_724),
-        (P, B, 0, ONE_G, 3_614_637, 1_801_471, 32_658),
+        (B, P, 0, ONE_G, 4_604_012, 2_025_276, 25_967),
+        (B, P, 3_600_000, ONE_G, 4_269_744, 1_864_681, 21_095),
+        (B, P, 28_800_000, ONE_G, 4_691_017, 2_128_836, 32_781),
+        (B, P, 86_400_000, ONE_G, 3_067_961, 2_741_305, 14_234),
+        (B, P, 0, 2_943, 8_280_097, 3_517_285, 18_345),
+        (B, P, 0, 981, 12_106_107, 5_231_292, 14_105),
+        (P, B, 0, ONE_G, 4_623_175, 2_090_737, 32_736),
     ];
     for (from, to, departure, acceleration, duration, switch, km) in cases {
         let found = kernel
@@ -350,9 +352,9 @@ fn po_t08_a_departure_without_a_feasible_duration_is_refused() {
     assert_eq!(kernel.fact_log(), &before);
 }
 
-/// Trip between a central body and the far moon at 1 g, in ms
-/// (specs/noyau/colonie-et-navette.md, section 2).
-const SURFACE_TRIP_MS: i64 = 3_100_440;
+/// Trips from a central body to the far moon and back at 1 g, in ms, when the near moon is not
+/// on the way (specs/noyau/colonie-et-navette.md, section 2).
+const SURFACE_TRIPS_MS: [i64; 2] = [3_952_506, 3_952_765];
 
 /// CN-T01 (specs/noyau/colonie-et-navette.md, section 2): a place on a central body.
 #[test]
@@ -368,17 +370,26 @@ fn cn_t01_a_place_on_a_central_body_stands_at_the_origin_and_trips_from_it_are_e
         ],
     );
     let origin = OrbitalPoint { x_m: 0, y_m: 0 };
+    let mut round = 0;
     for i in 0..500 {
         let t = drawn(41, i, HUNDRED_YEARS_MS);
         assert_eq!(kernel.place_position(NOWHERE, t), Ok(origin));
         let found = kernel.distance_between(NOWHERE, B, t).unwrap();
         assert!(found.abs_diff(FAR.0) <= 20, "{t}: {found}");
-        for (from, to) in [(NOWHERE, B), (B, NOWHERE)] {
+        for ((from, to), free_ms) in [(NOWHERE, B), (B, NOWHERE)]
+            .into_iter()
+            .zip(SURFACE_TRIPS_MS)
+        {
             let trip = kernel.travel_estimate(from, to, t, ONE_G).unwrap();
-            assert!(trip.duration_ms.abs_diff(SURFACE_TRIP_MS) <= 20, "{trip:?}");
+            if trip.duration_ms.abs_diff(free_ms) > 20 {
+                assert!(trip.duration_ms > free_ms, "{trip:?}");
+                round += 1;
+            }
             assert_eq!(trip.arrival_ms, t + trip.duration_ms);
         }
     }
+    // Going round the near moon is the exception.
+    assert!((1..50).contains(&round), "{round}");
     // The central body is its own center: another center stays out of reach.
     assert_eq!(
         kernel.distance_between(NOWHERE, ELSEWHERE, 0),

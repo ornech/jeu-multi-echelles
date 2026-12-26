@@ -119,7 +119,7 @@ Fonctionnalité: Service de ravitaillement
         | station | bien  | stock | consommation | prix |
         | B1      | sucre | 15000 | 5000         | 15 |
         | P1      | sucre | 85000 | 5000         | 15 |
-      Quand le monde avance jusqu'au tick 76
+      Quand le monde avance jusqu'au tick 93
       Alors le caisson "C1" contient 10000 de sucre
       Et le contenu du caisson "C1" appartient à "B1"
       Et "Aube" est en vol de "P1" vers "B1"
@@ -244,21 +244,21 @@ Fonctionnalité: Service de ravitaillement
 
     @simplification
     Exemple: Rien n'entre en stock avant la fin du premier déchargement
-      Quand le monde avance jusqu'au tick 104
+      Quand le monde avance jusqu'au tick 120
       Alors "Aube" est à quai à "P1"
       Et le stock de sucre à "P1" est 5000
       Et le caisson "C1" contient 10000 de sucre
 
     @simplification
     Exemple: Le premier caisson est déchargé, le second attend
-      Quand le monde avance jusqu'au tick 105
+      Quand le monde avance jusqu'au tick 121
       Alors le stock de sucre à "P1" est 15000
       Et le caisson "C1" est vide
       Et le caisson "C2" contient 5000 de sucre
 
     @simplification
     Exemple: Le second caisson suit, sans marchandise perdue
-      Quand le monde avance jusqu'au tick 120
+      Quand le monde avance jusqu'au tick 136
       Alors le stock de sucre à "P1" est 20000
       Et le caisson "C2" est vide
       Et la quantité totale de sucre est 85000
@@ -290,7 +290,7 @@ Fonctionnalité: Service de ravitaillement
         | B1      | textile | 15000 | 5000         | 15 |
         | P1      | sucre   | 15000 | 5000         | 15 |
         | P1      | textile | 85000 | 5000         | 15 |
-      Quand le monde avance jusqu'au tick 173
+      Quand le monde avance jusqu'au tick 201
       Alors le stock de sucre à "P1" est 20000
       Et le stock de textile à "B1" est 20000
       Et "Aube" est à quai à "B1"

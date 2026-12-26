@@ -691,13 +691,13 @@ fn de_t06_a_diverted_rescuer_leaves_the_call_to_another() {
     program(&mut kernel, 0, client, P1, LIMIT).expect("programmed");
     kernel.advance_to(40).expect("advanced");
     // At equal rendezvous, the smallest identifier leaves.
-    assert_eq!(started(&kernel), [(14, number(first), number(client))]);
+    assert_eq!(started(&kernel), [(19, number(first), number(client))]);
     cut(&mut kernel, 40, first).expect("diverted");
     kernel.advance_to(41).expect("advanced");
     assert_eq!(
         started(&kernel),
         [
-            (14, number(first), number(client)),
+            (19, number(first), number(client)),
             (40, number(second), number(client)),
         ]
     );

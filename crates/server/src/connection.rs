@@ -1021,35 +1021,7 @@ impl Connection {
             x_m: Some(image.position.x_m),
             y_m: Some(image.position.y_m),
             velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
-            flight: image.flight.map(|f| {
-                Box::new(PilotFlight {
-                    from: f.from,
-                    to: f.to,
-                    departure_ms: f.departure_ms,
-                    switch_at_ms: f.switch_at_ms,
-                    arrival_ms: f.arrival_ms,
-                    runs_dry: f.runs_dry,
-                    arrival_x_m: f.arrival.x_m,
-                    arrival_y_m: f.arrival.y_m,
-                    from_body: f.from_body,
-                    to_body: f.to_body,
-                    end_ms: f.end_ms,
-                    departure_x_m: f.departure.x_m,
-                    departure_y_m: f.departure.y_m,
-                    departure_velocity_um_s: [
-                        f.departure_velocity_um_s.0,
-                        f.departure_velocity_um_s.1,
-                    ],
-                    arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
-                    thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
-                    turn: f.turn.map(pilot_turn),
-                    departure_fuel_kg: f.departure_fuel,
-                    end_fuel_kg: f.end_fuel,
-                    clearance: f.clearance,
-                    braking: f.braking,
-                    manual: f.manual.map(pilot_thrust),
-                })
-            }),
+            flight: image.flight.map(pilot_flight).map(Box::new),
             establishments: image
                 .establishments
                 .into_iter()
@@ -1184,35 +1156,7 @@ impl Connection {
             x_m: Some(image.position.x_m),
             y_m: Some(image.position.y_m),
             velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
-            flight: image.flight.map(|f| {
-                Box::new(PilotFlight {
-                    from: f.from,
-                    to: f.to,
-                    departure_ms: f.departure_ms,
-                    switch_at_ms: f.switch_at_ms,
-                    arrival_ms: f.arrival_ms,
-                    runs_dry: f.runs_dry,
-                    arrival_x_m: f.arrival.x_m,
-                    arrival_y_m: f.arrival.y_m,
-                    from_body: f.from_body,
-                    to_body: f.to_body,
-                    end_ms: f.end_ms,
-                    departure_x_m: f.departure.x_m,
-                    departure_y_m: f.departure.y_m,
-                    departure_velocity_um_s: [
-                        f.departure_velocity_um_s.0,
-                        f.departure_velocity_um_s.1,
-                    ],
-                    arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
-                    thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
-                    turn: f.turn.map(pilot_turn),
-                    departure_fuel_kg: f.departure_fuel,
-                    end_fuel_kg: f.end_fuel,
-                    clearance: f.clearance,
-                    braking: f.braking,
-                    manual: f.manual.map(pilot_thrust),
-                })
-            }),
+            flight: image.flight.map(pilot_flight).map(Box::new),
             vessel: image.vessel.map(|v| PilotVessel {
                 links: v.links.into_iter().map(vessel_link).collect(),
                 refuel: v.refuel.map(|view| refuel(view, decimals)),
@@ -2190,14 +2134,35 @@ fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     }
 }
 
-/// The turn of a flight, as the client reads it.
-fn pilot_turn(turn: kernel::TurnEnd) -> protocol::message::PilotTurn {
-    protocol::message::PilotTurn {
-        end_ms: turn.end_ms,
-        x_m: turn.position.x_m,
-        y_m: turn.position.y_m,
-        velocity_um_s: turn.velocity_um_s.into(),
-        thrust_nm_s2: turn.thrust_nm_s2.into(),
+/// A flight, as the client reads it.
+fn pilot_flight(f: kernel::PilotFlight) -> PilotFlight {
+    let legs = f.legs.iter().map(|leg| protocol::message::PilotLeg {
+        start_ms: leg.start_ms,
+        position_mm: leg.position_mm.into(),
+        velocity_um_s: leg.velocity_um_s.into(),
+        thrust_nm_s2: leg.thrust_nm_s2.into(),
+    });
+    PilotFlight {
+        legs: legs.collect(),
+        from: f.from,
+        to: f.to,
+        departure_ms: f.departure_ms,
+        switch_at_ms: f.switch_at_ms,
+        arrival_ms: f.arrival_ms,
+        runs_dry: f.runs_dry,
+        arrival_x_m: f.arrival.x_m,
+        arrival_y_m: f.arrival.y_m,
+        from_body: f.from_body,
+        to_body: f.to_body,
+        end_ms: f.end_ms,
+        departure_x_m: f.departure.x_m,
+        departure_y_m: f.departure.y_m,
+        departure_fuel_kg: f.departure_fuel,
+        end_fuel_kg: f.end_fuel,
+        clearance: f.clearance,
+        braking: f.braking,
+        emerged: f.emerged,
+        manual: f.manual.map(pilot_thrust),
     }
 }
 

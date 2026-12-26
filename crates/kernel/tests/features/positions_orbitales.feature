@@ -42,9 +42,9 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     @simplification
     Exemple: La destination se rapproche pendant le trajet
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 9810 mm/s²
-      Alors la durée estimée est 3600665 ms, à 20 ms près
-      Et l'arrivée estimée est au temps 3600665, à 20 ms près
-      Et la longueur estimée est 27798 km, à 1 km près
+      Alors la durée estimée est 4604012 ms, à 20 ms près
+      Et l'arrivée estimée est au temps 4604012, à 20 ms près
+      Et la longueur estimée est 25967 km, à 1 km près
       Et la demande n'enregistre aucun fait
 
     Exemple: Un départ avant le temps 0 est refusé
@@ -61,22 +61,22 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
 
       Exemples:
         | accélération | durée    |
-        | 9810         | 3600665  |
-        | 2943         | 6515990  |
-        | 981          | 10578739 |
+        | 9810         | 4604012  |
+        | 2943         | 8280097  |
+        | 981          | 12106107 |
 
     Exemple: Une accélération nulle est refusée
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 0 mm/s²
       Alors la requête est refusée avec le motif "travel_bad_acceleration"
 
-  Règle: Un trajet reste possible quand la trajectoire traverse la planète (PO-S4)
+  Règle: Un trajet contourne la planète placée sur sa route (PO-S4)
     # Validée par JF le 2026-11-28
 
-    # Pour ce départ, la trajectoire passe à environ 2350 km du centre de Mars, dont le rayon dépasse 3300 km.
+    # Pour ce départ, le trajet le plus court passerait à environ 2350 km du centre de Mars, dont le rayon dépasse 3300 km.
     @simplification
-    Exemple: La trajectoire traverse Mars
+    Exemple: Mars est sur la route
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 28800000, à 9810 mm/s²
-      Alors la durée estimée est 3646030 ms, à 20 ms près
+      Alors la durée estimée est 4691017 ms, à 20 ms près
 
     Exemple: Un trajet vers la lune d'un autre corps central est refusé
       Étant donné ces corps célestes
@@ -99,4 +99,4 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     Exemple: Une fois la station rattachée, le trajet est estimé
       Étant donné une station "Q1" rattachée à "phobos"
       Quand un trajet de "B1" à "Q1" est estimé, départ au temps 0, à 9810 mm/s²
-      Alors la durée estimée est 3600665 ms, à 20 ms près
+      Alors la durée estimée est 4604012 ms, à 20 ms près

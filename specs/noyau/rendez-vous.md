@@ -119,14 +119,14 @@ Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol, q
 
 ### 3.7 Précision et valeurs de contrôle
 
-Écarts de `specs/noyau/vol-et-carburant.md`, section 3.10. Calculées le 2026-11-29 hors du noyau, pour deux vaisseaux de 84 000 kg, réservoir plein, à 9 810 mm/s².
+Écarts de `specs/noyau/vol-et-carburant.md`, section 3.10. Relevées dans le noyau le 2026-12-26, pour deux vaisseaux de 84 000 kg, réservoir plein, à 9 810 mm/s².
 
 | Étape | Résultat |
 | --- | --- |
-| Deimos → Phobos au temps 0, coupure à 600 000 ms | 493 kg brûlés ; position (−20 836 041 ; −6 519 516) m ; vitesse (4 908 048 ; 2 488 168) mm/s |
-| rendez-vous depuis Deimos à 1 200 000 ms | durée 2 275 642 ms ; fin au tick 58 ; 1 855 kg brûlés |
-| à couple, à 7 080 000 ms | position (10 968 107 ; 9 603 815) m |
-| même rendez-vous avec 1 000 kg | panne à 2 884 944 ms, au tick 49 |
+| Deimos → Phobos au temps 0, coupure à 600 000 ms | 367 kg brûlés ; position (−21 843 123 ; −7 355 120) m ; vitesse (2 617 938 ; 658 124) mm/s |
+| rendez-vous depuis Deimos à 1 200 000 ms | durée 1 646 052 ms ; fin au tick 48 ; 1 660 kg brûlés |
+| à couple, à 7 080 000 ms | position (−4 878 885 ; −3 090 476) m |
+| même rendez-vous avec 1 000 kg | panne à 2 101 026 ms, au tick 36 |
 
 ## 4. Simplifications
 

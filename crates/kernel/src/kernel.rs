@@ -8427,10 +8427,11 @@ impl Kernel {
             frame,
             position,
             velocity_mm_s: progress
+                .as_ref()
                 .map(|p| p.velocity_mm_s)
                 .or_else(|| state.flight.drift_velocity(vessel, time_ms, &around))
                 .unwrap_or((0, 0)),
-            flight: progress.map(|p| PilotFlight {
+            flight: progress.as_ref().map(|p| PilotFlight {
                 from: name(p.origin),
                 to: name(p.destination),
                 departure_ms: p.departure_ms,
@@ -8442,14 +8443,12 @@ impl Kernel {
                 to_body: body(p.destination),
                 end_ms: p.end_ms,
                 departure: p.departure_point,
-                departure_velocity_um_s: p.departure_velocity_um_s,
-                arrival_velocity_um_s: p.arrival_velocity_um_s,
-                thrust_nm_s2: p.thrust_nm_s2,
-                turn: p.turn,
+                legs: p.legs.clone(),
                 departure_fuel: p.departure_fuel,
                 end_fuel: p.end_fuel,
                 clearance: p.clearance,
                 braking: p.braking,
+                emerged: p.emerged,
                 manual: p.manual,
             }),
             vessel: self.pilot_vessel(vessel, time_ms),
@@ -8457,6 +8456,7 @@ impl Kernel {
                 .into_iter()
                 .chain(
                     progress
+                        .as_ref()
                         .map(|p| p.destination)
                         .filter(|to| Some(*to) != place),
                 )
