@@ -10,6 +10,10 @@ uniform float depth = 0.27;
 // The same for the dust, which scatters every colour of `dust_colour`, mostly forward.
 uniform vec4 dust_colour : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float dust = 0.03;
+// How much of the light the dust throws ahead rather than all around, below 1.
+uniform float forward_share = 0.6;
+// How far the brightest air turns white, rather than keep its hue.
+uniform float whitening = 0.35;
 uniform float strength = 10.0;
 // Thickness of the shell, in radii of the body.
 uniform float thickness = 0.03;
@@ -21,9 +25,6 @@ uniform float clear = 0.0;
 const int STEPS = 24;
 // Heights over which the air thins by a factor e, in the thickness of the shell.
 const float HEIGHTS = 6.0;
-const float FORWARD = 0.6;
-// How far the brightest air turns white, rather than keep its hue.
-const float WHITENING = 0.35;
 // What the light really loses on its way to the air and on its way to the eye: the rest, scattered
 // aside, comes back from the air around.
 const float LOST_FROM_SUN = 0.9;
@@ -73,8 +74,8 @@ void fragment() {
 	vec3 sun = normalize(sunward);
 	float along = dot(ray, sun);
 	float even = 0.75 * (1.0 + along * along);
-	float forward = (1.0 - FORWARD * FORWARD)
-			/ pow(1.0 + FORWARD * FORWARD - 2.0 * FORWARD * along, 1.5);
+	float forward = (1.0 - forward_share * forward_share)
+			/ pow(1.0 + forward_share * forward_share - 2.0 * forward_share * along, 1.5);
 
 	// From within, the steps are short near the eye, where the air is dense.
 	float gather = start > 0.0 ? 1.0 : 2.0;
@@ -89,7 +90,8 @@ void fragment() {
 		float density = exp(-max(far - 1.0, 0.0) / height);
 		float amount = density * (next - before) / height;
 		float lit = density * crossed(far / height, dot(place, sun) / far);
-		vec3 kept = exp(-(air + grains)
+		// The dust stops every colour alike: what it does not throw back, it keeps.
+		vec3 kept = exp(-(air + dust)
 				* (LOST_FROM_SUN * lit + LOST_TO_EYE * (seen + amount / 2.0)));
 		light += kept * amount * (air * even + grains * forward);
 		seen += amount;
@@ -97,7 +99,7 @@ void fragment() {
 	}
 	light *= strength / (4.0 * PI);
 	float most = max(light.r, max(light.g, light.b)) + 1e-6;
-	light = mix(light / most * (1.0 - exp(-most)), 1.0 - exp(-light), WHITENING);
+	light = mix(light / most * (1.0 - exp(-most)), 1.0 - exp(-light), whitening);
 
 	// The light of the air adds to what stands behind and, where bright, hides it: the stars by
 	// day, the ground far away.
@@ -105,9 +107,10 @@ void fragment() {
 	ALBEDO = light;
 	ALPHA = ground ? bright * bright : 1.0 - pow(1.0 - bright, 5.0);
 
-	// The far side of the shell is drawn, at the depth where the air begins.
-	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX
-			* vec4(eye + ray * max(start * radius, max(clear, 0.02)), 1.0);
+	// The far side of the shell is drawn, at the depth where the air begins; over a ground drawn on a
+	// pane, before that pane, however far below the air begins.
+	float drawn_at = clear > 0.0 ? clear : max(start * radius, 0.02);
+	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(eye + ray * drawn_at, 1.0);
 	// The compatibility renderer gives the clip space from -1 to 1, and the depth from 0 to 1.
 	DEPTH = clip.z / clip.w * 0.5 + 0.5;
 }

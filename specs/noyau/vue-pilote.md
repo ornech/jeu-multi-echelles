@@ -116,6 +116,8 @@ Direction de la caméra (réponse de JF) :
 
 En vol, la visée ne quitte jamais le mouvement, montée comprise. Au départ, le vaisseau pivote vers sa route avant de prendre de la vitesse (`camera_leave`) : il ne recule pas. En orbite et au repos, la visée s'abaisse pour garder l'horizon dans l'image (`horizon_deg`). L'angle de vue (`field_of_view`, 80°) est horizontal : la bande large du pare-brise ne déforme pas l'image.
 
+La lumière suit les images de référence de JF (2026-12-26) : coques froides sous un soleil dur, ombre profonde mais lisible ; bande bleue de la Terre, ciel ocre de Mars. Réglages : `hull_light`, `atmospheres` et `grounds` de `client/data/pilote.json`.
+
 La caméra ne descend jamais sous `eye_m` (25 m) au-dessus du sol d'un astre.
 
 **Arrivée au sol, bases et stations en orbite.** `specs/noyau/arrivees-et-decors.md`.

@@ -8,8 +8,6 @@ const Structure := preload("res://pilot/structure.gd")
 const Impact := preload("res://pilot/impact.gd")
 const Stations := preload("res://pilot/stations.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
-## The light the hulls get in the shade, times that of the sky.
-const SHADE := 1.7
 const OWN_LIVERY := Color(0.17, 0.33, 0.50)
 const BOLT := preload("res://pilot/bolt.gdshader")
 ## The light of the molten metal around its white heart.
@@ -52,6 +50,8 @@ var camera := Camera3D.new()
 ## The stations in orbit around us.
 var stations: Stations
 var _light := DirectionalLight3D.new()
+## The weak light that shapes what is turned away from the Sun, without a shadow.
+var _fill := DirectionalLight3D.new()
 var _hull: Node3D
 var _hull_of := ""
 ## Our own hull, seen from the turret only.
@@ -78,8 +78,8 @@ var _muzzle_light := OmniLight3D.new()
 var _canopy := Node3D.new()
 
 
-## `ambient` is the light in the shade, `bases` what the goods of a station look like (pilote.json).
-func _init(ambient: Color, bases: Dictionary) -> void:
+## `light` is that of the hulls (pilote.json, hull_light), `bases` what the goods of a station look like (pilote.json).
+func _init(light: Dictionary, bases: Dictionary) -> void:
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewport.own_world_3d = true
@@ -94,8 +94,8 @@ func _init(ambient: Color, bases: Dictionary) -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = ambient
-	environment.ambient_light_energy = SHADE
+	environment.ambient_light_color = Color(str(light.shade))
+	environment.ambient_light_energy = float(light.shade_energy)
 	camera.environment = environment
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.near = NEAREST_M.x
@@ -106,7 +106,13 @@ func _init(ambient: Color, bases: Dictionary) -> void:
 	_light.shadow_enabled = true
 	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_light.shadow_blur = 0.6
+	_light.light_color = Color(str(light.sun))
+	_light.light_energy = float(light.sun_energy)
 	viewport.add_child(_light)
+	_fill.light_color = Color(str(light.fill))
+	_fill.light_energy = float(light.fill_energy)
+	_fill.light_specular = 0.0
+	viewport.add_child(_fill)
 	var over_view := QuadMesh.new()
 	over_view.size = Vector2(2.0, 2.0)
 	for index in BOLTS:
@@ -115,8 +121,8 @@ func _init(ambient: Color, bases: Dictionary) -> void:
 		_bolts.append(_hidden(over_view, molten))
 		_bolts[index].extra_cull_margin = TRAIL_M
 	var halo := Impact.halo_texture()
-	var light := QuadMesh.new()
-	light.size = Vector2.ONE
+	var flash := QuadMesh.new()
+	flash.size = Vector2.ONE
 	_blast = Impact.new(halo, BLAST_M)
 	viewport.add_child(_blast)
 	for index in IMPACTS:
@@ -125,7 +131,7 @@ func _init(ambient: Color, bases: Dictionary) -> void:
 	for index in DECK_IMPACTS:
 		_deck_impacts.append(Impact.new(halo, 0.6))
 		viewport.add_child(_deck_impacts[index])
-	_muzzle_flash = _hidden(light, Impact.glowing(halo))
+	_muzzle_flash = _hidden(flash, Impact.glowing(halo))
 	_muzzle_light.light_color = Color(1.0, 0.76, 0.48)
 	_muzzle_light.omni_range = 3.0
 	camera.add_child(_muzzle_light)
@@ -211,7 +217,7 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 	if not is_equal_approx(camera.fov, field_of_view):
 		camera.fov = field_of_view
 		_build_canopy()
-	_light.basis = Basis.looking_at(sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.BACK)
+	_light_from(sun)
 	if in_sight:
 		_place_hull(combat, delta)
 	elif _hull != null:
@@ -235,6 +241,12 @@ func show_fight(combat: Node, look: Basis, sun: Vector3, field_of_view: float, d
 			molten.set_shader_parameter("light", tracer_light(away))
 			molten.set_shader_parameter("hot", TORPEDO if bolt.torpedo
 					else OUR_TRACER if bolt.ours else THEIR_TRACER)
+
+
+## The Sun lights along `sun`; the fill comes from the other side, always from above.
+func _light_from(sun: Vector3) -> void:
+	_light.basis = Basis.looking_at(sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.BACK)
+	_fill.basis = Basis.looking_at(Vector3(-sun.x, -0.7, -sun.z + 0.01))
 
 
 ## How far the shadows are drawn, to the far end of the hulls shown.

@@ -138,7 +138,7 @@ func _init(catalogue: RefCounted) -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	windshield = Windshield.new(settings)
 	add_child(windshield)
-	near_field = NearField.new(Color(settings.ambient_light), settings.bases)
+	near_field = NearField.new(settings.hull_light, settings.bases)
 	add_child(near_field)
 	add_child(hyperspace)
 	glass.texts = texts

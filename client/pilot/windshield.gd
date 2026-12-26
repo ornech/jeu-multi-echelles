@@ -382,6 +382,9 @@ func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 		material.set_shader_parameter("widest", WIDEST if known else WIDEST_GENERIC)
 		material.set_shader_parameter("water", bool(ground.get("water", false)))
 		material.set_shader_parameter("parcels", bool(ground.get("parcels", false)))
+	material.set_shader_parameter("map_tint", Color(str(ground.get("tint", "#ffffff"))))
+	material.set_shader_parameter("map_light", float(ground.get("bright", 1.0)))
+	material.set_shader_parameter("map_hue", float(ground.get("hue", 1.0)))
 	var surface := surface_of(key)
 	if surface != null:
 		material.set_shader_parameter("map", surface)
@@ -441,6 +444,8 @@ func _atmosphere(key: String, air: Dictionary) -> MeshInstance3D:
 	material.set_shader_parameter("depth", float(air.depth))
 	material.set_shader_parameter("dust_colour", Color(str(air.dust_colour)))
 	material.set_shader_parameter("dust", float(air.dust))
+	material.set_shader_parameter("forward_share", float(air.forward))
+	material.set_shader_parameter("whitening", float(air.whitening))
 	material.set_shader_parameter("strength", float(air.strength))
 	material.set_shader_parameter("thickness", float(air.thickness_radii))
 	mesh.material = material

@@ -1708,10 +1708,30 @@ func test_tracers_dwindle() -> bool:
 	return true
 
 
+func _hull_light() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/pilote.json")).hull_light
+
+
+## The sun is the key light of a hull; the fill comes from the other side, far weaker, and the shade is never black.
+func test_hull_light() -> bool:
+	var light := _hull_light()
+	var near := preload("res://pilot/near_field.gd").new(light, {})
+	root.add_child(near)
+	near._light_from(Vector3(0.6, -0.5, 0.6).normalized())
+	var key: Vector3 = near._light.global_basis.z
+	var fill: Vector3 = near._fill.global_basis.z
+	expect(key.dot(fill) < 0.0, "the fill comes from the side of the sun: %s and %s" % [key, fill])
+	expect(near._light.light_energy > 3.0 * near._fill.light_energy, "the fill flattens the hull")
+	expect(near._light.shadow_enabled and not near._fill.shadow_enabled, "only the sun casts a shadow")
+	expect(light.shade_energy > 0.0, "the shade of a hull is black")
+	near.free()
+	return true
+
+
 ## A shot lights the sky, not the barrels: what it leaves behind never starts behind its mouth.
 func test_molten_bolt() -> bool:
 	var fight := Combat.new()
-	var near := preload("res://pilot/near_field.gd").new(Color.BLACK, {})
+	var near := preload("res://pilot/near_field.gd").new(_hull_light(), {})
 	root.add_child(near)
 	var bolt: RefCounted = fight._shoot(true, Vector3(0, 0, -6), Vector3(0, 0, -1000))
 	for step: float in [0.0, 0.02, 1.0]:

@@ -10,6 +10,10 @@ shader_type spatial;
 uniform sampler2D map : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 colour : source_color = vec3(1.0);
 uniform bool mapped = false;
+// What its light turns the map into: a tint, how bright, and the share of its hue kept.
+uniform vec3 map_tint : source_color = vec3(1.0);
+uniform float map_light = 1.0;
+uniform float map_hue = 1.0;
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform float relief = 0.0;
 // Tiles of the widest grain to a radius of the body: under what its map shows.
@@ -209,9 +213,11 @@ void fragment() {
 					(1.0 - worked) * near * (1.0 - sea) * mix(0.25, 0.8, green));
 		}
 	}
+	ground = mix(vec3(dot(ground, vec3(0.3, 0.59, 0.11))), ground, map_hue) * map_tint * map_light;
 	float cover = 0.0;
 	if (cloudy) {
-		cover = textureGrad(clouds, uv, wide, tall).r;
+		// The map of the clouds is a thin veil: its thick parts are drawn opaque, its thinnest go.
+		cover = smoothstep(0.08, 0.62, textureGrad(clouds, uv, wide, tall).r);
 		// Broken up at their edge, where the map of the clouds turns blurred.
 		cover = clamp(cover + all.w * 1.2 * cover * (1.0 - cover) * 4.0, 0.0, 1.0);
 		if (low) {
