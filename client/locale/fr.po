@@ -274,7 +274,7 @@ msgid "auth.offer_mismatch"
 msgstr "L'offre signée ne correspond pas à celle du premier message."
 
 msgid "protocol.unsupported_version"
-msgstr "Aucune version du protocole n'est commune avec le serveur."
+msgstr "Le serveur n'a pas la même version que le jeu. Arrête-le, puis relance-le avec le programme à jour."
 
 msgid "protocol.unsupported_format"
 msgstr "Aucun format de message n'est commun avec le serveur."

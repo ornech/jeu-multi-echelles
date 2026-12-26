@@ -24,39 +24,47 @@ static func _pair(values: Array, unit: float) -> Vector2:
 ## the departure, after it back from the arrival, as the kernel does
 ## (trajectoire-a-bascule-libre.md). Past the end of a flight that runs dry, it drifts.
 static func state(flight: Dictionary, time_ms: float) -> Dictionary:
+	var now := exact(flight, time_ms)
+	return {"position": Vector2(now[0], now[1]), "velocity": Vector2(now[2], now[3]),
+			"thrust": Vector2(now[4], now[5])}
+
+
+## `state`, finer than a Vector2 can hold: x, y, then the same of the velocity and of the thrust.
+static func exact(flight: Dictionary, time_ms: float) -> PackedFloat64Array:
 	var departure := float(flight.departure_ms)
 	var duration := float(flight.arrival_ms) - departure
 	var end := float(flight.get("end_ms", flight.arrival_ms))
 	var drift := maxf(time_ms - end, 0.0) / 1000.0
 	var elapsed := clampf(minf(time_ms, end) - departure, 0.0, duration)
 	var early := elapsed < duration and elapsed <= float(flight.switch_at_ms) - departure
-	var thrusts: Array = flight.thrust_nm_s2
-	var origin := Vector2(float(flight.departure_x_m), float(flight.departure_y_m))
-	var speed := _pair(flight.departure_velocity_um_s, 1.0e6)
-	var thrust := _pair(thrusts[0], 1.0e9)
+	var origin := [flight.departure_x_m, flight.departure_y_m]
+	var speed: Array = flight.departure_velocity_um_s
+	var push: Array = flight.thrust_nm_s2[0]
 	var span := elapsed / 1000.0
 	var turn: Dictionary = flight.get("turn", {})
 	if not turn.is_empty():
 		# A turn comes first: before its end from the departure, then from its end to the switch.
 		var turned := float(turn.end_ms) - departure
 		if elapsed < turned:
-			thrust = _pair(turn.thrust_nm_s2, 1.0e9)
+			push = turn.thrust_nm_s2
 		elif early:
-			origin = Vector2(float(turn.x_m), float(turn.y_m))
-			speed = _pair(turn.velocity_um_s, 1.0e6)
+			origin = [turn.x_m, turn.y_m]
+			speed = turn.velocity_um_s
 			span = (elapsed - turned) / 1000.0
 	if not early:
-		origin = Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
-		speed = _pair(flight.arrival_velocity_um_s, 1.0e6)
-		thrust = _pair(thrusts[1], 1.0e9)
+		origin = [flight.arrival_x_m, flight.arrival_y_m]
+		speed = flight.arrival_velocity_um_s
+		push = flight.thrust_nm_s2[1]
 		span = (elapsed - duration) / 1000.0
-	var velocity := speed + thrust * span
-	var position := origin + speed * span + thrust * (0.5 * span * span)
-	if drift > 0.0:
-		return {"position": position + velocity * drift, "velocity": velocity,
-				"thrust": Vector2.ZERO}
-	return {"position": position, "velocity": velocity,
-			"thrust": thrust if time_ms < float(flight.arrival_ms) else Vector2.ZERO}
+	var found := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	for axis in 2:
+		var thrust := float(push[axis]) / 1.0e9
+		var velocity := float(speed[axis]) / 1.0e6
+		found[axis + 2] = velocity + thrust * span
+		found[axis] = float(origin[axis]) + velocity * span + 0.5 * thrust * span * span \
+				+ found[axis + 2] * drift
+		found[axis + 4] = thrust if drift <= 0.0 and time_ms < float(flight.arrival_ms) else 0.0
+	return found
 
 
 ## The vessel along `flight` as the windshield shows it: on its route near the central body
@@ -140,7 +148,7 @@ static func radius(sky: SkyState, key: String) -> float:
 	return float(sky.bodies.get(key, {}).get("radius_m", 0))
 
 
-## The vessel at `time_ms`: along its flight, on the orbit a clearance left it on, or still at its last position.
+## The vessel at `time_ms`: along its flight, on its drift or its orbit, or still at its last position.
 static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
 	var operational := sky.operational()
 	var flight: Dictionary = operational.get("flight", {})

@@ -640,7 +640,7 @@ impl Kernel {
         if Flight::is_current_docking(&source.fact) {
             self.log
                 .state()
-                .check_flight(&source, tick)
+                .check_flight(&source, tick, false)
                 .map_err(SubmitError::Flight)?;
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -663,7 +663,7 @@ impl Kernel {
             })?;
         self.log
             .state()
-            .check_flight(&source, tick)
+            .check_flight(&source, tick, by.is_some())
             .map_err(SubmitError::Flight)?;
         self.log
             .state()

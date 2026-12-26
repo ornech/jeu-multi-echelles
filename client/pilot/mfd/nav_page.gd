@@ -44,9 +44,8 @@ static func paint(screen: Control) -> void:
 		"map":
 			screen.title(_title(screen, flight))
 			if flight.is_empty():
-				# After a clearance, the vessel keeps the orbit it reached until the jump.
-				var waiting: bool = not screen.sky.followed(shown,
-						screen.sky.route_settings).is_empty()
+				# After a clearance, the vessel drifts near the place it left until the jump.
+				var waiting: bool = screen.sky.cleared()
 				var orbiting: bool = not screen.sky.orbiting().is_empty()
 				_map(screen, screen.sky.last_flight if waiting else flight, shown, "route" if waiting
 						or orbiting and view_of(screen) != 0 else "system")

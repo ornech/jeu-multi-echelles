@@ -57,7 +57,7 @@ Acceptée d'un vaisseau **en vol**, vers une station comme vers un vaisseau. À 
 1. le brûlé jusqu'à *t* quitte le réservoir (section 3.5 du vol) ; le reste y demeure ;
 2. le vaisseau dérive en ligne droite depuis sa position et avec sa vitesse à *t*.
 
-Aucun autre fait n'est écrit. La destination programmée reste inscrite. Programmer une destination à la dérive reste accepté et ne fait pas bouger, réservoir plein ou vide. Une coupure n'émet aucun appel de détresse.
+Aucun autre fait n'est écrit. La destination programmée reste inscrite. Programmer une destination à la dérive reste accepté et ne fait pas bouger, réservoir plein ou vide. Une coupure n'émet aucun appel de détresse. Seul le RESET NAV du pilote oublie la destination ; il est accepté aussi à la dérive, tant qu'une destination est programmée, et ne fait alors rien d'autre (`saut-et-emergence.md`, règle 1).
 
 ### 3.4 Rendez-vous
 

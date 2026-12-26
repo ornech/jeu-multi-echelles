@@ -442,7 +442,11 @@ fn the_account_identifier_is_in_no_message_sent() {
     let r = world_rig();
     let mut sent: Vec<ServerMessage> = Vec::new();
     let mut c = Client::hello(&r.server, 1);
-    let hello = c.conn.receive(&hello_json(&[1], &["json"], &public(1)));
+    let hello = c.conn.receive(&hello_json(
+        &[protocol::message::VERSION],
+        &["json"],
+        &public(1),
+    ));
     sent.extend(hello.send); // a second hello is a malformed frame: refusal
     let mut c2 = Client::hello(&r.server, 1);
     sent.extend(c2.authenticate().send);

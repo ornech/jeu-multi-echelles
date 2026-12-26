@@ -1537,6 +1537,42 @@ fn se_t20_a_body_across_the_line_holds_the_jump_back() {
     kernel.check_live_state().expect("same state");
 }
 
+/// SE-T22 (rule 1), regression: once its departure is over, a vessel drifts with its destination.
+/// RESET NAV forgets it there too, and moves nothing; with no destination left it is refused.
+#[test]
+fn se_t22_a_reset_at_large_forgets_the_destination_and_moves_nothing() {
+    let (mut kernel, mut control) = (world(), world());
+    let to = elsewhere(&kernel);
+    let tick = cleared(&mut kernel, &to);
+    assert_eq!(cleared(&mut control, &to), tick);
+    assert_eq!(bound_for(&kernel, tick).expect("a destination").name, to);
+    let seen = |kernel: &Kernel, time_ms: i64| match kernel.pilot_view(CREW, time_ms) {
+        PilotView::On(image) => (
+            image.position,
+            image.velocity_mm_s,
+            image.vessel.expect("a vessel").fuel,
+        ),
+        PilotView::Unavailable => panic!("no view"),
+    };
+    kernel
+        .submit_intent(tick, &reset("reset"))
+        .expect("an accepted reset");
+    assert_eq!(bound_for(&kernel, tick), None);
+    for later in [ms(tick), ms(tick + 500)] {
+        assert_eq!(seen(&kernel, later), seen(&control, later));
+    }
+    assert_eq!(
+        kernel.submit_intent(tick, &reset("twice")).map(drop),
+        Err(IntentRejection::Departure(DepartureRefusal::NotInFlight))
+    );
+    kernel.check_live_state().expect("same state");
+    kernel.rebuild_live_state();
+    assert_eq!(bound_for(&kernel, tick), None);
+    kernel
+        .submit_intent(tick, &clearance(&to, "again"))
+        .expect("another departure order");
+}
+
 /// SE-T21 (rule 1 bis): one order leaves for any destination. In the open with a free line it
 /// only sets the course; hidden, it goes aside; a navigation reset forgets the destination.
 #[test]

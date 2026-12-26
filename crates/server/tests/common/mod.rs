@@ -128,7 +128,11 @@ impl Client {
     /// Sends the hello and keeps what the server answers; panics if it does not accept.
     pub fn hello(server: &Arc<Server>, seed: u8) -> Client {
         let mut conn = server.connect();
-        let reply = conn.receive(&hello_json(&[1], &["json"], &public(seed)));
+        let reply = conn.receive(&hello_json(
+            &[protocol::message::VERSION],
+            &["json"],
+            &public(seed),
+        ));
         let Some(ServerMessage::HelloAccepted {
             version,
             session,
@@ -152,7 +156,7 @@ impl Client {
         AuthBody {
             challenge: self.challenge.clone(),
             device: public(self.seed),
-            versions: vec![1],
+            versions: vec![protocol::message::VERSION],
             formats: vec!["json".into()],
         }
     }

@@ -4139,30 +4139,88 @@ func test_pilot_hop() -> bool:
 	var heading: Vector2 = landed.aim(to, arrival + 600000.0, route)
 	expect(heading.dot(sky.shown(arrival - 1.0, route).nose) > 0.9,
 			"not the way the hop went: %s" % heading)
-	# Regression: a clearance from a ground base towards another body was drawn straight, through the
-	# body, and its end, at rest, swung the camera to the horizon before the jump.
-	var away_to := Vector2.from_angle(2.6) * radius * 1.5
-	var clearance := _flight()
-	clearance.clearance = true
-	clearance.merge({"departure_x_m": from.x, "departure_y_m": from.y, "arrival_x_m": away_to.x,
-			"arrival_y_m": away_to.y}, true)
-	var push := (away_to - from) * 4.0 / pow(arrival / 1000.0, 2.0) * 1.0e9
-	clearance.thrust_nm_s2 = [[push.x, push.y], [-push.x, -push.y]]
-	var leaving := _sky(_pilot_message(from.x, from.y, clearance), 0)
-	for step in range(1, 100):
-		var at: Vector2 = leaving.shown(arrival * step / 100.0, route).position
-		expect(at.length() >= radius * 0.9999, "the clearance inside the body at step %d" % step)
-	var ended := _pilot_message(away_to.x, away_to.y)
-	ended.velocity_mm_s = [0, 0]
-	ended.time_ms = int(arrival)
-	var before: Dictionary = leaving.shown(arrival - 1.0, route)
-	leaving.take_pilot(ended, 0)
-	var held: Dictionary = leaving.shown(arrival + 1.0, route)
-	expect(held.nose.dot(before.nose) > 0.9999,
-			"the camera turns at the end of the clearance: %s" % held.nose)
-	expect(held.position.distance_to(before.position) < radius * 0.001,
-			"the vessel jumps at the end of the clearance")
 	return true
+
+
+# Regression: the picture of a clearance invented its own route and orbit, up to 112 000 km from the
+# vessel of the kernel: the next order or RESET NAV then moved the vessel at once against the Moon.
+# A clearance, then its drift, stay where the kernel has them; only the low orbit lifts them.
+func test_clearance_follows_the_kernel() -> bool:
+	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS)).route
+	var span := 1800000.0
+	for key in [_frame(), _satellite()]:
+		var radius := float(_sky(_pilot_message(0, 0), 0).bodies[key].radius_m)
+		for radii in [1.0, 1.5, 3.4, 33.5, 234.0]:
+			for bearing in [0.0, 1.2, -1.5]:
+				var what := "%s, %.1f radii, bearing %.1f" % [key, radii, bearing]
+				var away := Vector2.from_angle(0.7 + bearing) * 5.0e6
+				var flight := _clearing(key, Vector2.from_angle(0.7) * radius * radii, away, span)
+				var sky := _planned_sky(flight, route)
+				var shown := func(time_ms: float) -> Dictionary: return sky.shown(time_ms, route)
+				for step in range(1, 100):
+					_check_by_kernel(sky, flight, key, span * step / 100.0, route, what)
+				var pointed := sky.aim(shown.call(span - 1.0).position, span - 1.0, route)
+				var end := NavPage.Flight.exact(flight, span)
+				for reset in [false, true]:
+					# The drift, then the message that answers RESET NAV much later.
+					var at := span * 4.0 if reset else span
+					var now := NavPage.Flight.exact(flight, at)
+					var last: Dictionary = shown.call(at)
+					var ended := _pilot_message(roundi(now[0]), roundi(now[1]))
+					ended.velocity_mm_s = [roundi(end[2] * 1000.0), roundi(end[3] * 1000.0)]
+					ended.time_ms = int(at)
+					sky.take_pilot(ended, 0)
+					expect(sky.cleared(), "not waiting by its body, " + what)
+					for later: float in [at, at + 600000.0]:
+						_check_by_kernel(sky, flight, key, later, route, what)
+					var after: Dictionary = shown.call(at)
+					var room: float = after.position.length() * 1.0e-6 + 100.0
+					expect(after.position.distance_to(last.position) < room,
+							"the vessel jumps by %.0f m, %s"
+							% [after.position.distance_to(last.position), what])
+					expect(sky.aim(after.position, at, route).dot(pointed) > 0.9999,
+							"the nose turns, " + what)
+	return true
+
+
+## `sky` shows the vessel where the kernel has it, above the low orbit of `key` at least once away
+## from its place: never further from it than the height of that orbit.
+func _check_by_kernel(sky: SkyState, flight: Dictionary, key: String, time_ms: float,
+		route: Dictionary, what: String) -> void:
+	var truth := NavPage.Flight.exact(flight, time_ms)
+	var at: Vector2 = sky.shown(time_ms, route).position
+	var centre: Vector2 = NavPage.Flight.body_state(sky, key, time_ms).position
+	var radius := float(sky.bodies[key].radius_m)
+	var from := Vector2(truth[0] - centre.x, truth[1] - centre.y)
+	var lift: float = SkyState.Route.lift(sky.bodies[key], from.length(), route)
+	var apart := at.distance_to(Vector2(truth[0], truth[1]))
+	var room := at.length() * 1.0e-6 + 100.0
+	expect(apart <= radius * float(route.altitude_radii) + room,
+			"%.0f km off the kernel at %.0f s, %s" % [apart / 1000.0, time_ms / 1000.0, what])
+	if from.length() > radius * (1.0 + float(route.altitude_radii)) \
+			and Vector2(flight.departure_x_m, flight.departure_y_m).length() > radius * 1.1:
+		expect(lift == 0.0 and apart <= room,
+				"%.0f m off the kernel at %.0f s, %s" % [apart, time_ms / 1000.0, what])
+	expect(at.distance_to(centre) >= radius * 0.9999 - room, "inside the body, " + what)
+
+
+## The clearance of the kernel: carried by the body `key` it leaves, engines on then braking along
+## `away`, `span` ms long.
+func _clearing(key: String, place: Vector2, away: Vector2, span: float) -> Dictionary:
+	var sky := _sky(_pilot_message(0, 0), 0)
+	var body: Dictionary = NavPage.Flight.body_state(sky, key, 0.0)
+	var from: Vector2 = body.position + place
+	var to: Vector2 = from + body.velocity * span / 1000.0 + away
+	var push := away * 4.0 / pow(span / 1000.0, 2.0) * 1.0e9
+	var flight := _flight()
+	flight.merge({"clearance": true, "from_body": key, "to_body": _frame(),
+			"departure_x_m": roundi(from.x), "departure_y_m": roundi(from.y),
+			"arrival_x_m": roundi(to.x), "arrival_y_m": roundi(to.y),
+			"switch_at_ms": span / 2.0, "arrival_ms": span, "end_ms": span,
+			"thrust_nm_s2": [[push.x, push.y], [-push.x, -push.y]],
+			"departure_velocity_um_s": [body.velocity.x * 1.0e6, body.velocity.y * 1.0e6],
+			"arrival_velocity_um_s": [body.velocity.x * 1.0e6, body.velocity.y * 1.0e6]}, true)
+	return flight
 
 
 ## A flight that joins a vessel on the other side of the body goes round it.
@@ -4186,8 +4244,8 @@ func test_joining_goes_round_the_body() -> bool:
 
 
 # Regression: a departure or an approach stopped, jumped or turned at once along its way. The
-# position, the speed and the nose never break, the departure climbs then keeps an orbit until the
-# jump, the approach never speeds up, and the pages of the NAV follow the same route.
+# position, the speed and the nose never break, the approach never speeds up, and the pages of the
+# NAV follow the same route.
 func test_pilot_route_unbroken() -> bool:
 	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
 	var route: Dictionary = settings.route
@@ -4198,18 +4256,9 @@ func test_pilot_route_unbroken() -> bool:
 		for place in [Vector2.RIGHT * radius, Vector2.RIGHT * radius * 1.5,
 				Vector2.RIGHT * radius * 3.4, Vector2.RIGHT * radius * 234.0]:
 			var name := "%.1f radii, turn %d" % [place.length() / radius, turn]
-			var leaving := _route_flight(place, place + base.normalized() * 1000000.0, span, true)
-			_check_unbroken(leaving, route, radius, "departure from " + name)
-			var made: Dictionary = _planned_sky(leaving, route).planned(leaving)
-			if made.is_empty():
-				continue
-			var reached := 0.0
-			for step in 101:
-				var at: float = SkyState.Route.at(made, span * step / 100.0).position.length()
-				expect(at >= reached * 0.9999, "a departure coming down, %s" % name)
-				reached = at
-			var after: Vector2 = SkyState.Route.at(made, span * 1.5).position
-			expect(absf(after.length() / reached - 1.0) < 0.001, "no orbit held, %s" % name)
+			var leaving := _clearing(_frame(), place, base.normalized() * 1000000.0, span)
+			if place.length() <= radius * 1.1 and base.x >= 0.0:
+				_check_unbroken(leaving, route, radius, "departure from " + name)
 			for reach in [2.0e8, 2.0e7]:
 				var from: Vector2 = place + base.normalized() * reach
 				if from.length() < radius * 1.1:

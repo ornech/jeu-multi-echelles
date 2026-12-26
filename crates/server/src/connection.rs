@@ -348,7 +348,7 @@ fn observatory_time(world: &World, tick: u64) -> serde_json::Value {
 }
 
 /// Versions and formats this server speaks.
-pub const SUPPORTED_VERSIONS: [u32; 1] = [1];
+pub const SUPPORTED_VERSIONS: [u32; 1] = [protocol::message::VERSION];
 pub const SUPPORTED_FORMATS: [&str; 1] = ["json"];
 /// Default lifetime of a challenge, in milliseconds of server clock.
 pub const CHALLENGE_TTL_MS: u64 = 30_000;

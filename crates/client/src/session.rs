@@ -100,7 +100,7 @@ impl Session {
             pilot: None,
             systems: None,
         };
-        let versions = vec![1];
+        let versions = vec![protocol::message::VERSION];
         let formats = vec!["json".to_owned()];
         let hello = Hello {
             kind: HelloMarker::Hello,

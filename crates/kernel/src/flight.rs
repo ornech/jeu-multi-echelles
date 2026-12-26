@@ -1078,12 +1078,14 @@ impl Flight {
         Ok(())
     }
 
-    /// Whether a source fact of the flight, recorded at `tick`, is accepted.
+    /// Whether a source fact of the flight, recorded at `tick`, is accepted; `ordered` when a
+    /// character gave the order.
     pub(crate) fn check(
         &self,
         fact: &DeclaredFact,
         around: &Around,
         tick: u64,
+        ordered: bool,
     ) -> Result<(), FlightError> {
         if Self::is_current_docking(&fact.fact) {
             return self.check_docking(fact, around);
@@ -1095,7 +1097,7 @@ impl Flight {
             TANK_FILLED => self.check_filling(fact, around),
             REFUEL_COMPLETED => self.check_refuel(fact, around),
             DESTINATION_PROGRAMMED => self.plan(fact, around, tick, "").map(drop),
-            ENGINE_CUT => self.cut(fact, around, tick).map(drop),
+            ENGINE_CUT => self.cut(fact, around, tick, ordered).map(drop),
             RENDEZVOUS_PROGRAMMED => self.plan_rendezvous(fact, around, tick, "").map(drop),
             RESUMPTION_PROGRAMMED => self.plan_resumption(fact, around, tick, "").map(drop),
             FUEL_TRANSFERRED => self.check_transfer(fact, around).map(drop),
@@ -2372,14 +2374,23 @@ impl Flight {
     }
 
     /// What cutting the thrust of a vessel in flight does: the fuel its flight has burned,
-    /// and its drift from there (specs/noyau/rendez-vous.md, section 3.3).
+    /// and its drift from there (specs/noyau/rendez-vous.md, section 3.3). `ordered` by the
+    /// pilot of a vessel already adrift with a destination, it burns nothing and drifts on: only
+    /// the destination is forgotten.
     fn cut(
         &self,
         fact: &DeclaredFact,
         around: &Around,
         tick: u64,
+        ordered: bool,
     ) -> Result<(EntityId, i64, Drift), FlightError> {
         let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        if ordered
+            && let Some(Course::Adrift(drift)) = self.courses.get(&vessel)
+            && self.destinations.contains_key(&vessel)
+        {
+            return Ok((vessel, 0, *drift));
+        }
         let (burned, drift) = self.if_cut(vessel, tick)?;
         Ok((vessel, burned, drift))
     }
@@ -2654,11 +2665,12 @@ impl Flight {
                 self.since.insert(vessel, read("arrived_at")?);
             }
             ENGINE_CUT => {
-                let (_, burned, drift) = self.cut(declared, around, tick).ok()?;
+                let ordered = fact.produced_by().is_some();
+                let (_, burned, drift) = self.cut(declared, around, tick, ordered).ok()?;
                 self.destroy(vessel, burned);
                 self.stop(vessel, drift);
                 // A navigation reset by the pilot forgets the destination; any other cut keeps it.
-                if fact.produced_by().is_some() {
+                if ordered {
                     self.destinations.remove(&vessel);
                 }
             }

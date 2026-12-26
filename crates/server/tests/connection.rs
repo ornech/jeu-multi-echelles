@@ -3,6 +3,7 @@
 mod common;
 
 use common::*;
+use protocol::message::VERSION;
 use protocol::message::{AuthBody, QueryBody, ServerMessage, Signed, reason};
 use protocol::signing::sign;
 
@@ -16,7 +17,7 @@ fn query() -> Signed {
 fn the_highest_common_version_and_the_first_common_format_are_chosen() {
     let r = rig();
     let mut c = r.server.connect();
-    let reply = c.receive(&hello_json(&[3, 1, 2], &["cbor", "json"], &public(1)));
+    let reply = c.receive(&hello_json(&[3, VERSION, 2], &["cbor", "json"], &public(1)));
     match reply.send {
         Some(ServerMessage::HelloAccepted {
             version,
@@ -24,7 +25,7 @@ fn the_highest_common_version_and_the_first_common_format_are_chosen() {
             session,
             challenge,
         }) => {
-            assert_eq!((version, format.as_str()), (1, "json"));
+            assert_eq!((version, format.as_str()), (VERSION, "json"));
             assert_eq!(session.len(), 22, "128 bits, base64url without padding");
             assert_eq!(challenge.len(), 43, "256 bits, base64url without padding");
         }
@@ -36,17 +37,21 @@ fn the_highest_common_version_and_the_first_common_format_are_chosen() {
 #[test]
 fn no_common_version_is_refused_before_any_challenge_and_closes() {
     let r = rig();
-    let mut c = r.server.connect();
-    let reply = c.receive(&hello_json(&[2, 3], &["json"], &public(1)));
-    assert_eq!(reason_of(&reply), Some(reason::UNSUPPORTED_VERSION));
-    assert!(reply.close);
+    // Regression: 1 was the version of every program, whatever its messages. A game played on a
+    // server built before it, without its destination nor the state of its jump.
+    for versions in [vec![2, 3], vec![1]] {
+        let mut c = r.server.connect();
+        let reply = c.receive(&hello_json(&versions, &["json"], &public(1)));
+        assert_eq!(reason_of(&reply), Some(reason::UNSUPPORTED_VERSION));
+        assert!(reply.close);
+    }
 }
 
 #[test]
 fn no_common_format_is_refused_before_any_challenge_and_closes() {
     let r = rig();
     let mut c = r.server.connect();
-    let reply = c.receive(&hello_json(&[1], &["cbor"], &public(1)));
+    let reply = c.receive(&hello_json(&[VERSION], &["cbor"], &public(1)));
     assert_eq!(reason_of(&reply), Some(reason::UNSUPPORTED_FORMAT));
     assert!(reply.close);
 }
@@ -64,7 +69,7 @@ fn an_unsupported_offer_is_refused_even_by_an_unknown_device() {
 fn an_unenrolled_device_is_refused_and_closes() {
     let r = rig();
     let mut c = r.server.connect();
-    let reply = c.receive(&hello_json(&[1], &["json"], &public(7)));
+    let reply = c.receive(&hello_json(&[VERSION], &["json"], &public(7)));
     assert_eq!(reason_of(&reply), Some(reason::UNKNOWN_DEVICE));
     assert!(reply.close);
 }
@@ -76,7 +81,7 @@ fn a_hello_that_is_not_a_hello_is_malformed_and_closes() {
         "not json",
         "{}",
         r#"{"type":"hello","versions":[1],"formats":["json"]}"#,
-        r#"{"type":"hello","versions":[1],"formats":["json"],"device":"AAAA"}"#,
+        &hello_json(&[VERSION], &["json"], "AAAA"),
         r#"{"type":"hello","versions":[],"formats":["json"],"device":"x"}"#,
     ] {
         let mut c = r.server.connect();
@@ -263,9 +268,9 @@ fn the_response_has_counter_zero() {
 #[test]
 fn an_offer_different_from_the_hello_is_refused_whatever_the_difference() {
     for (versions, formats) in [
-        (vec![1, 2], vec!["json".to_string()]),
-        (vec![1], vec!["json".to_string(), "cbor".to_string()]),
-        (vec![1], vec!["cbor".to_string()]),
+        (vec![VERSION, 2], vec!["json".to_string()]),
+        (vec![VERSION], vec!["json".to_string(), "cbor".to_string()]),
+        (vec![VERSION], vec!["cbor".to_string()]),
     ] {
         let r = rig();
         let mut c = Client::hello(&r.server, 1);
@@ -286,7 +291,7 @@ fn the_offer_is_compared_after_the_signature() {
     let r = rig();
     let mut c = Client::hello(&r.server, 1);
     let message = Signed::AuthResponse(AuthBody {
-        versions: vec![1, 2],
+        versions: vec![VERSION, 2],
         ..c.auth_body()
     });
     let proof = sign(&key(2), c.version, &c.session, 0, &message);
@@ -414,10 +419,16 @@ fn no_message_sent_to_the_client_carries_the_account_or_a_key() {
     let r = rig();
     let mut sent: Vec<ServerMessage> = Vec::new();
     let mut c = r.server.connect();
-    sent.extend(c.receive(&hello_json(&[1], &["json"], &public(1))).send);
+    sent.extend(
+        c.receive(&hello_json(&[VERSION], &["json"], &public(1)))
+            .send,
+    );
     sent.extend(c.receive("not json").send);
     let mut d = r.server.connect();
-    sent.extend(d.receive(&hello_json(&[1], &["json"], &public(7))).send);
+    sent.extend(
+        d.receive(&hello_json(&[VERSION], &["json"], &public(7)))
+            .send,
+    );
     let mut e = open(&r.server, 1);
     sent.extend(e.conn.receive(&e.signed_at(0, &query())).send);
     let text = serde_json::to_string(&sent).unwrap();

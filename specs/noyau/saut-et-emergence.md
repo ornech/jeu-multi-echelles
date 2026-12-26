@@ -26,7 +26,7 @@ Le propulseur longue portée (étape 1) ne dessert pas les bases au-delà de Mar
    - la ligne étant barrée : le dégagement va **de côté**, par le plus court, à cinq quarts du rayon de l'obstacle, au moins à `clearance_distance` ;
    - au large, la ligne étant dégagée : rien à parcourir, la destination est fixée.
 
-   Le dégagement consomme du carburant comme tout vol ; aucune limite de carburant ne porte sur le saut. À sa fin le vaisseau dérive. Il est refusé rampe ouverte ou si un joueur de l'équipage est resté dans la station, avec sa raison. RESET NAV efface la destination.
+   Le dégagement consomme du carburant comme tout vol ; aucune limite de carburant ne porte sur le saut. À sa fin le vaisseau dérive. Il est refusé rampe ouverte ou si un joueur de l'équipage est resté dans la station, avec sa raison. RESET NAV efface la destination, en vol comme à la dérive après le départ ; à la dérive, il ne déplace rien.
 
    **TIRER**, sur la **manette de saut**, saute vers cette destination dès que la règle 1 le permet, sans attendre la fin du vol en cours. Son voyant dit ce qui retient le saut, dans l'ordre : À QUAI, la raison du noyau (trop près, OBSTACLE et son nom, propulsion hors service, ennemi à portée…), CHARGE n %, PRÊT. La raison (`jump_hold`), la destination, sa distance et l'obstacle viennent du noyau (vue du pilote) ; le client ne les recalcule pas. Le saut ne part jamais seul. La surcharge et l'orbite réglées sur PLAN ne valent que pour leur destination ; sans réglage, surcharge 1 et l'orbite la plus haute.
 1 ter. **Freinage automatique.** TIRER coupe les moteurs : le vol en cours s'arrête là. Sous `entry_speed_max`, le saut part aussitôt. Au-dessus, le vaisseau freine en ligne droite, à son accélération maximale, jusqu'à `braked_speed` dans le référentiel de départ, puis le moteur écrit le saut sans autre ordre. La réserve, la distance et le carburant du freinage sont vérifiés à l'ordre : s'il en manque, rien n'est écrit. RESET NAV pendant le freinage annule le saut. Si la propulsion est endommagée avant la fin du freinage, le saut est perdu et le vaisseau dérive. Un vaisseau qui en remorque un autre ne saute pas.
@@ -83,7 +83,7 @@ Projection pilote : pendant le transit, l'objet vaisseau porte `jump` (début et
 - SE-13 (SE-T18) : le saut s'ouvre pendant le départ, à `jump_keep_off` de la station quittée.
 - SE-14 (SE-T19) : un vol aux moteurs dans le système l'ouvre de même.
 - SE-15 (SE-T20) : un astre sur la ligne retient le saut et il est nommé ; le départ va de côté et la ligne est libre à son terme.
-- SE-16 (SE-T21) : au large et ligne libre, le même ordre fixe la destination sans poussée ; RESET NAV l'oublie.
+- SE-16 (SE-T21) : au large et ligne libre, le même ordre fixe la destination sans poussée ; RESET NAV l'oublie, à la dérive aussi (SE-T22).
 - SE-9 : pendant le transit, la vue pilote donne le début et l'émergence du saut ; rien avant le saut ni après l'émergence.
 - SE-12 : un transporteur du monde dont le réservoir ne suffit pas saute vers la station de son contrat et y livre.
 - SE-13 : en vol sous `entry_speed_max`, l'ordre de saut coupe les moteurs et le saut part aussitôt.

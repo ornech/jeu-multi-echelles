@@ -437,9 +437,16 @@ impl LiveState {
         Ok(())
     }
 
-    /// Whether the flight component accepts a source fact to record at `tick`.
-    pub(crate) fn check_flight(&self, fact: &DeclaredFact, tick: u64) -> Result<(), FlightError> {
-        self.flight.check(fact, &self.around_flight(), tick)
+    /// Whether the flight component accepts a source fact to record at `tick`, `ordered` by a
+    /// character or not.
+    pub(crate) fn check_flight(
+        &self,
+        fact: &DeclaredFact,
+        tick: u64,
+        ordered: bool,
+    ) -> Result<(), FlightError> {
+        self.flight
+            .check(fact, &self.around_flight(), tick, ordered)
     }
 
     /// Whether the supply component accepts the declaration of a service not yet recorded.
@@ -612,7 +619,7 @@ impl LiveState {
         } else if Distress::is_distress_type(&fact.fact) {
             self.check_distress(fact).is_ok()
         } else if Flight::is_flight_type(&fact.fact) {
-            self.check_flight(fact, tick).is_ok()
+            self.check_flight(fact, tick, false).is_ok()
         } else {
             // The cargo component judges its own facts and lets the others pass.
             self.check_cargo(fact).is_ok()

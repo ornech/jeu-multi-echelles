@@ -14,9 +14,8 @@ const Pacing := preload("res://pilot/pacing.gd")
 const DAY_S := 86400.0
 ## A place is on the ground when it is no farther than this many times the low orbit.
 const GROUND_SHARE := 1.01
-## The most of an orbit a departure covers, in radians, and the least, in climbs.
-const LONGEST_LEAVING := PI / 2.0
-const LEAVING_CLIMBS := 1.5
+## A clearance that starts no higher than this leaves a base, and does not go on from a drift.
+const GROUND_M := 100.0
 ## The most of an orbit the turn of an end carries on for, in radians times 27/4.
 const MOST_CAUGHT := 1.5
 ## The same for an end on the ground, in radians, and the share of it over which the path goes with
@@ -46,7 +45,7 @@ const CURVE_FROM := Vector2(11.0, 1.5)
 
 
 ## The kind of route `flight` is shown on around `frame`: "approach" after a jump, "clearance"
-## before one ("" for the braking of a vessel already launched), "hop" between two places of the body, "" for the trajectory of the kernel,
+## for one that ends adrift, before a jump, "hop" between two places of the body, "" for the trajectory of the kernel,
 ## which a flight by hand always follows.
 static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings: Dictionary) -> String:
 	if settings.is_empty() or flight.is_empty() or not bodies.has(frame) \
@@ -55,7 +54,7 @@ static func kind(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	var ground := float(bodies[frame].radius_m) * 0.99
 	var leaves: bool = _departure(flight).length() >= ground and flight.get("from_body") == frame
 	if bool(flight.get("clearance", false)):
-		return "clearance" if leaves and not bool(flight.get("braking", false)) else ""
+		return "clearance"
 	# Without a body of arrival, the flight joins a vessel: its way counts only where it meets the
 	# ground.
 	if flight.get("to_body") == null:
@@ -84,11 +83,16 @@ static func _clears(flight: Dictionary, radius: float) -> bool:
 	return true
 
 
+## The height, in metres, a vessel adrift `radius` from the centre of `body` is shown above the place
+## the kernel gives it: see `out_of`.
+static func lift(body: Dictionary, radius: float, settings: Dictionary) -> float:
+	return maxf(float(body.radius_m) * (1.0 + float(settings.altitude_radii)) - radius, 0.0)
+
+
 ## `at` brought out of `body` when the kernel, which goes through it, places a vessel adrift lower
 ## than its low orbit.
 static func out_of(body: Dictionary, at: Vector2, settings: Dictionary) -> Vector2:
-	var lowest := float(body.radius_m) * (1.0 + float(settings.altitude_radii))
-	return at if at.length() >= lowest or at.length() < 1.0 else at.normalized() * lowest
+	return at if at.length() < 1.0 else at + at.normalized() * lift(body, at.length(), settings)
 
 
 ## The body `flight` goes round: `frame`, or the one turning around it that the flight stays at, that a
@@ -135,6 +139,9 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 	if _crosses(bodies, frame, flight, settings):
 		return _plan_crossing(bodies, frame, flight, settings)
 	var centre := centre_of(bodies, frame, flight)
+	if kind(bodies, centre, flight, settings) == "clearance":
+		return _plan_clearance(bodies[centre], {} if centre == frame else {"around": centre,
+				"carrier": bodies[centre]}, flight, settings)
 	if centre == frame:
 		return _plan_around(bodies, frame, flight, settings)
 	var made := _plan_around(bodies, centre, _seen_from(bodies[centre], flight), settings)
@@ -142,6 +149,66 @@ static func plan(bodies: Dictionary, frame: String, flight: Dictionary, settings
 		made.around = centre
 		made.carrier = bodies[centre]
 	return made
+
+
+## The route of a clearance, or of the braking of a vessel adrift, by `body`: the trajectory of the
+## kernel, on which the vessel then drifts, so that nothing parts the two at its end. It is only
+## raised out of the low orbit, as the drift is; empty when it needs not. Around a body that turns
+## around the central one, `carried` tells which.
+static func _plan_clearance(body: Dictionary, carried: Dictionary, flight: Dictionary,
+		settings: Dictionary) -> Dictionary:
+	var seen := flight if carried.is_empty() else _seen_from(body, flight)
+	var from := _departure(seen)
+	var ends := lift(body, _arrival(seen).length(), settings)
+	var starts := lift(body, from.length(), settings)
+	if starts <= 0.0 and ends <= 0.0:
+		return {}
+	var made := {"kind": "clearance", "departure_ms": float(flight.departure_ms),
+			"arrival_ms": float(flight.arrival_ms), "flight": flight,
+			"span_s": maxf(float(flight.arrival_ms) - float(flight.departure_ms), 1.0) / 1000.0,
+			"starts": starts, "ends": ends}
+	if from.length() <= float(body.radius_m) + GROUND_M:
+		made.starts = 0.0
+		made.place = [float(seen.departure_x_m), float(seen.departure_y_m)]
+		made.place_rate = place_rate(body, from, settings)
+	made.merge(carried)
+	return made
+
+
+## The vessel at `time_ms` on its clearance: as `at`.
+static func _at_clearance(made: Dictionary, time_ms: float) -> Dictionary:
+	var flown := Flight.exact(made.flight, time_ms)
+	var carried := _carried(made.carrier, time_ms) if made.has("carrier") \
+			else PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+	var x := flown[0] - carried[0]
+	var y := flown[1] - carried[1]
+	var span: float = made.span_s
+	var u: float = clampf((time_ms - made.departure_ms) / 1000.0 / span, 0.0, 1.0)
+	var rest: float = made.ends - made.starts
+	var above: float = made.starts + rest * _climbed(u)
+	var radius := maxf(sqrt(x * x + y * y), 1.0)
+	var out := Vector2(x / radius, y / radius)
+	var share := 1.0 + above / radius
+	var velocity := Vector2(flown[2] - carried[2], flown[3] - carried[3])
+	var rising := out * velocity.dot(out)
+	var offset := Vector2(x * share, y * share)
+	var last := minf(time_ms, made.arrival_ms - 1.0)
+	var found := {"position": Vector2(x * share + carried[0], y * share + carried[1]),
+			"velocity": (velocity - rising) * share + rising + out * (rest * _climbing(u) / span)
+			+ Vector2(carried[2], carried[3]),
+			"nose": heading(made.flight, Flight.state(made.flight, last).velocity, last)}
+	if made.has("carrier"):
+		found.around = made.around
+		found.offset = offset
+	if made.has("place"):
+		var place: Array = made.place
+		var turned: float = made.place_rate * (time_ms - made.departure_ms) / 1000.0
+		var across: float = cos(turned) * (place[0] * y - place[1] * x) \
+				- sin(turned) * (place[0] * x + place[1] * y)
+		var along: float = cos(turned) * (place[0] * x + place[1] * y) \
+				+ sin(turned) * (place[0] * y - place[1] * x)
+		found.ground = {"end": false, "radius_m": radius + above, "angle": atan2(across, along)}
+	return found
 
 
 ## Whether `flight` goes, engines on, from one body to another placed around `frame`, or to `frame` itself.
@@ -235,28 +302,17 @@ static func _plan_around(bodies: Dictionary, frame: String, flight: Dictionary,
 			made.rise_most = float(settings.altitude_radii) / 2.0 * 27.0 / 4.0
 	if sort != "approach" and side != "reaching":
 		made.start_rate = _rate(from, flight.departure_velocity_um_s) * span
-	if sort == "clearance":
-		made.end_rate = made.start_rate
-		made.orbit_radius = maxf(orbit, from.length())
-		var arc := clampf(from.distance_to(to) / made.orbit_radius, LEAVING_CLIMBS * climb,
-				LONGEST_LEAVING)
-		made.sense = -1.0 if made.start_rate < 0.0 else 1.0
-		made.pieces = [_round(from.angle(), made.sense, made.orbit_radius, climb,
-				made.orbit_radius - from.length(), 0.0)]
-		made.pieces.append(_round(from.angle() + made.sense * climb, made.sense,
-				made.orbit_radius, arc - climb))
-	else:
-		if side != "leaving":
-			made.end_rate = _rate(to, flight.arrival_velocity_um_s) * span if sort == "hop" \
-					else place_rate(body, to, settings) * span
-		if sort == "approach":
-			from = _emerging(from, to, orbit, float(body.radius_m) * float(settings.near_radii))
-		made.backwards = from.length() <= orbit * GROUND_SHARE and to.length() > orbit * GROUND_SHARE
-		var joining := INF if sort == "approach" else orbit * JOINING
-		made.pieces = _path(to, from, orbit, climb, joining) if made.backwards \
-				else _path(from, to, orbit, climb, joining)
-		if made.pieces.any(func(piece: Dictionary) -> bool: return piece.sort == "round"):
-			made.orbit_radius = orbit
+	if side != "leaving":
+		made.end_rate = _rate(to, flight.arrival_velocity_um_s) * span if sort == "hop" \
+				else place_rate(body, to, settings) * span
+	if sort == "approach":
+		from = _emerging(from, to, orbit, float(body.radius_m) * float(settings.near_radii))
+	made.backwards = from.length() <= orbit * GROUND_SHARE and to.length() > orbit * GROUND_SHARE
+	var joining := INF if sort == "approach" else orbit * JOINING
+	made.pieces = _path(to, from, orbit, climb, joining) if made.backwards \
+			else _path(from, to, orbit, climb, joining)
+	if made.pieces.any(func(piece: Dictionary) -> bool: return piece.sort == "round"):
+		made.orbit_radius = orbit
 	for end: Array in [["start", from], ["end", to]]:
 		var place: Vector2 = end[1]
 		var with_place := place_rate(body, place, settings) * span
@@ -265,9 +321,8 @@ static func _plan_around(bodies: Dictionary, frame: String, flight: Dictionary,
 				and absf(made[end[0] + "_rate"] - with_place) < SAME_TURN
 	made.length = made.pieces.reduce(
 			func(sum: float, piece: Dictionary) -> float: return sum + piece.length, 0.0)
-	if sort != "clearance":
-		made.law = Pacing.plan(made.length, span, float(settings.arrival_fold_s),
-				float(settings.arrival_near_m), sort == "hop")
+	made.law = Pacing.plan(made.length, span, float(settings.arrival_fold_s),
+			float(settings.arrival_near_m), sort == "hop")
 	return made
 
 
@@ -366,29 +421,22 @@ static func _near(body: Dictionary, at: Vector2, settings: Dictionary) -> bool:
 
 
 ## The vessel on the route at `time_ms`: {"position", "velocity", "nose"}. Before the departure, it
-## turns with the place it leaves; past the arrival, it goes on along its orbit, or with the place
-## it reached. On a climb from the ground or a descent to it, "ground" tells, finer than the position
+## turns with the place it leaves; past the arrival, with the place it reached. On a climb from the ground or a descent to it, "ground" tells, finer than the position
 ## can, how high it is and how far from the place: see `_over_ground`. Around a body that carries it,
 ## "around" is that body, and "offset" the position from it, finer than "position" too. On a straight
 ## line to a place in orbit and once there, "to_go" is the place from the vessel, finer than both.
 static func at(made: Dictionary, time_ms: float) -> Dictionary:
 	if made.kind == "crossing":
 		return _at_crossing(made, time_ms)
+	if made.kind == "clearance":
+		return _at_clearance(made, time_ms)
 	var u: float = (time_ms - made.departure_ms) / 1000.0 / made.span_s
 	if made.kind == "approach":
 		u = maxf(u, 0.0)
 	var x := clampf(u, 0.0, 1.0)
-	var covered: float
-	var pace: float
-	match made.kind:
-		"clearance":
-			# Gathers its speed all the way, then keeps it along the orbit.
-			covered = 2.0 * _climbed_sum(x) + 2.0 * maxf(u - 1.0, 0.0)
-			pace = 2.0 * _climbed(x)
-		_:
-			var way := Pacing.at(made.law, x * made.span_s)
-			covered = way[0] / maxf(made.length, 1.0e-3)
-			pace = way[1] / maxf(made.length, 1.0e-3) * made.span_s
+	var way := Pacing.at(made.law, x * made.span_s)
+	var covered: float = way[0] / maxf(made.length, 1.0e-3)
+	var pace: float = way[1] / maxf(made.length, 1.0e-3) * made.span_s
 	var there := _along(made, covered * made.length)
 	var turned := _turned(made, u)
 	var risen := _caught(made.get("rise_rate", 0.0), x, made.get("rise_most", 0.0), 0.5)
@@ -533,7 +581,7 @@ static func _glide(x: float) -> Vector2:
 ## The angle the path has turned by at `u` durations, and its rate: the path leaves with the place
 ## it starts from, reaches the other with it, and turns little in between.
 static func _turned(made: Dictionary, u: float) -> Vector2:
-	if made.kind == "clearance" or u < 0.0:
+	if u < 0.0:
 		return Vector2(made.start_rate * u, made.start_rate)
 	if u > 1.0:
 		return Vector2(made.end_rate * (u - 1.0), made.end_rate)
@@ -590,6 +638,6 @@ static func _climbed(x: float) -> float:
 	return x * x * x * x * (35.0 + x * (-84.0 + x * (70.0 - 20.0 * x)))
 
 
-## The integral of `_climbed` from 0.
-static func _climbed_sum(x: float) -> float:
-	return pow(x, 5.0) * (7.0 + x * (-14.0 + x * (10.0 - 2.5 * x)))
+## The rate of `_climbed`.
+static func _climbing(x: float) -> float:
+	return 140.0 * pow(x * (1.0 - x), 3.0)

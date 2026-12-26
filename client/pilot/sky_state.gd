@@ -440,7 +440,10 @@ func motion(time_ms: float) -> Dictionary:
 		if flight.has("manual"):
 			nose = _hand_nose(flight, nose)
 		else:
-			nose = Route.heading(flight, nose, time_ms)
+			var last := time_ms
+			if bool(flight.get("clearance", false)):
+				last = minf(time_ms, float(flight.arrival_ms) - 1.0)
+			nose = Route.heading(flight, Flight.state(flight, last).velocity, last)
 		return {"position": along.position, "velocity": along.velocity, "nose": nose.normalized()}
 	var at := Vector2(float(pilot.get("x_m", 0)), float(pilot.get("y_m", 0)))
 	var speed: Array = pilot.get("velocity_mm_s", [0, 0])
@@ -452,11 +455,15 @@ func motion(time_ms: float) -> Dictionary:
 		at += velocity * (time_ms - float(pilot.get("time_ms", 0))) / 1000.0
 		angle = 0.0
 	velocity = velocity.rotated(angle)
-	if adrift() and bodies.has(_frame) and not route_settings.is_empty():
-		var out := Route.out_of(bodies[_frame], at, route_settings)
-		if out != at:
-			at = out
-			velocity = velocity.project(at.rotated(angle).orthogonal())
+	if adrift() and not route_settings.is_empty():
+		for key in around():
+			var centre := Flight.body_state(self, key, time_ms)
+			var from: Vector2 = at - centre.position
+			var out := Route.out_of(bodies[key], from, route_settings)
+			if out != from:
+				at = centre.position + out
+				velocity = centre.velocity + (velocity - centre.velocity).project(out.orthogonal()) \
+						* (out.length() / from.length())
 	if moored() and velocity.is_zero_approx() and bodies.has(_frame) and not route_settings.is_empty():
 		var told := float(pilot.get("time_ms", 0))
 		var body: Dictionary = bodies[_below(at, told)]
@@ -526,10 +533,11 @@ func _below(at: Vector2, time_ms: float) -> String:
 
 
 ## Whether the flight places the vessel at `time_ms`: from its departure to its end, and past it
-## for a flight that runs dry, where it drifts.
+## for a flight that runs dry or a clearance, where it drifts.
 static func _flying(flight: Dictionary, time_ms: float) -> bool:
 	return not flight.is_empty() and time_ms >= float(flight.departure_ms) \
-			and (time_ms < float(flight.end_ms) or bool(flight.get("runs_dry", false)))
+			and (time_ms < float(flight.end_ms) or bool(flight.get("runs_dry", false))
+			or bool(flight.get("clearance", false)))
 
 
 ## The bodies around the central body of the vessel, that body first.
@@ -610,14 +618,13 @@ func _rest(from: Vector2, time_ms: float, route: Dictionary) -> Vector2:
 	return out.normalized().rotated(turn * PI / 2.0)
 
 
-## The heading `flight` ends on: along the route shown at its end for a hop, otherwise from its
-## departure to its arrival.
+## The heading `flight` ends on: along the route shown at its end, otherwise that of its thrust.
 func ended_heading(flight: Dictionary, route: Dictionary) -> Vector2:
 	var made := _plan(flight, route)
 	if not made.is_empty():
 		return Route.at(made, made.arrival_ms).nose
-	return (Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
-			- Vector2(float(flight.departure_x_m), float(flight.departure_y_m))).normalized()
+	var last := float(flight.arrival_ms) - 1.0
+	return Route.heading(flight, Flight.state(flight, last).velocity, last)
 
 
 ## The camera at `time_ms`, from the vessel at `at`: its position and its aim. Lower than `eye_m`
@@ -719,9 +726,15 @@ func adrift() -> bool:
 			and orbiting().is_empty() and circling().is_empty()
 
 
+## Whether the vessel drifts where its clearance has led it, still by the body it left.
+func cleared() -> bool:
+	return adrift() and not cut_short and bool(last_flight.get("clearance", false)) \
+			and str(last_flight.get("from_body", "")) in around()
+
+
 ## The vessel shown at `time_ms`: on the route of its flight (route.gd) while it lasts, whether the
-## message that ends it comes before or after; then, after a clearance, along the orbit it reached, until the jump;
-## otherwise `motion`. `routed` tells the first two from the last. `route` comes from pilote.json.
+## message that ends it comes before or after; otherwise `motion`, the drift after a clearance
+## included. `routed` tells them apart. `route` comes from pilote.json.
 func shown(time_ms: float, route: Dictionary) -> Dictionary:
 	var made := followed(time_ms, route)
 	if made.is_empty():
@@ -750,8 +763,7 @@ func followed(time_ms: float, route: Dictionary) -> Dictionary:
 	if flight.is_empty():
 		if last_flight.is_empty() or cut_short:
 			return {}
-		if time_ms >= float(last_flight.get("arrival_ms", 0)) \
-				and (moored() or not bool(last_flight.get("clearance", false))):
+		if time_ms >= float(last_flight.get("arrival_ms", 0)):
 			return {}
 		flight = last_flight
 	return _plan(flight, route)

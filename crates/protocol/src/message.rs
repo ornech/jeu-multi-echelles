@@ -5,6 +5,21 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// The version of the protocol a program speaks, drawn from this file as it was built: a game and a
+/// server built from different messages share none, and `hello` is refused rather than half read.
+pub const VERSION: u32 = fingerprint(include_bytes!("message.rs"));
+
+/// FNV-1a of `bytes`; never 0.
+const fn fingerprint(bytes: &[u8]) -> u32 {
+    let mut found: u32 = 0x811c_9dc5;
+    let mut at = 0;
+    while at < bytes.len() {
+        found = (found ^ bytes[at] as u32).wrapping_mul(0x0100_0193);
+        at += 1;
+    }
+    if found == 0 { 1 } else { found }
+}
+
 /// Closed list of protocol and authentication refusal reasons.
 pub mod reason {
     pub const UNSUPPORTED_VERSION: &str = "protocol.unsupported_version";

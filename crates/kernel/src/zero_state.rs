@@ -200,7 +200,7 @@ pub(crate) fn check(
             .map_err(ZeroObjectError::Population),
         FactPayload::Declared(fact) if is_declared_object(fact) => check_declared(state, fact),
         FactPayload::Declared(fact) if Flight::is_tank_filling(&fact.fact) => {
-            state.check_flight(fact, 0).map_err(ZeroObjectError::Flight)
+            state.check_flight(fact, 0, false).map_err(ZeroObjectError::Flight)
         }
         FactPayload::Declared(_) => match Flight::holding_of(object) {
             Some((vessel, Some(station)))
