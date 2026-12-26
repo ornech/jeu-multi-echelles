@@ -4628,6 +4628,58 @@ func test_berth_on_a_moon() -> bool:
 	return true
 
 
+# Regression: once arrived, the vessel turned at the message that moors it, and a station in high orbit
+# trembled, metres away, before it jumped to the berth. It comes to the berth and stays there.
+func test_moored_without_a_jump() -> bool:
+	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS)).route
+	var time := 720000000.0
+	var dock := {"name": "Ring", "body": "body.earth",
+			"stand": {"aligned": false, "distance_m": 42164000, "angle_ndeg": 40000000000}}
+	for degrees: float in [-150.0, -70.0, 20.0, 110.0]:
+		var sky := SkyState.new()
+		sky.route_settings = route
+		sky.take_sky({"time_rate": 24, "docks": [dock], "bodies": [{"body": "body.earth",
+				"radius_m": 6371000, "rotation_initial_ndeg": 280460618000,
+				"rotation_ndeg_per_day": 360985647366}]})
+		sky.take_pilot({"state": "on", "time_ms": time - 30000.0, "frame": "body.earth", "x_m": 0,
+				"y_m": 0, "vessel": {"berth": null}}, 0)
+		var to := sky.dock_at(dock, time)
+		var pace := (sky.dock_at(dock, time + 10000.0) - to) / 10.0
+		var from := to.rotated(deg_to_rad(degrees)) * 1.5
+		var flight := _flight()
+		flight.merge({"to": "Ring", "to_body": "body.earth", "from_body": "body.earth",
+				"departure_ms": time - 7200000.0, "switch_at_ms": time - 3600000.0, "arrival_ms": time,
+				"end_ms": time, "departure_x_m": from.x, "departure_y_m": from.y,
+				"arrival_x_m": to.x, "arrival_y_m": to.y, "thrust_nm_s2": [[0, 0], [0, 0]],
+				"arrival_velocity_um_s": [pace.x * 1.0e6, pace.y * 1.0e6]}, true)
+		sky.take_pilot({"state": "on", "time_ms": time - 30000.0, "frame": "body.earth", "x_m": to.x,
+				"y_m": to.y, "flight": flight, "vessel": {"berth": null}}, 1)
+		var way := func(at_ms: float) -> Vector2:
+			return sky.to_dock(dock, at_ms, sky.shown(at_ms, route).position, route)
+		var place: Vector2 = sky.shown(time - 60000.0, route).position
+		expect((way.call(time - 60000.0) as Vector2).distance_to(
+				sky.dock_at(dock, time - 60000.0) - place) < 20.0, "the station is out of its place")
+		var last := INF
+		for step in range(-20, 1):
+			var left: float = (way.call(time + step * 1000.0) as Vector2).length()
+			expect(left < last, "the station does not come nearer: %s then %s" % [last, left])
+			last = left
+		expect(last < 0.01 and way.call(time + 20000.0).length() < 0.01, "the station is off the berth")
+		var before := sky.aim(sky.shown(time + 20000.0, route).position, time + 20000.0, route)
+		sky.take_pilot({"state": "on", "time_ms": time + 20000.0, "frame": "body.earth",
+				"x_m": sky.dock_at(dock, time + 20000.0).x, "y_m": sky.dock_at(dock, time + 20000.0).y,
+				"velocity_mm_s": [0, 0], "vessel": {"berth": "Ring"}}, 2)
+		var after := sky.aim(sky.shown(time + 20000.0, route).position, time + 20000.0, route)
+		expect(absf(before.angle_to(after)) < 1.0e-3, "the vessel turns once moored, by %s"
+				% before.angle_to(after))
+		var later := time + 7200000.0
+		var turned := sky.spin(sky.bodies["body.earth"], later) \
+				- sky.spin(sky.bodies["body.earth"], time + 20000.0)
+		expect(absf(sky.aim(sky.shown(later, route).position, later, route).angle_to(
+				after.rotated(turned))) < 1.0e-3, "the vessel turns away from its berth")
+	return true
+
+
 # Regression: near the ground the vessel stopped going forward and fell, then the ground slid
 # aside. It glides down to the base, always towards it, along a gentle slope; the ground is drawn
 # from near, then the base with its stocks.
@@ -6780,6 +6832,7 @@ func test_plan_page() -> bool:
 	drifting.vessel.jump_reserve_capacity_m = 1e15
 	drifting.vessel.destination = {"name": "Quai Lointain", "length_m": 1.0e12}
 	view.take_pilot(drifting, Time.get_ticks_msec())
+	view._follow_lever(Time.get_ticks_msec())
 	view.sky.stopped = true
 	await _redrawn(view)
 	expect(view.jump_lever.target == "Quai Lointain" and view.jump_lever.state == JumpLever.READY
@@ -6844,7 +6897,6 @@ func test_plan_page() -> bool:
 		unit.press(_whole_key(unit, "key.body"))
 	expect(screen.body_filter.is_empty() and PlanPage.matches(screen).size() == _docks().size() - 1,
 			"CORPS does not come back to every body: %s" % screen.body_filter)
-	view._follow_lever(Time.get_ticks_msec())
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -6991,9 +7043,18 @@ func test_plan_orbit() -> bool:
 	var jumps := []
 	view.jump_asked.connect(func(to: String, overdrive: int, orbit: Dictionary) -> void:
 		jumps.append([to, overdrive, orbit]))
+	var bound := message.duplicate(true)
+	bound.vessel.destination = {"name": body.body, "length_m": 1.0e12}
+	view.take_pilot(bound, Time.get_ticks_msec())
+	view._follow_lever(Time.get_ticks_msec())
 	view.jump_lever._fired()
 	var asked := {"altitude_m": set_at, "retrograde": true}
 	expect(jumps == [[body.body, 100, asked]], "TIRER asked %s" % [jumps])
+	# A destination PLAN set nothing for, after a new start of the game: the orbit PLAN opens with.
+	view.jump_lever.tune("", 100, {})
+	view.jump_lever._fired()
+	expect(jumps.back() == [body.body, 100, {"altitude_m": int(body.highest_m), "retrograde": false}],
+			"TIRER asked %s" % [jumps.back()])
 	expect(Array(Feed.jump_options(body.body, 100, asked)) == ["jump", "--to", body.body,
 			"--overdrive", "100", "--altitude", str(set_at), "--retrograde"], "the order: %s"
 			% [Feed.jump_options(body.body, 100, asked)])
@@ -7043,18 +7104,9 @@ func test_nav_orbit() -> bool:
 			expect(PlanPage.position(screen).contains(name), "the orbit is told as %s"
 					% PlanPage.position(screen))
 			expect(PlanPage.matches(screen).all(func(dock: Dictionary) -> bool:
-	var bound := message.duplicate(true)
-	bound.vessel.destination = {"name": body.body, "length_m": 1.0e12}
-	view.take_pilot(bound, Time.get_ticks_msec())
-	view._follow_lever(Time.get_ticks_msec())
 				return dock.name != body.body), "the body orbited is offered")
 			for view_at in 3:
 				screen.view = view_at
-	# A destination PLAN set nothing for, after a new start of the game: the orbit PLAN opens with.
-	view.jump_lever.tune("", 100, {})
-	view.jump_lever._fired()
-	expect(jumps.back() == [body.body, 100, {"altitude_m": int(body.highest_m), "retrograde": false}],
-			"TIRER asked %s" % [jumps.back()])
 				view.show_page("nav", 0)
 				await _redrawn(view)
 			expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
@@ -7086,8 +7138,9 @@ func test_jump_lever() -> bool:
 	expect(JumpLever.lamp(fast, {"clearance": true, "braking": true}, to, 1.0) == JumpLever.BRAKING,
 			"the braking under way is not told")
 	# Non-regression: the lamp said PRÊT while the kernel would refuse.
-	for why: String in ["departure.too_close", "departure.obstructed", "departure.propulsion_damaged", "departure.refuelling",
-			"departure.at_shipyard", "departure.in_flight", "departure.refused", "interception.in_range"]:
+	for why: String in ["departure.too_close", "departure.obstructed", "departure.propulsion_damaged",
+			"departure.refuelling", "departure.at_shipyard", "departure.in_flight", "departure.refused",
+			"interception.in_range"]:
 		expect(JumpLever.lamp(held.call(why), {}, to, 1.0) == JumpLever.HELD, "%s is told ready" % why)
 	expect(JumpLever.lamp(full, {}, to, 5e11) == JumpLever.CHARGING, "not charging")
 	expect(JumpLever.lamp(full, {}, to, 7e11) == JumpLever.RESERVE_NEVER,
@@ -7108,9 +7161,8 @@ func test_jump_lever() -> bool:
 	lever.follow(full, {})
 	expect(lever.target == to, "the lever does not take the destination of the vessel")
 	# Each reason has its words, and TIRER stays out.
-	for why: String in ["departure.too_close", "departure.obstructed", "departure.propulsion_damaged",
-			"departure.refuelling", "departure.at_shipyard", "departure.in_flight", "departure.refused",
-			"interception.in_range"]:
+	for why: String in ["departure.too_close", "departure.obstructed", "departure.propulsion_damaged", "departure.refuelling",
+			"departure.at_shipyard", "departure.in_flight", "departure.refused", "interception.in_range"]:
 		lever.follow(held.call(why), {})
 		lever._fired()
 	expect(lever.texts.missing.is_empty(), "missing: %s" % [lever.texts.missing])
@@ -7134,6 +7186,9 @@ func test_jump_lever() -> bool:
 	# The jump under way: the lever forgets it.
 	lever.follow(full.merged({"jump": {"to": to}}), {})
 	expect(lever.target.is_empty() and lever.state == JumpLever.NO_TARGET, "the jump done stays aimed")
+	# What PLAN set for another destination does not follow.
+	lever.follow(full.merged({"destination": {"name": "Quai Élan", "length_m": 1e9}}, true), {})
+	expect(lever.overdrive_pct == 100, "the overdrive of another jump: %d" % lever.overdrive_pct)
 	lever.queue_free()
 	return true
 
@@ -7186,9 +7241,6 @@ func _unmarked(drawn: Array) -> Array:
 		if text.left(1) in [ProgPage.PASSED, ProgPage.CURRENT, ProgPage.COMING]:
 			parted.append_array([text.left(1), text.substr(2)])
 		else:
-	# What PLAN set for another destination does not follow.
-	lever.follow(full.merged({"destination": {"name": "Quai Élan", "length_m": 1e9}}, true), {})
-	expect(lever.overdrive_pct == 100, "the overdrive of another jump: %d" % lever.overdrive_pct)
 			parted.append(text)
 	return parted
 
@@ -7348,7 +7400,8 @@ func test_pilot_surfaces() -> bool:
 
 
 # carte-textures.md, 3.4: a body seen from near shows the grain of its ground under its map, a planet
-# of gas none; the Earth shows its clouds and its lights when their files are there.
+# of gas none; the Earth shows its clouds and its lights when their files are there, and the bodies
+# measured show the slopes of their heights.
 func test_pilot_grounds() -> bool:
 	var shown := Windshield.new(JSON.parse_string(FileAccess.get_file_as_string(
 			"res://data/pilote.json")))
@@ -7366,9 +7419,42 @@ func test_pilot_grounds() -> bool:
 					== (shown.layer_of(key, layer[0]) != null), "%s of %s" % [layer[0], key])
 			expect(shown.surfaces.bodies.get(key.trim_prefix("body."), {}).has(layer[0])
 					== (key == "body.earth"), "the catalogue gives %s to %s" % [layer[0], key])
+		var entry: Dictionary = shown.surfaces.bodies.get(key.trim_prefix("body."), {})
+		expect(entry.has("relief") == (key in ["body.earth", "body.moon"]),
+				"the catalogue gives the slopes of %s" % key)
+		var raised: Variant = ground.get_shader_parameter("raised")
+		expect((raised != null and float(raised) >= 1.0)
+				== (shown.layer_of(key, "relief") != null), "%s: raised %s" % [key, raised])
 	expect(widest["body.pallas"] < widest["body.moon"],
 			"the grain does not begin under what the map shows")
 	shown.queue_free()
+	return true
+
+
+# vue-pilote.md, 3.5: near the ground nothing flickers: the edges are smoothed, the nearest that shows
+# leaves the depths apart, a bar thinner than a pixel tells how thin it is, and the ground is blurred
+# by the speed.
+func test_pilot_near_the_ground() -> bool:
+	var windshield := Windshield.new(JSON.parse_string(FileAccess.get_file_as_string(
+			"res://data/pilote.json")))
+	expect(windshield.viewport.msaa_3d >= Viewport.MSAA_4X, "the edges are not smoothed")
+	expect(Windshield.nearest(2.0, 0.0) == Windshield.NEAR_LOW_M, "the pad is cut on it")
+	for height_m: float in [100.0, 1000.0, 20000.0]:
+		var near := Windshield.nearest(height_m, 40000.0)
+		expect(near > Windshield.NEAR_LOW_M and near < height_m, "at %s m: %s" % [height_m, near])
+	expect(Windshield.nearest(1000.0, 1000.0) < 750.0, "the towers of the base are cut")
+	var ground := {"base": "Tycho", "from_base": Vector2(3000.0, 0.0), "height_m": 1000.0}
+	var over := windshield._speed_over(ground, 1000)
+	for step in 40:
+		ground.from_base = Vector2(3000.0 - 20.0 * (step + 1), 0.0)
+		over = windshield._speed_over(ground, 1000 + 20 * (step + 1))
+	expect(absf(over - 1000.0) < 100.0, "%s m/s over the ground" % over)
+	expect(Windshield.BLURRED_S > 1.0 / 60.0, "the ground flickers from one image to the next")
+	windshield.free()
+	var bar := Windshield.GroundBase.Structure.new(1)
+	bar.tube(Vector3.ZERO, Vector3.UP * 10.0, 0.15, 0.15, 0, Color.WHITE)
+	var told: PackedColorArray = bar.mesh().surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	expect(absf(told[0].a - 0.1) < 0.01, "a bar 30 cm wide tells %s" % told[0].a)
 	return true
 
 
@@ -7387,10 +7473,13 @@ func test_pilot_hd_surface() -> bool:
 	windshield.settings.textures = "textures.json"
 	for body: String in ["a", "b"]:
 		windshield.surfaces.bodies[body] = {"file": "light.png", "hd": {"file": "fine.png"}}
+	windshield.surfaces.bodies["a"]["relief"] = windshield.surfaces.bodies["b"].duplicate()
 	windshield.surfaces.bodies["c"] = {"file": "light.png", "hd": {"file": "missing.png"}}
 	expect(windshield.hd_file("body.a") != "" and windshield.hd_file("body.c") == "",
 			"the high-definition files are not those of the folder")
-	var files := {"body.a": windshield.hd_file("body.a"), "body.b": windshield.hd_file("body.b")}
+	var files := {}
+	for key: String in ["body.a", "body.b"]:
+		files[key] = PackedStringArray([windshield.hd_file(key), windshield.hd_file(key, "relief")])
 	expect(windshield.surface_of("body.a").get_width() == 16, "the light surface is not read")
 	expect(not ProjectSettings.get_setting(
 			"rendering/textures/vram_compression/compress_with_gpu"),
@@ -7402,12 +7491,13 @@ func test_pilot_hd_surface() -> bool:
 			and hd.texture == null, "the nearest body is not being loaded in the background")
 	expect(await _hd_held(hd, {"body.a": 2.0}, files) and hd.texture.get_width() == 64,
 			"the high-definition surface is not shown")
+	expect(hd.slopes != null and hd.slopes.get_width() == 64, "its slopes are not as fine")
 	expect(not hd.follow({"body.a": hd.near_radii + 1.0}, files) and hd.texture != null,
 			"the surface is let go too near")
 	expect(hd.follow({"body.a": hd.near_radii + 1.0, "body.b": 2.0}, files)
-			and hd.texture == null, "the surface stays for a farther body")
-	expect(await _hd_held(hd, {"body.b": 2.0}, files) and hd.key == "body.b",
-			"the second body has no high-definition surface")
+			and hd.texture == null and hd.slopes == null, "the surface stays for a farther body")
+	expect(await _hd_held(hd, {"body.b": 2.0}, files) and hd.key == "body.b"
+			and hd.slopes == null, "the second body has no high-definition surface")
 	expect(hd.follow({"body.b": hd.far_radii + 1.0}, files) and hd.texture == null,
 			"the surface is not let go far away")
 	windshield.free()

@@ -20,6 +20,10 @@ uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 uniform bool cloudy = false;
 uniform sampler2D lights : repeat_enable, filter_linear_mipmap;
 uniform bool inhabited = false;
+// The slopes of the measured heights, to the east and to the north (tools/build_relief.py), and how
+// many times steeper than they are they show: 0 without them.
+uniform sampler2D slopes : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float raised = 0.0;
 // Towards the Sun, in the frame of the body.
 uniform vec3 sunward = vec3(0.0, 0.0, 1.0);
 
@@ -33,6 +37,9 @@ uniform float radius_m = 1.0;
 uniform vec2 from_base = vec2(0.0);
 // The grain of the land shows whole near a base, and goes between two.
 uniform float whole = 1.0;
+// The finest that shows on the land for the way the vessel makes over it from one image to the next,
+// in metres.
+uniform float travelled = 0.0;
 // How far it is drawn, in the scene: behind all that stands on it.
 uniform float behind = 1.0;
 
@@ -120,7 +127,10 @@ void fragment() {
 		place = from_base + vec2(sight.x, -sight.z) * reach * radius_m;
 		vec4 clip = PROJECTION_MATRIX * vec4(ray * behind, 1.0);
 		DEPTH = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
-		metre = sqrt(length(dFdx(place)) * length(dFdy(place)));
+		// Of the sight, not of `place`, whose last digits tremble far from the base. What goes by faster
+		// than the images come is blurred, as an eye would: its grain would only flicker.
+		float pixel = sqrt(length(dFdx(ray)) * length(dFdy(ray)));
+		metre = max(reach * radius_m * pixel / sqrt(max(sqrt(under), 0.001)), travelled);
 		uv = vec2(atan(up.x, up.z) / TAU, acos(clamp(up.y, -1.0, 1.0)) / PI);
 	}
 	vec3 share = pow(abs(up), vec3(6.0));
@@ -220,7 +230,18 @@ void fragment() {
 		}
 		ground *= 1.0 - 0.55 * shaded * smoothstep(0.0, 0.2, day);
 	}
-	vec3 slope = (all.xyz - up * dot(all.xyz, up)) * 2.0 * relief * (1.0 - sea) * (1.0 - cover);
+	vec3 slope = (all.xyz - up * dot(all.xyz, up)) * 2.0 * relief;
+	if (raised > 0.0) {
+		vec2 rise = textureGrad(slopes, on_map, wide, tall).rg * 255.0 / 127.0 - 1.0;
+		rise *= abs(rise) * raised;
+		if (low) {
+			// A base stands on level ground.
+			rise *= 1.0 - whole * (1.0 - smoothstep(DRY.x, DRY.y * 3.0, length(place)));
+		}
+		vec3 east = normalize(vec3(up.z, 0.0, -up.x));
+		slope += east * rise.x + cross(up, east) * rise.y;
+	}
+	slope *= (1.0 - sea) * (1.0 - cover);
 	if (low && sea > 0.0) {
 		vec2 waves = vec2(0.0);
 		float tile = SWELL;

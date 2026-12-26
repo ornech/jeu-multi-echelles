@@ -33,6 +33,18 @@
         "file": "8k_mercury.jpg",
         "sha256": "5c8bd885ae3571c6ba2cd34b3446b9c6d767e314bf0ee8c1d5c147cadd388fc3"
       },
+      "relief": {
+        "file": "2k_mercury_relief.png",
+        "sha256": "40be9dfabba61741932da3eb741ea9d5ad4e69769676d3ffcb0507438bf20b8b",
+        "hd": {
+          "file": "8k_mercury_relief.jpg",
+          "sha256": "68c7cc196d5129ebb56cb5e9e7e5d2088b311317f32d019a3bde4c781f799fb0"
+        },
+        "key": "usgsmercurydem",
+        "credit": "NASA/JHUAPL/CIW / USGS",
+        "licence": "sans restriction d'accès, auteurs à citer",
+        "status": "SOURCE À VÉRIFIER"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -69,6 +81,18 @@
         "file": "4k_earth_lights.jpg",
         "sha256": "64996a8362b427cbf27bd21d92747d8796dfa0a6b9865430949af0fe21d9d9fc"
       },
+      "relief": {
+        "file": "2k_earth_relief.png",
+        "sha256": "42592066f4c42831289a10bb2cf2afb6b736e11a94a35e64af36f0e462a0f4ae",
+        "hd": {
+          "file": "8k_earth_relief.jpg",
+          "sha256": "bdba24f0c613f63134d089c04a5387523586ad0a3de4333a804c48fc28b0cd2d"
+        },
+        "key": "noaaetopo2022",
+        "credit": "NOAA NCEI ETOPO 2022",
+        "licence": "hors droit d'auteur aux États-Unis, citation demandée",
+        "status": "SOURCE À VÉRIFIER"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -82,6 +106,18 @@
       "hd": {
         "file": "8k_mars.jpg",
         "sha256": "4cc52149924abc6ae507d63032f994e1d42a55cb82c09e002d1a567ff66c23ee"
+      },
+      "relief": {
+        "file": "2k_mars_relief.png",
+        "sha256": "b7c46c2038ff95474704c0f0769fe66b5255bcf0e8fbd9d0d70f707d7bd73956",
+        "hd": {
+          "file": "8k_mars_relief.jpg",
+          "sha256": "c2b3fedca190d8738ea607bd4fbef17e22cdb813b70d22238a9c3f209460d632"
+        },
+        "key": "pdsmolamegdr",
+        "credit": "NASA / MGS MOLA",
+        "licence": "règle de la NASA : NASA à citer",
+        "status": "SOURCE À VÉRIFIER"
       },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
@@ -145,6 +181,18 @@
         "file": "8k_moon.jpg",
         "sha256": "d1875bcec83588ca25e4802e576f6bb9f88b39e1e403cb41ff55867419c54796"
       },
+      "relief": {
+        "file": "2k_moon_relief.png",
+        "sha256": "c576b462e8862c9ece231f893e1bb3d90b55ad32c7bb9217b8f7f3f1842f31b1",
+        "hd": {
+          "file": "8k_moon_relief.jpg",
+          "sha256": "edc71556e5110d8e158b0d6c8e7a02dc4ce06560e6181280a9aaf7f35302e544"
+        },
+        "key": "svscgimoonkit",
+        "credit": "NASA SVS / LRO LOLA",
+        "licence": "règle de la NASA : NASA à citer",
+        "status": "SOURCE À VÉRIFIER"
+      },
       "centre_longitude_deg": 0,
       "key": "solarsystemscopetextures",
       "licence": "CC BY 4.0",
@@ -173,6 +221,18 @@
         "file": "hd_ceres.jpg",
         "sha256": "eafe0713597ba9a290a87ba488ecdcf7fd90730159362f18f3a26916bc04ad43"
       },
+      "relief": {
+        "file": "2k_ceres_relief.png",
+        "sha256": "97bf01056e02eff56145e47627e58baea504f7268b9edd381dd048d4200c143e",
+        "hd": {
+          "file": "8k_ceres_relief.jpg",
+          "sha256": "9ca181174acaed602260b3b98c08b83394418be57571e6f066f50e21f6abcdb1"
+        },
+        "key": "usgsceresdtm",
+        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA / USGS",
+        "licence": "à vérifier",
+        "status": "SOURCE À VÉRIFIER"
+      },
       "centre_longitude_deg": 180,
       "key": "usgsceresmosaic",
       "licence": "accès libre, auteurs à citer",
@@ -186,6 +246,18 @@
       "hd": {
         "file": "hd_vesta.jpg",
         "sha256": "d0156d635e44cbe8663efcf5c948e8cf35428bc85ffc172c968f6316ff9895df"
+      },
+      "relief": {
+        "file": "2k_vesta_relief.png",
+        "sha256": "db1bf8ceb827c5723def11a11facdf55df28ab1d4fcbdf22d16765c9f46e8911",
+        "hd": {
+          "file": "8k_vesta_relief.jpg",
+          "sha256": "08f376e6301cc30551fc7fda1d30d915c9df4c847a16ca6b3ecc1b1971204d8b"
+        },
+        "key": "usgsvestadtm",
+        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA / USGS",
+        "licence": "sans restriction d'accès, auteurs à citer",
+        "status": "SOURCE À VÉRIFIER"
       },
       "centre_longitude_deg": 0,
       "key": "usgsvestamosaic",

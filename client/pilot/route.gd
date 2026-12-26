@@ -369,7 +369,8 @@ static func _near(body: Dictionary, at: Vector2, settings: Dictionary) -> bool:
 ## turns with the place it leaves; past the arrival, it goes on along its orbit, or with the place
 ## it reached. On a climb from the ground or a descent to it, "ground" tells, finer than the position
 ## can, how high it is and how far from the place: see `_over_ground`. Around a body that carries it,
-## "around" is that body, and "offset" the position from it, finer than "position" too.
+## "around" is that body, and "offset" the position from it, finer than "position" too. On a straight
+## line to a place in orbit and once there, "to_go" is the place from the vessel, finer than both.
 static func at(made: Dictionary, time_ms: float) -> Dictionary:
 	if made.kind == "crossing":
 		return _at_crossing(made, time_ms)
@@ -398,6 +399,8 @@ static func at(made: Dictionary, time_ms: float) -> Dictionary:
 			"nose": there.nose.rotated(turned.x)}
 	if there.has("gone") and is_zero_approx(risen.x):
 		found.ground = _over_ground(made, there, u, turned.x)
+	if there.has("to_go"):
+		found.to_go = _to_place(made, there.to_go, u, turned.x)
 	if made.has("carrier"):
 		var carried := _carried(made.carrier, time_ms)
 		found.around = made.around
@@ -457,6 +460,15 @@ static func _over_ground(made: Dictionary, there: Dictionary, u: float, turned: 
 	return {"end": ends, "radius_m": there.radius, "angle": there.gone + turned + place}
 
 
+## The place the route leads to from the vessel, `left` before the path turns by `turned`: the place, which
+## has yet to turn until `u` is 1, and the vessel are both too far from the centre to be told apart finely.
+static func _to_place(made: Dictionary, left: Vector2, u: float, turned: float) -> Vector2:
+	var end: Vector2 = made.pieces[0].from if made.backwards else made.pieces[-1].to
+	var place: float = made.end_place * (u - 1.0)
+	return left.rotated(turned) \
+			- end.rotated((place + turned) / 2.0).orthogonal() * (2.0 * sin((place - turned) / 2.0))
+
+
 ## The point of the path at `distance` from its start, before it turns: its position, the change of
 ## the position over a metre covered and the way the nose points, level where the path goes round.
 static func _along(made: Dictionary, distance: float) -> Dictionary:
@@ -476,6 +488,9 @@ static func _along(made: Dictionary, distance: float) -> Dictionary:
 			# From the nearer end: from the other body, the way made is too long to be told finely.
 			position = piece.from + piece.along * left if left * 2.0 < piece.length \
 					else piece.to - piece.along * (piece.length - left)
+			if index == (0 if made.backwards else pieces.size() - 1):
+				return {"position": position, "slope": slope, "nose": slope,
+						"to_go": slope * (left if made.backwards else piece.length - left)}
 		"curve":
 			var step := clampi(piece.lengths.bsearch(left) - 1, 0, CURVE_STEPS - 1)
 			var t: float = (step + (left - piece.lengths[step])

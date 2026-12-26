@@ -77,6 +77,13 @@ Second fournisseur, pour les petits corps : l'USGS Astrogeology Science Center, 
 
 **Nuages et lumières** (demande de JF du 2026-12-24) : une entrée peut nommer de même, sous `clouds` et `lights`, une carte des nuages et une carte des lumières nocturnes, de même longitude au centre. Seule la vue pilote les utilise ; un fichier absent ne montre rien. Celles de la Terre viennent du premier fournisseur, réduites de 8 192 à 4 096 pixels. Simplifications : nuages immobiles (`static_clouds`, remplacée par le temps qu'il fait) et villes d'aujourd'hui (`present_city_lights`, remplacée par les établissements du monde).
 
+**Relief** (demande de JF du 2026-12-26 : « cela paraît très plat ») : une entrée peut nommer de même, sous `relief`, une carte des pentes du corps, et sous `relief.hd` la même en image fine, lue et rendue avec l'image fine du corps. Seule la vue pilote l'utilise ; un fichier absent ne montre rien. La Terre, la Lune, Mars, Mercure, Cérès et Vesta en ont une ; les autres corps gardent le seul grain des sols (3.4).
+
+- `tools/build_relief.py` la calcule à partir des altitudes mesurées par les sondes, ramenées à la grille de l'image, une fois ôté l'aplatissement du corps, que la sphère dessinée n'a pas. Rouge : montée vers l'est ; vert : vers le nord. Altitudes de la Terre [@noaaetopo2022], de la Lune [@svscgimoonkit], de Mars [@pdsmolamegdr], de Mercure [@usgsmercurydem], de Cérès [@usgsceresdtm] et de Vesta [@usgsvestadtm].
+- Elle change l'éclairage du sol, non sa forme : montagnes et cratères ont un versant clair et un versant sombre, surtout près de la limite du jour et de la nuit, mais l'horizon reste lisse et aucune montagne ne porte d'ombre.
+- Les pentes sont montrées plus fortes qu'elles ne sont, d'un facteur `raised` par corps (DÉCISION DE CONCEPTION, `grounds` de `client/data/pilote.json`) : 1 pour Vesta, 2 pour la Lune, Mercure et Cérès, 4 pour Mars, 8 pour la Terre. À leur vraie valeur, elles ne se voient pas d'une orbite.
+- Le sol est de niveau sous une base et autour d'elle.
+
 ### 3.4 Surfaces génériques
 
 Un outil, `build_generic_textures.py` (Python, bibliothèque standard), à placer dans `tools/`, produit les images, conservées dans le dépôt avec le projet de la carte : cratères et variations de teinte, calculés sur la sphère (sans couture ni pincement aux pôles). Quatre familles, trois variantes chacune, 1 024 × 512 pixels.
@@ -153,4 +160,4 @@ Mars, la Terre et Jupiter reconnaissables de près ; rotation visible en lecture
 
 ## 10. Sources
 
-[@naifgenerickernels] (statut a-verifier) pour la rotation ; [@solarsystemscopetextures] (statut a-verifier) pour les premières cartes.
+[@naifgenerickernels] (statut a-verifier) pour la rotation ; [@solarsystemscopetextures] (statut a-verifier) pour les premières cartes ; les altitudes du relief (3.3) sont toutes au statut a-verifier.

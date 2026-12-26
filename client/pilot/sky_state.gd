@@ -363,9 +363,12 @@ func dock_at(dock: Dictionary, time_ms: float) -> Vector2:
 
 
 ## Where the station `dock` is from the vessel, whose eye is at `eye`. Around the same moon, their
-## places are never told from the planet: it would drown them in its rounding.
+## places are never told from the planet: it would drown them in its rounding. On the last line of the
+## flight that leads there, the way left tells it, for the same reason.
 func to_dock(dock: Dictionary, time_ms: float, eye: Vector2, route: Dictionary) -> Vector2:
 	var own := shown(time_ms, route)
+	if own.has("to_go") and str(last_flight.get("to", "")) == str(dock.name):
+		return own.to_go
 	if own.get("around", "") == str(dock.body):
 		return _dock_from_body(dock, time_ms) - own.offset
 	return dock_at(dock, time_ms) - eye
@@ -543,9 +546,9 @@ func around() -> Array[String]:
 ## Where the camera looks, in the common plane: along the nose of the vessel shown in flight; the way
 ## it looked when its flight was cut, as long as it drifts; at
 ## rest off a berth after a flight, along the heading that flight ended on, so the end of a
-## clearance does not turn the vessel; otherwise along the nose, then along the horizon of the body
-## below, the way the place turns, at a berth its last route led to or within `near_radii` of that
-## body, otherwise towards that body;
+## clearance does not turn the vessel; at the berth a flight led to, the way it came in; otherwise along
+## the nose, then along the horizon of the body below, the way the place turns, at a berth its last route
+## led to or within `near_radii` of that body, otherwise towards that body;
 ## along the x axis when the vessel stands at its centre. In orbit, along the orbit; around another
 ## vessel, towards it; in a jump, the way it looked at its start.
 func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
@@ -566,7 +569,28 @@ func aim(from: Vector2, time_ms: float, route := {}) -> Vector2:
 			return heading
 	if not (shown_now.nose as Vector2).is_zero_approx():
 		return shown_now.nose
-	return _rest(from, time_ms, route)
+	return _berthed(from, time_ms, route)
+
+
+## The aim of a vessel at rest at `from`: at the berth its flight has just led it to, the way it came in,
+## which turns with the place from then on, so the clamps close on a vessel that does not turn; `_rest`
+## anywhere else.
+func _berthed(from: Vector2, time_ms: float, route: Dictionary) -> Vector2:
+	var below := _below(from, time_ms)
+	if not moored() or cut_short or not bodies.has(below) \
+			or str(last_flight.get("to", "")) != str(pilot.vessel.berth):
+		return _rest(from, time_ms, route)
+	var made := _plan(last_flight, route)
+	if made.is_empty():
+		return _rest(from, time_ms, route)
+	var landed := float(last_flight.arrival_ms)
+	var nose: Vector2 = Route.at(made, landed).nose
+	var stood := Vector2(float(last_flight.arrival_x_m), float(last_flight.arrival_y_m)) \
+			- orbit_point(bodies[below], landed)
+	var stands := from - orbit_point(bodies[below], time_ms)
+	if stood.length() <= 1.0 or stands.length() <= 1.0:
+		return _rest(from, time_ms, route)
+	return nose.rotated(stood.angle_to(stands))
 
 
 ## The aim of a vessel at rest at `from`: see `aim`.

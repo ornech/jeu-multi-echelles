@@ -146,9 +146,10 @@
     }
   },
   "grounds": {
-    "": { "detail": "craters", "relief": 0.9 },
-    "body.earth": { "detail": "worn", "relief": 0.45, "water": true, "parcels": true },
-    "body.mars": { "detail": "craters", "relief": 0.7 },
+    "": { "detail": "craters", "relief": 0.9, "raised": 2.0 },
+    "body.earth": { "detail": "worn", "relief": 0.45, "raised": 8.0, "water": true, "parcels": true },
+    "body.mars": { "detail": "craters", "relief": 0.7, "raised": 4.0 },
+    "body.vesta": { "detail": "craters", "relief": 0.9, "raised": 1.0 },
     "body.sun": {},
     "body.venus": {},
     "body.jupiter": {},

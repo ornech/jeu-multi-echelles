@@ -15,6 +15,8 @@ const CELLS := 4
 const SLABS := 5
 const STEEL := Color(0.30, 0.31, 0.33)
 const DARK := Color(0.13, 0.135, 0.15)
+## The breadth in metres of the widest tube told in its colour.
+const BAR_M := 3.0
 
 var frame := Transform3D.IDENTITY
 var random := RandomNumberGenerator.new()
@@ -192,6 +194,9 @@ func panes(a: Vector3, b: Vector3, c: Vector3, d: Vector3, count: int, low := 0.
 				CELLS, colour, 1.3 if lit else 0.0)
 
 
+## The breadth of a tube goes in the alpha of its colour, as a share of `BAR_M`: a shadow too thin for
+## the pixels is left out (ground_base_shade.gdshader).
+##
 ## A tube from `from` to `to`, of radius `near` then `far`; closed at its ends unless `open`; seen from
 ## `within`, open too.
 func tube(from: Vector3, to: Vector3, near: float, far: float, layer: int, colour: Color,
@@ -214,7 +219,7 @@ func tube(from: Vector3, to: Vector3, near: float, far: float, layer: int, colou
 			_points.append(frame * ((from + out * near) if end == 0 else (to + out * far)))
 			_normals.append(normal)
 			_tangents.append_array([along.x, along.y, along.z, 1.0])
-			_colours.append(colour)
+			_colours.append(Color(colour, minf(2.0 * maxf(near, far) / BAR_M, 1.0)))
 			_layers.append(Vector2(layer, shine))
 			_places.append(Vector2(turns * index / sides, end * length / tile))
 	for index in sides:

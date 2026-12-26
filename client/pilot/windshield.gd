@@ -16,10 +16,20 @@ const GroundBase := preload("res://pilot/ground_base.gd")
 const Rings := preload("res://pilot/rings.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 ## Under this height, in radii, the ground of a body is drawn on a pane before the camera, exact,
-## instead of the facets of its sphere; the nearest the camera sees then, in the scene.
+## instead of the facets of its sphere.
 const LOW := 0.08
+## The nearest the camera sees, in the scene, and from near the ground: at least so many metres, and
+## no more than so much of the scene.
 const NEAR := 0.01
-const NEAR_LOW := 0.0005
+const NEAR_LOW_M := 3.0
+const NEAR_LOW_MOST := 0.5
+## No part of a base is higher, nor farther from its middle, in metres.
+const BASE_HIGH_M := 250.0
+const BASE_WIDE_M := 1800.0
+## The time over which what the ground goes by is blurred, in seconds, and that over which the speed
+## over it is averaged.
+const BLURRED_S := 0.032
+const SPEED_OVER_S := 0.3
 ## How far from the camera, in metres, all that stands on a base is nearer than: the ground and the
 ## haze over it are drawn behind.
 const STANDING_M := 90000.0
@@ -46,19 +56,27 @@ var rings: Dictionary = {}
 var surfaces: Dictionary = {}
 ## The high-definition surface of the body nearby.
 var hd: HdSurface
-## Body label key to its high-definition file, for the spheres shown that have one.
+## Body label key to its high-definition files (hd_surface.gd), for the spheres shown that have one.
 var _hd_files: Dictionary = {}
 ## `data/rings.json`.
 var _ringed: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string("res://data/rings.json"))
 ## Body label key to the light surface of its sphere.
 var _light_surfaces: Dictionary = {}
+## Body label key to the light slopes of its heights, for the spheres that have some.
+var _light_slopes: Dictionary = {}
 var _world := Node3D.new()
 ## The pane the ground is drawn on from near, and the body it shows, empty from afar.
 var _pane := MeshInstance3D.new()
 var low := ""
 ## The base the vessel leaves or reaches, on the ground below.
 var base: GroundBase
+## The base the ground is told from, where the vessel was from it, when, and its speed over the
+## ground, in metres a real second.
+var _over := ""
+var _over_at := Vector2.ZERO
+var _over_ms := 0
+var _over_m_s := 0.0
 var _light := DirectionalLight3D.new()
 ## The turn of the camera from the nose of the vessel, for a view from the turret.
 var turn := Basis.IDENTITY
@@ -88,6 +106,7 @@ func _init(display: Dictionary) -> void:
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_4X
 	add_child(viewport)
 	viewport.add_child(_world)
 	var environment := Environment.new()
@@ -171,6 +190,7 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 			rings.erase(key)
 			_hd_files.erase(key)
 			_light_surfaces.erase(key)
+			_light_slopes.erase(key)
 	if hd.follow(distances, _hd_files):
 		_dress()
 	if not (scene.light as Vector2).is_zero_approx():
@@ -191,13 +211,13 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	attitude = camera.basis
 	sunlight = attitude.inverse() * -_light.global_basis.z
 	camera.basis = camera.basis * turn
-	_show_ground(scene, sky.pilot.get("establishments", []))
+	_show_ground(scene, sky.pilot.get("establishments", []), now_ms)
 	return scene
 
 
 ## Draws the ground of the body below on the pane, when it is near, and the base that stands there, as
 ## `establishments` tells it.
-func _show_ground(scene: Dictionary, establishments: Array) -> void:
+func _show_ground(scene: Dictionary, establishments: Array, now_ms: int) -> void:
 	var ground: Dictionary = scene.ground
 	var near := not ground.is_empty() and spheres.has(ground.body) and not rings.has(ground.body) \
 			and float(ground.height_m) < float(ground.radius_m) * LOW
@@ -209,8 +229,9 @@ func _show_ground(scene: Dictionary, establishments: Array) -> void:
 	low = str(ground.body) if near else ""
 	_pane.visible = near
 	base.visible = false
-	camera.near = NEAR_LOW if near else NEAR
 	if not near:
+		camera.near = NEAR
+		_over_ms = 0
 		return
 	var placed: Dictionary = scene.bodies.filter(
 			func(one: Dictionary) -> bool: return one.body == low)[0]
@@ -232,7 +253,10 @@ func _show_ground(scene: Dictionary, establishments: Array) -> void:
 	material.set_shader_parameter("behind", STANDING_M * 1.2 * unit)
 	if atmospheres.has(low):
 		atmospheres[low].set_shader_parameter("clear", STANDING_M * unit)
+	material.set_shader_parameter("travelled", _speed_over(ground, now_ms) * BLURRED_S)
 	var away := Vector3(-ground.from_base.x, 0.0, ground.from_base.y)
+	camera.near = nearest(float(ground.height_m), away.length()) * unit
+	camera.near = clampf(camera.near, NEAR * 0.001, NEAR_LOW_MOST)
 	if str(ground.base).is_empty() or float(ground.whole) < 1.0 or away.length() > BASE_SEEN_M:
 		base.leave()
 		return
@@ -243,6 +267,29 @@ func _show_ground(scene: Dictionary, establishments: Array) -> void:
 	base.build(str(ground.base), low, known)
 	base.stand(Transform3D(land, Vector3.ZERO) * on_ground(away, float(ground.radius_m),
 			float(ground.height_m)).scaled(Vector3.ONE * unit), _light.global_basis.z)
+
+
+## Under what distance, in metres, the camera at `height_m` over the ground and `away_m` from the
+## middle of a base has nothing to see: the farther, the finer the order of what is far away.
+static func nearest(height_m: float, away_m: float) -> float:
+	var parts := maxf(height_m - BASE_HIGH_M, away_m - BASE_WIDE_M)
+	return maxf(minf(height_m, parts) * 0.5, NEAR_LOW_M)
+
+
+## The speed over the `ground` shown at `now_ms`, in metres a real second, averaged; 0 until known.
+func _speed_over(ground: Dictionary, now_ms: int) -> float:
+	var at: Vector2 = ground.from_base
+	var elapsed := (now_ms - _over_ms) / 1000.0
+	if _over_ms == 0 or elapsed < 0.0 or elapsed > PAUSE_MS / 1000.0:
+		_over_m_s = 0.0
+	elif elapsed > 0.0 and _over == str(ground.base):
+		var speed := at.distance_to(_over_at) / elapsed
+		_over_m_s = speed if _over_m_s == 0.0 \
+				else lerpf(_over_m_s, speed, 1.0 - exp(-elapsed / SPEED_OVER_S))
+	_over = str(ground.base)
+	_over_at = at
+	_over_ms = now_ms
+	return _over_m_s
 
 
 ## Where the ground `away` metres from the vessel, on the horizontal, stands on a body of `radius_m`,
@@ -334,7 +381,12 @@ func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 		_light_surfaces[key] = surface
 		var file := hd_file(key)
 		if file != "":
-			_hd_files[key] = file
+			_hd_files[key] = PackedStringArray([file, hd_file(key, "relief")])
+	var slopes := layer_of(key, "relief")
+	if slopes != null:
+		material.set_shader_parameter("slopes", slopes)
+		material.set_shader_parameter("raised", float(ground.get("raised", 1.0)))
+		_light_slopes[key] = slopes
 	for layer: Array in [["clouds", "cloudy"], ["lights", "inhabited"]]:
 		var over := layer_of(key, layer[0])
 		if over != null:
@@ -354,12 +406,16 @@ func _sphere(key: String, radius_m: float) -> MeshInstance3D:
 	return sphere
 
 
-## Gives each sphere the surface held for it: the high-definition one, or its light one.
+## Gives each sphere the surface held for it, and its slopes: the high-definition ones, or its
+## light ones.
 func _dress() -> void:
 	for key: String in _light_surfaces:
 		var material: ShaderMaterial = spheres[key].mesh.material
 		material.set_shader_parameter("map", hd.texture if hd.key == key and hd.texture != null
 				else _light_surfaces[key])
+		if _light_slopes.has(key):
+			material.set_shader_parameter("slopes", hd.slopes
+					if hd.key == key and hd.slopes != null else _light_slopes[key])
 
 
 ## The atmosphere of a body, as `pilote.json` sets it: a shell `thickness_radii` above its surface,
@@ -407,7 +463,8 @@ func surface_of(key: String) -> Texture2D:
 	return _read(path)
 
 
-## What the catalogue of the map lays over a body, "clouds" or "lights": null without it.
+## What the catalogue of the map lays over a body, "clouds", "lights" or the slopes of its "relief":
+## null without it.
 func layer_of(key: String, layer: String) -> Texture2D:
 	if surfaces.is_empty():
 		return null
@@ -427,9 +484,12 @@ static func _read(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-## The high-definition file the catalogue of the map names for a body, empty without one.
-func hd_file(key: String) -> String:
+## The high-definition file the catalogue of the map names for a body, or for a `layer` of it, empty
+## without one.
+func hd_file(key: String, layer := "") -> String:
 	var entry: Dictionary = surfaces.bodies.get(key.trim_prefix("body."), {})
+	if layer != "":
+		entry = entry.get(layer, {})
 	if not entry.has("hd"):
 		return ""
 	var path := _root().path_join(str(settings.textures).get_base_dir()).path_join(
