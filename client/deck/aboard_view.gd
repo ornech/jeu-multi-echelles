@@ -441,8 +441,8 @@ const HAZARD_OCHRE := Color("#9c8248")
 var ramp := 0
 ## Whether the first view has told the state of the ramp.
 var _ramp_known := false
-## How many commands moved the ramp or the gangway: the games of a crew follow the highest count.
-var _hull_turn := 0
+## How many commands moved the ramp, and the gangway: the games of a crew follow the highest count.
+var _hull_turns := {"ramp": 0, "gangway": 0}
 var _ramp_fraction := 0.0
 var _ramp_sound: Node
 var _vessel_plan: DeckPlan
@@ -919,7 +919,7 @@ func _tell_changes(before: Dictionary, message: Dictionary) -> void:
 			crew[int(member.handle)] = str(member.name)
 	if not before.is_empty() and is_guest() != bool(before.get("guest", false)):
 		# Another vessel: its crew tells the state of its hull.
-		_hull_turn = 0
+		_hull_turns = {"ramp": 0, "gangway": 0}
 		_ramp_known = false
 		if is_guest():
 			told_changes.append(texts.text("client.crew.entered", {
@@ -1016,29 +1016,30 @@ func _in_hands() -> int:
 
 ## The ramp and the gangway as this game last knew them commanded.
 func _hull_told() -> Dictionary:
-	return {"turn": _hull_turn, "ramp": _ramp_wanted(), "gangway": _gangway_open}
+	return {"ramp": [_hull_turns.ramp, _ramp_wanted()],
+			"gangway": [_hull_turns.gangway, _gangway_open]}
 
 
 ## The last command given to the ramp or the gangway holds for the whole crew. Of two commands given
-## at once, the one that opens prevails.
+## at once, the one that opens prevails. Who gives a command checks that nobody is in the way: the
+## other games follow it, and never answer with a command of their own.
 func _take_hull(hull: Dictionary) -> void:
-	if _hull_rank(hull) <= _hull_rank(_hull_told()):
-		return
-	_hull_turn = int(hull.turn)
-	if bool(hull.ramp) != _ramp_wanted():
-		if _ramp_wanted() and _ramp_taken():
-			_hull_turn += 1
+	var known := _hull_told()
+	for part: String in known:
+		var told_part: Array = hull.get(part, [-1, false])
+		var turn := int(told_part[0])
+		var open := bool(told_part[1])
+		if turn < int(known[part][0]) or (turn == int(known[part][0]) and not open):
+			continue
+		_hull_turns[part] = turn
+		if open == bool(known[part][1]):
+			continue
+		if part == "ramp":
+			_move_ramp(open)
 		else:
-			ramp = 1 if bool(hull.ramp) else 3
-	if _gangway_open != bool(hull.gangway):
-		_gangway_open = bool(hull.gangway)
-		if _gangway != null:
-			_gangway.request(_gangway_open)
-
-
-static func _hull_rank(hull: Dictionary) -> int:
-	return int(hull.get("turn", -1)) * 4 + 2 * int(bool(hull.get("ramp", false))) \
-			+ int(bool(hull.get("gangway", false)))
+			_gangway_open = open
+			if _gangway != null:
+				_gangway.request(open)
 
 
 ## The player speaks to those at hand.
@@ -5949,6 +5950,8 @@ func _sync_docked_ships(vessels: Array) -> void:
 
 
 func _set_docked(value: bool) -> void:
+	if docked and not value:
+		_shut_for_flight()
 	docked = value
 	if value:
 		access_state = AccessState.DOCKED
@@ -5970,8 +5973,6 @@ func _set_docked(value: bool) -> void:
 		_dock_layer.visible = docked
 	if _docked_ships_layer != null:
 		_docked_ships_layer.visible = docked
-	if not docked:
-		_gangway_open = true
 	if _gangway != null:
 		_gangway.visible = docked
 		if not docked:
@@ -6235,7 +6236,7 @@ func _request_gangway(open: bool) -> void:
 	if _gangway == null or (not open and _gangway_taken()):
 		return
 	_gangway_open = open
-	_hull_turn += 1
+	_hull_turns.gangway += 1
 	_gangway.request(open)
 
 
@@ -6532,14 +6533,31 @@ func _walk_outside(step: Vector2) -> void:
 		position_m = position_m.clamp(ground.walkable.position, ground.walkable.end)
 
 
+## The ramp is in and shut in flight; the gangway of the next dock is laid on arrival.
+func _shut_for_flight() -> void:
+	ramp = 0
+	_ramp_fraction = 0.0
+	_gangway_open = true
+	for part: String in _hull_turns:
+		_hull_turns[part] += 1
+
+
 func _on_apron(point: Vector2) -> bool:
 	var ground := _loading_ground()
 	if ground != null and ground.covers(point):
 		return true
 	for hatch: Dictionary in _cargo_hatches():
-		if _gangway_rect(hatch).has_point(point):
+		if _gangway_rect(hatch).has_point(point) \
+				and (ramp == 2 or _is_beyond(hatch, point)):
 			return true
 	return false
+
+
+## Whether `point` is on the ground side of a cargo hatch, clear of its door.
+func _is_beyond(hatch: Dictionary, point: Vector2) -> bool:
+	var outward := _hatch_outward(hatch)
+	return (point - hatch.rect.get_center()).dot(outward) \
+			>= absf(hatch.rect.size.dot(outward)) * 0.5 + DeckPlan.RADIUS
 
 
 ## Whether the character can stand at `point` on the apron. Containers waiting on the drop zone
@@ -6559,11 +6577,15 @@ func _outside_free(point: Vector2) -> bool:
 	return true
 
 
-## True while someone stands on the ramp of a cargo hatch: it is never closed under them.
+## True while someone stands in the doorway of a cargo hatch or on its ramp: it is never closed on
+## them. The hold behind the hatch is not in the way: the ramp is commanded from there.
 func _ramp_taken() -> bool:
 	for hatch: Dictionary in _cargo_hatches():
-		var plate := _gangway_rect(hatch)
-		if plate.has_point(position_m) or other_players != null and other_players.anyone_in(plate):
+		var way := _hatch_outward(hatch)
+		var passage: Rect2 = hatch.rect
+		passage = passage.expand(passage.get_center() + way * RAMP_LENGTH_M)
+		if passage.has_point(position_m) \
+				or other_players != null and other_players.anyone_in(passage):
 			return true
 	return false
 
@@ -6578,8 +6600,20 @@ func _request_ramp() -> void:
 	var open := not _ramp_wanted()
 	if not open and _ramp_taken():
 		return
+	_move_ramp(open)
+	_hull_turns.ramp += 1
+
+
+## Whoever was about to walk out of the hold stays in it when the ramp closes.
+func _move_ramp(open: bool) -> void:
 	ramp = 1 if open else 3
-	_hull_turn += 1
+	if open or not outside:
+		return
+	for hatch: Dictionary in _cargo_hatches():
+		if (plan.piece_named(hatch.piece).rect as Rect2).has_point(position_m):
+			outside = false
+			position_m = _inside_the_hatch(hatch, _hatch_outward(hatch))
+			return
 
 
 ## The wall button that actuates the ramp, left of the cargo hatch (provisional primitive);

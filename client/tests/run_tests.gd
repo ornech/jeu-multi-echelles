@@ -7277,17 +7277,21 @@ func _press(view: AboardView, code: Key) -> void:
 
 # MQ (3.7): near a crew member, F opens the menu of the orders; a digit sends the order of the
 # settings, work asking a room of the plan first; a refusal is shown translated.
+## The example plan has no cargo hold: one hatch of its first piece stands for it.
+func _open_a_cargo_hatch(view: AboardView) -> void:
+	var piece: Dictionary = view.plan.pieces[0]
+	view.cargo_piece = str(piece.piece)
+	view.plan.hatches.append({"piece": piece.piece, "axis": "h", "rect": Rect2(
+			piece.rect.get_center() + Vector2(-1.0, piece.rect.size.y * 0.5), Vector2(2.0, 0.2))})
+
+
 # B5 (R3, R4): the ramp state the world sends drives the drawn opening, and R commands the ramp.
 ## CT-T13: as many containers on the drop zone as received, and their arrival announced (R18).
 func test_drop_zone_shown() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()
 	view.receive(message)
-	# The example plan has no cargo hold: one hatch of its first piece stands for it.
-	var piece: Dictionary = view.plan.pieces[0]
-	view.cargo_piece = str(piece.piece)
-	view.plan.hatches.append({"piece": piece.piece, "axis": "h",
-		"rect": Rect2(piece.rect.get_center() + Vector2(-1.0, piece.rect.size.y * 0.5), Vector2(2.0, 0.2))})
+	_open_a_cargo_hatch(view)
 	expect(view.drop_zone_points().is_empty(), "no container without a drop zone")
 	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000},
 		{"id": 42, "quantity_kg": 4000, "capacity_kg": 10000}]
@@ -7463,9 +7467,9 @@ func test_carry_staged_container() -> bool:
 	expect(view.outside, "walking out of the open hatch leaves the ship")
 	var jump: float = view.position_m.distance_to(step_before)
 	expect(jump < 3.0, "walking out moves by the keyboard only: %s" % jump)
-	view.position_m = view._gangway_rect(hatch).get_center()
+	view.position_m = hatch.rect.get_center()
 	view._request_ramp()
-	expect(view.ramp == 2, "the ramp is never closed under the character")
+	expect(view.ramp == 2, "the ramp is never closed on the character")
 	view.position_m = Vector2(-50.0, -50.0)
 	view.ramp = 3
 	view._ramp_fraction = 0.0
@@ -10043,7 +10047,7 @@ func test_crew_shares_the_dock() -> bool:
 	var open := here._ramp_wanted()
 	here._request_ramp()
 	here._gangway_open = false
-	here._hull_turn += 1
+	here._hull_turns.gangway += 1
 	here._tell_place(1.0)
 	expect(there._ramp_wanted() != open, "the ramp moves for the whole crew")
 	expect(not there._gangway_open, "so does the gangway")
@@ -10067,6 +10071,76 @@ func test_crew_shares_the_dock() -> bool:
 	there.hear({"from": "Somebody", "kind": "move", "payload": _wired(here._told_place)})
 	there.other_players.advance(0.016)
 	expect(not there.other_players.in_sight("Somebody"), "the loading ground is the one of the crew")
+	for view: AboardView in views:
+		view.free()
+	return true
+
+
+## The ramp closes from where the player commands it in the hold, and no game of the crew opens it
+## again on its own.
+func test_ramp_obeys_only_commands() -> bool:
+	var views: Array[AboardView] = []
+	var name := ""
+	for rank in 2:
+		var view := _new_aboard()
+		var message := _aboard_message()
+		name = str(message.crew[0].name)
+		message["players"] = {"guest": rank == 1, "crew": [message.crew[0].handle]}
+		view.receive(message)
+		_open_a_cargo_hatch(view)
+		view._set_docked(true)
+		view.ramp = 2
+		view._ramp_fraction = 1.0
+		views.append(view)
+	var here := views[0]
+	var there := views[1]
+	here.told.connect(func(kind: String, payload: Dictionary) -> void:
+		there.hear({"from": name, "kind": kind, "payload": _wired(payload)}))
+	there.told.connect(func(kind: String, payload: Dictionary) -> void:
+		here.hear({"from": name, "kind": kind, "payload": _wired(payload)}))
+	var hatch: Dictionary = here._cargo_hatches()[0]
+	var outward := here._hatch_outward(hatch)
+	here.position_m = hatch.rect.get_center() - outward * 0.9
+	# The other player, seen late, was still in the doorway in its own game.
+	there.position_m = hatch.rect.get_center()
+	here._request_ramp()
+	expect(here.ramp == 3, "the ramp closes from the hold behind its hatch")
+	for k in 4:
+		here._tell_place(3.0)
+		there._tell_place(3.0)
+	expect(there.ramp == 3 and here.ramp == 3, "nobody opens it again: %d, %d" % [here.ramp, there.ramp])
+	there.position_m = Vector2(-50.0, -50.0)
+	there._request_gangway(not there._gangway_open)
+	there._tell_place(3.0)
+	expect(here.ramp == 3, "a command of the gangway leaves the ramp alone")
+	here._request_ramp()
+	here._tell_place(3.0)
+	expect(there.ramp == 1, "a command opens it for the crew")
+	for view: AboardView in views:
+		view.ramp = 2
+		view._ramp_fraction = 1.0
+	here.outside = true
+	here.position_m = hatch.rect.get_center() + outward * 0.9
+	here._request_ramp()
+	expect(here.ramp == 2, "it is not closed under who stands on it")
+	# About to walk out when the ramp closes: the character stays in the hold, free to move.
+	here.outside = true
+	here.position_m = hatch.rect.get_center() - outward * 0.9
+	here._request_ramp()
+	expect(not here.outside, "who had not crossed the hatch stays aboard")
+	# Shut from the ground, the hatch is a wall.
+	here.ramp = 0
+	here.outside = true
+	here.position_m = hatch.rect.get_center() + outward * 1.2
+	for k in 100:
+		here.advance(0.016, -outward)
+	expect(here._is_beyond(hatch, here.position_m), "nobody walks through a shut hatch")
+	here.ramp = 2
+	here._set_docked(false)
+	expect(here.ramp == 0 and is_zero_approx(here._ramp_fraction), "the ramp is shut in flight")
+	here._tell_place(3.0)
+	there._tell_place(3.0)
+	expect(here.ramp == 0, "and a mate still at the dock does not open it")
 	for view: AboardView in views:
 		view.free()
 	return true

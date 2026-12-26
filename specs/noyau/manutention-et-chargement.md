@@ -30,7 +30,7 @@ Hors périmètre : rampe (état, mouvement, commande : client), marche, prise, g
 
 - R3. La rampe n'existe pas dans le noyau : son état, son mouvement et sa commande sont ceux du client. Le noyau ne la lit ni ne la refuse.
 - R5. Le client ferme sa rampe avant de déclarer le départ ; l'intention de départ ne porte pas d'état de rampe.
-- R6. Un personnage laissé à l'extérieur est une affaire du client : il ne ferme pas la rampe sur un personnage resté dehors ou sur la bande de passage de l'écoutille. Aucun équipier ne ferme la rampe sur un personnage laissé dehors (arbitrage Q1).
+- R6. Un personnage laissé à l'extérieur est une affaire du client : il ne ferme pas la rampe sur un personnage resté dehors ou dans le passage : l'encadrement de l'écoutille et la rampe, jamais la soute derrière elle, d'où on la commande. Dans un équipage de joueurs, le jeu de celui qui commande vérifie que le passage est libre ; les autres suivent sa commande et ne la contredisent jamais. La rampe est rentrée dès que le vaisseau quitte le quai. Aucun équipier ne ferme la rampe sur un personnage laissé dehors (arbitrage Q1).
 
 ### 3.3 Emplacements de la soute
 
@@ -98,7 +98,7 @@ Hors périmètre : rampe (état, mouvement, commande : client), marche, prise, g
 | HM-T10 | R13 à R18 | Rejeu complet et rejeu depuis un instantané donnent le même état de manutention. | métamorphique |
 | HM-T11 | R1 à R2 | Aucun nom de modèle d'exosquelette dans le noyau (garde du catalogue). | négatif |
 | HM-T12 | HM-I5 | Le client montre autant d'indicateurs que d'emplacements occupés, avec la bonne couleur. | client |
-| HM-T13 | R3, R6 | Client : la rampe s'ouvre et se ferme localement, ne se ferme jamais sur le personnage placé sur la bande de passage. | client |
+| HM-T13 | R3, R6 | Client : la rampe s'ouvre et se ferme localement, ne se ferme jamais sur le personnage placé dans le passage, se ferme depuis la soute, et aucun jeu de l'équipage ne la rouvre de lui-même. | client |
 
 ## 8. Ce que le noyau ne produit pas : les assets
 
