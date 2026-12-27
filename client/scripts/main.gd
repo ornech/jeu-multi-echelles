@@ -67,7 +67,7 @@ var awaited: Array = []
 var received: Array[String] = []
 ## The name of the place of the position answer that opened the session.
 var _place_name := ""
-var connection_config_path := "res://connection.local.cfg"
+var connection_config_path := Repository.connection_config()
 ## The connection screen, until the connection succeeds.
 var connection_form: ConnectionForm
 ## The certificate named at launch, for the server of this machine.

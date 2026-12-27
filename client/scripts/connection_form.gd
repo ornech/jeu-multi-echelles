@@ -153,8 +153,7 @@ func _build() -> void:
 	var advanced := VBoxContainer.new()
 	form.add_child(advanced)
 	_field(advanced, "server", "127.0.0.1:8443")
-	_field(advanced, "agent",
-			ProjectSettings.globalize_path("res://../target/debug/client").simplify_path())
+	_field(advanced, "agent", Repository.agent())
 	advanced.hide()
 	options.toggled.connect(advanced.set_visible)
 	connect_button = Button.new()

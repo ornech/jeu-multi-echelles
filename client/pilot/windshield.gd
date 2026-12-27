@@ -97,7 +97,7 @@ var _cuts := -1
 
 func _init(display: Dictionary) -> void:
 	settings = display
-	var catalogue := _root().path_join(str(settings.get("textures", "")))
+	var catalogue := Repository.root().path_join(str(settings.get("textures", "")))
 	if FileAccess.file_exists(catalogue):
 		surfaces = JSON.parse_string(FileAccess.get_file_as_string(catalogue))
 	hd = HdSurface.new(settings.hd_surface)
@@ -461,7 +461,7 @@ func _atmosphere(key: String, air: Dictionary) -> MeshInstance3D:
 func surface_of(key: String) -> Texture2D:
 	if surfaces.is_empty():
 		return null
-	var folder := _root().path_join(str(settings.textures).get_base_dir())
+	var folder := Repository.root().path_join(str(settings.textures).get_base_dir())
 	var entry: Dictionary = surfaces.bodies.get(key.trim_prefix("body."), {})
 	var path := ""
 	if not entry.is_empty():
@@ -482,7 +482,7 @@ func layer_of(key: String, layer: String) -> Texture2D:
 	var entry: Dictionary = surfaces.bodies.get(key.trim_prefix("body."), {})
 	if not entry.has(layer):
 		return null
-	return _read(_root().path_join(str(settings.textures).get_base_dir()).path_join(
+	return _read(Repository.root().path_join(str(settings.textures).get_base_dir()).path_join(
 			surfaces.directory).path_join(entry[layer].file))
 
 
@@ -503,11 +503,6 @@ func hd_file(key: String, layer := "") -> String:
 		entry = entry.get(layer, {})
 	if not entry.has("hd"):
 		return ""
-	var path := _root().path_join(str(settings.textures).get_base_dir()).path_join(
+	var path := Repository.root().path_join(str(settings.textures).get_base_dir()).path_join(
 			surfaces.directory).path_join(entry.hd.file).simplify_path()
 	return path if FileAccess.file_exists(path) else ""
-
-
-## The folder of the repository, above the client.
-static func _root() -> String:
-	return ProjectSettings.globalize_path("res://..").simplify_path()

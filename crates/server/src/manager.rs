@@ -1,6 +1,6 @@
 //! The manager of the server (`server manage`): a page on this machine that starts and stops
-//! `server run`, opens a new game, copies, restores or deletes a save, and keeps the list of the users
-//! with their vessels. The texts of the page are in `tools/serveur/index.html`; what is answered
+//! `server run`, opens a new game, copies, restores or deletes a save, keeps the list of the users
+//! with their vessels, and builds the Linux release of the client. The texts of the page are in `tools/serveur/index.html`; what is answered
 //! here is data and stable reasons.
 
 use std::collections::BTreeMap;
@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use crate::clock::{Clock, MonotonicClock};
 use crate::identity::Identity;
 use crate::persistence::{Save, Store};
+use crate::release::Release;
 use crate::starting;
 use crate::users::{self, Seat};
 
@@ -51,6 +52,8 @@ pub struct Manager {
     saves: BTreeMap<u64, Save>,
     /// The zero state the present data gives with the users of a run.
     zero_hashes: Vec<(Vec<Seat>, Option<String>)>,
+    /// The release of the client being built, or the last one.
+    release: Release,
 }
 
 impl Manager {
@@ -63,6 +66,7 @@ impl Manager {
             listening: false,
             saves: BTreeMap::new(),
             zero_hashes: Vec::new(),
+            release: Release::default(),
         }
     }
 
@@ -75,6 +79,10 @@ impl Manager {
             ("GET", "/vessels") => self.vessels(),
             ("POST", "/start") => self.start(body["network"] == true),
             ("POST", "/stop") => self.stop(),
+            ("POST", "/release") => {
+                let log = self.places.folder.join("release.log");
+                self.release.start(&self.places.data, log)
+            }
             ("POST", "/reset") => self.reset(body["discard"] == true),
             ("POST", "/copy") => Store::copy(&self.places.state).map(|run| json!({ "run": run })),
             ("POST", "/restore") => {
@@ -192,6 +200,7 @@ impl Manager {
             // The invitations name this machine by its network, or by itself when it is closed.
             "address": format!("{}:{}", local_address(), self.places.port),
             "own_address": format!("127.0.0.1:{}", self.places.port),
+            "release": self.release.state(),
         }))
     }
 

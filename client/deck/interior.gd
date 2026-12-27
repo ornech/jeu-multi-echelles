@@ -162,7 +162,7 @@ func _add_door(keeper: Node, label: String, rect: Array, between: PackedStringAr
 
 ## Inspector button: the plan of the sheet as the loader builds it (3.2).
 func reload() -> void:
-	var root := repository()
+	var root := Repository.root()
 	var output := []
 	var code := OS.execute("cargo", ["run", "-q", "--manifest-path", root.path_join("Cargo.toml"),
 			"-p", "world", "--bin", "plans", "--", root], output, true)
@@ -193,7 +193,7 @@ func _judge(writing: bool) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(plan_sheet(), "", false))
 	file.close()
-	var arguments := [repository().path_join("tools/plan.py"), "essayer", vessel_class, path]
+	var arguments := [Repository.root().path_join("tools/plan.py"), "essayer", vessel_class, path]
 	if writing:
 		arguments.append("--ecrire")
 	var output := []
@@ -203,14 +203,9 @@ func _judge(writing: bool) -> bool:
 	return code == 0
 
 
-## The root of the repository, the parent of the Godot project.
-static func repository() -> String:
-	return ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
-
-
 ## The class sheet whose `id` is `vessel_class`, or an empty dictionary.
 func _sheet() -> Dictionary:
-	var folder := repository().path_join(SHEETS)
+	var folder := Repository.root().path_join(SHEETS)
 	var names := Array(DirAccess.get_files_at(folder))
 	names.sort()
 	for file: String in names:

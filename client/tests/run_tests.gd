@@ -6899,7 +6899,7 @@ func test_pilot_hd_surface() -> bool:
 	for file: Array in [["light", 16], ["fine", 64]]:
 		var image := Image.create(file[1], file[1] / 2, false, Image.FORMAT_RGB8)
 		image.save_png(folder.path_join(file[0] + ".png"))
-	var up := "../".repeat(Windshield._root().count("/"))
+	var up := "../".repeat(Repository.root().count("/"))
 	windshield.surfaces = {"directory": up + folder.trim_prefix("/"), "bodies": {}}
 	windshield.settings.textures = "textures.json"
 	for body: String in ["a", "b"]:

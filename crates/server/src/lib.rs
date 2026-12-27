@@ -19,6 +19,7 @@ pub mod net;
 pub mod observatory;
 pub mod persistence;
 pub mod place_layouts;
+mod release;
 pub(crate) mod service;
 pub mod signals;
 pub(crate) mod speech;

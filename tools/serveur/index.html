@@ -39,7 +39,7 @@ th { color: var(--doux); font-weight: 500; border-top: 0; }
 td { vertical-align: middle; }
 td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
 #avis { min-height: 1.5rem; }
-#avis.refus { color: var(--alerte); }
+#avis.refus, #client-etat.refus { color: var(--alerte); }
 #titre-fiche { margin-top: 1.25rem; }
 .pastille { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: #6b7f91; margin-right: .5rem; }
 .pastille.running { background: var(--accent); }
@@ -104,6 +104,15 @@ td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
     </div>
   </form>
 </section>
+
+<section>
+  <h2>Client pour Linux</h2>
+  <p class="doux">Construit le jeu à envoyer aux joueurs avec leur invitation : une archive qu’ils extraient où ils veulent, puis ils lancent <code>client/sillage.x86_64</code>. Compte quelques minutes.</p>
+  <p id="client-etat" class="doux"></p>
+  <div class="rangee">
+    <button id="construire">Construire le client Linux</button>
+  </div>
+</section>
 </main>
 <script>
 "use strict";
@@ -121,6 +130,13 @@ const REFUS = {
   "users.unknown": "Cet utilisateur n’existe plus.",
   "genesis.unknown_vessel": "Ce vaisseau est déjà pris.",
   "genesis.duplicate_account": "Ce nom est déjà pris.",
+  "release.pending": "Une construction du client est déjà en cours.",
+  "release.godot_missing": "Godot est introuvable : la commande « godot » doit être installée sur cette machine.",
+  "release.templates_missing": "Les modèles d’export de Godot manquent. Dans l’éditeur Godot : Éditeur, Gérer les modèles d’export, Télécharger et installer.",
+  "release.agent_failed": "La compilation de l’agent a échoué.",
+  "release.export_failed": "L’export Godot a échoué.",
+  "release.archive_failed": "L’archive n’a pas pu être écrite.",
+  "release.interrupted": "La construction s’est interrompue.",
 };
 const ETATS = {
   stopped: "Arrêté",
@@ -164,6 +180,17 @@ function boutons() {
   $("enregistrer").disabled = occupe;
   for (const b of document.querySelectorAll(".restaurer")) b.disabled = occupe || s !== "stopped";
   for (const b of document.querySelectorAll(".renouveler")) b.disabled = occupe;
+  $("construire").disabled = occupe || !etat || etat.release.status === "building";
+}
+function client() {
+  const r = etat.release;
+  $("client-etat").className = r.status === "failed" ? "refus" : "doux";
+  $("client-etat").textContent = {
+    none: "",
+    building: "Construction en cours…",
+    ready: `Prêt : ${r.archive}`,
+    failed: `${refus(r.reason || "")} Détail : ${r.log}`,
+  }[r.status];
 }
 async function lireEtat() {
   const avant = etat && etat.status;
@@ -174,7 +201,7 @@ async function lireEtat() {
   if (["running", "starting"].includes(etat.status)) $("reseau").checked = etat.network;
   if (!$("adresse").value) $("adresse").value = etat.address;
   $("pare-feu").textContent = `sudo ufw allow ${etat.own_address.split(":").pop()}/tcp`;
-  portee(); utilisateurs(); boutons();
+  portee(); utilisateurs(); client(); boutons();
   // A server that has just started may have opened the first game, and a user may be entering it.
   if ((avant && avant !== etat.status) || etat.users.some((u) => presence(u) === ENTREE)) await lirePartie();
 }
@@ -343,6 +370,7 @@ function vider() {
 }
 $("lancer").onclick = () => agir("Lancement…", "/start", { network: $("reseau").checked }, "");
 $("arreter").onclick = () => agir("Arrêt, enregistrement du monde…", "/stop", {}, "Serveur arrêté, partie enregistrée.");
+$("construire").onclick = () => agir("Lancement de la construction…", "/release", {}, "Construction du client lancée.");
 $("sauver").onclick = () => agir("Sauvegarde…", "/copy", {}, "Partie sauvegardée.");
 $("nouvelle").onclick = () => {
   const perimee = partie.current !== null && !partie.current.fits;

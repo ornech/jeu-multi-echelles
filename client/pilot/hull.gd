@@ -184,7 +184,7 @@ static func _containers(vessel_class: String) -> int:
 static func _read_classes() -> void:
 	if not _sheets.is_empty():
 		return
-	var folder := Interior.repository().path_join(Interior.SHEETS)
+	var folder := Repository.root().path_join(Interior.SHEETS)
 	for file in DirAccess.get_files_at(folder):
 		var sheet: Variant = null
 		if file.ends_with(".json"):
