@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 
 use kernel::{
     BasketLine, EntityId, Fact, FactPayload, Intent, IntentBody, IntentRejection, Kernel,
+    LineVerdict,
 };
 use serde_json::Value;
 use world::starting;
@@ -158,6 +159,41 @@ fn ct_t02_a_refused_basket_keeps_every_remainder() {
     assert_eq!(refusal.reason(), "delivery_basket_revised");
     assert_eq!(kernel.delivery_remainder(OFFER), remainder);
     assert_eq!(kernel.fact_log().len(), facts);
+}
+
+#[test]
+fn stock_shortage_revises_the_basket_without_accepting_any_part() {
+    let mut kernel = base().kernel.clone();
+    let good = kernel
+        .local_delivery_contracts(ORIGIN)
+        .into_iter()
+        .find(|offer| offer.contract == OFFER)
+        .unwrap()
+        .good;
+    let stock = kernel.station_stock(ORIGIN, good);
+    assert!(stock >= 1_000);
+    kernel
+        .consume_station_stock(START, ORIGIN, good, stock - 600)
+        .expect("stock consumed");
+    let facts = kernel.fact_log().len();
+    let body = IntentBody::BasketSubmit {
+        vessel: base().vessel,
+        lines: vec![BasketLine {
+            contract: OFFER,
+            container: None,
+            quantity: Some(1_000),
+        }],
+    };
+    let refusal = submit(&mut kernel, "stock-short", body).expect_err("revised basket");
+    match refusal {
+        IntentRejection::Basket(lines) => {
+            assert_eq!(lines.len(), 1);
+            assert_eq!(lines[0].verdict, LineVerdict::Reduced { available: 600 });
+        }
+        other => panic!("expected a revised basket, got {other:?}"),
+    }
+    assert_eq!(kernel.fact_log().len(), facts);
+    assert_eq!(kernel.station_stock(ORIGIN, good), 600);
 }
 
 // A client that reserves its offer to better known carriers refuses it, alone or in a basket, and

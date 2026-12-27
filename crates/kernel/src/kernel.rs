@@ -6761,6 +6761,7 @@ impl Kernel {
         let state = self.log.state();
         let has_terms = state.delivery.terms().is_some();
         let mut taken_offer: BTreeMap<EntityId, i64> = BTreeMap::new();
+        let mut taken_stock: BTreeMap<(EntityId, i64), i64> = BTreeMap::new();
         let mut taken_container: BTreeMap<EntityId, i64> = BTreeMap::new();
         let mut deposits = 0_i64;
         let mut review = Vec::new();
@@ -6797,6 +6798,22 @@ impl Kernel {
                 if quantity <= 0 || quantity > left {
                     return LineVerdict::Reduced { available: left };
                 }
+                if line.container.is_none() {
+                    let item = offer.unwrap();
+                    let key = (item.offer_station, item.good);
+                    let stock = state.stock(key.0, key.1);
+                    let free = stock.saturating_sub(taken_stock.get(&key).copied().unwrap_or(0));
+                    if quantity > free {
+                        let available = if free < state.delivery.terms().unwrap().min_quantity
+                            && free != left
+                        {
+                            0
+                        } else {
+                            free
+                        };
+                        return LineVerdict::Reduced { available };
+                    }
+                }
                 if let Some(container) = line.container {
                     let committed: i64 = state
                         .delivery
@@ -6832,6 +6849,12 @@ impl Kernel {
                         }
                         deposits = deposits.saturating_add(deposit);
                         *taken_offer.entry(line.contract).or_insert(0) += quantity;
+                        if line.container.is_none() {
+                            let item = offer.unwrap();
+                            *taken_stock
+                                .entry((item.offer_station, item.good))
+                                .or_insert(0) += quantity;
+                        }
                         if let Some(container) = line.container {
                             *taken_container.entry(container).or_insert(0) += quantity;
                         }
@@ -6952,24 +6975,12 @@ impl Kernel {
             ));
         }
         let review = self.basket_review(tick, intent.character, station, vessel, lines);
-        let stock_check: Vec<(EntityId, i64)> = lines
-            .iter()
-            .filter(|line| line.container.is_none())
-            .map(|line| {
-                let wanted = line
-                    .quantity
-                    .unwrap_or_else(|| self.log.state().delivery.remainder(line.contract));
-                (line.contract, wanted)
-            })
-            .collect();
         if review
             .iter()
             .any(|entry| entry.verdict != crate::commerce::LineVerdict::Accepted)
         {
             return Err(IntentRejection::Basket(review));
         }
-        self.check_stock(&stock_check)
-            .map_err(IntentRejection::Cargo)?;
         for line in lines {
             let source = if self.log.state().delivery.terms().is_some() {
                 self.part_source(
