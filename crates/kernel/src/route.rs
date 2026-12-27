@@ -6,14 +6,16 @@
 
 use alloc::vec::Vec;
 
+mod hop;
+
 use crate::space::{Round, SpaceError};
 use crate::trajectory::{Motion, Trajectory, solve, turn};
 use crate::vector::{UNIT, Vector, cross, dot, isqrt, length, scaled, unit};
 
 const NM_PER_M: i128 = 1_000_000_000;
 
-/// A gentle end slows down in proportion to what is left: this long for the last part, or this
-/// share of the direct flight when it is short.
+/// Away from the ground, a gentle end slows down in proportion to what is left: this long for the
+/// last part, or this share of the direct flight when it is short.
 const LONGEST_FOLD_MS: i64 = 168_000;
 const FOLD_SHARE: i64 = 40;
 /// Below this distance, the speed falls evenly to nothing.
@@ -22,19 +24,30 @@ const NEAR_NM: i128 = 50 * NM_PER_M;
 const REACH_SHARE: i128 = 3;
 /// The part of the thrust a gentle end uses, in tenths: the rest follows the place.
 const HELD_TENTHS: i128 = 9;
-/// Coming down on the ground, how far a vessel moves along it for one down.
+/// Coming down to a station low over a body, how far a vessel moves along the horizon at the least
+/// for one down: it never goes through the body.
 const GLIDE_RATIO: i128 = 11;
+/// Coming down on the ground, how far a vessel moves along it for one down: steep enough for the
+/// pilot to see the ground and the base ahead all the way.
+const DESCENT_RATIO: i128 = 3;
 /// Taking off, a vessel climbs towards its way, by at least one up for this many along the ground
 /// and at most this many up for one along.
 const CLIMB_RATIO: i128 = 2;
-/// A vessel takes off quicker than it lands: the longest fold of a climb, and the share of the
-/// radius of the body it climbs along.
-const LONGEST_CLIMB_FOLD_MS: i64 = 24_000;
-const CLIMB_REACH_SHARE: i128 = 8;
+/// Over the ground, a climb or an approach is a straight line at most this share of the radius of
+/// the body long.
+const GROUND_REACH_SHARE: i128 = 8;
+/// How many times the straight ends of a trip are shortened, each time by `SHORTER_SHARE`, when
+/// they cross a body.
+const SHORTER_ENDS: u32 = 4;
+const SHORTER_SHARE: i128 = 4;
+/// On the ground, a vessel rises this high straight up from its berth, or sets down on it from
+/// there, in this time; above, it flies its way nose ahead (JF, 2026-12-27).
+const RISE_NM: i128 = 3 * NM_PER_M;
+pub(crate) const RISE_MS: i64 = 60_000;
 
-/// The last way to a berth, and the speed of a vessel when it starts it: from there, the speed
-/// falls evenly to nothing. 2.8 m/s of the world are 242 km/h on a screen at k = 24 (JF,
-/// 2026-12-26: at most 250 km/h, 3 km from the end).
+/// The last way to a berth, and the speed of a vessel when it starts it: 2.8 m/s of the world are
+/// 242 km/h on a screen at k = 24 (JF, 2026-12-26: at most 250 km/h, 3 km from the end). From
+/// there, the speed falls evenly to nothing.
 const FINAL_NM: i128 = 3_000 * NM_PER_M;
 const FINAL_UM_S: i128 = 2_800_000;
 /// The last way is flown in as many parts of the same time, for the vessel to keep to a place
@@ -42,6 +55,10 @@ const FINAL_UM_S: i128 = 2_800_000;
 const FINAL_STEPS: i128 = 32;
 /// How long the last way to a berth takes.
 pub(crate) const FINAL_MS: i64 = (2 * FINAL_NM / FINAL_UM_S) as i64;
+/// Before it, over the ground, a gentle end brakes at a steady thrust, flown in parts of about this
+/// time, at most this many.
+const STEP_MS: i128 = 8_000;
+const MOST_STEPS: i128 = 64;
 
 /// The radius of the circles a route tries to turn on around a body, in hundredths of its own.
 const ROUND_PERCENTS: [i128; 4] = [115, 125, 145, 180];
@@ -84,11 +101,13 @@ pub(crate) struct Route<'a> {
     pub(crate) acceleration_mm_s2: i64,
 }
 
-/// A point of a gentle end: how far from the place, how fast, and how long before it is reached.
+/// A point of a gentle end: how far from the place along its line, how fast, how high above the
+/// place the line starts, and how long before it is reached.
 #[derive(Clone, Copy)]
 struct Knot {
     away_nm: i128,
     speed_um_s: i128,
+    rise_nm: i128,
     lead_ms: i64,
 }
 
@@ -96,6 +115,7 @@ impl Knot {
     const PLACE: Self = Self {
         away_nm: 0,
         speed_um_s: 0,
+        rise_nm: 0,
         lead_ms: 0,
     };
 
@@ -106,6 +126,7 @@ impl Knot {
             away_nm,
             speed_um_s,
             lead_ms: self.lead_ms + span as i64,
+            ..self
         }
     }
 }
@@ -144,6 +165,12 @@ impl Route<'_> {
             Manner::Turning => turn(start, &(to.motion)(departure_ms)?, self.acceleration_mm_s2)?,
             _ => None,
         };
+        if let (Manner::Grazing(body), Manner::Grazing(other)) = (from.manner, to.manner)
+            && core::ptr::eq(body, other)
+            && let Some(made) = self.hop(from, to, body, departure_ms)?
+        {
+            return Ok(made);
+        }
         let begun = turned.unwrap_or_else(|| Trajectory::starting(start));
         if let Some(made) = self.eased(begun.clone(), from, to, departure_ms)? {
             return Ok(made);
@@ -152,10 +179,11 @@ impl Route<'_> {
         Ok(begun.then(rest))
     }
 
-    /// The trip already begun, with its gentle ends; none when the thrust cannot hold them.
+    /// The trip already begun, with its gentle ends; none when the thrust cannot hold them, or
+    /// when their straight ways cross a body however short they are made.
     fn eased(
         &self,
-        mut made: Trajectory,
+        made: Trajectory,
         from: &Stop<'_>,
         to: &Stop<'_>,
         departure_ms: i64,
@@ -163,11 +191,38 @@ impl Route<'_> {
         let (start, left_ms) = (made.end()?, departure_ms + made.duration_ms);
         let direct = self.straight(start, left_ms, to.motion)?;
         let landing_ms = left_ms + direct.duration_ms;
-        let reach = length(minus(&(to.motion)(landing_ms)?, &start)) / REACH_SHARE;
-        let fold = (direct.duration_ms / FOLD_SHARE).min(LONGEST_FOLD_MS);
+        let mut reach = length(minus(&(to.motion)(landing_ms)?, &start)) / REACH_SHARE;
+        for _ in 0..SHORTER_ENDS {
+            let Some(eased) = self.ended(made.clone(), from, to, departure_ms, &direct, reach)?
+            else {
+                return Ok(None);
+            };
+            if self.met(&eased, departure_ms)?.is_none() {
+                return Ok(Some(eased));
+            }
+            reach /= SHORTER_SHARE;
+        }
+        Ok(None)
+    }
+
+    /// The trip already begun, with gentle ends reaching `reach` from their places, taken from
+    /// the `direct` flight; none when the thrust cannot hold them.
+    fn ended(
+        &self,
+        mut made: Trajectory,
+        from: &Stop<'_>,
+        to: &Stop<'_>,
+        departure_ms: i64,
+        direct: &Trajectory,
+        reach: i128,
+    ) -> Result<Option<Trajectory>, SpaceError> {
+        let landing_ms = departure_ms + made.duration_ms + direct.duration_ms;
         let [first, last] = direct.outer_kicks();
-        let leaving = self.glide(from, departure_ms, first, fold / 2, reach, 1)?;
-        let coming = self.glide(to, landing_ms, last, fold, reach, -1)?;
+        let fold = (direct.duration_ms / FOLD_SHARE).min(LONGEST_FOLD_MS);
+        let ahead = minus(&(to.motion)(departure_ms)?, &(from.motion)(departure_ms)?);
+        let behind = minus(&(from.motion)(landing_ms)?, &(to.motion)(landing_ms)?);
+        let leaving = self.glide(from, departure_ms, [first, ahead], fold / 2, reach, 1)?;
+        let coming = self.glide(to, landing_ms, [last, behind], fold, reach, -1)?;
 
         for knot in &leaving.knots {
             let time_ms = departure_ms + knot.lead_ms;
@@ -212,13 +267,15 @@ impl Route<'_> {
         solve(from, arrival, self.acceleration_mm_s2)
     }
 
-    /// The gentle end at `stop`, taken from where the thrust of the direct flight points: a
-    /// vessel leaves along its thrust, and comes from the side it brakes towards.
+    /// The gentle end at `stop`, taken from where the thrust of the direct flight points, and
+    /// over the ground from the side of the other place: a vessel leaves along its thrust, or
+    /// climbs towards where it goes, and comes from the side it brakes towards, or descends from
+    /// where it comes from.
     fn glide<'a>(
         &self,
         stop: &'a Stop<'a>,
         time_ms: i64,
-        thrust: Vector,
+        [thrust, other]: [Vector; 2],
         fold_ms: i64,
         reach: i128,
         sense: i128,
@@ -229,42 +286,31 @@ impl Route<'_> {
             let up = unit(minus(&(stop.motion)(time_ms)?, &body.motion(time_ms)?));
             let [height, left] = [dot(up, towards), cross(up, towards)].map(|part| part >> UNIT);
             let side = if left >= 0 { 1 } else { -1 };
+            let over = if cross(up, unit(other)) >= 0 { 1 } else { -1 };
             let parts = if grazing && sense > 0 {
-                let aside = left.abs();
-                if height * CLIMB_RATIO < aside {
-                    slope(1, side * CLIMB_RATIO)
-                } else if height > aside * CLIMB_RATIO {
-                    slope(CLIMB_RATIO, side)
-                } else {
-                    unit([height, left])
-                }
-            } else if grazing || height * GLIDE_RATIO < 1 << UNIT {
+                slope(1, over * CLIMB_RATIO)
+            } else if grazing {
+                slope(1, over * DESCENT_RATIO)
+            } else if height * GLIDE_RATIO < 1 << UNIT {
                 slope(1, side * GLIDE_RATIO)
             } else {
                 [height, left]
             };
             Ok::<_, SpaceError>(Bearing::Around { body, parts })
         };
-        let (bearing, grazing) = match stop.manner {
-            Manner::Sharp | Manner::Turning | Manner::Gentle(None) => {
-                (Bearing::Fixed(towards), false)
-            }
-            Manner::Grazing(body) => (around(body, true)?, true),
-            Manner::Gentle(Some(body)) => (around(body, false)?, false),
+        let bearing = match stop.manner {
+            Manner::Sharp | Manner::Turning | Manner::Gentle(None) => Bearing::Fixed(towards),
+            Manner::Grazing(body) => around(body, true)?,
+            Manner::Gentle(Some(body)) => around(body, false)?,
         };
         let landing = stop.berth && sense < 0;
         let knots = match stop.manner {
             Manner::Sharp | Manner::Turning => Vec::new(),
             Manner::Grazing(body) => {
-                let (share, fold_ms) = if sense > 0 {
-                    (CLIMB_REACH_SHARE, fold_ms.min(LONGEST_CLIMB_FOLD_MS))
-                } else {
-                    (2, fold_ms)
-                };
-                let reach = reach.min(i128::from(body.radius_m) * NM_PER_M / share);
-                self.knots(fold_ms, reach, grazing, landing)
+                let reach = reach.min(i128::from(body.radius_m) * NM_PER_M / GROUND_REACH_SHARE);
+                self.knots(fold_ms, reach, true, landing)
             }
-            Manner::Gentle(_) => self.knots(fold_ms, reach, grazing, landing),
+            Manner::Gentle(_) => self.knots(fold_ms, reach, false, landing),
         };
         Ok(Glide {
             stop,
@@ -274,15 +320,21 @@ impl Route<'_> {
         })
     }
 
-    /// The points of a gentle end: the last way to a berth, if it is one; then the distance
-    /// doubles from one to the next, the speed in proportion, as long as the thrust can hold it;
-    /// then, over the ground, at a steady thrust as far as `reach`.
-    fn knots(&self, fold_ms: i64, reach: i128, grazing: bool, landing: bool) -> Vec<Knot> {
-        let fold = i128::from(fold_ms);
+    /// The points of a gentle end, the nearest first: the rise from the ground, if it is on it;
+    /// the last way to a berth, if it is one; then, over the ground, a braking at a steady thrust
+    /// as far as `reach`, each part keeping one direction and one thrust; away from it, the
+    /// distance doubles from one point to the next, the speed in proportion, as long as the thrust
+    /// can hold it.
+    fn knots(&self, fold_ms: i64, reach: i128, rise: bool, berth: bool) -> Vec<Knot> {
         let held = i128::from(self.acceleration_mm_s2) * HELD_TENTHS / 10;
         let mut knots = Vec::new();
         let mut last = Knot::PLACE;
-        if landing {
+        if rise {
+            last.rise_nm = RISE_NM;
+            last.lead_ms = RISE_MS;
+            knots.push(last);
+        }
+        if berth {
             for step in 1..=FINAL_STEPS {
                 let away_nm = FINAL_NM * step.pow(2) / FINAL_STEPS.pow(2);
                 if away_nm > reach {
@@ -292,23 +344,46 @@ impl Route<'_> {
                 knots.push(last);
             }
         }
-        let gate = last;
-        let mut out = NEAR_NM.min(reach - gate.away_nm).min(held * fold * fold);
-        if out <= 0 {
+        let left = reach - last.away_nm;
+        if left <= 0 || held <= 0 {
             return knots;
         }
-        loop {
-            last = last.further(gate.away_nm + out, gate.speed_um_s + out / fold);
-            knots.push(last);
-            out *= 2;
-            if gate.away_nm + out > reach || 3 * last.speed_um_s > 2 * held * fold {
-                break;
+        let gate = last;
+        if !rise {
+            let fold = i128::from(fold_ms);
+            let mut out = NEAR_NM.min(left).min(held * fold * fold);
+            while out > 0 {
+                last = last.further(gate.away_nm + out, gate.speed_um_s + out / fold);
+                knots.push(last);
+                out *= 2;
+                if out > left || 3 * last.speed_um_s > 2 * held * fold {
+                    break;
+                }
             }
+            return knots;
         }
-        let left = reach - last.away_nm;
-        if grazing && left > 0 && held > 0 {
-            let speed_um_s = isqrt(last.speed_um_s.pow(2) + 2 * held * left);
-            knots.push(last.further(reach, speed_um_s));
+        let top = isqrt(gate.speed_um_s.pow(2) + 2 * held * left);
+        let span_ms = (top - gate.speed_um_s) / held;
+        // A thrust so strong that the braking takes no time leaves it to the rest of the flight.
+        if span_ms <= 0 {
+            return knots;
+        }
+        let steps = (span_ms / STEP_MS).clamp(1, MOST_STEPS);
+        for step in 1..=steps {
+            let speed_um_s = gate.speed_um_s + (top - gate.speed_um_s) * step / steps;
+            let time_ms = span_ms * step / steps;
+            let away_nm = if step == steps {
+                reach
+            } else {
+                gate.away_nm + (gate.speed_um_s + speed_um_s) * time_ms / 2
+            };
+            last = Knot {
+                away_nm,
+                speed_um_s,
+                lead_ms: gate.lead_ms + time_ms as i64,
+                ..gate
+            };
+            knots.push(last);
         }
         knots
     }
@@ -619,8 +694,8 @@ impl Glide<'_> {
     /// Where the vessel is at a point of the glide, and its velocity, the place moving under it.
     fn motion(&self, knot: &Knot, time_ms: i64) -> Result<Motion, SpaceError> {
         let place = (self.stop.motion)(time_ms)?;
-        let (from, turning) = match self.bearing {
-            Bearing::Fixed(from) => (from, 0),
+        let (from, up, spin) = match self.bearing {
+            Bearing::Fixed(from) => (from, [0, 0], (0, 1)),
             Bearing::Around {
                 body,
                 parts: [height, left],
@@ -633,21 +708,28 @@ impl Glide<'_> {
                 ];
                 // The speed of the place around its body, for a radius.
                 let radius = length(minus(&place, &centre)).max(1);
-                let speed = cross(up, difference(&place, &centre)) >> UNIT;
-                (from, speed * knot.away_nm / radius)
+                (
+                    from,
+                    up,
+                    (cross(up, difference(&place, &centre)) >> UNIT, radius),
+                )
             }
         };
-        let speed = self.sense * knot.speed_um_s;
-        let axis = |place: i64, along: i128, aside: i128| {
-            narrow(i128::from(place) + ((along * speed + aside * turning) >> UNIT))
+        let offset =
+            [0, 1].map(|axis| (from[axis] * knot.away_nm + up[axis] * knot.rise_nm) >> UNIT);
+        let along = self.sense * knot.speed_um_s;
+        // The line turns with the place: its points move across it in proportion to their distance.
+        let across = [-offset[1], offset[0]];
+        let axis = |axis: usize| {
+            narrow(
+                i128::from(place.velocity_um_s[axis])
+                    + ((from[axis] * along) >> UNIT)
+                    + across[axis] * spin.0 / spin.1,
+            )
         };
         Ok(Motion {
-            position_nm: [0, 1]
-                .map(|axis| place.position_nm[axis] + ((from[axis] * knot.away_nm) >> UNIT)),
-            velocity_um_s: [
-                axis(place.velocity_um_s[0], from[0], -from[1])?,
-                axis(place.velocity_um_s[1], from[1], from[0])?,
-            ],
+            position_nm: [0, 1].map(|axis| place.position_nm[axis] + offset[axis]),
+            velocity_um_s: [axis(0)?, axis(1)?],
         })
     }
 }
@@ -893,7 +975,7 @@ mod tests {
         assert!(bent > 300, "{bent} ways bent");
     }
 
-    /// BL-T08 (section 3.6): whatever the destination, a vessel leaves the ground slowly, then
+    /// BL-T08 (section 3.6): whatever the destination, a vessel rises 3 m straight up, then
     /// climbs neither straight up nor along the ground.
     #[test]
     fn bl_t08_a_takeoff_climbs_on_a_slope() {
@@ -924,7 +1006,13 @@ mod tests {
                 let gone = minus(&made.motion(time_ms).unwrap(), &place);
                 [dot(gone, up), cross(up, gone).abs()].map(|way| (way >> UNIT) / NM_PER_M)
             };
-            assert!(flown(60_000)[0] < 1_000, "{ways}: a gentle start");
+            for time_ms in (0..=RISE_MS).step_by(5_000) {
+                let [height, aside] = flown(time_ms);
+                assert!(
+                    height <= 4 && aside < 1,
+                    "{ways}: {height} m up, {aside} m on"
+                );
+            }
             let mut climbed = 0;
             for time_ms in (0..600_000).step_by(5_000) {
                 let [height, aside] = flown(time_ms);
@@ -945,7 +1033,8 @@ mod tests {
     }
 
     /// BL-T09 (section 3.6): from the ground, a station or a jump, a vessel is 3 km from its berth
-    /// at 2.8 m/s at most, then slows down evenly to nothing.
+    /// at 69 m/s at most, then slows down evenly to nothing; on the ground, 3 m above it, and sets
+    /// down straight.
     #[test]
     fn bl_t09_the_last_way_to_a_berth_is_slow_and_even() {
         let bodies = [Round::drawn(6_371_000, None)];
@@ -955,11 +1044,14 @@ mod tests {
         let far: (&dyn Fn(_) -> _, _) = (&far, Manner::Sharp);
         let base: (&dyn Fn(_) -> _, _) = (&base, Manner::Grazing(&bodies[0]));
         let station: (&dyn Fn(_) -> _, _) = (&station, Manner::Gentle(Some(&bodies[0])));
-        for (from, to) in [
-            (far, base),
-            (far, station),
-            (station, base),
-            (base, station),
+        let other = |t| orbit_motion(Some((6_371_000, 4_178_000, DAY_NDEG / 3)), t);
+        let other: (&dyn Fn(_) -> _, _) = (&other, Manner::Grazing(&bodies[0]));
+        for (from, to, rise_ms) in [
+            (far, base, RISE_MS),
+            (base, other, RISE_MS),
+            (far, station, 0),
+            (station, base, RISE_MS),
+            (base, station, 0),
         ] {
             let route = Route {
                 bodies: &bodies,
@@ -980,19 +1072,93 @@ mod tests {
                     length(difference(&vessel, &place)),
                 )
             };
-            assert!(left(FINAL_MS + 60_000).0 > FINAL_NM);
+            assert!(left(rise_ms + FINAL_MS + 60_000).0 > FINAL_NM);
             let mut before = FINAL_UM_S;
-            for lead_ms in (0..200).rev().map(|step| step * FINAL_MS / 200) {
+            for step in (0..200).rev() {
+                let lead_ms = rise_ms + step * FINAL_MS / 200;
                 let (away, speed) = left(lead_ms);
-                assert!(away <= FINAL_NM, "{lead_ms} ms before: {away}");
+                assert!(away <= FINAL_NM + RISE_NM, "{lead_ms} ms before: {away}");
                 assert!(speed <= before + 30_000, "{lead_ms} ms before: {speed}");
-                let even = FINAL_UM_S * i128::from(lead_ms) / i128::from(FINAL_MS);
+                let even = FINAL_UM_S * i128::from(step) / 200;
                 assert!(
                     speed.abs_diff(even) < 60_000,
                     "{lead_ms} ms before: {speed}, {even}"
                 );
                 before = speed;
             }
+            for lead_ms in (0..=rise_ms).step_by(5_000) {
+                let time_ms = made.duration_ms - lead_ms;
+                let place = (to.motion)(time_ms).unwrap();
+                let up = unit(place.position_nm);
+                let gone = minus(&made.motion(time_ms).unwrap(), &place);
+                let [height, aside] =
+                    [dot(gone, up), cross(up, gone).abs()].map(|way| (way >> UNIT) / NM_PER_M);
+                assert!(
+                    height <= 4 && aside < 1,
+                    "{lead_ms}: {height} m up, {aside} m on"
+                );
+            }
         }
+    }
+
+    /// A hop from a base to another of the same body climbs straight towards it, turns level
+    /// round the body, and comes down on a straight line onto it: seen from the ground, it never
+    /// turns back, never climbs again once it comes down, and comes down along a line that does
+    /// not turn.
+    #[test]
+    fn bl_t10_a_hop_climbs_turns_level_and_comes_down_straight() {
+        let bodies = [Round::drawn(6_371_000, None)];
+        let base = |phase| move |t| orbit_motion(Some((6_371_000, 4_178_000, phase)), t);
+        for phase in [DAY_NDEG / 50, DAY_NDEG / 8, DAY_NDEG / 3, DAY_NDEG * 9 / 20] {
+            let (from, to) = (base(0), base(phase));
+            let route = Route {
+                bodies: &bodies,
+                acceleration_mm_s2: 9_810,
+            };
+            let [from, to] = [&from as &dyn Fn(_) -> _, &to].map(|motion| Stop {
+                motion,
+                manner: Manner::Grazing(&bodies[0]),
+                berth: true,
+            });
+            let hop = route.hop(&from, &to, &bodies[0], 0).unwrap();
+            let made = hop.expect("a hop");
+            // Seen from the ground: turned back by the turn of the ground since the departure.
+            let start = unit((from.motion)(0).unwrap().position_nm);
+            let seen = |time_ms| {
+                let up = unit((from.motion)(time_ms).unwrap().position_nm);
+                let (cos, sin) = (dot(up, start) >> UNIT, cross(up, start) >> UNIT);
+                let [x, y] = made.motion(time_ms).unwrap().position_nm;
+                [(x * cos - y * sin) >> UNIT, (x * sin + y * cos) >> UNIT]
+            };
+            let ground = 6_371_000 * NM_PER_M;
+            let there = unit((to.motion)(0).unwrap().position_nm);
+            let target = [(there[0] * ground) >> UNIT, (there[1] * ground) >> UNIT];
+            let (mut height, mut going, mut down, mut line) = (0, start, false, None);
+            for time_ms in (RISE_MS..made.duration_ms - RISE_MS).step_by(10_000) {
+                let at = seen(time_ms);
+                let now = length(at) - ground;
+                down |= now < height - NM_PER_M;
+                assert!(
+                    !down || now <= height + NM_PER_M,
+                    "{phase}, {time_ms}: climbs again"
+                );
+                let way = unit(at);
+                assert!(cross(going, way) >= 0, "{phase}, {time_ms}: turns back");
+                if now < (100_000 * NM_PER_M).min(height / 3) && down {
+                    let towards = unit(minus_of(target, at));
+                    let first = *line.get_or_insert(towards);
+                    assert!(
+                        (cross(first, minus_of(at, target)) >> UNIT).abs() < 100 * NM_PER_M,
+                        "{phase}, {time_ms}: the last line turns"
+                    );
+                }
+                (height, going) = (height.max(now), way);
+            }
+            assert!(line.is_some(), "{phase}: no last line");
+        }
+    }
+
+    fn minus_of(a: Vector, b: Vector) -> Vector {
+        [a[0] - b[0], a[1] - b[1]]
     }
 }

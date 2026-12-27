@@ -8,6 +8,9 @@ const Flight := preload("res://pilot/mfd/flight.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const STEPS := 90
 const MARK := Color("ffd84c")
+## A hop from the ground of a body to its ground keeps within a quarter of its radius over it
+## (route/hop.rs, TOP_SHARE): within a third, the speed is seen from that ground.
+const GROUND_SHARE := 3.0
 
 
 ## What the small NAV says at `time`: {to, lines: [[name, value]]}. Empty
@@ -37,13 +40,18 @@ static func read(sky: SkyState, texts: RefCounted, time: float) -> Dictionary:
 	return {"to": texts.place(str(flight.to)), "lines": lines}
 
 
-## The speed and the acceleration of the vessel, seen from the body it orbits, if any.
+## The speed and the acceleration of the vessel, seen from the body it orbits, if any; within an
+## third of its radius of its ground, where it hops from base to base, seen from that ground.
 static func motion(sky: SkyState, texts: RefCounted, time: float) -> Array:
 	var own := Flight.vessel(sky, time)
 	var velocity: Vector2 = own.velocity
 	var orbited := str(sky.orbiting().get("body", ""))
 	if not orbited.is_empty():
-		velocity -= Flight.body_state(sky, orbited, time).velocity
+		var body := Flight.body_state(sky, orbited, time)
+		var out: Vector2 = own.position - body.position
+		velocity -= body.velocity
+		if out.length() < Flight.radius(sky, orbited) * (1.0 + 1.0 / GROUND_SHARE):
+			velocity -= sky.ground(orbited, out)
 	return [[texts.text("client.pilot.hud.speed"), Figures.speed(texts, velocity.length())],
 			[texts.text("client.pilot.hud.acceleration"), texts.text("client.mfd.unit.m_s2_value",
 			{"v": Figures.decimal((own.thrust as Vector2).length(), 2)})]]

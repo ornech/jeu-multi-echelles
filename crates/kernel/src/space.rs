@@ -23,7 +23,7 @@ use bodies::{Bodies, Body, Circle, Orbit, Rotation};
 
 const DAY_MS: i128 = 86_400_000;
 const QUARTER_TURN_NDEG: i64 = 90_000_000_000;
-const FULL_TURN_NDEG: i64 = 4 * QUARTER_TURN_NDEG;
+pub(crate) const FULL_TURN_NDEG: i64 = 4 * QUARTER_TURN_NDEG;
 /// Radians per nanodegree, in units of 2^-94: round(pi * 2^94 / 180e9).
 const RADIANS_PER_NDEG_Q94: u128 = 345_698_074_044_765_396;
 /// Fraction bits of a sine or a cosine.
@@ -1184,7 +1184,7 @@ pub(crate) fn orbital_motion(gm_micro_km3_s2: i64, radius_m: i64) -> Result<i64,
 }
 
 /// Cosine and sine, in units of 2^-62, of an angle from 0 to a full turn excluded.
-fn cos_sin(angle_ndeg: i64) -> (i128, i128) {
+pub(crate) fn cos_sin(angle_ndeg: i64) -> (i128, i128) {
     let quadrant = angle_ndeg / QUARTER_TURN_NDEG;
     let rest = angle_ndeg % QUARTER_TURN_NDEG;
     // The series are summed up to an eighth of a turn; beyond, the complement swaps them.

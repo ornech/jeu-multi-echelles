@@ -250,6 +250,28 @@ func place(dock: Dictionary, time_ms: float) -> PackedFloat64Array:
 			_rate(float(bodies[key].get(pace, 0)))))
 
 
+## The velocity of the ground of `key` under `out`, a point taken from its centre: nothing for a body
+## that does not turn.
+func ground(key: String, out: Vector2) -> Vector2:
+	var rate := _rate(float(bodies.get(key, {}).get("rotation_ndeg_per_day", 0)))
+	return Vector2(-out.y, out.x) * rate
+
+
+## The motion of what carries `dock` where `at` is, at `time_ms`: the dock itself, or, for one that
+## stands on a body or on its orbit, the point under `at` of the frame turning with it. Seen from
+## it, a vessel climbing from a base or coming down on it keeps its way.
+func under(dock: Dictionary, at: PackedFloat64Array, time_ms: float) -> PackedFloat64Array:
+	var key := str(dock.body)
+	if not dock.has("stand") or not bodies.has(key):
+		return place(dock, time_ms)
+	var centre := carried(key, time_ms)
+	var pace := "mean_motion_ndeg_per_day" if bool(dock.stand.aligned) else "rotation_ndeg_per_day"
+	var out := Motion.position(Motion.minus(at, centre))
+	var velocity := Motion.velocity(centre) \
+			+ Vector2(-out.y, out.x) * _rate(float(bodies[key].get(pace, 0)))
+	return PackedFloat64Array([at[0], at[1], velocity.x, velocity.y])
+
+
 ## Where the station `dock` is from the vessel at `time_ms`, in metres.
 func to_dock(dock: Dictionary, time_ms: float) -> Vector2:
 	return Motion.position(Motion.minus(place(dock, time_ms), course(time_ms)))
