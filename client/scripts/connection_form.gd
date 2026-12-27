@@ -6,6 +6,7 @@ extends ColorRect
 signal submitted
 
 const Texts := preload("res://scripts/texts.gd")
+const Repository := preload("res://scripts/repository.gd")
 ## The certificate of the invited server, where the agent reads it.
 ## One file by certificate: two games of this machine on two servers never take that of the other.
 const INVITED_CERTIFICATE := "user://invited_%s.der"
@@ -19,6 +20,9 @@ var connect_button: Button
 var notice: Label
 ## True for the server of another player.
 var invited := false
+## False for a release, which carries its agent: a saved path would outlive the folder, once
+## moved or extracted again.
+var keeps_agent := not OS.has_feature("template")
 
 var _texts: Texts
 var _elsewhere := CheckBox.new()
@@ -89,7 +93,7 @@ func show_notice(text: String) -> void:
 
 func save_choice() -> void:
 	var config := ConfigFile.new()
-	for field: String in ["server", "agent", "invitation"]:
+	for field: String in _kept():
 		config.set_value("connection", field, fields[field].text.strip_edges())
 	config.set_value("connection", "invited", invited)
 	var result := config.save(config_path)
@@ -200,11 +204,16 @@ func _load_choice() -> void:
 	var config := ConfigFile.new()
 	if config.load(config_path) != OK:
 		return
-	for field: String in ["server", "agent", "invitation"]:
+	for field: String in _kept():
 		var saved: Variant = config.get_value("connection", field, "")
 		if saved is String and not saved.is_empty():
 			fields[field].text = saved
 	invited = config.get_value("connection", "invited", false) == true
+
+
+## The fields saved from one launch to the next.
+func _kept() -> Array[String]:
+	return ["server", "agent", "invitation"] if keeps_agent else ["server", "invitation"]
 
 
 func _field(parent: VBoxContainer, field: String, value := "") -> void:

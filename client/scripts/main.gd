@@ -4,6 +4,7 @@ extends Control
 ## bridge, E opens the pilot view (vue-pilote.md, 3.5): the other views are its MFD pages.
 
 const Figures := preload("res://pilot/figures.gd")
+const Repository := preload("res://scripts/repository.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const TraceLog := preload("res://scripts/trace_log.gd")
 const Feed := preload("res://scripts/feed.gd")

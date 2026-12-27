@@ -4,6 +4,7 @@ extends SubViewportContainer
 ## around the central body of the vessel, in a scaled-down scene: see `SkyState.scene`.
 
 const HdSurface := preload("res://pilot/hd_surface.gd")
+const Repository := preload("res://scripts/repository.gd")
 const GROUNDS := {
 	"craters": preload("res://pilot/ground_craters.png"),
 	"worn": preload("res://pilot/ground_worn.png"),

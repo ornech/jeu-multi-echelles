@@ -4,6 +4,7 @@ extends SceneTree
 ## Run: godot --headless --path client --script res://tests/run_tests.gd
 
 const Main := preload("res://scripts/main.gd")
+const Repository := preload("res://scripts/repository.gd")
 const ConnectionForm := preload("res://scripts/connection_form.gd")
 const Feed := preload("res://scripts/feed.gd")
 const Alarms := preload("res://pilot/alarms.gd")
@@ -145,6 +146,31 @@ fi
 		and reopened.connection_form.fields["agent"].text == agent,
 		"the next launch restores the last successful connection")
 	reopened.free()
+	return true
+
+
+## A release offers the agent it carries, whatever path an earlier launch saved: once its folder is
+## moved or extracted again, that path leads nowhere.
+func test_release_ignores_a_saved_agent() -> bool:
+	var config_path := folder.get_current_dir().path_join("release.cfg")
+	var saved := ConfigFile.new()
+	saved.set_value("connection", "server", "elsewhere:1")
+	saved.set_value("connection", "agent", "/moved/client/agent")
+	saved.save(config_path)
+	var form := ConnectionForm.new()
+	form.keeps_agent = false
+	root.add_child(form)
+	form.setup(Texts.new(), config_path)
+	expect(form.agent() == Repository.agent() and form.server() == "elsewhere:1",
+			"a release takes the agent an earlier launch saved: %s" % form.agent())
+	form.fields["agent"].text = "/elsewhere/agent"
+	form.save_choice()
+	var written := ConfigFile.new()
+	written.load(config_path)
+	expect(written.get_value("connection", "server", "") == "elsewhere:1"
+			and not written.has_section_key("connection", "agent"),
+			"a release saves the path of its agent")
+	form.free()
 	return true
 
 

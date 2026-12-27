@@ -5,6 +5,7 @@ extends Node2D
 ## editor, the deck is drawn under the nodes by the code of the aboard view.
 
 const DeckPlan := preload("res://deck/deck_plan.gd")
+const Repository := preload("res://scripts/repository.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
 const Piece := preload("res://deck/interior_piece.gd")

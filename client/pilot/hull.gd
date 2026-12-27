@@ -5,6 +5,7 @@ extends RefCounted
 ## their heat. Nose towards -Z.
 
 const Interior := preload("res://deck/interior.gd")
+const Repository := preload("res://scripts/repository.gd")
 const Structure := preload("res://pilot/structure.gd")
 const FLAME := preload("res://pilot/flame.gdshader")
 ## The name of the part of a hull that is folded away at a dock.

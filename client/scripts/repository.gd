@@ -1,4 +1,3 @@
-class_name Repository
 extends RefCounted
 ## Where the client finds the files it reads beside its project: the catalogues and textures of
 ## the repository, and the agent. A release keeps them at the same places, around the folder of
