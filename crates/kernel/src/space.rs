@@ -16,7 +16,7 @@ use serde::{Serialize, Serializer};
 use crate::creation::EntityKind;
 use crate::fact::{EntityId, FactPayload, PlaceAnchor};
 use crate::market::as_pairs;
-use crate::route::{Manner, Route, Stop, leaves};
+use crate::route::{GroundKinematicProfile, Manner, Route, Stop, leaves};
 use crate::trajectory::{Motion, Trajectory, whole};
 
 use bodies::{Bodies, Body, Circle, Orbit, Rotation};
@@ -95,6 +95,60 @@ pub struct TravelEstimate {
     pub switch_ms: i64,
     /// Straight-line distance from the departure point to the arrival point.
     pub distance_m: i64,
+}
+
+/// A read-only trace of route construction and its physical trajectory.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NavigationDiagnostic {
+    pub departure_ms: i64,
+    pub duration_ms: i64,
+    pub braking_elapsed_ms: i64,
+    pub body: Option<NavigationDiagnosticBody>,
+    pub stages: Vec<NavigationDiagnosticStage>,
+    pub segments: Vec<NavigationDiagnosticSegment>,
+    pub samples: Vec<NavigationDiagnosticSample>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NavigationDiagnosticBody {
+    pub designation: String,
+    pub center_x_m: i64,
+    pub center_y_m: i64,
+    pub radius_m: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NavigationDiagnosticStage {
+    pub name: String,
+    pub elapsed_ms: i64,
+    pub position_x_m: i64,
+    pub position_y_m: i64,
+    pub altitude_m: Option<i64>,
+    pub segment_index: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NavigationDiagnosticSegment {
+    pub index: usize,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub position_x_m: i64,
+    pub position_y_m: i64,
+    pub velocity_x_um_s: i64,
+    pub velocity_y_um_s: i64,
+    pub thrust_x_nm_s2: i64,
+    pub thrust_y_nm_s2: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NavigationDiagnosticSample {
+    pub elapsed_ms: i64,
+    pub position_x_m: i64,
+    pub position_y_m: i64,
+    pub velocity_x_mm_s: i64,
+    pub velocity_y_mm_s: i64,
+    pub altitude_m: Option<i64>,
+    pub segment_index: usize,
 }
 
 /// What stands between a vessel and its destination
@@ -333,9 +387,43 @@ pub(crate) struct Space {
     /// The bodies around each body: read from the orbits, not a part of the state.
     #[serde(skip)]
     satellites: BTreeMap<String, Vec<String>>,
+    /// Local diagnostic route profile; it is deliberately not part of the world state.
+    #[serde(skip)]
+    ground_kinematics: GroundKinematicProfile,
+    #[serde(skip)]
+    ground_clearance_percent: i128,
+    #[serde(skip)]
+    ground_profile_id: String,
 }
 
 impl Space {
+    pub(crate) fn set_ground_profile(
+        &mut self,
+        id: String,
+        clearance_percent: i128,
+        profile: GroundKinematicProfile,
+    ) {
+        self.ground_profile_id = id;
+        self.ground_clearance_percent = clearance_percent;
+        self.ground_kinematics = profile;
+    }
+
+    pub(crate) fn ground_profile_id(&self) -> &str {
+        &self.ground_profile_id
+    }
+
+    pub(crate) fn ground_clearance_percent(&self) -> i128 {
+        if self.ground_clearance_percent == 0 {
+            crate::route::DEFAULT_GROUND_CLEARANCE_PERCENT
+        } else {
+            self.ground_clearance_percent
+        }
+    }
+
+    pub(crate) fn ground_kinematics(&self) -> GroundKinematicProfile {
+        self.ground_kinematics
+    }
+
     /// A world without bodies holds nothing here: its snapshot does not change.
     pub(crate) fn is_empty(&self) -> bool {
         self.bodies.is_empty() && self.attachments.is_empty()
@@ -635,6 +723,43 @@ impl Space {
             .map(|b| b.designation.as_str())
     }
 
+    /// Whether a jump emergence offset from a place lies inside its parent body.
+    pub(crate) fn emergence_below_surface(
+        &self,
+        station: (EntityId, Option<EntityKind>),
+        side_m: [i128; 2],
+        time_ms: i64,
+    ) -> Result<bool, SpaceError> {
+        let track = self.track(station)?;
+        let radius_nm = i128::from(
+            self.bodies
+                .get(track.body)
+                .ok_or(SpaceError::UnknownBody)?
+                .radius_m,
+        )
+        .checked_mul(NM_PER_M)
+        .ok_or(SpaceError::Overflow)?;
+        let station_nm = self.motion_of(station, time_ms)?.position_nm;
+        let centre_nm = motion(&self.above(track.body)?, time_ms)?.position_nm;
+        let mut distance_squared = 0i128;
+        for axis in 0..2 {
+            let side_nm = side_m[axis]
+                .checked_mul(NM_PER_M)
+                .ok_or(SpaceError::Overflow)?;
+            let offset = station_nm[axis]
+                .checked_sub(centre_nm[axis])
+                .and_then(|value| value.checked_add(side_nm))
+                .ok_or(SpaceError::Overflow)?;
+            distance_squared = distance_squared
+                .checked_add(offset.checked_mul(offset).ok_or(SpaceError::Overflow)?)
+                .ok_or(SpaceError::Overflow)?;
+        }
+        Ok(distance_squared
+            < radius_nm
+                .checked_mul(radius_nm)
+                .ok_or(SpaceError::Overflow)?)
+    }
+
     /// Where a place stands off the centre of its body: whether it keeps its direction from the
     /// central body instead of turning with its own, its distance in metres and its angle.
     pub(crate) fn stand(&self, place: EntityId) -> Option<(bool, i64, i64)> {
@@ -695,10 +820,7 @@ impl Space {
         start_ms: i64,
     ) -> Result<bool, SpaceError> {
         let bodies = self.system_bodies(self.track(near)?.system)?;
-        let route = Route {
-            bodies: &bodies,
-            acceleration_mm_s2: 1_000,
-        };
+        let route = Route::new(&bodies, 1_000);
         for body in &bodies {
             match route.entered(flown, start_ms, body, flown.duration_ms)? {
                 None => {}
@@ -720,10 +842,7 @@ impl Space {
         (from, until): (i64, i64),
         acceleration_mm_s2: i64,
     ) -> Result<Option<(i64, Round)>, SpaceError> {
-        let route = Route {
-            bodies: &[],
-            acceleration_mm_s2,
-        };
+        let route = Route::new(&[], acceleration_mm_s2);
         let (mut first, mut until) = (None, until);
         for body in self.system_bodies(self.track(near)?.system)? {
             if let Some(at) = route.grounded(flown, start_ms, &body, (from, until))? {
@@ -939,15 +1058,16 @@ impl Space {
                 berth: false,
             },
         };
-        Route {
-            bodies: &bodies,
-            acceleration_mm_s2,
-        }
-        .plan(
-            &stop(from, &first, &leaving),
-            &stop(to, &second, &landing),
-            departure_ms,
-        )
+        Route::new(&bodies, acceleration_mm_s2)
+            .with_ground_clearance_percent(self.ground_clearance_percent())
+            .expect("the active ground clearance is valid")
+            .with_ground_kinematics(self.ground_kinematics)
+            .expect("the active ground profile is valid")
+            .plan(
+                &stop(from, &first, &leaving),
+                &stop(to, &second, &landing),
+                departure_ms,
+            )
     }
 
     pub(crate) fn estimate(
@@ -967,6 +1087,164 @@ impl Space {
                 .ok_or(SpaceError::Overflow)?,
             switch_ms: trajectory.braking_ms()?,
             distance_m: segment(trajectory.at(0)?.0, trajectory.at(duration_ms)?.0)?,
+        })
+    }
+
+    /// Builds a deterministic diagnostic trace without advancing or mutating the world.
+    pub(crate) fn diagnostic_route(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+    ) -> Result<NavigationDiagnostic, SpaceError> {
+        if sample_step_ms <= 0 {
+            return Err(SpaceError::BadTime);
+        }
+        let from_track = self.track(from)?;
+        let body = self
+            .bodies
+            .get(from_track.body)
+            .filter(|_| from_track.attachment.anchor != PlaceAnchor::Centre)
+            .map(|body| NavigationDiagnosticBody {
+                designation: body.designation.clone(),
+                center_x_m: 0,
+                center_y_m: 0,
+                radius_m: body.radius_m,
+            });
+        let trajectory = self.trip(
+            TripEnd::Place(from),
+            TripEnd::Place(to),
+            departure_ms,
+            acceleration_mm_s2,
+        )?;
+        let duration_ms = trajectory.duration_ms;
+        let legs = trajectory.legs(departure_ms)?;
+        let segments = legs
+            .iter()
+            .enumerate()
+            .map(|(index, leg)| NavigationDiagnosticSegment {
+                index,
+                start_ms: leg.start_ms - departure_ms,
+                end_ms: leg.end_ms - departure_ms,
+                position_x_m: leg.position_mm.0 / 1_000,
+                position_y_m: leg.position_mm.1 / 1_000,
+                velocity_x_um_s: leg.velocity_um_s.0,
+                velocity_y_um_s: leg.velocity_um_s.1,
+                thrust_x_nm_s2: leg.thrust_nm_s2.0,
+                thrust_y_nm_s2: leg.thrust_nm_s2.1,
+            })
+            .collect::<Vec<_>>();
+
+        let body_info = body.as_ref().map(|body| (body.radius_m, from_track.body));
+        let altitude = |_elapsed_ms: i64, point: OrbitalPoint| -> Option<i64> {
+            let (radius_m, _) = body_info?;
+            // Trajectory coordinates are expressed in the system frame used by `trip`: the
+            // central body of that system is the origin. Orbital motion above that system is not
+            // part of this local route frame.
+            let dx = i128::from(point.x_m) * NM_PER_M;
+            let dy = i128::from(point.y_m) * NM_PER_M;
+            let square = dx
+                .checked_mul(dx)
+                .and_then(|x| dy.checked_mul(dy).and_then(|y| x.checked_add(y)))?;
+            let distance_m = square.isqrt() / NM_PER_M;
+            i64::try_from(distance_m - i128::from(radius_m)).ok()
+        };
+        let mut times = BTreeSet::new();
+        let mut elapsed_ms = 0;
+        while elapsed_ms < duration_ms {
+            times.insert(elapsed_ms);
+            elapsed_ms = (elapsed_ms + sample_step_ms).min(duration_ms);
+        }
+        times.insert(duration_ms);
+        for segment in &segments {
+            times.insert(segment.start_ms);
+            times.insert(segment.end_ms);
+        }
+        let mut samples = Vec::new();
+        for elapsed_ms in times {
+            let (point, velocity) = trajectory.at(elapsed_ms)?;
+            let segment_index = segments
+                .iter()
+                .position(|segment| elapsed_ms <= segment.end_ms)
+                .unwrap_or_else(|| segments.len().saturating_sub(1));
+            samples.push(NavigationDiagnosticSample {
+                elapsed_ms,
+                position_x_m: point.x_m,
+                position_y_m: point.y_m,
+                velocity_x_mm_s: velocity.0,
+                velocity_y_mm_s: velocity.1,
+                altitude_m: altitude(elapsed_ms, point),
+                segment_index,
+            });
+        }
+
+        let stage = |name: &str, sample: &NavigationDiagnosticSample| NavigationDiagnosticStage {
+            name: name.into(),
+            elapsed_ms: sample.elapsed_ms,
+            position_x_m: sample.position_x_m,
+            position_y_m: sample.position_y_m,
+            altitude_m: sample.altitude_m,
+            segment_index: Some(sample.segment_index),
+        };
+        let mut stages = Vec::new();
+        if let Some(first) = samples.first() {
+            stages.push(stage("initial_place", first));
+        }
+        if body.is_some() {
+            stages.push(NavigationDiagnosticStage {
+                name: "body_center".into(),
+                elapsed_ms: 0,
+                position_x_m: 0,
+                position_y_m: 0,
+                altitude_m: None,
+                segment_index: None,
+            });
+        }
+        for segment in &segments {
+            if let Some(sample) = samples
+                .iter()
+                .find(|sample| sample.elapsed_ms == segment.start_ms)
+            {
+                stages.push(stage("connection_start", sample));
+            }
+            if let Some(sample) = samples
+                .iter()
+                .find(|sample| sample.elapsed_ms == segment.end_ms)
+            {
+                stages.push(stage("physical_segment_end", sample));
+            }
+        }
+        if let Some(sample) = samples
+            .iter()
+            .filter(|sample| sample.altitude_m.is_some())
+            .min_by_key(|sample| sample.altitude_m)
+        {
+            stages.push(stage("contour_minimum", sample));
+        }
+        if let Some((radius_m, _)) = body_info {
+            let clearance = i128::from(radius_m) * self.ground_clearance_percent() / 100;
+            if let Some(sample) = samples.iter().find(|sample| {
+                sample
+                    .altitude_m
+                    .is_some_and(|altitude| i128::from(altitude) >= clearance)
+            }) {
+                stages.push(stage("clearance_reached", sample));
+            }
+        }
+        if let Some(last) = samples.last() {
+            stages.push(stage("arrival_place", last));
+        }
+
+        Ok(NavigationDiagnostic {
+            departure_ms,
+            duration_ms,
+            braking_elapsed_ms: trajectory.braking_ms()?,
+            body,
+            stages,
+            segments,
+            samples,
         })
     }
 
@@ -1280,5 +1558,70 @@ mod orbit_tests {
                 .position_nm,
         );
         assert!(back[0].abs_diff(80_000_000) <= 1 && back[1].abs_diff(-60_000_000) <= 1);
+    }
+}
+
+#[cfg(test)]
+mod ground_profile_tests {
+    use super::Space;
+    use crate::route::GroundKinematicProfile;
+
+    #[test]
+    fn explicit_clearance_is_not_clamped_to_the_historical_default() {
+        let reference = Space::default();
+        assert_eq!(reference.ground_clearance_percent(), 25);
+
+        let mut explicit_25 = Space::default();
+        explicit_25.set_ground_profile("explicit-25".into(), 25, GroundKinematicProfile::REFERENCE);
+        let mut explicit_15 = Space::default();
+        explicit_15.set_ground_profile("explicit-15".into(), 15, GroundKinematicProfile::REFERENCE);
+
+        assert_eq!(explicit_25.ground_clearance_percent(), 25);
+        assert_eq!(explicit_15.ground_clearance_percent(), 15);
+    }
+}
+
+#[cfg(test)]
+mod emergence_safety_tests {
+    use super::{Attachment, Body, EntityId, EntityKind, PlaceAnchor, Rotation, Space};
+
+    #[test]
+    fn midpoint_between_colonies_cannot_be_a_jump_emergence() {
+        let radius = 469_700;
+        let mut space = Space::default();
+        space.bodies.insert(
+            "ceres".into(),
+            Body {
+                designation: "Ceres".into(),
+                radius_m: radius,
+                orbit: None,
+                rotation: Some(Rotation {
+                    initial_ndeg: 0,
+                    ndeg_per_day: 0,
+                }),
+                gm_micro_km3_s2: None,
+            },
+        );
+        space.attachments.insert(
+            EntityId(1),
+            Attachment {
+                body: "ceres".into(),
+                anchor: PlaceAnchor::Rotation,
+                distance_m: radius,
+                angle_ndeg: 90_000_000_000,
+            },
+        );
+        let destination = (EntityId(1), Some(EntityKind::Place));
+        // The midpoint of two quarter-turn-separated surface colonies lies inside.
+        assert!(
+            space
+                .emergence_below_surface(destination, [radius as i128 / 2, -radius as i128 / 2], 0)
+                .unwrap()
+        );
+        assert!(
+            !space
+                .emergence_below_surface(destination, [0, radius as i128], 0)
+                .unwrap()
+        );
     }
 }

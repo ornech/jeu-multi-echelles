@@ -8,6 +8,8 @@
 #![no_std]
 
 extern crate alloc;
+#[cfg(test)]
+extern crate std;
 
 mod canonical;
 mod cargo;
@@ -137,8 +139,9 @@ pub use personal_items::{
     PersonalItemInstance, PersonalItemType, PersonalItems, initial_uniform_item,
 };
 pub use pilot::{
-    PilotCircle, PilotContainer, PilotDestination, PilotEstablishment, PilotFlight, PilotImage,
-    PilotJump, PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
+    GroundProfileSnapshot, PilotCircle, PilotContainer, PilotDestination, PilotEstablishment,
+    PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel, PilotView, PropulsionEngineView,
+    PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
 pub use port_incident::{Gravity, PortPolice, PortPresence, PortSanction, PortShot, PortVictim};
@@ -171,6 +174,7 @@ pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
 };
+pub use route::GroundKinematicProfile;
 pub use routine::RoutineAt;
 pub use rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, Condition, DeclaredFact, Emission, Emitter,
@@ -183,6 +187,10 @@ pub use shipyard::{EquipmentOffer, ShipyardError, VesselOffer};
 pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,
     replay, replay_from_snapshot, state_hash, verify_prefix,
+};
+pub use space::{
+    NavigationDiagnostic, NavigationDiagnosticBody, NavigationDiagnosticSample,
+    NavigationDiagnosticSegment, NavigationDiagnosticStage,
 };
 pub use space::{OrbitalPoint, SpaceError, TravelEstimate};
 pub use speech::{Occasion, SpeechMemory, Utterance};

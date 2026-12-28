@@ -555,17 +555,23 @@ pub(crate) fn handle(
                 None
             };
             let reached = world.reached.load(Ordering::SeqCst);
-            let answer = submit(
-                &mut **port,
-                world.time,
-                clock,
-                reached,
-                character,
-                body,
-                logs,
-            );
+            let intent_tick = world.time.tick_at(clock.now_ms()).max(reached);
+            let answer = submit(&mut **port, world.time, intent_tick, character, body, logs);
             if world.persist(&**port, None).is_err() {
                 return refusal(request, "world.persistence_io");
+            }
+            // An intent can advance the kernel past the advance task's current slice.
+            // Publish that reached tick while holding the same world lock so the next
+            // slice cannot try to advance behind the newly recorded facts.
+            if matches!(
+                answer,
+                ServerMessage::IntentResult {
+                    outcome: Outcome::Accepted,
+                    ..
+                }
+            ) && intent_tick > reached
+            {
+                world.reached.store(intent_tick, Ordering::SeqCst);
             }
             if let Some((previous, log)) = previous.zip(port.fact_log()) {
                 for fact in log.iter().skip(previous) {
@@ -1017,8 +1023,7 @@ fn delivery_contract(
 fn submit(
     port: &mut dyn WorldPort,
     time: WorldTime,
-    clock: &Arc<dyn Clock>,
-    reached: u64,
+    intent_tick: u64,
     character: EntityId,
     body: &SubmitBody,
     logs: Logs,
@@ -1862,7 +1867,7 @@ fn submit(
         PortStatus::Unknown => {
             // The tick is read inside the guard, at the moment of writing; never before the tick
             // the advance task reached (specs/noyau/avance-du-monde.md, section 3.3).
-            let tick = time.tick_at(clock.now_ms()).max(reached);
+            let tick = intent_tick;
             match port.submit_intent(tick, &intent) {
                 Ok(()) => {
                     if let Err(error) = port.advance_port_police(tick, time) {

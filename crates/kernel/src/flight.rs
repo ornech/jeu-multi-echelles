@@ -166,6 +166,7 @@ pub enum FlightError {
     Dock(DockError),
     /// A jump from too near the place left (specs/noyau/saut-et-emergence.md, rule 1).
     TooClose,
+    UnsafeEmergence,
     /// A jump faster than the entry speed allows.
     TooFast,
     /// A jump longer than the jump reserve holds.
@@ -216,6 +217,7 @@ impl FlightError {
             Self::MissingField => "champs_non_conformes",
             Self::Dock(error) => error.code(),
             Self::TooClose => "flight_too_close",
+            Self::UnsafeEmergence => "flight_unsafe_emergence",
             Self::TooFast => "flight_too_fast",
             Self::ReserveTooLow => "flight_reserve_too_low",
             Self::FuelTooLow => "flight_fuel_too_low",
@@ -1346,6 +1348,14 @@ impl Flight {
             .ok()
             .and_then(|ticks| tick.checked_add(ticks.max(1)))
             .ok_or(FlightError::Overflow)?;
+        let emergence_ms = time_of(emerges_at)?;
+        if let Some(side) = emergence(origin, destination, emergence_ms, around)?
+            && around
+                .space
+                .emergence_below_surface(place(destination), side, emergence_ms)?
+        {
+            return Err(FlightError::UnsafeEmergence);
+        }
         Ok((emerges_at, distance_m))
     }
 
@@ -2957,6 +2967,27 @@ impl Flight {
         let (at, vessel) = first?;
         let owed = self.owed(at, vessel, around);
         Some(owed.expect("a programmed flight was computed up to its end"))
+    }
+
+    /// Local recovery of flights reconstructed with an already elapsed deadline.
+    /// Keeps the computed flight and lets its pending completion be recorded next tick.
+    pub(crate) fn reschedule_overdue(&mut self, reached: u64) -> Vec<(u64, u64, u64, u64)> {
+        let next = reached.saturating_add(1);
+        let old: Vec<_> = self
+            .due
+            .iter()
+            .copied()
+            .filter(|(at, _)| *at <= reached)
+            .collect();
+        let mut repaired = Vec::new();
+        for (at, vessel) in old {
+            if let Some(Course::Flying(trip)) = self.courses.get(&vessel) {
+                repaired.push((vessel.0, at, next, trip.destination.0));
+                self.due.remove(&(at, vessel));
+                self.due.insert((next, vessel));
+            }
+        }
+        repaired
     }
 
     fn owed(

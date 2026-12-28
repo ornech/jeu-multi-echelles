@@ -59,6 +59,27 @@ var cuts := 0
 var stopped := false
 
 
+## The last-flight analysis is deliberately forgotten only on an explicit navigation reset.
+func clear_last_flight() -> void:
+	last_flight = {}
+	cut_short = false
+
+
+## The active flight, or the last completed one kept for post-arrival analysis.
+func displayed_flight(subject: String, time_ms: float) -> Dictionary:
+	var active: Dictionary = operational(subject).get("flight", {})
+	if not active.is_empty() and not flight_completed(active, time_ms):
+		return active
+	if cut_short:
+		return {}
+	return last_flight
+
+
+func flight_completed(flight: Dictionary, time_ms: float) -> bool:
+	return not flight.is_empty() and (moored()
+			or time_ms >= float(flight.get("arrival_ms", flight.get("end_ms", 0))))
+
+
 func take_sky(message: Dictionary) -> void:
 	bodies.clear()
 	for body: Dictionary in message.get("bodies", []):
@@ -423,8 +444,8 @@ func leaving(time_ms: float, for_ms: float) -> bool:
 
 
 ## The camera at `time_ms`: its place in the frame and its aim. Lower than `eye_m` metres over a body,
-## it is pushed out along the radius to that height, so it never jumps. It leans to the horizon in orbit
-## only: in flight nothing bends it from its way.
+## it is pushed out along the radius to that height, so it never jumps. Near a body, the camera
+## keeps its horizon visible without changing the vessel's physical heading.
 func camera(time_ms: float, eye_m: float) -> Dictionary:
 	var looking := aim(time_ms)
 	var eye := course(time_ms)
@@ -434,7 +455,7 @@ func camera(time_ms: float, eye_m: float) -> Dictionary:
 		if lift > 0.0:
 			var side := Motion.position(out).normalized() if Motion.distance(out) > 1.0 else -looking
 			eye = Motion.plus(eye, Motion.still(side.x * lift, side.y * lift))
-	return {"eye": eye, "aim": _over_horizon(looking, eye, time_ms) if _in_orbit(time_ms) else looking}
+	return {"eye": eye, "aim": _over_horizon(looking, eye, time_ms)}
 
 
 func _in_orbit(time_ms: float) -> bool:
@@ -465,16 +486,20 @@ func _over_horizon(looking: Vector2, at: PackedFloat64Array, time_ms: float) -> 
 
 
 ## `looking` lowered towards the body below, of `radius_m`, seen from `position` from its centre,
-## until its horizon is at most `margin_deg` under the middle of the image. Only near the body,
-## fading as it gets smaller, but always in orbit, so the body orbited stays in sight.
+## until its horizon is at most `margin_deg` under the middle of the image. The correction grows
+## as the body gets close and fades away beyond `near_radii`; in orbit it is always complete.
 func _framed(looking: Vector2, position: Vector2, radius_m: float, margin_deg: float) -> Vector2:
 	var half := asin(minf(radius_m / maxf(position.length(), 1.0), 1.0))
 	var down := looking.angle_to(-position)
 	var over := absf(down) - half - deg_to_rad(margin_deg)
 	if over <= 0.0:
 		return looking
-	return looking.rotated(signf(down) * over * (smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half)
-			if orbiting().is_empty() else 1.0))
+	var near_radii := maxf(float(aim_settings.get("near_radii", 0.0)), 1.0)
+	var distance_radii := position.length() / maxf(radius_m, 1.0)
+	var close := 1.0 - smoothstep(near_radii * 0.75, near_radii, distance_radii)
+	var strength := 1.0 if not orbiting().is_empty() else maxf(
+			smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half), close)
+	return looking.rotated(signf(down) * over * strength)
 
 
 ## The scene of the windshield: each body around, in its direction from the camera, at most

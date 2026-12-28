@@ -26,6 +26,8 @@ const PADS_M := 130.0
 const HALL_Z := 92.0
 ## The blast wall around a pad: its inner and outer radii and its height.
 const WALL_M := Vector3(47.0, 51.5, 7.0)
+## Outer radius of the visible docking ring.
+const PAD_RING_RADIUS_M := 43.3
 ## A container: its length, height and width, and how high they are stacked.
 const CONTAINER_M := Vector3(12.2, 2.9, 2.6)
 const STACKED := 3
@@ -247,7 +249,7 @@ func _mouth(foot: Vector3, turn: float, wide: float, high: float, deep: float, l
 ## A pad: its ring of light, its blast walls on either side of the way, and its service towers.
 func _lay_pad(centre: Vector3, ours: bool) -> void:
 	var glow := GREEN if ours else AMBER
-	_kit.ring(centre + Vector3.UP * 0.15, Vector3.UP, 42.4, 43.3, 0.3,
+	_kit.ring(centre + Vector3.UP * 0.15, Vector3.UP, 42.4, PAD_RING_RADIUS_M, 0.3,
 			[Structure.PLATING, Structure.PLATING, Structure.PLATING], _dark, 48)
 	const ARCS := 10
 	for half: float in [0.0, PI]:

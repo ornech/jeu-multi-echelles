@@ -64,6 +64,7 @@ use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
 use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
+use crate::route::GroundKinematicProfile;
 use crate::routine::RoutineAt;
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
@@ -332,6 +333,7 @@ pub struct Kernel {
 fn jump_refusal(error: &FlightError) -> DepartureRefusal {
     match error {
         FlightError::TooClose => DepartureRefusal::TooClose,
+        FlightError::UnsafeEmergence => DepartureRefusal::UnsafeEmergence,
         FlightError::TooFast => DepartureRefusal::TooFast,
         FlightError::ReserveTooLow => DepartureRefusal::ReserveTooLow,
         FlightError::FuelTooLow => DepartureRefusal::FuelTooLow,
@@ -383,6 +385,24 @@ impl Kernel {
             reached: 0,
             door_clock: (0, 0),
         }
+    }
+
+    /// Applies a local, non-world navigation profile to future route calculations.
+    pub fn set_ground_profile(
+        &mut self,
+        id: String,
+        clearance_percent: i128,
+        profile: GroundKinematicProfile,
+    ) {
+        self.log
+            .state_mut()
+            .space
+            .set_ground_profile(id, clearance_percent, profile);
+    }
+
+    /// Diagnostic recovery on an isolated local save, before the server starts advancing.
+    pub fn reschedule_overdue_flights(&mut self, reached: u64) -> Vec<(u64, u64, u64, u64)> {
+        self.log.state_mut().flight.reschedule_overdue(reached)
     }
 
     /// Test support: a new kernel whose log starts with `header`, its seed among others.
@@ -1404,6 +1424,28 @@ impl Kernel {
     /// Proper noun of a place, for the views that name a station (world data, not translated).
     pub fn place_name(&self, place: EntityId) -> Option<&str> {
         self.entities().place_name(place)
+    }
+
+    /// Named places available to read-only diagnostic tools.
+    pub fn named_places(&self) -> Vec<(EntityId, String)> {
+        self.entities()
+            .stations()
+            .map(|(id, name)| (id, name.to_owned()))
+            .collect()
+    }
+
+    /// Named places and their parent body for local navigation diagnostics.
+    pub fn named_places_with_bodies(&self) -> Vec<(EntityId, String, String)> {
+        self.entities()
+            .stations()
+            .filter_map(|(id, name)| {
+                self.log
+                    .state()
+                    .space
+                    .body_designation((id, self.kind_of(id)))
+                    .map(|body| (id, name.to_owned(), body.to_owned()))
+            })
+            .collect()
     }
 
     /// Catalogue key of a good's designation, translated by the client (A12).
@@ -8579,6 +8621,26 @@ impl Kernel {
                 emerged: p.emerged,
                 assisted: p.assisted,
                 manual: p.manual,
+                ground_profile_id: state.space.ground_profile_id().to_owned(),
+                ground_clearance_percent: state.space.ground_clearance_percent(),
+                braking_distance_m: state.space.ground_kinematics().braking_distance_nm
+                    / 1_000_000_000,
+                final_distance_m: state.space.ground_kinematics().final_distance_nm / 1_000_000_000,
+                held_thrust_tenths: state.space.ground_kinematics().held_thrust_tenths,
+                ground_profile_snapshot: crate::pilot::GroundProfileSnapshot {
+                    id: state.space.ground_profile_id().to_owned(),
+                    ground_clearance_percent: state.space.ground_clearance_percent(),
+                    rise_duration_ms: state.space.ground_kinematics().rise_duration_ms,
+                    departure_climb_ratio: state.space.ground_kinematics().departure_climb_ratio,
+                    arrival_descent_ratio: state.space.ground_kinematics().arrival_descent_ratio,
+                    held_thrust_tenths: state.space.ground_kinematics().held_thrust_tenths,
+                    fold_share: state.space.ground_kinematics().fold_share,
+                    longest_fold_ms: state.space.ground_kinematics().longest_fold_ms,
+                    braking_distance_nm: state.space.ground_kinematics().braking_distance_nm,
+                    final_distance_nm: state.space.ground_kinematics().final_distance_nm,
+                    final_entry_speed_um_s: state.space.ground_kinematics().final_entry_speed_um_s,
+                    final_step_count: state.space.ground_kinematics().final_step_count,
+                },
             }),
             ground_ms: state.flight.announced_ground(vessel, time_ms),
             vessel: self.pilot_vessel(vessel, time_ms),
@@ -11689,6 +11751,25 @@ impl Kernel {
             .state()
             .space
             .estimate(from, to, departure_ms, acceleration_mm_s2)
+    }
+
+    /// Read-only route construction trace for the autonomous navigation calibrator.
+    pub fn navigation_diagnostic(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+    ) -> Result<crate::NavigationDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.diagnostic_route(
+            from,
+            to,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+        )
     }
 
     /// Test support: bodies consulted by the space queries and checks (PO-T05).

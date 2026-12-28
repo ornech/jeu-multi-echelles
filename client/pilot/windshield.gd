@@ -81,6 +81,11 @@ var _light := DirectionalLight3D.new()
 var turn := Basis.IDENTITY
 ## The axes of the vessel in the scene.
 var attitude := Basis.IDENTITY
+var capture_enabled := false
+## Diagnostic only: the requested camera pose before the existing smoothing.
+var capture_target_aim := Vector2.ZERO
+var capture_target_basis := Basis.IDENTITY
+var capture_target_roll_deg := 0.0
 ## The way the light of the Sun goes, in the frame of the vessel.
 var sunlight := Vector3.FORWARD
 ## The aim the camera shows, turning towards that of the sky, and the real time it was shown at.
@@ -204,7 +209,13 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	var left: Dictionary = settings.get("camera_leave", {})
 	var leaves := not left.is_empty() \
 			and sky.leaving(sky.world_ms(now_ms), float(left.for_s) * 1000.0)
+	if capture_enabled:
+		capture_target_aim = scene.camera.aim
 	_steer(scene.camera.aim, scene.down, float(now_ms - _shown_ms), sky.cuts != _cuts, leaves)
+	if capture_enabled and not capture_target_aim.is_zero_approx():
+		capture_target_roll_deg = _level
+		capture_target_basis = Basis.looking_at(in_scene(capture_target_aim),
+				upright(capture_target_aim, _level))
 	_shown_ms = now_ms
 	_cuts = sky.cuts
 	scene.camera.aim = _shown_aim
@@ -214,6 +225,11 @@ func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	camera.basis = camera.basis * turn
 	_show_ground(scene, sky.pilot.get("establishments", []), now_ms)
 	return scene
+
+
+## Read-only diagnostic access to the interpolated visual aim.
+func capture_shown_aim() -> Vector2:
+	return _shown_aim
 
 
 ## Draws the ground of the body below on the pane, when it is near, and the base that stands there, as

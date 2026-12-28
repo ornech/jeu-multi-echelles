@@ -6,16 +6,12 @@
 
 use alloc::vec::Vec;
 
-use super::{
-    CLIMB_RATIO, DESCENT_RATIO, FINAL_NM, FINAL_UM_S, HELD_TENTHS, RISE_MS, RISE_NM, Route,
-    STEP_MS, Stop, narrow,
-};
+use super::{GroundKinematicProfile, RISE_NM, Route, STEP_MS, Stop, narrow};
 use crate::space::{FULL_TURN_NDEG, Round, SpaceError, cos_sin};
 use crate::trajectory::{Motion, Trajectory};
 use crate::vector::{UNIT, Vector, cross, dot, isqrt, length, unit};
 
 /// The way climbs at most this share of the radius of the body over it before it turns level.
-const TOP_SHARE: i128 = 4;
 /// The share of the thrust, in tenths, that turns the vessel on an arc: with the share that
 /// speeds it up or slows it down, and the turn of the ground under it, within its thrust.
 const LATERAL_TENTHS: i128 = 3;
@@ -172,7 +168,13 @@ impl Route<'_> {
             return Ok(None);
         }
         let radius = i128::from(body.radius_m) * super::NM_PER_M;
-        let Some(way) = way(a, b, radius) else {
+        let Some(way) = way(
+            a,
+            b,
+            radius,
+            self.ground_clearance_percent,
+            &self.ground_kinematics,
+        ) else {
             return Ok(None);
         };
         let profile = self.profile(&way, to.berth);
@@ -198,8 +200,8 @@ impl Route<'_> {
             // The point is drawn at the whole millisecond before it is reached.
             let early_us = time_us % 1_000;
             let along = along.abs() - speed * early_us / 1_000;
-            let elapsed_ms =
-                i64::try_from(time_us / 1_000).map_err(|_| SpaceError::Overflow)? + RISE_MS;
+            let elapsed_ms = i64::try_from(time_us / 1_000).map_err(|_| SpaceError::Overflow)?
+                + self.ground_kinematics.rise_duration_ms;
             let (position, heading) = way.at(along.max(0));
             let velocity = heading.map(|axis| (axis * speed) >> UNIT);
             let next = frame.motion(position, velocity, departure_ms + elapsed_ms)?;
@@ -208,7 +210,7 @@ impl Route<'_> {
             }
             (last_ms, last_us) = (elapsed_ms, time_us);
         }
-        let landing_ms = last_ms + RISE_MS;
+        let landing_ms = last_ms + self.ground_kinematics.rise_duration_ms;
         let landed = (to.motion)(departure_ms + landing_ms)?;
         if !made.join(landed, landing_ms, self.acceleration_mm_s2)? {
             return Ok(None);
@@ -220,18 +222,33 @@ impl Route<'_> {
     /// point, a point that must be drawn through with a negative along.
     fn profile(&self, way: &Way, berth: bool) -> Vec<(i128, i128, i128)> {
         let acceleration = i128::from(self.acceleration_mm_s2);
-        let held = acceleration * HELD_TENTHS / 10;
+        let held = acceleration * self.ground_kinematics.held_thrust_tenths / 10;
         let lateral = acceleration * LATERAL_TENTHS / 10;
         let whole = way.length();
         let arcs = way.arcs();
+        let braking_distance = if berth {
+            self.ground_kinematics.braking_distance_nm.min(whole)
+        } else {
+            0
+        };
         // The square of the speed `left` from the berth it lands on.
         let landing = |left: i128| {
             if !berth {
                 2 * held * left
-            } else if left <= FINAL_NM {
-                FINAL_UM_S * FINAL_UM_S * left / FINAL_NM
+            } else if left <= self.ground_kinematics.final_distance_nm {
+                self.ground_kinematics.final_entry_speed_um_s
+                    * self.ground_kinematics.final_entry_speed_um_s
+                    * left
+                    / self.ground_kinematics.final_distance_nm
             } else {
-                FINAL_UM_S * FINAL_UM_S + 2 * held * (left - FINAL_NM)
+                let braking_left = if braking_distance > 0 {
+                    left.min(braking_distance)
+                } else {
+                    left
+                };
+                self.ground_kinematics.final_entry_speed_um_s
+                    * self.ground_kinematics.final_entry_speed_um_s
+                    + 2 * held * (braking_left - self.ground_kinematics.final_distance_nm)
             }
         };
         let speed = |along: i128| {
@@ -250,7 +267,8 @@ impl Route<'_> {
             .map(|rank| (whole * rank / SPEED_POINTS, false))
             .collect();
         for rank in 1..=GENTLE_POINTS {
-            let near = FINAL_NM.min(whole / 2) * rank / GENTLE_POINTS;
+            let near =
+                self.ground_kinematics.final_distance_nm.min(whole / 2) * rank / GENTLE_POINTS;
             points.push((whole - near, berth));
         }
         for &(start, end, _) in &arcs {
@@ -279,25 +297,39 @@ impl Route<'_> {
 /// The way from the point 3 m over `a` to the point 3 m over `b`, both on the ground of a body of
 /// `radius`, from its centre: a straight climb towards `b`, a level arc round the body when the
 /// climb would go too high, and a straight descent onto `b`. None when its lines do not meet.
-fn way(a: Vector, b: Vector, radius: i128) -> Option<Way> {
+fn way(
+    a: Vector,
+    b: Vector,
+    radius: i128,
+    clearance_percent: i128,
+    profile: &GroundKinematicProfile,
+) -> Option<Way> {
     let side = if cross(a, b) >= 0 { 1 } else { -1 };
     let low = |ground: Vector| plus(ground, stretched(unit(ground), RISE_NM));
     let (low_a, low_b) = (low(a), low(b));
-    let climb = sloped(unit(a), side, CLIMB_RATIO);
-    let descent = sloped(unit(b), -side, DESCENT_RATIO);
+    let climb = sloped(unit(a), side, profile.departure_climb_ratio);
+    let descent = sloped(unit(b), -side, profile.arrival_descent_ratio);
     if let Some((there, back)) = meet(low_a, climb, low_b, descent)
         && there > 0
         && back > 0
     {
         let corner = plus(low_a, stretched(climb, there));
-        if length(corner) - radius <= radius / TOP_SHARE {
+        if length(corner) - radius <= radius * clearance_percent / 100 {
             let corners = [low_a, corner, low_b];
             return Some(Way {
                 pieces: rounded(&corners, &[0, there.min(back) / 2, 0]),
             });
         }
     }
-    let (corners, cuts) = level(low_a, climb, low_b, descent, side, radius)?;
+    let (corners, cuts) = level(
+        low_a,
+        climb,
+        low_b,
+        descent,
+        side,
+        radius,
+        clearance_percent,
+    )?;
     Some(Way {
         pieces: rounded(&corners, &cuts),
     })
@@ -314,8 +346,9 @@ fn level(
     descent: Vector,
     side: i128,
     radius: i128,
+    clearance_percent: i128,
 ) -> Option<(Vec<Vector>, Vec<i128>)> {
-    let high = radius + radius / TOP_SHARE;
+    let high = radius + radius * clearance_percent / 100;
     let first = unit(reaching(low_a, climb, high)?);
     let last = unit(reaching(low_b, descent, high)?);
     let span = swept(first, last, side)?;

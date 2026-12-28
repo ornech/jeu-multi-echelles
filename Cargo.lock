@@ -1313,6 +1313,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "navigation_calibrator"
+version = "0.1.0"
+dependencies = [
+ "kernel",
+ "serde",
+ "serde_json",
+ "server",
+]
+
+[[package]]
 name = "nom"
 version = "7.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

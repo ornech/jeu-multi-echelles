@@ -2187,6 +2187,28 @@ fn pilot_flight(f: kernel::PilotFlight) -> PilotFlight {
         emerged: f.emerged,
         assisted: f.assisted,
         manual: f.manual.map(pilot_thrust),
+        ground_profile_id: f.ground_profile_id,
+        ground_clearance_percent: i64::try_from(f.ground_clearance_percent).ok(),
+        braking_distance_m: i64::try_from(f.braking_distance_m).ok(),
+        final_distance_m: i64::try_from(f.final_distance_m).ok(),
+        held_thrust_tenths: i64::try_from(f.held_thrust_tenths).ok(),
+        ground_profile_snapshot: Some(protocol::message::GroundProfileSnapshot {
+            id: f.ground_profile_snapshot.id,
+            ground_clearance_percent: f
+                .ground_profile_snapshot
+                .ground_clearance_percent
+                .to_string(),
+            rise_duration_ms: f.ground_profile_snapshot.rise_duration_ms,
+            departure_climb_ratio: f.ground_profile_snapshot.departure_climb_ratio.to_string(),
+            arrival_descent_ratio: f.ground_profile_snapshot.arrival_descent_ratio.to_string(),
+            held_thrust_tenths: f.ground_profile_snapshot.held_thrust_tenths.to_string(),
+            fold_share: f.ground_profile_snapshot.fold_share,
+            longest_fold_ms: f.ground_profile_snapshot.longest_fold_ms,
+            braking_distance_nm: f.ground_profile_snapshot.braking_distance_nm.to_string(),
+            final_distance_nm: f.ground_profile_snapshot.final_distance_nm.to_string(),
+            final_entry_speed_um_s: f.ground_profile_snapshot.final_entry_speed_um_s.to_string(),
+            final_step_count: f.ground_profile_snapshot.final_step_count.to_string(),
+        }),
     }
 }
 

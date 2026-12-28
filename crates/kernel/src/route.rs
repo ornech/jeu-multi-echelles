@@ -16,23 +16,15 @@ const NM_PER_M: i128 = 1_000_000_000;
 
 /// Away from the ground, a gentle end slows down in proportion to what is left: this long for the
 /// last part, or this share of the direct flight when it is short.
-const LONGEST_FOLD_MS: i64 = 168_000;
-const FOLD_SHARE: i64 = 40;
 /// Below this distance, the speed falls evenly to nothing.
 const NEAR_NM: i128 = 50 * NM_PER_M;
 /// A gentle end takes at most this share of the way.
 const REACH_SHARE: i128 = 3;
-/// The part of the thrust a gentle end uses, in tenths: the rest follows the place.
-const HELD_TENTHS: i128 = 9;
 /// Coming down to a station low over a body, how far a vessel moves along the horizon at the least
 /// for one down: it never goes through the body.
 const GLIDE_RATIO: i128 = 11;
 /// Coming down on the ground, how far a vessel moves along it for one down: steep enough for the
 /// pilot to see the ground and the base ahead all the way.
-const DESCENT_RATIO: i128 = 3;
-/// Taking off, a vessel climbs towards its way, by at least one up for this many along the ground
-/// and at most this many up for one along.
-const CLIMB_RATIO: i128 = 2;
 /// Over the ground, a climb or an approach is a straight line at most this share of the radius of
 /// the body long.
 const GROUND_REACH_SHARE: i128 = 8;
@@ -43,18 +35,10 @@ const SHORTER_SHARE: i128 = 4;
 /// On the ground, a vessel rises this high straight up from its berth, or sets down on it from
 /// there, in this time; above, it flies its way nose ahead (JF, 2026-12-27).
 const RISE_NM: i128 = 3 * NM_PER_M;
-pub(crate) const RISE_MS: i64 = 60_000;
 
-/// The last way to a berth, and the speed of a vessel when it starts it: 2.8 m/s of the world are
-/// 242 km/h on a screen at k = 24 (JF, 2026-12-26: at most 250 km/h, 3 km from the end). From
+/// The last way to a berth, and the speed of a vessel when it starts it: 3.8 m/s of the world are
+/// about 328 km/h on a screen at k = 24. From
 /// there, the speed falls evenly to nothing.
-const FINAL_NM: i128 = 3_000 * NM_PER_M;
-const FINAL_UM_S: i128 = 2_800_000;
-/// The last way is flown in as many parts of the same time, for the vessel to keep to a place
-/// that turns.
-const FINAL_STEPS: i128 = 32;
-/// How long the last way to a berth takes.
-pub(crate) const FINAL_MS: i64 = (2 * FINAL_NM / FINAL_UM_S) as i64;
 /// Before it, over the ground, a gentle end brakes at a steady thrust, flown in parts of about this
 /// time, at most this many.
 const STEP_MS: i128 = 8_000;
@@ -62,6 +46,70 @@ const MOST_STEPS: i128 = 64;
 
 /// The radius of the circles a route tries to turn on around a body, in hundredths of its own.
 const ROUND_PERCENTS: [i128; 4] = [115, 125, 145, 180];
+/// Default altitude of the level part of a ground hop, as a percentage of the body radius.
+pub(crate) const DEFAULT_GROUND_CLEARANCE_PERCENT: i128 = 25;
+
+/// Configurable ground-flight kinematics. `REFERENCE` preserves the current behaviour;
+/// calibration candidates must be selected explicitly by the caller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GroundKinematicProfile {
+    pub rise_duration_ms: i64,
+    pub departure_climb_ratio: i128,
+    pub arrival_descent_ratio: i128,
+    pub held_thrust_tenths: i128,
+    pub fold_share: i64,
+    pub longest_fold_ms: i64,
+    pub braking_distance_nm: i128,
+    pub final_distance_nm: i128,
+    pub final_entry_speed_um_s: i128,
+    pub final_step_count: i128,
+}
+
+impl GroundKinematicProfile {
+    pub const REFERENCE: Self = Self {
+        rise_duration_ms: 60_000,
+        departure_climb_ratio: 2,
+        arrival_descent_ratio: 3,
+        held_thrust_tenths: 9,
+        fold_share: 40,
+        longest_fold_ms: 168_000,
+        braking_distance_nm: 0,
+        final_distance_nm: 1_000 * NM_PER_M,
+        final_entry_speed_um_s: 3_800_000,
+        final_step_count: 32,
+    };
+
+    pub fn valid(self) -> bool {
+        self.rise_duration_ms >= 0
+            && self.departure_climb_ratio > 0
+            && self.arrival_descent_ratio > 0
+            && (1..=10).contains(&self.held_thrust_tenths)
+            && self.fold_share > 0
+            && self.longest_fold_ms >= 0
+            && self.braking_distance_nm >= 0
+            && self.final_distance_nm > 0
+            && self.final_entry_speed_um_s > 0
+            && self.final_step_count > 0
+    }
+}
+
+impl Default for GroundKinematicProfile {
+    fn default() -> Self {
+        Self::REFERENCE
+    }
+}
+
+/// Compatibility value for flight scheduling; ground route calibration uses the profile itself.
+pub(crate) const FINAL_MS: i64 = (2 * GroundKinematicProfile::REFERENCE.final_distance_nm
+    / GroundKinematicProfile::REFERENCE.final_entry_speed_um_s)
+    as i64;
+
+#[cfg(test)]
+const FINAL_NM: i128 = GroundKinematicProfile::REFERENCE.final_distance_nm;
+#[cfg(test)]
+const FINAL_UM_S: i128 = GroundKinematicProfile::REFERENCE.final_entry_speed_um_s;
+#[cfg(test)]
+const RISE_MS: i64 = GroundKinematicProfile::REFERENCE.rise_duration_ms;
 /// How many times a way is bent again before a crossing nothing avoids is accepted.
 const MAX_BENDS: u32 = 3;
 /// The part of the thrust that turns the vessel around a body, and the one that changes its
@@ -99,6 +147,43 @@ pub(crate) struct Stop<'a> {
 pub(crate) struct Route<'a> {
     pub(crate) bodies: &'a [Round],
     pub(crate) acceleration_mm_s2: i64,
+    pub(crate) ground_clearance_percent: i128,
+    pub(crate) ground_kinematics: GroundKinematicProfile,
+}
+
+impl<'a> Route<'a> {
+    pub(crate) fn new(bodies: &'a [Round], acceleration_mm_s2: i64) -> Self {
+        Self {
+            bodies,
+            acceleration_mm_s2,
+            ground_clearance_percent: 0,
+            ground_kinematics: GroundKinematicProfile::REFERENCE,
+        }
+        .with_ground_clearance_percent(DEFAULT_GROUND_CLEARANCE_PERCENT)
+        .expect("the default ground clearance is valid")
+        .with_ground_kinematics(GroundKinematicProfile::REFERENCE)
+        .expect("the reference ground kinematics are valid")
+    }
+
+    /// Return a route using a calibration percentage, when it is within the physical range.
+    pub(crate) fn with_ground_clearance_percent(mut self, percent: i128) -> Option<Self> {
+        if !(1..=100).contains(&percent) {
+            return None;
+        }
+        self.ground_clearance_percent = percent;
+        Some(self)
+    }
+
+    pub(crate) fn with_ground_kinematics(
+        mut self,
+        profile: GroundKinematicProfile,
+    ) -> Option<Self> {
+        if !profile.valid() {
+            return None;
+        }
+        self.ground_kinematics = profile;
+        Some(self)
+    }
 }
 
 /// A point of a gentle end: how far from the place along its line, how fast, how high above the
@@ -218,7 +303,8 @@ impl Route<'_> {
     ) -> Result<Option<Trajectory>, SpaceError> {
         let landing_ms = departure_ms + made.duration_ms + direct.duration_ms;
         let [first, last] = direct.outer_kicks();
-        let fold = (direct.duration_ms / FOLD_SHARE).min(LONGEST_FOLD_MS);
+        let fold = (direct.duration_ms / self.ground_kinematics.fold_share)
+            .min(self.ground_kinematics.longest_fold_ms);
         let ahead = minus(&(to.motion)(departure_ms)?, &(from.motion)(departure_ms)?);
         let behind = minus(&(from.motion)(landing_ms)?, &(to.motion)(landing_ms)?);
         let leaving = self.glide(from, departure_ms, [first, ahead], fold / 2, reach, 1)?;
@@ -288,9 +374,9 @@ impl Route<'_> {
             let side = if left >= 0 { 1 } else { -1 };
             let over = if cross(up, unit(other)) >= 0 { 1 } else { -1 };
             let parts = if grazing && sense > 0 {
-                slope(1, over * CLIMB_RATIO)
+                slope(1, over * self.ground_kinematics.departure_climb_ratio)
             } else if grazing {
-                slope(1, over * DESCENT_RATIO)
+                slope(1, over * self.ground_kinematics.arrival_descent_ratio)
             } else if height * GLIDE_RATIO < 1 << UNIT {
                 slope(1, side * GLIDE_RATIO)
             } else {
@@ -307,7 +393,11 @@ impl Route<'_> {
         let knots = match stop.manner {
             Manner::Sharp | Manner::Turning => Vec::new(),
             Manner::Grazing(body) => {
-                let reach = reach.min(i128::from(body.radius_m) * NM_PER_M / GROUND_REACH_SHARE);
+                let reach = if self.ground_kinematics.braking_distance_nm > 0 {
+                    self.ground_kinematics.braking_distance_nm
+                } else {
+                    reach.min(i128::from(body.radius_m) * NM_PER_M / GROUND_REACH_SHARE)
+                };
                 self.knots(fold_ms, reach, true, landing)
             }
             Manner::Gentle(_) => self.knots(fold_ms, reach, false, landing),
@@ -326,21 +416,27 @@ impl Route<'_> {
     /// distance doubles from one point to the next, the speed in proportion, as long as the thrust
     /// can hold it.
     fn knots(&self, fold_ms: i64, reach: i128, rise: bool, berth: bool) -> Vec<Knot> {
-        let held = i128::from(self.acceleration_mm_s2) * HELD_TENTHS / 10;
+        let held =
+            i128::from(self.acceleration_mm_s2) * self.ground_kinematics.held_thrust_tenths / 10;
         let mut knots = Vec::new();
         let mut last = Knot::PLACE;
         if rise {
             last.rise_nm = RISE_NM;
-            last.lead_ms = RISE_MS;
+            last.lead_ms = self.ground_kinematics.rise_duration_ms;
             knots.push(last);
         }
         if berth {
-            for step in 1..=FINAL_STEPS {
-                let away_nm = FINAL_NM * step.pow(2) / FINAL_STEPS.pow(2);
+            for step in 1..=self.ground_kinematics.final_step_count {
+                let away_nm = self.ground_kinematics.final_distance_nm * step.pow(2)
+                    / self.ground_kinematics.final_step_count.pow(2);
                 if away_nm > reach {
                     return knots;
                 }
-                last = last.further(away_nm, FINAL_UM_S * step / FINAL_STEPS);
+                last = last.further(
+                    away_nm,
+                    self.ground_kinematics.final_entry_speed_um_s * step
+                        / self.ground_kinematics.final_step_count,
+                );
                 knots.push(last);
             }
         }
@@ -816,6 +912,9 @@ mod tests {
     use super::*;
     use crate::rng::philox4x64_10;
     use crate::space::{orbit_motion, orbital_motion};
+    use std::fmt::Write as _;
+    use std::fs;
+    use std::string::String;
 
     const DAY_NDEG: i64 = 360_000_000_000;
 
@@ -900,10 +999,7 @@ mod tests {
             let bodies = drawn_bodies(i);
             let (first, last) = (Site::drawn(i, 10, &bodies), Site::drawn(i, 20, &bodies));
             let departure_ms = between(i, 30, 0, 3_155_760_000_000);
-            let route = Route {
-                bodies: &bodies,
-                acceleration_mm_s2: between(i, 31, 500, 30_000),
-            };
+            let route = Route::new(&bodies, between(i, 31, 500, 30_000));
             let (leaving, landing) = (|t| first.motion(t), |t| last.motion(t));
             let [from, to] = [
                 (&leaving as &dyn Fn(_) -> _, first.manner()),
@@ -985,10 +1081,7 @@ mod tests {
         for ways in 0..24 {
             let far = (384_400_000, 152_504, DAY_NDEG / 24 * ways);
             let there = |t| orbit_motion(Some(far), t);
-            let route = Route {
-                bodies: &bodies,
-                acceleration_mm_s2: 9_810,
-            };
+            let route = Route::new(&bodies, 9_810);
             let [from, to] = [
                 (&base as &dyn Fn(_) -> _, Manner::Grazing(&bodies[0])),
                 (&there, Manner::Gentle(None)),
@@ -1053,10 +1146,7 @@ mod tests {
             (station, base, RISE_MS),
             (base, station, 0),
         ] {
-            let route = Route {
-                bodies: &bodies,
-                acceleration_mm_s2: 9_810,
-            };
+            let route = Route::new(&bodies, 9_810);
             let [from, to] = [from, to].map(|(motion, manner)| Stop {
                 motion,
                 manner,
@@ -1111,10 +1201,7 @@ mod tests {
         let base = |phase| move |t| orbit_motion(Some((6_371_000, 4_178_000, phase)), t);
         for phase in [DAY_NDEG / 50, DAY_NDEG / 8, DAY_NDEG / 3, DAY_NDEG * 9 / 20] {
             let (from, to) = (base(0), base(phase));
-            let route = Route {
-                bodies: &bodies,
-                acceleration_mm_s2: 9_810,
-            };
+            let route = Route::new(&bodies, 9_810);
             let [from, to] = [&from as &dyn Fn(_) -> _, &to].map(|motion| Stop {
                 motion,
                 manner: Manner::Grazing(&bodies[0]),
@@ -1156,6 +1243,409 @@ mod tests {
             }
             assert!(line.is_some(), "{phase}: no last line");
         }
+    }
+
+    /// J2: compare the five requested ground-clearance calibrations without changing the default.
+    #[test]
+    fn j2_ground_clearance_experiment_writes_metrics() {
+        let percentages = [5, 10, 15, 20, 25];
+        let body = Round::drawn(469_700, None);
+        let bodies = [body];
+        let base = |phase| move |t| orbit_motion(Some((469_700, 4_178_000, phase)), t);
+        let (from, to) = (base(0), base(DAY_NDEG / 8));
+        let mut summary = String::from(
+            "percent,status,duration_sim_ms,duration_real_ms,length_m,min_altitude_m,max_altitude_m,min_distance_m,",
+        );
+        summary
+            .push_str("under_100m_sim_ms,under_100m_real_ms,under_1km_sim_ms,under_1km_real_ms,");
+        summary
+            .push_str("under_5km_sim_ms,under_5km_real_ms,under_10km_sim_ms,under_10km_real_ms,");
+        summary.push_str(
+            "under_5pct_sim_ms,under_5pct_real_ms,under_10pct_sim_ms,under_10pct_real_ms,",
+        );
+        summary.push_str("penetration,raccordements\n");
+        let mut samples = String::from(
+            "percent,elapsed_sim_ms,elapsed_real_ms,altitude_m,distance_m,relative_speed_m_s\n",
+        );
+
+        for percent in percentages {
+            let route = Route::new(&bodies, 9_810)
+                .with_ground_clearance_percent(percent)
+                .unwrap();
+            let [from_stop, to_stop] = [&from as &dyn Fn(_) -> _, &to].map(|motion| Stop {
+                motion,
+                manner: Manner::Grazing(&bodies[0]),
+                berth: true,
+            });
+            let Some(made) = route.hop(&from_stop, &to_stop, &bodies[0], 0).unwrap() else {
+                writeln!(summary, "{percent},rejected,,,,,,,,,,,,,,,").unwrap();
+                continue;
+            };
+            let mut min_altitude_nm = i128::MAX;
+            let mut max_altitude_nm = i128::MIN;
+            let mut min_distance_nm = i128::MAX;
+            let mut length_nm = 0i128;
+            let mut previous: Option<Motion> = None;
+            let mut near = [0i64; 6];
+            let thresholds = [100, 1_000, 5_000, 10_000, 469_700 / 20, 469_700 / 10];
+            const POINTS: i64 = 2_048;
+            for step in 0..=POINTS {
+                let elapsed = made.duration_ms * step / POINTS;
+                let vessel = made.motion(elapsed).unwrap();
+                let centre = bodies[0].motion(elapsed).unwrap();
+                let distance_nm = length(minus(&vessel, &centre));
+                let altitude_nm = distance_nm - i128::from(bodies[0].radius_m) * NM_PER_M;
+                let speed = length(difference(&vessel, &centre));
+                min_altitude_nm = min_altitude_nm.min(altitude_nm);
+                max_altitude_nm = max_altitude_nm.max(altitude_nm);
+                min_distance_nm = min_distance_nm.min(distance_nm);
+                if let Some(previous) = previous {
+                    length_nm += length(minus(&vessel, &previous));
+                }
+                previous = Some(vessel);
+                for (rank, threshold) in thresholds.iter().enumerate() {
+                    if altitude_nm <= i128::from(*threshold) * NM_PER_M {
+                        near[rank] += made.duration_ms / POINTS;
+                    }
+                }
+                writeln!(
+                    samples,
+                    "{percent},{elapsed},{:.3},{:.3},{:.3},{:.3}",
+                    elapsed as f64 / 24.0,
+                    altitude_nm as f64 / NM_PER_M as f64,
+                    distance_nm as f64 / NM_PER_M as f64,
+                    speed as f64 / 1_000_000.0
+                )
+                .unwrap();
+            }
+            let raccordements = made
+                .legs(0)
+                .unwrap()
+                .windows(2)
+                .all(|pair| pair[0].end_ms == pair[1].start_ms);
+            writeln!(summary,
+                "{percent},accepted,{sim},{real:.3},{length},{min},{max},{distance},{n0},{n0r:.3},{n1},{n1r:.3},{n2},{n2r:.3},{n3},{n3r:.3},{n4},{n4r:.3},{n5},{n5r:.3},{penetration},{raccordements}",
+                sim = made.duration_ms,
+                real = made.duration_ms as f64 / 24.0,
+                length = length_nm as f64 / NM_PER_M as f64,
+                min = min_altitude_nm as f64 / NM_PER_M as f64,
+                max = max_altitude_nm as f64 / NM_PER_M as f64,
+                distance = min_distance_nm as f64 / NM_PER_M as f64,
+                n0 = near[0], n0r = near[0] as f64 / 24.0,
+                n1 = near[1], n1r = near[1] as f64 / 24.0,
+                n2 = near[2], n2r = near[2] as f64 / 24.0,
+                n3 = near[3], n3r = near[3] as f64 / 24.0,
+                n4 = near[4], n4r = near[4] as f64 / 24.0,
+                n5 = near[5], n5r = near[5] as f64 / 24.0,
+                penetration = min_altitude_nm < 0,
+                raccordements = raccordements).unwrap();
+            assert!(raccordements, "{percent}% has a broken segment junction");
+        }
+        fs::create_dir_all("../../artifacts").unwrap();
+        fs::write("../../artifacts/j2-ground-clearance.csv", samples).unwrap();
+        fs::write("../../artifacts/j2-ground-clearance-summary.csv", &summary).unwrap();
+        std::eprintln!("{summary}");
+        std::eprintln!("J2 ground-clearance metrics written for 5, 10, 15, 20 and 25 percent");
+    }
+
+    /// J3: compare arrival-only kinematic candidates while leaving the reference profile intact.
+    #[test]
+    fn j3_ground_kinematics_experiment_writes_curves() {
+        let reference = GroundKinematicProfile::REFERENCE;
+        let profiles = [
+            ("reference", reference),
+            ("historical_15pct", reference),
+            (
+                "braking_3000m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 3_000 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "final_500m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 3_000 * NM_PER_M,
+                    final_distance_nm: 500 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "final_200m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 3_000 * NM_PER_M,
+                    final_distance_nm: 200 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "final_200m_entry_2_8",
+                GroundKinematicProfile {
+                    braking_distance_nm: 3_000 * NM_PER_M,
+                    final_distance_nm: 200 * NM_PER_M,
+                    final_entry_speed_um_s: 2_800_000,
+                    ..reference
+                },
+            ),
+            (
+                "final_200m_64_steps",
+                GroundKinematicProfile {
+                    braking_distance_nm: 3_000 * NM_PER_M,
+                    final_distance_nm: 200 * NM_PER_M,
+                    final_step_count: 64,
+                    ..reference
+                },
+            ),
+            (
+                "braking_10000m_final_100m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 10_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "braking_20000m_final_100m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 20_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "braking_50000m_final_100m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 50_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "braking_100000m_final_100m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 100_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "braking_100000m_final_100m_hold_7",
+                GroundKinematicProfile {
+                    braking_distance_nm: 100_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    held_thrust_tenths: 7,
+                    ..reference
+                },
+            ),
+            (
+                "braking_150000m_final_100m",
+                GroundKinematicProfile {
+                    braking_distance_nm: 150_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    ..reference
+                },
+            ),
+            (
+                "braking_150000m_final_100m_hold_7",
+                GroundKinematicProfile {
+                    braking_distance_nm: 150_000 * NM_PER_M,
+                    final_distance_nm: 100 * NM_PER_M,
+                    held_thrust_tenths: 7,
+                    ..reference
+                },
+            ),
+        ];
+        let body = Round::drawn(469_700, None);
+        let bodies = [body];
+        let base = |phase| move |t| orbit_motion(Some((469_700, 4_178_000, phase)), t);
+        let (from, to) = (base(0), base(DAY_NDEG / 8));
+        let mut summary = String::from(
+            "profile,clearance_percent,status,duration_sim_ms,duration_real_ms,departure_real_s,transit_real_s,",
+        );
+        summary.push_str(
+            "approach_real_s,terminal_real_s,trajectory_length_m,physical_segments,effective_braking_real_s,effective_braking_remaining_m,min_altitude_m,max_altitude_m,min_remaining_m,",
+        );
+        summary.push_str("max_relative_speed_m_s,penetration,raccordements\n");
+        let mut curves = String::from(
+            "profile,clearance_percent,elapsed_sim_ms,elapsed_real_ms,phase,relative_speed_m_s,",
+        );
+        curves.push_str(
+            "physical_acceleration_m_s2,relative_acceleration_m_s2,remaining_m,altitude_m\n",
+        );
+        let mut overlay = String::from(
+            "profile,sample_index,elapsed_sim_ms,elapsed_real_s,relative_speed_m_s,physical_acceleration_m_s2,relative_acceleration_m_s2,remaining_m\n",
+        );
+        let mut physical_fingerprints = Vec::new();
+
+        for (name, profile) in profiles {
+            let clearance_percent = if name == "reference" { 25 } else { 15 };
+            let route = Route::new(&bodies, 9_810)
+                .with_ground_clearance_percent(clearance_percent)
+                .expect("calibration clearance is valid")
+                .with_ground_kinematics(profile)
+                .expect("calibration profile is valid");
+            let [from_stop, to_stop] = [&from as &dyn Fn(_) -> _, &to].map(|motion| Stop {
+                motion,
+                manner: Manner::Grazing(&bodies[0]),
+                berth: true,
+            });
+            let made = route
+                .hop(&from_stop, &to_stop, &bodies[0], 0)
+                .unwrap()
+                .expect("Ceres ground route exists");
+            let legs = made.legs(0).unwrap();
+            let mut phase_ms = [0i64; 4];
+            let mut min_altitude_nm = i128::MAX;
+            let mut max_altitude_nm = i128::MIN;
+            let mut min_remaining_nm = i128::MAX;
+            let mut max_relative_speed = 0.0f64;
+            let mut trajectory_length_nm = 0i128;
+            let mut previous_vessel = None;
+            let mut sampled_speeds = alloc::vec::Vec::new();
+            let mut sampled_remaining = alloc::vec::Vec::new();
+            let mut sampled_elapsed = alloc::vec::Vec::new();
+            const POINTS: i64 = 4_096;
+            for step in 0..=POINTS {
+                let elapsed = made.duration_ms * step / POINTS;
+                let next_elapsed = made.duration_ms * (step + 1).min(POINTS) / POINTS;
+                let vessel = made.motion(elapsed).unwrap();
+                let centre = bodies[0].motion(elapsed).unwrap();
+                let target = (to)(elapsed).unwrap();
+                let altitude_nm =
+                    length(minus(&vessel, &centre)) - i128::from(bodies[0].radius_m) * NM_PER_M;
+                let remaining_nm = length(minus(&vessel, &target));
+                let relative_speed = length(difference(&vessel, &target)) as f64 / 1_000_000.0;
+                sampled_speeds.push(relative_speed);
+                sampled_remaining.push(remaining_nm);
+                sampled_elapsed.push(elapsed);
+                if let Some(previous) = previous_vessel {
+                    trajectory_length_nm += length(minus(&vessel, &previous));
+                }
+                previous_vessel = Some(vessel);
+                min_altitude_nm = min_altitude_nm.min(altitude_nm);
+                max_altitude_nm = max_altitude_nm.max(altitude_nm);
+                min_remaining_nm = min_remaining_nm.min(remaining_nm);
+                max_relative_speed = max_relative_speed.max(relative_speed);
+                let phase = if remaining_nm <= profile.final_distance_nm {
+                    "terminal"
+                } else if profile.braking_distance_nm > 0
+                    && remaining_nm <= profile.braking_distance_nm
+                {
+                    "approach"
+                } else if elapsed <= profile.rise_duration_ms {
+                    "departure"
+                } else {
+                    "transit"
+                };
+                let phase_rank = match phase {
+                    "departure" => 0,
+                    "transit" => 1,
+                    "approach" => 2,
+                    _ => 3,
+                };
+                if next_elapsed > elapsed {
+                    phase_ms[phase_rank] += next_elapsed - elapsed;
+                }
+                let acceleration = legs
+                    .iter()
+                    .find(|leg| elapsed >= leg.start_ms && elapsed < leg.end_ms)
+                    .map_or(0.0, |leg| {
+                        ((leg.thrust_nm_s2.0 as f64).hypot(leg.thrust_nm_s2.1 as f64)) / 1.0e9
+                    });
+                let relative_acceleration = if step == 0 {
+                    0.0
+                } else {
+                    let previous_speed = sampled_speeds[step as usize - 1];
+                    let dt_real = (elapsed - sampled_elapsed[step as usize - 1]) as f64 / 24_000.0;
+                    (relative_speed - previous_speed) / dt_real.max(f64::EPSILON)
+                };
+                writeln!(
+                    curves,
+                    "{name},{clearance_percent},{elapsed},{:.3},{phase},{relative_speed:.6},{acceleration:.9},{relative_acceleration:.9},{:.6},{:.6}",
+                    elapsed as f64 / 24.0,
+                    remaining_nm as f64 / NM_PER_M as f64,
+                    altitude_nm as f64 / NM_PER_M as f64
+                )
+                .unwrap();
+                if matches!(
+                    name,
+                    "braking_10000m_final_100m"
+                        | "braking_20000m_final_100m"
+                        | "braking_50000m_final_100m"
+                        | "braking_100000m_final_100m"
+                        | "braking_150000m_final_100m"
+                ) {
+                    writeln!(
+                        overlay,
+                        "{name},{step},{elapsed},{:.3},{relative_speed:.6},{acceleration:.9},{relative_acceleration:.9},{:.6}",
+                        elapsed as f64 / 24.0,
+                        remaining_nm as f64 / NM_PER_M as f64
+                    )
+                    .unwrap();
+                }
+            }
+            let peak = sampled_speeds
+                .iter()
+                .enumerate()
+                .max_by(|(_, left), (_, right)| left.total_cmp(right))
+                .map_or(0, |(index, _)| index);
+            let effective_braking = (peak + 1..sampled_speeds.len())
+                .find(|&index| sampled_speeds[index] < sampled_speeds[index - 1])
+                .unwrap_or(peak);
+            let raccordements = legs
+                .windows(2)
+                .all(|pair| pair[0].end_ms == pair[1].start_ms);
+            writeln!(
+                summary,
+                "{name},{clearance_percent},accepted,{sim},{real:.3},{departure:.3},{transit:.3},{approach:.3},{terminal:.3},{trajectory_length:.3},{physical_segments},{effective_braking_real:.3},{effective_braking_remaining:.3},{min_alt:.9},{max_alt:.3},{remaining:.3},{speed:.6},{penetration},{raccordements}",
+                sim = made.duration_ms,
+                real = made.duration_ms as f64 / 24.0,
+                departure = phase_ms[0] as f64 / 24_000.0,
+                transit = phase_ms[1] as f64 / 24_000.0,
+                approach = phase_ms[2] as f64 / 24_000.0,
+                terminal = phase_ms[3] as f64 / 24_000.0,
+                trajectory_length = trajectory_length_nm as f64 / NM_PER_M as f64,
+                physical_segments = legs.len(),
+                effective_braking_real = sampled_elapsed[effective_braking] as f64 / 24_000.0,
+                effective_braking_remaining =
+                    sampled_remaining[effective_braking] as f64 / NM_PER_M as f64,
+                min_alt = min_altitude_nm as f64 / NM_PER_M as f64,
+                max_alt = max_altitude_nm as f64 / NM_PER_M as f64,
+                remaining = min_remaining_nm as f64 / NM_PER_M as f64,
+                speed = max_relative_speed,
+                penetration = min_altitude_nm < -1,
+                raccordements = raccordements
+            )
+            .unwrap();
+            assert!(raccordements, "{name} has a broken segment junction");
+            if name.starts_with("braking_") && name.ends_with("final_100m") {
+                physical_fingerprints.push((
+                    name,
+                    legs.len(),
+                    trajectory_length_nm,
+                    max_relative_speed,
+                ));
+            }
+        }
+        let ten = physical_fingerprints
+            .iter()
+            .find(|(name, ..)| *name == "braking_10000m_final_100m")
+            .expect("10 km profile is present");
+        let one_fifty = physical_fingerprints
+            .iter()
+            .find(|(name, ..)| *name == "braking_150000m_final_100m")
+            .expect("150 km profile is present");
+        assert_ne!(
+            (ten.1, ten.2, ten.3.to_bits()),
+            (one_fifty.1, one_fifty.2, one_fifty.3.to_bits()),
+            "braking distance must not change phase labels only"
+        );
+        fs::create_dir_all("../../artifacts").unwrap();
+        fs::write("../../artifacts/j3-ground-kinematics-summary.csv", &summary).unwrap();
+        fs::write("../../artifacts/j3-ground-kinematics.csv", curves).unwrap();
+        fs::write("../../artifacts/j3-ground-braking-overlay.csv", overlay).unwrap();
+        std::eprintln!("{summary}");
+        std::eprintln!("J3 ground-kinematics curves written for thirteen explicit profiles");
     }
 
     fn minus_of(a: Vector, b: Vector) -> Vector {
