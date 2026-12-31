@@ -11,8 +11,13 @@ use common::crews::{crews, root, world};
 use common::{ACCOUNT, Probe, open, world_rig_timed};
 use kernel::{EntityId, FactPayload};
 use protocol::message::{PilotState, ServerMessage};
+use server::world_port::WorldTime;
 
 fn rig_for(character: EntityId) -> common::WorldRig {
+    rig_for_at_rate(character, world().time)
+}
+
+fn rig_for_at_rate(character: EntityId, time: WorldTime) -> common::WorldRig {
     let probe = Probe {
         kernel: Arc::new(Mutex::new(world().kernel.clone())),
         calls: Arc::default(),
@@ -22,7 +27,51 @@ fn rig_for(character: EntityId) -> common::WorldRig {
         )])))),
         pause: Duration::ZERO,
     };
-    world_rig_timed(probe, world().time)
+    world_rig_timed(probe, time)
+}
+
+#[test]
+fn physical_pilot_projection_is_identical_at_the_same_simulated_time() {
+    let character = crews().players[0].0;
+    let current = rig_for_at_rate(character, world().time);
+    let historical = rig_for_at_rate(
+        character,
+        WorldTime {
+            k: 24,
+            ..world().time
+        },
+    );
+    let now = open(&current.server, 1);
+    let before = open(&historical.server, 1);
+    let simulated_ms = 31_250;
+    assert_eq!(
+        serde_json::to_value(now.conn.pilot_at(0, simulated_ms)).unwrap(),
+        serde_json::to_value(before.conn.pilot_at(0, simulated_ms)).unwrap(),
+    );
+}
+
+#[test]
+fn pilot_projection_moves_between_business_ticks_without_advancing_the_economy() {
+    let rig = rig_for(crews().players[0].0);
+    let client = open(&rig.server, 1);
+    let before = rig.server.current_tick().unwrap();
+    rig.clock.advance(2_500);
+    let (tick, world_ms) = rig.server.projection_time().unwrap();
+    assert_eq!((tick, world_ms), (before, 2_500));
+    let ServerMessage::Pilot {
+        tick: projected_tick,
+        time_ms: Some(projected_ms),
+        ..
+    } = client
+        .conn
+        .pilot_at(tick, world_ms)
+        .expect("pilot projection")
+    else {
+        panic!("a timed pilot projection");
+    };
+    assert_eq!(projected_tick, before);
+    assert_eq!(projected_ms, 2_500);
+    assert_eq!(rig.server.current_tick(), Some(before));
 }
 
 fn validator(path: &str) -> jsonschema::Validator {

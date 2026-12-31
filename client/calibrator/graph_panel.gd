@@ -138,7 +138,7 @@ func _screen(p: Vector2) -> Vector2:
 func _real_seconds(t: float) -> float:
 	var samples: Array = state.playback_samples()
 	if not state.capture_active or samples.is_empty():
-		return t / 24.0
+		return t / state.time_rate()
 	var left := 0
 	var right := samples.size() - 1
 	while left < right:
@@ -197,7 +197,9 @@ func _refresh() -> void:
 	if display_mode != "Tangage / roulis" and not state.capture_active:
 		for i in state.trajectories.size():
 			var trajectory: Dictionary = state.trajectories[i]
-			_add_curve(trajectory.get("diagnostic", {}).get("samples", []), str(trajectory.profile_id), COLORS[i % 4], false, 0, trajectory.get("diagnostic", {}))
+			var local: Dictionary = trajectory.get("local_3d", {})
+			var samples: Array = local.get("samples", []) if not local.is_empty() else trajectory.get("diagnostic", {}).get("samples", [])
+			_add_curve(samples, str(trajectory.profile_id), COLORS[i % 4], false, 0, trajectory.get("diagnostic", {}))
 	var captured: Array = state.imported_capture.get("samples", []) if state.capture_active else []
 	if display_mode == "Tangage / roulis":
 		var samples: Array = state.playback_samples()
@@ -222,7 +224,10 @@ func _add_curve(samples: Array, name: String, color: Color, captured: bool, axis
 		var value: Variant = null
 		match display_mode:
 			"Tangage / roulis":
-				var angles: Variant = attitudes[i].get("angles", []) if i < attitudes.size() else []
+				var angles: Variant = []
+				if i < attitudes.size():
+					var key := "vessel_angles" if not state.current_local_3d().is_empty() else "angles"
+					angles = attitudes[i].get(key, [])
 				if angles is Array and angles.size() == 3:
 					value = angles[axis]
 			"Altitude":
@@ -234,6 +239,9 @@ func _add_curve(samples: Array, name: String, color: Color, captured: bool, axis
 					var a: Variant = s.get("reconstructed_thrust_m_s2")
 					if a is Array and a.size() == 2:
 						value = Vector2(a[0], a[1]).length()
+				elif s.has("acceleration_xyz_m_s2"):
+					var a: Array = s.acceleration_xyz_m_s2
+					value = Vector3(float(a[0]), float(a[1]), float(a[2])).length()
 				elif i > 0:
 					var p: Dictionary = samples[i - 1]
 					var dt := (float(s.elapsed_ms) - float(p.elapsed_ms)) / 1000.0

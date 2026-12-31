@@ -64,8 +64,10 @@ func _read_loop() -> void:
 		if chunk.is_empty():
 			OS.delay_msec(10)
 			continue
+		var previous_size := pending.size()
 		pending.append_array(chunk)
-		var newline := pending.find(10)
+		# Search only newly received bytes while assembling a large JSONL response.
+		var newline := pending.find(10, previous_size)
 		while newline >= 0:
 			var line := pending.slice(0, newline).get_string_from_utf8()
 			pending = pending.slice(newline + 1)

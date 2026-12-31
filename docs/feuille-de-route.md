@@ -203,6 +203,16 @@ Liste unique (`docs/decisions/2026-12-17-derogations-de-phase.md`). Une ligne su
 | Petites quêtes en mini-scénarios : colis personnel, récompense en objet | phase en cours (3 bis) | `2026-12-18-petites-quetes-en-gabarits.md` |
 | Cantines : dispositions du mobilier et repas des passants, présentation locale validée par JF le 2026-12-21 | phase en cours (3 bis) | `specs/noyau/cantines-et-repas-des-passants.md` |
 
+### Navigation et pilotage — réorientation du 2026-12-29
+
+J1 (référentiels), J5.1 (captures), J5.1 bis (profils effectivement appliqués) et J5.2 (calibrateur autonome) ont été acceptés par JF ; J2 et J3 restent partiellement validés. J5.3 dispose d'exports d'indicateurs dans le calibrateur, sans validation d'un registre exhaustif. J5.4 dispose du visualiseur et de tests ciblés, mais reste en validation graphique et fonctionnelle. Ces états distinguent les validations de JF de la présence du code.
+
+La première boucle de correction du départ Baïkonour → Kourou reste ouverte dans le worktree isolé. Les anciens sous-jalons J5.4 bis.3b.2 à 3b.6 et les seules fonctions indispensables de J5.4 bis.4 à bis.6 sont fusionnés dans cette boucle : calcul physique par le noyau, rejeu des règles de pilotage Godot, modification locale des consignes, comparaison avec la référence et vérification sur capture réelle. Le contrat 3b.1 (`artifacts/j5.4bis.3b/contrat-rejeu.md`) reste une référence technique. Les premiers essais en calibrateur permettent de régler hauteur et durée de dégagement, sustentation, déclenchement et vitesse de rotation ; ils ne constituent pas encore une correction intégrée au jeu ni une validation de sécurité du quai. Un cap initial à plus de 90° de la verticale locale rend incompatible une montée strictement verticale et l'exigence de vitesse longitudinale jamais négative avant réalignement : cette contrainte physique doit être arbitrée sur le cas réel avant l'intégration. J2 bis, J3 complémentaire, J4, J5.5 et J6 restent suspendus. Le noyau reste l'unique autorité physique ; les captures historiques, les retournements et les profils de production sont conservés.
+
+Priorité P0 décidée le 30 décembre 2026 : découpler commandes, projections, échéances physiques et ticks métier pour le temps réel ×1. La calibration des trajectoires et attitudes reste suspendue jusqu'à validation de ce prérequis par JF. Les publications réseau restent à 2,5 s réelles au plus et les ticks métier à 60 s simulées. Les transitions automatiques de vol et de saut à échéance physique passent les tests Rust ciblés ; une reprise depuis une copie de la sauvegarde existante n'a montré ni recul de tick ni doublon de fait. Le contrôle intermédiaire reste en échec, notamment sur les tests Godot de vol ; les alarmes de freinage manuel et l'évitement de surface restent cadencés par les ticks métier. P0 n'est pas déclaré validé.
+
+La chaîne de travail retenue est : comportement observé → anomalie datée → décision responsable → règle et fonction → comportement attendu → essai local réversible → rejeu comparatif → règle générale → modification du composant responsable → régressions. Aucun réglage empirique des constantes ne tient lieu d'analyse causale.
+
 ## Phases
 
 ### Phase 0 — Fondations

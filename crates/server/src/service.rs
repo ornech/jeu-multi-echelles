@@ -4,7 +4,8 @@
 //! file carries it. Answers are views or refusals reduced to their reason. The kernel's log is
 //! the only memory of intents: this layer keeps none.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kernel::{Claim, EntityId, Intent};
@@ -15,6 +16,7 @@ use protocol::message::{
     VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
+use tokio::sync::Notify;
 
 use crate::clock::Clock;
 use crate::logging::{Category, Level, Logs};
@@ -27,6 +29,12 @@ pub(crate) struct World {
     // One lock for the whole world: the consultation of an intent and its submission happen
     // under the same guard, so two sessions cannot both find an identifier unknown.
     pub(crate) port: Mutex<Box<dyn WorldPort>>,
+    /// Wake the physical deadline timer when a command changes the next deadline.
+    pub(crate) interactive_changed: Notify,
+    /// Ephemeral, local-only diagnostic. No route trace enters the persisted world.
+    pub(crate) route_diagnostics_enabled: AtomicBool,
+    pub(crate) route_cache:
+        Mutex<BTreeMap<(u64, i64), Option<Vec<kernel::NavigationRouteDecision>>>>,
     pub(crate) layouts: Option<PlaceLayouts>,
     /// What the client shows of each catalogue object.
     pub(crate) items: world::item_looks::ItemLooks,
@@ -555,7 +563,29 @@ pub(crate) fn handle(
                 None
             };
             let reached = world.reached.load(Ordering::SeqCst);
-            let intent_tick = world.time.tick_at(clock.now_ms()).max(reached);
+            let clock_ms = clock.now_ms();
+            let intent_tick = world.time.tick_at(clock_ms).max(reached);
+            let Some(world_ms) = world
+                .time
+                .simulation_ms(clock_ms)
+                .and_then(|ms| i64::try_from(ms).ok())
+            else {
+                return refusal(request, "world.time_overflow");
+            };
+            // Catch up business ticks before recording any sub-tick physical transition.
+            if intent_tick > reached {
+                if let Err(error) = port.advance_to(intent_tick) {
+                    return refusal(request, &error);
+                }
+                if let Err(error) = port.advance_port_police(intent_tick, world.time) {
+                    return refusal(request, &error);
+                }
+                world.settle(&mut **port, intent_tick);
+                world.reached.store(intent_tick, Ordering::SeqCst);
+            }
+            if let Err(error) = port.advance_interactive_to(world_ms) {
+                return refusal(request, &error);
+            }
             let answer = submit(&mut **port, world.time, intent_tick, character, body, logs);
             if world.persist(&**port, None).is_err() {
                 return refusal(request, "world.persistence_io");
@@ -598,6 +628,7 @@ pub(crate) fn handle(
                     format_args!("Intention de la requête {request} refusée ({reason})",),
                 );
             }
+            world.interactive_changed.notify_one();
             answer
         }
         Signed::Query(QueryBody::Position { request }) => match port.where_am_i(character) {

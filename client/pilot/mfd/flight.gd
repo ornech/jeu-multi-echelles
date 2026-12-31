@@ -22,6 +22,79 @@ static func state(flight: Dictionary, time_ms: float) -> Dictionary:
 			"thrust": Vector2.ZERO if bool(flight.get("emerged", false)) else Vector2(now[4], now[5])}
 
 
+## Whether `flight` goes from one unaligned ground place to another on the same body.
+static func is_surface_flight(sky: SkyState, flight: Dictionary) -> bool:
+	var body := str(flight.get("from_body", ""))
+	if body.is_empty() or body != str(flight.get("to_body", "")) or not sky.bodies.has(body):
+		return false
+	var from := sky.dock_named(str(flight.get("from", "")))
+	var to := sky.dock_named(str(flight.get("to", "")))
+	return from.has("stand") and to.has("stand") \
+			and str(from.get("body", "")) == body and str(to.get("body", "")) == body \
+			and not bool(from.stand.get("aligned", false)) \
+			and not bool(to.stand.get("aligned", false))
+
+
+## A raw motion seen from the surface of `body`: translation is removed from position and velocity,
+## rotation is removed from velocity, and thrust is only rotated. Raw coordinates are subtracted
+## before becoming Vector2 values so a distant body does not lose precision.
+static func surface_motion(sky: SkyState, body: String, motion: PackedFloat64Array, time_ms: float) -> Dictionary:
+	var relative := body_relative_motion(sky, body, motion, time_ms)
+	var relative_position: Vector2 = relative.position
+	var relative_velocity: Vector2 = relative.velocity
+	var angle := sky.spin(sky.bodies[body], time_ms)
+	var basis := -angle
+	return {"position": relative_position.rotated(basis),
+			"velocity": (relative_velocity - sky.ground(body, relative_position)).rotated(basis),
+			"thrust": Vector2(motion[4], motion[5]).rotated(basis) if motion.size() > 5 else Vector2.ZERO}
+
+
+## A raw motion in inertial axes centred on `body`, without rotating the axes.
+static func body_relative_motion(sky: SkyState, body: String, motion: PackedFloat64Array,
+		_time_ms: float) -> Dictionary:
+	var centre := sky.carried(body, _time_ms)
+	return {"position": Vector2(motion[0] - centre[0], motion[1] - centre[1]),
+			"velocity": Vector2(motion[2] - centre[2], motion[3] - centre[3]),
+			"thrust": Vector2(motion[4], motion[5]) if motion.size() > 5 else Vector2.ZERO}
+
+
+static func surface_flight_state(sky: SkyState, body: String, flight: Dictionary,
+			time_ms: float) -> Dictionary:
+	return surface_motion(sky, body, exact(flight, time_ms), time_ms)
+
+
+static func surface_course_state(sky: SkyState, body: String, time_ms: float) -> Dictionary:
+	return surface_motion(sky, body, sky.course(time_ms), time_ms)
+
+
+static func body_relative_flight_state(sky: SkyState, body: String, flight: Dictionary,
+			time_ms: float) -> Dictionary:
+	return body_relative_motion(sky, body, exact(flight, time_ms), time_ms)
+
+
+static func body_relative_course_state(sky: SkyState, body: String, time_ms: float) -> Dictionary:
+	return body_relative_motion(sky, body, sky.course(time_ms), time_ms)
+
+
+## The approach data in the rotating surface frame, including relative velocity to the moving place.
+static func surface_approach(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var body := str(flight.get("to_body", ""))
+	var own := surface_course_state(sky, body, time_ms)
+	var target := surface_motion(sky, body, _goal(sky, flight, time_ms), time_ms)
+	var sight: Vector2 = target.position - own.position
+	return {"own": own, "target": target, "sight": sight,
+			"velocity": target.velocity - own.velocity, "distance": sight.length()}
+
+
+static func body_relative_approach(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var body := str(flight.get("to_body", ""))
+	var own := body_relative_course_state(sky, body, time_ms)
+	var target := body_relative_motion(sky, body, _goal(sky, flight, time_ms), time_ms)
+	var sight: Vector2 = target.position - own.position
+	return {"own": own, "target": target, "sight": sight,
+			"velocity": target.velocity - own.velocity, "distance": sight.length()}
+
+
 ## `state` in doubles, as a motion of motion.gd followed by its acceleration: along the legs the kernel
 ## flies (trajectoire-a-bascule-libre.md, 3.6), straight on without thrust past the end of the flight.
 static func exact(flight: Dictionary, time_ms: float) -> PackedFloat64Array:

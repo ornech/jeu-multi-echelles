@@ -65,6 +65,23 @@ pub struct GroundKinematicProfile {
     pub final_step_count: i128,
 }
 
+/// Local calibration of the departure of a surface-to-surface hop. Never persisted.
+/// A zero hover preserves the historical trajectory exactly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepartureCalibration {
+    pub lift_height_m: i64,
+    pub lift_duration_ms: i64,
+    pub hover_duration_ms: i64,
+}
+
+impl DepartureCalibration {
+    pub fn valid(self) -> bool {
+        (1..=1_000).contains(&self.lift_height_m)
+            && (1..=600_000).contains(&self.lift_duration_ms)
+            && (0..=600_000).contains(&self.hover_duration_ms)
+    }
+}
+
 impl GroundKinematicProfile {
     pub const REFERENCE: Self = Self {
         rise_duration_ms: 60_000,
@@ -149,6 +166,7 @@ pub(crate) struct Route<'a> {
     pub(crate) acceleration_mm_s2: i64,
     pub(crate) ground_clearance_percent: i128,
     pub(crate) ground_kinematics: GroundKinematicProfile,
+    pub(crate) departure_calibration: Option<DepartureCalibration>,
 }
 
 impl<'a> Route<'a> {
@@ -158,6 +176,7 @@ impl<'a> Route<'a> {
             acceleration_mm_s2,
             ground_clearance_percent: 0,
             ground_kinematics: GroundKinematicProfile::REFERENCE,
+            departure_calibration: None,
         }
         .with_ground_clearance_percent(DEFAULT_GROUND_CLEARANCE_PERCENT)
         .expect("the default ground clearance is valid")
@@ -182,6 +201,17 @@ impl<'a> Route<'a> {
             return None;
         }
         self.ground_kinematics = profile;
+        Some(self)
+    }
+
+    pub(crate) fn with_departure_calibration(
+        mut self,
+        calibration: Option<DepartureCalibration>,
+    ) -> Option<Self> {
+        if calibration.is_some_and(|candidate| !candidate.valid()) {
+            return None;
+        }
+        self.departure_calibration = calibration;
         Some(self)
     }
 }
@@ -238,13 +268,24 @@ enum Bearing<'a> {
 }
 
 impl Route<'_> {
-    /// The trip between two moving ends, from a time of the world.
+    #[cfg(test)]
     pub(crate) fn plan(
         &self,
         from: &Stop<'_>,
         to: &Stop<'_>,
         departure_ms: i64,
     ) -> Result<Trajectory, SpaceError> {
+        self.plan_with_decision(from, to, departure_ms)
+            .map(|(trajectory, _)| trajectory)
+    }
+
+    /// The trip between two moving ends and the construction branch used for diagnosis.
+    pub(crate) fn plan_with_decision(
+        &self,
+        from: &Stop<'_>,
+        to: &Stop<'_>,
+        departure_ms: i64,
+    ) -> Result<(Trajectory, &'static str), SpaceError> {
         let start = (from.motion)(departure_ms)?;
         let turned = match from.manner {
             Manner::Turning => turn(start, &(to.motion)(departure_ms)?, self.acceleration_mm_s2)?,
@@ -254,14 +295,14 @@ impl Route<'_> {
             && core::ptr::eq(body, other)
             && let Some(made) = self.hop(from, to, body, departure_ms)?
         {
-            return Ok(made);
+            return Ok((made, "ground_hop"));
         }
         let begun = turned.unwrap_or_else(|| Trajectory::starting(start));
         if let Some(made) = self.eased(begun.clone(), from, to, departure_ms)? {
-            return Ok(made);
+            return Ok((made, "eased"));
         }
         let rest = self.clear(begun.end()?, departure_ms + begun.duration_ms, to.motion, 0)?;
-        Ok(begun.then(rest))
+        Ok((begun.then(rest), "clearance_fallback"))
     }
 
     /// The trip already begun, with its gentle ends; none when the thrust cannot hold them, or
@@ -918,6 +959,14 @@ mod tests {
 
     const DAY_NDEG: i64 = 360_000_000_000;
 
+    fn reference_time_rate() -> f64 {
+        let parameters: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../data/monde-reference/parametres/temps.json"
+        ))
+        .expect("world time parameters");
+        parameters["k"].as_f64().expect("world time rate")
+    }
+
     /// Reproducible pseudo-random integer from `low` to `high` (no global generator).
     fn between(i: u64, k: u64, low: i64, high: i64) -> i64 {
         let sample = philox4x64_10([i, k, 0, 0], [29, 5])[0];
@@ -1311,7 +1360,7 @@ mod tests {
                 writeln!(
                     samples,
                     "{percent},{elapsed},{:.3},{:.3},{:.3},{:.3}",
-                    elapsed as f64 / 24.0,
+                    elapsed as f64 / reference_time_rate(),
                     altitude_nm as f64 / NM_PER_M as f64,
                     distance_nm as f64 / NM_PER_M as f64,
                     speed as f64 / 1_000_000.0
@@ -1326,17 +1375,17 @@ mod tests {
             writeln!(summary,
                 "{percent},accepted,{sim},{real:.3},{length},{min},{max},{distance},{n0},{n0r:.3},{n1},{n1r:.3},{n2},{n2r:.3},{n3},{n3r:.3},{n4},{n4r:.3},{n5},{n5r:.3},{penetration},{raccordements}",
                 sim = made.duration_ms,
-                real = made.duration_ms as f64 / 24.0,
+                real = made.duration_ms as f64 / reference_time_rate(),
                 length = length_nm as f64 / NM_PER_M as f64,
                 min = min_altitude_nm as f64 / NM_PER_M as f64,
                 max = max_altitude_nm as f64 / NM_PER_M as f64,
                 distance = min_distance_nm as f64 / NM_PER_M as f64,
-                n0 = near[0], n0r = near[0] as f64 / 24.0,
-                n1 = near[1], n1r = near[1] as f64 / 24.0,
-                n2 = near[2], n2r = near[2] as f64 / 24.0,
-                n3 = near[3], n3r = near[3] as f64 / 24.0,
-                n4 = near[4], n4r = near[4] as f64 / 24.0,
-                n5 = near[5], n5r = near[5] as f64 / 24.0,
+                n0 = near[0], n0r = near[0] as f64 / reference_time_rate(),
+                n1 = near[1], n1r = near[1] as f64 / reference_time_rate(),
+                n2 = near[2], n2r = near[2] as f64 / reference_time_rate(),
+                n3 = near[3], n3r = near[3] as f64 / reference_time_rate(),
+                n4 = near[4], n4r = near[4] as f64 / reference_time_rate(),
+                n5 = near[5], n5r = near[5] as f64 / reference_time_rate(),
                 penetration = min_altitude_nm < 0,
                 raccordements = raccordements).unwrap();
             assert!(raccordements, "{percent}% has a broken segment junction");
@@ -1556,13 +1605,14 @@ mod tests {
                     0.0
                 } else {
                     let previous_speed = sampled_speeds[step as usize - 1];
-                    let dt_real = (elapsed - sampled_elapsed[step as usize - 1]) as f64 / 24_000.0;
+                    let dt_real = (elapsed - sampled_elapsed[step as usize - 1]) as f64
+                        / (1_000.0 * reference_time_rate());
                     (relative_speed - previous_speed) / dt_real.max(f64::EPSILON)
                 };
                 writeln!(
                     curves,
                     "{name},{clearance_percent},{elapsed},{:.3},{phase},{relative_speed:.6},{acceleration:.9},{relative_acceleration:.9},{:.6},{:.6}",
-                    elapsed as f64 / 24.0,
+                    elapsed as f64 / reference_time_rate(),
                     remaining_nm as f64 / NM_PER_M as f64,
                     altitude_nm as f64 / NM_PER_M as f64
                 )
@@ -1578,7 +1628,7 @@ mod tests {
                     writeln!(
                         overlay,
                         "{name},{step},{elapsed},{:.3},{relative_speed:.6},{acceleration:.9},{relative_acceleration:.9},{:.6}",
-                        elapsed as f64 / 24.0,
+                        elapsed as f64 / reference_time_rate(),
                         remaining_nm as f64 / NM_PER_M as f64
                     )
                     .unwrap();
@@ -1599,14 +1649,14 @@ mod tests {
                 summary,
                 "{name},{clearance_percent},accepted,{sim},{real:.3},{departure:.3},{transit:.3},{approach:.3},{terminal:.3},{trajectory_length:.3},{physical_segments},{effective_braking_real:.3},{effective_braking_remaining:.3},{min_alt:.9},{max_alt:.3},{remaining:.3},{speed:.6},{penetration},{raccordements}",
                 sim = made.duration_ms,
-                real = made.duration_ms as f64 / 24.0,
-                departure = phase_ms[0] as f64 / 24_000.0,
-                transit = phase_ms[1] as f64 / 24_000.0,
-                approach = phase_ms[2] as f64 / 24_000.0,
-                terminal = phase_ms[3] as f64 / 24_000.0,
+                real = made.duration_ms as f64 / reference_time_rate(),
+                departure = phase_ms[0] as f64 / (1_000.0 * reference_time_rate()),
+                transit = phase_ms[1] as f64 / (1_000.0 * reference_time_rate()),
+                approach = phase_ms[2] as f64 / (1_000.0 * reference_time_rate()),
+                terminal = phase_ms[3] as f64 / (1_000.0 * reference_time_rate()),
                 trajectory_length = trajectory_length_nm as f64 / NM_PER_M as f64,
                 physical_segments = legs.len(),
-                effective_braking_real = sampled_elapsed[effective_braking] as f64 / 24_000.0,
+                effective_braking_real = sampled_elapsed[effective_braking] as f64 / (1_000.0 * reference_time_rate()),
                 effective_braking_remaining =
                     sampled_remaining[effective_braking] as f64 / NM_PER_M as f64,
                 min_alt = min_altitude_nm as f64 / NM_PER_M as f64,

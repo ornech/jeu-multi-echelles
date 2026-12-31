@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-kernel = { path = "../kernel" }
+kernel = { path = "../kernel", features = ["local-3d-experiment"] }
 server = { path = "../server" }
 serde_json = "1.0.154"
 serde = { version = "1.0.229", features = ["derive"] }

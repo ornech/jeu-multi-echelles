@@ -39,11 +39,20 @@ func _run() -> void:
 			if scroll_child:
 				continue
 			if control.visible and not screen.encloses(control.get_global_rect()):
-				printerr("J5.4 off-screen: ", control.name, " rect=", control.get_global_rect(), " screen=", screen, " at ", viewport_size)
+				printerr("J5.4 off-screen: ", control.name, " rect=", control.get_global_rect(), " screen=", screen, " at ", viewport_size,
+					" text=", control.text if control is Label else "")
 				quit(1)
 				return
 		if viewport.gui_get_focus_owner() == null:
 			printerr("J5.4 no focused control at ", viewport_size)
+			quit(1)
+			return
+		var parameter_rect: Rect2 = scene.parameters_panel.get_global_rect()
+		var graph_rect: Rect2 = scene.charts_panel.get_global_rect()
+		var instrument_rect: Rect2 = scene.instruments_panel.get_global_rect()
+		if parameter_rect.intersects(graph_rect) or instrument_rect.intersects(graph_rect):
+			printerr("J5.4 overlapping panels at ", viewport_size, ": parameters=", parameter_rect,
+				" instruments=", instrument_rect, " bottom=", graph_rect)
 			quit(1)
 			return
 		scene.queue_free()

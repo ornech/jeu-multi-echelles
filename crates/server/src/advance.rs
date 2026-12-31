@@ -54,13 +54,24 @@ impl Server {
                 failures: Vec::new(),
             });
         };
-        let now = world.time.tick_at(self.clock().now_ms());
+        let clock_ms = self.clock().now_ms();
+        let now = world.time.tick_at(clock_ms);
+        let world_ms = world
+            .time
+            .simulation_ms(clock_ms)
+            .and_then(|ms| i64::try_from(ms).ok())
+            .ok_or_else(|| "world.time_overflow".to_owned())?;
         if now == u64::MAX {
             return Err("world.time_overflow".to_owned());
         }
         let mut port = world.port.lock().expect("world lock");
         let reached = world.reached.load(Ordering::SeqCst);
         if now <= reached {
+            if port.advance_interactive_to(world_ms)? {
+                world.persist(&**port, None)?;
+                drop(port);
+                self.reached_tick(reached);
+            }
             return Ok(Step {
                 reached,
                 caught_up: true,
@@ -70,6 +81,9 @@ impl Server {
         let target = now.min(reached.saturating_add(CATCH_UP_SLICE));
         let failures = port.advance_to(target)?;
         port.advance_port_police(target, world.time)?;
+        if target == now {
+            port.advance_interactive_to(world_ms)?;
+        }
         world.settle(&mut **port, target);
         world.persist(&**port, None)?;
         world.reached.store(target, Ordering::SeqCst);
@@ -82,6 +96,28 @@ impl Server {
             caught_up: target == now,
             failures,
         })
+    }
+
+    fn next_interactive_wait_ms(&self) -> Option<u64> {
+        if self.observatory_paused() {
+            return None;
+        }
+        let world = self.world()?;
+        let clock_ms = self.clock().now_ms();
+        let current = world.time.simulation_ms(clock_ms)?;
+        let due = world.port.lock().ok()?.next_interactive_due_ms()?;
+        let due = u64::try_from(due).ok()?;
+        Some(
+            due.saturating_sub(current)
+                .div_ceil(world.time.k.max(1))
+                .max(1),
+        )
+    }
+
+    fn next_business_wait_ms(&self, time: WorldTime) -> Option<u64> {
+        let current = time.simulation_ms(self.clock().now_ms())?;
+        let remaining = time.region_tick_ms - current % time.region_tick_ms;
+        Some(remaining.div_ceil(time.k.max(1)).max(1))
     }
 }
 
@@ -107,6 +143,17 @@ pub async fn run(server: Arc<Server>, logs: Logs) -> Result<(), String> {
             }
             tokio::task::yield_now().await;
         }
-        tokio::time::sleep(period).await;
+        let until_event = server.next_interactive_wait_ms().unwrap_or(u64::MAX);
+        let until_business = server
+            .next_business_wait_ms(time)
+            .unwrap_or(period_ms(time));
+        let delay = period.min(Duration::from_millis(until_event.min(until_business)));
+        let Some(world) = server.world() else {
+            return Ok(());
+        };
+        tokio::select! {
+            _ = tokio::time::sleep(delay) => {},
+            _ = world.interactive_changed.notified() => {},
+        }
     }
 }

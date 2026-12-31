@@ -188,6 +188,47 @@
           "type": "boolean",
           "description": "A tug keeps the vessel off the ground and brings it to its destination (specs/noyau/pilotage-auto-manuel.md, section 4.5). Absent means false."
         },
+        "ground_profile_id": { "type": "string" },
+        "ground_clearance_percent": { "type": "integer" },
+        "braking_distance_m": { "type": "integer" },
+        "final_distance_m": { "type": "integer" },
+        "held_thrust_tenths": { "type": "integer" },
+        "ground_profile_snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "ground_clearance_percent", "rise_duration_ms", "departure_climb_ratio", "arrival_descent_ratio", "held_thrust_tenths", "fold_share", "longest_fold_ms", "braking_distance_nm", "final_distance_nm", "final_entry_speed_um_s", "final_step_count"],
+          "properties": {
+            "id": { "type": "string" },
+            "ground_clearance_percent": { "type": "string" },
+            "rise_duration_ms": { "type": "integer" },
+            "departure_climb_ratio": { "type": "string" },
+            "arrival_descent_ratio": { "type": "string" },
+            "held_thrust_tenths": { "type": "string" },
+            "fold_share": { "type": "integer" },
+            "longest_fold_ms": { "type": "integer" },
+            "braking_distance_nm": { "type": "string" },
+            "final_distance_nm": { "type": "string" },
+            "final_entry_speed_um_s": { "type": "string" },
+            "final_step_count": { "type": "string" }
+          }
+        },
+        "route_decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "branch", "first_segment_index", "last_segment_index", "acceleration_mm_s2", "ground_clearance_percent", "profile_id"],
+            "properties": {
+              "source": { "type": "string" },
+              "branch": { "type": "string" },
+              "first_segment_index": { "type": "integer" },
+              "last_segment_index": { "type": "integer" },
+              "acceleration_mm_s2": { "type": "integer" },
+              "ground_clearance_percent": { "type": "string" },
+              "profile_id": { "type": "string" }
+            }
+          }
+        },
         "manual": {
           "type": "object",
           "additionalProperties": false,

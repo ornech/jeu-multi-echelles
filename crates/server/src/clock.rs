@@ -51,6 +51,19 @@ impl ResumedClock {
             offset_ms,
         })
     }
+
+    /// Resumes a clean stop at its exact simulated time, including the fraction of a business tick.
+    pub fn from_world_ms(world_ms: u64, k: u64) -> Result<Self, String> {
+        if k == 0 {
+            return Err("world.time_invalid".to_owned());
+        }
+        let offset = u128::from(world_ms).div_ceil(u128::from(k));
+        let offset_ms = u64::try_from(offset).map_err(|_| "world.time_overflow")?;
+        Ok(Self {
+            inner: MonotonicClock::new(),
+            offset_ms,
+        })
+    }
 }
 
 impl Clock for ResumedClock {

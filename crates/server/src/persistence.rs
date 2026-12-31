@@ -19,6 +19,9 @@ struct SavedRun {
     head: String,
     facts: Vec<String>,
     clean_tick: Option<u64>,
+    /// Optional sub-tick clock anchor for a clean shutdown. Older saves omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clean_world_ms: Option<u64>,
     /// The users the run was opened with: the zero state depends on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     users: Vec<Seat>,
@@ -68,6 +71,7 @@ pub struct Store {
     run: u64,
     users: Vec<Seat>,
     zero_hash: String,
+    resume_world_ms: Option<u64>,
     _lock: File,
 }
 
@@ -107,6 +111,7 @@ impl Store {
                 run: 1,
                 users: users.to_vec(),
                 zero_hash,
+                resume_world_ms: None,
                 _lock: lock,
             };
             store.save(zero.fact_log(), None)?;
@@ -146,6 +151,7 @@ impl Store {
             return Err("world.persistence_tick".to_owned());
         }
         let resumed = saved.clean_tick.unwrap_or(last);
+        let resume_world_ms = saved.clean_world_ms;
         let expected_head = log.head();
         let kernel = Kernel::restore(snapshot, log, expected_head)
             .map_err(|_| "world.persistence_replay".to_owned())?;
@@ -155,6 +161,7 @@ impl Store {
                 run: saved.run,
                 users: saved.users,
                 zero_hash,
+                resume_world_ms,
                 _lock: lock,
             },
             kernel,
@@ -164,6 +171,19 @@ impl Store {
 
     /// Atomically replaces the persisted FactLog. `clean_tick` is present only at clean stop.
     pub fn save(&self, log: &FactLog, clean_tick: Option<u64>) -> Result<(), String> {
+        self.save_at(log, clean_tick, None)
+    }
+
+    pub fn resume_world_ms(&self) -> Option<u64> {
+        self.resume_world_ms
+    }
+
+    pub fn save_at(
+        &self,
+        log: &FactLog,
+        clean_tick: Option<u64>,
+        clean_world_ms: Option<u64>,
+    ) -> Result<(), String> {
         let facts = log
             .iter()
             .map(|fact| {
@@ -182,6 +202,7 @@ impl Store {
             head: log.head().to_hex(),
             facts,
             clean_tick,
+            clean_world_ms,
             users: self.users.clone(),
         };
         atomic_write(
@@ -230,6 +251,7 @@ impl Store {
             head: zero.fact_log().head().to_hex(),
             facts,
             clean_tick: None,
+            clean_world_ms: None,
             users: users.to_vec(),
         };
         replace_run(root, &old, &next)?;

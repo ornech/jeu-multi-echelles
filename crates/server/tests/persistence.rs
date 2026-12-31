@@ -332,18 +332,20 @@ fn saved_fact_log_resumes_and_reset_returns_to_t0() {
     assert_eq!(tick, 3);
     assert_eq!(resumed.fact_log().head(), head);
     store
-        .save(resumed.fact_log(), Some(10))
+        .save_at(resumed.fact_log(), Some(10), Some(600_275))
         .expect("clean stop");
     drop(store);
     let (store, resumed, tick) =
         Store::open(&state, zero.clone(), &snapshot).expect("clean resume");
     assert_eq!(tick, 10);
+    assert_eq!(store.resume_world_ms(), Some(600_275));
     store
         .save(resumed.fact_log(), None)
         .expect("crash after write");
     drop(store);
     let (store, _, tick) = Store::open(&state, zero.clone(), &snapshot).expect("crash resume");
     assert_eq!(tick, 3);
+    assert_eq!(store.resume_world_ms(), None);
     drop(store);
 
     let current = state.join("current.json");

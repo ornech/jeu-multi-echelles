@@ -82,6 +82,9 @@ var turn := Basis.IDENTITY
 ## The axes of the vessel in the scene.
 var attitude := Basis.IDENTITY
 var capture_enabled := false
+var steering_decision: Dictionary = {}
+## In-memory calibrator only; the game leaves this empty and follows its historical rules.
+var calibration: Dictionary = {}
 ## Diagnostic only: the requested camera pose before the existing smoothing.
 var capture_target_aim := Vector2.ZERO
 var capture_target_basis := Basis.IDENTITY
@@ -324,20 +327,36 @@ static func on_ground(away: Vector3, radius_m: float, height_m: float) -> Transf
 ## below; at once with no rate, after a pause or when `cut`. A vessel that `leaves` its berth turns
 ## fast, before it has gone any way: it never backs out.
 func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool, leaves: bool) -> void:
+	var aim_before := _shown_aim
+	var roll_before := _roll
+	var level_before := _level
+	var turn_rate_before := _turn_rate
+	var roll_rate_before := _roll_rate
 	var rate := float(settings.get("camera_turn_deg_s", 0))
 	var gain := float(settings.get("camera_gain_deg_s2", 0))
 	if leaves:
 		rate = float(settings.camera_leave.turn_deg_s)
 		gain = float(settings.camera_leave.gain_deg_s2)
+	if not calibration.is_empty():
+		rate = float(calibration.get("turn_limit_deg_s", rate))
+		gain = float(calibration.get("angular_gain_deg_s2", gain))
 	var at_once := cut or rate <= 0.0 or elapsed_ms > PAUSE_MS or _shown_aim.is_zero_approx()
 	if at_once:
 		_shown_aim = wanted.normalized()
 		_turn_rate = 0.0
 	else:
-		var turn := swung(rad_to_deg(_shown_aim.angle_to(wanted)), _turn_rate, elapsed_ms, rate, gain)
+		var left := rad_to_deg(_shown_aim.angle_to(wanted))
+		var direction := int(calibration.get("turn_direction", 0))
+		if direction > 0 and left < 0.0:
+			left += 360.0
+		elif direction < 0 and left > 0.0:
+			left -= 360.0
+		var turn := swung(left, _turn_rate, elapsed_ms, rate, gain)
 		_shown_aim = _shown_aim.rotated(deg_to_rad(turn[0])).normalized()
 		_turn_rate = turn[1]
 	_level = level(_shown_aim, down, _level)
+	if calibration.has("roll_target_deg"):
+		_level = float(calibration.roll_target_deg)
 	if at_once:
 		_roll = _level
 		_roll_rate = 0.0
@@ -345,6 +364,42 @@ func _steer(wanted: Vector2, down: Vector2, elapsed_ms: float, cut: bool, leaves
 		var roll := swung(_level - _roll, _roll_rate, elapsed_ms, rate, gain)
 		_roll += roll[0]
 		_roll_rate = roll[1]
+	if capture_enabled:
+		var rotation := rad_to_deg(aim_before.angle_to(_shown_aim)) if not aim_before.is_zero_approx() else 0.0
+		var left := _shown_aim.normalized().cross(down)
+		var threshold := down.length() * LEVEL
+		var level_reason := "horizon_deadband_hold" if absf(left) <= threshold \
+				else "body_on_left" if left > 0.0 else "body_on_right"
+		var target_changed := _level != level_before
+		var motion_significant := at_once or absf(rotation) >= 1.0 or absf(_roll - roll_before) >= 1.0
+		steering_decision = {
+			"origin": "Windshield._steer",
+			"trigger": "cut" if cut else "pause" if elapsed_ms > PAUSE_MS else "departure" if leaves else "continuous",
+			"significant_change": motion_significant or target_changed,
+			"motion_significant": motion_significant,
+			"roll_target_changed": target_changed,
+			"roll_target_decision": {
+				"origin": "Windshield.level", "reason": level_reason,
+				"aim_used_xy": [_shown_aim.x, _shown_aim.y],
+				"down_used_xy": [down.x, down.y],
+				"cross_scene": left, "threshold_scene": threshold,
+				"cross_over_down_length": left / down.length() if down.length() > 0.0 else null,
+				"previous_target_deg": level_before, "selected_target_deg": _level,
+			},
+			"snap": at_once, "elapsed_real_ms": elapsed_ms,
+			"target_xy": [wanted.x, wanted.y],
+			"aim_before_xy": [aim_before.x, aim_before.y],
+			"aim_after_xy": [_shown_aim.x, _shown_aim.y],
+			"axis": "view_plane_normal", "rotation_deg": rotation,
+			"turn_rate_before_deg_s": turn_rate_before,
+			"turn_rate_after_deg_s": _turn_rate,
+			"turn_limit_deg_s": rate, "angular_gain_deg_s2": gain,
+			"down_xy": [down.x, down.y], "roll_target_deg": _level,
+			"calibration": calibration.duplicate(true),
+			"roll_before_deg": roll_before, "roll_after_deg": _roll,
+			"roll_rate_before_deg_s": roll_rate_before,
+			"roll_rate_after_deg_s": _roll_rate, "roll_axis": "camera_forward",
+		}
 
 
 ## The roll, in degrees, that keeps the body at offset `down` below a camera looking along `aim`:

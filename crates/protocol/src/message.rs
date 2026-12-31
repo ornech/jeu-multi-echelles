@@ -1288,6 +1288,21 @@ pub struct PilotFlight {
     pub held_thrust_tenths: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground_profile_snapshot: Option<GroundProfileSnapshot>,
+    /// Local opt-in diagnostic, present only when the kernel reconstruction matches this flight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route_decisions: Option<Vec<RouteDecision>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteDecision {
+    pub source: String,
+    pub branch: String,
+    pub first_segment_index: usize,
+    pub last_segment_index: usize,
+    pub acceleration_mm_s2: i64,
+    pub ground_clearance_percent: String,
+    pub profile_id: String,
 }
 
 /// Optional local diagnostic snapshot; a current client can also read older flights without it.

@@ -327,6 +327,10 @@ fn run(
     if (navigation_profiles.is_some() || nav_profile.is_some()) && !access.local {
         return Err("navigation_profiles.local_only".to_owned());
     }
+    let route_diagnostics = std::env::var("SILLAGE_NAV_ROUTE_DECISIONS").as_deref() == Ok("1");
+    if route_diagnostics && !access.local {
+        return Err("navigation.route_decisions.local_only".to_owned());
+    }
     let state = state_folder(&data, state, access.local, folder.as_ref());
     let users = server::users::of_current_run(&state)?;
     // k and the region tick duration are world data, not options.
@@ -414,7 +418,14 @@ fn run(
             .ok_or_else(|| "server.local_no_account".to_owned())?;
         enrolments = enrolments.with_local_device(folder.join("device.pub"), account);
     }
-    let clock = ResumedClock::new(reached, time.k, time.region_tick_ms)?;
+    let clock = if let Some(world_ms) = store.resume_world_ms() {
+        if world_ms / time.region_tick_ms != reached {
+            return Err("world.persistence_time".to_owned());
+        }
+        ResumedClock::from_world_ms(world_ms, time.k)?
+    } else {
+        ResumedClock::new(reached, time.k, time.region_tick_ms)?
+    };
     let server = Server::with_restored_world_and_layouts(
         enrolments,
         Arc::new(clock),
@@ -426,6 +437,14 @@ fn run(
         Some(layouts),
         items,
     );
+    if route_diagnostics {
+        server.enable_local_route_diagnostics();
+        logs.write(
+            Category::World,
+            Level::Info,
+            format_args!("navigation.route_decisions enabled (local, ephemeral)"),
+        );
+    }
     let identity = match &access.identity {
         Some(path) => Identity::kept(path)?,
         None => Identity::generate()?,

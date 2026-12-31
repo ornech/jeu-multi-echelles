@@ -15,8 +15,12 @@ use serde::{Serialize, Serializer};
 
 use crate::creation::EntityKind;
 use crate::fact::{EntityId, FactPayload, PlaceAnchor};
+#[cfg(feature = "local-3d-experiment")]
+use crate::local_3d::{Local3dTemplate, central_angle_ndeg};
 use crate::market::as_pairs;
-use crate::route::{GroundKinematicProfile, Manner, Route, Stop, leaves};
+#[cfg(feature = "local-3d-experiment")]
+use crate::native_3d::{Native3dDiagnostic, Native3dRequest};
+use crate::route::{DepartureCalibration, GroundKinematicProfile, Manner, Route, Stop, leaves};
 use crate::trajectory::{Motion, Trajectory, whole};
 
 use bodies::{Bodies, Body, Circle, Orbit, Rotation};
@@ -103,10 +107,23 @@ pub struct NavigationDiagnostic {
     pub departure_ms: i64,
     pub duration_ms: i64,
     pub braking_elapsed_ms: i64,
+    pub route_decisions: Vec<NavigationRouteDecision>,
     pub body: Option<NavigationDiagnosticBody>,
     pub stages: Vec<NavigationDiagnosticStage>,
     pub segments: Vec<NavigationDiagnosticSegment>,
     pub samples: Vec<NavigationDiagnosticSample>,
+}
+
+/// A branch observed while the kernel constructs the physical route, never an attitude order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NavigationRouteDecision {
+    pub source: &'static str,
+    pub branch: &'static str,
+    pub first_segment_index: usize,
+    pub last_segment_index: usize,
+    pub acceleration_mm_s2: i64,
+    pub ground_clearance_percent: i128,
+    pub profile_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -134,6 +151,8 @@ pub struct NavigationDiagnosticSegment {
     pub end_ms: i64,
     pub position_x_m: i64,
     pub position_y_m: i64,
+    pub position_x_mm: i64,
+    pub position_y_mm: i64,
     pub velocity_x_um_s: i64,
     pub velocity_y_um_s: i64,
     pub thrust_x_nm_s2: i64,
@@ -394,9 +413,14 @@ pub(crate) struct Space {
     ground_clearance_percent: i128,
     #[serde(skip)]
     ground_profile_id: String,
+    #[serde(skip)]
+    departure_calibration: Option<DepartureCalibration>,
 }
 
 impl Space {
+    pub(crate) fn set_departure_calibration(&mut self, calibration: Option<DepartureCalibration>) {
+        self.departure_calibration = calibration;
+    }
     pub(crate) fn set_ground_profile(
         &mut self,
         id: String,
@@ -740,7 +764,15 @@ impl Space {
         .checked_mul(NM_PER_M)
         .ok_or(SpaceError::Overflow)?;
         let station_nm = self.motion_of(station, time_ms)?.position_nm;
-        let centre_nm = motion(&self.above(track.body)?, time_ms)?.position_nm;
+        // `motion_of` is in the body's system frame. Keep the centre in that same frame;
+        // `above(body)` would add the system's orbit around the root a second time.
+        let body_circles: Vec<_> = self
+            .chain(track.body)?
+            .into_iter()
+            .take_while(|(name, _)| *name != track.system)
+            .filter_map(|(_, body)| body.orbit.as_ref().map(Orbit::circle))
+            .collect();
+        let centre_nm = motion(&body_circles, time_ms)?.position_nm;
         let mut distance_squared = 0i128;
         for axis in 0..2 {
             let side_nm = side_m[axis]
@@ -1025,6 +1057,17 @@ impl Space {
         departure_ms: i64,
         acceleration_mm_s2: i64,
     ) -> Result<Trajectory, SpaceError> {
+        self.trip_with_decision(from, to, departure_ms, acceleration_mm_s2)
+            .map(|(trajectory, _)| trajectory)
+    }
+
+    fn trip_with_decision(
+        &self,
+        from: TripEnd<'_>,
+        to: TripEnd<'_>,
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+    ) -> Result<(Trajectory, &'static str), SpaceError> {
         check_time(departure_ms)?;
         if acceleration_mm_s2 <= 0 {
             return Err(SpaceError::BadAcceleration);
@@ -1063,7 +1106,9 @@ impl Space {
             .expect("the active ground clearance is valid")
             .with_ground_kinematics(self.ground_kinematics)
             .expect("the active ground profile is valid")
-            .plan(
+            .with_departure_calibration(self.departure_calibration)
+            .expect("the local departure calibration is valid")
+            .plan_with_decision(
                 &stop(from, &first, &leaving),
                 &stop(to, &second, &landing),
                 departure_ms,
@@ -1090,6 +1135,140 @@ impl Space {
         })
     }
 
+    /// Independent XYZ surface route, confined to this opt-in diagnostic feature.
+    #[cfg(feature = "local-3d-experiment")]
+    pub(crate) fn native_3d_route(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+    ) -> Result<Native3dDiagnostic, SpaceError> {
+        let first = self.attached(from.0, from.1)?;
+        let last = self.attached(to.0, to.1)?;
+        let body = self
+            .bodies
+            .get(&first.body)
+            .ok_or(SpaceError::UnknownBody)?;
+        if first.body != last.body
+            || first.anchor != PlaceAnchor::Rotation
+            || last.anchor != PlaceAnchor::Rotation
+            || first.distance_m != body.radius_m
+            || last.distance_m != body.radius_m
+            || from.0 == to.0
+        {
+            return Err(SpaceError::DifferentCenter);
+        }
+        let rotation = body.rotation.ok_or(SpaceError::BadOrbit)?;
+        let lift = self.departure_calibration.unwrap_or(DepartureCalibration {
+            lift_height_m: 3,
+            lift_duration_ms: 60_000,
+            hover_duration_ms: 0,
+        });
+        Native3dRequest {
+            radius_m: body.radius_m,
+            latitudes_ndeg,
+            longitudes_ndeg: [first.angle_ndeg, last.angle_ndeg],
+            rotation_initial_ndeg: rotation.initial_ndeg,
+            rotation_ndeg_per_day: rotation.ndeg_per_day,
+            departure_ms,
+            acceleration_mm_s2,
+            clearance_percent: self.ground_clearance_percent(),
+            lift_height_m: lift.lift_height_m,
+            lift_duration_ms: lift.lift_duration_ms,
+            sample_step_ms,
+            waypoint_offset_deg,
+        }
+        .build()
+    }
+
+    /// A diagnostic-only equatorial proxy with the same central separation as two real
+    /// ground sites. The cloned attachment never enters the persistent world.
+    #[cfg(feature = "local-3d-experiment")]
+    pub(crate) fn local_3d_template(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+    ) -> Result<Local3dTemplate, SpaceError> {
+        let first = self.attached(from.0, from.1)?;
+        let last = self.attached(to.0, to.1)?;
+        let body = self
+            .bodies
+            .get(&first.body)
+            .ok_or(SpaceError::UnknownBody)?;
+        if first.body != last.body
+            || first.anchor != PlaceAnchor::Rotation
+            || last.anchor != PlaceAnchor::Rotation
+            || first.distance_m != body.radius_m
+            || last.distance_m != body.radius_m
+            || from.0 == to.0
+        {
+            return Err(SpaceError::DifferentCenter);
+        }
+        let rotation = body.rotation.ok_or(SpaceError::BadOrbit)?;
+        let angle = central_angle_ndeg(
+            latitudes_ndeg[0],
+            first.angle_ndeg,
+            latitudes_ndeg[1],
+            last.angle_ndeg,
+        )?;
+        let half = FULL_TURN_NDEG / 2;
+        let longitude_delta =
+            (last.angle_ndeg - first.angle_ndeg + half).rem_euclid(FULL_TURN_NDEG) - half;
+        let sign = if longitude_delta < 0 { -1 } else { 1 };
+        let mut proxy = self.clone();
+        proxy
+            .attachments
+            .get_mut(&to.0)
+            .ok_or(SpaceError::UnknownPlace)?
+            .angle_ndeg = (first.angle_ndeg + sign * angle).rem_euclid(FULL_TURN_NDEG);
+        let diagnostic =
+            proxy.diagnostic_route(from, to, departure_ms, acceleration_mm_s2, sample_step_ms)?;
+        if diagnostic
+            .route_decisions
+            .first()
+            .is_none_or(|decision| decision.branch != "ground_hop")
+        {
+            return Err(SpaceError::BadOrbit);
+        }
+        let track = self.track(from)?;
+        let rounds = self.system_bodies(track.system)?;
+        let round = rounds
+            .iter()
+            .find(|candidate| candidate.name == first.body)
+            .ok_or(SpaceError::UnknownBody)?;
+        let mut centres = Vec::with_capacity(diagnostic.samples.len());
+        for sample in &diagnostic.samples {
+            let time = departure_ms + sample.elapsed_ms;
+            let at = round.motion(time)?;
+            let before = round.motion(time - 1_000)?;
+            let after = round.motion(time + 1_000)?;
+            let position = at.position_nm.map(|value| value as f64 / 1e9);
+            let velocity = at.velocity_um_s.map(|value| value as f64 / 1e6);
+            let acceleration = [0, 1]
+                .map(|axis| (after.velocity_um_s[axis] - before.velocity_um_s[axis]) as f64 / 2e6);
+            centres.push([position, velocity, acceleration]);
+        }
+        Ok(Local3dTemplate {
+            diagnostic,
+            radius_m: body.radius_m,
+            latitudes_ndeg,
+            from_longitude_ndeg: first.angle_ndeg,
+            to_longitude_ndeg: last.angle_ndeg,
+            rotation_initial_ndeg: rotation.initial_ndeg,
+            rotation_ndeg_per_day: rotation.ndeg_per_day,
+            sign,
+            centres,
+        })
+    }
+
     /// Builds a deterministic diagnostic trace without advancing or mutating the world.
     pub(crate) fn diagnostic_route(
         &self,
@@ -1113,7 +1292,7 @@ impl Space {
                 center_y_m: 0,
                 radius_m: body.radius_m,
             });
-        let trajectory = self.trip(
+        let (trajectory, route_branch) = self.trip_with_decision(
             TripEnd::Place(from),
             TripEnd::Place(to),
             departure_ms,
@@ -1130,6 +1309,8 @@ impl Space {
                 end_ms: leg.end_ms - departure_ms,
                 position_x_m: leg.position_mm.0 / 1_000,
                 position_y_m: leg.position_mm.1 / 1_000,
+                position_x_mm: leg.position_mm.0,
+                position_y_mm: leg.position_mm.1,
                 velocity_x_um_s: leg.velocity_um_s.0,
                 velocity_y_um_s: leg.velocity_um_s.1,
                 thrust_x_nm_s2: leg.thrust_nm_s2.0,
@@ -1241,6 +1422,15 @@ impl Space {
             departure_ms,
             duration_ms,
             braking_elapsed_ms: trajectory.braking_ms()?,
+            route_decisions: alloc::vec![NavigationRouteDecision {
+                source: "Route::plan_with_decision",
+                branch: route_branch,
+                first_segment_index: 0,
+                last_segment_index: segments.len().saturating_sub(1),
+                acceleration_mm_s2,
+                ground_clearance_percent: self.ground_clearance_percent(),
+                profile_id: self.ground_profile_id().into(),
+            }],
             body,
             stages,
             segments,
@@ -1583,7 +1773,62 @@ mod ground_profile_tests {
 
 #[cfg(test)]
 mod emergence_safety_tests {
-    use super::{Attachment, Body, EntityId, EntityKind, PlaceAnchor, Rotation, Space};
+    use super::{Attachment, Body, EntityId, EntityKind, Orbit, PlaceAnchor, Rotation, Space};
+
+    #[test]
+    fn emergence_safety_uses_the_destinations_system_frame() {
+        let mut space = Space::default();
+        space.deep_roots.insert("sun".into());
+        space.bodies.insert(
+            "sun".into(),
+            Body {
+                designation: "Sun".into(),
+                radius_m: 696_000_000,
+                orbit: None,
+                rotation: None,
+                gm_micro_km3_s2: None,
+            },
+        );
+        let radius = 3_389_514;
+        space.bodies.insert(
+            "mars".into(),
+            Body {
+                designation: "Mars".into(),
+                radius_m: radius,
+                orbit: Some(Orbit {
+                    center: "sun".into(),
+                    radius_m: 228_000_000_000,
+                    mean_motion_ndeg_per_day: 524_000_000,
+                    initial_phase_ndeg: 0,
+                }),
+                rotation: Some(Rotation {
+                    initial_ndeg: 0,
+                    ndeg_per_day: 0,
+                }),
+                gm_micro_km3_s2: None,
+            },
+        );
+        space.attachments.insert(
+            EntityId(1),
+            Attachment {
+                body: "mars".into(),
+                anchor: PlaceAnchor::Rotation,
+                distance_m: radius,
+                angle_ndeg: 0,
+            },
+        );
+        let destination = (EntityId(1), Some(EntityKind::Place));
+        assert!(
+            space
+                .emergence_below_surface(destination, [-(radius as i128), 0], 13_560_000)
+                .unwrap()
+        );
+        assert!(
+            !space
+                .emergence_below_surface(destination, [200_000_000, 0], 13_560_000)
+                .unwrap()
+        );
+    }
 
     #[test]
     fn midpoint_between_colonies_cannot_be_a_jump_emergence() {

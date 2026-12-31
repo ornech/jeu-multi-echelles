@@ -58,6 +58,13 @@ pub trait WorldPort: Send {
     /// Advances the world to `tick` (`specs/noyau/avance-du-monde.md`): the stable codes of the
     /// failures reported on the deadlines, or the reason the world cannot advance.
     fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String>;
+    /// Exact physical deadline; independent of the region's economic tick.
+    fn next_interactive_due_ms(&self) -> Option<i64> {
+        None
+    }
+    fn advance_interactive_to(&mut self, _world_ms: i64) -> Result<bool, String> {
+        Ok(false)
+    }
     fn advance_port_police(&mut self, _tick: u64, _time: WorldTime) -> Result<(), String> {
         Ok(())
     }
@@ -466,6 +473,13 @@ pub trait WorldPort: Send {
     fn pilot_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
         PilotView::Unavailable
     }
+    fn pilot_route_decisions(
+        &self,
+        _character: EntityId,
+        _time_ms: i64,
+    ) -> Option<Vec<kernel::NavigationRouteDecision>> {
+        None
+    }
     /// The systems projection of the vessel carrying the character, independent of room.
     fn systems_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
         PilotView::Unavailable
@@ -551,6 +565,14 @@ impl From<world::TimeParameters> for WorldTime {
 }
 
 impl WorldTime {
+    /// Simulated milliseconds at an arbitrary monotonic server-clock reading. Business ticks
+    /// remain minute-sized; projections may use this finer clock without advancing the world.
+    pub fn simulation_ms(&self, now_ms: u64) -> Option<u64> {
+        kernel::real_to_world_ms(now_ms, self.k)
+            .ok()
+            .and_then(|time| u64::try_from(time).ok())
+    }
+
     /// Local tick for a server clock reading. The clock is read here, at the server boundary,
     /// never in the kernel: the real duration is converted with `k` (`real_to_world_ms`), then the
     /// tick is the integer division by the tick duration (`region_tick`). A reading beyond the
@@ -610,6 +632,15 @@ impl WorldPort for Kernel {
             .map(|e| e.cause.code())
             .chain(reactions.refusals.iter().map(|r| r.code()))
             .collect())
+    }
+
+    fn next_interactive_due_ms(&self) -> Option<i64> {
+        Kernel::next_interactive_due_ms(self)
+    }
+
+    fn advance_interactive_to(&mut self, world_ms: i64) -> Result<bool, String> {
+        Kernel::advance_interactive_to(self, world_ms)
+            .map_err(|e| format!("world.interactive_advance_failed {e:?}"))
     }
 
     fn advance_port_police(&mut self, tick: u64, time: WorldTime) -> Result<(), String> {
@@ -1076,6 +1107,14 @@ impl WorldPort for Kernel {
 
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {
         Kernel::pilot_view(self, character, time_ms)
+    }
+
+    fn pilot_route_decisions(
+        &self,
+        character: EntityId,
+        time_ms: i64,
+    ) -> Option<Vec<kernel::NavigationRouteDecision>> {
+        Kernel::pilot_route_decisions(self, character, time_ms)
     }
 
     fn systems_view(&self, character: EntityId, time_ms: i64) -> PilotView {

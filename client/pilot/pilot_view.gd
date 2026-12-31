@@ -138,6 +138,7 @@ func _init(catalogue: RefCounted) -> void:
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
 	if OS.get_environment("SILLAGE_NAV_CAPTURE") == "1":
 		_capture = FlightCapture.new()
+		sky.decision_trace_enabled = true
 	var back := ColorRect.new()
 	back.color = FRAME
 	add_child(back)
@@ -861,12 +862,17 @@ func _process(delta: float) -> void:
 	var angle := field_of_view()
 	_follow_circle(now)
 	if visible and sky.on():
+		if _capture != null and _capture.active():
+			sky.nose_decision = {}
+			sky.horizon_decision = {}
 		windshield.turn = look
 		windshield.camera.fov = angle
 		glass.scene = windshield.show_sky(sky, now)
 		if _capture != null and _capture.active():
 			_capture.sample_frame(sky, windshield, glass.scene, now,
 					"turret" if manned else "board" if at_board else "cockpit")
+		elif _capture != null and sky.moored():
+			_capture.stage_predeparture(sky, windshield, now)
 		_play_jump(now)
 	elif _capture != null and _capture.active():
 		_capture.not_rendered()

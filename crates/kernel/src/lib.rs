@@ -8,7 +8,7 @@
 #![no_std]
 
 extern crate alloc;
-#[cfg(test)]
+#[cfg(any(feature = "local-3d-experiment", test))]
 extern crate std;
 
 mod canonical;
@@ -39,6 +39,10 @@ mod journal;
 mod kernel;
 mod kernel_snapshot;
 mod ledger;
+#[cfg(feature = "local-3d-experiment")]
+mod local_3d;
+#[cfg(feature = "local-3d-experiment")]
+mod native_3d;
 mod live;
 mod market;
 mod mine;
@@ -73,6 +77,11 @@ mod time;
 mod trajectory;
 mod vector;
 mod zero_state;
+
+#[cfg(feature = "local-3d-experiment")]
+pub use local_3d::{Local3dDiagnostic, Local3dSample};
+#[cfg(feature = "local-3d-experiment")]
+pub use native_3d::{Native3dDiagnostic, Native3dSample};
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{
@@ -174,7 +183,7 @@ pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
 };
-pub use route::GroundKinematicProfile;
+pub use route::{DepartureCalibration, GroundKinematicProfile};
 pub use routine::RoutineAt;
 pub use rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, Condition, DeclaredFact, Emission, Emitter,
@@ -190,7 +199,7 @@ pub use snapshot::{
 };
 pub use space::{
     NavigationDiagnostic, NavigationDiagnosticBody, NavigationDiagnosticSample,
-    NavigationDiagnosticSegment, NavigationDiagnosticStage,
+    NavigationDiagnosticSegment, NavigationDiagnosticStage, NavigationRouteDecision,
 };
 pub use space::{OrbitalPoint, SpaceError, TravelEstimate};
 pub use speech::{Occasion, SpeechMemory, Utterance};

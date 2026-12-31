@@ -11,6 +11,7 @@ var _last_mouse := Vector2.ZERO
 var _base_scale := 0.0
 var _focus_pending := ""
 var _map_revision := -1
+var _local_route_key := ""
 var _catalogue_radii := {}
 var _catalogue_rotation := {}
 var selected_site_kind := "departure"
@@ -82,6 +83,9 @@ func _draw() -> void:
 		return
 	if state.view_mode == "exterior" and not _current_sample().is_empty():
 		_draw_exterior_scene()
+		return
+	if state.view_mode in ["global", "comparison"] and not state.current_local_3d().is_empty():
+		_draw_local_3d_map()
 		return
 	var all_points: Array[Vector2] = []
 	var displayed: Array = [] if state.capture_active else state.trajectories
@@ -170,6 +174,110 @@ func _draw() -> void:
 	_draw_scale(scale)
 	draw_string(ThemeDB.fallback_font, Vector2(12, size.y - 34), "MOLETTE : zoom   •   BOUTON CENTRAL : déplacer   •   R : réinitialiser", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("9db0bd"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 100, size.y - 34), "ZOOM %d%%" % int(zoom * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("65d6c6"))
+
+
+## Orthographic projection of actual body-fixed XYZ. The historical XY route stays
+## on its equatorial plane, exposing the latitude mismatch without moving the globe.
+func _draw_local_3d_map() -> void:
+	var local: Dictionary = state.current_local_3d()
+	var radius := float(local.body_radius_m)
+	if radius <= 0.0:
+		return
+	var key := "%s|%s|%d" % [state.route_from, state.route_to, int(radius)]
+	if key != _local_route_key:
+		_local_route_key = key
+		zoom = 1.0
+		pan = Vector2.ZERO
+	_base_scale = minf(size.x, size.y) * 0.76 / (2.0 * radius)
+	var scale := _base_scale * zoom
+	var center := size / 2.0 + pan
+	var from_lat := deg_to_rad(float(local.departure_latitude_ndeg) / 1.0e9)
+	var from_lon := deg_to_rad(float(local.departure_longitude_ndeg) / 1.0e9)
+	var to_lat := deg_to_rad(float(local.arrival_latitude_ndeg) / 1.0e9)
+	var to_lon := deg_to_rad(float(local.arrival_longitude_ndeg) / 1.0e9)
+	var first := Vector3(cos(from_lat) * cos(from_lon), cos(from_lat) * sin(from_lon), sin(from_lat))
+	var last := Vector3(cos(to_lat) * cos(to_lon), cos(to_lat) * sin(to_lon), sin(to_lat))
+	var normal := first.cross(last).normalized()
+	var sight := (first + last + normal * 0.6).normalized()
+	var vertical := Vector3.UP if absf(sight.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+	var right := vertical.cross(sight).normalized()
+	var screen_up := sight.cross(right).normalized()
+	_draw_body_disk(center, radius * scale)
+	var at_ms: float = state.elapsed_ms(_current_sample())
+	for index in state.trajectories.size():
+		var trajectory: Dictionary = state.trajectories[index]
+		var route_3d: Dictionary = trajectory.get("local_3d", {})
+		var path := PackedVector2Array()
+		var samples: Array = route_3d.get("samples", []) if not route_3d.is_empty() else trajectory.get("diagnostic", {}).get("samples", [])
+		var body: Dictionary = trajectory.get("diagnostic", {}).get("body", {})
+		for sample: Dictionary in samples:
+			var point := Vector3.ZERO
+			if not route_3d.is_empty():
+				var xyz: Array = sample.position_body_fixed_xyz_m
+				point = Vector3(float(xyz[0]), float(xyz[1]), float(xyz[2]))
+			else:
+				var spin := deg_to_rad((float(local.rotation_initial_ndeg) + float(local.rotation_ndeg_per_day) * (float(state.replay_context.departure_ms) + float(sample.elapsed_ms)) / 86400000.0) / 1.0e9)
+				var xy := (Vector2(float(sample.position_x_m) - float(body.get("center_x_m", 0)), float(sample.position_y_m) - float(body.get("center_y_m", 0)))).rotated(-spin)
+				point = Vector3(xy.x, xy.y, 0.0)
+			path.append(center + Vector2(point.dot(right), -point.dot(screen_up)) * scale)
+		var source := str(route_3d.get("source", ""))
+		var color := Color("f3b45b") if route_3d.is_empty() else Color("65d6c6") if source != "kernel_native_xyz_spline" else Color("9bc9ff") if float(route_3d.get("waypoint_offset_deg", 0.0)) == 0.0 else Color("e6a1e8")
+		if path.size() > 1:
+			draw_polyline(path, color, 2.5, true)
+			var closest := 0
+			while closest + 1 < samples.size() and float(samples[closest + 1].elapsed_ms) <= at_ms:
+				closest += 1
+			draw_circle(path[closest], 6.0 if index == state.selected_trajectory else 4.0, Color.WHITE if index == state.selected_trajectory else color)
+			draw_circle(path[0], 4.0, color)
+			draw_circle(path[-1], 4.0, color)
+		var caption := "%s  %s" % ["XY HISTORIQUE" if route_3d.is_empty() else "XYZ NATIF" if source == "kernel_native_xyz_spline" else "GRAND CERCLE (XY projeté)", trajectory.get("profile_id", "")]
+		draw_string(ThemeDB.fallback_font, Vector2(18, 30 + index * 23), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+	_draw_cross_track_inset()
+	draw_string(ThemeDB.fallback_font, Vector2(18, size.y - 12), "PROJECTION ORTHOGRAPHIQUE XYZ • corps fixe • molette zoom / bouton central déplace", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("c4d2dd"))
+
+
+func _draw_cross_track_inset() -> void:
+	if size.x < 560.0 or size.y < 300.0:
+		return
+	var inset_width := minf(370.0, size.x * 0.43)
+	var rect := Rect2(Vector2(size.x - inset_width - 12.0, size.y - 148.0), Vector2(inset_width, 112.0))
+	draw_rect(rect, Color("071019", 0.92))
+	draw_rect(rect, Color("31495b"), false, 1.0)
+	var mid_y := rect.position.y + 62.0
+	draw_line(Vector2(rect.position.x + 14.0, mid_y), Vector2(rect.end.x - 14.0, mid_y), Color("5d788a"), 1.0)
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(12.0, 20.0), "ÉCART PHYSIQUE AU PLAN INITIAL (km)", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("c4d2dd"))
+	var maximum := 1.0
+	for trajectory: Dictionary in state.trajectories:
+		var local: Dictionary = trajectory.get("local_3d", {})
+		maximum = maxf(maximum, float(local.get("maximum_cross_track_m", 0.0)) / 1000.0)
+	for trajectory: Dictionary in state.trajectories:
+		var local: Dictionary = trajectory.get("local_3d", {})
+		if local.is_empty():
+			continue
+		var samples: Array = local.get("samples", [])
+		if samples.size() < 2:
+			continue
+		var start: Array = samples[0].get("position_body_fixed_xyz_m", [])
+		var finish: Array = samples[-1].get("position_body_fixed_xyz_m", [])
+		if start.size() != 3 or finish.size() != 3:
+			continue
+		var first := Vector3(float(start[0]), float(start[1]), float(start[2]))
+		var last := Vector3(float(finish[0]), float(finish[1]), float(finish[2]))
+		var normal := first.cross(last).normalized()
+		if normal.length_squared() < 0.5:
+			continue
+		var path := PackedVector2Array()
+		for i in samples.size():
+			var coords: Array = samples[i].get("position_body_fixed_xyz_m", [])
+			if coords.size() != 3:
+				continue
+			var point := Vector3(float(coords[0]), float(coords[1]), float(coords[2]))
+			var cross_track_km := point.dot(normal) / 1000.0
+			path.append(Vector2(lerpf(rect.position.x + 14.0, rect.end.x - 14.0, float(i) / float(samples.size() - 1)), mid_y - cross_track_km / maximum * 36.0))
+		var native := str(local.get("source", "")) == "kernel_native_xyz_spline"
+		var color := Color("9bc9ff") if native and float(local.get("waypoint_offset_deg", 0.0)) == 0.0 else Color("e6a1e8") if native else Color("65d6c6")
+		draw_polyline(path, color, 2.0, true)
+	draw_string(ThemeDB.fallback_font, Vector2(rect.position.x + 12.0, rect.end.y - 8.0), "± %.0f km   bleu direct · violet passage" % maximum, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("c4d2dd"))
 
 
 ## Dock positions from the actual endpoints, only when on the diagnostic body's surface.
@@ -400,18 +508,22 @@ func _draw_exterior_scene() -> void:
 		draw_ellipse(crater, 23.0 + index, 7.0, Color("26343b"))
 	var ship_center := Vector2(size.x * 0.5, horizon - 70.0)
 	var sample := _current_sample()
-	var frame: Dictionary = state.visual_frame(state.current_sample)
+	var frame: Dictionary = state.displayed_attitude_frame(state.current_sample)
 	var up: Vector3 = frame.get("up", Vector3.ZERO)
 	var velocity := Vector2(float(sample.get("velocity_x_mm_s", 0)), float(sample.get("velocity_y_mm_s", 0))) / 1000.0
+	var vector_3d := Vector3(velocity.x, 0, -velocity.y)
+	if sample.has("ground_velocity_xyz_m_s"):
+		var xyz: Array = sample.ground_velocity_xyz_m_s
+		vector_3d = Vector3(float(xyz[0]), float(xyz[2]), -float(xyz[1]))
+		velocity = Vector2(vector_3d.x, vector_3d.z)
 	if state.capture_active:
-		var recorded: Variant = sample.get("course_velocity_m_s")
+		var recorded: Variant = sample.get("ground_velocity_xy_m_s", sample.get("course_velocity_m_s"))
 		if recorded is Array and recorded.size() == 2:
 			velocity = Vector2(float(recorded[0]), float(recorded[1]))
 	if frame.has("basis") and not up.is_zero_approx():
 		var basis: Basis = frame.basis
 		var east := Vector3.UP.cross(up).normalized()
 		var direction := Vector2((-basis.z).dot(east), -(-basis.z).dot(up))
-		var vector_3d := Vector3(velocity.x, 0, -velocity.y)
 		var velocity_screen := Vector2(vector_3d.dot(east), -vector_3d.dot(up))
 		var length := clampf(size.x * 0.11, 35.0, 100.0)
 		_draw_ship(ship_center, direction, length)
@@ -449,8 +561,11 @@ func _velocity_direction(sample: Dictionary) -> Vector2:
 
 func _flight_status() -> String:
 	var sample := _current_sample()
+	var surface_speed: Variant = state.surface_speed(sample, state.current_diagnostic(), state.capture_active)
+	if surface_speed != null:
+		return "VITESSE SOL %.1f m/s   •   ALTITUDE %s m" % [float(surface_speed), str(sample.get("altitude_m", "—"))]
 	var speed := Vector2(float(sample.get("velocity_x_mm_s", 0)), float(sample.get("velocity_y_mm_s", 0))).length() / 1000.0
-	return "VITESSE %.1f m/s   •   ALTITUDE %s m" % [speed, str(sample.get("altitude_m", "—"))]
+	return "VITESSE INER %.1f m/s   •   ALTITUDE %s m" % [speed, str(sample.get("altitude_m", "—"))]
 
 
 func _current_point() -> Vector2:

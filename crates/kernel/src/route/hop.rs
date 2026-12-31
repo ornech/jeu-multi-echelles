@@ -174,6 +174,9 @@ impl Route<'_> {
             radius,
             self.ground_clearance_percent,
             &self.ground_kinematics,
+            self.departure_calibration.map_or(RISE_NM, |value| {
+                i128::from(value.lift_height_m) * super::NM_PER_M
+            }),
         ) else {
             return Ok(None);
         };
@@ -190,8 +193,32 @@ impl Route<'_> {
         let mut made = Trajectory::starting(start);
         let mut last_ms = 0;
         let mut last_us = i128::MIN / 2;
+        let rise_ms = self
+            .departure_calibration
+            .map_or(self.ground_kinematics.rise_duration_ms, |value| {
+                value.lift_duration_ms
+            });
+        let hover_ms = self
+            .departure_calibration
+            .map_or(0, |value| value.hover_duration_ms);
+        if hover_ms > 0 {
+            let (low, _) = way.at(0);
+            let lifted = frame.motion(low, [0, 0], departure_ms + rise_ms)?;
+            if !made.join(lifted, rise_ms, self.acceleration_mm_s2)? {
+                return Ok(None);
+            }
+            let hovering = frame.motion(low, [0, 0], departure_ms + rise_ms + hover_ms)?;
+            if !made.join(hovering, rise_ms + hover_ms, self.acceleration_mm_s2)? {
+                return Ok(None);
+            }
+            last_ms = rise_ms + hover_ms;
+            last_us = 0;
+        }
         let count = profile.len();
         for (rank, &(along, speed, time_us)) in profile.iter().enumerate() {
+            if hover_ms > 0 && rank == 0 {
+                continue;
+            }
             let marked = rank == 0 || rank + 1 == count || along < 0;
             let gap_us = time_us - last_us;
             if gap_us < if marked { SHORTEST_KNOT_US } else { step_us } && rank + 1 != count {
@@ -201,7 +228,8 @@ impl Route<'_> {
             let early_us = time_us % 1_000;
             let along = along.abs() - speed * early_us / 1_000;
             let elapsed_ms = i64::try_from(time_us / 1_000).map_err(|_| SpaceError::Overflow)?
-                + self.ground_kinematics.rise_duration_ms;
+                + rise_ms
+                + hover_ms;
             let (position, heading) = way.at(along.max(0));
             let velocity = heading.map(|axis| (axis * speed) >> UNIT);
             let next = frame.motion(position, velocity, departure_ms + elapsed_ms)?;
@@ -303,10 +331,11 @@ fn way(
     radius: i128,
     clearance_percent: i128,
     profile: &GroundKinematicProfile,
+    lift_nm: i128,
 ) -> Option<Way> {
     let side = if cross(a, b) >= 0 { 1 } else { -1 };
-    let low = |ground: Vector| plus(ground, stretched(unit(ground), RISE_NM));
-    let (low_a, low_b) = (low(a), low(b));
+    let low = |ground: Vector, height| plus(ground, stretched(unit(ground), height));
+    let (low_a, low_b) = (low(a, lift_nm), low(b, RISE_NM));
     let climb = sloped(unit(a), side, profile.departure_climb_ratio);
     let descent = sloped(unit(b), -side, profile.arrival_descent_ratio);
     if let Some((there, back)) = meet(low_a, climb, low_b, descent)

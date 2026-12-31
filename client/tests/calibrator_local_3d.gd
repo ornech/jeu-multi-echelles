@@ -1,0 +1,202 @@
+extends SceneTree
+## Targeted smoke test for the opt-in local XYZ route and its Godot presentation.
+
+const Calibrator := preload("res://calibrator/calibrator.tscn")
+const NavRadarHud := preload("res://calibrator/nav_radar_hud.gd")
+const VisualAttitude := preload("res://calibrator/visual_attitude.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var sphere_center := Vector3(0, 0, -1200)
+	for direction: Vector3 in NavRadarHud.limb_directions(sphere_center, 1000):
+		var distance_to_ray := sphere_center.cross(direction).length()
+		if absf(distance_to_ray - 1000.0) > 0.001:
+			_fail("HUD limb is not tangent to the body")
+			return
+	var east_heading: Array = VisualAttitude.horizon_angles(Basis.IDENTITY, Vector3.RIGHT)
+	if absf(float(east_heading[2]) - 90.0) > 0.001:
+		_fail("HUD heading convention must read east as 090")
+		return
+	root.size = Vector2i(1600, 900)
+	var view := Calibrator.instantiate()
+	root.add_child(view)
+	for i in 900:
+		await process_frame
+		if view.catalog_request_id == -1 and view.from_field.item_count > 1:
+			break
+	if view.from_field.item_count <= 1:
+		_fail("catalogue did not load")
+		return
+	if view.local_3d_enabled.get_parent() != view.recalculate_button.get_parent():
+		_fail("the local 3d selector must remain visible beside Recalculate")
+		return
+	for pair in [["Base de Baïkonour", "Base de Kourou"],
+			["Base de Baïkonour", "Base de Malindi"],
+			["Colonie de Shackleton", "Colonie de Malapert"]]:
+		var origin := -1
+		for i in view.from_field.item_count:
+			if view.from_field.get_item_text(i) == pair[0]:
+				origin = i
+		if origin < 0:
+			_fail("missing source " + pair[0])
+			return
+		view.from_field.select(origin)
+		view._refresh_destinations()
+		var destination := -1
+		for i in view.to_field.item_count:
+			if view.to_field.get_item_text(i) == pair[1]:
+				destination = i
+		if destination < 0:
+			_fail("missing destination " + pair[1])
+			return
+		view.to_field.select(destination)
+		if not view.local_3d_enabled.button_pressed:
+			view.local_3d_enabled.button_pressed = true
+		else:
+			view._recalculate()
+		for i in 12000:
+			await process_frame
+			if not view.busy:
+				break
+		if view.busy or view.state.current_local_3d().is_empty():
+			_fail("local 3d route failed: " + view.status.text)
+			return
+		var local: Dictionary = view.state.current_local_3d()
+		if str(local.get("source", "")) != "kernel_native_xyz_spline" or float(local.get("waypoint_offset_deg", 1.0)) != 0.0:
+			_fail("default comparison must select the native XYZ direct route")
+			return
+		var via_found := false
+		var via_index := -1
+		var projected_found := false
+		for index in view.state.trajectories.size():
+			var trajectory: Dictionary = view.state.trajectories[index]
+			var candidate: Dictionary = trajectory.get("local_3d", {})
+			if str(candidate.get("source", "")) == "kernel_native_xyz_spline" and float(candidate.get("waypoint_offset_deg", 0.0)) != 0.0:
+				via_found = float(candidate.get("maximum_cross_track_m", 0.0)) > float(candidate.get("body_radius_m", 0)) * 0.01
+				via_index = index
+			if not candidate.is_empty() and str(candidate.get("source", "")) != "kernel_native_xyz_spline":
+				projected_found = true
+		if not via_found or not projected_found:
+			_fail("missing physical waypoint deviation or historical great-circle comparison")
+			return
+		var direct_index: int = view.state.selected_trajectory
+		view.state.selected_trajectory = via_index
+		view.state.data_revision += 1
+		var maximum_visual_bank := 0.0
+		var pitch_at_maximum_bank := 0.0
+		var maximum_turn_deg_s := 0.0
+		var via_frames: Array = view.state.visual_frames()
+		for frame_index in via_frames.size():
+			var frame: Dictionary = via_frames[frame_index]
+			var angles: Array = frame.get("vessel_angles", [])
+			if angles.size() != 3:
+				continue
+			if angles[1] != null:
+				if absf(float(angles[1])) > maximum_visual_bank:
+					maximum_visual_bank = absf(float(angles[1]))
+					pitch_at_maximum_bank = float(angles[0])
+			if frame_index > 0:
+				var previous: Dictionary = via_frames[frame_index - 1]
+				var current_q: Quaternion = frame.vessel_basis.get_rotation_quaternion()
+				var previous_q: Quaternion = previous.vessel_basis.get_rotation_quaternion()
+				var step_real_s: float = (float(view.state.trajectories[via_index].local_3d.samples[frame_index].elapsed_ms) - float(view.state.trajectories[via_index].local_3d.samples[frame_index - 1].elapsed_ms)) / (1000.0 * view.state.time_rate())
+				maximum_turn_deg_s = maxf(maximum_turn_deg_s, rad_to_deg(previous_q.angle_to(current_q)) / maxf(step_real_s, 1.0e-6))
+		var visual_headings := []
+		for fraction: float in [0.2, 0.5, 0.8]:
+			var probe: Array = via_frames[int((via_frames.size() - 1) * fraction)].get("vessel_angles", [])
+			if probe.size() == 3 and probe[2] != null:
+				visual_headings.append(float(probe[2]))
+		var heading_change := 0.0
+		if visual_headings.size() >= 2:
+			for index in range(1, visual_headings.size()):
+				heading_change = maxf(heading_change, absf(wrapf(visual_headings[index] - visual_headings[0], -180.0, 180.0)))
+		if maximum_visual_bank < 0.1 or heading_change < 1.0:
+			_fail("native 3D guidance did not change heading and bank")
+			return
+		print(pair[0], " → ", pair[1], ": visual heading change 20/50/80% ", heading_change,
+			"°, visual bank max ", maximum_visual_bank, "° at pitch ", pitch_at_maximum_bank,
+			"°, quaternion turn max ", maximum_turn_deg_s, "°/s")
+		view.state.selected_trajectory = direct_index
+		view.state.data_revision += 1
+		var frames: Array = view.state.visual_frames()
+		var middle := int(frames.size() / 2)
+		if frames.size() != local.samples.size() or not frames[middle].has("basis"):
+			_fail("local 3d camera sequence incomplete")
+			return
+		if not frames[middle].basis.is_equal_approx(frames[middle].vessel_basis):
+			_fail("local 3d camera must remain fixed to the ship visual frame")
+			return
+		view.state.current_sample = middle
+		view._select_view("cockpit")
+		view.cockpit.present(view.state)
+		if view.cockpit.hud.snapshot.is_empty() or view.cockpit.hud_records.is_empty():
+			_fail("cockpit HUD did not receive the replayed sample")
+			return
+		var contacts: Array = view.cockpit.hud.snapshot.contacts
+		if contacts.is_empty() or not contacts[0].has("distance_m"):
+			_fail("cockpit HUD lost the measured destination contact")
+			return
+		if not view.cockpit.source.contains("Noyau XYZ natif"):
+			_fail("cockpit did not use XYZ placement")
+			return
+		print(pair[0], " → ", pair[1], ": ", local.duration_ms,
+			" ms, endpoint error ", local.endpoint_error_m,
+			", altitude min ", local.minimum_altitude_m, " m")
+		view._select_view("global")
+		await process_frame
+		if pair[1] == "Base de Kourou" and "--visual-review" in OS.get_cmdline_user_args():
+			var trace_path: String = view.cockpit.export_hud_trace(view.state)
+			if trace_path.is_empty() or not FileAccess.file_exists(trace_path):
+				_fail("HUD diagnostic trace was not exported")
+				return
+			view.state.current_sample = mini(10, local.samples.size() - 1)
+			view._select_view("cockpit")
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-hud-depart.png")
+			view._select_view("global")
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-trajectory.png")
+			view.analyzed_profile.select(via_index)
+			view.analyzed_profile.item_selected.emit(via_index)
+			view.state.current_sample = int(view.state.sample_count() / 2)
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-native-waypoint.png")
+			view.analyzed_profile.select(via_index - 1)
+			view.analyzed_profile.item_selected.emit(via_index - 1)
+			view._select_view("cockpit")
+			view.state.current_sample = mini(100, local.samples.size() - 1)
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-cockpit.png")
+			view.state.current_sample = mini(200, local.samples.size() - 1)
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-cockpit-later.png")
+			view.state.current_sample = maxi(local.samples.size() - 250, 0)
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-hud-approach.png")
+			view.parameters_panel.hide()
+			view.instruments_panel.hide()
+			view.charts_panel.hide()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-hud-wide.png")
+			view.state.current_sample = maxi(local.samples.size() - 100, 0)
+			view._update_timeline()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("/tmp/sillage-j6-hud-berth.png")
+	print("J6.3 Godot native XYZ and projected comparison: OK")
+	view.queue_free()
+	quit()
+
+
+func _fail(reason: String) -> void:
+	printerr("J6.3 Godot local 3D: ", reason)
+	quit(1)

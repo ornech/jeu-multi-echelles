@@ -3,6 +3,8 @@ extends RefCounted
 ## queues bounded, immutable samples. A crash leaves complete JSONL and CSV prefixes on disk.
 
 const MAX_QUEUED_SAMPLES := 2048
+const PREDEPARTURE_WINDOW_US := 15_000_000
+const MAX_PREDEPARTURE_FRAMES := 1200
 const Flight := preload("res://pilot/mfd/flight.gd")
 const Motion := preload("res://pilot/motion.gd")
 const Windshield := preload("res://pilot/windshield.gd")
@@ -22,9 +24,9 @@ const CSV_FIELDS := [
 	"visual_vessel_target_euler_pitch_roll_yaw_deg", "visual_camera_target_euler_pitch_roll_yaw_deg",
 	"altitude_m", "remaining_m", "relative_speed_m_s", "movement_direction_xy",
 	"forward_physical_xy", "ground_velocity_xy_m_s", "forward_ground_dot_raw",
-	"signed_longitudinal_speed_m_s", "ground_speed_m_s", "departure_phase",
+	"signed_longitudinal_speed_m_s", "ground_speed_m_s", "velocity_reference", "departure_phase",
 	"departure_direction_classification", "departure_direction_indeterminate",
-	"thrust_direction_xy", "analysis_phase", "rendered_bodies", "view_mode"
+	"thrust_direction_xy", "analysis_phase", "rendered_bodies", "view_mode", "pilot_decisions"
 ]
 
 var _root: String
@@ -40,6 +42,8 @@ var _dropped := 0
 var _run_id := ""
 var _unrendered_frames := 0
 var _started_us := 0
+var _last_segment_index := -1
+var _predeparture_frames: Array[Dictionary] = []
 
 
 func _init(output_root: String = "user://navigation_captures") -> void:
@@ -58,6 +62,7 @@ func begin(flight: Dictionary, frame: String, time_rate: float) -> void:
 	_sequence = 0
 	_dropped = 0
 	_unrendered_frames = 0
+	_last_segment_index = -1
 	_active = true
 	if _thread == null:
 		_stopping = false
@@ -65,8 +70,28 @@ func begin(flight: Dictionary, frame: String, time_rate: float) -> void:
 		_thread.start(_write)
 	_enqueue({"kind": "begin", "run_id": _run_id, "flight": flight.duplicate(true),
 			"frame": frame, "time_rate": time_rate,
-			"started_monotonic_us": _started_us})
+			"started_monotonic_us": _started_us,
+			"predeparture_frames": _predeparture_frames.duplicate(true)})
+	_predeparture_frames.clear()
 	print("navigation capture: ", _root.path_join(_run_id))
+
+
+## Optional bounded history of what the pilot actually saw while still at the berth.
+## No file operation occurs on the render thread; the writer saves it when a flight begins.
+func stage_predeparture(sky: SkyState, windshield: Windshield, now_ms: int) -> void:
+	if _active or not sky.moored():
+		return
+	var observed_us := Time.get_ticks_usec()
+	_predeparture_frames.append({"monotonic_us": observed_us, "now_ms": now_ms,
+		"simulation_ms": sky.world_ms(now_ms), "projection_time_ms": sky.pilot.get("time_ms"),
+		"projection_tick": sky.pilot.get("tick"), "berth": sky.pilot.get("vessel", {}).get("berth"),
+		"shown_aim_xy": _xy(windshield.capture_shown_aim()),
+		"vessel_quaternion_xyzw": _quaternion(windshield.attitude),
+		"camera_quaternion_xyzw": _quaternion(windshield.camera.basis),
+		"steering": windshield.steering_decision.duplicate(true)})
+	while _predeparture_frames.size() > MAX_PREDEPARTURE_FRAMES or \
+			observed_us - int(_predeparture_frames[0].monotonic_us) > PREDEPARTURE_WINDOW_US:
+		_predeparture_frames.remove_at(0)
 
 
 ## The sequence advances even on overflow, so a missing sample is detectable in both exports.
@@ -117,6 +142,7 @@ func sample_frame(sky: SkyState, windshield: Windshield, scene: Dictionary, now_
 	var movement := Motion.velocity(course)
 	var course_velocity := Vector2(course[2], course[3])
 	var ground_velocity := course_velocity
+	var surface_flight := Flight.is_surface_flight(sky, flight) if not flight.is_empty() else false
 	var thrust := Vector2.ZERO if reconstructed.is_empty() else Vector2(reconstructed[4], reconstructed[5])
 	var target_basis: Basis = windshield.capture_target_basis
 	var nose_target: Vector2 = sky.aim(simulation_ms)
@@ -163,12 +189,30 @@ func sample_frame(sky: SkyState, windshield: Windshield, scene: Dictionary, now_
 		"forward_physical_xy": _forward_physical(vessel_basis),
 		"ground_velocity_xy_m_s": null, "forward_ground_dot_raw": null,
 		"signed_longitudinal_speed_m_s": null, "ground_speed_m_s": null,
+		"velocity_reference": "rotating_surface" if surface_flight else "body_centered_inertial",
 		"departure_phase": "not_applicable",
 		"departure_direction_classification": "indeterminate",
 		"departure_direction_indeterminate": true,
 		"movement_direction_xy": _xy(movement.normalized()),
 		"thrust_direction_xy": _xy(thrust.normalized()),
 		"analysis_phase": "unclassified",
+		"pilot_decisions": {"previous_sequence": _sequence - 1 if _sequence > 0 else null,
+			"physical_segment_index": segment_index if segment_index >= 0 else null,
+			"physical_instruction": {
+				"origin": "kernel_projected_flight_legs", "segment_index": segment_index,
+				"previous_observed_segment_index": _last_segment_index,
+				"segment_changed": segment_index != _last_segment_index,
+				"start_ms": segment.get("start_ms"),
+				"position_mm": segment.get("position_mm"),
+				"velocity_um_s": segment.get("velocity_um_s"),
+				"thrust_nm_s2": segment.get("thrust_nm_s2"),
+				"construction_reason": "not_transmitted",
+			},
+			"aim": sky.aim_decision.duplicate(true),
+			"nose": sky.nose_decision.duplicate(true),
+			"horizon": sky.horizon_decision.duplicate(true),
+			"steering": windshield.steering_decision.duplicate(true),
+			"provenance": "godot_visual_decisions; kernel_projected_legs; physical_attitude_unavailable"},
 		"rendered_bodies": _rendered_bodies(scene), "view_mode": view_mode
 	}
 	var body := str(flight.get("to_body", flight.get("from_body", "")))
@@ -176,12 +220,18 @@ func sample_frame(sky: SkyState, windshield: Windshield, scene: Dictionary, now_
 		var reference: Dictionary = Flight.body_relative_course_state(sky, body, simulation_ms)
 		sample_data.altitude_m = (reference.position as Vector2).length() \
 				- float(sky.bodies[body].radius_m)
-		if Flight.is_surface_flight(sky, flight):
+		if surface_flight:
 			var surface: Dictionary = Flight.surface_course_state(sky, body, simulation_ms)
 			sample_data.surface_position_m = _xy(surface.position)
 			sample_data.surface_velocity_m_s = _xy(surface.velocity)
 			ground_velocity = surface.velocity
+		else:
+			ground_velocity = reference.velocity
 		var forward := Vector2(sample_data.forward_physical_xy[0], sample_data.forward_physical_xy[1])
+		if surface_flight:
+			var spin_angle := sky.spin(sky.bodies[body], simulation_ms)
+			forward = _forward_in_reference(forward, spin_angle) if is_finite(spin_angle) \
+					else Vector2.ZERO
 		var ground_speed := ground_velocity.length()
 		sample_data.ground_velocity_xy_m_s = _xy(ground_velocity)
 		sample_data.ground_speed_m_s = ground_speed
@@ -213,6 +263,7 @@ func sample_frame(sky: SkyState, windshield: Windshield, scene: Dictionary, now_
 				sample_data.departure_phase = "departure_clearance"
 	sample_data.capture_cost_us = Time.get_ticks_usec() - began
 	sample(sample_data)
+	_last_segment_index = segment_index
 
 
 static func _segment_index(legs: Array, simulation_ms: float) -> int:
@@ -238,6 +289,11 @@ static func _forward_physical(basis: Basis) -> Array[float]:
 		return [0.0, 0.0]
 	forward_physical = forward_physical.normalized()
 	return _xy(forward_physical)
+
+
+## The visual forward axis and surface velocity must use the same rotating axes.
+static func _forward_in_reference(forward_physical: Vector2, spin_angle: float) -> Vector2:
+	return forward_physical.rotated(-spin_angle)
 
 
 static func _quaternion(basis: Basis) -> Array[float]:
@@ -335,6 +391,7 @@ func _open_run(event: Dictionary) -> Dictionary:
 	csv.store_csv_line(PackedStringArray(CSV_FIELDS))
 	var metadata := {"schema_version": 1, "run_id": event.run_id,
 			"started_monotonic_us": event.started_monotonic_us,
+			"predeparture_frames": event.predeparture_frames.size(),
 			"time_rate_world_ms_per_real_ms": event.time_rate,
 			"flight_frame": event.frame, "flight_at_departure": event.flight,
 			"profile_snapshot": _profile(event.flight),
@@ -349,7 +406,7 @@ func _open_run(event: Dictionary) -> Dictionary:
 				"kernel_segment": "raw constant-thrust leg; Godot reconstruction is separately labelled",
 				"analysis_phase": "client distance/time classification, not a phase supplied by the kernel",
 				"quaternion_forward": "Godot local -Z transformed by the vessel Basis, then (x,-z) into the physical x/y frame",
-				"departure_direction": "raw dot and signed projection compare that forward vector with ground-relative velocity in the same physical frame",
+				"departure_direction": "visual forward (x,-z), rotated by -body spin for a surface flight, dotted with velocity in the same reference; body-centred inertial otherwise",
 				"direction_zero_tolerance_m_s": 1.0e-6,
 				"departure_phase": "body-relative altitude at or below the configured clearance and distance from the departure point no greater than twice that clearance; no fixed time window",
 				"departure_direction_indeterminate": "forward or ground speed below the numerical tolerance; this is not accepted behaviour"
@@ -357,6 +414,10 @@ func _open_run(event: Dictionary) -> Dictionary:
 	var meta_file := FileAccess.open(path.path_join("metadata.json"), FileAccess.WRITE)
 	if meta_file != null:
 		meta_file.store_string(JSON.stringify(metadata, "  "))
+	if not event.predeparture_frames.is_empty():
+		var predeparture_file := FileAccess.open(path.path_join("predeparture.json"), FileAccess.WRITE)
+		if predeparture_file != null:
+			predeparture_file.store_string(JSON.stringify(event.predeparture_frames, "  "))
 	return {"path": path, "jsonl": jsonl, "csv": csv, "metadata": metadata,
 			"written": 0, "first_sequence": -1, "last_sequence": -1, "sequence_gaps": 0,
 			"first_monotonic_us": -1, "last_monotonic_us": -1,

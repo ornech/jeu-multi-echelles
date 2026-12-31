@@ -48,6 +48,9 @@ pub(super) struct Manual {
     /// The last tick at which the vessel can still brake, when there is one ahead.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) braking: Option<u64>,
+    /// The physical instant of the braking point. Older snapshots only have `braking`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) braking_ms: Option<i64>,
     warned: bool,
     /// The vessel can no longer stop before its destination, and the engine said so.
     missed: bool,
@@ -134,6 +137,17 @@ impl Way {
 }
 
 impl Manual {
+    pub(super) fn precise_deadline_ms(&self, departure_ms: i64, notice_ms: i64) -> Option<i64> {
+        let braking_ms = self
+            .braking_ms
+            .or_else(|| self.braking.and_then(|tick| time_of(tick).ok()))?;
+        if self.warned {
+            Some(braking_ms)
+        } else {
+            Some((braking_ms - notice_ms).max(departure_ms))
+        }
+    }
+
     fn acceleration(setpoint: i64, limit_mm_s2: i64) -> i64 {
         let share = i128::from(limit_mm_s2) * i128::from(setpoint) / i128::from(SETPOINT_MAX);
         i64::try_from(share)
@@ -312,10 +326,12 @@ impl Flight {
                 found = Self::first_reached(trip, manual, side, span, around)?;
             }
         }
-        let found = found.and_then(|at_ms| u64::try_from(at_ms.div_euclid(TICK_MS)).ok());
+        let found_ms = found;
+        let found = found_ms.and_then(|at_ms| u64::try_from(at_ms.div_euclid(TICK_MS)).ok());
         // Past or within the tick: nothing to warn of, the engine tells at the next one.
         manual.warned = found.is_some_and(|tick| tick <= manual.since);
         manual.braking = found.map(|tick| tick.max(manual.since.saturating_add(1)));
+        manual.braking_ms = found_ms;
         Ok(())
     }
 
@@ -434,6 +450,7 @@ impl Flight {
             axis,
             programmed_mm_s2: flown.map_or(trip.acceleration_mm_s2, |m| m.programmed_mm_s2),
             braking: None,
+            braking_ms: None,
             warned: false,
             missed: flown.is_some_and(|m| m.missed),
             since: tick,
@@ -566,7 +583,7 @@ impl Flight {
         let manual = trip.manual.as_ref()?;
         let id = ("vessel_id", integer(vessel));
         let destination = ("destination", integer(trip.destination));
-        let braking = manual.braking.and_then(|braking| time_of(braking).ok());
+        let braking = manual.braking_ms.or_else(|| manual.braking.and_then(|braking| time_of(braking).ok()));
         match manual.next(self.braking_notice_ms, u64::MAX).1 {
             Watch::Alarm => {
                 let braking_at = braking?;

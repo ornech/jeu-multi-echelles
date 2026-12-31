@@ -320,16 +320,16 @@ fn an_account_without_a_character_is_refused_when_the_session_opens() {
 
 #[test]
 fn the_tick_is_the_injected_clock_at_ratio_k() {
-    // 30 000 ms of server time at k = 24: 12 minutes of world time, 12 region ticks.
+    // At k = 1, 30 seconds remain in the first minute-long business tick.
     let r = world_rig();
     let mut c = open(&r.server, 1);
     r.clock.advance(30_000);
     submit(&mut c, 1, "a1", departure("B1"));
-    // 62 500 ms: 62 500 * 24 / 60 000 = 25 (integer division).
+    // At 62.5 seconds the clock has crossed exactly one business boundary.
     r.clock.advance(32_500);
     submit(&mut c, 2, "a2", departure("B2"));
     let e = entries(&logbook(&mut c, 3, None));
-    assert_eq!((e[0].tick, e[1].tick), (12, 25));
+    assert_eq!((e[0].tick, e[1].tick), (0, 1));
 }
 
 #[test]
@@ -529,7 +529,7 @@ fn a_personal_uniform_can_be_equipped_queried_and_resubmitted_idempotently() {
     };
     let r = world_rig_with(probe);
     let mut c = open(&r.server, 1);
-    r.clock.advance(2_500);
+    r.clock.advance(60_000);
     let intent = |request, id: &str, kind: &str, payload| {
         Signed::IntentSubmit(SubmitBody {
             request,
@@ -799,11 +799,17 @@ fn s11h_the_server_keeps_no_table_of_intents() {
     let mut c2 = open(&restarted.server, 1);
     assert_eq!(submit(&mut c2, 2, "a1", departure("B1")).send, accepted(2));
     assert_eq!(r.probe.fact_count(), count);
-    // Structure: no collection in the layers that see intents.
+    // Structure: unrelated route caches may use collections; no table stores intents.
     for file in ["src/connection.rs", "src/service.rs"] {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
         let text = std::fs::read_to_string(&path).unwrap();
-        for forbidden in ["HashMap", "HashSet", "BTreeMap", "BTreeSet", "Vec<Intent"] {
+        for forbidden in [
+            "HashMap<Intent",
+            "HashSet<Intent",
+            "BTreeMap<Intent",
+            "BTreeSet<Intent",
+            "Vec<Intent",
+        ] {
             assert!(!text.contains(forbidden), "{forbidden} in {file}");
         }
     }

@@ -400,6 +400,17 @@ impl Kernel {
             .set_ground_profile(id, clearance_percent, profile);
     }
 
+    /// Applies a non-persistent departure experiment to this in-memory kernel clone.
+    pub fn set_departure_calibration(
+        &mut self,
+        calibration: Option<crate::route::DepartureCalibration>,
+    ) {
+        self.log
+            .state_mut()
+            .space
+            .set_departure_calibration(calibration);
+    }
+
     /// Diagnostic recovery on an isolated local save, before the server starts advancing.
     pub fn reschedule_overdue_flights(&mut self, reached: u64) -> Vec<(u64, u64, u64, u64)> {
         self.log.state_mut().flight.reschedule_overdue(reached)
@@ -805,7 +816,7 @@ impl Kernel {
     /// `tick` by the caller, which receives the reactions.
     pub fn snapshot(&mut self, tick: u64) -> Result<KernelSnapshot, RetentionError> {
         if self.market().next_due(tick, self.population()).is_some()
-            || self.log.state().flight_due(tick).is_some()
+            || self.flight_due(tick).is_some()
         {
             return Err(RetentionError::DeadlinesPending);
         }
@@ -9132,6 +9143,59 @@ impl Kernel {
         Ok(core::mem::take(&mut self.unreported))
     }
 
+    /// Flight transitions due between region ticks, without running economic deadlines.
+    /// Their exact world time is retained in the fact; a replay sees the same transition once.
+    pub fn advance_interactive_to(&mut self, world_ms: i64) -> Result<bool, SubmitError> {
+        let mut changed = false;
+        let registry = self.catalog().ledger_registry();
+        loop {
+            let due = {
+                let state = self.log.state();
+                state
+                    .flight
+                    .next_precise_due(world_ms, &state.around_flight())
+            };
+            let Some(mut due) = due else { break };
+            due.tick = due.tick.max(self.log.last_tick().unwrap_or(0));
+            let arrival = due.fact.clone();
+            let at = due.tick;
+            self.record_component_and_apply(&registry, due)
+                .map_err(SubmitError::Log)?;
+            self.complete_autonomous_arrival(&registry, at, &arrival)
+                .map_err(SubmitError::Log)?;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
+    /// Earliest exact flight deadline, for the server's timer. Economic ticks stay separate.
+    pub fn next_interactive_due_ms(&self) -> Option<i64> {
+        let state = self.log.state();
+        state.flight.next_precise_deadline_ms()
+    }
+
+    fn flight_due(&self, tick: u64) -> Option<ComponentFact> {
+        let state = self.log.state();
+        let legacy = state.flight_due(tick);
+        let precise = i64::try_from(tick)
+            .ok()
+            .and_then(|at| at.checked_mul(flight::TICK_MS))
+            .and_then(|through| {
+                state
+                    .flight
+                    .next_precise_due(through, &state.around_flight())
+            })
+            .map(|mut due| {
+                due.tick = due.tick.max(self.log.last_tick().unwrap_or(0));
+                due
+            });
+        match (precise, legacy) {
+            (Some(precise), Some(legacy)) if legacy.tick <= precise.tick => Some(legacy),
+            (Some(precise), _) => Some(precise),
+            (_, legacy) => legacy,
+        }
+    }
+
     /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
     /// deadlines of a station at a tick are processed, its cohorts are evaluated. The facts
     /// the flights owe at a tick follow the deadlines of the stations at that tick, and
@@ -9141,7 +9205,7 @@ impl Kernel {
         if self.aboard_due(tick).is_none()
             && self.market().next_due(tick, self.population()).is_none()
             && self.log.state().industry_due(tick).is_none()
-            && self.log.state().flight_due(tick).is_none()
+            && self.flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
             && self.log.state().delivery_due(tick).is_none()
@@ -9298,11 +9362,23 @@ impl Kernel {
                 continue;
             }
             let station_due = self.market().next_due(tick, self.population());
-            let flight_due = self.log.state().flight_due(tick);
-            let others = [&station_due, &flight_due]
-                .into_iter()
-                .flatten()
+            let flight_due = self.flight_due(tick);
+            // A physical event between two business boundaries follows every service due
+            // at the start of its own tick, but precedes services at the next boundary.
+            let flight_order_tick = flight_due.as_ref().map(|due| {
+                if due.fact.fields.get("event_ms").is_some_and(|at| {
+                    i128::from(*at) > i128::from(due.tick) * i128::from(flight::TICK_MS)
+                }) {
+                    due.tick.saturating_add(1)
+                } else {
+                    due.tick
+                }
+            });
+            let others = station_due
+                .as_ref()
                 .map(|due| due.tick)
+                .into_iter()
+                .chain(flight_order_tick)
                 .min();
             // A service acts at a tick once nothing else is owed at it; at one tick, the
             // rescue services before the supply services.
@@ -10153,7 +10229,7 @@ impl Kernel {
                 .next_due(tick, self.population())
                 .map(|due| due.tick),
             state.industry_due(tick).map(|due| due.tick),
-            state.flight_due(tick).map(|due| due.tick),
+            self.flight_due(tick).map(|due| due.tick),
             state.rescue_due(tick).map(|due| due.tick),
             state.supply_due(tick).map(|due| due.tick),
             state.delivery_due(tick).map(|due| due.tick),
@@ -11770,6 +11846,102 @@ impl Kernel {
             acceleration_mm_s2,
             sample_step_ms,
         )
+    }
+
+    /// Opt-in, read-only local 3D experiment. The live flight state remains planar.
+    #[cfg(feature = "local-3d-experiment")]
+    pub fn navigation_diagnostic_local_3d(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+    ) -> Result<crate::Local3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log
+            .state()
+            .space
+            .local_3d_template(
+                from,
+                to,
+                latitudes_ndeg,
+                departure_ms,
+                acceleration_mm_s2,
+                sample_step_ms,
+            )
+            .map(|template| template.build())
+    }
+
+    /// Native XYZ route for an isolated local calibration, never a live flight.
+    #[cfg(feature = "local-3d-experiment")]
+    pub fn navigation_diagnostic_native_3d(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+        )
+    }
+
+    /// Local read-only trace, accepted only when a fresh reconstruction matches every flown leg.
+    /// The caller decides whether local diagnostic output is enabled; this query writes no fact.
+    pub fn pilot_route_decisions(
+        &self,
+        character: EntityId,
+        time_ms: i64,
+    ) -> Option<Vec<crate::NavigationRouteDecision>> {
+        let vessel = self.viewing_vessel(character)?;
+        let state = self.log.state();
+        let progress = state
+            .flight
+            .progress(vessel, time_ms, &state.around_flight())
+            .ok()??;
+        let acceleration = progress.acceleration_mm_s2?;
+        let step = (progress.arrival_ms - progress.departure_ms).max(1);
+        let diagnostic = state
+            .space
+            .diagnostic_route(
+                (progress.origin, self.kind_of(progress.origin)),
+                (progress.destination, self.kind_of(progress.destination)),
+                progress.departure_ms,
+                acceleration,
+                step,
+            )
+            .ok()?;
+        if diagnostic.duration_ms != progress.arrival_ms - progress.departure_ms
+            || diagnostic.segments.len() != progress.legs.len()
+        {
+            return None;
+        }
+        for (calculated, flown) in diagnostic.segments.iter().zip(&progress.legs) {
+            if calculated.start_ms != flown.start_ms - progress.departure_ms
+                || calculated.end_ms != flown.end_ms - progress.departure_ms
+                || calculated.position_x_mm != flown.position_mm.0
+                || calculated.position_y_mm != flown.position_mm.1
+                || calculated.velocity_x_um_s != flown.velocity_um_s.0
+                || calculated.velocity_y_um_s != flown.velocity_um_s.1
+                || calculated.thrust_x_nm_s2 != flown.thrust_nm_s2.0
+                || calculated.thrust_y_nm_s2 != flown.thrust_nm_s2.1
+            {
+                return None;
+            }
+        }
+        Some(diagnostic.route_decisions)
     }
 
     /// Test support: bodies consulted by the space queries and checks (PO-T05).
