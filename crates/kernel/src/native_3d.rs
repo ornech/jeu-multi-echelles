@@ -6,6 +6,8 @@ use crate::space::SpaceError;
 
 const RAD_PER_NDEG: f64 = core::f64::consts::PI / 180_000_000_000.0;
 const DAY_MS: f64 = 86_400_000.0;
+const DEPARTURE_TRANSITION_S: f64 = 2.0;
+const DEPARTURE_ACCELERATION_LIMIT_M_S2: f64 = 2.0;
 
 type Vec3 = [f64; 3];
 
@@ -19,6 +21,7 @@ pub struct Native3dSample {
     pub acceleration_xyz_m_s2: Vec3,
     pub thrust_direction_xyz: Vec3,
     pub attitude_quaternion_xyzw: [f64; 4],
+    pub signed_longitudinal_speed_m_s: f64,
     pub angular_velocity_xyz_deg_s: Vec3,
     pub angular_acceleration_xyz_deg_s2: Vec3,
     pub phase: &'static str,
@@ -61,6 +64,11 @@ pub struct Native3dDiagnostic {
     pub angular_velocity_limit_deg_s: f64,
     pub angular_acceleration_limit_deg_s2: f64,
     pub acceleration_limit_m_s2: f64,
+    pub clearance_percent: i64,
+    pub departure_lift_height_m: i64,
+    pub departure_lift_duration_ms: i64,
+    pub departure_transition_duration_ms: i64,
+    pub departure_transition_peak_acceleration_m_s2: f64,
     pub duration_scale: f64,
     pub samples: Vec<Native3dSample>,
 }
@@ -144,6 +152,21 @@ fn q_from_axes(forward: Vec3, up: Vec3) -> [f64; 4] {
             unit(sub([1.0, 0.0, 0.0], mul(up, up[0])))
         }
     };
+    q_from_forward_up(forward, up)
+}
+fn q_from_forward_up(forward: Vec3, preferred_up: Vec3) -> [f64; 4] {
+    let forward = unit(forward);
+    let projected_up = sub(preferred_up, mul(forward, dot(preferred_up, forward)));
+    let up = if length(projected_up) > 1e-10 {
+        unit(projected_up)
+    } else {
+        let fallback = if forward[2].abs() < 0.9 {
+            [0.0, 0.0, 1.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        };
+        unit(sub(fallback, mul(forward, dot(fallback, forward))))
+    };
     let right = unit(cross(forward, up));
     let up = unit(cross(right, forward));
     let m00 = right[0];
@@ -172,7 +195,7 @@ fn q_from_axes(forward: Vec3, up: Vec3) -> [f64; 4] {
 }
 fn q_with_roll(forward: Vec3, up: Vec3, roll_rad: f64) -> [f64; 4] {
     let forward = unit(forward);
-    let attitude = q_from_axes(forward, up);
+    let attitude = q_from_forward_up(forward, up);
     let half = roll_rad * 0.5;
     let roll = [
         forward[0] * half.sin(),
@@ -182,13 +205,33 @@ fn q_with_roll(forward: Vec3, up: Vec3, roll_rad: f64) -> [f64; 4] {
     ];
     q_normalize(q_mul(roll, attitude))
 }
+
+/// A two-second propulsion ramp whose acceleration is zero at both ends.
+fn departure_transition_at(
+    start: Vec3,
+    direction: Vec3,
+    peak_acceleration_m_s2: f64,
+    elapsed_s: f64,
+) -> (Vec3, Vec3, Vec3) {
+    let t = elapsed_s.clamp(0.0, DEPARTURE_TRANSITION_S);
+    let phase = core::f64::consts::PI * t / DEPARTURE_TRANSITION_S;
+    let velocity_scale = peak_acceleration_m_s2 * DEPARTURE_TRANSITION_S / core::f64::consts::PI
+        * (1.0 - phase.cos());
+    let position_scale = peak_acceleration_m_s2 * DEPARTURE_TRANSITION_S / core::f64::consts::PI
+        * (t - DEPARTURE_TRANSITION_S / core::f64::consts::PI * phase.sin());
+    let acceleration_scale = peak_acceleration_m_s2 * phase.sin();
+    (
+        add(start, mul(direction, position_scale)),
+        mul(direction, velocity_scale),
+        mul(direction, acceleration_scale),
+    )
+}
 fn q_dot(a: [f64; 4], b: [f64; 4]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 fn q_conjugate(q: [f64; 4]) -> [f64; 4] {
     [-q[0], -q[1], -q[2], q[3]]
 }
-#[cfg(test)]
 fn q_rotate(q: [f64; 4], vector: Vec3) -> Vec3 {
     let rotated = q_mul(
         q_mul(q, [vector[0], vector[1], vector[2], 0.0]),
@@ -506,6 +549,16 @@ impl Native3dRequest {
         );
         let route_start_s = lift_seconds + alignment_seconds;
         let limit = self.acceleration_mm_s2 as f64 / 1000.0;
+        let departure_position = mul(first, radius + lift);
+        let transition_peak_acceleration = limit.min(DEPARTURE_ACCELERATION_LIMIT_M_S2);
+        let transition_direction = unit(sub(knots[1], departure_position));
+        let (transition_end_position, transition_end_velocity, _) = departure_transition_at(
+            departure_position,
+            transition_direction,
+            transition_peak_acceleration,
+            DEPARTURE_TRANSITION_S,
+        );
+        knots[0] = transition_end_position;
         let mut seconds = Vec::new();
         for i in 0..knots.len() - 1 {
             seconds.push(if i == knots.len() - 2 {
@@ -518,11 +571,14 @@ impl Native3dRequest {
         let mut scale = 1.0;
         let mut result = None;
         for _ in 0..12 {
-            let legs = legs(&knots, &seconds, scale);
+            let legs = legs(&knots, &seconds, scale, transition_end_velocity);
             let diagnostic = self.sample(
                 &legs,
                 first,
                 last,
+                departure_position,
+                transition_direction,
+                transition_peak_acceleration,
                 plane_normal,
                 north,
                 east,
@@ -557,6 +613,9 @@ impl Native3dRequest {
         legs: &[Leg],
         first: Vec3,
         last: Vec3,
+        departure_position: Vec3,
+        transition_direction: Vec3,
+        transition_peak_acceleration: f64,
         plane_normal: Vec3,
         north: Vec3,
         east: Vec3,
@@ -568,8 +627,9 @@ impl Native3dRequest {
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
         let lift_height = self.lift_height_m as f64;
+        let transition_end_s = route_start_s + DEPARTURE_TRANSITION_S;
         let mut boundaries = Vec::with_capacity(legs.len() + 1);
-        boundaries.push(route_start_s);
+        boundaries.push(transition_end_s);
         for leg in legs {
             boundaries.push(boundaries.last().unwrap() + leg.seconds);
         }
@@ -625,7 +685,7 @@ impl Native3dRequest {
                     mul(first, speed),
                     mul(first, acceleration),
                     0,
-                    "departure_lift",
+                    "D1_vertical_clearance",
                 )
             } else if time < route_start_s {
                 (
@@ -633,20 +693,23 @@ impl Native3dRequest {
                     [0.0; 3],
                     [0.0; 3],
                     1,
-                    "departure_alignment",
+                    "D2_heading_alignment",
                 )
+            } else if time < transition_end_s {
+                let (p, v, a) = departure_transition_at(
+                    departure_position,
+                    transition_direction,
+                    transition_peak_acceleration,
+                    time - route_start_s,
+                );
+                (p, v, a, 2, "D3_departure_acceleration")
             } else {
                 let segment = boundaries
                     .partition_point(|end| *end <= time)
                     .saturating_sub(1)
                     .min(legs.len() - 1);
                 let (p, v, a) = legs[segment].at(time - boundaries[segment]);
-                let phase = if time < route_start_s + 2.0 {
-                    "departure_acceleration"
-                } else {
-                    "route"
-                };
-                (p, v, a, segment + 2, phase)
+                (p, v, a, segment + 3, "D4_xyz_route")
             };
             let spin = spin_at(at_ms);
             let position = rotate(body_p, spin);
@@ -663,7 +726,7 @@ impl Native3dRequest {
             let altitude = length(body_p) - self.radius_m as f64;
             minimum = minimum.min(altitude);
             maximum = maximum.max(length(acceleration));
-            if phase == "departure_acceleration" {
+            if phase == "D3_departure_acceleration" {
                 maximum_initial_departure_acceleration =
                     maximum_initial_departure_acceleration.max(length(acceleration));
             }
@@ -747,7 +810,12 @@ impl Native3dRequest {
             maximum_angular_acceleration =
                 maximum_angular_acceleration.max(length(angular_acceleration));
             previous_attitude_ms = at_ms;
-            if at_ms == next_export_ms || at_ms == duration_ms || at_ms == alignment_end_ms {
+            let transition_end_ms = (transition_end_s * 1000.0).round() as i64;
+            if at_ms == next_export_ms
+                || at_ms == duration_ms
+                || at_ms == alignment_end_ms
+                || at_ms == transition_end_ms
+            {
                 if let Some(previous) = samples.last() {
                     travelled += length(sub(position, previous.position_xyz_m));
                 }
@@ -764,6 +832,10 @@ impl Native3dRequest {
                         [0.0; 3]
                     },
                     attitude_quaternion_xyzw: attitude,
+                    signed_longitudinal_speed_m_s: dot(
+                        q_rotate(attitude, [0.0, 0.0, -1.0]),
+                        rotated_v,
+                    ),
                     angular_velocity_xyz_deg_s: angular_rate,
                     angular_acceleration_xyz_deg_s2: angular_acceleration,
                     phase,
@@ -781,6 +853,11 @@ impl Native3dRequest {
             }
             let next_ms = (at_ms + validation_step)
                 .min(next_export_ms)
+                .min(if at_ms < transition_end_ms {
+                    transition_end_ms
+                } else {
+                    i64::MAX
+                })
                 .min(duration_ms);
             at_ms = if at_ms < alignment_end_ms {
                 next_ms.min(alignment_end_ms)
@@ -825,15 +902,21 @@ impl Native3dRequest {
             angular_velocity_limit_deg_s: self.angular_velocity_limit_deg_s,
             angular_acceleration_limit_deg_s2: self.angular_acceleration_limit_deg_s2,
             acceleration_limit_m_s2: self.acceleration_mm_s2 as f64 / 1000.0,
+            clearance_percent: self.clearance_percent as i64,
+            departure_lift_height_m: self.lift_height_m,
+            departure_lift_duration_ms: self.lift_duration_ms,
+            departure_transition_duration_ms: (DEPARTURE_TRANSITION_S * 1000.0) as i64,
+            departure_transition_peak_acceleration_m_s2: transition_peak_acceleration,
             duration_scale: 1.0,
             samples,
         })
     }
 }
 
-fn legs(knots: &[Vec3], seconds: &[f64], scale: f64) -> Vec<Leg> {
+fn legs(knots: &[Vec3], seconds: &[f64], scale: f64, initial_velocity: Vec3) -> Vec<Leg> {
     let durations: Vec<f64> = seconds.iter().map(|t| t * scale).collect();
     let mut velocities = alloc::vec![[0.0;3];knots.len()];
+    velocities[0] = initial_velocity;
     velocities[knots.len() - 2] = mul(unit(knots[knots.len() - 1]), -0.1 / scale);
     for i in 2..knots.len() - 2 {
         let before = length(sub(knots[i], knots[i - 1])) / durations[i - 1];
@@ -868,7 +951,7 @@ mod tests {
             [9.0, 8.0, 7.0],
             [4.0, 9.0, 3.0],
         ];
-        let segments = legs(&knots, &[2.0, 3.0, 4.0], 1.0);
+        let segments = legs(&knots, &[2.0, 3.0, 4.0], 1.0, [0.0; 3]);
         for pair in segments.windows(2) {
             let before = pair[0].at(pair[0].seconds);
             let after = pair[1].at(0.0);
@@ -1004,6 +1087,52 @@ mod tests {
     }
 
     #[test]
+    fn ceres_ahuna_uses_full_d3_acceleration_and_tracks_xyz_flight_path_pitch() {
+        let mut input = request(
+            [10_000_000_000, -10_500_000_000],
+            [0, -44_000_000_000],
+            469_700,
+            0.0,
+        );
+        input.gravitational_parameter_thousands_m3_s2 = Some(62_628_400);
+        input.rotation_ndeg_per_day = 952_153_199_687;
+        input.sample_step_ms = 1_000;
+        let route = input.build().unwrap();
+
+        assert_eq!(route.departure_transition_duration_ms, 2_000);
+        assert!(
+            (1.95..=2.001).contains(&route.maximum_initial_departure_acceleration_m_s2),
+            "D3 should use nearly all of the 2 m/s² allowance: {}",
+            route.maximum_initial_departure_acceleration_m_s2
+        );
+        let phases: Vec<&str> = route.samples.iter().map(|sample| sample.phase).collect();
+        for expected in [
+            "D1_vertical_clearance",
+            "D2_heading_alignment",
+            "D3_departure_acceleration",
+            "D4_xyz_route",
+        ] {
+            assert!(phases.contains(&expected), "missing phase {expected}");
+        }
+        let maximum_flight_path_pitch = route
+            .samples
+            .iter()
+            .filter(|sample| sample.phase == "D4_xyz_route")
+            .map(|sample| {
+                let forward = q_rotate(sample.attitude_quaternion_xyzw, [0.0, 0.0, -1.0]);
+                let up = unit(sample.position_body_fixed_xyz_m);
+                dot(forward, up).clamp(-1.0, 1.0).asin().abs().to_degrees()
+            })
+            .fold(0.0, f64::max);
+        assert!(
+            maximum_flight_path_pitch > 5.0,
+            "D4 still holds near the local horizon: {maximum_flight_path_pitch}°"
+        );
+        assert!(route.maximum_angular_speed_deg_s <= 30.01);
+        assert!(route.maximum_angular_acceleration_deg_s2 <= 15.1);
+    }
+
+    #[test]
     fn native_xyz_departure_lifts_thirty_metres_in_eleven_seconds_without_horizontal_drift() {
         let mut input = request(
             [45_000_000_000, 5_000_000_000],
@@ -1026,7 +1155,7 @@ mod tests {
         assert!((top.altitude_m - 30.0).abs() < 1e-6);
         assert!(length(initial.ground_velocity_xyz_m_s) < 1e-9);
         assert!(length(top.ground_velocity_xyz_m_s) < 1e-9);
-        assert_eq!(top.phase, "departure_alignment");
+        assert_eq!(top.phase, "D2_heading_alignment");
         assert!(
             q_dot(
                 initial.attitude_quaternion_xyzw,
@@ -1128,6 +1257,37 @@ mod tests {
     }
 
     #[test]
+    fn departure_transition_uses_two_second_acceleration_ramp_and_joins_at_rest_acceleration() {
+        let start = [470_000.0, 0.0, 80_000.0];
+        let direction = unit([0.8, 0.0, 0.6]);
+        let (initial_position, initial_velocity, initial_acceleration) =
+            departure_transition_at(start, direction, 2.0, 0.0);
+        let (middle_position, middle_velocity, middle_acceleration) =
+            departure_transition_at(start, direction, 2.0, 1.0);
+        let (end_position, end_velocity, end_acceleration) =
+            departure_transition_at(start, direction, 2.0, DEPARTURE_TRANSITION_S);
+
+        assert_eq!(initial_position, start);
+        assert!(length(initial_velocity) < 1e-12);
+        assert!(length(initial_acceleration) < 1e-12);
+        assert!((length(middle_acceleration) - 2.0).abs() < 1e-12);
+        assert!(length(middle_velocity) > 0.0);
+        assert!(length(end_velocity) > 2.5);
+        assert!(length(end_acceleration) < 1e-12);
+        assert!(length(sub(end_position, start)) > 2.5);
+        assert!(length(sub(end_position, middle_position)) > 0.0);
+    }
+
+    #[test]
+    fn d4_attitude_preserves_vertical_component_of_guidance_direction() {
+        let forward = unit([0.2, 0.7, -0.5]);
+        let attitude = q_with_roll(forward, [0.0, 1.0, 0.0], 0.3);
+        let displayed_forward = q_rotate(attitude, [0.0, 0.0, -1.0]);
+        assert!(length(sub(displayed_forward, forward)) < 1e-10);
+        assert!(displayed_forward[1].abs() > 0.7);
+    }
+
+    #[test]
     fn departure_alignment_uses_a_bounded_rest_to_rest_rotation() {
         assert_eq!(turn_duration(0.0, 30.0, 15.0), 0.0);
         assert!((turn_duration(30.0, 30.0, 15.0) - 2.8284271247461903).abs() < 1e-9);
@@ -1165,7 +1325,7 @@ mod tests {
             .iter()
             .find(|sample| sample.elapsed_ms == 19_000)
             .expect("11 s lift plus 8 s alignment boundary");
-        assert_eq!(alignment_end.phase, "departure_acceleration");
+        assert_eq!(alignment_end.phase, "D3_departure_acceleration");
         let lift_end = turned
             .samples
             .iter()
@@ -1192,6 +1352,8 @@ mod tests {
         let actual_forward = q_rotate(alignment_end.attitude_quaternion_xyzw, [0.0, 0.0, -1.0]);
         assert!(length(sub(actual_forward, expected_forward)) < 1e-8);
         assert!(length(alignment_end.angular_velocity_xyz_deg_s) < 0.01);
+        assert!((1.95..=2.001).contains(&turned.maximum_initial_departure_acceleration_m_s2));
+        assert_eq!(turned.departure_transition_duration_ms, 2_000);
         for pair in turned.samples.windows(2) {
             let elapsed_s = (pair[1].elapsed_ms - pair[0].elapsed_ms) as f64 / 1000.0;
             let delta_deg = 2.0

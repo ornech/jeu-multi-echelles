@@ -214,9 +214,13 @@ static func _quat(value: Basis) -> Array:
 func _hud_record(state: RefCounted, sample: Dictionary, frame: Dictionary,
 		data: Dictionary) -> Dictionary:
 	var ground: Variant = data.ground_velocity
+	var local: Dictionary = state.current_local_3d()
+	var native_xyz := str(local.get("source", "")) == "kernel_native_xyz_spline"
 	var direction: Variant = null
+	var displayed_signed_longitudinal_speed: Variant = null
 	if ground is Vector3 and ground.length() >= NavRadarHud.MIN_DIRECTION_M_S:
 		direction = _vec(ground.normalized())
+		displayed_signed_longitudinal_speed = (-data.vessel_basis.z.normalized()).dot(ground)
 	var kernel_position: Variant = sample.get("position_xyz_m", sample.get("course_position_m"))
 	var kernel_velocity: Variant = sample.get("velocity_xyz_m_s", sample.get("course_velocity_m_s"))
 	var kernel_acceleration: Variant = sample.get("acceleration_xyz_m_s2")
@@ -237,7 +241,19 @@ func _hud_record(state: RefCounted, sample: Dictionary, frame: Dictionary,
 		"kernel_velocity_xyz_m_s": kernel_velocity,
 		"kernel_ground_velocity_xyz_m_s": sample.get("ground_velocity_xyz_m_s"),
 		"kernel_acceleration_xyz_m_s2": kernel_acceleration,
+		"kernel_thrust_command_xyz_m_s2": sample.get("thrust_command_xyz_m_s2"),
+		"kernel_thrust_command_available": sample.has("thrust_command_xyz_m_s2"),
 		"kernel_thrust_direction_xyz": sample.get("thrust_direction_xyz"),
+		"kernel_thrust_direction_estimate_xyz": sample.get("thrust_direction_xyz"),
+		"kernel_thrust_direction_semantics": "derived from kinematic acceleration; not a force command" if native_xyz else "unavailable",
+		"kernel_phase": sample.get("phase"),
+		"kernel_attitude_quaternion_xyzw": sample.get("attitude_quaternion_xyzw"),
+		"kernel_angular_velocity_xyz_deg_s": sample.get("angular_velocity_xyz_deg_s"),
+		"kernel_angular_acceleration_xyz_deg_s2": sample.get("angular_acceleration_xyz_deg_s2"),
+		"kernel_signed_longitudinal_speed_m_s": sample.get("signed_longitudinal_speed_m_s"),
+		"displayed_signed_longitudinal_speed_m_s": displayed_signed_longitudinal_speed,
+		"kernel_longitudinal_source": "kernel_quaternion_dot_surface_velocity" if sample.has("signed_longitudinal_speed_m_s") else "unavailable",
+		"kernel_thrust_command_kind": "unavailable_kinematic_route_only" if native_xyz else "unavailable",
 		"kernel_ground_heading_deg": sample.get("ground_heading_deg"),
 		"kernel_lateral_acceleration_m_s2": sample.get("lateral_acceleration_m_s2"),
 		"kernel_segment_index": sample.get("segment_index"),
@@ -274,6 +290,17 @@ func export_hud_trace(state: RefCounted) -> String:
 	for i in samples.size():
 		if hud_records.has(i):
 			ordered.append(hud_records[i])
+	var route_parameters := {}
+	for key: String in ["source", "frame", "clearance_percent", "departure_lift_height_m",
+			"departure_lift_duration_ms", "departure_transition_duration_ms",
+			"departure_transition_peak_acceleration_m_s2", "initial_heading_deg",
+			"target_heading_deg", "alignment_delta_deg", "alignment_duration_ms",
+			"angular_velocity_limit_deg_s", "angular_acceleration_limit_deg_s2",
+			"acceleration_limit_m_s2", "maximum_initial_departure_acceleration_m_s2"]:
+		if local.has(key):
+			route_parameters[key] = local[key]
+	route_parameters["time_factor"] = state.time_rate()
+	route_parameters["propulsive_magnitude_modelled"] = false if not local.is_empty() else null
 	var folder := "user://calibrator_hud"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var path := folder.path_join("hud_%d.json" % Time.get_unix_time_from_system())
@@ -285,6 +312,7 @@ func export_hud_trace(state: RefCounted) -> String:
 		"kernel_route_source": str(local.get("source", "kernel_xy")),
 		"profile_id": str(state.trajectories[state.selected_trajectory].get("profile_id", "—")) if not state.trajectories.is_empty() else "capture",
 		"waypoint_offset_deg": local.get("waypoint_offset_deg"),
+		"route_parameters": route_parameters,
 		"samples": ordered}, "  "))
 	file.close()
 	return ProjectSettings.globalize_path(path)

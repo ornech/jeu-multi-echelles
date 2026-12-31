@@ -39,13 +39,13 @@ mod journal;
 mod kernel;
 mod kernel_snapshot;
 mod ledger;
+mod live;
 #[cfg(feature = "local-3d-experiment")]
 mod local_3d;
-#[cfg(feature = "local-3d-experiment")]
-mod native_3d;
-mod live;
 mod market;
 mod mine;
+#[cfg(feature = "local-3d-experiment")]
+mod native_3d;
 mod needs;
 mod personal_items;
 mod pilot;

@@ -41,7 +41,8 @@ func _run() -> void:
 		return
 	for pair in [["Base de Baïkonour", "Base de Kourou"],
 			["Base de Baïkonour", "Base de Malindi"],
-			["Colonie de Shackleton", "Colonie de Malapert"]]:
+			["Colonie de Shackleton", "Colonie de Malapert"],
+			["Colonie de Cérès", "Colonie d'Ahuna"]]:
 		var origin := -1
 		for i in view.from_field.item_count:
 			if view.from_field.get_item_text(i) == pair[0]:
@@ -95,6 +96,34 @@ func _run() -> void:
 		if direct_samples.is_empty() or not direct_samples[0].has("attitude_quaternion_xyzw"):
 			_fail("native XYZ kernel attitude is missing")
 			return
+		var observed_phases := {}
+		for phase_sample: Dictionary in direct_samples:
+			observed_phases[str(phase_sample.get("phase", ""))] = true
+		var expected_phases := ["D1_vertical_clearance", "D3_departure_acceleration", "D4_xyz_route"]
+		if float(local.get("alignment_duration_ms", 0.0)) > 0.0:
+			expected_phases.append("D2_heading_alignment")
+		for expected_phase: String in expected_phases:
+			if not observed_phases.has(expected_phase):
+				_fail("native route is missing phase " + expected_phase)
+				return
+		if float(local.get("maximum_initial_departure_acceleration_m_s2", 0.0)) < 1.95:
+			_fail("the two-second D3 departure ramp does not use the authorized 2 m/s²")
+			return
+		if pair[0] == "Colonie de Cérès":
+			var max_radial_attitude_deg := 0.0
+			for phase_sample: Dictionary in direct_samples:
+				if str(phase_sample.get("phase", "")) != "D4_xyz_route":
+					continue
+				var attitude_values: Array = phase_sample.attitude_quaternion_xyzw
+				var attitude_q := Quaternion(attitude_values[0], attitude_values[1], attitude_values[2], attitude_values[3])
+				var forward: Vector3 = attitude_q * Vector3.FORWARD
+				var position_values: Array = phase_sample.position_body_fixed_xyz_m
+				var radial_up := Vector3(position_values[0], position_values[1], position_values[2]).normalized()
+				max_radial_attitude_deg = maxf(max_radial_attitude_deg,
+					absf(rad_to_deg(asin(clampf(forward.dot(radial_up), -1.0, 1.0)))))
+			if max_radial_attitude_deg < 5.0:
+				_fail("Ceres to Ahuna D4 attitude still holds near the horizon")
+				return
 		var lift_end_ms := 11000.0
 		var alignment_end_ms := lift_end_ms + float(local.get("alignment_duration_ms", 0.0))
 		for sample: Dictionary in direct_samples:
@@ -149,7 +178,7 @@ func _run() -> void:
 				heading_change = maxf(heading_change, absf(wrapf(visual_headings[index] - visual_headings[0], -180.0, 180.0)))
 			print(pair[0], " → ", pair[1], ": heading change ", heading_change,
 			"°, bank max ", maximum_visual_bank, "°; kernel quaternion matches displayed nose")
-		print("D1: ", direct_samples.filter(func(sample: Dictionary) -> bool: return sample.phase == "departure_lift").size(),
+		print("D1: ", direct_samples.filter(func(sample: Dictionary) -> bool: return sample.phase == "D1_vertical_clearance").size(),
 			" samples, max surface-relative speed ", d1_max_speed, " m/s; D2: ",
 			local.get("alignment_delta_deg", "—"), "° in ",
 			float(local.get("alignment_duration_ms", 0.0)) / 1000.0, " s; D3 first-2-s max acceleration ",
@@ -182,6 +211,14 @@ func _run() -> void:
 		view.cockpit.present(view.state)
 		if view.cockpit.hud.snapshot.is_empty() or view.cockpit.hud_records.is_empty():
 			_fail("cockpit HUD did not receive the replayed sample")
+			return
+		var hud_record: Dictionary = view.cockpit.hud_records.get(view.state.current_sample, {})
+		if hud_record.get("kernel_phase", "") == "" \
+				or not hud_record.has("kernel_angular_velocity_xyz_deg_s") \
+				or not hud_record.has("kernel_angular_acceleration_xyz_deg_s2") \
+				or not hud_record.has("kernel_signed_longitudinal_speed_m_s") \
+				or hud_record.get("kernel_thrust_command_available", true):
+			_fail("HUD trace must carry phase and angular/signed-speed telemetry, and must not invent a thrust command")
 			return
 		var contacts: Array = view.cockpit.hud.snapshot.contacts
 		if contacts.is_empty() or not contacts[0].has("distance_m"):
