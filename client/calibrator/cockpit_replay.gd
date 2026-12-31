@@ -311,6 +311,7 @@ func export_hud_trace(state: RefCounted) -> String:
 		"to": state.route_to, "source": "capture" if state.capture_active else "kernel_recalculation",
 		"kernel_route_source": str(local.get("source", "kernel_xy")),
 		"profile_id": str(state.trajectories[state.selected_trajectory].get("profile_id", "—")) if not state.trajectories.is_empty() else "capture",
+		"transit_profile_id": str(state.trajectories[state.selected_trajectory].get("transit_profile_id", "historical")) if not state.trajectories.is_empty() else "capture",
 		"waypoint_offset_deg": local.get("waypoint_offset_deg"),
 		"route_parameters": route_parameters,
 		"samples": ordered}, "  "))

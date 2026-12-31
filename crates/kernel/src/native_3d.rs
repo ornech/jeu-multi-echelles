@@ -8,6 +8,11 @@ const RAD_PER_NDEG: f64 = core::f64::consts::PI / 180_000_000_000.0;
 const DAY_MS: f64 = 86_400_000.0;
 const DEPARTURE_TRANSITION_S: f64 = 2.0;
 const DEPARTURE_ACCELERATION_LIMIT_M_S2: f64 = 2.0;
+// For a quintic leg, sqrt(5.77 * D / a) is the rest-to-rest time estimate.
+// Apply it once to the D4 route so each waypoint does not get a fresh
+// start/stop budget; the sampled validation loop enforces the actual XYZ cap.
+const QUINTIC_ACCELERATION_TIME_FACTOR: f64 = 2.4;
+const MIN_SPLINE_LEG_DURATION_S: f64 = 5.0;
 
 type Vec3 = [f64; 3];
 
@@ -559,12 +564,20 @@ impl Native3dRequest {
             DEPARTURE_TRANSITION_S,
         );
         knots[0] = transition_end_position;
-        let mut seconds = Vec::new();
+        let route_distance: f64 = knots
+            .windows(2)
+            .take(knots.len() - 2)
+            .map(|pair| length(sub(pair[1], pair[0])))
+            .sum();
+        let route_duration = (QUINTIC_ACCELERATION_TIME_FACTOR * (route_distance / limit).sqrt())
+            .max(MIN_SPLINE_LEG_DURATION_S * (knots.len() - 2) as f64);
+        let mut seconds = Vec::with_capacity(knots.len() - 1);
         for i in 0..knots.len() - 1 {
             seconds.push(if i == knots.len() - 2 {
                 self.lift_duration_ms as f64 / 1000.0
             } else {
-                (4.0 * (length(sub(knots[i + 1], knots[i])) / limit).sqrt()).max(120.0)
+                (route_duration * length(sub(knots[i + 1], knots[i])) / route_distance)
+                    .max(MIN_SPLINE_LEG_DURATION_S)
             });
         }
         // Increase every phase's duration only when the actual XYZ acceleration demands it.
@@ -918,7 +931,7 @@ fn legs(knots: &[Vec3], seconds: &[f64], scale: f64, initial_velocity: Vec3) -> 
     let mut velocities = alloc::vec![[0.0;3];knots.len()];
     velocities[0] = initial_velocity;
     velocities[knots.len() - 2] = mul(unit(knots[knots.len() - 1]), -0.1 / scale);
-    for i in 2..knots.len() - 2 {
+    for i in 1..knots.len() - 2 {
         let before = length(sub(knots[i], knots[i - 1])) / durations[i - 1];
         let after = length(sub(knots[i + 1], knots[i])) / durations[i];
         velocities[i] = mul(
@@ -1114,6 +1127,14 @@ mod tests {
         ] {
             assert!(phases.contains(&expected), "missing phase {expected}");
         }
+        assert!(
+            route
+                .samples
+                .iter()
+                .filter(|sample| sample.phase == "D3_departure_acceleration")
+                .all(|sample| sample.signed_longitudinal_speed_m_s >= -1e-8),
+            "D3 must not begin with a negative longitudinal speed"
+        );
         let maximum_flight_path_pitch = route
             .samples
             .iter()

@@ -36,6 +36,7 @@ var brake_distance: SpinBox
 var final_distance: SpinBox
 var final_speed: SpinBox
 var held_thrust: SpinBox
+var transit_profile: OptionButton
 var vessel_field: LineEdit
 var vertical_clearance: LineEdit
 var turn_distance: LineEdit
@@ -644,6 +645,18 @@ func _build_parameters() -> Control:
 	turn_distance = _line(column, "Distance avant virage", "Indisponible")
 	vertical_clearance.editable = false
 	turn_distance.editable = false
+	column.add_child(_section_bar("ACCÉLÉRATION DE TRANSIT", "Profil d’essai · ne modifie pas les capacités du jeu"))
+	transit_profile = OptionButton.new()
+	for profile: Dictionary in [
+		{"id": "T1", "label": "T1 · 1 g · 9,81 m/s²", "acceleration": 9_810},
+		{"id": "T2", "label": "T2 · 2 g · 19,62 m/s²", "acceleration": 19_620},
+		{"id": "T3", "label": "T3 · 5 g · 49,05 m/s²", "acceleration": 49_050},
+		{"id": "T4", "label": "T4 · 10 g · 98,10 m/s²", "acceleration": 98_100},
+		{"id": "T5", "label": "T5 · 20 g · 196,20 m/s²", "acceleration": 196_200}]:
+		transit_profile.add_item(profile.label)
+		transit_profile.set_item_metadata(transit_profile.item_count - 1, profile)
+	transit_profile.select(0)
+	column.add_child(transit_profile)
 	column.add_child(_section_bar("DÉPART EXPÉRIMENTAL", "Mode local · référence historique inchangée"))
 	current_instruction = _label("Consigne : sélectionner un bloc de départ sur la chronologie")
 	current_instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -684,7 +697,7 @@ func _build_parameters() -> Control:
 	brake_distance = _spin(column, "Déclenchement freinage (km)", 150.0, 0.0, 1000000.0)
 	final_distance = _spin(column, "Finale (m)", 100.0, 1.0, 1000000.0)
 	final_speed = _spin(column, "Vitesse terminale (m/s)", 3.8, 0.1, 100000.0)
-	held_thrust = _spin(column, "Poussée (%)", 90.0, 1.0, 100.0)
+	held_thrust = _spin(column, "Poussée historique XY (%)", 90.0, 1.0, 100.0)
 	final_speed.step = 0.1
 	final_speed.value = 3.8
 	held_thrust.step = 10.0
@@ -1220,6 +1233,8 @@ func _recalculate() -> void:
 	recalculate_button.disabled = true
 	local_3d_enabled.disabled = true
 	var selected := {"id": profile_id.text, "clearance_percent": int(clearance.value),
+		"transit_profile_id": str(transit_profile.get_selected_metadata().id),
+		"transit_acceleration_mm_s2": int(transit_profile.get_selected_metadata().acceleration),
 		"braking_distance_nm": int(brake_distance.value * 1000.0) * 1000000000,
 		"final_distance_nm": int(final_distance.value) * 1000000000,
 		"final_entry_speed_um_s": int(final_speed.value * 1000000.0),
@@ -1337,6 +1352,7 @@ func _reset() -> void:
 	initial_heading_override.button_pressed = false
 	initial_heading.set_value_no_signal(0.0)
 	profile_id.text = "15-150"
+	transit_profile.select(0)
 	if from_field.item_count > 0:
 		from_field.select(0)
 	if to_field.item_count > 1:
@@ -1416,9 +1432,14 @@ func _update_indicators() -> void:
 	if not local.is_empty():
 		var error: Array = local.endpoint_error_m
 		var native := str(local.get("source", "")) == "kernel_native_xyz_spline"
-		label.text = "Profil analysé : %s\nSOURCE : %s\nDurée réelle %.2f s · simulée %.2f s\nLongueur %.1f km\nAltitude min brute %.6f m\nErreur départ/arrivée %.3f / %.3f m\nAccélération max %.3f / %.3f m/s²\nÉcart au plan initial %.1f km · accélération latérale %.3f m/s²\nCaméra guidée ; attitude physique indisponible" % [
+		var d1_s := float(local.get("departure_lift_duration_ms", 0.0)) / 1000.0
+		var d2_s := float(local.get("alignment_duration_ms", 0.0)) / 1000.0
+		var d3_s := float(local.get("departure_transition_duration_ms", 0.0)) / 1000.0
+		var d4_s := maxf((float(local.duration_ms) / 1000.0) - d1_s - d2_s - d3_s, 0.0)
+		label.text = "Profil analysé : %s\nSOURCE : %s · plafond expérimental %.2f m/s²\nD1 %.2f s · D2 %.2f s · D3 %.2f s · D4 %.2f s\nDurée réelle %.2f s · simulée %.2f s\nLongueur %.1f km\nAltitude min brute %.6f m\nErreur départ/arrivée %.3f / %.3f m\nAccélération max %.3f / %.3f m/s²\nÉcart au plan initial %.1f km · accélération latérale %.3f m/s²\nCaméra guidée ; attitude physique indisponible" % [
 			str(state.trajectories[state.selected_trajectory].get("profile_id", "—")),
 			"XYZ natif" if native else "XY projeté sur grand cercle",
+			float(local.get("acceleration_limit_m_s2", 0.0)), d1_s, d2_s, d3_s, d4_s,
 			float(local.duration_ms) / (1000.0 * state.time_rate()), float(local.duration_ms) / 1000.0,
 			float(local.length_m) / 1000.0, float(local.minimum_altitude_m),
 			float(error[0]), float(error[1]), float(local.maximum_acceleration_m_s2),

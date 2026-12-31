@@ -262,8 +262,21 @@ fn interactive_recalculate(
     if local_3d_requested && (from_body != to_body || latitudes.contains(&None)) {
         return Err("local_3d_requires_two_ground_sites_on_one_body".into());
     }
+    let mut transit_profiles = Vec::new();
     for selected in profiles {
         let id = selected["id"].as_str().ok_or("profile_missing_id")?;
+        let transit_acceleration = integer(&selected["transit_acceleration_mm_s2"], acceleration);
+        if transit_acceleration <= 0 {
+            return Err("transit_acceleration_must_be_positive".into());
+        }
+        let transit_profile_id = selected["transit_profile_id"].as_str().unwrap_or("custom");
+        transit_profiles.push(json!({
+            "trajectory_profile_id": id,
+            "transit_profile_id": transit_profile_id,
+            "requested_net_acceleration_mm_s2": transit_acceleration,
+            "requested_net_acceleration_m_s2": transit_acceleration as f64 / 1000.0,
+            "experimental_only": selected.get("transit_acceleration_mm_s2").is_some()
+        }));
         let mut run_kernel = kernel.clone();
         if id != "historical-default" {
             let clearance = integer(&selected["clearance_percent"], 25) as i128;
@@ -280,7 +293,13 @@ fn interactive_recalculate(
                 run_kernel.set_departure_calibration(Some(calibration));
             }
         }
-        match run_kernel.navigation_diagnostic(from, to, departure_ms, acceleration, sample_step) {
+        match run_kernel.navigation_diagnostic(
+            from,
+            to,
+            departure_ms,
+            transit_acceleration,
+            sample_step,
+        ) {
             Ok(diagnostic) => {
                 let route_is_hop = diagnostic
                     .route_decisions
@@ -310,7 +329,7 @@ fn interactive_recalculate(
                     to,
                     [latitudes[0].unwrap(), latitudes[1].unwrap()],
                     departure_ms,
-                    acceleration,
+                    transit_acceleration,
                     sample_step,
                 )
                 .map_err(|error| format!("local_3d: {}", error.code()))?;
@@ -322,15 +341,13 @@ fn interactive_recalculate(
                 if kind == "point de passage" && offset == 0.0 {
                     continue;
                 }
-                let held_tenths = integer(&selected["held_thrust_tenths"], 9).clamp(1, 10);
-                let applied_acceleration = acceleration.saturating_mul(held_tenths) / 10;
                 let native = run_kernel
                     .navigation_diagnostic_native_3d(
                         from,
                         to,
                         [latitudes[0].unwrap(), latitudes[1].unwrap()],
                         departure_ms,
-                        applied_acceleration,
+                        transit_acceleration,
                         sample_step,
                         offset,
                         selected
@@ -352,8 +369,18 @@ fn interactive_recalculate(
                 let native_diagnostic = json!({"body": native_body,
                     "departure_ms": departure_ms, "duration_ms": native.duration_ms,
                     "samples": [], "segments": []});
-                results.push(json!({"profile_id": format!("{id} · XYZ native {kind}"),
+                let phase_durations_ms = json!({
+                    "D1_vertical_clearance": native.departure_lift_duration_ms,
+                    "D2_heading_alignment": native.alignment_duration_ms,
+                    "D3_departure_acceleration": native.departure_transition_duration_ms,
+                    "D4_xyz_route": native.duration_ms - native.departure_lift_duration_ms
+                        - native.alignment_duration_ms - native.departure_transition_duration_ms
+                });
+                results.push(json!({"profile_id": format!("{id} · {transit_profile_id} · XYZ native {kind}"),
                     "diagnostic": native_diagnostic, "local_3d": native,
+                    "transit_profile_id": transit_profile_id,
+                    "transit_acceleration_mm_s2": transit_acceleration,
+                    "phase_durations_ms": phase_durations_ms,
                     "departure_calibration_applied": selected.get("departure_calibration").is_some()}));
             }
         }
@@ -363,6 +390,7 @@ fn interactive_recalculate(
         "to": to_name,
         "departure_ms": departure_ms,
         "acceleration_mm_s2": acceleration,
+        "transit_profiles": transit_profiles,
         "from_body": from_body,
         "to_body": to_body,
         "sky": {"bodies": sky_bodies, "docks": sky_docks, "time_rate": time_rate},
@@ -925,6 +953,79 @@ mod departure_tests {
 #[cfg(test)]
 mod local_3d_tests {
     use super::*;
+
+    #[test]
+    fn ceres_ahuna_native_xyz_transit_acceleration_profile_sweep() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let starting = server::starting::load(&root).expect("starting catalogue");
+        let mut kernel = starting.kernel;
+        kernel.set_ground_profile(
+            "j1-lot-b-ceres-ahuna".to_owned(),
+            15,
+            GroundKinematicProfile::REFERENCE,
+        );
+        let from_name = "Colonie de Cérès";
+        let to_name = "Colonie d'Ahuna";
+        let from = named_place(&kernel, from_name).expect("Ceres source");
+        let to = named_place(&kernel, to_name).expect("Ahuna destination");
+        let latitudes = [
+            starting
+                .layouts
+                .latitude_ndeg(from_name)
+                .expect("Ceres latitude"),
+            starting
+                .layouts
+                .latitude_ndeg(to_name)
+                .expect("Ahuna latitude"),
+        ];
+        let profiles = [
+            ("T1", 9_810),
+            ("T2", 19_620),
+            ("T3", 49_050),
+            ("T4", 98_100),
+            ("T5", 196_200),
+        ];
+        let mut previous_duration_ms = i64::MAX;
+        for (profile, acceleration_mm_s2) in profiles {
+            let route = kernel
+                .navigation_diagnostic_native_3d(
+                    from,
+                    to,
+                    latitudes,
+                    1_926_840_000,
+                    acceleration_mm_s2,
+                    1_000,
+                    0.0,
+                    0.0,
+                    30.0,
+                    15.0,
+                )
+                .expect("Ceres → Ahuna native XYZ route");
+            assert!(
+                route.duration_ms < previous_duration_ms,
+                "{profile} did not shorten the route relative to the preceding lower-cap profile"
+            );
+            assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
+            assert!(route.minimum_altitude_m >= -1e-6);
+            assert!(route.maximum_acceleration_m_s2 <= acceleration_mm_s2 as f64 / 1000.0 + 1e-4);
+            assert!((1.95..=2.001).contains(&route.maximum_initial_departure_acceleration_m_s2));
+            println!(
+                "{profile},acceleration_cap_m_s2={:.2},duration_real_simulated_s={:.3},d4_route_s={:.3},length_km={:.3},max_speed_m_s={:.3},max_acceleration_m_s2={:.3},min_altitude_m={:.9}",
+                acceleration_mm_s2 as f64 / 1000.0,
+                route.duration_ms as f64 / 1000.0,
+                (route.duration_ms
+                    - route.departure_lift_duration_ms
+                    - route.alignment_duration_ms
+                    - route.departure_transition_duration_ms) as f64
+                    / 1000.0,
+                route.length_m / 1000.0,
+                route.maximum_ground_speed_m_s,
+                route.maximum_acceleration_m_s2,
+                route.minimum_altitude_m
+            );
+            previous_duration_ms = route.duration_ms;
+        }
+    }
 
     #[test]
     fn native_xyz_catalogue_routes_turn_and_detour_physically() {

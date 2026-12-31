@@ -36,6 +36,10 @@ func _run() -> void:
 	if view.from_field.item_count <= 1:
 		_fail("catalogue did not load")
 		return
+	if view.transit_profile.item_count != 5 \
+			or int(view.transit_profile.get_item_metadata(4).acceleration) != 196200:
+		_fail("experimental transit profile selector must expose T1–T5 net acceleration caps")
+		return
 	if view.local_3d_enabled.get_parent() != view.recalculate_button.get_parent():
 		_fail("the local 3d selector must remain visible beside Recalculate")
 		return
@@ -276,6 +280,25 @@ func _run() -> void:
 			view._update_timeline()
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("/tmp/sillage-j6-hud-berth.png")
+	if view.from_field.selected < 0 or view.to_field.selected < 0:
+		_fail("Ceres → Ahuna must remain selected for the T5 profile check")
+		return
+	var ceres_t1 := float(view.state.current_local_3d().get("duration_ms", 0.0))
+	view.transit_profile.select(4)
+	view._recalculate()
+	for i in 12000:
+		await process_frame
+		if not view.busy:
+			break
+	var ceres_t5: Dictionary = view.state.current_local_3d()
+	if view.busy or ceres_t5.is_empty() \
+			or absf(float(ceres_t5.get("acceleration_limit_m_s2", 0.0)) - 196.2) > 0.001 \
+			or float(ceres_t5.get("duration_ms", INF)) >= ceres_t1:
+		_fail("T5 profile must reach the native XYZ kernel and shorten Ceres → Ahuna")
+		return
+	print("Cérès → Ahuna Godot profile T1 → T5: ", ceres_t1 / 1000.0,
+		" s → ", float(ceres_t5.duration_ms) / 1000.0,
+		" s; T5 cap ", ceres_t5.acceleration_limit_m_s2, " m/s²")
 	print("J6.3 Godot native XYZ and projected comparison: OK")
 	view.queue_free()
 	quit()
