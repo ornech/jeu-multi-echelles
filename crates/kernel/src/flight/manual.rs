@@ -583,7 +583,9 @@ impl Flight {
         let manual = trip.manual.as_ref()?;
         let id = ("vessel_id", integer(vessel));
         let destination = ("destination", integer(trip.destination));
-        let braking = manual.braking_ms.or_else(|| manual.braking.and_then(|braking| time_of(braking).ok()));
+        let braking = manual
+            .braking_ms
+            .or_else(|| manual.braking.and_then(|braking| time_of(braking).ok()));
         match manual.next(self.braking_notice_ms, u64::MAX).1 {
             Watch::Alarm => {
                 let braking_at = braking?;

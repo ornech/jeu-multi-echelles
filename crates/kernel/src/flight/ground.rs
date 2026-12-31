@@ -45,6 +45,16 @@ pub(super) struct Ground {
     at: Option<u64>,
 }
 
+impl Ground {
+    pub(super) fn deadline_tick(&self) -> Option<u64> {
+        self.at
+    }
+
+    pub(super) fn deadline_ms(&self) -> Option<i64> {
+        self.at.and_then(|tick| time_of(tick).ok())
+    }
+}
+
 /// How a vessel is kept off the ground: what the fact says.
 #[derive(Clone, Copy)]
 struct Escape {

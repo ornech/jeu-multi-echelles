@@ -3022,12 +3022,15 @@ impl Flight {
         through_ms: i64,
         around: &Around,
     ) -> Option<ComponentFact> {
-        let (at_ms, due_tick, vessel) = self
+        let flight_due = self
             .due
             .iter()
             .filter_map(|&(due_tick, vessel)| {
                 let at_ms = match self.courses.get(&vessel)? {
-                    Course::Flying(trip) if trip.manual.is_none() => trip.end_ms,
+                    Course::Flying(trip) if let Some(manual) = trip.manual.as_ref() => {
+                        manual.precise_deadline_ms(trip.departure_ms, self.braking_notice_ms)?
+                    }
+                    Course::Flying(trip) => trip.end_ms,
                     Course::Circling(circle) => circle.end_ms,
                     Course::Approaching {
                         approach: Some(approach),
@@ -3042,8 +3045,31 @@ impl Flight {
                 };
                 (at_ms <= through_ms).then_some((at_ms, due_tick, vessel))
             })
-            .min()?;
-        let mut owed = self.owed(due_tick, vessel, around).ok()?;
+            .min();
+        let ground_due = self
+            .grounds
+            .iter()
+            .filter_map(|(&vessel, ground)| {
+                let at = ground.deadline_tick()?;
+                let at_ms = ground.deadline_ms()?;
+                (at_ms <= through_ms).then_some((at_ms, at, vessel))
+            })
+            .min();
+        let (at_ms, due_tick, vessel, ground) = match (flight_due, ground_due) {
+            (Some((at, tick, vessel)), Some((ground_at, _, ground_vessel)))
+                if (at, vessel) <= (ground_at, ground_vessel) =>
+            {
+                (at, tick, vessel, false)
+            }
+            (Some((at, tick, vessel)), _) => (at, tick, vessel, false),
+            (None, Some((at, tick, vessel))) => (at, tick, vessel, true),
+            (None, None) => return None,
+        };
+        let mut owed = if ground {
+            self.next_avoidance(due_tick, around)?
+        } else {
+            self.owed(due_tick, vessel, around).ok()?
+        };
         owed.tick = u64::try_from(at_ms.div_euclid(TICK_MS)).ok()?;
         owed.fact.fields.insert("event_ms".into(), at_ms);
         Some(owed)
@@ -3053,7 +3079,10 @@ impl Flight {
         self.due
             .iter()
             .filter_map(|&(_, vessel)| match self.courses.get(&vessel)? {
-                Course::Flying(trip) if trip.manual.is_none() => Some(trip.end_ms),
+                Course::Flying(trip) if let Some(manual) = trip.manual.as_ref() => {
+                    manual.precise_deadline_ms(trip.departure_ms, self.braking_notice_ms)
+                }
+                Course::Flying(trip) => Some(trip.end_ms),
                 Course::Circling(circle) => Some(circle.end_ms),
                 Course::Approaching {
                     approach: Some(approach),
@@ -3063,6 +3092,7 @@ impl Flight {
                 Course::Jumping { emerges_ms, .. } => *emerges_ms,
                 _ => None,
             })
+            .chain(self.grounds.values().filter_map(Ground::deadline_ms))
             .min()
     }
 
