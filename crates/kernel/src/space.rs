@@ -1146,6 +1146,9 @@ impl Space {
         acceleration_mm_s2: i64,
         sample_step_ms: i64,
         waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let first = self.attached(from.0, from.1)?;
         let last = self.attached(to.0, to.1)?;
@@ -1164,12 +1167,13 @@ impl Space {
         }
         let rotation = body.rotation.ok_or(SpaceError::BadOrbit)?;
         let lift = self.departure_calibration.unwrap_or(DepartureCalibration {
-            lift_height_m: 3,
-            lift_duration_ms: 60_000,
+            lift_height_m: 30,
+            lift_duration_ms: 11_000,
             hover_duration_ms: 0,
         });
         Native3dRequest {
             radius_m: body.radius_m,
+            gravitational_parameter_thousands_m3_s2: body.gm_micro_km3_s2,
             latitudes_ndeg,
             longitudes_ndeg: [first.angle_ndeg, last.angle_ndeg],
             rotation_initial_ndeg: rotation.initial_ndeg,
@@ -1181,6 +1185,9 @@ impl Space {
             lift_duration_ms: lift.lift_duration_ms,
             sample_step_ms,
             waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
         }
         .build()
     }

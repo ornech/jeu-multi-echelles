@@ -11885,6 +11885,9 @@ impl Kernel {
         acceleration_mm_s2: i64,
         sample_step_ms: i64,
         waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
     ) -> Result<crate::Native3dDiagnostic, SpaceError> {
         let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
         self.log.state().space.native_3d_route(
@@ -11895,6 +11898,9 @@ impl Kernel {
             acceleration_mm_s2,
             sample_step_ms,
             waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
         )
     }
 

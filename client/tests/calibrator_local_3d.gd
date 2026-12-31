@@ -21,6 +21,11 @@ func _run() -> void:
 	if absf(float(east_heading[2]) - 90.0) > 0.001:
 		_fail("HUD heading convention must read east as 090")
 		return
+	var near_vertical_angles: Array = VisualAttitude.horizon_angles(
+		Basis.looking_at(Vector3.UP, Vector3.FORWARD), Vector3.UP)
+	if near_vertical_angles[1] != null or near_vertical_angles[2] != null:
+		_fail("Euler roll and heading must be marked indeterminate near vertical")
+		return
 	root.size = Vector2i(1600, 900)
 	var view := Calibrator.instantiate()
 	root.add_child(view)
@@ -84,12 +89,45 @@ func _run() -> void:
 			_fail("missing physical waypoint deviation or historical great-circle comparison")
 			return
 		var direct_index: int = view.state.selected_trajectory
+		var via_local: Dictionary = view.state.trajectories[via_index].get("local_3d", {})
+		var via_samples: Array = via_local.get("samples", [])
+		var direct_samples: Array = local.samples
+		if direct_samples.is_empty() or not direct_samples[0].has("attitude_quaternion_xyzw"):
+			_fail("native XYZ kernel attitude is missing")
+			return
+		var lift_end_ms := 11000.0
+		var alignment_end_ms := lift_end_ms + float(local.get("alignment_duration_ms", 0.0))
+		for sample: Dictionary in direct_samples:
+			var elapsed_ms := float(sample.get("elapsed_ms", -1.0))
+			if elapsed_ms < 0.0 or elapsed_ms > alignment_end_ms:
+				continue
+			var relative_ground_velocity: Array = sample.get("ground_velocity_xyz_m_s", [])
+			if relative_ground_velocity.size() != 3 or Vector3(relative_ground_velocity[0], relative_ground_velocity[1], relative_ground_velocity[2]).length() > 5.0001:
+				_fail("relative dock speed exceeds the D1 cap before alignment ends")
+				return
+			if elapsed_ms >= lift_end_ms and Vector3(relative_ground_velocity[0], relative_ground_velocity[1], relative_ground_velocity[2]).length() > 1.0e-5:
+				_fail("horizontal departure movement starts before D2 alignment ends")
+				return
+		var d1_max_speed := 0.0
+		for sample: Dictionary in direct_samples:
+			if float(sample.get("elapsed_ms", -1.0)) <= lift_end_ms:
+				var lift_velocity: Array = sample.get("ground_velocity_xyz_m_s", [])
+				d1_max_speed = maxf(d1_max_speed, Vector3(lift_velocity[0], lift_velocity[1], lift_velocity[2]).length())
 		view.state.selected_trajectory = via_index
 		view.state.data_revision += 1
 		var maximum_visual_bank := 0.0
-		var pitch_at_maximum_bank := 0.0
-		var maximum_turn_deg_s := 0.0
 		var via_frames: Array = view.state.visual_frames()
+		for sample_index: int in [0, int(via_samples.size() / 2), via_samples.size() - 1]:
+			var attitude_sample: Dictionary = via_samples[sample_index]
+			var attitude_q: Array = attitude_sample.attitude_quaternion_xyzw
+			var kernel_forward: Vector3 = Quaternion(attitude_q[0], attitude_q[1], attitude_q[2], attitude_q[3]) * Vector3.FORWARD
+			var expected_forward := VisualAttitude._xyz_to_scene([kernel_forward.x, kernel_forward.y, kernel_forward.z]).normalized()
+			var displayed_forward: Vector3 = -via_frames[sample_index].vessel_basis.z.normalized()
+			if displayed_forward.dot(expected_forward) < 0.999:
+				printerr("forward mismatch sample ", sample_index, ": expected ", expected_forward,
+					" got ", displayed_forward, " dot ", displayed_forward.dot(expected_forward))
+				_fail("Godot vessel forward axis disagrees with the kernel quaternion")
+				return
 		for frame_index in via_frames.size():
 			var frame: Dictionary = via_frames[frame_index]
 			var angles: Array = frame.get("vessel_angles", [])
@@ -98,28 +136,37 @@ func _run() -> void:
 			if angles[1] != null:
 				if absf(float(angles[1])) > maximum_visual_bank:
 					maximum_visual_bank = absf(float(angles[1]))
-					pitch_at_maximum_bank = float(angles[0])
-			if frame_index > 0:
-				var previous: Dictionary = via_frames[frame_index - 1]
-				var current_q: Quaternion = frame.vessel_basis.get_rotation_quaternion()
-				var previous_q: Quaternion = previous.vessel_basis.get_rotation_quaternion()
-				var step_real_s: float = (float(view.state.trajectories[via_index].local_3d.samples[frame_index].elapsed_ms) - float(view.state.trajectories[via_index].local_3d.samples[frame_index - 1].elapsed_ms)) / (1000.0 * view.state.time_rate())
-				maximum_turn_deg_s = maxf(maximum_turn_deg_s, rad_to_deg(previous_q.angle_to(current_q)) / maxf(step_real_s, 1.0e-6))
 		var visual_headings := []
-		for fraction: float in [0.2, 0.5, 0.8]:
-			var probe: Array = via_frames[int((via_frames.size() - 1) * fraction)].get("vessel_angles", [])
+		for frame_index in via_frames.size():
+			if float(via_frames[frame_index].get("elapsed_ms", 0.0)) < alignment_end_ms:
+				continue
+			var probe: Array = via_frames[frame_index].get("vessel_angles", [])
 			if probe.size() == 3 and probe[2] != null:
 				visual_headings.append(float(probe[2]))
 		var heading_change := 0.0
 		if visual_headings.size() >= 2:
 			for index in range(1, visual_headings.size()):
 				heading_change = maxf(heading_change, absf(wrapf(visual_headings[index] - visual_headings[0], -180.0, 180.0)))
+			print(pair[0], " → ", pair[1], ": heading change ", heading_change,
+			"°, bank max ", maximum_visual_bank, "°; kernel quaternion matches displayed nose")
+		print("D1: ", direct_samples.filter(func(sample: Dictionary) -> bool: return sample.phase == "departure_lift").size(),
+			" samples, max surface-relative speed ", d1_max_speed, " m/s; D2: ",
+			local.get("alignment_delta_deg", "—"), "° in ",
+			float(local.get("alignment_duration_ms", 0.0)) / 1000.0, " s; D3 first-2-s max acceleration ",
+			local.get("maximum_initial_departure_acceleration_m_s2", "—"), " m/s²")
 		if maximum_visual_bank < 0.1 or heading_change < 1.0:
 			_fail("native 3D guidance did not change heading and bank")
 			return
-		print(pair[0], " → ", pair[1], ": visual heading change 20/50/80% ", heading_change,
-			"°, visual bank max ", maximum_visual_bank, "° at pitch ", pitch_at_maximum_bank,
-			"°, quaternion turn max ", maximum_turn_deg_s, "°/s")
+		if not via_frames[mini(1, via_frames.size() - 1)].get("kernel_kinematic_attitude_available", false):
+			_fail("native 3D presentation is not using the kernel attitude quaternion")
+			return
+		view.state.selected_trajectory = direct_index
+		view.state.data_revision += 1
+		view.state.current_sample = mini(20, direct_samples.size() - 1)
+		view._update_live_values()
+		if not view.live_values.text.contains("Longitudinale signée") or not view.live_values.text.contains("Caméra fixe au vaisseau"):
+			_fail("native XYZ live indicators do not identify signed speed and ship-relative camera")
+			return
 		view.state.selected_trajectory = direct_index
 		view.state.data_revision += 1
 		var frames: Array = view.state.visual_frames()

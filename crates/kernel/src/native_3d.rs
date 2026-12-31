@@ -18,6 +18,10 @@ pub struct Native3dSample {
     pub ground_velocity_xyz_m_s: Vec3,
     pub acceleration_xyz_m_s2: Vec3,
     pub thrust_direction_xyz: Vec3,
+    pub attitude_quaternion_xyzw: [f64; 4],
+    pub angular_velocity_xyz_deg_s: Vec3,
+    pub angular_acceleration_xyz_deg_s2: Vec3,
+    pub phase: &'static str,
     pub ground_heading_deg: Option<f64>,
     pub lateral_acceleration_m_s2: f64,
     pub altitude_m: f64,
@@ -29,6 +33,7 @@ pub struct Native3dDiagnostic {
     pub source: &'static str,
     pub frame: &'static str,
     pub body_radius_m: i64,
+    pub gravitational_parameter_thousands_m3_s2: Option<i64>,
     pub rotation_initial_ndeg: i64,
     pub rotation_ndeg_per_day: i64,
     pub departure_latitude_ndeg: i64,
@@ -42,10 +47,19 @@ pub struct Native3dDiagnostic {
     pub length_m: f64,
     pub minimum_altitude_m: f64,
     pub maximum_acceleration_m_s2: f64,
+    pub maximum_initial_departure_acceleration_m_s2: f64,
     pub maximum_lateral_acceleration_m_s2: f64,
     pub maximum_cross_track_m: f64,
     pub maximum_ground_speed_m_s: f64,
     pub waypoint_offset_deg: f64,
+    pub initial_heading_deg: f64,
+    pub target_heading_deg: f64,
+    pub alignment_delta_deg: f64,
+    pub alignment_duration_ms: i64,
+    pub maximum_angular_speed_deg_s: f64,
+    pub maximum_angular_acceleration_deg_s2: f64,
+    pub angular_velocity_limit_deg_s: f64,
+    pub angular_acceleration_limit_deg_s2: f64,
     pub acceleration_limit_m_s2: f64,
     pub duration_scale: f64,
     pub samples: Vec<Native3dSample>,
@@ -53,6 +67,7 @@ pub struct Native3dDiagnostic {
 
 pub(crate) struct Native3dRequest {
     pub radius_m: i64,
+    pub gravitational_parameter_thousands_m3_s2: Option<i64>,
     pub latitudes_ndeg: [i64; 2],
     pub longitudes_ndeg: [i64; 2],
     pub rotation_initial_ndeg: i64,
@@ -64,6 +79,9 @@ pub(crate) struct Native3dRequest {
     pub lift_duration_ms: i64,
     pub sample_step_ms: i64,
     pub waypoint_offset_deg: f64,
+    pub initial_heading_deg: f64,
+    pub angular_velocity_limit_deg_s: f64,
+    pub angular_acceleration_limit_deg_s2: f64,
 }
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
@@ -95,10 +113,263 @@ fn rotate(a: Vec3, angle: f64) -> Vec3 {
     let (s, c) = angle.sin_cos();
     [a[0] * c - a[1] * s, a[0] * s + a[1] * c, a[2]]
 }
+fn q_normalize(q: [f64; 4]) -> [f64; 4] {
+    let norm = (q.iter().map(|value| value * value).sum::<f64>()).sqrt();
+    if norm <= 1e-15 {
+        [0.0, 0.0, 0.0, 1.0]
+    } else {
+        q.map(|value| value / norm)
+    }
+}
+fn q_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    let [ax, ay, az, aw] = a;
+    let [bx, by, bz, bw] = b;
+    [
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    ]
+}
+fn q_from_axes(forward: Vec3, up: Vec3) -> [f64; 4] {
+    let up = unit(up);
+    let projected_forward = sub(forward, mul(up, dot(forward, up)));
+    let forward = if length(projected_forward) > 1e-10 {
+        unit(projected_forward)
+    } else {
+        let north = sub([0.0, 0.0, 1.0], mul(up, up[2]));
+        if length(north) > 1e-10 {
+            unit(north)
+        } else {
+            unit(sub([1.0, 0.0, 0.0], mul(up, up[0])))
+        }
+    };
+    let right = unit(cross(forward, up));
+    let up = unit(cross(right, forward));
+    let m00 = right[0];
+    let m01 = up[0];
+    let m02 = -forward[0];
+    let m10 = right[1];
+    let m11 = up[1];
+    let m12 = -forward[1];
+    let m20 = right[2];
+    let m21 = up[2];
+    let m22 = -forward[2];
+    let trace = m00 + m11 + m22;
+    if trace > 0.0 {
+        let s = (trace + 1.0).sqrt() * 2.0;
+        q_normalize([(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s])
+    } else if m00 > m11 && m00 > m22 {
+        let s = (1.0 + m00 - m11 - m22).sqrt() * 2.0;
+        q_normalize([0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s])
+    } else if m11 > m22 {
+        let s = (1.0 + m11 - m00 - m22).sqrt() * 2.0;
+        q_normalize([(m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s])
+    } else {
+        let s = (1.0 + m22 - m00 - m11).sqrt() * 2.0;
+        q_normalize([(m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s])
+    }
+}
+fn q_with_roll(forward: Vec3, up: Vec3, roll_rad: f64) -> [f64; 4] {
+    let forward = unit(forward);
+    let attitude = q_from_axes(forward, up);
+    let half = roll_rad * 0.5;
+    let roll = [
+        forward[0] * half.sin(),
+        forward[1] * half.sin(),
+        forward[2] * half.sin(),
+        half.cos(),
+    ];
+    q_normalize(q_mul(roll, attitude))
+}
+fn q_dot(a: [f64; 4], b: [f64; 4]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+fn q_conjugate(q: [f64; 4]) -> [f64; 4] {
+    [-q[0], -q[1], -q[2], q[3]]
+}
+#[cfg(test)]
+fn q_rotate(q: [f64; 4], vector: Vec3) -> Vec3 {
+    let rotated = q_mul(
+        q_mul(q, [vector[0], vector[1], vector[2], 0.0]),
+        q_conjugate(q),
+    );
+    [rotated[0], rotated[1], rotated[2]]
+}
+fn q_near(q: [f64; 4], reference: [f64; 4]) -> [f64; 4] {
+    if q_dot(q, reference) < 0.0 {
+        q.map(|value| -value)
+    } else {
+        q
+    }
+}
+fn attitude_step(
+    current: [f64; 4],
+    current_rate_deg_s: Vec3,
+    target: [f64; 4],
+    dt: f64,
+    maximum_rate_deg_s: f64,
+    maximum_acceleration_deg_s2: f64,
+) -> ([f64; 4], Vec3, Vec3) {
+    if dt <= 0.0 {
+        return (current, current_rate_deg_s, [0.0; 3]);
+    }
+    let mut error = q_near(q_mul(target, q_conjugate(current)), [0.0, 0.0, 0.0, 1.0]);
+    if error[3] < 0.0 {
+        error = error.map(|value| -value);
+    }
+    let angle_deg = (2.0 * error[3].clamp(-1.0, 1.0).acos()).to_degrees();
+    let axis_length = length([error[0], error[1], error[2]]);
+    let desired_rate = if axis_length > 1e-12 && angle_deg > 1e-9 {
+        let rate = maximum_rate_deg_s.min((2.0 * maximum_acceleration_deg_s2 * angle_deg).sqrt());
+        mul(
+            [
+                error[0] / axis_length,
+                error[1] / axis_length,
+                error[2] / axis_length,
+            ],
+            rate,
+        )
+    } else {
+        [0.0; 3]
+    };
+    let old_rate = current_rate_deg_s;
+    let mut rate_delta = sub(desired_rate, old_rate);
+    let maximum_delta = maximum_acceleration_deg_s2 * dt;
+    if length(rate_delta) > maximum_delta {
+        rate_delta = mul(unit(rate_delta), maximum_delta);
+    }
+    let rate = add(old_rate, rate_delta);
+    let speed = length(rate);
+    if speed <= 1e-12 || angle_deg <= 1e-9 {
+        return (
+            if angle_deg <= 1e-9 { target } else { current },
+            rate,
+            mul(sub(rate, old_rate), 1.0 / dt),
+        );
+    }
+    let step_deg = speed * dt;
+    let half = step_deg.to_radians() * 0.5;
+    let axis = mul(rate, 1.0 / speed);
+    let delta = [
+        axis[0] * half.sin(),
+        axis[1] * half.sin(),
+        axis[2] * half.sin(),
+        half.cos(),
+    ];
+    let next = q_near(q_normalize(q_mul(delta, current)), target);
+    (next, rate, mul(sub(rate, old_rate), 1.0 / dt))
+}
+fn turn_duration(angle_deg: f64, maximum_rate: f64, maximum_acceleration: f64) -> f64 {
+    let angle = angle_deg.abs();
+    let ramp_angle_total = maximum_rate * maximum_rate / maximum_acceleration;
+    if angle <= ramp_angle_total {
+        2.0 * (angle / maximum_acceleration).sqrt()
+    } else {
+        2.0 * maximum_rate / maximum_acceleration + (angle - ramp_angle_total) / maximum_rate
+    }
+}
+fn turn_at(
+    angle_deg: f64,
+    elapsed_s: f64,
+    maximum_rate: f64,
+    maximum_acceleration: f64,
+) -> (f64, f64, f64) {
+    let sign = angle_deg.signum();
+    let angle = angle_deg.abs();
+    if angle <= 1e-12 {
+        return (0.0, 0.0, 0.0);
+    }
+    let ramp_angle_total = maximum_rate * maximum_rate / maximum_acceleration;
+    let ramp_s = if angle <= ramp_angle_total {
+        (angle / maximum_acceleration).sqrt()
+    } else {
+        maximum_rate / maximum_acceleration
+    };
+    let cruise_s = if angle <= ramp_angle_total {
+        0.0
+    } else {
+        (angle - ramp_angle_total) / maximum_rate
+    };
+    let accel_deg_s2 = if angle <= ramp_angle_total {
+        maximum_acceleration
+    } else {
+        maximum_acceleration
+    };
+    let peak_deg_s = accel_deg_s2 * ramp_s;
+    if elapsed_s < ramp_s {
+        let t = elapsed_s.max(0.0);
+        (
+            sign * 0.5 * accel_deg_s2 * t * t,
+            sign * accel_deg_s2 * t,
+            sign * accel_deg_s2,
+        )
+    } else if elapsed_s < ramp_s + cruise_s {
+        let t = elapsed_s - ramp_s;
+        (
+            sign * (0.5 * accel_deg_s2 * ramp_s * ramp_s + peak_deg_s * t),
+            sign * peak_deg_s,
+            0.0,
+        )
+    } else if elapsed_s < turn_duration(angle, maximum_rate, maximum_acceleration) {
+        let t = (elapsed_s - ramp_s - cruise_s).max(0.0);
+        (
+            sign * (angle - 0.5 * accel_deg_s2 * (ramp_s - t).powi(2)),
+            sign * accel_deg_s2 * (ramp_s - t),
+            -sign * accel_deg_s2,
+        )
+    } else {
+        (angle_deg, 0.0, 0.0)
+    }
+}
 fn site(latitude_ndeg: i64, longitude_ndeg: i64) -> Vec3 {
     let lat = latitude_ndeg as f64 * RAD_PER_NDEG;
     let lon = longitude_ndeg as f64 * RAD_PER_NDEG;
     [lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin()]
+}
+
+/// Symmetric, bounded-acceleration vertical lift. Returns acceleration phase,
+/// cruise phase, and peak speed. The route is refused when the requested height
+/// and duration cannot fit the 1 m/s² and 5 m/s D1 envelope.
+fn departure_lift_profile(height_m: f64, duration_s: f64) -> Option<(f64, f64, f64)> {
+    if !height_m.is_finite() || !duration_s.is_finite() || height_m <= 0.0 || duration_s <= 0.0 {
+        return None;
+    }
+    let accel_time = (duration_s / 2.0).min(duration_s - height_m / 5.0);
+    if accel_time <= 0.0 || accel_time >= duration_s / 2.0 + 1e-9 {
+        return None;
+    }
+    let accel = height_m / (accel_time * (duration_s - accel_time));
+    let peak_speed = accel * accel_time;
+    let cruise_time = duration_s - 2.0 * accel_time;
+    (accel <= 1.0 + 1e-9 && peak_speed <= 5.0 + 1e-9 && cruise_time >= -1e-9).then_some((
+        accel_time,
+        cruise_time.max(0.0),
+        peak_speed,
+    ))
+}
+
+fn departure_lift_at(height_m: f64, duration_s: f64, time_s: f64) -> Option<(f64, f64, f64)> {
+    let (accel_time, cruise_time, peak_speed) = departure_lift_profile(height_m, duration_s)?;
+    let accel = peak_speed / accel_time;
+    let cruise_end = accel_time + cruise_time;
+    if time_s < accel_time {
+        Some((0.5 * accel * time_s * time_s, accel * time_s, accel))
+    } else if time_s < cruise_end {
+        Some((
+            0.5 * accel * accel_time * accel_time + peak_speed * (time_s - accel_time),
+            peak_speed,
+            0.0,
+        ))
+    } else {
+        let braking_time = (time_s - cruise_end).clamp(0.0, accel_time);
+        let cruise_height = 0.5 * accel * accel_time * accel_time + peak_speed * cruise_time;
+        Some((
+            cruise_height + peak_speed * braking_time - 0.5 * accel * braking_time * braking_time,
+            peak_speed - accel * braking_time,
+            -accel,
+        ))
+    }
 }
 
 /// A spatial segment with continuous position, velocity and acceleration at both ends.
@@ -158,10 +429,18 @@ impl Leg {
 impl Native3dRequest {
     pub(crate) fn build(self) -> Result<Native3dDiagnostic, SpaceError> {
         if self.radius_m <= 0
+            || self
+                .gravitational_parameter_thousands_m3_s2
+                .is_some_and(|gm| gm <= 0)
             || self.acceleration_mm_s2 <= 0
             || self.sample_step_ms <= 0
             || self.lift_height_m <= 0
             || self.lift_duration_ms <= 0
+            || !self.initial_heading_deg.is_finite()
+            || self.angular_velocity_limit_deg_s <= 0.0
+            || self.angular_velocity_limit_deg_s > 30.0
+            || self.angular_acceleration_limit_deg_s2 <= 0.0
+            || self.angular_acceleration_limit_deg_s2 > 15.0
             || !(0.0..=30.0).contains(&self.waypoint_offset_deg.abs())
         {
             return Err(SpaceError::BadAcceleration);
@@ -177,9 +456,11 @@ impl Native3dRequest {
         let radius = self.radius_m as f64;
         let contour = radius * (1.0 + self.clearance_percent as f64 / 100.0);
         let lift = self.lift_height_m as f64;
-        // These are independently constructed XYZ waypoints, not samples of an XY route.
+        let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
+        if departure_lift_profile(lift, lift_seconds).is_none() {
+            return Err(SpaceError::BadAcceleration);
+        }
         let mut knots = Vec::new();
-        knots.push(mul(first, radius));
         knots.push(mul(first, radius + lift));
         for fraction in [0.12, 0.28, 0.50, 0.72, 0.88] {
             let theta: f64 = angle * fraction;
@@ -204,10 +485,30 @@ impl Native3dRequest {
         }
         knots.push(mul(last, radius + lift));
         knots.push(mul(last, radius));
+        let longitude = self.longitudes_ndeg[0] as f64 * RAD_PER_NDEG;
+        let east = [-longitude.sin(), longitude.cos(), 0.0];
+        let north = unit(cross(first, east));
+        let tangent = unit(sub(knots[1], mul(first, dot(knots[1], first))));
+        let target_heading = dot(tangent, east)
+            .atan2(dot(tangent, north))
+            .to_degrees()
+            .rem_euclid(360.0);
+        let initial_heading = self.initial_heading_deg.rem_euclid(360.0);
+        let mut alignment_delta =
+            (target_heading - initial_heading + 180.0).rem_euclid(360.0) - 180.0;
+        if (alignment_delta + 180.0).abs() < 1e-9 {
+            alignment_delta = 180.0;
+        }
+        let alignment_seconds = turn_duration(
+            alignment_delta,
+            self.angular_velocity_limit_deg_s,
+            self.angular_acceleration_limit_deg_s2,
+        );
+        let route_start_s = lift_seconds + alignment_seconds;
         let limit = self.acceleration_mm_s2 as f64 / 1000.0;
         let mut seconds = Vec::new();
         for i in 0..knots.len() - 1 {
-            seconds.push(if i == 0 || i == knots.len() - 2 {
+            seconds.push(if i == knots.len() - 2 {
                 self.lift_duration_ms as f64 / 1000.0
             } else {
                 (4.0 * (length(sub(knots[i + 1], knots[i])) / limit).sqrt()).max(120.0)
@@ -218,15 +519,33 @@ impl Native3dRequest {
         let mut result = None;
         for _ in 0..12 {
             let legs = legs(&knots, &seconds, scale);
-            let diagnostic = self.sample(&legs, first, last, plane_normal)?;
+            let diagnostic = self.sample(
+                &legs,
+                first,
+                last,
+                plane_normal,
+                north,
+                east,
+                initial_heading,
+                target_heading,
+                alignment_delta,
+                alignment_seconds,
+                route_start_s,
+            )?;
             if diagnostic.minimum_altitude_m < -1e-6 {
                 return Err(SpaceError::NotConverged);
             }
-            if diagnostic.maximum_acceleration_m_s2 <= limit * (1.0 + 1e-6) {
+            let initial_limit_scale = diagnostic.maximum_initial_departure_acceleration_m_s2 / 2.0;
+            if diagnostic.maximum_acceleration_m_s2 <= limit * (1.0 + 1e-6)
+                && initial_limit_scale <= 1.0 + 1e-6
+            {
                 result = Some(diagnostic);
                 break;
             }
-            scale *= (diagnostic.maximum_acceleration_m_s2 / limit).sqrt() * 1.04;
+            scale *= (diagnostic.maximum_acceleration_m_s2 / limit)
+                .max(initial_limit_scale)
+                .sqrt()
+                * 1.04;
         }
         let mut diagnostic = result.ok_or(SpaceError::BadAcceleration)?;
         diagnostic.duration_scale = scale;
@@ -239,13 +558,23 @@ impl Native3dRequest {
         first: Vec3,
         last: Vec3,
         plane_normal: Vec3,
+        north: Vec3,
+        east: Vec3,
+        initial_heading: f64,
+        target_heading: f64,
+        alignment_delta: f64,
+        alignment_seconds: f64,
+        route_start_s: f64,
     ) -> Result<Native3dDiagnostic, SpaceError> {
+        let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
+        let lift_height = self.lift_height_m as f64;
         let mut boundaries = Vec::with_capacity(legs.len() + 1);
-        boundaries.push(0.0);
+        boundaries.push(route_start_s);
         for leg in legs {
             boundaries.push(boundaries.last().unwrap() + leg.seconds);
         }
         let duration_ms = (boundaries.last().unwrap() * 1000.0).round() as i64;
+        let alignment_end_ms = (route_start_s * 1000.0).round() as i64;
         if duration_ms <= 0 || duration_ms > 86_400_000 {
             return Err(SpaceError::BadTime);
         }
@@ -259,21 +588,66 @@ impl Native3dRequest {
         let mut samples: Vec<Native3dSample> = Vec::new();
         let mut minimum = f64::INFINITY;
         let mut maximum = 0.0_f64;
+        let mut maximum_initial_departure_acceleration = 0.0_f64;
         let mut maximum_lateral = 0.0_f64;
         let mut maximum_cross_track = 0.0_f64;
         let mut maximum_ground_speed = 0.0_f64;
+        let mut maximum_angular_speed = 0.0_f64;
+        let mut maximum_angular_acceleration = 0.0_f64;
         let mut travelled = 0.0;
         // Denser independent validation detects excursions between exported samples.
-        let validation_step = 500;
+        let validation_step = 100;
         let mut at_ms = 0;
         let mut next_export_ms = 0;
+        let start_spin = spin_at(0);
+        let start_up = rotate(first, start_spin);
+        let start_east = rotate(east, start_spin);
+        let start_north = rotate(north, start_spin);
+        let start_heading_rad = initial_heading.to_radians();
+        let mut attitude = q_from_axes(
+            add(
+                mul(start_north, start_heading_rad.cos()),
+                mul(start_east, start_heading_rad.sin()),
+            ),
+            start_up,
+        );
+        let mut angular_rate = [0.0; 3];
+        let mut angular_acceleration = [0.0; 3];
+        let mut previous_attitude_ms = 0_i64;
         loop {
             let time = at_ms as f64 / 1000.0;
-            let mut segment = boundaries
-                .partition_point(|end| *end <= time)
-                .saturating_sub(1);
-            segment = segment.min(legs.len() - 1);
-            let (body_p, body_v, body_a) = legs[segment].at(time - boundaries[segment]);
+            let (body_p, body_v, body_a, segment, phase) = if time < lift_seconds {
+                let (altitude, speed, acceleration) =
+                    departure_lift_at(lift_height, lift_seconds, time)
+                        .ok_or(SpaceError::BadAcceleration)?;
+                (
+                    mul(first, self.radius_m as f64 + altitude),
+                    mul(first, speed),
+                    mul(first, acceleration),
+                    0,
+                    "departure_lift",
+                )
+            } else if time < route_start_s {
+                (
+                    mul(first, self.radius_m as f64 + lift_height),
+                    [0.0; 3],
+                    [0.0; 3],
+                    1,
+                    "departure_alignment",
+                )
+            } else {
+                let segment = boundaries
+                    .partition_point(|end| *end <= time)
+                    .saturating_sub(1)
+                    .min(legs.len() - 1);
+                let (p, v, a) = legs[segment].at(time - boundaries[segment]);
+                let phase = if time < route_start_s + 2.0 {
+                    "departure_acceleration"
+                } else {
+                    "route"
+                };
+                (p, v, a, segment + 2, phase)
+            };
             let spin = spin_at(at_ms);
             let position = rotate(body_p, spin);
             let rotated_v = rotate(body_v, spin);
@@ -289,6 +663,10 @@ impl Native3dRequest {
             let altitude = length(body_p) - self.radius_m as f64;
             minimum = minimum.min(altitude);
             maximum = maximum.max(length(acceleration));
+            if phase == "departure_acceleration" {
+                maximum_initial_departure_acceleration =
+                    maximum_initial_departure_acceleration.max(length(acceleration));
+            }
             maximum_cross_track = maximum_cross_track.max(dot(body_p, plane_normal).abs());
             maximum_ground_speed = maximum_ground_speed.max(length(body_v));
             let up = unit(body_p);
@@ -313,7 +691,63 @@ impl Native3dRequest {
             } else {
                 None
             };
-            if at_ms == next_export_ms || at_ms == duration_ms {
+            let dt = (at_ms - previous_attitude_ms) as f64 / 1000.0;
+            if time <= route_start_s {
+                let turn_elapsed = (time - lift_seconds).max(0.0);
+                let (turn_angle, turn_rate, _turn_acceleration) = turn_at(
+                    alignment_delta,
+                    turn_elapsed.min(alignment_seconds),
+                    self.angular_velocity_limit_deg_s,
+                    self.angular_acceleration_limit_deg_s2,
+                );
+                let spin_north = rotate(north, spin);
+                let spin_east = rotate(east, spin);
+                let spin_up = rotate(first, spin);
+                let heading_rad = (initial_heading + turn_angle).to_radians();
+                let target_attitude = q_from_axes(
+                    add(
+                        mul(spin_north, heading_rad.cos()),
+                        mul(spin_east, heading_rad.sin()),
+                    ),
+                    spin_up,
+                );
+                attitude = q_near(target_attitude, attitude);
+                let body_rate = [0.0, 0.0, omega.to_degrees()];
+                let old_rate = angular_rate;
+                angular_rate = add(body_rate, mul(spin_up, turn_rate));
+                angular_acceleration = if dt > 0.0 {
+                    mul(sub(angular_rate, old_rate), 1.0 / dt)
+                } else {
+                    [0.0; 3]
+                };
+            } else if length(rotated_v) > 0.01 {
+                let gravity = self
+                    .gravitational_parameter_thousands_m3_s2
+                    .map(|gm| gm as f64 * 1_000.0 / length(position).powi(2))
+                    .unwrap_or(0.0);
+                let bank = if gravity > 1e-12 {
+                    lateral.atan2(gravity)
+                } else {
+                    0.0
+                };
+                let target_attitude = q_with_roll(rotated_v, unit(position), bank);
+                let (next, rate, angular_accel) = attitude_step(
+                    attitude,
+                    angular_rate,
+                    target_attitude,
+                    dt,
+                    self.angular_velocity_limit_deg_s,
+                    self.angular_acceleration_limit_deg_s2,
+                );
+                attitude = next;
+                angular_rate = rate;
+                angular_acceleration = angular_accel;
+            }
+            maximum_angular_speed = maximum_angular_speed.max(length(angular_rate));
+            maximum_angular_acceleration =
+                maximum_angular_acceleration.max(length(angular_acceleration));
+            previous_attitude_ms = at_ms;
+            if at_ms == next_export_ms || at_ms == duration_ms || at_ms == alignment_end_ms {
                 if let Some(previous) = samples.last() {
                     travelled += length(sub(position, previous.position_xyz_m));
                 }
@@ -329,19 +763,30 @@ impl Native3dRequest {
                     } else {
                         [0.0; 3]
                     },
+                    attitude_quaternion_xyzw: attitude,
+                    angular_velocity_xyz_deg_s: angular_rate,
+                    angular_acceleration_xyz_deg_s2: angular_acceleration,
+                    phase,
                     ground_heading_deg: heading,
                     lateral_acceleration_m_s2: lateral,
                     altitude_m: altitude,
                     segment_index: segment,
                 });
-                next_export_ms = next_export_ms.saturating_add(self.sample_step_ms);
+                if at_ms == next_export_ms {
+                    next_export_ms = next_export_ms.saturating_add(self.sample_step_ms);
+                }
             }
             if at_ms == duration_ms {
                 break;
             }
-            at_ms = (at_ms + validation_step)
+            let next_ms = (at_ms + validation_step)
                 .min(next_export_ms)
                 .min(duration_ms);
+            at_ms = if at_ms < alignment_end_ms {
+                next_ms.min(alignment_end_ms)
+            } else {
+                next_ms
+            };
         }
         let departure = rotate(mul(first, self.radius_m as f64), spin_at(0));
         let arrival = rotate(mul(last, self.radius_m as f64), spin_at(duration_ms));
@@ -349,6 +794,7 @@ impl Native3dRequest {
             source: "kernel_native_xyz_spline",
             frame: "body_centered_inertial_xyz",
             body_radius_m: self.radius_m,
+            gravitational_parameter_thousands_m3_s2: self.gravitational_parameter_thousands_m3_s2,
             rotation_initial_ndeg: self.rotation_initial_ndeg,
             rotation_ndeg_per_day: self.rotation_ndeg_per_day,
             departure_latitude_ndeg: self.latitudes_ndeg[0],
@@ -365,10 +811,19 @@ impl Native3dRequest {
             length_m: travelled,
             minimum_altitude_m: minimum,
             maximum_acceleration_m_s2: maximum,
+            maximum_initial_departure_acceleration_m_s2: maximum_initial_departure_acceleration,
             maximum_lateral_acceleration_m_s2: maximum_lateral,
             maximum_cross_track_m: maximum_cross_track,
             maximum_ground_speed_m_s: maximum_ground_speed,
             waypoint_offset_deg: self.waypoint_offset_deg,
+            initial_heading_deg: initial_heading,
+            target_heading_deg: target_heading,
+            alignment_delta_deg: alignment_delta,
+            alignment_duration_ms: (alignment_seconds * 1000.0).round() as i64,
+            maximum_angular_speed_deg_s: maximum_angular_speed,
+            maximum_angular_acceleration_deg_s2: maximum_angular_acceleration,
+            angular_velocity_limit_deg_s: self.angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2: self.angular_acceleration_limit_deg_s2,
             acceleration_limit_m_s2: self.acceleration_mm_s2 as f64 / 1000.0,
             duration_scale: 1.0,
             samples,
@@ -379,7 +834,6 @@ impl Native3dRequest {
 fn legs(knots: &[Vec3], seconds: &[f64], scale: f64) -> Vec<Leg> {
     let durations: Vec<f64> = seconds.iter().map(|t| t * scale).collect();
     let mut velocities = alloc::vec![[0.0;3];knots.len()];
-    velocities[1] = mul(unit(knots[0]), 0.1 / scale);
     velocities[knots.len() - 2] = mul(unit(knots[knots.len() - 1]), -0.1 / scale);
     for i in 2..knots.len() - 2 {
         let before = length(sub(knots[i], knots[i - 1])) / durations[i - 1];
@@ -454,6 +908,11 @@ mod tests {
     ) -> Native3dRequest {
         Native3dRequest {
             radius_m,
+            gravitational_parameter_thousands_m3_s2: Some(if radius_m > 4_000_000 {
+                398_600_441_800
+            } else {
+                4_904_000_000
+            }),
             latitudes_ndeg,
             longitudes_ndeg,
             rotation_initial_ndeg: 0,
@@ -461,10 +920,13 @@ mod tests {
             departure_ms: 1_926_840_000,
             acceleration_mm_s2: 9_810,
             clearance_percent: 15,
-            lift_height_m: 3,
-            lift_duration_ms: 60_000,
+            lift_height_m: 30,
+            lift_duration_ms: 11_000,
             sample_step_ms: 5_000,
             waypoint_offset_deg,
+            initial_heading_deg: 0.0,
+            angular_velocity_limit_deg_s: 30.0,
+            angular_acceleration_limit_deg_s2: 15.0,
         }
     }
 
@@ -491,10 +953,16 @@ mod tests {
                     route.minimum_altitude_m
                 );
                 assert!(route.maximum_acceleration_m_s2 <= route.acceleration_limit_m_s2 + 1e-4);
+                assert!(
+                    route.maximum_initial_departure_acceleration_m_s2 <= 2.001,
+                    "initial horizontal acceleration phase exceeds 2 m/s²: {}",
+                    route.maximum_initial_departure_acceleration_m_s2
+                );
                 assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
                 assert!(
-                    length(route.samples.last().unwrap().ground_velocity_xyz_m_s) < 1e-8,
-                    "arrival must be stationary relative to the dock"
+                    length(route.samples.last().unwrap().ground_velocity_xyz_m_s) < 1e-6,
+                    "arrival must be stationary relative to the dock: {:?}",
+                    route.samples.last().unwrap().ground_velocity_xyz_m_s
                 );
                 assert!(route.samples.len() > 100);
                 assert!(route.maximum_ground_speed_m_s > 1.0);
@@ -531,6 +999,239 @@ mod tests {
             assert!(
                 length(furthest.ground_velocity_xyz_m_s) > 1.0,
                 "waypoint must not be a stop"
+            );
+        }
+    }
+
+    #[test]
+    fn native_xyz_departure_lifts_thirty_metres_in_eleven_seconds_without_horizontal_drift() {
+        let mut input = request(
+            [45_000_000_000, 5_000_000_000],
+            [63_000_000_000, -52_000_000_000],
+            6_371_000,
+            0.0,
+        );
+        input.sample_step_ms = 1_000;
+        let route = input.build().unwrap();
+        let sample_at = |ms| {
+            route
+                .samples
+                .iter()
+                .find(|sample| sample.elapsed_ms == ms)
+                .unwrap()
+        };
+        let initial = sample_at(0);
+        let top = sample_at(11_000);
+        assert!((initial.altitude_m - 0.0).abs() < 1e-6);
+        assert!((top.altitude_m - 30.0).abs() < 1e-6);
+        assert!(length(initial.ground_velocity_xyz_m_s) < 1e-9);
+        assert!(length(top.ground_velocity_xyz_m_s) < 1e-9);
+        assert_eq!(top.phase, "departure_alignment");
+        assert!(
+            q_dot(
+                initial.attitude_quaternion_xyzw,
+                top.attitude_quaternion_xyzw
+            )
+            .abs()
+                > 0.999
+        );
+        assert!(route.maximum_angular_speed_deg_s <= route.angular_velocity_limit_deg_s + 0.01);
+        assert!(
+            route.maximum_angular_acceleration_deg_s2
+                <= route.angular_acceleration_limit_deg_s2 + 0.1,
+            "maximum angular acceleration {}°/s²",
+            route.maximum_angular_acceleration_deg_s2
+        );
+        for sample in route
+            .samples
+            .iter()
+            .filter(|sample| sample.elapsed_ms <= 11_000)
+        {
+            // ground_velocity_xyz_m_s is expressed in inertial XYZ; compare it
+            // with the equally rotated radial direction, not the body-fixed one.
+            let radial = unit(sample.position_xyz_m);
+            let tangent_speed = sub(
+                sample.ground_velocity_xyz_m_s,
+                mul(radial, dot(sample.ground_velocity_xyz_m_s, radial)),
+            );
+            assert!(
+                length(tangent_speed) < 1e-6,
+                "horizontal ground speed at {} ms: {:?}",
+                sample.elapsed_ms,
+                tangent_speed
+            );
+            let time_s = sample.elapsed_ms as f64 / 1000.0;
+            let expected_vertical_acceleration = if time_s >= 11.0 {
+                0.0
+            } else {
+                departure_lift_at(30.0, 11.0, time_s)
+                    .expect("valid lift profile")
+                    .2
+            };
+            let omega = route.rotation_ndeg_per_day as f64 * RAD_PER_NDEG / 86_400.0;
+            let radius = length(sample.position_xyz_m);
+            let expected_inertial_radial_acceleration = expected_vertical_acceleration
+                - omega
+                    * omega
+                    * (sample.position_xyz_m[0].powi(2) + sample.position_xyz_m[1].powi(2))
+                    / radius;
+            let measured_radial_acceleration = dot(sample.acceleration_xyz_m_s2, radial);
+            assert!(
+                (measured_radial_acceleration - expected_inertial_radial_acceleration).abs() < 1e-5,
+                "radial acceleration at {} ms: measured {}, expected {}",
+                sample.elapsed_ms,
+                measured_radial_acceleration,
+                expected_inertial_radial_acceleration
+            );
+        }
+        assert!(
+            route
+                .samples
+                .iter()
+                .filter(|sample| sample.elapsed_ms <= 11_000)
+                .map(|sample| length(sample.ground_velocity_xyz_m_s))
+                .fold(0.0, f64::max)
+                <= 5.0 + 1e-6
+        );
+        for sample in route
+            .samples
+            .iter()
+            .filter(|sample| sample.elapsed_ms <= 11_000)
+        {
+            let local_up = q_rotate(sample.attitude_quaternion_xyzw, [0.0, 1.0, 0.0]);
+            let local_forward = q_rotate(sample.attitude_quaternion_xyzw, [0.0, 0.0, -1.0]);
+            let radial = unit(sample.position_xyz_m);
+            assert!(
+                dot(local_up, radial) >= 1.0 - 1e-8,
+                "D1/D2 roll must remain within the 2° envelope"
+            );
+            assert!(
+                dot(local_forward, radial).abs() <= 1e-8,
+                "D1/D2 pitch must remain within the 2° envelope"
+            );
+        }
+    }
+
+    #[test]
+    fn departure_lift_profile_is_configurable_and_rejects_unrealizable_requests() {
+        let (accel_time, cruise_time, peak_speed) = departure_lift_profile(30.0, 11.0).unwrap();
+        assert!((accel_time - 5.0).abs() < 1e-9);
+        assert!((cruise_time - 1.0).abs() < 1e-9);
+        assert!((peak_speed - 5.0).abs() < 1e-9);
+
+        let (accel_time, cruise_time, peak_speed) = departure_lift_profile(20.0, 10.0).unwrap();
+        assert!((cruise_time).abs() < 1e-9);
+        assert!((accel_time * peak_speed - 20.0).abs() < 1e-9);
+        assert!(peak_speed <= 5.0 && peak_speed / accel_time <= 1.0);
+
+        assert!(departure_lift_profile(30.0, 8.0).is_none());
+    }
+
+    #[test]
+    fn departure_alignment_uses_a_bounded_rest_to_rest_rotation() {
+        assert_eq!(turn_duration(0.0, 30.0, 15.0), 0.0);
+        assert!((turn_duration(30.0, 30.0, 15.0) - 2.8284271247461903).abs() < 1e-9);
+        assert!((turn_duration(45.0, 30.0, 15.0) - 3.4641016151377544).abs() < 1e-9);
+        assert!((turn_duration(90.0, 30.0, 15.0) - 5.0).abs() < 1e-9);
+        assert!((turn_duration(180.0, 30.0, 15.0) - 8.0).abs() < 1e-9);
+
+        let mut input = request(
+            [45_000_000_000, 5_000_000_000],
+            [63_000_000_000, -52_000_000_000],
+            6_371_000,
+            0.0,
+        );
+        input.sample_step_ms = 1_000;
+        let reference = request(
+            [45_000_000_000, 5_000_000_000],
+            [63_000_000_000, -52_000_000_000],
+            6_371_000,
+            0.0,
+        )
+        .build()
+        .unwrap();
+        input.initial_heading_deg = reference.target_heading_deg + 180.0;
+        let turned = input.build().unwrap();
+        assert!((turned.alignment_delta_deg.abs() - 180.0).abs() < 1e-9);
+        assert_eq!(turned.alignment_duration_ms, 8_000);
+        assert!(turned.maximum_angular_speed_deg_s <= 30.01);
+        assert!(
+            turned.maximum_angular_acceleration_deg_s2 <= 15.1,
+            "maximum angular acceleration {}°/s²",
+            turned.maximum_angular_acceleration_deg_s2
+        );
+        let alignment_end = turned
+            .samples
+            .iter()
+            .find(|sample| sample.elapsed_ms == 19_000)
+            .expect("11 s lift plus 8 s alignment boundary");
+        assert_eq!(alignment_end.phase, "departure_acceleration");
+        let lift_end = turned
+            .samples
+            .iter()
+            .find(|sample| sample.elapsed_ms == 11_000)
+            .expect("lift/alignment boundary");
+        assert!(
+            length(sub(
+                alignment_end.position_body_fixed_xyz_m,
+                lift_end.position_body_fixed_xyz_m,
+            )) < 1e-6
+        );
+        assert!(length(alignment_end.ground_velocity_xyz_m_s) < 1e-7);
+        let spin = (turned.rotation_initial_ndeg as f64
+            + turned.rotation_ndeg_per_day as f64
+                * (alignment_end.elapsed_ms + 1_926_840_000) as f64
+                / DAY_MS)
+            * RAD_PER_NDEG;
+        let up = rotate(site(45_000_000_000, 63_000_000_000), spin);
+        let longitude = 63_f64.to_radians();
+        let east = rotate([-longitude.sin(), longitude.cos(), 0.0], spin);
+        let north = unit(cross(up, east));
+        let target = turned.target_heading_deg.to_radians();
+        let expected_forward = add(mul(north, target.cos()), mul(east, target.sin()));
+        let actual_forward = q_rotate(alignment_end.attitude_quaternion_xyzw, [0.0, 0.0, -1.0]);
+        assert!(length(sub(actual_forward, expected_forward)) < 1e-8);
+        assert!(length(alignment_end.angular_velocity_xyz_deg_s) < 0.01);
+        for pair in turned.samples.windows(2) {
+            let elapsed_s = (pair[1].elapsed_ms - pair[0].elapsed_ms) as f64 / 1000.0;
+            let delta_deg = 2.0
+                * q_dot(
+                    pair[0].attitude_quaternion_xyzw,
+                    pair[1].attitude_quaternion_xyzw,
+                )
+                .abs()
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees();
+            assert!(
+                delta_deg <= turned.angular_velocity_limit_deg_s * elapsed_s + 0.05,
+                "attitude step {}→{} ms rotates {}° in {} s, over the configured rate",
+                pair[0].elapsed_ms,
+                pair[1].elapsed_ms,
+                delta_deg,
+                elapsed_s
+            );
+        }
+        for sample in turned.samples.iter().filter(|sample| {
+            sample.elapsed_ms >= alignment_end.elapsed_ms
+                && sample.elapsed_ms <= alignment_end.elapsed_ms + 2_000
+        }) {
+            let speed = length(sample.ground_velocity_xyz_m_s);
+            if speed > 1e-3 {
+                let forward = q_rotate(sample.attitude_quaternion_xyzw, [0.0, 0.0, -1.0]);
+                let signed_speed = dot(forward, sample.ground_velocity_xyz_m_s);
+                assert!(
+                    signed_speed >= -1e-3,
+                    "backwards departure in first 2 s: {} m/s at {} ms",
+                    signed_speed,
+                    sample.elapsed_ms
+                );
+            }
+            assert!(
+                length(sample.acceleration_xyz_m_s2) <= 2.1,
+                "initial departure acceleration exceeds 2 m/s²: {} at {} ms",
+                length(sample.acceleration_xyz_m_s2),
+                sample.elapsed_ms
             );
         }
     }

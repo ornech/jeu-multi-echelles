@@ -217,11 +217,14 @@ fn interactive_recalculate(
     let mut results = Vec::new();
     let sky_bodies = WorldPort::sky(kernel);
     let docks = WorldPort::docks(kernel);
-    let sky_docks: Vec<Value> = docks.iter().map(|dock| {
-        let mut item = serde_json::to_value(dock).expect("SkyDock is serializable");
-        item["latitude_ndeg"] = json!(layouts.latitude_ndeg(&dock.name));
-        item
-    }).collect();
+    let sky_docks: Vec<Value> = docks
+        .iter()
+        .map(|dock| {
+            let mut item = serde_json::to_value(dock).expect("SkyDock is serializable");
+            item["latitude_ndeg"] = json!(layouts.latitude_ndeg(&dock.name));
+            item
+        })
+        .collect();
     let ground_dock = |name: &str| {
         docks.iter().any(|dock| {
             dock.name == name
@@ -248,10 +251,14 @@ fn interactive_recalculate(
         .ok_or("missing_to_body")?;
     let local_3d_requested = request["local_3d"].as_bool().unwrap_or(false);
     let waypoint_offset_deg = request["waypoint_offset_deg"].as_f64().unwrap_or(8.0);
-    if local_3d_requested && (!waypoint_offset_deg.is_finite() || waypoint_offset_deg.abs() > 30.0) {
+    if local_3d_requested && (!waypoint_offset_deg.is_finite() || waypoint_offset_deg.abs() > 30.0)
+    {
         return Err("invalid_native_3d_waypoint_offset".into());
     }
-    let latitudes = [layouts.latitude_ndeg(from_name), layouts.latitude_ndeg(to_name)];
+    let latitudes = [
+        layouts.latitude_ndeg(from_name),
+        layouts.latitude_ndeg(to_name),
+    ];
     if local_3d_requested && (from_body != to_body || latitudes.contains(&None)) {
         return Err("local_3d_requires_two_ground_sites_on_one_body".into());
     }
@@ -275,10 +282,15 @@ fn interactive_recalculate(
         }
         match run_kernel.navigation_diagnostic(from, to, departure_ms, acceleration, sample_step) {
             Ok(diagnostic) => {
-                let route_is_hop = diagnostic.route_decisions.first()
+                let route_is_hop = diagnostic
+                    .route_decisions
+                    .first()
                     .is_some_and(|decision| decision.branch == "ground_hop");
-                if selected.get("departure_calibration").is_some() && ground_hop_requested
-                    && !route_is_hop && !local_3d_requested {
+                if selected.get("departure_calibration").is_some()
+                    && ground_hop_requested
+                    && !route_is_hop
+                    && !local_3d_requested
+                {
                     return Err("departure_calibration_unfeasible: ground_hop_fell_back".into());
                 }
                 results.push(json!({"profile_id": id, "diagnostic": diagnostic,
@@ -292,23 +304,51 @@ fn interactive_recalculate(
             Err(error) => return Err(error.code().to_owned()),
         }
         if local_3d_requested && id != "historical-default" {
-            let local = run_kernel.navigation_diagnostic_local_3d(from, to,
-                [latitudes[0].unwrap(), latitudes[1].unwrap()],
-                departure_ms, acceleration, sample_step)
+            let local = run_kernel
+                .navigation_diagnostic_local_3d(
+                    from,
+                    to,
+                    [latitudes[0].unwrap(), latitudes[1].unwrap()],
+                    departure_ms,
+                    acceleration,
+                    sample_step,
+                )
                 .map_err(|error| format!("local_3d: {}", error.code()))?;
             let template = local.template.clone();
             results.push(json!({"profile_id": format!("{id} · 3D locale"),
                 "diagnostic": template, "local_3d": local,
                 "departure_calibration_applied": selected.get("departure_calibration").is_some()}));
             for (kind, offset) in [("directe", 0.0), ("point de passage", waypoint_offset_deg)] {
-                if kind == "point de passage" && offset == 0.0 { continue; }
+                if kind == "point de passage" && offset == 0.0 {
+                    continue;
+                }
                 let held_tenths = integer(&selected["held_thrust_tenths"], 9).clamp(1, 10);
                 let applied_acceleration = acceleration.saturating_mul(held_tenths) / 10;
-                let native = run_kernel.navigation_diagnostic_native_3d(from, to,
-                    [latitudes[0].unwrap(), latitudes[1].unwrap()],
-                    departure_ms, applied_acceleration, sample_step, offset)
+                let native = run_kernel
+                    .navigation_diagnostic_native_3d(
+                        from,
+                        to,
+                        [latitudes[0].unwrap(), latitudes[1].unwrap()],
+                        departure_ms,
+                        applied_acceleration,
+                        sample_step,
+                        offset,
+                        selected
+                            .get("initial_heading_relative_deg")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(0.0),
+                        selected
+                            .get("angular_velocity_limit_deg_s")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(30.0),
+                        selected
+                            .get("angular_acceleration_limit_deg_s2")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(15.0),
+                    )
                     .map_err(|error| format!("native_3d: {}", error.code()))?;
-                let native_body = json!({"designation": from_body, "radius_m": native.body_radius_m});
+                let native_body =
+                    json!({"designation": from_body, "radius_m": native.body_radius_m});
                 let native_diagnostic = json!({"body": native_body,
                     "departure_ms": departure_ms, "duration_ms": native.duration_ms,
                     "samples": [], "segments": []});
@@ -897,35 +937,135 @@ mod local_3d_tests {
         ] {
             let source = named_place(&kernel, from).expect("source");
             let destination = named_place(&kernel, to).expect("destination");
-            let latitude = [starting.layouts.latitude_ndeg(from).expect("source latitude"),
-                starting.layouts.latitude_ndeg(to).expect("destination latitude")];
-            let direct = kernel.navigation_diagnostic_native_3d(source, destination, latitude,
-                1_926_840_000, 9_810, 5_000, 0.0).expect("native direct");
-            let via = kernel.navigation_diagnostic_native_3d(source, destination, latitude,
-                1_926_840_000, 9_810, 5_000, 8.0).expect("native via waypoint");
+            let latitude = [
+                starting
+                    .layouts
+                    .latitude_ndeg(from)
+                    .expect("source latitude"),
+                starting
+                    .layouts
+                    .latitude_ndeg(to)
+                    .expect("destination latitude"),
+            ];
+            let direct = kernel
+                .navigation_diagnostic_native_3d(
+                    source,
+                    destination,
+                    latitude,
+                    1_926_840_000,
+                    9_810,
+                    1_000,
+                    0.0,
+                    0.0,
+                    30.0,
+                    15.0,
+                )
+                .expect("native direct");
+            let via = kernel
+                .navigation_diagnostic_native_3d(
+                    source,
+                    destination,
+                    latitude,
+                    1_926_840_000,
+                    9_810,
+                    1_000,
+                    8.0,
+                    0.0,
+                    30.0,
+                    15.0,
+                )
+                .expect("native via waypoint");
             for route in [&direct, &via] {
                 assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
-                assert!(route.minimum_altitude_m >= -1e-6, "{}", route.minimum_altitude_m);
+                assert!(
+                    route.minimum_altitude_m >= -1e-6,
+                    "{}",
+                    route.minimum_altitude_m
+                );
                 assert!(route.maximum_acceleration_m_s2 <= route.acceleration_limit_m_s2 + 1e-4);
                 assert!(route.samples.len() > 100);
-                assert!(route.samples.iter().all(|sample| sample.position_xyz_m.iter().all(|v| v.is_finite())));
+                assert!(
+                    route
+                        .samples
+                        .iter()
+                        .all(|sample| sample.position_xyz_m.iter().all(|v| v.is_finite()))
+                );
+                let lift = route
+                    .samples
+                    .iter()
+                    .find(|sample| sample.elapsed_ms == 11_000)
+                    .expect("D1 lift completion sample");
+                assert!(
+                    (lift.altitude_m - 30.0).abs() < 1e-6,
+                    "D1 must reach the configured 30 m at 11 s: {}",
+                    lift.altitude_m
+                );
+                assert!(
+                    lift.ground_velocity_xyz_m_s
+                        .iter()
+                        .all(|value| value.abs() < 1e-7),
+                    "D1 must end at rest relative to the dock: {:?}",
+                    lift.ground_velocity_xyz_m_s
+                );
+                let initial = &route.samples[0];
+                assert!(
+                    initial
+                        .ground_velocity_xyz_m_s
+                        .iter()
+                        .all(|value| value.abs() < 1e-9),
+                    "D1 must start at rest relative to the dock"
+                );
+                assert!(
+                    route
+                        .samples
+                        .iter()
+                        .take_while(|sample| sample.elapsed_ms <= 11_000)
+                        .map(|sample| sample
+                            .ground_velocity_xyz_m_s
+                            .iter()
+                            .map(|value| value * value)
+                            .sum::<f64>()
+                            .sqrt())
+                        .fold(0.0, f64::max)
+                        <= 5.0 + 1e-6,
+                    "D1 vertical speed must stay within 5 m/s"
+                );
             }
             assert!(direct.maximum_cross_track_m < 0.01);
             assert!(via.maximum_cross_track_m > via.body_radius_m as f64 * 0.01);
             assert!(via.maximum_lateral_acceleration_m_s2 > 0.01);
             let middle = &via.samples[via.samples.len() / 2];
-            let ground_speed = middle.ground_velocity_xyz_m_s.iter().map(|v| v*v).sum::<f64>().sqrt();
+            let ground_speed = middle
+                .ground_velocity_xyz_m_s
+                .iter()
+                .map(|v| v * v)
+                .sum::<f64>()
+                .sqrt();
             assert!(ground_speed > 1.0, "waypoint must not be a stop");
-            let headings: Vec<_> = [via.samples.len() / 5, via.samples.len() / 2,
-                via.samples.len() * 4 / 5].into_iter()
-                .map(|index| via.samples[index].ground_heading_deg.unwrap_or(f64::NAN))
-                .collect();
-            println!("{from} → {to}: direct {:.1}s / {:.1}km / cross {:.3}m; via {:.1}s / {:.1}km / cross {:.1}km / lateral {:.3}m/s² / amax {:.3}m/s² / altmin {:.6}m / speed at midpoint {:.1}m/s / ground headings 20/50/80% {:.1}°/{:.1}°/{:.1}°",
-                direct.duration_ms as f64 / 1000.0, direct.length_m / 1000.0,
-                direct.maximum_cross_track_m, via.duration_ms as f64 / 1000.0,
-                via.length_m / 1000.0, via.maximum_cross_track_m / 1000.0,
-                via.maximum_lateral_acceleration_m_s2, via.maximum_acceleration_m_s2,
-                via.minimum_altitude_m, ground_speed, headings[0], headings[1], headings[2]);
+            let headings: Vec<_> = [
+                via.samples.len() / 5,
+                via.samples.len() / 2,
+                via.samples.len() * 4 / 5,
+            ]
+            .into_iter()
+            .map(|index| via.samples[index].ground_heading_deg.unwrap_or(f64::NAN))
+            .collect();
+            println!(
+                "{from} → {to}: direct {:.1}s / {:.1}km / cross {:.3}m; via {:.1}s / {:.1}km / cross {:.1}km / lateral {:.3}m/s² / amax {:.3}m/s² / altmin {:.6}m / speed at midpoint {:.1}m/s / ground headings 20/50/80% {:.1}°/{:.1}°/{:.1}°",
+                direct.duration_ms as f64 / 1000.0,
+                direct.length_m / 1000.0,
+                direct.maximum_cross_track_m,
+                via.duration_ms as f64 / 1000.0,
+                via.length_m / 1000.0,
+                via.maximum_cross_track_m / 1000.0,
+                via.maximum_lateral_acceleration_m_s2,
+                via.maximum_acceleration_m_s2,
+                via.minimum_altitude_m,
+                ground_speed,
+                headings[0],
+                headings[1],
+                headings[2]
+            );
         }
     }
 
@@ -942,42 +1082,88 @@ mod local_3d_tests {
         ] {
             let source = named_place(&kernel, from).expect("source");
             let destination = named_place(&kernel, to).expect("destination");
-            let latitude = [starting.layouts.latitude_ndeg(from).expect("source latitude"),
-                starting.layouts.latitude_ndeg(to).expect("destination latitude")];
-            let result = kernel.navigation_diagnostic_local_3d(source, destination, latitude,
-                1_926_840_000, 9_810, 5_000).expect("local 3d route");
+            let latitude = [
+                starting
+                    .layouts
+                    .latitude_ndeg(from)
+                    .expect("source latitude"),
+                starting
+                    .layouts
+                    .latitude_ndeg(to)
+                    .expect("destination latitude"),
+            ];
+            let result = kernel
+                .navigation_diagnostic_local_3d(
+                    source,
+                    destination,
+                    latitude,
+                    1_926_840_000,
+                    9_810,
+                    5_000,
+                )
+                .expect("local 3d route");
             assert!(result.duration_ms > 0);
             assert!(result.samples.len() > 5);
             assert_eq!(result.duration_ms, result.template.duration_ms);
-            assert!(result.endpoint_error_m.iter().all(|error| *error < 0.01),
-                "{from} → {to}: {:?}", result.endpoint_error_m);
-            assert!(result.minimum_altitude_m > -0.01,
-                "{from} → {to}: {}", result.minimum_altitude_m);
+            assert!(
+                result.endpoint_error_m.iter().all(|error| *error < 0.01),
+                "{from} → {to}: {:?}",
+                result.endpoint_error_m
+            );
+            assert!(
+                result.minimum_altitude_m > -0.01,
+                "{from} → {to}: {}",
+                result.minimum_altitude_m
+            );
             assert!(result.maximum_acceleration_m_s2 <= 9.81 + 0.01);
             assert!(result.length_m > 1000.0);
-            assert!((result.departure_xyz_m[2] - result.arrival_xyz_m[2]).abs() > 1000.0,
-                "different latitudes must change the physical Z coordinate");
-            let climb = result.samples.iter().find(|sample| sample.elapsed_ms == 60_000)
+            assert!(
+                (result.departure_xyz_m[2] - result.arrival_xyz_m[2]).abs() > 1000.0,
+                "different latitudes must change the physical Z coordinate"
+            );
+            let climb = result
+                .samples
+                .iter()
+                .find(|sample| sample.elapsed_ms == 60_000)
                 .expect("lift completion sample");
-            assert!((climb.altitude_m - 3.0).abs() < 0.01,
-                "the historical three-metre clearance must remain observable");
+            assert!(
+                (climb.altitude_m - 3.0).abs() < 0.01,
+                "the historical three-metre clearance must remain observable"
+            );
             if from == "Base de Baïkonour" {
-                let sample = result.samples.iter().find(|sample| sample.elapsed_ms == 100_000)
+                let sample = result
+                    .samples
+                    .iter()
+                    .find(|sample| sample.elapsed_ms == 100_000)
                     .expect("initial climb sample");
                 let radial = result.departure_xyz_m;
                 let norm = radial.iter().map(|value| value * value).sum::<f64>().sqrt();
-                let dot = sample.ground_velocity_xyz_m_s.iter().zip(radial)
-                    .map(|(velocity, axis)| velocity * axis).sum::<f64>() / norm;
+                let dot = sample
+                    .ground_velocity_xyz_m_s
+                    .iter()
+                    .zip(radial)
+                    .map(|(velocity, axis)| velocity * axis)
+                    .sum::<f64>()
+                    / norm;
                 let tangent: [f64; 3] = core::array::from_fn(|axis| {
                     sample.ground_velocity_xyz_m_s[axis] - dot * radial[axis] / norm
                 });
-                let speed = tangent.iter().map(|value| value * value).sum::<f64>().sqrt();
+                let speed = tangent
+                    .iter()
+                    .map(|value| value * value)
+                    .sum::<f64>()
+                    .sqrt();
                 departure_directions.push(tangent.map(|value| value / speed));
             }
         }
-        let azimuth_dot = departure_directions[0].iter().zip(departure_directions[1])
-            .map(|(a, b)| a * b).sum::<f64>();
-        assert!(azimuth_dot < 0.5,
-            "different destinations from Baikonur must have distinct physical azimuths");
+        let azimuth_dot = departure_directions[0]
+            .iter()
+            .zip(departure_directions[1])
+            .map(|(a, b)| a * b)
+            .sum::<f64>();
+        assert!(
+            azimuth_dot < 0.5,
+            "different destinations from Baikonur must have distinct physical azimuths"
+        );
     }
 }

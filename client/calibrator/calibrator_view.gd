@@ -652,10 +652,10 @@ func _build_parameters() -> Control:
 	initial_heading_override.text = "Utiliser le cap initial saisi"
 	initial_heading_override.custom_minimum_size.y = 36
 	column.add_child(initial_heading_override)
-	initial_heading = _spin(column, "Cap initial / verticale locale (°)", 0.0, -180.0, 180.0)
+	initial_heading = _spin(column, "Cap initial au quai (° depuis le nord local)", 0.0, -180.0, 180.0)
 	initial_heading.value_changed.connect(func(_value: float) -> void: initial_heading_override.button_pressed = true)
-	lift_height = _spin(column, "Hauteur de dégagement (m)", 3.0, 1.0, 1000.0)
-	lift_duration = _spin(column, "Durée montée (s simulées)", 60.0, 1.0, 600.0)
+	lift_height = _spin(column, "Hauteur de dégagement D1 (m)", 30.0, 1.0, 1000.0)
+	lift_duration = _spin(column, "Durée D1 (s simulées)", 11.0, 1.0, 600.0)
 	hover_duration = _spin(column, "Sustentation / rotation (s simulées)", 0.0, 0.0, 600.0)
 	orientation_start = _spin(column, "Début orientation (s simulées)", 0.0, 0.0, 600.0)
 	departure_turn_window = _spin(column, "Fin mode rotation départ (s réelles)", 7.0, 0.1, 60.0)
@@ -667,8 +667,8 @@ func _build_parameters() -> Control:
 	expected_heading = _spin(column, "Cible / verticale locale (°)", 0.0, -180.0, 180.0)
 	expected_heading.editable = false
 	heading_override.toggled.connect(func(enabled: bool) -> void: expected_heading.editable = enabled)
-	turn_limit = _spin(column, "Limite rotation départ (°/s réelles)", 45.0, 1.0, 180.0)
-	angular_gain = _spin(column, "Accélération rotation (°/s²)", 30.0, 1.0, 180.0)
+	turn_limit = _spin(column, "Limite rotation départ (°/s)", 30.0, 1.0, 30.0)
+	angular_gain = _spin(column, "Accélération angulaire départ (°/s²)", 15.0, 1.0, 15.0)
 	turn_direction = OptionButton.new()
 	for caption in ["Sens automatique", "Sens positif", "Sens négatif"]:
 		turn_direction.add_item(caption)
@@ -984,7 +984,7 @@ func _update_live_values() -> void:
 	var diagnostic: Dictionary = state.current_diagnostic()
 	var local: Dictionary = state.current_local_3d()
 	if attitude_source != null:
-		attitude_source.text = "Vaisseau dérivé / vitesse sol" if not local.is_empty() else "Orientation visuelle / horizon"
+		attitude_source.text = "Quaternion de guidage cinématique du noyau" if not local.is_empty() else "Orientation visuelle / horizon"
 	var acceleration := "—"
 	var segments: Array = diagnostic.get("segments", [])
 	var segment_index := int(sample.get("segment_index", -1))
@@ -1003,9 +1003,20 @@ func _update_live_values() -> void:
 		var p: Array = sample.position_xyz_m
 		var dest: Array = local.arrival_xyz_m
 		var distance := Vector3(float(p[0]) - float(dest[0]), float(p[1]) - float(dest[1]), float(p[2]) - float(dest[2])).length()
-		live_values.text = "NOYAU 3D · %s\nVitesse sol %.1f m/s · Alt. %.3f m\nAccélération XYZ %s m/s²\nDistance arrivée %.0f m\nSegment %s\nRéel %.1f s · Sim. %.1f s\nAttitude/caméra : déduites de la vitesse sol\nRoulis physique et marche arrière : non évaluables" % [
+		var attitude_frame: Dictionary = state.displayed_attitude_frame(state.current_sample)
+		var longitudinal: Variant = null
+		var reverse := "indéterminée"
+		var ground: Array = sample.get("ground_velocity_xyz_m_s", [])
+		if attitude_frame.has("basis") and ground.size() == 3:
+			var forward: Vector3 = -attitude_frame.basis.z.normalized()
+			var surface_velocity := Vector3(float(ground[0]), float(ground[2]), -float(ground[1]))
+			if surface_velocity.length() >= 1.0e-6:
+				longitudinal = forward.dot(surface_velocity)
+				reverse = "oui" if float(longitudinal) < -1.0e-6 else "non"
+		live_values.text = "NOYAU XYZ · %s\nVitesse relative surface %.1f m/s · Alt. %.3f m\nLongitudinale signée %s m/s · Marche arrière %s\nAccélération XYZ %s m/s²\nDistance arrivée %.0f m\nPhase %s · segment %s\nRéel %.1f s · simulé %.1f s\nAttitude : quaternion cinématique du noyau\nCaméra fixe au vaisseau ; dynamique de couple absente" % [
 			str(state.trajectories[state.selected_trajectory].get("profile_id", "—")), float(velocity),
-			float(sample.altitude_m), acceleration, distance, str(sample.segment_index),
+			float(sample.altitude_m), "—" if longitudinal == null else "%.3f" % float(longitudinal), reverse,
+			acceleration, distance, str(sample.get("phase", "—")), str(sample.segment_index),
 			state.current_real_seconds(sample), state.elapsed_ms(sample) / 1000.0]
 		return
 	live_values.text = "%s\nSurface %s m/s · Alt. %s m\nAccélération %s m/s²\nInclinaison %s · Lacet %s\nDistance restante : %s m\nPhase : %s · Segment %s\nRéel %.1f s · Sim. %.1f s\nLongitudinale : — · Arrière : non évalué" % [source, "—" if velocity == null else "%.1f" % velocity, str(sample.get("altitude_m", "—")), acceleration, inclination, yaw, str(sample.get("remaining_distance_m", "—")), str(sample.get("phase", "—")), str(sample.get("segment_index", "—")), state.current_real_seconds(sample), state.elapsed_ms(sample) / 1000.0]
@@ -1013,7 +1024,15 @@ func _update_live_values() -> void:
 
 func _current_inclination(sample: Dictionary) -> String:
 	if not state.current_local_3d().is_empty():
-		return "— (orientation physique absente)"
+		var frame: Dictionary = state.displayed_attitude_frame(state.current_sample)
+		var ground: Array = sample.get("ground_velocity_xyz_m_s", [])
+		if not frame.has("basis") or ground.size() != 3:
+			return "—"
+		var forward: Vector3 = -frame.basis.z.normalized()
+		var velocity := Vector3(float(ground[0]), float(ground[2]), -float(ground[1]))
+		if velocity.length() < 1.0e-6:
+			return "—"
+		return "%.1f°" % rad_to_deg(acos(clampf(forward.dot(velocity.normalized()), -1.0, 1.0)))
 	if state.capture_active:
 		var forward_xy: Array = sample.get("forward_physical_xy", [])
 		var velocity_xy: Array = sample.get("ground_velocity_xy_m_s", [])
@@ -1207,7 +1226,10 @@ func _recalculate() -> void:
 		"held_thrust_tenths": int(held_thrust.value / 10.0),
 		"departure_calibration": {"lift_height_m": int(lift_height.value),
 			"lift_duration_ms": int(lift_duration.value * 1000.0),
-			"hover_duration_ms": int(hover_duration.value * 1000.0)}}
+			"hover_duration_ms": int(hover_duration.value * 1000.0)},
+		"initial_heading_relative_deg": initial_heading.value if initial_heading_override.button_pressed else 0.0,
+		"angular_velocity_limit_deg_s": turn_limit.value,
+		"angular_acceleration_limit_deg_s2": angular_gain.value}
 	state.steering_experiment = {"orientation_start_ms": int(orientation_start.value * 1000.0),
 		"target_offset_deg": target_offset.value, "turn_limit_deg_s": turn_limit.value,
 		"angular_gain_deg_s2": angular_gain.value, "turn_direction": turn_direction.selected,
@@ -1299,16 +1321,16 @@ func _reset() -> void:
 	final_distance.value = 100.0
 	final_speed.value = 3.8
 	held_thrust.value = 90.0
-	lift_height.value = 3.0
-	lift_duration.value = 60.0
+	lift_height.value = 30.0
+	lift_duration.value = 11.0
 	hover_duration.value = 0.0
 	orientation_start.value = 0.0
 	departure_turn_window.value = 7.0
 	target_offset.value = 0.0
 	heading_override.button_pressed = false
 	expected_heading.value = 0.0
-	turn_limit.value = 45.0
-	angular_gain.value = 30.0
+	turn_limit.value = 30.0
+	angular_gain.value = 15.0
 	turn_direction.select(0)
 	roll_override.button_pressed = false
 	roll_target.value = 0.0

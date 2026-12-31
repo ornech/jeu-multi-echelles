@@ -302,10 +302,12 @@ de chant. Les coordonnées latérales du vol ne sont pas disponibles dans le noy
 Les quatre graphiques ont une double graduation temporelle. Le bouton ↗ agrandit un graphique.
 En rejeu d'une capture, la vue extérieure et ses cadrans utilisent le quaternion visuel du
 vaisseau ; la vue cockpit et ses cadrans utilisent celui de la caméra. Le curseur temporel est
-commun aux deux vues. Sur un recalcul, l'orientation affichée est une estimation de caméra,
-et non une attitude physique du vaisseau. Les courbes de tangage et de roulis du séquenceur
+commun aux deux vues. Sur un recalcul XY, l'orientation reste une estimation de caméra,
+et non une attitude du noyau. Sur le prototype XYZ natif J1, les cadrans utilisent le quaternion
+de guidage cinématique calculé par le noyau ; il n'intègre pas une dynamique de couple ou d'inertie.
+Les courbes de tangage et de roulis du séquenceur
 montrent l'orientation visuelle du vaisseau capturé. Le roulis et le cap sont indéterminés à moins
-d'un degré de la verticale, où l'horizon ne fournit plus une référence stable. Les courbes
+d'environ cinq degrés de la verticale, où l'horizon ne fournit plus une référence stable. Les courbes
 interrompent alors le tracé. L'attitude rejouée reste une orientation visuelle, pas une attitude
 physique indépendante du vaisseau.
 Molette : zoom, Ctrl + molette : horizontal, Maj + molette : vertical, bouton central : déplacement,
@@ -321,7 +323,9 @@ depuis l'installation principale pour voir les cartes des astres.
 - `Capture` : données réellement enregistrées par Godot.
 - Les orientations capturées sont visuelles.
 - L'orientation dérivée de la vitesse est un indicateur graphique uniquement.
-- L'attitude physique et la validation d'un départ en marche arrière restent indisponibles.
+- L'attitude physique de production reste indisponible. Le quaternion J1 est une consigne cinématique
+  bornée du prototype local XYZ ; la vérification d'absence de marche arrière ne vaut que pour la
+  phase de départ testée, pas pour un vol de production.
 - Le calibrateur lit le facteur temporel du monde (×1). Une capture ancienne conserve le facteur enregistré dans ses métadonnées (souvent ×24). La vitesse de lecture reste indépendante.
 
 ## Tests ciblés
@@ -331,3 +335,25 @@ godot --headless --path client --script res://tests/calibrator_check.gd
 godot --headless --path client --script res://tests/calibrator_layout_check.gd
 cargo check -p navigation_calibrator
 ```
+
+## Prototype J1 — Lot A
+
+Lancer l'interface isolée (sans serveur de partie) :
+
+```bash
+cd /data/projets/jeu-multi-echelles/.worktrees/j5-telemetry
+cargo build -p navigation_calibrator
+/home/jf/sillage-paquet/sillage/godot --path client --scene res://calibrator/calibrator.tscn
+```
+
+Choisir un trajet surface–surface d'un même corps, activer `3D LOCALE`, laisser les valeurs
+nominales du départ à 30 m / 11 s et 30°/s / 15°/s², puis cliquer `RECALCULER`. Dans
+`TRAJECTOIRE AFFICHÉE`, sélectionner l'entrée `XYZ natif directe` du profil expérimental
+(par défaut `15-150`). La vue `COCKPIT` présente la maquette orientée par le quaternion de
+guidage du noyau. L'option `Utiliser le cap initial saisi` permet d'éprouver un autre écart,
+notamment 90° ou 180° ; 0° signifie nord local. La référence XY historique reste sélectionnable
+pour comparaison et n'est pas modifiée.
+
+Ce prototype ne modifie pas les vols du jeu. L'enveloppe des équipements du quai, la masse et
+la poussée réelle ne sont pas incluses : il vérifie le dégagement par rapport au corps, les
+cinématiques configurées, la continuité et la direction de départ dans le modèle expérimental.

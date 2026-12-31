@@ -13,7 +13,7 @@ func rebuild(diagnostic: Dictionary, capture: Dictionary, captured: bool,
 	frames.clear()
 	_time_rate = maxf(float(context.get("sky", {}).get("time_rate", 1)), 0.001)
 	if not captured and not context.get("local_3d", {}).is_empty():
-		_rebuild_local_3d(context.local_3d)
+		_rebuild_local_3d(context.local_3d, experiment)
 		return
 	var samples: Array = capture.get("samples", []) if captured else diagnostic.get("samples", [])
 	if captured:
@@ -105,9 +105,9 @@ func rebuild(diagnostic: Dictionary, capture: Dictionary, captured: bool,
 	windshield.queue_free()
 
 
-## The experimental route has XYZ kinematics, but no physical ship attitude.
-## This basis follows motion relative to the rotating surface; it is only a camera proposal.
-func _rebuild_local_3d(local: Dictionary) -> void:
+## Native XYZ carries the kernel's bounded kinematic attitude. Older local-3D
+## exports still use a clearly labelled velocity-derived visual frame.
+func _rebuild_local_3d(local: Dictionary, _experiment: Dictionary = {}) -> void:
 	var samples: Array = local.get("samples", [])
 	var departure: Array = local.get("departure_xyz_m", [])
 	var arrival: Array = local.get("arrival_xyz_m", [])
@@ -122,39 +122,62 @@ func _rebuild_local_3d(local: Dictionary) -> void:
 	for i in samples.size():
 		var sample: Dictionary = samples[i]
 		var up := _xyz_to_scene(sample.position_xyz_m).normalized()
-		var forward := _xyz_to_scene(sample.ground_velocity_xyz_m_s)
-		var indeterminate := forward.length() < 0.01
-		if indeterminate:
-			forward = -previous_basis.z if i > 0 else initial_tangent
-		var reference_up := up
-		if absf(forward.normalized().dot(up)) > 0.995:
-			var tangent := initial_tangent - up * initial_tangent.dot(up)
-			if tangent.length_squared() < 1.0e-8:
-				tangent = Vector3.UP.cross(up)
-			reference_up = tangent.normalized()
-		var vessel_basis := Basis.looking_at(forward.normalized(), reference_up)
-		if native:
-			# Bank follows measured lateral acceleration; this is guidance, not a rotational dynamic model.
-			var bank_deg := clampf(rad_to_deg(atan2(float(sample.get("lateral_acceleration_m_s2", 0.0)), 9.81)), -35.0, 35.0)
-			vessel_basis = vessel_basis.rotated(forward.normalized(), deg_to_rad(bank_deg))
-			if i > 0:
-				var previous_q := previous_basis.get_rotation_quaternion()
-				var target_q := vessel_basis.get_rotation_quaternion()
-				var elapsed_real_s := (float(sample.elapsed_ms) - previous_elapsed_ms) / (1000.0 * _time_rate)
-				var max_turn := deg_to_rad(float(settings.camera_leave.turn_deg_s) * maxf(elapsed_real_s, 0.0))
-				var angle := previous_q.angle_to(target_q)
-				if angle > max_turn and angle > 0.0:
-					vessel_basis = Basis(previous_q.slerp(target_q, max_turn / angle))
+		var attitude: Variant = sample.get("attitude_quaternion_xyzw", [])
+		var physical_attitude: bool = native and attitude is Array and attitude.size() == 4
+		var indeterminate := false
+		var vessel_basis: Basis
+		if physical_attitude:
+			var physical_q := Quaternion(float(attitude[0]), float(attitude[1]), float(attitude[2]), float(attitude[3]))
+			if physical_q.length_squared() < 1.0e-12:
+				physical_attitude = false
+			else:
+				var normalized_q := physical_q.normalized()
+				var kernel_right := normalized_q * Vector3.RIGHT
+				var kernel_up := normalized_q * Vector3.UP
+				var kernel_backward := normalized_q * Vector3.BACK
+				var scene_right := _xyz_to_scene([kernel_right.x, kernel_right.y, kernel_right.z])
+				var scene_up := _xyz_to_scene([kernel_up.x, kernel_up.y, kernel_up.z])
+				var scene_backward := _xyz_to_scene([kernel_backward.x, kernel_backward.y, kernel_backward.z])
+				if scene_right.length_squared() < 1.0e-12 or scene_up.length_squared() < 1.0e-12 or scene_backward.length_squared() < 1.0e-12:
+					physical_attitude = false
+				else:
+					vessel_basis = Basis(scene_right, scene_up, scene_backward).orthonormalized()
+		if not physical_attitude:
+			var forward := _xyz_to_scene(sample.ground_velocity_xyz_m_s)
+			indeterminate = forward.length() < 0.01
+			if indeterminate:
+				forward = -previous_basis.z if i > 0 else initial_tangent
+			var reference_up := up
+			if absf(forward.normalized().dot(up)) > 0.995:
+				var tangent := initial_tangent - up * initial_tangent.dot(up)
+				if tangent.length_squared() < 1.0e-8:
+					tangent = Vector3.UP.cross(up)
+				reference_up = tangent.normalized()
+			vessel_basis = Basis.looking_at(forward.normalized(), reference_up)
+			if native:
+				# Only old exports lack a kernel attitude; retain their visual-only guidance.
+				var bank_deg := clampf(rad_to_deg(atan2(float(sample.get("lateral_acceleration_m_s2", 0.0)), 9.81)), -35.0, 35.0)
+				vessel_basis = vessel_basis.rotated(forward.normalized(), deg_to_rad(bank_deg))
+				if i > 0:
+					var previous_q := previous_basis.get_rotation_quaternion()
+					var target_q := vessel_basis.get_rotation_quaternion()
+					var elapsed_real_s := (float(sample.elapsed_ms) - previous_elapsed_ms) / (1000.0 * _time_rate)
+					var max_turn := deg_to_rad(float(settings.camera_leave.turn_deg_s) * maxf(elapsed_real_s, 0.0))
+					var angle := previous_q.angle_to(target_q)
+					if angle > max_turn and angle > 0.0:
+						vessel_basis = Basis(previous_q.slerp(target_q, max_turn / angle))
 		previous_basis = vessel_basis
 		previous_elapsed_ms = float(sample.elapsed_ms)
 		# The experimental cockpit is fixed to the derived ship visual frame.
 		# Captured flights keep their independently recorded camera quaternion.
 		var camera_basis := vessel_basis
-		frames.append({"basis": camera_basis, "vessel_basis": vessel_basis, "up": up,
+		frames.append({"elapsed_ms": float(sample.get("elapsed_ms", 0.0)),
+			"basis": camera_basis, "vessel_basis": vessel_basis, "up": up,
 			"angles": horizon_angles(camera_basis, up),
 			"vessel_angles": [] if indeterminate else horizon_angles(vessel_basis, up),
-			"orientation_source": "guidance_from_kernel_native_xyz_pva" if native else "derived_from_kernel_3d_ground_velocity",
+			"orientation_source": "kernel_bounded_kinematic_attitude" if physical_attitude else "guidance_from_kernel_native_xyz_pva" if native else "derived_from_kernel_3d_ground_velocity",
 			"orientation_indeterminate": indeterminate,
+			"kernel_kinematic_attitude_available": physical_attitude,
 			"physical_attitude_available": false})
 
 
@@ -203,8 +226,8 @@ static func horizon_angles(basis: Basis, radial: Vector3) -> Array:
 	var forward := -basis.z.normalized()
 	var pitch := rad_to_deg(asin(clampf(forward.dot(up), -1.0, 1.0)))
 	var horizon_up := up - forward * up.dot(forward)
-	# Within one degree of the vertical, the horizon supplies an unstable roll reference.
-	if horizon_up.length() < sin(deg_to_rad(1.0)):
+	# Near vertical, Euler roll is numerically ill-conditioned; do not present it as a measurement.
+	if horizon_up.length() < sin(deg_to_rad(5.0)):
 		return [pitch, null, null]
 	var bank := rad_to_deg(horizon_up.normalized().signed_angle_to(basis.y.normalized(), forward))
 	var horizontal := (forward - up * forward.dot(up)).normalized()
