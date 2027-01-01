@@ -11938,6 +11938,7 @@ impl Kernel {
             clearance_percent,
             departure_transition_direction_xyz_body_fixed,
             false,
+            None,
         )
     }
 
@@ -11974,6 +11975,45 @@ impl Kernel {
             clearance_percent,
             departure_transition_direction_xyz_body_fixed,
             true,
+            None,
+        )
+    }
+
+    /// Jerk-bounded D4 diagnostic using the same native XYZ route and D1-D3 setup.
+    #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn navigation_diagnostic_native_3d_jerk_limited_with_clearance(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+        clearance_percent: i128,
+        departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+        jerk_limit_m_s3: f64,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route_with_clearance(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+            clearance_percent,
+            departure_transition_direction_xyz_body_fixed,
+            true,
+            Some(jerk_limit_m_s3),
         )
     }
 

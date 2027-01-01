@@ -1165,6 +1165,7 @@ impl Space {
             self.ground_clearance_percent(),
             None,
             false,
+            None,
         )
     }
 
@@ -1186,6 +1187,7 @@ impl Space {
         clearance_percent: i128,
         departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
         corrected_d4: bool,
+        jerk_limit_m_s3: Option<f64>,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let first = self.attached(from.0, from.1)?;
         let last = self.attached(to.0, to.1)?;
@@ -1227,6 +1229,7 @@ impl Space {
             angular_acceleration_limit_deg_s2,
             departure_transition_direction_xyz_body_fixed,
             corrected_d4,
+            jerk_limit_m_s3,
         }
         .build()
     }

@@ -27,7 +27,7 @@ pub struct Native3dSample {
     pub tangential_acceleration_m_s2: f64,
     pub normal_acceleration_m_s2: f64,
     pub jerk_m_s3: f64,
-    pub distance_remaining_m: f64,
+    pub distance_remaining_m: Option<f64>,
     pub thrust_direction_xyz: Vec3,
     pub attitude_quaternion_xyzw: [f64; 4],
     pub local_pitch_deg: f64,
@@ -44,6 +44,220 @@ pub struct Native3dSample {
     pub altitude_m: f64,
     pub vertical_speed_m_s: f64,
     pub segment_index: usize,
+}
+
+/// Required calibration inputs for the D5-D8 terminal phase sequence.
+/// No production defaults are supplied because the calibration values are not agreed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TerminalApproachCalibration {
+    pub d5_entry_distance_m: f64,
+    pub d5_target_vertical_speed_m_s: f64,
+    pub d6_braking_distance_m: f64,
+    pub d6_target_surface_speed_m_s: f64,
+    pub d7_standoff_altitude_m: f64,
+    pub d7_max_surface_speed_m_s: f64,
+    pub d7_max_vertical_speed_m_s: f64,
+    pub d7_stabilization_duration_ms: i64,
+    pub d8_max_descent_speed_m_s: f64,
+    pub d8_docking_position_tolerance_m: f64,
+    pub d8_docking_speed_tolerance_m_s: f64,
+    pub d8_target_attitude_quaternion_xyzw: [f64; 4],
+    pub d8_max_attitude_error_deg: f64,
+}
+
+impl TerminalApproachCalibration {
+    pub fn validate(self) -> bool {
+        let positive = [
+            self.d5_entry_distance_m,
+            self.d5_target_vertical_speed_m_s,
+            self.d6_braking_distance_m,
+            self.d6_target_surface_speed_m_s,
+            self.d7_standoff_altitude_m,
+            self.d7_max_surface_speed_m_s,
+            self.d7_max_vertical_speed_m_s,
+            self.d8_max_descent_speed_m_s,
+            self.d8_docking_position_tolerance_m,
+            self.d8_docking_speed_tolerance_m_s,
+            self.d8_max_attitude_error_deg,
+        ];
+        positive
+            .iter()
+            .all(|value| value.is_finite() && *value > 0.0)
+            && self.d5_entry_distance_m > self.d6_braking_distance_m
+            && self.d7_max_surface_speed_m_s <= self.d6_target_surface_speed_m_s
+            && self.d7_standoff_altitude_m > self.d8_docking_position_tolerance_m
+            && self.d7_stabilization_duration_ms > 0
+            && self
+                .d8_target_attitude_quaternion_xyzw
+                .iter()
+                .all(|value| value.is_finite())
+            && (self
+                .d8_target_attitude_quaternion_xyzw
+                .iter()
+                .map(|value| value * value)
+                .sum::<f64>()
+                .sqrt()
+                - 1.0)
+                .abs()
+                < 1e-6
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerminalPhase {
+    D4Transit,
+    D5DescentAndApproach,
+    D6TerminalBraking,
+    D7StandOffStabilization,
+    D8FinalDescentAndDocking,
+    Docked,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct TerminalApproachObservation {
+    pub elapsed_ms: i64,
+    pub distance_remaining_m: f64,
+    pub altitude_m: f64,
+    pub surface_speed_m_s: f64,
+    pub vertical_speed_m_s: f64,
+    pub docking_position_error_m: f64,
+    pub docking_speed_m_s: f64,
+    pub guidance_attitude_quaternion_xyzw: [f64; 4],
+}
+
+fn quaternion_error_deg(a: [f64; 4], b: [f64; 4]) -> Option<f64> {
+    let norm_a = a.iter().map(|value| value * value).sum::<f64>().sqrt();
+    let norm_b = b.iter().map(|value| value * value).sum::<f64>().sqrt();
+    if norm_a <= 1e-12 || norm_b <= 1e-12 || !norm_a.is_finite() || !norm_b.is_finite() {
+        return None;
+    }
+    let dot = a
+        .iter()
+        .zip(b)
+        .map(|(left, right)| left * right)
+        .sum::<f64>();
+    Some(
+        2.0 * (dot.abs() / (norm_a * norm_b))
+            .clamp(0.0, 1.0)
+            .acos()
+            .to_degrees(),
+    )
+}
+
+/// Terminal phase tracker with a D7-to-D6 retreat if stabilization is lost.
+/// It classifies kernel observations only and does not calculate or alter motion.
+#[derive(Clone, Copy, Debug)]
+pub struct TerminalPhaseTracker {
+    phase: TerminalPhase,
+    stabilized_since_ms: Option<i64>,
+}
+
+impl TerminalPhaseTracker {
+    pub const fn new() -> Self {
+        Self {
+            phase: TerminalPhase::D4Transit,
+            stabilized_since_ms: None,
+        }
+    }
+
+    pub const fn phase(self) -> TerminalPhase {
+        self.phase
+    }
+
+    pub fn observe(
+        &mut self,
+        calibration: TerminalApproachCalibration,
+        observation: TerminalApproachObservation,
+    ) -> TerminalPhase {
+        if !calibration.validate()
+            || observation.elapsed_ms < 0
+            || ![
+                observation.distance_remaining_m,
+                observation.altitude_m,
+                observation.surface_speed_m_s,
+                observation.vertical_speed_m_s,
+                observation.docking_position_error_m,
+                observation.docking_speed_m_s,
+            ]
+            .iter()
+            .all(|value| value.is_finite())
+            || observation
+                .guidance_attitude_quaternion_xyzw
+                .iter()
+                .any(|value| !value.is_finite())
+        {
+            return self.phase;
+        }
+        self.phase = match self.phase {
+            TerminalPhase::D4Transit
+                if observation.distance_remaining_m <= calibration.d5_entry_distance_m =>
+            {
+                TerminalPhase::D5DescentAndApproach
+            }
+            TerminalPhase::D5DescentAndApproach
+                if observation.distance_remaining_m <= calibration.d6_braking_distance_m =>
+            {
+                TerminalPhase::D6TerminalBraking
+            }
+            TerminalPhase::D6TerminalBraking => {
+                let in_standoff_envelope = observation.altitude_m
+                    <= calibration.d7_standoff_altitude_m
+                    && observation.surface_speed_m_s <= calibration.d6_target_surface_speed_m_s
+                    && observation.surface_speed_m_s <= calibration.d7_max_surface_speed_m_s
+                    && observation.vertical_speed_m_s.abs()
+                        <= calibration.d7_max_vertical_speed_m_s;
+                if in_standoff_envelope {
+                    let since = *self
+                        .stabilized_since_ms
+                        .get_or_insert(observation.elapsed_ms);
+                    if observation.elapsed_ms - since >= calibration.d7_stabilization_duration_ms {
+                        TerminalPhase::D8FinalDescentAndDocking
+                    } else {
+                        TerminalPhase::D7StandOffStabilization
+                    }
+                } else {
+                    self.stabilized_since_ms = None;
+                    TerminalPhase::D6TerminalBraking
+                }
+            }
+            TerminalPhase::D7StandOffStabilization => {
+                let in_standoff_envelope = observation.altitude_m
+                    <= calibration.d7_standoff_altitude_m
+                    && observation.surface_speed_m_s <= calibration.d6_target_surface_speed_m_s
+                    && observation.surface_speed_m_s <= calibration.d7_max_surface_speed_m_s
+                    && observation.vertical_speed_m_s.abs()
+                        <= calibration.d7_max_vertical_speed_m_s;
+                if !in_standoff_envelope {
+                    self.stabilized_since_ms = None;
+                    TerminalPhase::D6TerminalBraking
+                } else if observation.elapsed_ms
+                    - self.stabilized_since_ms.unwrap_or(observation.elapsed_ms)
+                    >= calibration.d7_stabilization_duration_ms
+                {
+                    TerminalPhase::D8FinalDescentAndDocking
+                } else {
+                    TerminalPhase::D7StandOffStabilization
+                }
+            }
+            TerminalPhase::D8FinalDescentAndDocking
+                if observation.docking_position_error_m
+                    <= calibration.d8_docking_position_tolerance_m
+                    && observation.docking_speed_m_s
+                        <= calibration.d8_docking_speed_tolerance_m_s
+                    && observation.vertical_speed_m_s.abs()
+                        <= calibration.d8_max_descent_speed_m_s
+                    && quaternion_error_deg(
+                        observation.guidance_attitude_quaternion_xyzw,
+                        calibration.d8_target_attitude_quaternion_xyzw,
+                    )
+                    .is_some_and(|error| error <= calibration.d8_max_attitude_error_deg) =>
+            {
+                TerminalPhase::Docked
+            }
+            phase => phase,
+        };
+        self.phase
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -72,6 +286,9 @@ pub struct Native3dDiagnostic {
     pub minimum_signed_longitudinal_speed_m_s: f64,
     pub maximum_signed_longitudinal_speed_m_s: f64,
     pub maximum_acceleration_m_s2: f64,
+    pub maximum_d4_acceleration_m_s2: f64,
+    pub maximum_d4_tangential_acceleration_m_s2: f64,
+    pub maximum_d4_normal_acceleration_m_s2: f64,
     pub maximum_jerk_m_s3: f64,
     pub maximum_d4_jerk_m_s3: f64,
     pub maximum_jerk_elapsed_ms: i64,
@@ -104,6 +321,8 @@ pub struct Native3dDiagnostic {
     pub departure_transition_duration_ms: i64,
     pub departure_transition_peak_acceleration_m_s2: f64,
     pub duration_scale: f64,
+    pub jerk_limit_m_s3: Option<f64>,
+    pub jerk_speed_scale: Option<f64>,
     pub samples: Vec<Native3dSample>,
 }
 
@@ -126,6 +345,7 @@ pub(crate) struct Native3dRequest {
     pub angular_acceleration_limit_deg_s2: f64,
     pub departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
     pub corrected_d4: bool,
+    pub jerk_limit_m_s3: Option<f64>,
 }
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
@@ -488,6 +708,7 @@ fn departure_lift_at(height_m: f64, duration_s: f64, time_s: f64) -> Option<(f64
 
 /// A spatial segment with continuous position, velocity and acceleration at both ends.
 /// The boundary accelerations are zero; the internal velocity is never forced to zero.
+#[derive(Clone)]
 struct Leg {
     first: Vec3,
     velocity: Vec3,
@@ -500,6 +721,7 @@ struct Leg {
 
 const GEOMETRY_SUBDIVISIONS: usize = 1_024;
 
+#[derive(Clone)]
 struct CurveLeg {
     shape: Leg,
     radius: Leg,
@@ -520,6 +742,7 @@ struct ArcNode {
     curvature_m_inv: f64,
 }
 
+#[derive(Clone)]
 struct CurvePath {
     legs: Vec<CurveLeg>,
     nodes: Vec<ArcNode>,
@@ -716,6 +939,8 @@ impl SpeedPlan {
         path: CurvePath,
         initial_speed: f64,
         acceleration_limit: f64,
+        jerk_limit_m_s3: Option<f64>,
+        speed_scale: f64,
     ) -> Result<Self, SpaceError> {
         let terminal_distance_m = (path.total_distance_m * 0.08).min(10_000.0);
         if terminal_distance_m <= 0.0 || terminal_distance_m >= path.total_distance_m {
@@ -747,6 +972,42 @@ impl SpeedPlan {
                 }
             })
             .collect::<Vec<_>>();
+        if let Some(jerk_limit) = jerk_limit_m_s3 {
+            let curvature = main_nodes
+                .iter()
+                .map(|node| path.at_distance(node.distance_m).curvature)
+                .collect::<Vec<_>>();
+            for index in 0..main_nodes.len() {
+                let mut curvature_derivative = 0.0_f64;
+                for neighbor in [
+                    index.checked_sub(1),
+                    (index + 1 < main_nodes.len()).then_some(index + 1),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    let ds = (main_nodes[neighbor].distance_m - main_nodes[index].distance_m).abs();
+                    if ds > 1e-9 {
+                        curvature_derivative = curvature_derivative
+                            .max(length(sub(curvature[neighbor], curvature[index])) / ds);
+                    }
+                }
+                let curvature_m_inv = length(curvature[index]);
+                let curvature_jerk_cap = if curvature_derivative > 1e-15 {
+                    (jerk_limit * 0.5 / curvature_derivative).cbrt()
+                } else {
+                    f64::INFINITY
+                };
+                let tangential_coupling_cap = if curvature_m_inv > 1e-15 {
+                    jerk_limit / (3.0 * tangential_plan_limit * curvature_m_inv)
+                } else {
+                    f64::INFINITY
+                };
+                speed_caps[index] = speed_caps[index]
+                    .min(curvature_jerk_cap)
+                    .min(tangential_coupling_cap);
+            }
+        }
         let mut speed_constraints = speed_caps
             .iter()
             .map(|cap| {
@@ -817,7 +1078,25 @@ impl SpeedPlan {
         {
             return Err(SpaceError::BadAcceleration);
         }
-        let squared_speeds = speeds.iter().map(|speed| speed * speed).collect::<Vec<_>>();
+        let initial_squared_speed = initial_speed * initial_speed;
+        let squared_speeds = speeds
+            .iter()
+            .map(|speed| {
+                let q = speed * speed;
+                if jerk_limit_m_s3.is_some() && q > initial_squared_speed {
+                    initial_squared_speed + (q - initial_squared_speed) * speed_scale
+                } else {
+                    q
+                }
+            })
+            .collect::<Vec<_>>();
+        if jerk_limit_m_s3.is_some_and(|limit| !limit.is_finite() || limit <= 0.0) {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let terminal_speed = squared_speeds[terminal_start_index].sqrt();
+        if terminal_speed <= 0.0 {
+            return Err(SpaceError::BadAcceleration);
+        }
         let squared_speed_slopes =
             monotone_slopes(&distances, &squared_speeds, terminal_distance_m);
         let mut interval_times_s = Vec::with_capacity(distances.len());
@@ -850,6 +1129,12 @@ impl SpeedPlan {
             terminal_speed_m_s: terminal_speed,
             terminal_duration_s,
             acceleration_limit_m_s2: acceleration_limit,
+            jerk_limit_m_s3,
+            jerk_speed_scale: if jerk_limit_m_s3.is_some() {
+                speed_scale
+            } else {
+                1.0
+            },
         })
     }
 
@@ -970,6 +1255,8 @@ fn monotone_slopes(distances: &[f64], values: &[f64], terminal_length_m: f64) ->
     slopes
 }
 
+/// Lowers only unconstrained speed nodes until their spatial acceleration
+/// envelope leaves margin for the requested longitudinal jerk.
 fn integrate_inverse_speed(
     start: f64,
     curve_end: f64,
@@ -1011,6 +1298,8 @@ struct SpeedPlan {
     terminal_speed_m_s: f64,
     terminal_duration_s: f64,
     acceleration_limit_m_s2: f64,
+    jerk_limit_m_s3: Option<f64>,
+    jerk_speed_scale: f64,
 }
 
 impl Leg {
@@ -1165,35 +1454,110 @@ impl Native3dRequest {
             );
         knots[0] = transition_end_position;
         let path = CurvePath::new(&knots, transition_direction)?;
-        let plan = SpeedPlan::build(path, length(transition_end_velocity), acceleration_limit)?;
         let _ = transition_end_acceleration;
-        let diagnostic = self.sample(
-            &[],
-            first,
-            last,
-            departure_position,
-            transition_direction,
-            transition_peak_acceleration,
-            plane_normal,
-            north,
-            east,
-            initial_heading,
-            target_heading,
-            alignment_delta,
-            alignment_seconds,
-            route_start_s,
-            Some(&plan),
-        )?;
-        if diagnostic.maximum_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6)
-            || diagnostic.minimum_altitude_m < -1e-9
-            || diagnostic
-                .endpoint_error_m
-                .iter()
-                .any(|error| *error > 0.01)
-        {
-            return Err(SpaceError::BadAcceleration);
+        let jerk_limited = self.jerk_limit_m_s3.is_some();
+        let mut speed_scale = 1.0;
+        let mut accepted = None;
+        let mut previous_jerk_measurement = f64::INFINITY;
+        let mut stagnant_jerk_iterations = 0_u8;
+        for _ in 0..24 {
+            let plan = SpeedPlan::build(
+                path.clone(),
+                length(transition_end_velocity),
+                acceleration_limit,
+                self.jerk_limit_m_s3,
+                speed_scale,
+            )?;
+            let diagnostic = self.sample(
+                &[],
+                first,
+                last,
+                departure_position,
+                transition_direction,
+                transition_peak_acceleration,
+                plane_normal,
+                north,
+                east,
+                initial_heading,
+                target_heading,
+                alignment_delta,
+                alignment_seconds,
+                route_start_s,
+                Some(&plan),
+                100,
+            )?;
+            let coarse_accept = diagnostic.maximum_acceleration_m_s2
+                <= acceleration_limit * (1.0 + 1e-6)
+                && diagnostic.minimum_altitude_m >= -1e-9
+                && diagnostic
+                    .endpoint_error_m
+                    .iter()
+                    .all(|error| *error <= 0.01)
+                && self
+                    .jerk_limit_m_s3
+                    .is_none_or(|limit| diagnostic.maximum_d4_jerk_m_s3 <= limit * 5.0);
+            let mut jerk_measurement = diagnostic.maximum_d4_jerk_m_s3;
+            let candidate_duration_ms = diagnostic.duration_ms;
+            if coarse_accept {
+                let validated = if jerk_limited {
+                    self.sample(
+                        &[],
+                        first,
+                        last,
+                        departure_position,
+                        transition_direction,
+                        transition_peak_acceleration,
+                        plane_normal,
+                        north,
+                        east,
+                        initial_heading,
+                        target_heading,
+                        alignment_delta,
+                        alignment_seconds,
+                        route_start_s,
+                        Some(&plan),
+                        10,
+                    )?
+                } else {
+                    diagnostic
+                };
+                jerk_measurement = validated.maximum_d4_jerk_m_s3;
+                if validated.maximum_acceleration_m_s2 <= acceleration_limit * (1.0 + 1e-6)
+                    && validated.minimum_altitude_m >= -1e-9
+                    && validated
+                        .endpoint_error_m
+                        .iter()
+                        .all(|error| *error <= 0.01)
+                    && self
+                        .jerk_limit_m_s3
+                        .is_none_or(|limit| validated.maximum_d4_jerk_m_s3 <= limit * (1.0 + 1e-6))
+                {
+                    accepted = Some(validated);
+                    break;
+                }
+            }
+            if jerk_limited {
+                let limit = self.jerk_limit_m_s3.unwrap();
+                if jerk_measurement > limit
+                    && jerk_measurement >= previous_jerk_measurement * (1.0 - 1e-4)
+                {
+                    stagnant_jerk_iterations = stagnant_jerk_iterations.saturating_add(1);
+                } else {
+                    stagnant_jerk_iterations = 0;
+                }
+                previous_jerk_measurement = jerk_measurement;
+                if stagnant_jerk_iterations >= 4 {
+                    break;
+                }
+                speed_scale *= (limit / jerk_measurement.max(limit)).sqrt().clamp(0.1, 0.8);
+                if candidate_duration_ms >= 86_400_000 {
+                    break;
+                }
+            } else {
+                break;
+            }
         }
-        Ok(diagnostic)
+        accepted.ok_or(SpaceError::BadAcceleration)
     }
 
     pub(crate) fn build(self) -> Result<Native3dDiagnostic, SpaceError> {
@@ -1240,7 +1604,9 @@ impl Native3dRequest {
         }
         let mut knots = Vec::new();
         knots.push(mul(first, radius + lift));
-        for fraction in [0.12, 0.28, 0.50, 0.72, 0.88] {
+        // The near-departure contour knot gives the D3 transition enough path
+        // length to reach low-clearance contours without a radial spline lobe.
+        for fraction in [0.02, 0.12, 0.28, 0.50, 0.72, 0.88] {
             let theta: f64 = angle * fraction;
             let horizontal = add(mul(first, theta.cos()), mul(along, theta.sin()));
             let lateral = if self.waypoint_offset_deg == 0.0 {
@@ -1342,6 +1708,7 @@ impl Native3dRequest {
                 alignment_seconds,
                 route_start_s,
                 None,
+                100,
             )?;
             if diagnostic.minimum_altitude_m < -1e-6 {
                 return Err(SpaceError::NotConverged);
@@ -1380,6 +1747,7 @@ impl Native3dRequest {
         alignment_seconds: f64,
         route_start_s: f64,
         corrected: Option<&SpeedPlan>,
+        d4_validation_step_ms: i64,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
         let lift_height = self.lift_height_m as f64;
@@ -1415,6 +1783,9 @@ impl Native3dRequest {
         let mut minimum_signed_longitudinal_speed = f64::INFINITY;
         let mut maximum_signed_longitudinal_speed = f64::NEG_INFINITY;
         let mut maximum = 0.0_f64;
+        let mut maximum_d4_acceleration = 0.0_f64;
+        let mut maximum_d4_tangential_acceleration = 0.0_f64;
+        let mut maximum_d4_normal_acceleration = 0.0_f64;
         let mut maximum_initial_departure_acceleration = 0.0_f64;
         let mut maximum_lateral = 0.0_f64;
         let mut maximum_cross_track = 0.0_f64;
@@ -1434,8 +1805,9 @@ impl Native3dRequest {
         let mut d4_max_altitude = f64::NEG_INFINITY;
         let mut travelled = 0.0;
         let mut previous_position: Option<Vec3> = None;
-        // Denser independent validation detects excursions between exported samples.
-        let validation_step = 100;
+        // Keep D1-D3 on the historical 100 ms integration cadence. The finer
+        // cadence is needed only for validating the jerk-limited D4 segment.
+        let transition_end_ms = (transition_end_s * 1000.0).round() as i64;
         let mut at_ms = 0;
         let mut next_export_ms = 0;
         let start_spin = spin_at(0);
@@ -1552,10 +1924,15 @@ impl Native3dRequest {
                         .max(0.0)
                         .sqrt()
                 });
+            if phase == "D4_xyz_route" {
+                maximum_d4_acceleration = maximum_d4_acceleration.max(length(acceleration));
+                maximum_d4_tangential_acceleration =
+                    maximum_d4_tangential_acceleration.max(d4_tangential.abs());
+                maximum_d4_normal_acceleration = maximum_d4_normal_acceleration.max(d4_normal);
+            }
             let distance_remaining = corrected
                 .zip(d4_metrics)
-                .map(|(plan, (distance, _, _, _, _))| plan.path.total_distance_m - distance)
-                .unwrap_or(0.0);
+                .map(|(plan, (distance, _, _, _, _))| plan.path.total_distance_m - distance);
             let d4_phase = d4_metrics.map(|(_, _, _, _, phase)| phase);
             let speed_constraint = d4_metrics
                 .map(|(_, _, _, constraint, _)| constraint)
@@ -1647,8 +2024,10 @@ impl Native3dRequest {
             } else {
                 None
             };
+            let attitude_update =
+                at_ms == 0 || at_ms - previous_attitude_ms >= 100 || at_ms == duration_ms;
             let dt = (at_ms - previous_attitude_ms) as f64 / 1000.0;
-            if time <= route_start_s {
+            if attitude_update && time <= route_start_s {
                 let turn_elapsed = (time - lift_seconds).max(0.0);
                 let (turn_angle, turn_rate, _turn_acceleration) = turn_at(
                     alignment_delta,
@@ -1676,7 +2055,7 @@ impl Native3dRequest {
                 } else {
                     [0.0; 3]
                 };
-            } else if length(rotated_v) > 0.01 {
+            } else if attitude_update && length(rotated_v) > 0.01 {
                 let gravity = self
                     .gravitational_parameter_thousands_m3_s2
                     .map(|gm| gm as f64 * 1_000.0 / length(position).powi(2))
@@ -1707,8 +2086,9 @@ impl Native3dRequest {
                 minimum_signed_longitudinal_speed.min(longitudinal_speed);
             maximum_signed_longitudinal_speed =
                 maximum_signed_longitudinal_speed.max(longitudinal_speed);
-            previous_attitude_ms = at_ms;
-            let transition_end_ms = (transition_end_s * 1000.0).round() as i64;
+            if attitude_update {
+                previous_attitude_ms = at_ms;
+            }
             if at_ms == next_export_ms
                 || at_ms == duration_ms
                 || at_ms == alignment_end_ms
@@ -1757,6 +2137,15 @@ impl Native3dRequest {
             if at_ms == duration_ms {
                 break;
             }
+            let validation_step = if corrected.is_some() && self.jerk_limit_m_s3.is_some() {
+                if at_ms >= transition_end_ms {
+                    d4_validation_step_ms.max(1)
+                } else {
+                    100
+                }
+            } else {
+                100
+            };
             let next_ms = (at_ms + validation_step)
                 .min(next_export_ms)
                 .min(if at_ms < transition_end_ms {
@@ -1800,6 +2189,9 @@ impl Native3dRequest {
             minimum_signed_longitudinal_speed_m_s: minimum_signed_longitudinal_speed,
             maximum_signed_longitudinal_speed_m_s: maximum_signed_longitudinal_speed,
             maximum_acceleration_m_s2: maximum,
+            maximum_d4_acceleration_m_s2: maximum_d4_acceleration,
+            maximum_d4_tangential_acceleration_m_s2: maximum_d4_tangential_acceleration,
+            maximum_d4_normal_acceleration_m_s2: maximum_d4_normal_acceleration,
             maximum_jerk_m_s3: maximum_jerk,
             maximum_d4_jerk_m_s3: maximum_d4_jerk,
             maximum_jerk_elapsed_ms,
@@ -1841,6 +2233,10 @@ impl Native3dRequest {
             departure_transition_duration_ms: (DEPARTURE_TRANSITION_S * 1000.0) as i64,
             departure_transition_peak_acceleration_m_s2: transition_peak_acceleration,
             duration_scale: 1.0,
+            jerk_limit_m_s3: corrected.and_then(|plan| plan.jerk_limit_m_s3),
+            jerk_speed_scale: corrected
+                .filter(|plan| plan.jerk_limit_m_s3.is_some())
+                .map(|plan| plan.jerk_speed_scale),
             samples,
         })
     }
@@ -1875,6 +2271,72 @@ fn legs(knots: &[Vec3], seconds: &[f64], scale: f64, initial_velocity: Vec3) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_phase_sequence_is_monotonic_and_uses_supplied_calibration() {
+        let calibration = TerminalApproachCalibration {
+            d5_entry_distance_m: 1_000.0,
+            d5_target_vertical_speed_m_s: 2.0,
+            d6_braking_distance_m: 100.0,
+            d6_target_surface_speed_m_s: 5.0,
+            d7_standoff_altitude_m: 20.0,
+            d7_max_surface_speed_m_s: 5.0,
+            d7_max_vertical_speed_m_s: 1.0,
+            d7_stabilization_duration_ms: 3_000,
+            d8_max_descent_speed_m_s: 1.0,
+            d8_docking_position_tolerance_m: 2.0,
+            d8_docking_speed_tolerance_m_s: 0.2,
+            d8_target_attitude_quaternion_xyzw: [0.0, 0.0, 0.0, 1.0],
+            d8_max_attitude_error_deg: 5.0,
+        };
+        assert!(calibration.validate());
+        let mut tracker = TerminalPhaseTracker::new();
+        let observe = |tracker: &mut TerminalPhaseTracker,
+                       elapsed_ms,
+                       distance_remaining_m,
+                       altitude_m,
+                       surface_speed_m_s,
+                       docking_position_error_m,
+                       docking_speed_m_s| {
+            tracker.observe(
+                calibration,
+                TerminalApproachObservation {
+                    elapsed_ms,
+                    distance_remaining_m,
+                    altitude_m,
+                    surface_speed_m_s,
+                    vertical_speed_m_s: 0.0,
+                    docking_position_error_m,
+                    docking_speed_m_s,
+                    guidance_attitude_quaternion_xyzw: [0.0, 0.0, 0.0, 1.0],
+                },
+            )
+        };
+        assert_eq!(
+            observe(&mut tracker, 1_000, 1_001.0, 200.0, 50.0, 100.0, 10.0),
+            TerminalPhase::D4Transit
+        );
+        assert_eq!(
+            observe(&mut tracker, 2_000, 1_000.0, 200.0, 50.0, 100.0, 10.0),
+            TerminalPhase::D5DescentAndApproach
+        );
+        assert_eq!(
+            observe(&mut tracker, 3_000, 100.0, 20.0, 4.0, 100.0, 10.0),
+            TerminalPhase::D6TerminalBraking
+        );
+        assert_eq!(
+            observe(&mut tracker, 4_000, 100.0, 20.0, 4.0, 100.0, 10.0),
+            TerminalPhase::D7StandOffStabilization
+        );
+        assert_eq!(
+            observe(&mut tracker, 7_000, 100.0, 20.0, 4.0, 100.0, 10.0),
+            TerminalPhase::D8FinalDescentAndDocking
+        );
+        assert_eq!(
+            observe(&mut tracker, 8_000, 0.0, 0.0, 0.0, 1.0, 0.1),
+            TerminalPhase::Docked
+        );
+    }
 
     #[test]
     fn xyz_joins_are_position_velocity_and_acceleration_continuous() {
@@ -1990,6 +2452,7 @@ mod tests {
             angular_acceleration_limit_deg_s2: 15.0,
             departure_transition_direction_xyz_body_fixed: None,
             corrected_d4: false,
+            jerk_limit_m_s3: None,
         }
     }
 
@@ -2038,6 +2501,144 @@ mod tests {
                 .iter()
                 .all(|value| value.is_finite())
         );
+    }
+
+    #[test]
+    fn jerk_limited_d4_respects_the_configured_vector_jerk_envelope() {
+        for jerk_limit in [10.0, 5.0, 2.5] {
+            let mut input = request(
+                [12_000_000_000, 18_000_000_000],
+                [-30_000_000_000, -20_000_000_000],
+                469_700,
+                0.0,
+            );
+            input.acceleration_mm_s2 = 49_050;
+            input.sample_step_ms = 1_000;
+            input.corrected_d4 = true;
+            input.jerk_limit_m_s3 = Some(jerk_limit);
+            let route = input.build().unwrap_or_else(|error| {
+                panic!(
+                    "jerk limit {jerk_limit} m/s³ did not produce an admissible route: {error:?}"
+                )
+            });
+            assert!(route.maximum_d4_jerk_m_s3 <= jerk_limit * (1.0 + 1e-6));
+            assert!(route.maximum_acceleration_m_s2 <= 49.05 + 1e-5);
+            assert!(route.maximum_d4_acceleration_m_s2 <= 49.05 + 1e-5);
+            assert!(route.maximum_d4_tangential_acceleration_m_s2 <= 24.525 + 1e-5);
+            assert!(route.maximum_d4_normal_acceleration_m_s2 <= 24.525 + 1e-5);
+            assert!(route.minimum_altitude_m >= -1e-9);
+            assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
+            assert_eq!(route.jerk_limit_m_s3, Some(jerk_limit));
+            assert!(
+                route
+                    .jerk_speed_scale
+                    .is_some_and(|scale| (0.0..=1.0).contains(&scale))
+            );
+        }
+    }
+
+    #[test]
+    fn low_clearance_departure_leg_does_not_overshoot_its_contour() {
+        for clearance_percent in [1, 2] {
+            let mut input = request(
+                [12_000_000_000, 18_000_000_000],
+                [-30_000_000_000, -20_000_000_000],
+                469_700,
+                0.0,
+            );
+            input.acceleration_mm_s2 = 49_050;
+            input.corrected_d4 = true;
+            input.clearance_percent = clearance_percent;
+            let route = input.build().unwrap();
+            let first_leg_maximum = route
+                .samples
+                .iter()
+                .filter(|sample| sample.phase == "D4_xyz_route" && sample.segment_index == 3)
+                .map(|sample| sample.altitude_m)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let requested = 469_700.0 * clearance_percent as f64 / 100.0;
+            assert!(
+                first_leg_maximum <= requested + 0.01,
+                "C{clearance_percent:02} first-leg maximum {first_leg_maximum} m exceeds {requested} m"
+            );
+        }
+    }
+
+    #[test]
+    fn historical_route_marks_remaining_distance_unavailable_instead_of_zero() {
+        let route = request(
+            [12_000_000_000, 18_000_000_000],
+            [-30_000_000_000, -20_000_000_000],
+            469_700,
+            0.0,
+        )
+        .build()
+        .unwrap();
+        assert!(
+            route
+                .samples
+                .iter()
+                .all(|sample| sample.distance_remaining_m.is_none())
+        );
+    }
+
+    #[test]
+    fn jerk_limited_profile_leaves_d1_d3_state_unchanged() {
+        let make_request = || {
+            let mut input = request(
+                [12_000_000_000, 18_000_000_000],
+                [-30_000_000_000, -20_000_000_000],
+                469_700,
+                0.0,
+            );
+            input.corrected_d4 = true;
+            input.clearance_percent = 1;
+            input
+        };
+        let baseline = make_request().build().unwrap();
+        let mut jerk_input = make_request();
+        jerk_input.jerk_limit_m_s3 = Some(10.0);
+        let jerk_limited = jerk_input.build().unwrap();
+        for expected in baseline
+            .samples
+            .iter()
+            .filter(|sample| sample.phase != "D4_xyz_route")
+        {
+            let actual = jerk_limited
+                .samples
+                .iter()
+                .find(|sample| {
+                    sample.elapsed_ms == expected.elapsed_ms && sample.phase == expected.phase
+                })
+                .unwrap_or_else(|| panic!("missing D1-D3 sample at {} ms", expected.elapsed_ms));
+            assert!(length(sub(expected.position_xyz_m, actual.position_xyz_m)) < 0.01);
+            assert!(
+                length(sub(
+                    expected.ground_velocity_xyz_m_s,
+                    actual.ground_velocity_xyz_m_s
+                )) < 1e-5
+            );
+            assert!(
+                length(sub(
+                    expected.acceleration_xyz_m_s2,
+                    actual.acceleration_xyz_m_s2
+                )) < 1e-5
+            );
+            let attitude_delta = expected
+                .attitude_quaternion_xyzw
+                .iter()
+                .zip(actual.attitude_quaternion_xyzw)
+                .map(|(left, right)| (left - right).abs())
+                .fold(0.0_f64, f64::max);
+            assert!(
+                attitude_delta < 1e-7,
+                "attitude differs at {} ms phase {}: {attitude_delta}; expected {:?}, actual {:?}",
+                expected.elapsed_ms,
+                expected.phase,
+                expected.attitude_quaternion_xyzw,
+                actual.attitude_quaternion_xyzw
+            );
+        }
     }
 
     #[test]

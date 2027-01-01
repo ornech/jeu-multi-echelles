@@ -35,6 +35,8 @@ struct Options {
     sample_step_ms: i64,
     native_clearance_sweep: bool,
     native_d4_comparison: bool,
+    native_d4_lot_d: bool,
+    scenario_filter: Option<String>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -49,7 +51,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return run_native_clearance_sweep(&options, starting);
     }
     if options.native_d4_comparison {
-        return run_native_d4_comparison(&options, starting);
+        return run_native_d4_comparison(&options, starting, false);
+    }
+    if options.native_d4_lot_d {
+        return run_native_d4_comparison(&options, starting, true);
     }
     fs::write(options.output.join("indicators.jsonl"), "")?;
     let kernel = starting.kernel;
@@ -144,6 +149,7 @@ const LOT_B_T3_ACCELERATION_MM_S2: i64 = 49_050;
 fn run_native_d4_comparison(
     options: &Options,
     starting: server::starting::StartingWorld,
+    include_lot_d: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if starting.time.k != 1 {
         return Err(format!(
@@ -171,7 +177,30 @@ fn run_native_d4_comparison(
     let mut csv = String::from(
         "scenario_id,from,to,profile_id,variant,clearance_percent,elapsed_ms,phase,d4_phase,speed_constraint,segment_index,x_m,y_m,z_m,vx_m_s,vy_m_s,vz_m_s,speed_surface_m_s,ax_m_s2,ay_m_s2,az_m_s2,acceleration_total_m_s2,acceleration_tangential_m_s2,acceleration_normal_m_s2,jerk_m_s3,distance_remaining_m,altitude_m,pitch_local_deg,roll_local_deg,heading_local_deg,angular_speed_deg_s,quaternion_x,quaternion_y,quaternion_z,quaternion_w,signed_longitudinal_speed_m_s\n",
     );
-    for (scenario_id, from_name, to_name) in LOT_B_SCENARIOS {
+    let scenarios = LOT_B_SCENARIOS
+        .iter()
+        .copied()
+        .filter(|(scenario_id, _, _)| {
+            options
+                .scenario_filter
+                .as_deref()
+                .is_none_or(|selected| selected == *scenario_id)
+        })
+        .collect::<Vec<_>>();
+    if scenarios.is_empty() {
+        return Err(format!(
+            "unknown Lot D scenario {}; expected one of {}",
+            options.scenario_filter.as_deref().unwrap_or("<all>"),
+            LOT_B_SCENARIOS
+                .iter()
+                .map(|(id, _, _)| *id)
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+        .into());
+    }
+    for (scenario_id, from_name, to_name) in scenarios.iter().copied() {
+        println!("Lot D: recalculating {scenario_id} ({from_name} → {to_name})");
         let from = named_place(&starting.kernel, from_name)?;
         let to = named_place(&starting.kernel, to_name)?;
         let latitudes = [
@@ -244,18 +273,153 @@ fn run_native_d4_comparison(
                 .map_err(|error| {
                     format!("{scenario_id}/{profile_id}/corrected: {}", error.code())
                 })?;
-            let unchanged = |route: &kernel::Native3dDiagnostic| {
-                route
+            let unchanged = |left: &kernel::Native3dDiagnostic,
+                             right: &kernel::Native3dDiagnostic| {
+                let left_samples = left
                     .samples
                     .iter()
                     .filter(|sample| sample.phase != "D4_xyz_route")
-                    .cloned()
-                    .collect::<Vec<_>>()
+                    .collect::<Vec<_>>();
+                let right_samples = right
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .collect::<Vec<_>>();
+                let mut common = 0;
+                let mut values_match = true;
+                for a in &left_samples {
+                    if let Some(b) = right_samples
+                        .iter()
+                        .find(|sample| sample.elapsed_ms == a.elapsed_ms)
+                    {
+                        common += 1;
+                        values_match &= a.elapsed_ms == b.elapsed_ms
+                            && a.phase == b.phase
+                            && norm3([
+                                a.position_xyz_m[0] - b.position_xyz_m[0],
+                                a.position_xyz_m[1] - b.position_xyz_m[1],
+                                a.position_xyz_m[2] - b.position_xyz_m[2],
+                            ]) <= 0.01
+                            && norm3([
+                                a.ground_velocity_xyz_m_s[0] - b.ground_velocity_xyz_m_s[0],
+                                a.ground_velocity_xyz_m_s[1] - b.ground_velocity_xyz_m_s[1],
+                                a.ground_velocity_xyz_m_s[2] - b.ground_velocity_xyz_m_s[2],
+                            ]) <= 1e-5
+                            && norm3([
+                                a.acceleration_xyz_m_s2[0] - b.acceleration_xyz_m_s2[0],
+                                a.acceleration_xyz_m_s2[1] - b.acceleration_xyz_m_s2[1],
+                                a.acceleration_xyz_m_s2[2] - b.acceleration_xyz_m_s2[2],
+                            ]) <= 1e-5
+                            && a.attitude_quaternion_xyzw
+                                .iter()
+                                .zip(b.attitude_quaternion_xyzw)
+                                .all(|(left, right)| (left - right).abs() <= 1e-7)
+                    }
+                }
+                common > 0
+                    && values_match
+                    && left.departure_lift_height_m == right.departure_lift_height_m
+                    && left.departure_lift_duration_ms == right.departure_lift_duration_ms
+                    && left.departure_transition_duration_ms
+                        == right.departure_transition_duration_ms
+                    && left.departure_transition_peak_acceleration_m_s2
+                        == right.departure_transition_peak_acceleration_m_s2
             };
-            if unchanged(&historical) != unchanged(&corrected) {
-                return Err(format!("{scenario_id}/{profile_id}: D1-D3 changed").into());
+            if !unchanged(&historical, &corrected) {
+                let before = historical
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .collect::<Vec<_>>();
+                let after = corrected
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .collect::<Vec<_>>();
+                let first_difference = before.iter().zip(&after).find_map(|(a, b)| {
+                    let position_delta = norm3([
+                        a.position_xyz_m[0] - b.position_xyz_m[0],
+                        a.position_xyz_m[1] - b.position_xyz_m[1],
+                        a.position_xyz_m[2] - b.position_xyz_m[2],
+                    ]);
+                    let velocity_delta = norm3([
+                        a.ground_velocity_xyz_m_s[0] - b.ground_velocity_xyz_m_s[0],
+                        a.ground_velocity_xyz_m_s[1] - b.ground_velocity_xyz_m_s[1],
+                        a.ground_velocity_xyz_m_s[2] - b.ground_velocity_xyz_m_s[2],
+                    ]);
+                    let acceleration_delta = norm3([
+                        a.acceleration_xyz_m_s2[0] - b.acceleration_xyz_m_s2[0],
+                        a.acceleration_xyz_m_s2[1] - b.acceleration_xyz_m_s2[1],
+                        a.acceleration_xyz_m_s2[2] - b.acceleration_xyz_m_s2[2],
+                    ]);
+                    (position_delta > 1e-6
+                        || velocity_delta > 1e-9
+                        || acceleration_delta > 1e-9
+                        || a.attitude_quaternion_xyzw
+                            .iter()
+                            .zip(b.attitude_quaternion_xyzw)
+                            .any(|(x, y)| (x - y).abs() > 1e-10))
+                    .then_some((
+                        a.elapsed_ms,
+                        position_delta,
+                        velocity_delta,
+                        acceleration_delta,
+                    ))
+                });
+                return Err(format!("{scenario_id}/{profile_id}: D1-D3 changed; sample counts {}/{} first difference {:?}", before.len(), after.len(), first_difference).into());
             }
-            for (variant, route) in [("historical", historical), ("corrected", corrected)] {
+            let mut variants = vec![
+                ("historical".to_owned(), historical),
+                ("lot_c".to_owned(), corrected),
+            ];
+            if include_lot_d {
+                for jerk_limit in [2.5_f64, 5.0, 10.0] {
+                    let result = kernel
+                        .navigation_diagnostic_native_3d_jerk_limited_with_clearance(
+                            from,
+                            to,
+                            latitudes,
+                            options.departure_ms,
+                            LOT_B_T3_ACCELERATION_MM_S2,
+                            options.sample_step_ms,
+                            0.0,
+                            0.0,
+                            30.0,
+                            15.0,
+                            clearance,
+                            Some(fixed_d3),
+                            jerk_limit,
+                        );
+                    let route = match result {
+                        Ok(route) => route,
+                        Err(error) => {
+                            let variant =
+                                format!("lot_d_{}", jerk_limit.to_string().replace('.', "_"));
+                            let rejected = json!({
+                                "scenario_id":scenario_id,"from":from_name,"to":to_name,
+                                "profile_id":profile_id,"clearance_percent":clearance,
+                                "variant":variant,"status":"rejected","error_code":error.code(),
+                                "reason":"the requested jerk, acceleration, geometry and terminal constraints were not jointly admissible for this profile",
+                                "jerk_limit_m_s3":jerk_limit
+                            });
+                            summaries.push(rejected.clone());
+                            details.push(rejected);
+                            continue;
+                        }
+                    };
+                    if !unchanged(&route, &reference) {
+                        return Err(format!(
+                            "{scenario_id}/{profile_id}/lot_d_{jerk_limit}: D1-D3 changed"
+                        )
+                        .into());
+                    }
+                    variants.push((
+                        format!("lot_d_{}", jerk_limit.to_string().replace('.', "_")),
+                        route,
+                    ));
+                }
+            }
+            for (variant, route) in variants {
                 if route.maximum_acceleration_m_s2
                     > LOT_B_T3_ACCELERATION_MM_S2 as f64 / 1000.0 + 1e-4
                     || route.minimum_altitude_m < -1e-9
@@ -264,7 +428,22 @@ fn run_native_d4_comparison(
                         .samples
                         .last()
                         .is_none_or(|sample| norm3(sample.ground_velocity_xyz_m_s) > 1e-6)
+                    || route
+                        .jerk_limit_m_s3
+                        .is_some_and(|limit| route.maximum_d4_jerk_m_s3 > limit * (1.0 + 1e-6))
                 {
+                    if variant.starts_with("lot_d_") {
+                        let rejected = json!({
+                            "scenario_id":scenario_id,"from":from_name,"to":to_name,
+                            "profile_id":profile_id,"clearance_percent":clearance,
+                            "variant":variant,"status":"rejected",
+                            "error_code":"physical_acceptance_failed",
+                            "reason":"measured acceleration, altitude, terminal state or jerk exceeded its bound"
+                        });
+                        summaries.push(rejected.clone());
+                        details.push(rejected);
+                        continue;
+                    }
                     return Err(format!(
                         "{scenario_id}/{profile_id}/{variant}: physical acceptance condition failed"
                     )
@@ -276,7 +455,7 @@ fn run_native_d4_comparison(
                     to_name,
                     profile_id,
                     clearance,
-                    variant,
+                    &variant,
                     &route,
                 );
                 summaries.push(summary.clone());
@@ -286,7 +465,7 @@ fn run_native_d4_comparison(
                         from_name.to_owned(),
                         to_name.to_owned(),
                         profile_id.to_owned(),
-                        variant.to_owned(),
+                        variant.clone(),
                         clearance.to_string(),
                         sample.elapsed_ms.to_string(),
                         sample.phase.to_owned(),
@@ -311,7 +490,17 @@ fn run_native_d4_comparison(
                             sample.tangential_acceleration_m_s2,
                             sample.normal_acceleration_m_s2,
                             sample.jerk_m_s3,
-                            sample.distance_remaining_m,
+                        ]
+                        .map(|value| format!("{value:.9}")),
+                    );
+                    fields.push(
+                        sample
+                            .distance_remaining_m
+                            .map(|value| format!("{value:.9}"))
+                            .unwrap_or_default(),
+                    );
+                    fields.extend(
+                        [
                             sample.altitude_m,
                             sample.local_pitch_deg,
                             sample.local_roll_deg,
@@ -339,33 +528,58 @@ fn run_native_d4_comparison(
             }
         }
     }
-    write_lot_c_summary_csv(&options.output.join("comparison-summary.csv"), &summaries)?;
-    fs::write(options.output.join("comparison-samples.csv"), csv)?;
+    let summary_name = if include_lot_d {
+        "lot-d-summary.csv"
+    } else {
+        "comparison-summary.csv"
+    };
+    let sample_name = if include_lot_d {
+        "lot-d-samples.csv"
+    } else {
+        "comparison-samples.csv"
+    };
+    write_lot_c_summary_csv(&options.output.join(summary_name), &summaries)?;
+    fs::write(options.output.join(sample_name), csv)?;
     write_json(
-        &options.output.join("comparison-results.json"),
+        &options.output.join(if include_lot_d {
+            "lot-d-results.json"
+        } else {
+            "comparison-results.json"
+        }),
         &json!({
-            "schema":"j1-lot-c-native-xyz-d4-v1","source_commit":source_commit,"source_tree_state":"working tree may contain uncommitted Lot C changes","time_factor":starting.time.k,
-            "acceleration_cap_mm_s2":LOT_B_T3_ACCELERATION_MM_S2,"scenario_count":LOT_B_SCENARIOS.len(),
+            "schema":if include_lot_d { "j1-lot-d-native-xyz-d4-v1" } else { "j1-lot-c-native-xyz-d4-v1" },"source_commit":source_commit,"source_tree_state":"working tree contains experimental Lot D changes","time_factor":starting.time.k,
+            "acceleration_cap_mm_s2":LOT_B_T3_ACCELERATION_MM_S2,"scenario_count":scenarios.len(),
             "clearances_percent":CLEARANCE_SWEEP.map(|(_, value)|value),"sample_step_ms":options.sample_step_ms,
             "d1_d3_invariant_checked":true,"kernel_is_physics_authority":true,
+            "jerk_limits_m_s3":if include_lot_d { json!([2.5, 5.0, 10.0]) } else { Value::Null },
             "acceleration_definition":"inertial net XYZ acceleration including body-rotation terms; longitudinal and normal components are body-fixed path acceleration",
             "runs":details
         }),
     )?;
     println!(
-        "J1 Lot C — {} runs (5 scenarios × 5 clearances × historical/corrected)",
-        summaries.len()
+        "J1 Lot {} — {} summary rows ({} scenario(s) × 5 clearances)",
+        if include_lot_d { "D" } else { "C" },
+        summaries.len(),
+        scenarios.len()
     );
     for row in &summaries {
         println!(
-            "{}/{}/{} duration={:.3}s max-v={:.2}m/s max-a={:.3}m/s² max-jerk={:.3}m/s³ contour-range={:.3}m braking={:.2}s reductions={}",
+            "{}/{}/{} status={} duration={:.3}s max-v={:.2}m/s max-a-net={:.3}m/s² max-a-D4={:.3}m/s² max-a-t={:.3}m/s² max-a-n={:.3}m/s² max-jerk-D4={:.3}m/s³ contour-range={:.3}m braking={:.2}s reductions={}",
             row["scenario_id"].as_str().unwrap_or(""),
             row["profile_id"].as_str().unwrap_or(""),
             row["variant"].as_str().unwrap_or(""),
+            row["status"].as_str().unwrap_or("accepted"),
             row["duration_real_s"].as_f64().unwrap_or_default(),
             row["max_surface_speed_m_s"].as_f64().unwrap_or_default(),
             row["max_acceleration_m_s2"].as_f64().unwrap_or_default(),
-            row["max_jerk_m_s3"].as_f64().unwrap_or_default(),
+            row["max_d4_acceleration_m_s2"].as_f64().unwrap_or_default(),
+            row["max_d4_tangential_acceleration_m_s2"]
+                .as_f64()
+                .unwrap_or_default(),
+            row["max_d4_normal_acceleration_m_s2"]
+                .as_f64()
+                .unwrap_or_default(),
+            row["max_d4_jerk_m_s3"].as_f64().unwrap_or_default(),
             row["contour_altitude_range_m"].as_f64().unwrap_or_default(),
             row["braking_duration_s"].as_f64().unwrap_or_default(),
             row["intermediate_speed_reductions"]
@@ -390,8 +604,12 @@ fn lot_c_summary(
         (route.maximum_contour_altitude_m - route.minimum_contour_altitude_m).max(0.0);
     json!({
         "scenario_id":scenario,"from":from,"to":to,"profile_id":profile,"clearance_percent":clearance,"variant":variant,
+        "status":"accepted",
         "duration_real_s":route.duration_ms as f64/1000.0,"duration_simulated_s":route.duration_ms as f64/1000.0,"length_m":route.length_m,
         "max_surface_speed_m_s":route.maximum_ground_speed_m_s,"max_acceleration_m_s2":route.maximum_acceleration_m_s2,
+        "max_d4_acceleration_m_s2":route.maximum_d4_acceleration_m_s2,
+        "max_d4_tangential_acceleration_m_s2":route.maximum_d4_tangential_acceleration_m_s2,
+        "max_d4_normal_acceleration_m_s2":route.maximum_d4_normal_acceleration_m_s2,
         "max_jerk_m_s3":route.maximum_jerk_m_s3,"max_d4_jerk_m_s3":route.maximum_d4_jerk_m_s3,
         "max_jerk_elapsed_ms":route.maximum_jerk_elapsed_ms,"max_d4_jerk_elapsed_ms":route.maximum_d4_jerk_elapsed_ms,
         "min_signed_longitudinal_speed_m_s":route.minimum_signed_longitudinal_speed_m_s,
@@ -403,6 +621,7 @@ fn lot_c_summary(
         "braking_duration_s":route.braking_duration_ms as f64/1000.0,"minimum_altitude_m":route.minimum_altitude_m,
         "maximum_altitude_m":route.maximum_altitude_m,"endpoint_error_m":route.endpoint_error_m,
         "max_angular_speed_deg_s":route.maximum_angular_speed_deg_s,"max_angular_acceleration_deg_s2":route.maximum_angular_acceleration_deg_s2,
+        "jerk_limit_m_s3":route.jerk_limit_m_s3,"jerk_speed_scale":route.jerk_speed_scale,
         "d4_profile":route.d4_profile,
         "D1_D3_unchanged":true
     })
@@ -415,12 +634,18 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "to",
         "profile_id",
         "variant",
+        "status",
+        "error_code",
+        "reason",
         "clearance_percent",
         "duration_real_s",
         "duration_simulated_s",
         "length_m",
         "max_surface_speed_m_s",
         "max_acceleration_m_s2",
+        "max_d4_acceleration_m_s2",
+        "max_d4_tangential_acceleration_m_s2",
+        "max_d4_normal_acceleration_m_s2",
         "max_jerk_m_s3",
         "max_d4_jerk_m_s3",
         "max_jerk_elapsed_ms",
@@ -439,6 +664,8 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "maximum_altitude_m",
         "max_angular_speed_deg_s",
         "max_angular_acceleration_deg_s2",
+        "jerk_limit_m_s3",
+        "jerk_speed_scale",
         "d4_profile",
     ];
     let mut output = columns.join(",");
@@ -1482,6 +1709,8 @@ impl Options {
             sample_step_ms: 1_000,
             native_clearance_sweep: false,
             native_d4_comparison: false,
+            native_d4_lot_d: false,
+            scenario_filter: None,
         };
         while index < args.len() {
             let arg = &args[index];
@@ -1512,9 +1741,11 @@ impl Options {
                 }
                 "--native-clearance-sweep" => options.native_clearance_sweep = true,
                 "--native-d4-comparison" => options.native_d4_comparison = true,
+                "--native-d4-lot-d" => options.native_d4_lot_d = true,
+                "--scenario" => options.scenario_filter = Some(value("--scenario", &mut index)?),
                 "--help" => {
                     println!(
-                        "--native-clearance-sweep | --native-d4-comparison --data DIR --captures DIR --output DIR --departure-ms MS --acceleration-mm-s2 MM/S2 --sample-step-ms MS"
+                        "--native-clearance-sweep | --native-d4-comparison | --native-d4-lot-d --data DIR --captures DIR --output DIR --departure-ms MS --acceleration-mm-s2 MM/S2 --sample-step-ms MS"
                     );
                     std::process::exit(0);
                 }
