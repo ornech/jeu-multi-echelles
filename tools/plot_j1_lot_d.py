@@ -15,6 +15,9 @@ COLORS = {
     "lot_d_2_5": "#f28e5b",
     "lot_d_5": "#f5c15d",
     "lot_d_10": "#71a9ff",
+    "lot_d_bis_2_5": "#e85873",
+    "lot_d_bis_5": "#d985e8",
+    "lot_d_bis_10": "#88d36b",
 }
 PRIMARY = "ceres_ahuna"
 
@@ -66,11 +69,30 @@ def save_series(rows, out, field, ylabel, name, selected):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument(
+        "--initial-lot-d",
+        type=Path,
+        default=Path("artifacts/j1-lot-d-kinematics"),
+        help="existing initial Lot D summary/samples used as a comparison baseline",
+    )
     parser.add_argument("--clearance", default="C15")
     args = parser.parse_args()
     output = args.input
-    rows = load_csv(output / "lot-d-samples.csv")
-    summary = load_csv(output / "lot-d-summary.csv")
+    rows = load_csv(output / "lot-d-bis-samples.csv")
+    summary = load_csv(output / "lot-d-bis-summary.csv")
+    initial_summary_path = args.initial_lot_d / "lot-d-summary.csv"
+    initial_samples_path = args.initial_lot_d / "lot-d-samples.csv"
+    if initial_summary_path.is_file():
+        summary.extend(
+            row for row in load_csv(initial_summary_path)
+            if row["variant"].startswith("lot_d_")
+        )
+    if initial_samples_path.is_file():
+        rows.extend(
+            row for row in load_csv(initial_samples_path)
+            if row["scenario_id"] == PRIMARY and row["profile_id"] == args.clearance
+            and row["variant"].startswith("lot_d_")
+        )
 
     for field, ylabel, filename in (
         ("speed_surface_m_s", "Vitesse relative au sol (m/s)", "vitesse-surface.png"),
@@ -102,6 +124,72 @@ def main():
     fig.tight_layout()
     fig.savefig(output / "attitude-locale.png", dpi=160, facecolor="#0b1720")
     plt.close(fig)
+
+    # Phase bars are available for the kernel-calculated Lot C and Lot D bis rows.
+    phase_rows = [
+        row for row in summary
+        if row["scenario_id"] == PRIMARY and row["profile_id"] == args.clearance
+        and row["variant"] in ("lot_c", "lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10")
+        and row.get("d1_lift_duration_s", "")
+    ]
+    phase_rows.sort(key=lambda row: row["variant"])
+    if phase_rows:
+        fig, ax = plt.subplots(figsize=(12, 5))
+        style(ax)
+        phase_names = (
+            ("d1_lift_duration_s", "D1 dégagement"),
+            ("d2_alignment_duration_s", "D2 orientation"),
+            ("d3_transition_duration_s", "D3 transition"),
+            ("d4_transit_approach_duration_s", "D4 trajet"),
+        )
+        bottoms = [0.0] * len(phase_rows)
+        x = list(range(len(phase_rows)))
+        for field, label in phase_names:
+            values = [float(row[field]) for row in phase_rows]
+            ax.bar(x, values, bottom=bottoms, label=label)
+            bottoms = [bottom + value for bottom, value in zip(bottoms, values)]
+        ax.set_xticks(x, [row["variant"] for row in phase_rows], rotation=20, ha="right")
+        ax.set(title=f"Cérès → Ahuna {args.clearance} — durée par phase", ylabel="Temps réel = simulé (s)")
+        ax.legend(facecolor="#13222c", labelcolor="#d9e7ed", fontsize=8)
+        fig.tight_layout()
+        fig.savefig(output / "duree-par-phase.png", dpi=160, facecolor="#0b1720")
+        plt.close(fig)
+
+    limiter_rows = [
+        row for row in rows
+        if row["scenario_id"] == PRIMARY and row["profile_id"] == args.clearance
+        and row["variant"].startswith("lot_d_bis_") and row["phase"] == "D4_xyz_route"
+    ]
+    if limiter_rows:
+        fig, ax = plt.subplots(figsize=(13, 5))
+        style(ax)
+        limiter_y = {
+            "propulsion": 0,
+            "curvature": 1,
+            "jerk": 2,
+            "terminal_braking": 3,
+            "terminal_conditions": 4,
+        }
+        for variant in ("lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10"):
+            selected = sorted(
+                (row for row in limiter_rows if row["variant"] == variant),
+                key=lambda row: int(row["elapsed_ms"]),
+            )
+            points = [row for row in selected if row["speed_constraint"] in limiter_y]
+            if points:
+                ax.scatter(
+                    [int(row["elapsed_ms"]) / 1000 for row in points],
+                    [limiter_y[row["speed_constraint"]] for row in points],
+                    s=8,
+                    color=COLORS[variant],
+                    label=variant,
+                )
+        ax.set_yticks(list(limiter_y.values()), list(limiter_y.keys()))
+        ax.set(title=f"Cérès → Ahuna {args.clearance} — limiteur actif (échantillons)", xlabel="Temps réel = simulé (s)")
+        ax.legend(facecolor="#13222c", labelcolor="#d9e7ed", fontsize=8)
+        fig.tight_layout()
+        fig.savefig(output / "limiteur-actif.png", dpi=160, facecolor="#0b1720")
+        plt.close(fig)
 
     accepted = [row for row in summary if row["status"] == "accepted"]
     rejected = [row for row in summary if row["status"] == "rejected"]
@@ -135,19 +223,25 @@ def main():
     fig.savefig(output / "sweep-25-configurations.png", dpi=160, facecolor="#0b1720")
     plt.close(fig)
 
-    results = json.loads((output / "lot-d-results.json").read_text(encoding="utf-8"))
-    variant_order = ("historical", "lot_c", "lot_d_2_5", "lot_d_5", "lot_d_10")
+    results = json.loads((output / "lot-d-bis-results.json").read_text(encoding="utf-8"))
+    variant_order = (
+        "historical", "lot_c", "lot_d_2_5", "lot_d_5", "lot_d_10",
+        "lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10",
+    )
     variant_names = {
         "historical": "Historique",
         "lot_c": "Lot C",
-        "lot_d_2_5": "Lot D · 2,5 m/s³",
-        "lot_d_5": "Lot D · 5 m/s³",
-        "lot_d_10": "Lot D · 10 m/s³",
+        "lot_d_2_5": "Lot D initial · 2,5 m/s³",
+        "lot_d_5": "Lot D initial · 5 m/s³",
+        "lot_d_10": "Lot D initial · 10 m/s³",
+        "lot_d_bis_2_5": "Lot D bis · 2,5 m/s³",
+        "lot_d_bis_5": "Lot D bis · 5 m/s³",
+        "lot_d_bis_10": "Lot D bis · 10 m/s³",
     }
     lines = [
-        "# J1 Lot D — progressivité D4 et préparation D5–D8",
+        "# J1 Lot D bis — planificateur cinématique D4",
         "",
-        "Mesures calculées par le noyau Rust. Le balayage utilise cinq scénarios, cinq contours et les variantes historique, Lot C, puis Lot D à 2,5, 5 et 10 m/s³.",
+        "Mesures calculées par le noyau Rust. Les 25 couples scénario/contour sont comparés entre historique, Lot C, Lot D initial et Lot D bis aux jerks 2,5, 5 et 10 m/s³.",
         "Les maxima D4 de position, vitesse, accélération et jerk sont validés au pas interne de 10 ms pour les profils Lot D; les CSV de courbes restent échantillonnés selon `--sample-step-ms`.",
         "",
         f"- Scénarios : {results['scenario_count']}",
@@ -155,7 +249,7 @@ def main():
         f"- Configurations refusées par le noyau ou les bornes : {len(rejected)}",
         f"- Cadence CSV : {results['sample_step_ms']} ms",
         f"- Temps : ×{results['time_factor']}",
-        "- Aucun profil terminal D5–D8 n’est fixé par ce jalon.",
+        "- Référence temporelle : ×1.",
         "",
         "## Résultats agrégés",
         "",
@@ -172,17 +266,30 @@ def main():
             f"{max(float(row['max_surface_speed_m_s']) for row in usable):.3f} | "
             f"{max(float(row['max_d4_jerk_m_s3']) for row in usable):.3f} |"
         )
-    lot_d = [row for row in accepted if row["variant"].startswith("lot_d_")]
+    lot_d = [row for row in accepted if row["variant"].startswith("lot_d_bis_")]
+    reference = next(
+        row for row in summary
+        if row["scenario_id"] == PRIMARY and row["profile_id"] == "C15"
+        and row["variant"] == "lot_d_bis_10" and row["status"] == "accepted"
+    )
+    rejected_by_scenario = {}
+    for row in rejected:
+        rejected_by_scenario[row["scenario_id"]] = rejected_by_scenario.get(row["scenario_id"], 0) + 1
     lines += [
         "",
-        "Les médianes Lot D portent uniquement sur les configurations acceptées. Aucune configuration refusée n’est remplacée. Les profils refusés à Cérès → Ahuna et Shackleton → Malapert sont tous à 2,5 m/s³; Baïkonour → Kourou refuse C05 à 2,5 m/s³ et C15 à 2,5/5 m/s³.",
-        f"Sur les routes Lot D acceptées, les maxima mesurés sont : accélération nette D4 {max(float(row['max_d4_acceleration_m_s2']) for row in lot_d):.3f} m/s², tangentielle {max(float(row['max_d4_tangential_acceleration_m_s2']) for row in lot_d):.3f} m/s², normale {max(float(row['max_d4_normal_acceleration_m_s2']) for row in lot_d):.3f} m/s² et jerk {max(float(row['max_d4_jerk_m_s3']) for row in lot_d):.3f} m/s³. Ces valeurs sont très inférieures aux limites 49,05 / 24,525 / 24,525 m/s²; le profil reste donc très conservateur et augmente fortement les durées.",
-        "La distance de contour mesurée reste constante pour Lot C et les profils Lot D acceptés. Les ralentissements intermédiaires sont consignés dans `intermediate_speed_reductions`; les phases et contraintes actives figurent dans les échantillons. Le bilan ne leur attribue pas une cause détaillée lorsqu’aucune transition dédiée n’existe dans la sortie du noyau.",
+        "Les médianes portent uniquement sur les configurations acceptées. Aucune configuration refusée n’est remplacée.",
+        f"Sur les routes Lot D bis acceptées, les maxima mesurés sont : accélération nette D4 {max(float(row['max_d4_acceleration_m_s2']) for row in lot_d):.3f} m/s², tangentielle {max(float(row['max_d4_tangential_acceleration_m_s2']) for row in lot_d):.3f} m/s², normale {max(float(row['max_d4_normal_acceleration_m_s2']) for row in lot_d):.3f} m/s² et jerk {max(float(row['max_d4_jerk_m_s3']) for row in lot_d):.3f} m/s³.",
+        f"Cérès → Ahuna C15, jerk demandé 10 m/s³ : {float(reference['duration_real_s']):.3f} s, vitesse max {float(reference['max_surface_speed_m_s']):.3f} m/s, accélération tangentielle max {float(reference['max_d4_tangential_acceleration_m_s2']):.3f} m/s², accélération D4 totale max {float(reference['max_d4_acceleration_m_s2']):.3f} m/s², jerk vectoriel max {float(reference['max_d4_jerk_m_s3']):.3f} m/s³, freinage terminal {float(reference['braking_duration_s']):.3f} s. Cible <600 s : {'atteinte' if float(reference['duration_real_s']) < 600 else 'non atteinte'}.",
+        "Le planificateur D bis autorise l’accélération tangentielle jusqu’à la capacité physique totale et borne localement la vitesse par la courbure. Il n’applique pas de plafond global de vitesse. Le jerk tangent est ajusté uniquement sur les segments dont le jerk vectoriel mesuré dépasse la limite ; les autres segments conservent le jerk demandé. Les valeurs effectives par jambe sont enregistrées dans le JSON et le CSV de synthèse.",
+        "Le freinage vers l’installation terminale est propagé en amont depuis la contrainte d’amarrage. Les autres limitations sont l’enveloppe locale de courbure, le jerk vectoriel et la capacité physique de poussée. Les échantillons conservent la contrainte active. Les temps d’exposition du graphique sont estimés à la cadence CSV et non issus des durées exactes internes.",
+        "Les refus `travel_bad_acceleration` restent des refus du noyau. Son API ne distingue pas encore si l’échec vient du budget vectoriel d’accélération, d’un raccordement, du contour, de l’état terminal ou du jerk ; aucune cause plus précise n’est inventée dans ce rapport.",
         "",
         "## Refus",
         "",
     ]
     if rejected:
+        lines.extend(f"- {scenario}: {count} configuration(s) refusée(s)." for scenario, count in sorted(rejected_by_scenario.items()))
+        lines.append("")
         lines.extend(f"- {row['scenario_id']} {row['profile_id']} {row['variant']}: {row.get('error_code', 'borne physique')}." for row in rejected)
     else:
         lines.append("Aucun.")
@@ -190,13 +297,15 @@ def main():
         "",
         "## Fichiers",
         "",
-        "- `lot-d-summary.csv`: indicateurs pour toutes les variantes et configurations.",
-        "- `lot-d-samples.csv`: échantillons physiques du noyau; une cellule vide signifie que la distance restante n’est pas disponible pour la génération historique.",
-        "- `lot-d-results.json`: métadonnées et mesures complètes.",
+        "- `lot-d-bis-summary.csv`: indicateurs pour toutes les variantes et configurations.",
+        "- `lot-d-bis-samples.csv`: échantillons physiques du noyau, incluant la contrainte active, quaternion et vecteurs angulaires.",
+        "- `lot-d-bis-results.json`: métadonnées et mesures complètes.",
         "- `sweep-25-configurations.png`: durée, jerk et vitesse sur les 25 couples scénario/contour.",
+        "- `duree-par-phase.png`: comparaison des durées D1 à D4 à Cérès → Ahuna.",
+        "- `limiteur-actif.png`: limiteur déclaré par les échantillons D4; cadence identique aux CSV.",
         "- Les autres PNG superposent historique, Lot C et les profils Lot D pour Cérès → Ahuna, dont vitesses, altitudes, accélérations et attitude de guidage.",
         "",
-        "La réduction de vitesse est pilotée par une recherche de durée dans le profil D4 et validée contre le jerk mesuré. Aucun plafond de vitesse indépendant n’est ajouté; une route qui ne satisfait pas ses contraintes est inscrite comme refusée.",
+        "Le planificateur utilise l'enveloppe locale de courbure et de jerk ainsi que la propagation avant/arrière des contraintes de freinage. Il n'applique ni facteur global de vitesse ni plafond permanent de vitesse. Le jerk tangent est réglé segment par segment à partir du maximum vectoriel observé au pas de 10 ms. Le freinage est anticipé vers les contraintes identifiées, dont l'amarrage terminal. Les temps d'exposition du limiteur sont estimés à la cadence des échantillons CSV (`sample-step-ms`), non calculés à partir des durées internes des phases.",
     ]
     (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote comparative charts and README under {output}")

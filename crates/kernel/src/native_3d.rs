@@ -260,6 +260,12 @@ impl TerminalPhaseTracker {
     }
 }
 
+impl Default for TerminalPhaseTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Native3dDiagnostic {
     pub source: &'static str,
@@ -289,10 +295,19 @@ pub struct Native3dDiagnostic {
     pub maximum_d4_acceleration_m_s2: f64,
     pub maximum_d4_tangential_acceleration_m_s2: f64,
     pub maximum_d4_normal_acceleration_m_s2: f64,
+    pub maximum_d4_acceleration_elapsed_ms: Option<i64>,
+    pub maximum_d4_acceleration_segment_index: Option<usize>,
+    pub maximum_d4_acceleration_distance_m: Option<f64>,
+    pub maximum_d4_acceleration_tangential_at_max_m_s2: Option<f64>,
+    pub maximum_d4_acceleration_normal_at_max_m_s2: Option<f64>,
+    pub maximum_d4_acceleration_speed_at_max_m_s: Option<f64>,
     pub maximum_jerk_m_s3: f64,
     pub maximum_d4_jerk_m_s3: f64,
     pub maximum_jerk_elapsed_ms: i64,
     pub maximum_d4_jerk_elapsed_ms: Option<i64>,
+    pub maximum_d4_jerk_segment_index: Option<usize>,
+    pub maximum_d4_jerk_distance_m: Option<f64>,
+    pub maximum_d4_jerk_speed_m_s: Option<f64>,
     pub intermediate_speed_reductions: usize,
     pub braking_start_ms: Option<i64>,
     pub braking_duration_ms: i64,
@@ -322,10 +337,14 @@ pub struct Native3dDiagnostic {
     pub departure_transition_peak_acceleration_m_s2: f64,
     pub duration_scale: f64,
     pub jerk_limit_m_s3: Option<f64>,
-    pub jerk_speed_scale: Option<f64>,
+    pub effective_tangential_jerk_limit_m_s3: Option<f64>,
+    pub effective_tangential_jerk_limits_by_leg_m_s3: Vec<f64>,
+    #[serde(skip)]
+    pub(crate) acceleration_speed_caps: Vec<(f64, f64)>,
     pub samples: Vec<Native3dSample>,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Native3dRequest {
     pub radius_m: i64,
     pub gravitational_parameter_thousands_m3_s2: Option<i64>,
@@ -791,7 +810,11 @@ impl CurveLeg {
 }
 
 impl CurvePath {
-    fn new(knots: &[Vec3], start_direction: Vec3) -> Result<Self, SpaceError> {
+    fn new(
+        knots: &[Vec3],
+        start_direction: Vec3,
+        refine_leg_endpoints: bool,
+    ) -> Result<Self, SpaceError> {
         let mut tangents = alloc::vec![[0.0; 3]; knots.len()];
         let first_length = length(sub(knots[1], knots[0]));
         tangents[0] = mul(unit(start_direction), first_length);
@@ -852,11 +875,30 @@ impl CurvePath {
         let mut distance = 0.0;
         let mut previous: Option<Vec3> = None;
         for (leg_index, leg) in legs.iter().enumerate() {
-            for step in 0..=GEOMETRY_SUBDIVISIONS {
+            let parameters = if refine_leg_endpoints {
+                let mut parameters = (0..=GEOMETRY_SUBDIVISIONS)
+                    .map(|step| step as f64 / GEOMETRY_SUBDIVISIONS as f64)
+                    .collect::<Vec<_>>();
+                // Curvature can change rapidly at the ends of the radial lift and dock
+                // legs. Add geometric-spaced samples there so their local caps are not
+                // inferred from a centimetre-scale interval alone.
+                for exponent in 1..=10 {
+                    let offset = 10.0_f64.powi(-exponent);
+                    parameters.push(offset);
+                    parameters.push(1.0 - offset);
+                }
+                parameters.sort_by(f64::total_cmp);
+                parameters.dedup_by(|a, b| (*a - *b).abs() <= 1e-14);
+                parameters
+            } else {
+                (0..=GEOMETRY_SUBDIVISIONS)
+                    .map(|step| step as f64 / GEOMETRY_SUBDIVISIONS as f64)
+                    .collect::<Vec<_>>()
+            };
+            for (step, u) in parameters.into_iter().enumerate() {
                 if leg_index > 0 && step == 0 {
                     continue;
                 }
-                let u = step as f64 / GEOMETRY_SUBDIVISIONS as f64;
                 let state = leg.at(u);
                 if let Some(previous_position) = previous {
                     distance += length(sub(state.position, previous_position));
@@ -883,6 +925,55 @@ impl CurvePath {
             nodes,
             total_distance_m: distance,
         })
+    }
+
+    fn at_distance_jerk(&self, distance_m: f64) -> CurveState {
+        let state = self.at_distance(distance_m);
+        let distance_m = distance_m.clamp(0.0, self.total_distance_m);
+        let leg = self.leg_at_distance(distance_m);
+        let first = self.nodes.partition_point(|node| node.leg < leg);
+        let end = self
+            .nodes
+            .partition_point(|node| node.leg <= leg)
+            .saturating_sub(1);
+        let leg_start_m = self.nodes[first].distance_m;
+        let leg_end_m = self.nodes[end].distance_m;
+        let probe_m = 0.1_f64.min((leg_end_m - leg_start_m) * 0.01).max(1e-5);
+        let (tangent, curvature) = if distance_m - leg_start_m < probe_m {
+            let p0 = self.at_distance(distance_m).position;
+            let p1 = self
+                .at_distance((distance_m + probe_m).min(leg_end_m))
+                .position;
+            let p2 = self
+                .at_distance((distance_m + 2.0 * probe_m).min(leg_end_m))
+                .position;
+            let t0 = unit(sub(p1, p0));
+            let t1 = unit(sub(p2, p1));
+            (t0, mul(sub(t1, t0), 1.0 / probe_m))
+        } else if leg_end_m - distance_m < probe_m {
+            let p0 = self
+                .at_distance((distance_m - 2.0 * probe_m).max(leg_start_m))
+                .position;
+            let p1 = self
+                .at_distance((distance_m - probe_m).max(leg_start_m))
+                .position;
+            let p2 = self.at_distance(distance_m).position;
+            let t0 = unit(sub(p1, p0));
+            let t1 = unit(sub(p2, p1));
+            (t1, mul(sub(t1, t0), 1.0 / probe_m))
+        } else {
+            let before = self.at_distance(distance_m - probe_m).position;
+            let center = self.at_distance(distance_m).position;
+            let after = self.at_distance(distance_m + probe_m).position;
+            let t0 = unit(sub(center, before));
+            let t1 = unit(sub(after, center));
+            (unit(sub(after, before)), mul(sub(t1, t0), 1.0 / probe_m))
+        };
+        CurveState {
+            tangent,
+            curvature,
+            ..state
+        }
     }
 
     fn at_distance(&self, distance_m: f64) -> CurveState {
@@ -940,23 +1031,42 @@ impl SpeedPlan {
         initial_speed: f64,
         acceleration_limit: f64,
         jerk_limit_m_s3: Option<f64>,
-        speed_scale: f64,
+        tangential_jerk_scales: &[f64],
+        local_speed_caps: &[(f64, f64)],
     ) -> Result<Self, SpaceError> {
         let terminal_distance_m = (path.total_distance_m * 0.08).min(10_000.0);
         if terminal_distance_m <= 0.0 || terminal_distance_m >= path.total_distance_m {
             return Err(SpaceError::BadAcceleration);
         }
         let terminal_start_m = path.total_distance_m - terminal_distance_m;
-        let mut main_nodes = path
-            .nodes
-            .iter()
-            .copied()
-            .take_while(|node| node.distance_m < terminal_start_m)
-            .collect::<Vec<_>>();
-        main_nodes.push(path.node_at_distance(terminal_start_m));
+        let jerk_profile = jerk_limit_m_s3.is_some();
+        let mut main_nodes = if jerk_profile {
+            path.nodes.clone()
+        } else {
+            path.nodes
+                .iter()
+                .copied()
+                .take_while(|node| node.distance_m < terminal_start_m)
+                .collect::<Vec<_>>()
+        };
+        if !jerk_profile {
+            main_nodes.push(path.node_at_distance(terminal_start_m));
+        }
         let terminal_start_index = main_nodes.len() - 1;
-        let tangential_plan_limit = acceleration_limit * 0.5;
-        let normal_plan_limit = acceleration_limit * 0.5;
+        // Lot C retains its historical half-budget allocation. The jerk-limited
+        // D bis planner instead starts from the vessel's full physical envelope;
+        // the sampled vector-acceleration check below rejects any combined
+        // tangential/normal demand that exceeds it.
+        let tangential_plan_limit = if jerk_profile {
+            acceleration_limit
+        } else {
+            acceleration_limit * 0.5
+        };
+        let normal_plan_limit = if jerk_profile {
+            acceleration_limit
+        } else {
+            acceleration_limit * 0.5
+        };
         let terminal_speed = (1.5 * tangential_plan_limit * terminal_distance_m).sqrt();
         let mut distances = main_nodes
             .iter()
@@ -965,47 +1075,42 @@ impl SpeedPlan {
         let mut speed_caps = main_nodes
             .iter()
             .map(|node| {
-                if node.curvature_m_inv > 1e-14 {
-                    (normal_plan_limit / node.curvature_m_inv).sqrt()
+                let curvature = if jerk_profile {
+                    length(path.at_distance_jerk(node.distance_m).curvature)
+                } else {
+                    node.curvature_m_inv
+                };
+                if curvature > 1e-14 {
+                    (normal_plan_limit / curvature).sqrt()
                 } else {
                     f64::INFINITY
                 }
             })
             .collect::<Vec<_>>();
-        if let Some(jerk_limit) = jerk_limit_m_s3 {
-            let curvature = main_nodes
-                .iter()
-                .map(|node| path.at_distance(node.distance_m).curvature)
-                .collect::<Vec<_>>();
-            for index in 0..main_nodes.len() {
-                let mut curvature_derivative = 0.0_f64;
-                for neighbor in [
-                    index.checked_sub(1),
-                    (index + 1 < main_nodes.len()).then_some(index + 1),
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    let ds = (main_nodes[neighbor].distance_m - main_nodes[index].distance_m).abs();
-                    if ds > 1e-9 {
-                        curvature_derivative = curvature_derivative
-                            .max(length(sub(curvature[neighbor], curvature[index])) / ds);
+        let mut local_speed_cap_indices = Vec::new();
+        for &(distance_m, speed_m_s) in local_speed_caps {
+            if speed_m_s.is_finite() && speed_m_s > 0.0 {
+                for index in 0..main_nodes.len() {
+                    let distance_to_constraint = (distances[index] - distance_m).abs();
+                    let reachable_cap = if jerk_profile {
+                        let leg = path.leg_at_distance(distances[index]);
+                        let jerk = jerk_limit_m_s3.expect("jerk profile has a jerk limit")
+                            * tangential_jerk_scales[leg];
+                        maximum_jerk_reachable_speed(
+                            speed_m_s,
+                            distance_to_constraint,
+                            acceleration_limit,
+                            jerk,
+                        )
+                    } else {
+                        (speed_m_s.powi(2) + 2.0 * acceleration_limit * distance_to_constraint)
+                            .sqrt()
+                    };
+                    if reachable_cap < speed_caps[index] {
+                        speed_caps[index] = reachable_cap;
+                        local_speed_cap_indices.push(index);
                     }
                 }
-                let curvature_m_inv = length(curvature[index]);
-                let curvature_jerk_cap = if curvature_derivative > 1e-15 {
-                    (jerk_limit * 0.5 / curvature_derivative).cbrt()
-                } else {
-                    f64::INFINITY
-                };
-                let tangential_coupling_cap = if curvature_m_inv > 1e-15 {
-                    jerk_limit / (3.0 * tangential_plan_limit * curvature_m_inv)
-                } else {
-                    f64::INFINITY
-                };
-                speed_caps[index] = speed_caps[index]
-                    .min(curvature_jerk_cap)
-                    .min(tangential_coupling_cap);
             }
         }
         let mut speed_constraints = speed_caps
@@ -1018,21 +1123,94 @@ impl SpeedPlan {
                 }
             })
             .collect::<Vec<_>>();
+        for index in local_speed_cap_indices {
+            speed_constraints[index] = "acceleration_budget";
+        }
+        if let Some(jerk_limit) = jerk_limit_m_s3 {
+            for index in 0..main_nodes.len() {
+                let leg = main_nodes[index].leg;
+                let leg_first = main_nodes.partition_point(|node| node.leg < leg);
+                let leg_end = main_nodes.partition_point(|node| node.leg <= leg);
+                let leg_start_m = main_nodes[leg_first].distance_m;
+                let leg_end_m = main_nodes[leg_end - 1].distance_m;
+                // Differentiate curvature over a physical baseline, not between
+                // adjacent parameter samples. The endpoint-refinement mesh is
+                // highly nonuniform; adjacent differences turn harmless spline
+                // round-off into thousands of false local speed minima.
+                let derivative_window_m =
+                    1_000.0_f64.min((leg_end_m - leg_start_m) * 0.05).max(100.0);
+                let d0 = (main_nodes[index].distance_m - derivative_window_m).max(leg_start_m);
+                let d1 = (main_nodes[index].distance_m + derivative_window_m).min(leg_end_m);
+                let curvature_derivative = if d1 - d0 > 1e-3 {
+                    length(sub(
+                        path.at_distance_jerk(d1).curvature,
+                        path.at_distance_jerk(d0).curvature,
+                    )) / (d1 - d0)
+                } else {
+                    0.0
+                };
+                let curvature_jerk_cap = if curvature_derivative > 1e-15 {
+                    (jerk_limit / curvature_derivative).cbrt()
+                } else {
+                    f64::INFINITY
+                };
+                if curvature_jerk_cap < speed_caps[index] {
+                    speed_constraints[index] = "jerk";
+                }
+                speed_caps[index] = speed_caps[index].min(curvature_jerk_cap);
+            }
+            // A non-tangent-continuous spline join is a real corner in the path.
+            // Preserve its positions and handle it as a planned stop instead of
+            // allowing an instantaneous velocity-direction change.
+            for index in 1..main_nodes.len() {
+                if main_nodes[index].leg == main_nodes[index - 1].leg {
+                    continue;
+                }
+                let previous_leg = main_nodes[index - 1].leg;
+                let next_leg = main_nodes[index].leg;
+                let incoming = path.legs[previous_leg].at(1.0).tangent;
+                let outgoing = path.legs[next_leg].at(0.0).tangent;
+                if dot(incoming, outgoing).clamp(-1.0, 1.0).acos() > 1e-4 {
+                    speed_caps[index - 1] = 0.0;
+                    speed_constraints[index - 1] = "curvature";
+                }
+            }
+        }
         let terminal_speed = terminal_speed.min(speed_caps[terminal_start_index]);
         if initial_speed > speed_caps[0] * (1.0 + 1e-6) {
             return Err(SpaceError::BadAcceleration);
         }
-        let global_cap = (initial_speed * initial_speed
-            + 2.0 * tangential_plan_limit * terminal_start_m)
-            .sqrt()
-            .max(terminal_speed);
-        for cap in &mut speed_caps {
-            *cap = cap.min(global_cap);
-        }
-        for (index, cap) in speed_caps.iter().enumerate() {
-            if !cap.is_finite() || *cap >= global_cap {
-                speed_constraints[index] = "propulsion";
+        if !jerk_profile {
+            let global_cap = (initial_speed * initial_speed
+                + 2.0 * tangential_plan_limit * terminal_start_m)
+                .sqrt()
+                .max(terminal_speed);
+            for cap in &mut speed_caps {
+                *cap = cap.min(global_cap);
             }
+            for (index, cap) in speed_caps.iter().enumerate() {
+                if !cap.is_finite() || *cap >= global_cap {
+                    speed_constraints[index] = "propulsion";
+                }
+            }
+        }
+        if let Some(jerk_limit_m_s3) = jerk_limit_m_s3 {
+            if !jerk_limit_m_s3.is_finite() || jerk_limit_m_s3 <= 0.0 {
+                return Err(SpaceError::BadAcceleration);
+            }
+            return Self::build_jerk_profile(
+                path,
+                distances,
+                main_nodes,
+                speed_caps,
+                speed_constraints,
+                terminal_start_index,
+                terminal_start_m,
+                initial_speed,
+                acceleration_limit,
+                jerk_limit_m_s3,
+                tangential_jerk_scales,
+            );
         }
         let mut speeds = speed_caps.clone();
         speeds[0] = initial_speed;
@@ -1078,18 +1256,7 @@ impl SpeedPlan {
         {
             return Err(SpaceError::BadAcceleration);
         }
-        let initial_squared_speed = initial_speed * initial_speed;
-        let squared_speeds = speeds
-            .iter()
-            .map(|speed| {
-                let q = speed * speed;
-                if jerk_limit_m_s3.is_some() && q > initial_squared_speed {
-                    initial_squared_speed + (q - initial_squared_speed) * speed_scale
-                } else {
-                    q
-                }
-            })
-            .collect::<Vec<_>>();
+        let squared_speeds = speeds.iter().map(|speed| speed * speed).collect::<Vec<_>>();
         if jerk_limit_m_s3.is_some_and(|limit| !limit.is_finite() || limit <= 0.0) {
             return Err(SpaceError::BadAcceleration);
         }
@@ -1130,11 +1297,323 @@ impl SpeedPlan {
             terminal_duration_s,
             acceleration_limit_m_s2: acceleration_limit,
             jerk_limit_m_s3,
-            jerk_speed_scale: if jerk_limit_m_s3.is_some() {
-                speed_scale
+            effective_tangential_jerk_limit_m_s3: None,
+            effective_tangential_jerk_limits_by_leg_m_s3: Vec::new(),
+            jerk_phases: None,
+        })
+    }
+
+    fn build_jerk_profile(
+        path: CurvePath,
+        distances: Vec<f64>,
+        nodes: Vec<ArcNode>,
+        mut speed_caps: Vec<f64>,
+        mut speed_constraints: Vec<&'static str>,
+        terminal_start_index: usize,
+        terminal_start_m: f64,
+        initial_speed_m_s: f64,
+        acceleration_limit_m_s2: f64,
+        jerk_limit_m_s3: f64,
+        tangential_jerk_scales: &[f64],
+    ) -> Result<Self, SpaceError> {
+        // Tangential thrust may use the full physical limit on straight
+        // sections. Curvature consumes part of that vector budget locally and
+        // is checked against the combined acceleration after construction.
+        let tangential_limit = acceleration_limit_m_s2;
+        if tangential_jerk_scales.len() != path.legs.len()
+            || tangential_jerk_scales
+                .iter()
+                .any(|scale| !scale.is_finite() || !(0.0..=1.0).contains(scale))
+        {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let terminal_speed_m_s = 0.0;
+        if initial_speed_m_s > speed_caps[0] * (1.0 + 1e-6) {
+            return Err(SpaceError::BadAcceleration);
+        }
+
+        let mut critical = alloc::vec![0, terminal_start_index];
+        let mut corner_nodes = Vec::new();
+        // Inspect the dense path envelope in 1 km windows while retaining only
+        // each window's physically active local cap. These events sample the
+        // geometry/jerk envelope; they do not impose a speed value themselves.
+        const CONSTRAINT_WINDOW_M: f64 = 1_000.0;
+        let mut window_start = 0;
+        while window_start < terminal_start_index {
+            let target_distance = distances[window_start] + CONSTRAINT_WINDOW_M;
+            let window_end = distances
+                .partition_point(|distance| *distance < target_distance)
+                .min(terminal_start_index)
+                .max(window_start + 1);
+            if let Some((offset, _)) = speed_caps[window_start..=window_end]
+                .iter()
+                .enumerate()
+                .min_by(|a, b| a.1.total_cmp(b.1))
+            {
+                critical.push(window_start + offset);
+            }
+            window_start = window_end;
+        }
+        // Smooth spline joins are not maneuver boundaries: making each one a
+        // separate S-curve forces an unnecessary acceleration/braking cycle.
+        // Keep only joins whose geometric tangent actually changes, and model
+        // those as planned zero-speed corners below.
+        for index in 1..nodes.len() {
+            if nodes[index].leg == nodes[index - 1].leg {
+                continue;
+            }
+            if distances[index] - distances[index - 1] <= 1e-3 {
+                continue;
+            }
+            let previous_leg = nodes[index - 1].leg;
+            let next_leg = nodes[index].leg;
+            let incoming = path.legs[previous_leg].at(1.0).tangent;
+            let outgoing = path.legs[next_leg].at(0.0).tangent;
+            if dot(incoming, outgoing).clamp(-1.0, 1.0).acos() > 1e-4 {
+                speed_caps[index - 1] = 0.0;
+                speed_constraints[index - 1] = "curvature";
+                corner_nodes.push(index - 1);
+            }
+        }
+        critical.extend(corner_nodes);
+        critical.sort_unstable();
+        critical.dedup();
+        critical.sort_unstable();
+        critical.dedup();
+        let critical_caps = critical
+            .iter()
+            .map(|index| speed_caps[*index])
+            .collect::<Vec<_>>();
+        let mut critical_constraints = critical
+            .iter()
+            .map(|index| speed_constraints[*index])
+            .collect::<Vec<_>>();
+        *critical_constraints.last_mut().ok_or(SpaceError::BadTime)? = "terminal_conditions";
+        let mut speeds = critical_caps;
+        speeds[0] = initial_speed_m_s;
+        let terminal_index = speeds.len() - 1;
+        speeds[terminal_index] = terminal_speed_m_s;
+
+        for _ in 0..4 {
+            for index in 1..critical.len() {
+                let distance = distances[critical[index]] - distances[critical[index - 1]];
+                let leg = path.leg_at_distance(
+                    (distances[critical[index]] + distances[critical[index - 1]]) * 0.5,
+                );
+                let local_jerk_limit = jerk_limit_m_s3 * tangential_jerk_scales[leg];
+                let reachable = maximum_jerk_reachable_speed(
+                    speeds[index - 1],
+                    distance,
+                    tangential_limit,
+                    local_jerk_limit,
+                );
+                if reachable < speeds[index] {
+                    let acceleration_reachable =
+                        (speeds[index - 1].powi(2) + 2.0 * tangential_limit * distance).sqrt();
+                    speeds[index] = reachable;
+                    critical_constraints[index] = if reachable + 1e-6 < acceleration_reachable {
+                        "jerk"
+                    } else {
+                        "propulsion"
+                    };
+                }
+            }
+            for index in (0..terminal_index).rev() {
+                let distance = distances[critical[index + 1]] - distances[critical[index]];
+                let leg = path.leg_at_distance(
+                    (distances[critical[index + 1]] + distances[critical[index]]) * 0.5,
+                );
+                let local_jerk_limit = jerk_limit_m_s3 * tangential_jerk_scales[leg];
+                let reachable = maximum_jerk_reachable_speed(
+                    speeds[index + 1],
+                    distance,
+                    tangential_limit,
+                    local_jerk_limit,
+                );
+                if reachable < speeds[index] {
+                    let acceleration_reachable =
+                        (speeds[index + 1].powi(2) + 2.0 * tangential_limit * distance).sqrt();
+                    speeds[index] = reachable;
+                    critical_constraints[index] = if matches!(
+                        critical_constraints[index + 1],
+                        "terminal_braking" | "terminal_conditions"
+                    ) {
+                        "terminal_braking"
+                    } else if reachable + 1e-6 < acceleration_reachable {
+                        "jerk"
+                    } else {
+                        "propulsion"
+                    };
+                }
+            }
+            if speeds[0] + 1e-6 < initial_speed_m_s {
+                return Err(SpaceError::BadAcceleration);
+            }
+            if speeds[terminal_index] + 1e-6 < terminal_speed_m_s {
+                return Err(SpaceError::BadAcceleration);
+            }
+            speeds[0] = initial_speed_m_s;
+            speeds[terminal_index] = terminal_speed_m_s;
+        }
+
+        let mut phases = Vec::new();
+        let mut time_s = 0.0;
+        let mut distance_m = distances[0];
+        let mut speed_m_s = initial_speed_m_s;
+        let mut acceleration_m_s2 = 0.0;
+        for index in 0..terminal_index {
+            let first = critical[index];
+            let last = critical[index + 1];
+            let interval_distance = distances[last] - distances[first];
+            let leg = path.leg_at_distance((distances[first] + distances[last]) * 0.5);
+            let tangential_jerk_limit_m_s3 = jerk_limit_m_s3 * tangential_jerk_scales[leg];
+            // End-point caps are already represented by `speeds`; only interior
+            // samples constrain the peak. Folding an endpoint's local minimum over
+            // the whole interval would flatten the entire leg to that speed.
+            let interval_cap = speed_caps[first + 1..last]
+                .iter()
+                .copied()
+                .fold(f64::INFINITY, f64::min);
+            let minimum_peak = speeds[index].max(speeds[index + 1]);
+            // A dense-mesh cap may dip slightly between two coarse event points.
+            // Keep the endpoint speed invariant and let the 10 ms vector-jerk and
+            // physical-acceleration checks decide whether that dip is admissible.
+            let transition_distance = |peak: f64| {
+                jerk_transition_distance(
+                    speeds[index],
+                    peak,
+                    tangential_limit,
+                    tangential_jerk_limit_m_s3,
+                ) + jerk_transition_distance(
+                    peak,
+                    speeds[index + 1],
+                    tangential_limit,
+                    tangential_jerk_limit_m_s3,
+                )
+            };
+            if transition_distance(minimum_peak) > interval_distance * (1.0 + 1e-8) {
+                return Err(SpaceError::BadAcceleration);
+            }
+            let mut peak_low = minimum_peak;
+            // An unbounded curvature cap is not a usable binary-search bound.
+            // Derive a finite propulsion bound from the interval distance instead.
+            let mut peak_high = if interval_cap.is_finite() {
+                interval_cap.max(minimum_peak)
             } else {
-                1.0
-            },
+                minimum_peak + (2.0 * tangential_limit * interval_distance).sqrt()
+            };
+            for _ in 0..56 {
+                let middle = (peak_low + peak_high) * 0.5;
+                if transition_distance(middle) <= interval_distance {
+                    peak_low = middle;
+                } else {
+                    peak_high = middle;
+                }
+            }
+            let peak_speed_m_s = peak_low;
+            let accel_distance = jerk_transition_distance(
+                speeds[index],
+                peak_speed_m_s,
+                tangential_limit,
+                tangential_jerk_limit_m_s3,
+            );
+            let decel_distance = jerk_transition_distance(
+                peak_speed_m_s,
+                speeds[index + 1],
+                tangential_limit,
+                tangential_jerk_limit_m_s3,
+            );
+            let constrained_by_curvature =
+                interval_cap.is_finite() && peak_speed_m_s >= interval_cap * (1.0 - 1e-6);
+            let interval_cap_constraint = speed_caps[first + 1..last]
+                .iter()
+                .enumerate()
+                .min_by(|a, b| a.1.total_cmp(b.1))
+                .map(|(offset, _)| speed_constraints[first + 1 + offset]);
+            let endpoint_constraint = if speeds[index] >= speeds[index + 1] {
+                critical_constraints[index]
+            } else {
+                critical_constraints[index + 1]
+            };
+            let constraint = if constrained_by_curvature {
+                interval_cap_constraint.unwrap_or("curvature")
+            } else if endpoint_constraint != "propulsion" {
+                endpoint_constraint
+            } else {
+                "propulsion"
+            };
+            let terminal = distances[last] >= terminal_start_m;
+            let constraint = if terminal {
+                "terminal_conditions"
+            } else {
+                constraint
+            };
+            append_jerk_transition(
+                &mut phases,
+                &mut time_s,
+                &mut distance_m,
+                &mut speed_m_s,
+                &mut acceleration_m_s2,
+                peak_speed_m_s,
+                tangential_limit,
+                tangential_jerk_limit_m_s3,
+                constraint,
+                terminal,
+            );
+            let cruise_distance = (interval_distance - accel_distance - decel_distance).max(0.0);
+            append_jerk_phase(
+                &mut phases,
+                &mut time_s,
+                &mut distance_m,
+                &mut speed_m_s,
+                &mut acceleration_m_s2,
+                0.0,
+                cruise_distance / peak_speed_m_s.max(1e-9),
+                constraint,
+                terminal,
+            );
+            append_jerk_transition(
+                &mut phases,
+                &mut time_s,
+                &mut distance_m,
+                &mut speed_m_s,
+                &mut acceleration_m_s2,
+                speeds[index + 1],
+                tangential_limit,
+                tangential_jerk_limit_m_s3,
+                constraint,
+                terminal,
+            );
+            distance_m = distances[last];
+            speed_m_s = speeds[index + 1];
+        }
+        if (distance_m - path.total_distance_m).abs() > 0.01 {
+            return Err(SpaceError::BadTime);
+        }
+        Ok(Self {
+            path,
+            distances_m: Vec::new(),
+            squared_speeds: Vec::new(),
+            squared_speed_slopes: Vec::new(),
+            speed_constraints: Vec::new(),
+            interval_times_s: Vec::new(),
+            duration_s: time_s,
+            terminal_speed_m_s,
+            terminal_duration_s: time_s,
+            acceleration_limit_m_s2,
+            jerk_limit_m_s3: Some(jerk_limit_m_s3),
+            effective_tangential_jerk_limit_m_s3: Some(
+                jerk_limit_m_s3
+                    * tangential_jerk_scales
+                        .iter()
+                        .copied()
+                        .fold(1.0_f64, f64::min),
+            ),
+            effective_tangential_jerk_limits_by_leg_m_s3: tangential_jerk_scales
+                .iter()
+                .map(|scale| jerk_limit_m_s3 * scale)
+                .collect(),
+            jerk_phases: Some(phases),
         })
     }
 
@@ -1160,6 +1639,17 @@ impl SpeedPlan {
     }
 
     fn distance_at_time(&self, elapsed_s: f64) -> f64 {
+        if let Some(phases) = &self.jerk_phases {
+            let phase_index = phases
+                .partition_point(|phase| phase.start_time_s + phase.duration_s < elapsed_s)
+                .min(phases.len().saturating_sub(1));
+            let phase = phases[phase_index];
+            let t = (elapsed_s - phase.start_time_s).clamp(0.0, phase.duration_s);
+            return phase.start_distance_m
+                + phase.start_speed_m_s * t
+                + 0.5 * phase.start_acceleration_m_s2 * t.powi(2)
+                + phase.jerk_m_s3 * t.powi(3) / 6.0;
+        }
         let main_duration_s = *self.interval_times_s.last().unwrap_or(&0.0);
         if elapsed_s >= main_duration_s {
             let terminal_elapsed =
@@ -1202,6 +1692,25 @@ impl SpeedPlan {
     }
 
     fn state_at_time(&self, elapsed_s: f64) -> (f64, f64, f64, bool, bool, &'static str) {
+        if let Some(phases) = &self.jerk_phases {
+            let phase_index = phases
+                .partition_point(|phase| phase.start_time_s + phase.duration_s < elapsed_s)
+                .min(phases.len().saturating_sub(1));
+            let phase = phases[phase_index];
+            let t = (elapsed_s - phase.start_time_s).clamp(0.0, phase.duration_s);
+            let speed = phase.start_speed_m_s
+                + phase.start_acceleration_m_s2 * t
+                + 0.5 * phase.jerk_m_s3 * t.powi(2);
+            let acceleration = phase.start_acceleration_m_s2 + phase.jerk_m_s3 * t;
+            return (
+                self.distance_at_time(elapsed_s),
+                speed.max(0.0),
+                acceleration,
+                phase.constraint == "curvature",
+                phase.terminal,
+                phase.constraint,
+            );
+        }
         let main_duration_s = *self.interval_times_s.last().unwrap_or(&0.0);
         if elapsed_s >= main_duration_s {
             let t = (elapsed_s - main_duration_s).clamp(0.0, self.terminal_duration_s);
@@ -1299,7 +1808,166 @@ struct SpeedPlan {
     terminal_duration_s: f64,
     acceleration_limit_m_s2: f64,
     jerk_limit_m_s3: Option<f64>,
-    jerk_speed_scale: f64,
+    effective_tangential_jerk_limit_m_s3: Option<f64>,
+    effective_tangential_jerk_limits_by_leg_m_s3: Vec<f64>,
+    jerk_phases: Option<Vec<JerkPhase>>,
+}
+
+#[derive(Clone, Copy)]
+struct JerkPhase {
+    start_time_s: f64,
+    start_distance_m: f64,
+    start_speed_m_s: f64,
+    start_acceleration_m_s2: f64,
+    jerk_m_s3: f64,
+    duration_s: f64,
+    constraint: &'static str,
+    terminal: bool,
+}
+
+fn jerk_transition_time(
+    delta_speed_m_s: f64,
+    acceleration_limit_m_s2: f64,
+    jerk_limit_m_s3: f64,
+) -> f64 {
+    if delta_speed_m_s <= 1e-12 {
+        return 0.0;
+    }
+    let jerk_time = (delta_speed_m_s / jerk_limit_m_s3).sqrt();
+    let ramp_time = (acceleration_limit_m_s2 / jerk_limit_m_s3).min(jerk_time);
+    let hold_time = (delta_speed_m_s / acceleration_limit_m_s2 - ramp_time).max(0.0);
+    2.0 * ramp_time + hold_time
+}
+
+fn jerk_transition_distance(
+    start_speed_m_s: f64,
+    end_speed_m_s: f64,
+    acceleration_limit_m_s2: f64,
+    jerk_limit_m_s3: f64,
+) -> f64 {
+    (start_speed_m_s + end_speed_m_s)
+        * 0.5
+        * jerk_transition_time(
+            (end_speed_m_s - start_speed_m_s).abs(),
+            acceleration_limit_m_s2,
+            jerk_limit_m_s3,
+        )
+}
+
+fn maximum_jerk_reachable_speed(
+    start_speed_m_s: f64,
+    distance_m: f64,
+    acceleration_limit_m_s2: f64,
+    jerk_limit_m_s3: f64,
+) -> f64 {
+    let mut low = start_speed_m_s;
+    let mut high = (start_speed_m_s.powi(2) + 2.0 * acceleration_limit_m_s2 * distance_m).sqrt();
+    for _ in 0..56 {
+        let middle = (low + high) * 0.5;
+        if jerk_transition_distance(
+            start_speed_m_s,
+            middle,
+            acceleration_limit_m_s2,
+            jerk_limit_m_s3,
+        ) <= distance_m
+        {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    low
+}
+
+fn append_jerk_phase(
+    phases: &mut Vec<JerkPhase>,
+    time_s: &mut f64,
+    distance_m: &mut f64,
+    speed_m_s: &mut f64,
+    acceleration_m_s2: &mut f64,
+    jerk_m_s3: f64,
+    duration_s: f64,
+    constraint: &'static str,
+    terminal: bool,
+) {
+    if duration_s <= 1e-10 {
+        return;
+    }
+    phases.push(JerkPhase {
+        start_time_s: *time_s,
+        start_distance_m: *distance_m,
+        start_speed_m_s: *speed_m_s,
+        start_acceleration_m_s2: *acceleration_m_s2,
+        jerk_m_s3,
+        duration_s,
+        constraint,
+        terminal,
+    });
+    *distance_m += *speed_m_s * duration_s
+        + 0.5 * *acceleration_m_s2 * duration_s.powi(2)
+        + jerk_m_s3 * duration_s.powi(3) / 6.0;
+    *speed_m_s += *acceleration_m_s2 * duration_s + 0.5 * jerk_m_s3 * duration_s.powi(2);
+    *acceleration_m_s2 += jerk_m_s3 * duration_s;
+    *time_s += duration_s;
+}
+
+fn append_jerk_transition(
+    phases: &mut Vec<JerkPhase>,
+    time_s: &mut f64,
+    distance_m: &mut f64,
+    speed_m_s: &mut f64,
+    acceleration_m_s2: &mut f64,
+    target_speed_m_s: f64,
+    acceleration_limit_m_s2: f64,
+    jerk_limit_m_s3: f64,
+    constraint: &'static str,
+    terminal: bool,
+) {
+    let delta = target_speed_m_s - *speed_m_s;
+    if delta.abs() <= 1e-10 {
+        *speed_m_s = target_speed_m_s;
+        *acceleration_m_s2 = 0.0;
+        return;
+    }
+    let direction = delta.signum();
+    let jerk_time = (delta.abs() / jerk_limit_m_s3).sqrt();
+    let ramp_time = (acceleration_limit_m_s2 / jerk_limit_m_s3).min(jerk_time);
+    let hold_time = (delta.abs() / acceleration_limit_m_s2 - ramp_time).max(0.0);
+    append_jerk_phase(
+        phases,
+        time_s,
+        distance_m,
+        speed_m_s,
+        acceleration_m_s2,
+        direction * jerk_limit_m_s3,
+        ramp_time,
+        constraint,
+        terminal,
+    );
+    append_jerk_phase(
+        phases,
+        time_s,
+        distance_m,
+        speed_m_s,
+        acceleration_m_s2,
+        0.0,
+        hold_time,
+        constraint,
+        terminal,
+    );
+    append_jerk_phase(
+        phases,
+        time_s,
+        distance_m,
+        speed_m_s,
+        acceleration_m_s2,
+        -direction * jerk_limit_m_s3,
+        ramp_time,
+        constraint,
+        terminal,
+    );
+    *speed_m_s = target_speed_m_s;
+    *acceleration_m_s2 = 0.0;
 }
 
 impl Leg {
@@ -1364,6 +2032,235 @@ impl Leg {
 
 impl Native3dRequest {
     fn build_curvature_limited(self) -> Result<Native3dDiagnostic, SpaceError> {
+        if self.radius_m <= 0
+            || self.acceleration_mm_s2 <= 0
+            || self.sample_step_ms <= 0
+            || self.lift_height_m <= 0
+            || self.lift_duration_ms <= 0
+        {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let first = site(self.latitudes_ndeg[0], self.longitudes_ndeg[0]);
+        let last = site(self.latitudes_ndeg[1], self.longitudes_ndeg[1]);
+        let angle = dot(first, last).clamp(-1.0, 1.0).acos();
+        if angle < 1e-8 || angle > core::f64::consts::PI - 1e-7 {
+            return Err(SpaceError::SameBody);
+        }
+        let plane_normal = unit(cross(first, last));
+        let along = unit(sub(last, mul(first, dot(first, last))));
+        let radius = self.radius_m as f64;
+        let contour = radius * (1.0 + self.clearance_percent as f64 / 100.0);
+        let lift_height = self.lift_height_m as f64;
+        let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
+        if departure_lift_profile(lift_height, lift_seconds).is_none() {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let mut knots = alloc::vec![mul(first, radius + lift_height)];
+        for fraction in [0.02, 0.12, 0.28, 0.50, 0.72, 0.88] {
+            let theta = angle * fraction;
+            let horizontal = add(mul(first, theta.cos()), mul(along, theta.sin()));
+            let lateral = if self.waypoint_offset_deg == 0.0 {
+                0.0
+            } else {
+                let offset = self.waypoint_offset_deg.to_radians().tan();
+                let shape = if fraction == 0.50 {
+                    1.0
+                } else if fraction == 0.28 || fraction == 0.72 {
+                    0.55
+                } else {
+                    0.0
+                };
+                offset * shape
+            };
+            knots.push(mul(
+                unit(add(horizontal, mul(plane_normal, lateral))),
+                contour,
+            ));
+        }
+        knots.push(mul(last, radius + lift_height));
+        knots.push(mul(last, radius));
+        let longitude = self.longitudes_ndeg[0] as f64 * RAD_PER_NDEG;
+        let east = [-longitude.sin(), longitude.cos(), 0.0];
+        let north = unit(cross(first, east));
+        let target_heading = dot(along, east)
+            .atan2(dot(along, north))
+            .to_degrees()
+            .rem_euclid(360.0);
+        let initial_heading = self.initial_heading_deg.rem_euclid(360.0);
+        let mut alignment_delta =
+            (target_heading - initial_heading + 180.0).rem_euclid(360.0) - 180.0;
+        if (alignment_delta + 180.0).abs() < 1e-9 {
+            alignment_delta = 180.0;
+        }
+        let alignment_seconds = turn_duration(
+            alignment_delta,
+            self.angular_velocity_limit_deg_s,
+            self.angular_acceleration_limit_deg_s2,
+        );
+        let route_start_s = lift_seconds + alignment_seconds;
+        let acceleration_limit = self.acceleration_mm_s2 as f64 / 1000.0;
+        let departure_position = mul(first, radius + lift_height);
+        let transition_peak_acceleration =
+            acceleration_limit.min(DEPARTURE_ACCELERATION_LIMIT_M_S2);
+        let transition_direction = self
+            .departure_transition_direction_xyz_body_fixed
+            .map(unit)
+            .unwrap_or_else(|| unit(sub(knots[1], departure_position)));
+        let (transition_end_position, transition_end_velocity, _) = departure_transition_at(
+            departure_position,
+            transition_direction,
+            transition_peak_acceleration,
+            DEPARTURE_TRANSITION_S,
+        );
+        knots[0] = transition_end_position;
+        let path = CurvePath::new(&knots, transition_direction, false)?;
+        let plan = SpeedPlan::build(
+            path,
+            length(transition_end_velocity),
+            acceleration_limit,
+            None,
+            &[],
+            &[],
+        )?;
+        let diagnostic = self.sample(
+            &[],
+            first,
+            last,
+            departure_position,
+            transition_direction,
+            transition_peak_acceleration,
+            plane_normal,
+            north,
+            east,
+            initial_heading,
+            target_heading,
+            alignment_delta,
+            alignment_seconds,
+            route_start_s,
+            Some(&plan),
+            100,
+        )?;
+        if diagnostic.minimum_altitude_m < -1e-9
+            || diagnostic
+                .endpoint_error_m
+                .iter()
+                .any(|error| *error > 0.01)
+        {
+            return Err(SpaceError::BadAcceleration);
+        }
+        Ok(diagnostic)
+    }
+
+    fn build_jerk_limited(self) -> Result<Native3dDiagnostic, SpaceError> {
+        // Adapt only where the measured physics requires it: local speed caps
+        // for vector-acceleration violations, and local jerk limits for jerk
+        // violations. Every unaffected leg retains the requested envelope.
+        let mut scales = alloc::vec![1.0; 7];
+        let acceleration_limit = self.acceleration_mm_s2 as f64 / 1000.0;
+        let jerk_limit = self.jerk_limit_m_s3.ok_or(SpaceError::BadAcceleration)?;
+        let mut local_speed_caps: Vec<(f64, f64)> = Vec::new();
+        for _ in 0..48 {
+            let mut route =
+                self.build_jerk_limited_with_scales(&scales, &local_speed_caps, 10_000)?;
+            let mut acceleration_exceeded =
+                route.maximum_d4_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6);
+            let mut jerk_exceeded = route.maximum_d4_jerk_m_s3 > jerk_limit * (1.0 + 1e-6);
+            if !acceleration_exceeded && !jerk_exceeded {
+                let verified =
+                    self.build_jerk_limited_with_scales(&scales, &local_speed_caps, 10)?;
+                acceleration_exceeded =
+                    verified.maximum_d4_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6);
+                jerk_exceeded = verified.maximum_d4_jerk_m_s3 > jerk_limit * (1.0 + 1e-6);
+                if !acceleration_exceeded && !jerk_exceeded {
+                    return Ok(verified);
+                }
+                route = verified;
+            }
+
+            // Satisfy the local jerk envelope first. A velocity cap is added
+            // only if the compliant jerk profile still exceeds physical thrust.
+            if jerk_exceeded {
+                let leg = route
+                    .maximum_d4_jerk_segment_index
+                    .unwrap_or(3)
+                    .saturating_sub(3)
+                    .min(scales.len() - 1);
+                let ratio = (jerk_limit / route.maximum_d4_jerk_m_s3 * 0.95).clamp(0.1, 0.9);
+                let next = (scales[leg] * ratio).max(0.01);
+                if scales[leg] <= 0.1 || (next - scales[leg]).abs() <= 1e-6 {
+                    let distance = route
+                        .maximum_d4_jerk_distance_m
+                        .ok_or(SpaceError::BadAcceleration)?;
+                    let speed = route
+                        .maximum_d4_jerk_speed_m_s
+                        .ok_or(SpaceError::BadAcceleration)?;
+                    if speed <= 1e-6 {
+                        return Err(SpaceError::BadAcceleration);
+                    }
+                    let next_cap =
+                        (speed * (jerk_limit / route.maximum_d4_jerk_m_s3).cbrt() * 0.95).max(0.01);
+                    let existing = local_speed_caps
+                        .iter_mut()
+                        .find(|(at, _)| (*at - distance).abs() <= 1.0);
+                    if let Some((_, cap)) = existing {
+                        if next_cap >= *cap * (1.0 - 1e-5) {
+                            return Err(SpaceError::BadAcceleration);
+                        }
+                        *cap = next_cap;
+                    } else {
+                        local_speed_caps.push((distance, next_cap));
+                    }
+                } else {
+                    scales[leg] = next;
+                }
+                continue;
+            }
+
+            let mut refined = false;
+            if acceleration_exceeded {
+                let maximum_distance = route
+                    .maximum_d4_acceleration_distance_m
+                    .ok_or(SpaceError::BadAcceleration)?;
+                let (distance, cap) = route
+                    .acceleration_speed_caps
+                    .iter()
+                    .min_by(|(left, _), (right, _)| {
+                        (left - maximum_distance)
+                            .abs()
+                            .total_cmp(&(right - maximum_distance).abs())
+                    })
+                    .copied()
+                    .ok_or(SpaceError::BadAcceleration)?;
+                if let Some((_, existing)) = local_speed_caps
+                    .iter_mut()
+                    .find(|(at, _)| (*at - distance).abs() <= 500.0)
+                {
+                    let tightened = cap.min(*existing * 0.9);
+                    if tightened < *existing * (1.0 - 1e-6) {
+                        *existing = tightened;
+                        refined = true;
+                    }
+                } else {
+                    local_speed_caps.push((distance, cap));
+                    refined = true;
+                }
+                if !refined {
+                    return Err(SpaceError::BadAcceleration);
+                }
+            }
+            if !refined {
+                return Err(SpaceError::BadAcceleration);
+            }
+        }
+        Err(SpaceError::BadAcceleration)
+    }
+
+    fn build_jerk_limited_with_scales(
+        self,
+        tangential_jerk_scales: &[f64],
+        local_speed_caps: &[(f64, f64)],
+        validation_step_ms: i64,
+    ) -> Result<Native3dDiagnostic, SpaceError> {
         if self.radius_m <= 0
             || self.acceleration_mm_s2 <= 0
             || self.sample_step_ms <= 0
@@ -1435,6 +2332,18 @@ impl Native3dRequest {
         let departure_position = mul(first, radius + lift_height);
         let transition_peak_acceleration =
             acceleration_limit.min(DEPARTURE_ACCELERATION_LIMIT_M_S2);
+        // D1-D3 retain the established departure direction: it is determined
+        // from the same 2% near-departure guide point used by the non-jerk D4
+        // route, while the D4 curve may retain its own optimized waypoint mesh.
+        let departure_theta = angle * 0.02;
+        let near_departure = mul(
+            add(
+                mul(first, departure_theta.cos()),
+                mul(along, departure_theta.sin()),
+            ),
+            contour,
+        );
+        let computed_transition_direction = unit(sub(near_departure, departure_position));
         let transition_direction = self
             .departure_transition_direction_xyz_body_fixed
             .map(|direction| {
@@ -1444,8 +2353,8 @@ impl Native3dRequest {
                     unit(direction)
                 }
             })
-            .unwrap_or_else(|| unit(sub(knots[1], departure_position)));
-        let (transition_end_position, transition_end_velocity, transition_end_acceleration) =
+            .unwrap_or(computed_transition_direction);
+        let (transition_end_position, transition_end_velocity, _transition_end_acceleration) =
             departure_transition_at(
                 departure_position,
                 transition_direction,
@@ -1453,116 +2362,51 @@ impl Native3dRequest {
                 DEPARTURE_TRANSITION_S,
             );
         knots[0] = transition_end_position;
-        let path = CurvePath::new(&knots, transition_direction)?;
-        let _ = transition_end_acceleration;
-        let jerk_limited = self.jerk_limit_m_s3.is_some();
-        let mut speed_scale = 1.0;
-        let mut accepted = None;
-        let mut previous_jerk_measurement = f64::INFINITY;
-        let mut stagnant_jerk_iterations = 0_u8;
-        for _ in 0..24 {
-            let plan = SpeedPlan::build(
-                path.clone(),
-                length(transition_end_velocity),
-                acceleration_limit,
-                self.jerk_limit_m_s3,
-                speed_scale,
-            )?;
-            let diagnostic = self.sample(
-                &[],
-                first,
-                last,
-                departure_position,
-                transition_direction,
-                transition_peak_acceleration,
-                plane_normal,
-                north,
-                east,
-                initial_heading,
-                target_heading,
-                alignment_delta,
-                alignment_seconds,
-                route_start_s,
-                Some(&plan),
-                100,
-            )?;
-            let coarse_accept = diagnostic.maximum_acceleration_m_s2
-                <= acceleration_limit * (1.0 + 1e-6)
-                && diagnostic.minimum_altitude_m >= -1e-9
-                && diagnostic
-                    .endpoint_error_m
-                    .iter()
-                    .all(|error| *error <= 0.01)
-                && self
-                    .jerk_limit_m_s3
-                    .is_none_or(|limit| diagnostic.maximum_d4_jerk_m_s3 <= limit * 5.0);
-            let mut jerk_measurement = diagnostic.maximum_d4_jerk_m_s3;
-            let candidate_duration_ms = diagnostic.duration_ms;
-            if coarse_accept {
-                let validated = if jerk_limited {
-                    self.sample(
-                        &[],
-                        first,
-                        last,
-                        departure_position,
-                        transition_direction,
-                        transition_peak_acceleration,
-                        plane_normal,
-                        north,
-                        east,
-                        initial_heading,
-                        target_heading,
-                        alignment_delta,
-                        alignment_seconds,
-                        route_start_s,
-                        Some(&plan),
-                        10,
-                    )?
-                } else {
-                    diagnostic
-                };
-                jerk_measurement = validated.maximum_d4_jerk_m_s3;
-                if validated.maximum_acceleration_m_s2 <= acceleration_limit * (1.0 + 1e-6)
-                    && validated.minimum_altitude_m >= -1e-9
-                    && validated
-                        .endpoint_error_m
-                        .iter()
-                        .all(|error| *error <= 0.01)
-                    && self
-                        .jerk_limit_m_s3
-                        .is_none_or(|limit| validated.maximum_d4_jerk_m_s3 <= limit * (1.0 + 1e-6))
-                {
-                    accepted = Some(validated);
-                    break;
-                }
-            }
-            if jerk_limited {
-                let limit = self.jerk_limit_m_s3.unwrap();
-                if jerk_measurement > limit
-                    && jerk_measurement >= previous_jerk_measurement * (1.0 - 1e-4)
-                {
-                    stagnant_jerk_iterations = stagnant_jerk_iterations.saturating_add(1);
-                } else {
-                    stagnant_jerk_iterations = 0;
-                }
-                previous_jerk_measurement = jerk_measurement;
-                if stagnant_jerk_iterations >= 4 {
-                    break;
-                }
-                speed_scale *= (limit / jerk_measurement.max(limit)).sqrt().clamp(0.1, 0.8);
-                if candidate_duration_ms >= 86_400_000 {
-                    break;
-                }
-            } else {
-                break;
-            }
+        let path = CurvePath::new(&knots, transition_direction, self.jerk_limit_m_s3.is_some())?;
+        let plan = SpeedPlan::build(
+            path,
+            length(transition_end_velocity),
+            acceleration_limit,
+            self.jerk_limit_m_s3,
+            tangential_jerk_scales,
+            local_speed_caps,
+        )?;
+        let diagnostic = self.sample(
+            &[],
+            first,
+            last,
+            departure_position,
+            transition_direction,
+            transition_peak_acceleration,
+            plane_normal,
+            north,
+            east,
+            initial_heading,
+            target_heading,
+            alignment_delta,
+            alignment_seconds,
+            route_start_s,
+            Some(&plan),
+            validation_step_ms,
+        )?;
+        if diagnostic.minimum_altitude_m < -1e-9
+            || diagnostic
+                .endpoint_error_m
+                .iter()
+                .any(|error| *error > 0.01)
+        {
+            return Err(SpaceError::BadAcceleration);
         }
-        accepted.ok_or(SpaceError::BadAcceleration)
+        Ok(diagnostic)
     }
 
     pub(crate) fn build(self) -> Result<Native3dDiagnostic, SpaceError> {
         if self.corrected_d4 {
-            return self.build_curvature_limited();
+            return if self.jerk_limit_m_s3.is_some() {
+                self.build_jerk_limited()
+            } else {
+                self.build_curvature_limited()
+            };
         }
         if self.radius_m <= 0
             || self
@@ -1765,6 +2609,7 @@ impl Native3dRequest {
         let duration_ms = (duration_s * 1000.0).round() as i64;
         let alignment_end_ms = (route_start_s * 1000.0).round() as i64;
         if duration_ms <= 0 || duration_ms > 86_400_000 {
+            #[cfg(test)]
             return Err(SpaceError::BadTime);
         }
         let omega = self.rotation_ndeg_per_day as f64 * RAD_PER_NDEG / 86_400.0;
@@ -1786,6 +2631,12 @@ impl Native3dRequest {
         let mut maximum_d4_acceleration = 0.0_f64;
         let mut maximum_d4_tangential_acceleration = 0.0_f64;
         let mut maximum_d4_normal_acceleration = 0.0_f64;
+        let mut maximum_d4_acceleration_elapsed_ms = None;
+        let mut maximum_d4_acceleration_segment_index = None;
+        let mut maximum_d4_acceleration_distance_m = None;
+        let mut maximum_d4_acceleration_tangential_at_max = None;
+        let mut maximum_d4_acceleration_normal_at_max = None;
+        let mut maximum_d4_acceleration_speed_at_max = None;
         let mut maximum_initial_departure_acceleration = 0.0_f64;
         let mut maximum_lateral = 0.0_f64;
         let mut maximum_cross_track = 0.0_f64;
@@ -1796,6 +2647,11 @@ impl Native3dRequest {
         let mut maximum_d4_jerk = 0.0_f64;
         let mut maximum_jerk_elapsed_ms = 0_i64;
         let mut maximum_d4_jerk_elapsed_ms = None;
+        let mut maximum_d4_jerk_segment_index = None;
+        let mut maximum_d4_jerk_distance_m = None;
+        let mut maximum_d4_jerk_speed_m_s = None;
+        let acceleration_limit_m_s2 = self.acceleration_mm_s2 as f64 / 1000.0;
+        let mut acceleration_speed_caps: Vec<(i64, f64)> = Vec::new();
         let mut previous_acceleration: Option<Vec3> = None;
         let mut previous_acceleration_ms: Option<i64> = None;
         let mut in_intermediate_reduction = false;
@@ -1860,7 +2716,11 @@ impl Native3dRequest {
                 let d4_time = (time - transition_end_s).clamp(0.0, plan.duration_s);
                 let (distance, speed, tangential, curvature_limited, terminal, plan_constraint) =
                     plan.state_at_time(d4_time);
-                let curve = plan.path.at_distance(distance);
+                let curve = if plan.jerk_limit_m_s3.is_some() {
+                    plan.path.at_distance_jerk(distance)
+                } else {
+                    plan.path.at_distance(distance)
+                };
                 let normal_vec = mul(curve.curvature, speed * speed);
                 let normal = length(normal_vec);
                 let acceleration = add(mul(curve.tangent, tangential), normal_vec);
@@ -1925,7 +2785,34 @@ impl Native3dRequest {
                         .sqrt()
                 });
             if phase == "D4_xyz_route" {
-                maximum_d4_acceleration = maximum_d4_acceleration.max(length(acceleration));
+                let acceleration_norm = length(acceleration);
+                if acceleration_norm > acceleration_limit_m_s2 * (1.0 + 1e-6)
+                    && let Some((distance, tangential, normal, _, _)) = d4_metrics
+                    && normal > 1e-9
+                    && tangential.abs() < acceleration_limit_m_s2
+                {
+                    let normal_budget =
+                        (acceleration_limit_m_s2.powi(2) - tangential.powi(2)).sqrt();
+                    let cap = (length(body_v) * (normal_budget / normal).sqrt() * 0.98).max(0.01);
+                    let bucket = (distance / 1_000.0).floor() as i64;
+                    if let Some((last_bucket, last_cap)) = acceleration_speed_caps.last_mut()
+                        && *last_bucket == bucket
+                    {
+                        *last_cap = last_cap.min(cap);
+                    } else {
+                        acceleration_speed_caps.push((bucket, cap));
+                    }
+                }
+                if acceleration_norm > maximum_d4_acceleration {
+                    maximum_d4_acceleration = acceleration_norm;
+                    maximum_d4_acceleration_elapsed_ms = Some(at_ms);
+                    maximum_d4_acceleration_segment_index = Some(segment);
+                    maximum_d4_acceleration_distance_m =
+                        d4_metrics.map(|(distance, _, _, _, _)| distance);
+                    maximum_d4_acceleration_tangential_at_max = Some(d4_tangential);
+                    maximum_d4_acceleration_normal_at_max = Some(d4_normal);
+                    maximum_d4_acceleration_speed_at_max = Some(length(body_v));
+                }
                 maximum_d4_tangential_acceleration =
                     maximum_d4_tangential_acceleration.max(d4_tangential.abs());
                 maximum_d4_normal_acceleration = maximum_d4_normal_acceleration.max(d4_normal);
@@ -1951,6 +2838,9 @@ impl Native3dRequest {
             if phase == "D4_xyz_route" && current_jerk > maximum_d4_jerk {
                 maximum_d4_jerk = current_jerk;
                 maximum_d4_jerk_elapsed_ms = Some(at_ms);
+                maximum_d4_jerk_segment_index = Some(segment);
+                maximum_d4_jerk_distance_m = d4_metrics.map(|(distance, _, _, _, _)| distance);
+                maximum_d4_jerk_speed_m_s = Some(length(body_v));
             }
             previous_acceleration = Some(acceleration);
             previous_acceleration_ms = Some(at_ms);
@@ -2192,10 +3082,20 @@ impl Native3dRequest {
             maximum_d4_acceleration_m_s2: maximum_d4_acceleration,
             maximum_d4_tangential_acceleration_m_s2: maximum_d4_tangential_acceleration,
             maximum_d4_normal_acceleration_m_s2: maximum_d4_normal_acceleration,
+            maximum_d4_acceleration_elapsed_ms,
+            maximum_d4_acceleration_segment_index,
+            maximum_d4_acceleration_distance_m,
+            maximum_d4_acceleration_tangential_at_max_m_s2:
+                maximum_d4_acceleration_tangential_at_max,
+            maximum_d4_acceleration_normal_at_max_m_s2: maximum_d4_acceleration_normal_at_max,
+            maximum_d4_acceleration_speed_at_max_m_s: maximum_d4_acceleration_speed_at_max,
             maximum_jerk_m_s3: maximum_jerk,
             maximum_d4_jerk_m_s3: maximum_d4_jerk,
             maximum_jerk_elapsed_ms,
             maximum_d4_jerk_elapsed_ms,
+            maximum_d4_jerk_segment_index,
+            maximum_d4_jerk_distance_m,
+            maximum_d4_jerk_speed_m_s,
             intermediate_speed_reductions,
             braking_start_ms,
             braking_duration_ms: braking_start_ms.map_or(0, |ms| duration_ms - ms),
@@ -2224,7 +3124,11 @@ impl Native3dRequest {
             acceleration_limit_m_s2: self.acceleration_mm_s2 as f64 / 1000.0,
             clearance_percent: self.clearance_percent as i64,
             d4_profile: if corrected.is_some() {
-                "curvature_limited_speed_plan"
+                if corrected.and_then(|plan| plan.jerk_limit_m_s3).is_some() {
+                    "jerk_limited_curvature_speed_plan"
+                } else {
+                    "curvature_limited_speed_plan"
+                }
             } else {
                 "historical_waypoint_spline"
             },
@@ -2234,9 +3138,15 @@ impl Native3dRequest {
             departure_transition_peak_acceleration_m_s2: transition_peak_acceleration,
             duration_scale: 1.0,
             jerk_limit_m_s3: corrected.and_then(|plan| plan.jerk_limit_m_s3),
-            jerk_speed_scale: corrected
-                .filter(|plan| plan.jerk_limit_m_s3.is_some())
-                .map(|plan| plan.jerk_speed_scale),
+            effective_tangential_jerk_limit_m_s3: corrected
+                .and_then(|plan| plan.effective_tangential_jerk_limit_m_s3),
+            effective_tangential_jerk_limits_by_leg_m_s3: corrected
+                .map(|plan| plan.effective_tangential_jerk_limits_by_leg_m_s3.clone())
+                .unwrap_or_default(),
+            acceleration_speed_caps: acceleration_speed_caps
+                .into_iter()
+                .map(|(bucket, speed)| ((bucket as f64 + 0.5) * 1_000.0, speed))
+                .collect(),
             samples,
         })
     }
@@ -2513,7 +3423,7 @@ mod tests {
                 0.0,
             );
             input.acceleration_mm_s2 = 49_050;
-            input.sample_step_ms = 1_000;
+            input.sample_step_ms = 10;
             input.corrected_d4 = true;
             input.jerk_limit_m_s3 = Some(jerk_limit);
             let route = input.build().unwrap_or_else(|error| {
@@ -2524,16 +3434,122 @@ mod tests {
             assert!(route.maximum_d4_jerk_m_s3 <= jerk_limit * (1.0 + 1e-6));
             assert!(route.maximum_acceleration_m_s2 <= 49.05 + 1e-5);
             assert!(route.maximum_d4_acceleration_m_s2 <= 49.05 + 1e-5);
-            assert!(route.maximum_d4_tangential_acceleration_m_s2 <= 24.525 + 1e-5);
-            assert!(route.maximum_d4_normal_acceleration_m_s2 <= 24.525 + 1e-5);
+            assert!(
+                route
+                    .maximum_d4_tangential_acceleration_m_s2
+                    .hypot(route.maximum_d4_normal_acceleration_m_s2)
+                    <= 49.05 + 1e-5
+            );
             assert!(route.minimum_altitude_m >= -1e-9);
             assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
             assert_eq!(route.jerk_limit_m_s3, Some(jerk_limit));
-            assert!(
-                route
-                    .jerk_speed_scale
-                    .is_some_and(|scale| (0.0..=1.0).contains(&scale))
+            for pair in route.samples.windows(2) {
+                if pair[0].phase == "D4_xyz_route"
+                    && pair[1].phase == "D4_xyz_route"
+                    && pair[0].segment_index != pair[1].segment_index
+                {
+                    let dt = (pair[1].elapsed_ms - pair[0].elapsed_ms) as f64 / 1000.0;
+                    let join_jerk = length([
+                        pair[1].acceleration_xyz_m_s2[0] - pair[0].acceleration_xyz_m_s2[0],
+                        pair[1].acceleration_xyz_m_s2[1] - pair[0].acceleration_xyz_m_s2[1],
+                        pair[1].acceleration_xyz_m_s2[2] - pair[0].acceleration_xyz_m_s2[2],
+                    ]) / dt;
+                    assert!(
+                        join_jerk <= jerk_limit * (1.0 + 1e-6),
+                        "jerk {jerk_limit} m/s³ exceeded at segment join {} -> {}: {join_jerk}",
+                        pair[0].segment_index,
+                        pair[1].segment_index
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ceres_ahuna_c15_jerk10_uses_available_acceleration_when_geometry_allows() {
+        let latitudes = [10_000_000_000, -10_500_000_000];
+        let longitudes = [0, -44_000_000_000];
+        let mut reference = request(latitudes, longitudes, 469_700, 0.0);
+        reference.acceleration_mm_s2 = 49_050;
+        let reference = reference.build().unwrap();
+
+        let mut input = request(latitudes, longitudes, 469_700, 0.0);
+        input.acceleration_mm_s2 = 49_050;
+        input.corrected_d4 = true;
+        input.departure_transition_direction_xyz_body_fixed =
+            Some(reference.departure_transition_direction_xyz_body_fixed);
+        input.jerk_limit_m_s3 = Some(10.0);
+        let route = input.build().unwrap();
+        assert!(
+            route.duration_ms < 900_000,
+            "duration {} ms",
+            route.duration_ms
+        );
+        assert!(route.maximum_d4_tangential_acceleration_m_s2 >= 24.525 * 0.8);
+        assert!(
+            route.maximum_d4_tangential_acceleration_m_s2 > 24.525,
+            "D4 must use more than the former arbitrary half-thrust budget when geometry permits"
+        );
+        assert!(route.maximum_d4_tangential_acceleration_m_s2 <= 49.05 * (1.0 + 1e-6));
+        assert!(route.maximum_d4_normal_acceleration_m_s2 <= 49.05 * (1.0 + 1e-6));
+        assert!(
+            route
+                .maximum_d4_tangential_acceleration_m_s2
+                .hypot(route.maximum_d4_normal_acceleration_m_s2)
+                <= 49.05 * (1.0 + 1e-6)
+        );
+        assert!(route.maximum_ground_speed_m_s > 1_000.0);
+        assert!(route.maximum_d4_jerk_m_s3 <= 10.0 * (1.0 + 1e-6));
+        assert!(
+            route
+                .effective_tangential_jerk_limits_by_leg_m_s3
+                .iter()
+                .any(|jerk| *jerk < 10.0 - 1e-6),
+            "at least the jerk-active leg must have a progressive transition limit"
+        );
+        let minimum_jerk = route
+            .effective_tangential_jerk_limits_by_leg_m_s3
+            .iter()
+            .copied()
+            .fold(f64::INFINITY, f64::min);
+        let maximum_jerk = route
+            .effective_tangential_jerk_limits_by_leg_m_s3
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert!(
+            maximum_jerk > minimum_jerk + 1e-6,
+            "jerk adaptation must remain segment-local, got {:?}",
+            route.effective_tangential_jerk_limits_by_leg_m_s3
+        );
+        assert!(route.minimum_altitude_m >= -1e-9);
+        assert!(route.endpoint_error_m.iter().all(|error| *error <= 0.01));
+    }
+
+    #[test]
+    fn jerk_transition_reaches_the_requested_acceleration_ramp_time() {
+        let acceleration = 24.525;
+        for jerk in [2.5, 5.0, 10.0] {
+            let ramp_seconds = acceleration / jerk;
+            let mut phases = Vec::new();
+            let mut time = 0.0;
+            let mut distance = 0.0;
+            let mut speed = 0.0;
+            let mut actual_acceleration = 0.0;
+            append_jerk_phase(
+                &mut phases,
+                &mut time,
+                &mut distance,
+                &mut speed,
+                &mut actual_acceleration,
+                jerk,
+                ramp_seconds,
+                "propulsion",
+                false,
             );
+            assert!((actual_acceleration - acceleration).abs() < 1e-10);
+            assert!((time - ramp_seconds).abs() < 1e-12);
+            assert!(phases.iter().all(|phase| phase.jerk_m_s3.abs() <= jerk));
         }
     }
 
@@ -2584,15 +3600,26 @@ mod tests {
 
     #[test]
     fn jerk_limited_profile_leaves_d1_d3_state_unchanged() {
+        let departure_direction = request(
+            [10_000_000_000, -10_500_000_000],
+            [0, -44_000_000_000],
+            469_700,
+            0.0,
+        )
+        .build()
+        .unwrap()
+        .departure_transition_direction_xyz_body_fixed;
         let make_request = || {
             let mut input = request(
-                [12_000_000_000, 18_000_000_000],
-                [-30_000_000_000, -20_000_000_000],
+                [10_000_000_000, -10_500_000_000],
+                [0, -44_000_000_000],
                 469_700,
                 0.0,
             );
             input.corrected_d4 = true;
-            input.clearance_percent = 1;
+            input.acceleration_mm_s2 = 49_050;
+            input.clearance_percent = 15;
+            input.departure_transition_direction_xyz_body_fixed = Some(departure_direction);
             input
         };
         let baseline = make_request().build().unwrap();
@@ -2616,7 +3643,12 @@ mod tests {
                 length(sub(
                     expected.ground_velocity_xyz_m_s,
                     actual.ground_velocity_xyz_m_s
-                )) < 1e-5
+                )) < 1e-5,
+                "ground velocity changed in {} at {} ms: {:?} -> {:?}",
+                expected.phase,
+                expected.elapsed_ms,
+                expected.ground_velocity_xyz_m_s,
+                actual.ground_velocity_xyz_m_s
             );
             assert!(
                 length(sub(
@@ -2649,7 +3681,7 @@ mod tests {
             [3_800.0, 1_200.0, 400.0],
             [3_300.0, 1_700.0, 700.0],
         ];
-        let path = CurvePath::new(&points, unit(sub(points[1], points[0]))).unwrap();
+        let path = CurvePath::new(&points, unit(sub(points[1], points[0])), true).unwrap();
         for index in 0..path.legs.len() - 1 {
             let left = path.legs[index].at(1.0);
             let right = path.legs[index + 1].at(0.0);
@@ -2709,7 +3741,65 @@ mod tests {
                     .cloned()
                     .collect::<Vec<_>>()
             };
-            assert_eq!(d1_d3(&route), d1_d3(&c15), "clearance={clearance}");
+            let actual_d1_d3 = d1_d3(&route);
+            let reference_d1_d3 = d1_d3(&c15);
+            assert_eq!(
+                actual_d1_d3.len(),
+                reference_d1_d3.len(),
+                "clearance={clearance}"
+            );
+            for (actual, reference) in actual_d1_d3.iter().zip(&reference_d1_d3) {
+                assert_eq!(
+                    actual.elapsed_ms, reference.elapsed_ms,
+                    "clearance={clearance}"
+                );
+                assert_eq!(actual.phase, reference.phase, "clearance={clearance}");
+                assert_eq!(
+                    actual.segment_index, reference.segment_index,
+                    "clearance={clearance}"
+                );
+                for (actual, reference) in [
+                    (&actual.position_xyz_m, &reference.position_xyz_m),
+                    (
+                        &actual.position_body_fixed_xyz_m,
+                        &reference.position_body_fixed_xyz_m,
+                    ),
+                    (&actual.velocity_xyz_m_s, &reference.velocity_xyz_m_s),
+                    (
+                        &actual.ground_velocity_xyz_m_s,
+                        &reference.ground_velocity_xyz_m_s,
+                    ),
+                    (
+                        &actual.acceleration_xyz_m_s2,
+                        &reference.acceleration_xyz_m_s2,
+                    ),
+                    (
+                        &actual.thrust_direction_xyz,
+                        &reference.thrust_direction_xyz,
+                    ),
+                    (
+                        &actual.angular_velocity_xyz_deg_s,
+                        &reference.angular_velocity_xyz_deg_s,
+                    ),
+                    (
+                        &actual.angular_acceleration_xyz_deg_s2,
+                        &reference.angular_acceleration_xyz_deg_s2,
+                    ),
+                ] {
+                    assert!(
+                        length(sub(*actual, *reference)) < 1e-10,
+                        "clearance={clearance}"
+                    );
+                }
+                assert!(
+                    actual
+                        .attitude_quaternion_xyzw
+                        .iter()
+                        .zip(reference.attitude_quaternion_xyzw)
+                        .all(|(actual, reference)| (actual - reference).abs() < 1e-10),
+                    "clearance={clearance}"
+                );
+            }
             assert!(route.maximum_acceleration_m_s2 <= 49.05 + 1e-5);
             assert!(
                 route

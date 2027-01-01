@@ -29,13 +29,16 @@ def copy_csv(runs: list[Path], filename: str, output: Path) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--lot-d-bis", action="store_true", help="merge J1 Lot D bis outputs")
     args = parser.parse_args()
+    prefix = "lot-d-bis" if args.lot_d_bis else "lot-d"
     runs_dir = args.root / "runs"
-    runs = sorted(path for path in runs_dir.iterdir() if (path / "lot-d-results.json").is_file())
+    result_name = f"{prefix}-results.json"
+    runs = sorted(path for path in runs_dir.iterdir() if (path / result_name).is_file())
     if not runs:
-        raise SystemExit(f"no per-scenario Lot D runs under {runs_dir}")
+        raise SystemExit(f"no per-scenario {prefix} runs under {runs_dir}")
     metadata = [
-        json.loads((run / "lot-d-results.json").read_text(encoding="utf-8"))
+        json.loads((run / result_name).read_text(encoding="utf-8"))
         for run in runs
     ]
     scenario_ids = {
@@ -45,13 +48,13 @@ def main() -> None:
     }
     if len(scenario_ids) != len(runs):
         raise SystemExit("expected exactly one distinct scenario in each run directory")
-    summary_count = copy_csv(runs, "lot-d-summary.csv", args.root)
-    sample_count = copy_csv(runs, "lot-d-samples.csv", args.root)
+    summary_count = copy_csv(runs, f"{prefix}-summary.csv", args.root)
+    sample_count = copy_csv(runs, f"{prefix}-samples.csv", args.root)
     combined = dict(metadata[0])
     combined["scenario_count"] = len(scenario_ids)
     combined["runs"] = [item for result in metadata for item in result.get("runs", [])]
     combined["run_directories"] = [str(run.relative_to(args.root)) for run in runs]
-    (args.root / "lot-d-results.json").write_text(
+    (args.root / result_name).write_text(
         json.dumps(combined, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(

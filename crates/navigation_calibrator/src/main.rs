@@ -175,7 +175,7 @@ fn run_native_d4_comparison(
     let mut summaries = Vec::new();
     let mut details = Vec::new();
     let mut csv = String::from(
-        "scenario_id,from,to,profile_id,variant,clearance_percent,elapsed_ms,phase,d4_phase,speed_constraint,segment_index,x_m,y_m,z_m,vx_m_s,vy_m_s,vz_m_s,speed_surface_m_s,ax_m_s2,ay_m_s2,az_m_s2,acceleration_total_m_s2,acceleration_tangential_m_s2,acceleration_normal_m_s2,jerk_m_s3,distance_remaining_m,altitude_m,pitch_local_deg,roll_local_deg,heading_local_deg,angular_speed_deg_s,quaternion_x,quaternion_y,quaternion_z,quaternion_w,signed_longitudinal_speed_m_s\n",
+        "scenario_id,from,to,profile_id,variant,clearance_percent,elapsed_ms,phase,d4_phase,speed_constraint,segment_index,x_m,y_m,z_m,vx_m_s,vy_m_s,vz_m_s,speed_surface_m_s,ax_m_s2,ay_m_s2,az_m_s2,acceleration_total_m_s2,acceleration_tangential_m_s2,acceleration_normal_m_s2,jerk_m_s3,distance_remaining_m,altitude_m,pitch_local_deg,roll_local_deg,heading_local_deg,angular_vx_deg_s,angular_vy_deg_s,angular_vz_deg_s,angular_ax_deg_s2,angular_ay_deg_s2,angular_az_deg_s2,angular_speed_deg_s,quaternion_x,quaternion_y,quaternion_z,quaternion_w,signed_longitudinal_speed_m_s,net_acceleration_direction_x,net_acceleration_direction_y,net_acceleration_direction_z\n",
     );
     let scenarios = LOT_B_SCENARIOS
         .iter()
@@ -200,7 +200,7 @@ fn run_native_d4_comparison(
         .into());
     }
     for (scenario_id, from_name, to_name) in scenarios.iter().copied() {
-        println!("Lot D: recalculating {scenario_id} ({from_name} → {to_name})");
+        println!("Lot D bis: recalculating {scenario_id} ({from_name} → {to_name})");
         let from = named_place(&starting.kernel, from_name)?;
         let to = named_place(&starting.kernel, to_name)?;
         let latitudes = [
@@ -394,12 +394,12 @@ fn run_native_d4_comparison(
                         Ok(route) => route,
                         Err(error) => {
                             let variant =
-                                format!("lot_d_{}", jerk_limit.to_string().replace('.', "_"));
+                                format!("lot_d_bis_{}", jerk_limit.to_string().replace('.', "_"));
                             let rejected = json!({
                                 "scenario_id":scenario_id,"from":from_name,"to":to_name,
                                 "profile_id":profile_id,"clearance_percent":clearance,
                                 "variant":variant,"status":"rejected","error_code":error.code(),
-                                "reason":"the requested jerk, acceleration, geometry and terminal constraints were not jointly admissible for this profile",
+                                "reason":"the kernel found no admissible route after segment-local jerk adjustment; its public error does not identify which combined acceleration, contour, terminal or jerk constraint failed",
                                 "jerk_limit_m_s3":jerk_limit
                             });
                             summaries.push(rejected.clone());
@@ -409,12 +409,12 @@ fn run_native_d4_comparison(
                     };
                     if !unchanged(&route, &reference) {
                         return Err(format!(
-                            "{scenario_id}/{profile_id}/lot_d_{jerk_limit}: D1-D3 changed"
+                            "{scenario_id}/{profile_id}/lot_d_bis_{jerk_limit}: D1-D3 changed"
                         )
                         .into());
                     }
                     variants.push((
-                        format!("lot_d_{}", jerk_limit.to_string().replace('.', "_")),
+                        format!("lot_d_bis_{}", jerk_limit.to_string().replace('.', "_")),
                         route,
                     ));
                 }
@@ -432,7 +432,7 @@ fn run_native_d4_comparison(
                         .jerk_limit_m_s3
                         .is_some_and(|limit| route.maximum_d4_jerk_m_s3 > limit * (1.0 + 1e-6))
                 {
-                    if variant.starts_with("lot_d_") {
+                    if variant.starts_with("lot_d_bis_") {
                         let rejected = json!({
                             "scenario_id":scenario_id,"from":from_name,"to":to_name,
                             "profile_id":profile_id,"clearance_percent":clearance,
@@ -505,16 +505,34 @@ fn run_native_d4_comparison(
                             sample.local_pitch_deg,
                             sample.local_roll_deg,
                             sample.local_heading_deg,
-                            norm3(sample.angular_velocity_xyz_deg_s),
                         ]
                         .map(|value| format!("{value:.9}")),
                     );
+                    fields.extend(
+                        sample
+                            .angular_velocity_xyz_deg_s
+                            .into_iter()
+                            .chain(sample.angular_acceleration_xyz_deg_s2)
+                            .map(|value| format!("{value:.9}")),
+                    );
+                    fields.push(format!("{:.9}", norm3(sample.angular_velocity_xyz_deg_s)));
                     fields.extend(
                         sample
                             .attitude_quaternion_xyzw
                             .map(|value| format!("{value:.12}")),
                     );
                     fields.push(format!("{:.9}", sample.signed_longitudinal_speed_m_s));
+                    let net_acceleration_length = norm3(sample.acceleration_xyz_m_s2);
+                    fields.extend(sample.acceleration_xyz_m_s2.map(|value| {
+                        format!(
+                            "{:.9}",
+                            if net_acceleration_length > 1e-12 {
+                                value / net_acceleration_length
+                            } else {
+                                0.0
+                            }
+                        )
+                    }));
                     csv.push_str(
                         &fields
                             .iter()
@@ -529,12 +547,12 @@ fn run_native_d4_comparison(
         }
     }
     let summary_name = if include_lot_d {
-        "lot-d-summary.csv"
+        "lot-d-bis-summary.csv"
     } else {
         "comparison-summary.csv"
     };
     let sample_name = if include_lot_d {
-        "lot-d-samples.csv"
+        "lot-d-bis-samples.csv"
     } else {
         "comparison-samples.csv"
     };
@@ -542,12 +560,12 @@ fn run_native_d4_comparison(
     fs::write(options.output.join(sample_name), csv)?;
     write_json(
         &options.output.join(if include_lot_d {
-            "lot-d-results.json"
+            "lot-d-bis-results.json"
         } else {
             "comparison-results.json"
         }),
         &json!({
-            "schema":if include_lot_d { "j1-lot-d-native-xyz-d4-v1" } else { "j1-lot-c-native-xyz-d4-v1" },"source_commit":source_commit,"source_tree_state":"working tree contains experimental Lot D changes","time_factor":starting.time.k,
+            "schema":if include_lot_d { "j1-lot-d-bis-native-xyz-d4-v1" } else { "j1-lot-c-native-xyz-d4-v1" },"source_commit":source_commit,"source_tree_state":"working tree contains experimental J1 Lot D bis changes","time_factor":starting.time.k,
             "acceleration_cap_mm_s2":LOT_B_T3_ACCELERATION_MM_S2,"scenario_count":scenarios.len(),
             "clearances_percent":CLEARANCE_SWEEP.map(|(_, value)|value),"sample_step_ms":options.sample_step_ms,
             "d1_d3_invariant_checked":true,"kernel_is_physics_authority":true,
@@ -558,7 +576,7 @@ fn run_native_d4_comparison(
     )?;
     println!(
         "J1 Lot {} — {} summary rows ({} scenario(s) × 5 clearances)",
-        if include_lot_d { "D" } else { "C" },
+        if include_lot_d { "D bis" } else { "C" },
         summaries.len(),
         scenarios.len()
     );
@@ -602,16 +620,44 @@ fn lot_c_summary(
     let contour_target = route.body_radius_m as f64 * clearance as f64 / 100.0;
     let contour_range =
         (route.maximum_contour_altitude_m - route.minimum_contour_altitude_m).max(0.0);
+    let mut constraint_seconds = [0.0_f64; 5];
+    for pair in route.samples.windows(2) {
+        let sample = &pair[0];
+        if sample.phase != "D4_xyz_route" {
+            continue;
+        }
+        let elapsed = (pair[1].elapsed_ms - sample.elapsed_ms).max(0) as f64 / 1000.0;
+        let index = match sample.speed_constraint {
+            "propulsion" => Some(0),
+            "curvature" => Some(1),
+            "jerk" => Some(2),
+            "terminal_braking" | "terminal_conditions" => Some(3),
+            _ => Some(4),
+        };
+        if let Some(index) = index {
+            constraint_seconds[index] += elapsed;
+        }
+    }
     json!({
         "scenario_id":scenario,"from":from,"to":to,"profile_id":profile,"clearance_percent":clearance,"variant":variant,
         "status":"accepted",
         "duration_real_s":route.duration_ms as f64/1000.0,"duration_simulated_s":route.duration_ms as f64/1000.0,"length_m":route.length_m,
+        "d1_lift_duration_s":route.departure_lift_duration_ms as f64/1000.0,
+        "d2_alignment_duration_s":route.alignment_duration_ms as f64/1000.0,
+        "d3_transition_duration_s":route.departure_transition_duration_ms as f64/1000.0,
+        "d4_transit_approach_duration_s":(route.duration_ms-route.departure_lift_duration_ms-route.alignment_duration_ms-route.departure_transition_duration_ms) as f64/1000.0,
+        "d4_propulsion_limited_sampled_s":constraint_seconds[0],
+        "d4_curvature_limited_sampled_s":constraint_seconds[1],
+        "d4_jerk_limited_sampled_s":constraint_seconds[2],
+        "d4_terminal_limited_sampled_s":constraint_seconds[3],
+        "d4_other_limited_sampled_s":constraint_seconds[4],
         "max_surface_speed_m_s":route.maximum_ground_speed_m_s,"max_acceleration_m_s2":route.maximum_acceleration_m_s2,
         "max_d4_acceleration_m_s2":route.maximum_d4_acceleration_m_s2,
         "max_d4_tangential_acceleration_m_s2":route.maximum_d4_tangential_acceleration_m_s2,
         "max_d4_normal_acceleration_m_s2":route.maximum_d4_normal_acceleration_m_s2,
         "max_jerk_m_s3":route.maximum_jerk_m_s3,"max_d4_jerk_m_s3":route.maximum_d4_jerk_m_s3,
         "max_jerk_elapsed_ms":route.maximum_jerk_elapsed_ms,"max_d4_jerk_elapsed_ms":route.maximum_d4_jerk_elapsed_ms,
+        "max_d4_jerk_segment_index":route.maximum_d4_jerk_segment_index,
         "min_signed_longitudinal_speed_m_s":route.minimum_signed_longitudinal_speed_m_s,
         "max_signed_longitudinal_speed_m_s":route.maximum_signed_longitudinal_speed_m_s,
         "intermediate_speed_reductions":route.intermediate_speed_reductions,
@@ -621,7 +667,12 @@ fn lot_c_summary(
         "braking_duration_s":route.braking_duration_ms as f64/1000.0,"minimum_altitude_m":route.minimum_altitude_m,
         "maximum_altitude_m":route.maximum_altitude_m,"endpoint_error_m":route.endpoint_error_m,
         "max_angular_speed_deg_s":route.maximum_angular_speed_deg_s,"max_angular_acceleration_deg_s2":route.maximum_angular_acceleration_deg_s2,
-        "jerk_limit_m_s3":route.jerk_limit_m_s3,"jerk_speed_scale":route.jerk_speed_scale,
+        "jerk_limit_m_s3":route.jerk_limit_m_s3,
+        "effective_tangential_jerk_limit_m_s3":route.effective_tangential_jerk_limit_m_s3,
+        "effective_tangential_jerk_limits_by_leg_m_s3":route.effective_tangential_jerk_limits_by_leg_m_s3,
+        "tangential_capacity_utilization":route.maximum_d4_tangential_acceleration_m_s2/route.acceleration_limit_m_s2,
+        "normal_capacity_utilization":route.maximum_d4_normal_acceleration_m_s2/route.acceleration_limit_m_s2,
+        "jerk_capacity_utilization":route.jerk_limit_m_s3.map(|limit|route.maximum_d4_jerk_m_s3/limit),
         "d4_profile":route.d4_profile,
         "D1_D3_unchanged":true
     })
@@ -640,6 +691,15 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "clearance_percent",
         "duration_real_s",
         "duration_simulated_s",
+        "d1_lift_duration_s",
+        "d2_alignment_duration_s",
+        "d3_transition_duration_s",
+        "d4_transit_approach_duration_s",
+        "d4_propulsion_limited_sampled_s",
+        "d4_curvature_limited_sampled_s",
+        "d4_jerk_limited_sampled_s",
+        "d4_terminal_limited_sampled_s",
+        "d4_other_limited_sampled_s",
         "length_m",
         "max_surface_speed_m_s",
         "max_acceleration_m_s2",
@@ -650,6 +710,7 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "max_d4_jerk_m_s3",
         "max_jerk_elapsed_ms",
         "max_d4_jerk_elapsed_ms",
+        "max_d4_jerk_segment_index",
         "intermediate_speed_reductions",
         "min_signed_longitudinal_speed_m_s",
         "max_signed_longitudinal_speed_m_s",
@@ -665,7 +726,11 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "max_angular_speed_deg_s",
         "max_angular_acceleration_deg_s2",
         "jerk_limit_m_s3",
-        "jerk_speed_scale",
+        "effective_tangential_jerk_limit_m_s3",
+        "effective_tangential_jerk_limits_by_leg_m_s3",
+        "tangential_capacity_utilization",
+        "normal_capacity_utilization",
+        "jerk_capacity_utilization",
         "d4_profile",
     ];
     let mut output = columns.join(",");
@@ -2552,12 +2617,21 @@ mod lot_b_tests {
             velocity_xyz_m_s: velocity,
             ground_velocity_xyz_m_s: velocity,
             acceleration_xyz_m_s2: [0.0; 3],
+            tangential_acceleration_m_s2: 0.0,
+            normal_acceleration_m_s2: 0.0,
+            jerk_m_s3: 0.0,
+            distance_remaining_m: None,
             thrust_direction_xyz: [0.0; 3],
             attitude_quaternion_xyzw: q,
+            local_pitch_deg: 0.0,
+            local_roll_deg: 0.0,
+            local_heading_deg: 0.0,
             signed_longitudinal_speed_m_s: 0.0,
             angular_velocity_xyz_deg_s: [0.0; 3],
             angular_acceleration_xyz_deg_s2: [0.0; 3],
             phase: "D4_xyz_route",
+            d4_phase: None,
+            speed_constraint: "propulsion",
             ground_heading_deg: None,
             lateral_acceleration_m_s2: 0.0,
             altitude_m: 0.0,
