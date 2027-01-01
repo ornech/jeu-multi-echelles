@@ -37,6 +37,7 @@ struct Options {
     native_d4_comparison: bool,
     native_d4_lot_d: bool,
     scenario_filter: Option<String>,
+    clearance_filter: Option<i128>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -237,6 +238,12 @@ fn run_native_d4_comparison(
             .map_err(|error| format!("{scenario_id}/D1-D3 reference: {}", error.code()))?;
         let fixed_d3 = reference.departure_transition_direction_xyz_body_fixed;
         for (profile_id, clearance) in CLEARANCE_SWEEP {
+            if options
+                .clearance_filter
+                .is_some_and(|selected| selected != clearance)
+            {
+                continue;
+            }
             let historical = kernel
                 .navigation_diagnostic_native_3d_with_clearance(
                     from,
@@ -372,8 +379,15 @@ fn run_native_d4_comparison(
                 ("historical".to_owned(), historical),
                 ("lot_c".to_owned(), corrected),
             ];
+            let mut computation_ms = std::collections::BTreeMap::new();
             if include_lot_d {
                 for jerk_limit in [2.5_f64, 5.0, 10.0] {
+                    if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
+                        eprintln!(
+                            "d4_case scenario={scenario_id} clearance={clearance} jerk={jerk_limit}"
+                        );
+                    }
+                    let computation_started = std::time::Instant::now();
                     let result = kernel
                         .navigation_diagnostic_native_3d_jerk_limited_with_clearance(
                             from,
@@ -390,6 +404,11 @@ fn run_native_d4_comparison(
                             Some(fixed_d3),
                             jerk_limit,
                         );
+                    let elapsed_ms = computation_started.elapsed().as_secs_f64() * 1000.0;
+                    computation_ms.insert(
+                        format!("lot_d_bis_{}", jerk_limit.to_string().replace('.', "_")),
+                        elapsed_ms,
+                    );
                     let route = match result {
                         Ok(route) => route,
                         Err(error) => {
@@ -399,8 +418,8 @@ fn run_native_d4_comparison(
                                 "scenario_id":scenario_id,"from":from_name,"to":to_name,
                                 "profile_id":profile_id,"clearance_percent":clearance,
                                 "variant":variant,"status":"rejected","error_code":error.code(),
-                                "reason":"the kernel found no admissible route after segment-local jerk adjustment; its public error does not identify which combined acceleration, contour, terminal or jerk constraint failed",
-                                "jerk_limit_m_s3":jerk_limit
+                                "reason": if error.code() == "travel_bad_time" { "diagnostic duration budget exceeded; not proof of physical infeasibility" } else { "no converged admissible candidate; not proof of physical infeasibility" },
+                                "jerk_limit_m_s3":jerk_limit,"calculation_wall_ms":elapsed_ms
                             });
                             summaries.push(rejected.clone());
                             details.push(rejected);
@@ -438,6 +457,7 @@ fn run_native_d4_comparison(
                             "profile_id":profile_id,"clearance_percent":clearance,
                             "variant":variant,"status":"rejected",
                             "error_code":"physical_acceptance_failed",
+                            "calculation_wall_ms":computation_ms.get(&variant).copied(),
                             "reason":"measured acceleration, altitude, terminal state or jerk exceeded its bound"
                         });
                         summaries.push(rejected.clone());
@@ -449,7 +469,7 @@ fn run_native_d4_comparison(
                     )
                     .into());
                 }
-                let summary = lot_c_summary(
+                let mut summary = lot_c_summary(
                     scenario_id,
                     from_name,
                     to_name,
@@ -458,6 +478,10 @@ fn run_native_d4_comparison(
                     &variant,
                     &route,
                 );
+                summary["calculation_wall_ms"] = computation_ms
+                    .get(&variant)
+                    .copied()
+                    .map_or(serde_json::Value::Null, |v| json!(v));
                 summaries.push(summary.clone());
                 for sample in &route.samples {
                     let mut fields = vec![
@@ -690,6 +714,7 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "reason",
         "clearance_percent",
         "duration_real_s",
+        "calculation_wall_ms",
         "duration_simulated_s",
         "d1_lift_duration_s",
         "d2_alignment_duration_s",
@@ -835,6 +860,12 @@ fn run_native_clearance_sweep(
         // C15 defines the unchanged D1–D3 inputs for this scenario. Other contour values
         // receive that same transition vector; only D4's contour radius is varied.
         for (profile_id, clearance) in CLEARANCE_SWEEP {
+            if options
+                .clearance_filter
+                .is_some_and(|selected| selected != clearance)
+            {
+                continue;
+            }
             kernel.set_ground_profile(
                 format!("j1-lot-b-{scenario_id}-{profile_id}"),
                 clearance,
@@ -1776,6 +1807,7 @@ impl Options {
             native_d4_comparison: false,
             native_d4_lot_d: false,
             scenario_filter: None,
+            clearance_filter: None,
         };
         while index < args.len() {
             let arg = &args[index];
@@ -1807,6 +1839,13 @@ impl Options {
                 "--native-clearance-sweep" => options.native_clearance_sweep = true,
                 "--native-d4-comparison" => options.native_d4_comparison = true,
                 "--native-d4-lot-d" => options.native_d4_lot_d = true,
+                "--clearance-percent" => {
+                    let clearance = value("--clearance-percent", &mut index)?.parse::<i128>()?;
+                    if !CLEARANCE_SWEEP.iter().any(|(_, v)| *v == clearance) {
+                        return Err("unsupported clearance in comparison sweep".into());
+                    }
+                    options.clearance_filter = Some(clearance);
+                }
                 "--scenario" => options.scenario_filter = Some(value("--scenario", &mut index)?),
                 "--help" => {
                     println!(

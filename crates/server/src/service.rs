@@ -24,6 +24,8 @@ use crate::persistence::Store;
 use crate::place_layouts::PlaceLayouts;
 use crate::world_port::{PortStatus, WorldPort, WorldTime, nearest_offers};
 
+type RouteDiagnosticCache = BTreeMap<(u64, i64), Option<Vec<kernel::NavigationRouteDecision>>>;
+
 /// The world and the conversion of server time into world time.
 pub(crate) struct World {
     // One lock for the whole world: the consultation of an intent and its submission happen
@@ -33,8 +35,7 @@ pub(crate) struct World {
     pub(crate) interactive_changed: Notify,
     /// Ephemeral, local-only diagnostic. No route trace enters the persisted world.
     pub(crate) route_diagnostics_enabled: AtomicBool,
-    pub(crate) route_cache:
-        Mutex<BTreeMap<(u64, i64), Option<Vec<kernel::NavigationRouteDecision>>>>,
+    pub(crate) route_cache: Mutex<RouteDiagnosticCache>,
     pub(crate) layouts: Option<PlaceLayouts>,
     /// What the client shows of each catalogue object.
     pub(crate) items: world::item_looks::ItemLooks,

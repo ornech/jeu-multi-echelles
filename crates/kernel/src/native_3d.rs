@@ -1096,6 +1096,19 @@ impl SpeedPlan {
                         let leg = path.leg_at_distance(distances[index]);
                         let jerk = jerk_limit_m_s3.expect("jerk profile has a jerk limit")
                             * tangential_jerk_scales[leg];
+                        // Skip a cap whose braking/recovery envelope cannot tighten
+                        // the current bound; avoid a 56-step root search per node.
+                        if speed_caps[index].is_finite()
+                            && (speed_caps[index] <= speed_m_s
+                                || jerk_transition_distance(
+                                    speed_m_s,
+                                    speed_caps[index],
+                                    acceleration_limit,
+                                    jerk,
+                                ) <= distance_to_constraint)
+                        {
+                            continue;
+                        }
                         maximum_jerk_reachable_speed(
                             speed_m_s,
                             distance_to_constraint,
@@ -1376,8 +1389,6 @@ impl SpeedPlan {
             }
         }
         critical.extend(corner_nodes);
-        critical.sort_unstable();
-        critical.dedup();
         critical.sort_unstable();
         critical.dedup();
         let critical_caps = critical
@@ -2159,22 +2170,55 @@ impl Native3dRequest {
         let acceleration_limit = self.acceleration_mm_s2 as f64 / 1000.0;
         let jerk_limit = self.jerk_limit_m_s3.ok_or(SpaceError::BadAcceleration)?;
         let mut local_speed_caps: Vec<(f64, f64)> = Vec::new();
-        for _ in 0..48 {
-            let mut route =
-                self.build_jerk_limited_with_scales(&scales, &local_speed_caps, 10_000)?;
+        for iteration in 0..48 {
+            if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
+                std::eprintln!(
+                    "d4_cost iteration={} local_caps={}",
+                    iteration + 1,
+                    local_speed_caps.len()
+                );
+            }
+            let mut cached_plan = None;
+            let mut route = self.build_jerk_limited_with_scales(
+                &scales,
+                &local_speed_caps,
+                10_000,
+                &mut cached_plan,
+            )?;
             let mut acceleration_exceeded =
                 route.maximum_d4_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6);
             let mut jerk_exceeded = route.maximum_d4_jerk_m_s3 > jerk_limit * (1.0 + 1e-6);
             if !acceleration_exceeded && !jerk_exceeded {
-                let verified =
-                    self.build_jerk_limited_with_scales(&scales, &local_speed_caps, 10)?;
-                acceleration_exceeded =
-                    verified.maximum_d4_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6);
-                jerk_exceeded = verified.maximum_d4_jerk_m_s3 > jerk_limit * (1.0 + 1e-6);
-                if !acceleration_exceeded && !jerk_exceeded {
-                    return Ok(verified);
+                for step_ms in [1_000, 100, 10] {
+                    let verified = self.build_jerk_limited_with_scales(
+                        &scales,
+                        &local_speed_caps,
+                        step_ms,
+                        &mut cached_plan,
+                    )?;
+                    acceleration_exceeded =
+                        verified.maximum_d4_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6);
+                    jerk_exceeded = verified.maximum_d4_jerk_m_s3 > jerk_limit * (1.0 + 1e-6);
+                    route = verified;
+                    if acceleration_exceeded || jerk_exceeded {
+                        break;
+                    }
                 }
-                route = verified;
+                if !acceleration_exceeded && !jerk_exceeded {
+                    return Ok(route);
+                }
+            }
+
+            if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
+                std::eprintln!(
+                    "d4_cost measured acceleration={} limit={} jerk={} limit={} segment={:?} distance={:?}",
+                    route.maximum_d4_acceleration_m_s2,
+                    acceleration_limit,
+                    route.maximum_d4_jerk_m_s3,
+                    jerk_limit,
+                    route.maximum_d4_jerk_segment_index,
+                    route.maximum_d4_jerk_distance_m,
+                );
             }
 
             // Satisfy the local jerk envelope first. A velocity cap is added
@@ -2260,6 +2304,7 @@ impl Native3dRequest {
         tangential_jerk_scales: &[f64],
         local_speed_caps: &[(f64, f64)],
         validation_step_ms: i64,
+        cached_plan: &mut Option<SpeedPlan>,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         if self.radius_m <= 0
             || self.acceleration_mm_s2 <= 0
@@ -2362,16 +2407,35 @@ impl Native3dRequest {
                 DEPARTURE_TRANSITION_S,
             );
         knots[0] = transition_end_position;
-        let path = CurvePath::new(&knots, transition_direction, self.jerk_limit_m_s3.is_some())?;
-        let plan = SpeedPlan::build(
-            path,
-            length(transition_end_velocity),
-            acceleration_limit,
-            self.jerk_limit_m_s3,
-            tangential_jerk_scales,
-            local_speed_caps,
-        )?;
-        let diagnostic = self.sample(
+        let trace_cost = std::env::var_os("SILLAGE_D4_COST_TRACE").is_some();
+        let construction_started = std::time::Instant::now();
+        let plan = if let Some(plan) = cached_plan.take() {
+            plan
+        } else {
+            let path =
+                CurvePath::new(&knots, transition_direction, self.jerk_limit_m_s3.is_some())?;
+            SpeedPlan::build(
+                path,
+                length(transition_end_velocity),
+                acceleration_limit,
+                self.jerk_limit_m_s3,
+                tangential_jerk_scales,
+                local_speed_caps,
+            )?
+        };
+        let geometry_nodes = plan.path.nodes.len();
+        if trace_cost {
+            std::eprintln!(
+                "d4_cost construction_ms={} nodes={} phases={} flight_s={} validation_step_ms={}",
+                construction_started.elapsed().as_millis(),
+                geometry_nodes,
+                plan.jerk_phases.as_ref().map_or(0, Vec::len),
+                plan.duration_s,
+                validation_step_ms
+            );
+        }
+        let validation_started = std::time::Instant::now();
+        let diagnostic_result = self.sample(
             &[],
             first,
             last,
@@ -2388,7 +2452,16 @@ impl Native3dRequest {
             route_start_s,
             Some(&plan),
             validation_step_ms,
-        )?;
+        );
+        if trace_cost {
+            std::eprintln!(
+                "d4_cost validation_ms={} sampled_ok={}",
+                validation_started.elapsed().as_millis(),
+                diagnostic_result.is_ok()
+            );
+        }
+        *cached_plan = Some(plan);
+        let diagnostic = diagnostic_result?;
         if diagnostic.minimum_altitude_m < -1e-9
             || diagnostic
                 .endpoint_error_m
@@ -2608,8 +2681,9 @@ impl Native3dRequest {
             );
         let duration_ms = (duration_s * 1000.0).round() as i64;
         let alignment_end_ms = (route_start_s * 1000.0).round() as i64;
-        if duration_ms <= 0 || duration_ms > 86_400_000 {
-            #[cfg(test)]
+        // Diagnostic workload guard shared by tests and release builds. This
+        // refusal is not a physical limit on the duration of a flight.
+        if !duration_s.is_finite() || duration_ms <= 0 || duration_ms > 86_400_000 {
             return Err(SpaceError::BadTime);
         }
         let omega = self.rotation_ndeg_per_day as f64 * RAD_PER_NDEG / 86_400.0;
