@@ -970,29 +970,63 @@ fn interactive_recalculate(
                 if kind == "point de passage" && offset == 0.0 {
                     continue;
                 }
-                let native = run_kernel
-                    .navigation_diagnostic_native_3d(
+                let initial_heading = selected
+                    .get("initial_heading_relative_deg")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                let angular_velocity_limit = selected
+                    .get("angular_velocity_limit_deg_s")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(30.0);
+                let angular_acceleration_limit = selected
+                    .get("angular_acceleration_limit_deg_s2")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(15.0);
+                let latitude_pair = [latitudes[0].unwrap(), latitudes[1].unwrap()];
+                let reference = run_kernel
+                    .navigation_diagnostic_native_3d_with_clearance(
                         from,
                         to,
-                        [latitudes[0].unwrap(), latitudes[1].unwrap()],
+                        latitude_pair,
                         departure_ms,
                         transit_acceleration,
                         sample_step,
                         offset,
-                        selected
-                            .get("initial_heading_relative_deg")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(0.0),
-                        selected
-                            .get("angular_velocity_limit_deg_s")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(30.0),
-                        selected
-                            .get("angular_acceleration_limit_deg_s2")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(15.0),
+                        initial_heading,
+                        angular_velocity_limit,
+                        angular_acceleration_limit,
+                        15,
+                        None,
+                    )
+                    .map_err(|error| format!("native_3d_reference: {}", error.code()))?;
+                let requested_clearance = if id == "historical-default" {
+                    25
+                } else {
+                    integer(&selected["clearance_percent"], 25) as i64
+                };
+                let native = run_kernel
+                    .navigation_diagnostic_native_3d_with_clearance(
+                        from,
+                        to,
+                        latitude_pair,
+                        departure_ms,
+                        transit_acceleration,
+                        sample_step,
+                        offset,
+                        initial_heading,
+                        angular_velocity_limit,
+                        angular_acceleration_limit,
+                        requested_clearance as i128,
+                        Some(reference.departure_transition_direction_xyz_body_fixed),
                     )
                     .map_err(|error| format!("native_3d: {}", error.code()))?;
+                if native.clearance_percent != requested_clearance
+                    || !native.departure_transition_direction_overridden
+                    || native.departure_transition_direction_xyz_body_fixed
+                        != reference.departure_transition_direction_xyz_body_fixed
+                {
+                    return Err("native_3d_clearance_sweep_invariant_failed".into());
+                }
                 let native_body =
                     json!({"designation": from_body, "radius_m": native.body_radius_m});
                 let native_diagnostic = json!({"body": native_body,
@@ -1005,10 +1039,12 @@ fn interactive_recalculate(
                     "D4_xyz_route": native.duration_ms - native.departure_lift_duration_ms
                         - native.alignment_duration_ms - native.departure_transition_duration_ms
                 });
-                results.push(json!({"profile_id": format!("{id} · {transit_profile_id} · XYZ native {kind}"),
+                results.push(json!({"profile_id": format!("{id} · {transit_profile_id} · XYZ natif {kind} · C{requested_clearance:02}"),
                     "diagnostic": native_diagnostic, "local_3d": native,
                     "transit_profile_id": transit_profile_id,
                     "transit_acceleration_mm_s2": transit_acceleration,
+                    "requested_clearance_percent": requested_clearance,
+                    "reference_clearance_percent_for_D1_D3": 15,
                     "phase_durations_ms": phase_durations_ms,
                     "departure_calibration_applied": selected.get("departure_calibration").is_some()}));
             }
