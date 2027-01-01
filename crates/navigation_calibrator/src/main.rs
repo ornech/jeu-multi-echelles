@@ -3,6 +3,9 @@
 //! It loads the starting world in memory, never opens the persistent world store, and calls the
 //! kernel's diagnostic API for deterministic recalculation.
 #![recursion_limit = "256"]
+// Diagnostic reports compare and print physical quantities; nothing here is
+// counted or written to the world.
+#![allow(clippy::float_arithmetic)]
 
 use std::env;
 use std::fs::{self, File};
