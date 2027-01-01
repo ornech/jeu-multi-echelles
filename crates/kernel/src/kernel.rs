@@ -11939,6 +11939,7 @@ impl Kernel {
             departure_transition_direction_xyz_body_fixed,
             false,
             None,
+            crate::D4Timing::LocalCaps,
         )
     }
 
@@ -11976,6 +11977,7 @@ impl Kernel {
             departure_transition_direction_xyz_body_fixed,
             true,
             None,
+            crate::D4Timing::LocalCaps,
         )
     }
 
@@ -11997,6 +11999,7 @@ impl Kernel {
         clearance_percent: i128,
         departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
         jerk_limit_m_s3: f64,
+        d4_timing: crate::D4Timing,
     ) -> Result<crate::Native3dDiagnostic, SpaceError> {
         let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
         self.log.state().space.native_3d_route_with_clearance(
@@ -12014,6 +12017,7 @@ impl Kernel {
             departure_transition_direction_xyz_body_fixed,
             true,
             Some(jerk_limit_m_s3),
+            d4_timing,
         )
     }
 

@@ -29,9 +29,8 @@ def copy_csv(runs: list[Path], filename: str, output: Path) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--lot-d-bis", action="store_true", help="merge J1 Lot D bis outputs")
     args = parser.parse_args()
-    prefix = "lot-d-bis" if args.lot_d_bis else "lot-d"
+    prefix = "lot-d"
     runs_dir = args.root / "runs"
     result_name = f"{prefix}-results.json"
     runs = sorted(path for path in runs_dir.iterdir() if (path / result_name).is_file())

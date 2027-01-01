@@ -56,6 +56,9 @@ pub enum SpaceError {
     BadTime,
     BadAcceleration,
     NotConverged,
+    /// A bounded optimization stopped before its optimum: not a physical refusal.
+    #[cfg(feature = "local-3d-experiment")]
+    BudgetExceeded,
     Overflow,
 }
 
@@ -78,6 +81,8 @@ impl SpaceError {
             Self::BadTime => "travel_bad_time",
             Self::BadAcceleration => "travel_bad_acceleration",
             Self::NotConverged => "travel_not_converged",
+            #[cfg(feature = "local-3d-experiment")]
+            Self::BudgetExceeded => "travel_budget_exceeded",
             Self::Overflow => "depassement",
         }
     }
@@ -1166,6 +1171,7 @@ impl Space {
             None,
             false,
             None,
+            crate::D4Timing::LocalCaps,
         )
     }
 
@@ -1188,6 +1194,7 @@ impl Space {
         departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
         corrected_d4: bool,
         jerk_limit_m_s3: Option<f64>,
+        d4_timing: crate::D4Timing,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let first = self.attached(from.0, from.1)?;
         let last = self.attached(to.0, to.1)?;
@@ -1230,6 +1237,7 @@ impl Space {
             departure_transition_direction_xyz_body_fixed,
             corrected_d4,
             jerk_limit_m_s3,
+            d4_timing,
         }
         .build()
     }

@@ -18,6 +18,9 @@ COLORS = {
     "lot_d_bis_2_5": "#e85873",
     "lot_d_bis_5": "#d985e8",
     "lot_d_bis_10": "#88d36b",
+    "lot_d_ter_2_5": "#ff4d4d",
+    "lot_d_ter_5": "#ffe14d",
+    "lot_d_ter_10": "#ffffff",
 }
 PRIMARY = "ceres_ahuna"
 
@@ -78,8 +81,8 @@ def main():
     parser.add_argument("--clearance", default="C15")
     args = parser.parse_args()
     output = args.input
-    rows = load_csv(output / "lot-d-bis-samples.csv")
-    summary = load_csv(output / "lot-d-bis-summary.csv")
+    rows = load_csv(output / "lot-d-samples.csv")
+    summary = load_csv(output / "lot-d-summary.csv")
     initial_summary_path = args.initial_lot_d / "lot-d-summary.csv"
     initial_samples_path = args.initial_lot_d / "lot-d-samples.csv"
     if initial_summary_path.is_file():
@@ -125,11 +128,11 @@ def main():
     fig.savefig(output / "attitude-locale.png", dpi=160, facecolor="#0b1720")
     plt.close(fig)
 
-    # Phase bars are available for the kernel-calculated Lot C and Lot D bis rows.
+    # Phase bars are available for the kernel-calculated Lot C, D bis and D ter rows.
     phase_rows = [
         row for row in summary
         if row["scenario_id"] == PRIMARY and row["profile_id"] == args.clearance
-        and row["variant"] in ("lot_c", "lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10")
+        and row["variant"] in ("lot_c", "lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10", "lot_d_ter_2_5", "lot_d_ter_5", "lot_d_ter_10")
         and row.get("d1_lift_duration_s", "")
     ]
     phase_rows.sort(key=lambda row: row["variant"])
@@ -158,7 +161,7 @@ def main():
     limiter_rows = [
         row for row in rows
         if row["scenario_id"] == PRIMARY and row["profile_id"] == args.clearance
-        and row["variant"].startswith("lot_d_bis_") and row["phase"] == "D4_xyz_route"
+        and row["variant"].startswith("lot_d_ter_") and row["phase"] == "D4_xyz_route"
     ]
     if limiter_rows:
         fig, ax = plt.subplots(figsize=(13, 5))
@@ -170,7 +173,7 @@ def main():
             "terminal_braking": 3,
             "terminal_conditions": 4,
         }
-        for variant in ("lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10"):
+        for variant in ("lot_d_ter_2_5", "lot_d_ter_5", "lot_d_ter_10"):
             selected = sorted(
                 (row for row in limiter_rows if row["variant"] == variant),
                 key=lambda row: int(row["elapsed_ms"]),
@@ -223,10 +226,11 @@ def main():
     fig.savefig(output / "sweep-25-configurations.png", dpi=160, facecolor="#0b1720")
     plt.close(fig)
 
-    results = json.loads((output / "lot-d-bis-results.json").read_text(encoding="utf-8"))
+    results = json.loads((output / "lot-d-results.json").read_text(encoding="utf-8"))
     variant_order = (
         "historical", "lot_c", "lot_d_2_5", "lot_d_5", "lot_d_10",
         "lot_d_bis_2_5", "lot_d_bis_5", "lot_d_bis_10",
+        "lot_d_ter_2_5", "lot_d_ter_5", "lot_d_ter_10",
     )
     variant_names = {
         "historical": "Historique",
@@ -237,75 +241,86 @@ def main():
         "lot_d_bis_2_5": "Lot D bis · 2,5 m/s³",
         "lot_d_bis_5": "Lot D bis · 5 m/s³",
         "lot_d_bis_10": "Lot D bis · 10 m/s³",
+        "lot_d_ter_2_5": "Lot D ter · 2,5 m/s³",
+        "lot_d_ter_5": "Lot D ter · 5 m/s³",
+        "lot_d_ter_10": "Lot D ter · 10 m/s³",
     }
     lines = [
-        "# J1 Lot D bis — planificateur cinématique D4",
+        "# J1 Lot D ter — paramétrage temporel global de D4",
         "",
-        "Mesures calculées par le noyau Rust. Les 25 couples scénario/contour sont comparés entre historique, Lot C, Lot D initial et Lot D bis aux jerks 2,5, 5 et 10 m/s³.",
-        "Les maxima D4 de position, vitesse, accélération et jerk sont validés au pas interne de 10 ms pour les profils Lot D; les CSV de courbes restent échantillonnés selon `--sample-step-ms`.",
+        "Mesures calculées par le noyau Rust, au temps ×1. Les 25 couples scénario/contour comparent l'historique, le Lot C, le Lot D bis et le Lot D ter aux jerks 2,5, 5 et 10 m/s³.",
         "",
-        f"- Scénarios : {results['scenario_count']}",
-        f"- Configurations acceptées : {len(accepted)}",
-        f"- Configurations refusées par le noyau ou les bornes : {len(rejected)}",
-        f"- Cadence CSV : {results['sample_step_ms']} ms",
-        f"- Temps : ×{results['time_factor']}",
-        "- Référence temporelle : ×1.",
+        "## Algorithme",
+        "",
+        "La géométrie de D4 (inchangée) est parcourue avec pour inconnue h(x) = (dx/dt)², x étant le paramètre global de la courbe. Vitesse, accélération et jerk vectoriels, termes de rotation du corps compris, s'écrivent en fonction de h, h′, h″ et des dérivées exactes de la courbe. h est une spline cubique ; le temps total est minimisé par une méthode de barrière (Newton, système bande), toutes les contraintes en même temps. Les mailles qui dépassent une limite sont raffinées, puis un seul contrôle au pas de 10 ms accepte ou refuse le résultat : aucun ralentissement après coup.",
         "",
         "## Résultats agrégés",
         "",
-        "| Génération | Acceptées | Refusées | Durée médiane (s) | Vitesse maximale (m/s) | Jerk D4 maximal interne (m/s³) |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Génération | Acceptées | Refusées | Durée médiane (s) | Vitesse max (m/s) | Jerk D4 max (m/s³) | Calcul médian (ms) | Calcul max (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for variant in variant_order:
         group = [row for row in summary if row["variant"] == variant]
         usable = [row for row in group if row["status"] == "accepted"]
-        durations = [float(row["duration_real_s"]) for row in usable]
-        lines.append(
-            f"| {variant_names[variant]} | {len(usable)} | {len(group) - len(usable)} | "
-            f"{statistics.median(durations):.3f} | "
+        if not group:
+            continue
+        costs = [float(row["calculation_wall_ms"]) for row in group if row.get("calculation_wall_ms")]
+        cost = f"{statistics.median(costs):.0f} | {max(costs):.0f}" if costs else "— | —"
+        measured = (
+            f"{statistics.median(float(row['duration_real_s']) for row in usable):.3f} | "
             f"{max(float(row['max_surface_speed_m_s']) for row in usable):.3f} | "
-            f"{max(float(row['max_d4_jerk_m_s3']) for row in usable):.3f} |"
+            f"{max(float(row['max_d4_jerk_m_s3']) for row in usable):.3f}"
+            if usable else "— | — | —"
         )
-    lot_d = [row for row in accepted if row["variant"].startswith("lot_d_bis_")]
-    reference = next(
-        row for row in summary
-        if row["scenario_id"] == PRIMARY and row["profile_id"] == "C15"
-        and row["variant"] == "lot_d_bis_10" and row["status"] == "accepted"
-    )
-    rejected_by_scenario = {}
-    for row in rejected:
-        rejected_by_scenario[row["scenario_id"]] = rejected_by_scenario.get(row["scenario_id"], 0) + 1
+        lines.append(
+            f"| {variant_names[variant]} | {len(usable)} | {len(group) - len(usable)} | {measured} | {cost} |"
+        )
     lines += [
         "",
-        "Les médianes portent uniquement sur les configurations acceptées. Aucune configuration refusée n’est remplacée.",
-        f"Sur les routes Lot D bis acceptées, les maxima mesurés sont : accélération nette D4 {max(float(row['max_d4_acceleration_m_s2']) for row in lot_d):.3f} m/s², tangentielle {max(float(row['max_d4_tangential_acceleration_m_s2']) for row in lot_d):.3f} m/s², normale {max(float(row['max_d4_normal_acceleration_m_s2']) for row in lot_d):.3f} m/s² et jerk {max(float(row['max_d4_jerk_m_s3']) for row in lot_d):.3f} m/s³.",
-        f"Cérès → Ahuna C15, jerk demandé 10 m/s³ : {float(reference['duration_real_s']):.3f} s, vitesse max {float(reference['max_surface_speed_m_s']):.3f} m/s, accélération tangentielle max {float(reference['max_d4_tangential_acceleration_m_s2']):.3f} m/s², accélération D4 totale max {float(reference['max_d4_acceleration_m_s2']):.3f} m/s², jerk vectoriel max {float(reference['max_d4_jerk_m_s3']):.3f} m/s³, freinage terminal {float(reference['braking_duration_s']):.3f} s. Cible <600 s : {'atteinte' if float(reference['duration_real_s']) < 600 else 'non atteinte'}.",
-        "Le planificateur D bis autorise l’accélération tangentielle jusqu’à la capacité physique totale et borne localement la vitesse par la courbure. Il n’applique pas de plafond global de vitesse. Le jerk tangent est ajusté par segment lorsque le jerk vectoriel mesuré dépasse la limite. Les valeurs effectives par jambe sont enregistrées dans le JSON et le CSV de synthèse.",
-        "Le freinage vers l’installation terminale est propagé en amont depuis la contrainte d’amarrage. Les autres limitations sont l’enveloppe locale de courbure, le jerk vectoriel et la capacité physique de poussée. Les échantillons conservent la contrainte active. Les temps d’exposition du graphique sont estimés à la cadence CSV et non issus des durées exactes internes.",
-        "Les refus `travel_bad_acceleration` incluent les échecs de convergence après 48 itérations ; ils ne démontrent pas à eux seuls une impossibilité physique. Le noyau ne fournit pas encore une cause plus précise.",
+        "Les médianes de durée portent sur les configurations acceptées ; le calcul porte sur toutes. Le temps de calcul comprend construction, optimisation et validation de la route complète.",
         "",
-        "## Refus",
+        "## Références, C15",
         "",
+        "| Liaison | Génération | Statut | Durée (s) | Vitesse max (m/s) | Accélération D4 max (m/s²) | Jerk D4 max (m/s³) | Calcul (ms) |",
+        "|---|---|---|---:|---:|---:|---:|---:|",
     ]
+    for scenario in ("baikonour_kourou", PRIMARY):
+        for variant in variant_order:
+            for row in summary:
+                if (row["scenario_id"], row["profile_id"], row["variant"]) != (scenario, "C15", variant):
+                    continue
+                values = [
+                    f"{float(row[field]):.3f}" if row.get(field) else "—"
+                    for field in ("duration_real_s", "max_surface_speed_m_s", "max_d4_acceleration_m_s2", "max_d4_jerk_m_s3")
+                ]
+                cost = f"{float(row['calculation_wall_ms']):.0f}" if row.get("calculation_wall_ms") else "—"
+                lines.append(
+                    f"| {scenario} | {variant_names[variant]} | {row['status']} | {' | '.join(values)} | {cost} |"
+                )
+    lines += ["", "## Refus", ""]
     if rejected:
-        lines.extend(f"- {scenario}: {count} configuration(s) refusée(s)." for scenario, count in sorted(rejected_by_scenario.items()))
-        lines.append("")
-        lines.extend(f"- {row['scenario_id']} {row['profile_id']} {row['variant']}: {row.get('error_code', 'borne physique')}." for row in rejected)
+        lines.extend(
+            f"- {row['scenario_id']} {row['profile_id']} {row['variant']} : `{row.get('error_code') or 'borne physique'}` — {row.get('reason', '')}."
+            for row in rejected
+        )
     else:
         lines.append("Aucun.")
     lines += [
         "",
+        "## Intégration au noyau de production : conditions",
+        "",
+        "- Validation des résultats par JF.",
+        "- Le code d'erreur `travel_budget_exceeded` est à ajouter à la section 3.8 de la spécification.",
+        "- Le solveur utilise des flottants : le déterminisme est vérifié sur une même cible, pas entre architectures.",
+        "",
         "## Fichiers",
         "",
-        "- `lot-d-bis-summary.csv`: indicateurs pour toutes les variantes et configurations.",
-        "- `lot-d-bis-samples.csv`: échantillons physiques du noyau, incluant la contrainte active, quaternion et vecteurs angulaires.",
-        "- `lot-d-bis-results.json`: métadonnées et mesures complètes.",
-        "- `sweep-25-configurations.png`: durée, jerk et vitesse sur les 25 couples scénario/contour.",
-        "- `duree-par-phase.png`: comparaison des durées D1 à D4 à Cérès → Ahuna.",
-        "- `limiteur-actif.png`: limiteur déclaré par les échantillons D4; cadence identique aux CSV.",
-        "- Les autres PNG superposent historique, Lot C et les profils Lot D pour Cérès → Ahuna, dont vitesses, altitudes, accélérations et attitude de guidage.",
-        "",
-        "Le planificateur utilise l'enveloppe locale de courbure et de jerk ainsi que la propagation avant/arrière des contraintes de freinage. Il n'applique ni facteur global de vitesse ni plafond permanent de vitesse. Le jerk tangent est réglé segment par segment à partir du maximum vectoriel observé au pas de 10 ms. Le freinage est anticipé vers les contraintes identifiées, dont l'amarrage terminal. Les temps d'exposition du limiteur sont estimés à la cadence des échantillons CSV (`sample-step-ms`), non calculés à partir des durées internes des phases.",
+        "- `lot-d-summary.csv` : indicateurs de toutes les variantes (versionné).",
+        "- `lot-d-results.json` : métadonnées et mesures complètes (versionné).",
+        "- `lot-d-samples.csv` : échantillons bruts (non versionné, régénérable).",
+        "- `sweep-25-configurations.png` : durée, jerk et vitesse sur les 25 couples.",
+        "- `limiteur-actif.png` : contrainte active des profils D ter, Cérès → Ahuna.",
+        "- Les autres PNG : courbes Cérès → Ahuna.",
     ]
     (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote comparative charts and README under {output}")

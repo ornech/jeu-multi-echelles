@@ -85,8 +85,8 @@ mod zero_state;
 pub use local_3d::{Local3dDiagnostic, Local3dSample};
 #[cfg(feature = "local-3d-experiment")]
 pub use native_3d::{
-    Native3dDiagnostic, Native3dSample, TerminalApproachCalibration, TerminalApproachObservation,
-    TerminalPhase, TerminalPhaseTracker,
+    D4Timing, Native3dDiagnostic, Native3dSample, TerminalApproachCalibration,
+    TerminalApproachObservation, TerminalPhase, TerminalPhaseTracker,
 };
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};

@@ -4,6 +4,9 @@ use serde::Serialize;
 
 use crate::space::SpaceError;
 
+mod path_timing;
+use path_timing::{PathJet, PathTiming, TimingError, TimingLimits};
+
 const RAD_PER_NDEG: f64 = core::f64::consts::PI / 180_000_000_000.0;
 const DAY_MS: f64 = 86_400_000.0;
 const DEPARTURE_TRANSITION_S: f64 = 2.0;
@@ -344,6 +347,15 @@ pub struct Native3dDiagnostic {
     pub samples: Vec<Native3dSample>,
 }
 
+/// How the jerk-limited D4 transit is timed along its spatial path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum D4Timing {
+    /// Lot D bis: speed plan corrected by successive local caps. Comparison reference.
+    LocalCaps,
+    /// Lot D ter: one optimization of the whole path under all limits together.
+    Global,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Native3dRequest {
     pub radius_m: i64,
@@ -365,6 +377,7 @@ pub(crate) struct Native3dRequest {
     pub departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
     pub corrected_d4: bool,
     pub jerk_limit_m_s3: Option<f64>,
+    pub d4_timing: D4Timing,
 }
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
@@ -499,6 +512,15 @@ fn departure_transition_at(
         add(start, mul(direction, position_scale)),
         mul(direction, velocity_scale),
         mul(direction, acceleration_scale),
+    )
+}
+/// Acceleration seen from the inertial frame, every argument already turned into
+/// it: relative acceleration, Coriolis and centrifugal terms.
+fn inertial_acceleration(position: Vec3, velocity: Vec3, acceleration: Vec3, omega: f64) -> Vec3 {
+    let axis = [0.0, 0.0, 1.0];
+    add(
+        add(acceleration, mul(cross(axis, velocity), 2.0 * omega)),
+        mul(cross(axis, mul(cross(axis, position), omega)), omega),
     )
 }
 fn q_dot(a: [f64; 4], b: [f64; 4]) -> f64 {
@@ -809,7 +831,244 @@ impl CurveLeg {
     }
 }
 
+impl Leg {
+    /// The four derivative orders of the unit-duration polynomial.
+    fn jet(&self, u: f64) -> PathJet {
+        let (position, first, second) = self.at(u);
+        let third = add(
+            mul(self.c3, 6.0),
+            add(mul(self.c4, 24.0 * u), mul(self.c5, 60.0 * u * u)),
+        );
+        [position, first, second, third]
+    }
+}
+
+/// Derivatives of `scalar * vector` up to the third order.
+fn scaled_jet(scalar: [f64; 4], vector: PathJet) -> PathJet {
+    const BINOMIAL: [[f64; 4]; 4] = [
+        [1.0, 0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0, 0.0],
+        [1.0, 2.0, 1.0, 0.0],
+        [1.0, 3.0, 3.0, 1.0],
+    ];
+    core::array::from_fn(|order| {
+        (0..=order).fold([0.0; 3], |sum, k| {
+            add(sum, mul(vector[order - k], BINOMIAL[order][k] * scalar[k]))
+        })
+    })
+}
+
+impl CurveLeg {
+    /// Exact derivatives of the position with respect to `u`: no probe, no step.
+    fn jet(&self, u: f64) -> PathJet {
+        let u = u.clamp(0.0, 1.0);
+        let raw = self.shape.jet(u);
+        let radius = self.radius.jet(u).map(|[value, _, _]| value);
+        // Derivatives of 1 / |raw| from those of |raw|^2.
+        let square = dot(raw[0], raw[0]);
+        let square_1 = 2.0 * dot(raw[0], raw[1]);
+        let square_2 = 2.0 * (dot(raw[1], raw[1]) + dot(raw[0], raw[2]));
+        let square_3 = 2.0 * (3.0 * dot(raw[1], raw[2]) + dot(raw[0], raw[3]));
+        let inverse = 1.0 / square.sqrt();
+        let (rate_1, rate_2, rate_3) = (square_1 / square, square_2 / square, square_3 / square);
+        let norm = [
+            inverse,
+            -0.5 * inverse * rate_1,
+            inverse * (0.75 * rate_1 * rate_1 - 0.5 * rate_2),
+            inverse * (-1.875 * rate_1.powi(3) + 2.25 * rate_1 * rate_2 - 0.5 * rate_3),
+        ];
+        scaled_jet(radius, scaled_jet(norm, raw))
+    }
+}
+
+/// The timed D4 transit, whichever method produced it.
+enum D4Plan {
+    Speed(SpeedPlan),
+    Global(GlobalPlan),
+}
+
+struct GlobalPlan {
+    path: CurvePath,
+    timing: PathTiming,
+    jerk_limit_m_s3: f64,
+    /// Start of the last uninterrupted deceleration before the stop above the dock.
+    braking_start_s: f64,
+    stop_s: f64,
+}
+
+/// Body-fixed state on D4: distance, tangential and normal acceleration, active
+/// constraint and phase accompany the three vectors and the leg.
+struct D4State {
+    position: Vec3,
+    velocity: Vec3,
+    acceleration: Vec3,
+    leg: usize,
+    distance_m: f64,
+    tangential: f64,
+    normal: f64,
+    constraint: &'static str,
+}
+
+impl GlobalPlan {
+    fn build(
+        path: CurvePath,
+        initial_speed: f64,
+        limits: TimingLimits,
+    ) -> Result<Self, SpaceError> {
+        let jet = |leg: usize, u: f64| path.legs[leg].jet(u);
+        let timing =
+            PathTiming::build(&jet, path.legs.len(), initial_speed, limits).map_err(|error| {
+                match error {
+                    TimingError::InitialStateInfeasible => SpaceError::BadAcceleration,
+                    TimingError::NumericalFailure => SpaceError::NotConverged,
+                    TimingError::BudgetExceeded => SpaceError::BudgetExceeded,
+                }
+            })?;
+        let stop_s = timing.last_section_start_s();
+        let braking_start_s = timing
+            .cell_times()
+            .rev()
+            .filter(|at| *at < stop_s)
+            .take_while(|at| {
+                let state = timing.state_at(&jet, *at);
+                dot(state.velocity, state.acceleration) < 0.0
+            })
+            .last()
+            .unwrap_or(stop_s);
+        Ok(Self {
+            path,
+            timing,
+            jerk_limit_m_s3: limits.jerk_m_s3,
+            braking_start_s,
+            stop_s,
+        })
+    }
+
+    fn state_at_time(&self, time_s: f64) -> D4State {
+        let state = self
+            .timing
+            .state_at(&|leg, u| self.path.legs[leg].jet(u), time_s);
+        let speed = length(state.velocity);
+        let tangential = if speed > 1e-9 {
+            dot(state.acceleration, state.velocity) / speed
+        } else {
+            0.0
+        };
+        D4State {
+            position: state.position,
+            velocity: state.velocity,
+            acceleration: state.acceleration,
+            leg: state.leg,
+            distance_m: self.path.distance_at(state.leg, state.u),
+            tangential,
+            normal: (dot(state.acceleration, state.acceleration) - tangential * tangential)
+                .max(0.0)
+                .sqrt(),
+            constraint: if time_s >= self.stop_s {
+                "terminal_conditions"
+            } else if time_s >= self.braking_start_s {
+                "terminal_braking"
+            } else if state.jerk_limited() {
+                "jerk"
+            } else {
+                "propulsion"
+            },
+        }
+    }
+}
+
+impl SpeedPlan {
+    fn d4_state_at_time(&self, time_s: f64) -> D4State {
+        let (distance, speed, tangential, curvature_limited, terminal, plan_constraint) =
+            self.state_at_time(time_s);
+        let curve = if self.jerk_limit_m_s3.is_some() {
+            self.path.at_distance_jerk(distance)
+        } else {
+            self.path.at_distance(distance)
+        };
+        let normal = mul(curve.curvature, speed * speed);
+        D4State {
+            position: curve.position,
+            velocity: mul(curve.tangent, speed),
+            acceleration: add(mul(curve.tangent, tangential), normal),
+            leg: self.path.leg_at_distance(distance),
+            distance_m: distance,
+            tangential,
+            normal: length(normal),
+            constraint: if terminal {
+                "terminal_conditions"
+            } else if tangential < -1e-5 {
+                plan_constraint
+            } else if curvature_limited {
+                "curvature"
+            } else {
+                "propulsion"
+            },
+        }
+    }
+}
+
+impl D4Plan {
+    fn path(&self) -> &CurvePath {
+        match self {
+            Self::Speed(plan) => &plan.path,
+            Self::Global(plan) => &plan.path,
+        }
+    }
+
+    fn speed_plan(&self) -> Option<&SpeedPlan> {
+        match self {
+            Self::Speed(plan) => Some(plan),
+            Self::Global(_) => None,
+        }
+    }
+
+    fn duration_s(&self) -> f64 {
+        match self {
+            Self::Speed(plan) => plan.duration_s,
+            Self::Global(plan) => plan.timing.duration_s,
+        }
+    }
+
+    fn jerk_limit_m_s3(&self) -> Option<f64> {
+        match self {
+            Self::Speed(plan) => plan.jerk_limit_m_s3,
+            Self::Global(plan) => Some(plan.jerk_limit_m_s3),
+        }
+    }
+
+    fn profile(&self) -> &'static str {
+        match self {
+            Self::Speed(plan) if plan.jerk_limit_m_s3.is_some() => {
+                "jerk_limited_curvature_speed_plan"
+            }
+            Self::Speed(_) => "curvature_limited_speed_plan",
+            Self::Global(_) => "global_jerk_limited_time_parameterization",
+        }
+    }
+
+    fn state_at_time(&self, time_s: f64) -> D4State {
+        match self {
+            Self::Speed(plan) => plan.d4_state_at_time(time_s),
+            Self::Global(plan) => plan.state_at_time(time_s),
+        }
+    }
+}
+
 impl CurvePath {
+    /// Length travelled along the path up to `u` on a leg.
+    fn distance_at(&self, leg: usize, u: f64) -> f64 {
+        let upper = self
+            .nodes
+            .partition_point(|node| (node.leg, node.u) < (leg, u))
+            .clamp(1, self.nodes.len() - 1);
+        let (left, right) = (self.nodes[upper - 1], self.nodes[upper]);
+        // The first node of a leg is the last one of the previous leg.
+        let left_u = if left.leg == right.leg { left.u } else { 0.0 };
+        let fraction = ((u - left_u) / (right.u - left_u)).clamp(0.0, 1.0);
+        left.distance_m + (right.distance_m - left.distance_m) * fraction
+    }
+
     fn new(
         knots: &[Vec3],
         start_direction: Vec3,
@@ -2125,14 +2384,14 @@ impl Native3dRequest {
         );
         knots[0] = transition_end_position;
         let path = CurvePath::new(&knots, transition_direction, false)?;
-        let plan = SpeedPlan::build(
+        let plan = D4Plan::Speed(SpeedPlan::build(
             path,
             length(transition_end_velocity),
             acceleration_limit,
             None,
             &[],
             &[],
-        )?;
+        )?);
         let diagnostic = self.sample(
             &[],
             first,
@@ -2160,6 +2419,23 @@ impl Native3dRequest {
             return Err(SpaceError::BadAcceleration);
         }
         Ok(diagnostic)
+    }
+
+    /// One optimization, then one exhaustive check every 10 ms. A plan measured
+    /// outside the limits is refused: it is never slowed down afterwards.
+    fn build_globally_timed(self, jerk_limit: f64) -> Result<Native3dDiagnostic, SpaceError> {
+        const VALIDATION_STEP_MS: i64 = 10;
+        if !jerk_limit.is_finite() || jerk_limit <= 0.0 {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let route = self.build_jerk_limited_with_scales(&[], &[], VALIDATION_STEP_MS, &mut None)?;
+        let acceleration_limit = self.acceleration_mm_s2 as f64 / 1000.0;
+        if route.maximum_d4_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6)
+            || route.maximum_d4_jerk_m_s3 > jerk_limit * (1.0 + 1e-6)
+        {
+            return Err(SpaceError::NotConverged);
+        }
+        Ok(route)
     }
 
     fn build_jerk_limited(self) -> Result<Native3dDiagnostic, SpaceError> {
@@ -2304,7 +2580,7 @@ impl Native3dRequest {
         tangential_jerk_scales: &[f64],
         local_speed_caps: &[(f64, f64)],
         validation_step_ms: i64,
-        cached_plan: &mut Option<SpeedPlan>,
+        cached_plan: &mut Option<D4Plan>,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         if self.radius_m <= 0
             || self.acceleration_mm_s2 <= 0
@@ -2414,25 +2690,46 @@ impl Native3dRequest {
         } else {
             let path =
                 CurvePath::new(&knots, transition_direction, self.jerk_limit_m_s3.is_some())?;
-            SpeedPlan::build(
-                path,
-                length(transition_end_velocity),
-                acceleration_limit,
-                self.jerk_limit_m_s3,
-                tangential_jerk_scales,
-                local_speed_caps,
-            )?
+            match (self.d4_timing, self.jerk_limit_m_s3) {
+                (D4Timing::Global, Some(jerk_m_s3)) => D4Plan::Global(GlobalPlan::build(
+                    path,
+                    length(transition_end_velocity),
+                    TimingLimits {
+                        acceleration_m_s2: acceleration_limit,
+                        jerk_m_s3,
+                        spin_rad_s: self.rotation_ndeg_per_day as f64 * RAD_PER_NDEG / 86_400.0,
+                    },
+                )?),
+                _ => D4Plan::Speed(SpeedPlan::build(
+                    path,
+                    length(transition_end_velocity),
+                    acceleration_limit,
+                    self.jerk_limit_m_s3,
+                    tangential_jerk_scales,
+                    local_speed_caps,
+                )?),
+            }
         };
-        let geometry_nodes = plan.path.nodes.len();
+        let geometry_nodes = plan.path().nodes.len();
         if trace_cost {
-            std::eprintln!(
-                "d4_cost construction_ms={} nodes={} phases={} flight_s={} validation_step_ms={}",
-                construction_started.elapsed().as_millis(),
-                geometry_nodes,
-                plan.jerk_phases.as_ref().map_or(0, Vec::len),
-                plan.duration_s,
-                validation_step_ms
-            );
+            match &plan {
+                D4Plan::Speed(plan) => std::eprintln!(
+                    "d4_cost construction_ms={} nodes={} phases={} flight_s={} validation_step_ms={}",
+                    construction_started.elapsed().as_millis(),
+                    geometry_nodes,
+                    plan.jerk_phases.as_ref().map_or(0, Vec::len),
+                    plan.duration_s,
+                    validation_step_ms
+                ),
+                D4Plan::Global(plan) => std::eprintln!(
+                    "d4_cost optimization_ms={} nodes={} {:?} flight_s={} validation_step_ms={}",
+                    construction_started.elapsed().as_millis(),
+                    geometry_nodes,
+                    plan.timing.cost,
+                    plan.timing.duration_s,
+                    validation_step_ms
+                ),
+            }
         }
         let validation_started = std::time::Instant::now();
         let diagnostic_result = self.sample(
@@ -2475,8 +2772,11 @@ impl Native3dRequest {
 
     pub(crate) fn build(self) -> Result<Native3dDiagnostic, SpaceError> {
         if self.corrected_d4 {
-            return if self.jerk_limit_m_s3.is_some() {
-                self.build_jerk_limited()
+            return if let Some(jerk_limit) = self.jerk_limit_m_s3 {
+                match self.d4_timing {
+                    D4Timing::LocalCaps => self.build_jerk_limited(),
+                    D4Timing::Global => self.build_globally_timed(jerk_limit),
+                }
             } else {
                 self.build_curvature_limited()
             };
@@ -2663,7 +2963,7 @@ impl Native3dRequest {
         alignment_delta: f64,
         alignment_seconds: f64,
         route_start_s: f64,
-        corrected: Option<&SpeedPlan>,
+        corrected: Option<&D4Plan>,
         d4_validation_step_ms: i64,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
@@ -2677,9 +2977,15 @@ impl Native3dRequest {
         let duration_s = transition_end_s
             + corrected.map_or_else(
                 || legs.iter().map(|leg| leg.seconds).sum(),
-                |plan| plan.duration_s,
+                D4Plan::duration_s,
             );
-        let duration_ms = (duration_s * 1000.0).round() as i64;
+        // A timed D4 plan is rounded up, so that the last sample is its stop and
+        // not a moment before it.
+        let duration_ms = if corrected.is_some() {
+            (duration_s * 1000.0).ceil() as i64
+        } else {
+            (duration_s * 1000.0).round() as i64
+        };
         let alignment_end_ms = (route_start_s * 1000.0).round() as i64;
         // Diagnostic workload guard shared by tests and release builds. This
         // refusal is not a physical limit on the duration of a flight.
@@ -2728,6 +3034,7 @@ impl Native3dRequest {
         let mut acceleration_speed_caps: Vec<(i64, f64)> = Vec::new();
         let mut previous_acceleration: Option<Vec3> = None;
         let mut previous_acceleration_ms: Option<i64> = None;
+        let mut previous_phase: Option<&str> = None;
         let mut in_intermediate_reduction = false;
         let mut intermediate_speed_reductions = 0_usize;
         let mut braking_start_ms = None;
@@ -2787,40 +3094,28 @@ impl Native3dRequest {
                 );
                 (p, v, a, 2, "D3_departure_acceleration", None)
             } else if let Some(plan) = corrected {
-                let d4_time = (time - transition_end_s).clamp(0.0, plan.duration_s);
-                let (distance, speed, tangential, curvature_limited, terminal, plan_constraint) =
-                    plan.state_at_time(d4_time);
-                let curve = if plan.jerk_limit_m_s3.is_some() {
-                    plan.path.at_distance_jerk(distance)
-                } else {
-                    plan.path.at_distance(distance)
-                };
-                let normal_vec = mul(curve.curvature, speed * speed);
-                let normal = length(normal_vec);
-                let acceleration = add(mul(curve.tangent, tangential), normal_vec);
-                let d4_phase = if tangential > 1e-5 {
+                let state =
+                    plan.state_at_time((time - transition_end_s).clamp(0.0, plan.duration_s()));
+                let d4_phase = if state.tangential > 1e-5 {
                     "acceleration"
-                } else if tangential < -1e-5 {
+                } else if state.tangential < -1e-5 {
                     "braking"
                 } else {
                     "transit"
                 };
-                let constraint = if terminal {
-                    "terminal_conditions"
-                } else if tangential < -1e-5 {
-                    plan_constraint
-                } else if curvature_limited {
-                    "curvature"
-                } else {
-                    "propulsion"
-                };
                 (
-                    curve.position,
-                    mul(curve.tangent, speed),
-                    acceleration,
-                    plan.path.leg_at_distance(distance) + 3,
+                    state.position,
+                    state.velocity,
+                    state.acceleration,
+                    state.leg + 3,
                     "D4_xyz_route",
-                    Some((distance, tangential, normal, constraint, d4_phase)),
+                    Some((
+                        state.distance_m,
+                        state.tangential,
+                        state.normal,
+                        state.constraint,
+                        d4_phase,
+                    )),
                 )
             } else {
                 let segment = boundaries
@@ -2835,13 +3130,8 @@ impl Native3dRequest {
             let rotated_v = rotate(body_v, spin);
             let rotation_v = mul(cross([0.0, 0.0, 1.0], position), omega);
             let velocity = add(rotated_v, rotation_v);
-            let acceleration = add(
-                add(
-                    rotate(body_a, spin),
-                    mul(cross([0.0, 0.0, 1.0], rotated_v), 2.0 * omega),
-                ),
-                mul(cross([0.0, 0.0, 1.0], rotation_v), omega),
-            );
+            let acceleration =
+                inertial_acceleration(position, rotated_v, rotate(body_a, spin), omega);
             let d4_tangential = d4_metrics
                 .map(|(_, tangential, _, _, _)| tangential)
                 .unwrap_or_else(|| {
@@ -2893,16 +3183,39 @@ impl Native3dRequest {
             }
             let distance_remaining = corrected
                 .zip(d4_metrics)
-                .map(|(plan, (distance, _, _, _, _))| plan.path.total_distance_m - distance);
+                .map(|(plan, (distance, _, _, _, _))| plan.path().total_distance_m - distance);
             let d4_phase = d4_metrics.map(|(_, _, _, _, phase)| phase);
             let speed_constraint = d4_metrics
                 .map(|(_, _, _, constraint, _)| constraint)
                 .unwrap_or("historical_spline_spacing");
-            let current_jerk = previous_acceleration
-                .zip(previous_acceleration_ms)
-                .filter(|(_, previous_ms)| at_ms > *previous_ms)
-                .map(|(previous, previous_ms)| {
-                    length(sub(acceleration, previous)) / ((at_ms - previous_ms) as f64 / 1000.0)
+            // The first D4 sample is compared with D3 at the hand-over itself, not
+            // with the last D3 sample, whose own acceleration ramp is not D4's.
+            let joins_d3 = phase == "D4_xyz_route"
+                && previous_phase == Some("D3_departure_acceleration")
+                && corrected.is_some()
+                && self.jerk_limit_m_s3.is_some();
+            let jerk_reference = if joins_d3 {
+                let (p, v, a) = departure_transition_at(
+                    departure_position,
+                    transition_direction,
+                    transition_peak_acceleration,
+                    DEPARTURE_TRANSITION_S,
+                );
+                let spin = spin_at(transition_end_ms);
+                Some((
+                    inertial_acceleration(rotate(p, spin), rotate(v, spin), rotate(a, spin), omega),
+                    transition_end_s,
+                ))
+            } else {
+                previous_acceleration
+                    .zip(previous_acceleration_ms)
+                    .map(|(previous, previous_ms)| (previous, previous_ms as f64 / 1000.0))
+            };
+            previous_phase = Some(phase);
+            let current_jerk = jerk_reference
+                .filter(|_| at_ms > 0)
+                .map(|(previous, previous_s)| {
+                    length(sub(acceleration, previous)) / (time - previous_s).max(1e-6)
                 })
                 .unwrap_or(0.0);
             if current_jerk > maximum_jerk {
@@ -2948,7 +3261,7 @@ impl Native3dRequest {
             // `segment` includes the D1–D3 offset (+3); exclude the first D4 climb
             // from the pad and the final D4 descent to the dock when measuring contour.
             let in_contour = if let Some(plan) = corrected {
-                segment > 3 && segment < plan.path.legs.len() + 1
+                segment > 3 && segment < plan.path().legs.len() + 1
             } else {
                 segment > 3 && segment < legs.len() + 1
             };
@@ -3197,24 +3510,18 @@ impl Native3dRequest {
             angular_acceleration_limit_deg_s2: self.angular_acceleration_limit_deg_s2,
             acceleration_limit_m_s2: self.acceleration_mm_s2 as f64 / 1000.0,
             clearance_percent: self.clearance_percent as i64,
-            d4_profile: if corrected.is_some() {
-                if corrected.and_then(|plan| plan.jerk_limit_m_s3).is_some() {
-                    "jerk_limited_curvature_speed_plan"
-                } else {
-                    "curvature_limited_speed_plan"
-                }
-            } else {
-                "historical_waypoint_spline"
-            },
+            d4_profile: corrected.map_or("historical_waypoint_spline", D4Plan::profile),
             departure_lift_height_m: self.lift_height_m,
             departure_lift_duration_ms: self.lift_duration_ms,
             departure_transition_duration_ms: (DEPARTURE_TRANSITION_S * 1000.0) as i64,
             departure_transition_peak_acceleration_m_s2: transition_peak_acceleration,
             duration_scale: 1.0,
-            jerk_limit_m_s3: corrected.and_then(|plan| plan.jerk_limit_m_s3),
+            jerk_limit_m_s3: corrected.and_then(D4Plan::jerk_limit_m_s3),
             effective_tangential_jerk_limit_m_s3: corrected
+                .and_then(D4Plan::speed_plan)
                 .and_then(|plan| plan.effective_tangential_jerk_limit_m_s3),
             effective_tangential_jerk_limits_by_leg_m_s3: corrected
+                .and_then(D4Plan::speed_plan)
                 .map(|plan| plan.effective_tangential_jerk_limits_by_leg_m_s3.clone())
                 .unwrap_or_default(),
             acceleration_speed_caps: acceleration_speed_caps
@@ -3436,6 +3743,7 @@ mod tests {
             angular_acceleration_limit_deg_s2: 15.0,
             departure_transition_direction_xyz_body_fixed: None,
             corrected_d4: false,
+            d4_timing: D4Timing::LocalCaps,
             jerk_limit_m_s3: None,
         }
     }
@@ -3598,6 +3906,171 @@ mod tests {
         );
         assert!(route.minimum_altitude_m >= -1e-9);
         assert!(route.endpoint_error_m.iter().all(|error| *error <= 0.01));
+    }
+
+    fn globally_timed(
+        latitudes_ndeg: [i64; 2],
+        longitudes_ndeg: [i64; 2],
+        body: (i64, i64, i64),
+        jerk_limit: f64,
+    ) -> Native3dRequest {
+        let mut input = request(latitudes_ndeg, longitudes_ndeg, body.0, 0.0);
+        input.gravitational_parameter_thousands_m3_s2 = Some(body.1);
+        input.rotation_ndeg_per_day = body.2;
+        input.acceleration_mm_s2 = 49_050;
+        input.corrected_d4 = true;
+        input.d4_timing = D4Timing::Global;
+        input.sample_step_ms = 100;
+        input.jerk_limit_m_s3 = Some(jerk_limit);
+        input
+    }
+
+    const CERES: (i64, i64, i64) = (469_700, 62_628_400, 952_153_199_687);
+    const EARTH: (i64, i64, i64) = (6_371_000, 398_600_441_800, 360_985_647_366);
+
+    /// Largest velocity and acceleration jumps left unexplained by the vector
+    /// jerk limit between two consecutive samples of D4.
+    fn assert_smooth_d4(route: &Native3dDiagnostic, jerk_limit: f64) {
+        let d4 = route
+            .samples
+            .iter()
+            .filter(|sample| sample.phase == "D4_xyz_route")
+            .collect::<Vec<_>>();
+        assert!(d4.len() > 100);
+        assert!(d4.iter().all(|sample| sample.jerk_m_s3.is_finite()));
+        // The last sample is the stop itself, not the millisecond before it.
+        let arrival = length(route.samples.last().unwrap().ground_velocity_xyz_m_s);
+        assert!(arrival <= 1e-9, "arrival speed {arrival} m/s");
+        for pair in d4.windows(2) {
+            let seconds = (pair[1].elapsed_ms - pair[0].elapsed_ms) as f64 / 1000.0;
+            let jump = length(sub(
+                pair[1].acceleration_xyz_m_s2,
+                pair[0].acceleration_xyz_m_s2,
+            ));
+            assert!(
+                jump <= jerk_limit * seconds * (1.0 + 1e-6) + 1e-6,
+                "acceleration jump {jump} m/s² in {seconds} s at {} ms",
+                pair[0].elapsed_ms
+            );
+            // 5 % covers the Coriolis term of the body-relative velocity.
+            let velocity_jump = length(sub(
+                pair[1].ground_velocity_xyz_m_s,
+                pair[0].ground_velocity_xyz_m_s,
+            ));
+            assert!(
+                velocity_jump <= 49.05 * seconds * 1.05 + 1e-6,
+                "velocity jump {velocity_jump} m/s in {seconds} s at {} ms",
+                pair[0].elapsed_ms
+            );
+        }
+    }
+
+    #[test]
+    fn global_timing_accepts_baikonour_kourou_c15_at_every_jerk_limit() {
+        let mut previous = f64::INFINITY;
+        for jerk_limit in [2.5, 5.0, 10.0] {
+            let input = globally_timed(
+                [45_965_000_000, 5_239_000_000],
+                [63_305_000_000, -52_768_000_000],
+                EARTH,
+                jerk_limit,
+            );
+            let route = input
+                .build()
+                .unwrap_or_else(|error| panic!("jerk {jerk_limit}: {}", error.code()));
+            assert!(route.maximum_d4_acceleration_m_s2 <= 49.05 * (1.0 + 1e-6));
+            assert!(route.maximum_d4_jerk_m_s3 <= jerk_limit * (1.0 + 1e-6));
+            assert!(route.minimum_altitude_m >= -1e-9);
+            assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
+            assert_smooth_d4(&route, jerk_limit);
+            let duration = route.duration_ms as f64;
+            assert!(
+                duration <= previous,
+                "a looser jerk limit must not lengthen the flight: {duration} > {previous}"
+            );
+            previous = duration;
+        }
+    }
+
+    #[test]
+    fn global_timing_beats_the_local_caps_on_ceres_ahuna_c15_and_keeps_d1_d3() {
+        let global = globally_timed(
+            [10_000_000_000, -10_500_000_000],
+            [0, -44_000_000_000],
+            CERES,
+            10.0,
+        );
+        let mut local = global;
+        local.d4_timing = D4Timing::LocalCaps;
+        let global = global.build().unwrap();
+        let local = local.build().unwrap();
+        assert_smooth_d4(&global, 10.0);
+        assert!(global.maximum_d4_jerk_m_s3 <= 10.0 * (1.0 + 1e-6));
+        assert!(
+            global.duration_ms < local.duration_ms,
+            "global {} ms, local caps {} ms",
+            global.duration_ms,
+            local.duration_ms
+        );
+        let before_d4 = |route: &Native3dDiagnostic| {
+            route
+                .samples
+                .iter()
+                .filter(|sample| sample.phase != "D4_xyz_route")
+                .map(|sample| (sample.elapsed_ms, sample.position_xyz_m))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(before_d4(&global), before_d4(&local));
+    }
+
+    /// D3 ramps at more than 2.5 m/s³ by itself: D4 must be measured from the
+    /// hand-over, and still join it without an acceleration step.
+    #[test]
+    fn global_timing_is_not_charged_with_the_d3_ramp() {
+        let route = globally_timed(
+            [10_000_000_000, -10_500_000_000],
+            [0, -44_000_000_000],
+            CERES,
+            2.5,
+        )
+        .build()
+        .unwrap_or_else(|error| panic!("{}", error.code()));
+        assert!(route.maximum_jerk_m_s3 > 2.5, "D3 ramp");
+        assert!(route.maximum_d4_jerk_m_s3 <= 2.5 * (1.0 + 1e-6));
+    }
+
+    #[test]
+    fn global_timing_samples_the_stop_itself_whatever_the_duration() {
+        // Ahuna to Occator at 5 % clearance: rounding a duration down to the
+        // millisecond used to sample the vessel 0.5 ms before it stops.
+        for jerk_limit in [6.0, 7.0, 8.0, 9.0, 10.0] {
+            let mut input = globally_timed(
+                [-10_500_000_000, 19_800_000_000],
+                [316_000_000_000, 239_300_000_000],
+                CERES,
+                jerk_limit,
+            );
+            input.clearance_percent = 5;
+            assert_smooth_d4(&input.build().unwrap(), jerk_limit);
+        }
+    }
+
+    #[test]
+    fn global_timing_is_reproducible() {
+        let input = globally_timed(
+            [10_000_000_000, -10_500_000_000],
+            [0, -44_000_000_000],
+            CERES,
+            5.0,
+        );
+        let first = input.build().unwrap();
+        let second = input.build().unwrap();
+        assert_eq!(first.duration_ms, second.duration_ms);
+        assert_eq!(first.samples.len(), second.samples.len());
+        for (a, b) in first.samples.iter().zip(&second.samples) {
+            assert_eq!(a.position_xyz_m, b.position_xyz_m);
+            assert_eq!(a.acceleration_xyz_m_s2, b.acceleration_xyz_m_s2);
+        }
     }
 
     #[test]

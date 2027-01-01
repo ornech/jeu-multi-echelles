@@ -201,7 +201,7 @@ fn run_native_d4_comparison(
         .into());
     }
     for (scenario_id, from_name, to_name) in scenarios.iter().copied() {
-        println!("Lot D bis: recalculating {scenario_id} ({from_name} → {to_name})");
+        println!("Lot D: recalculating {scenario_id} ({from_name} → {to_name})");
         let from = named_place(&starting.kernel, from_name)?;
         let to = named_place(&starting.kernel, to_name)?;
         let latitudes = [
@@ -381,10 +381,18 @@ fn run_native_d4_comparison(
             ];
             let mut computation_ms = std::collections::BTreeMap::new();
             if include_lot_d {
-                for jerk_limit in [2.5_f64, 5.0, 10.0] {
+                for (prefix, d4_timing, jerk_limit) in [
+                    ("lot_d_bis", kernel::D4Timing::LocalCaps),
+                    ("lot_d_ter", kernel::D4Timing::Global),
+                ]
+                .into_iter()
+                .flat_map(|(prefix, timing)| {
+                    [2.5_f64, 5.0, 10.0].map(|jerk_limit| (prefix, timing, jerk_limit))
+                }) {
+                    let variant = format!("{prefix}_{}", jerk_limit.to_string().replace('.', "_"));
                     if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
                         eprintln!(
-                            "d4_case scenario={scenario_id} clearance={clearance} jerk={jerk_limit}"
+                            "d4_case scenario={scenario_id} clearance={clearance} variant={variant}"
                         );
                     }
                     let computation_started = std::time::Instant::now();
@@ -403,22 +411,18 @@ fn run_native_d4_comparison(
                             clearance,
                             Some(fixed_d3),
                             jerk_limit,
+                            d4_timing,
                         );
                     let elapsed_ms = computation_started.elapsed().as_secs_f64() * 1000.0;
-                    computation_ms.insert(
-                        format!("lot_d_bis_{}", jerk_limit.to_string().replace('.', "_")),
-                        elapsed_ms,
-                    );
+                    computation_ms.insert(variant.clone(), elapsed_ms);
                     let route = match result {
                         Ok(route) => route,
                         Err(error) => {
-                            let variant =
-                                format!("lot_d_bis_{}", jerk_limit.to_string().replace('.', "_"));
                             let rejected = json!({
                                 "scenario_id":scenario_id,"from":from_name,"to":to_name,
                                 "profile_id":profile_id,"clearance_percent":clearance,
                                 "variant":variant,"status":"rejected","error_code":error.code(),
-                                "reason": if error.code() == "travel_bad_time" { "diagnostic duration budget exceeded; not proof of physical infeasibility" } else { "no converged admissible candidate; not proof of physical infeasibility" },
+                                "reason": refusal_reason(&variant, error.code()),
                                 "jerk_limit_m_s3":jerk_limit,"calculation_wall_ms":elapsed_ms
                             });
                             summaries.push(rejected.clone());
@@ -427,15 +431,11 @@ fn run_native_d4_comparison(
                         }
                     };
                     if !unchanged(&route, &reference) {
-                        return Err(format!(
-                            "{scenario_id}/{profile_id}/lot_d_bis_{jerk_limit}: D1-D3 changed"
-                        )
-                        .into());
+                        return Err(
+                            format!("{scenario_id}/{profile_id}/{variant}: D1-D3 changed").into(),
+                        );
                     }
-                    variants.push((
-                        format!("lot_d_bis_{}", jerk_limit.to_string().replace('.', "_")),
-                        route,
-                    ));
+                    variants.push((variant, route));
                 }
             }
             for (variant, route) in variants {
@@ -451,7 +451,7 @@ fn run_native_d4_comparison(
                         .jerk_limit_m_s3
                         .is_some_and(|limit| route.maximum_d4_jerk_m_s3 > limit * (1.0 + 1e-6))
                 {
-                    if variant.starts_with("lot_d_bis_") {
+                    if variant.starts_with("lot_d_") {
                         let rejected = json!({
                             "scenario_id":scenario_id,"from":from_name,"to":to_name,
                             "profile_id":profile_id,"clearance_percent":clearance,
@@ -571,12 +571,12 @@ fn run_native_d4_comparison(
         }
     }
     let summary_name = if include_lot_d {
-        "lot-d-bis-summary.csv"
+        "lot-d-summary.csv"
     } else {
         "comparison-summary.csv"
     };
     let sample_name = if include_lot_d {
-        "lot-d-bis-samples.csv"
+        "lot-d-samples.csv"
     } else {
         "comparison-samples.csv"
     };
@@ -584,12 +584,12 @@ fn run_native_d4_comparison(
     fs::write(options.output.join(sample_name), csv)?;
     write_json(
         &options.output.join(if include_lot_d {
-            "lot-d-bis-results.json"
+            "lot-d-results.json"
         } else {
             "comparison-results.json"
         }),
         &json!({
-            "schema":if include_lot_d { "j1-lot-d-bis-native-xyz-d4-v1" } else { "j1-lot-c-native-xyz-d4-v1" },"source_commit":source_commit,"source_tree_state":"working tree contains experimental J1 Lot D bis changes","time_factor":starting.time.k,
+            "schema":if include_lot_d { "j1-lot-d-ter-native-xyz-d4-v1" } else { "j1-lot-c-native-xyz-d4-v1" },"source_commit":source_commit,"source_tree_state":"working tree contains experimental J1 Lot D ter changes","time_factor":starting.time.k,
             "acceleration_cap_mm_s2":LOT_B_T3_ACCELERATION_MM_S2,"scenario_count":scenarios.len(),
             "clearances_percent":CLEARANCE_SWEEP.map(|(_, value)|value),"sample_step_ms":options.sample_step_ms,
             "d1_d3_invariant_checked":true,"kernel_is_physics_authority":true,
@@ -600,7 +600,7 @@ fn run_native_d4_comparison(
     )?;
     println!(
         "J1 Lot {} — {} summary rows ({} scenario(s) × 5 clearances)",
-        if include_lot_d { "D bis" } else { "C" },
+        if include_lot_d { "D" } else { "C" },
         summaries.len(),
         scenarios.len()
     );
@@ -630,6 +630,24 @@ fn run_native_d4_comparison(
         );
     }
     Ok(())
+}
+
+fn refusal_reason(variant: &str, code: &str) -> &'static str {
+    match code {
+        // The local caps report the same code when they fail to converge.
+        "travel_bad_acceleration" if variant.starts_with("lot_d_ter_") => {
+            "physical refusal: the initial state already exceeds the acceleration or jerk limit"
+        }
+        "travel_budget_exceeded" => {
+            "computation budget exceeded; not proof of physical infeasibility"
+        }
+        "travel_bad_time" => {
+            "diagnostic duration budget exceeded; not proof of physical infeasibility"
+        }
+        _ => {
+            "numerical failure: no converged admissible candidate; not proof of physical infeasibility"
+        }
+    }
 }
 
 fn lot_c_summary(
