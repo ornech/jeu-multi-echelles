@@ -32,7 +32,7 @@ fn real_time_clock_and_publication_are_independent_of_business_ticks() {
     assert_eq!(time.tick_at(59_999), 0);
     assert_eq!(time.tick_at(60_000), 1);
     assert_eq!(period_ms(time), 60_000);
-    assert!(PROJECTION_PERIOD_MS <= 2_500);
+    const { assert!(PROJECTION_PERIOD_MS <= 2_500) };
     let rig = world_rig_timed(probe_of(world().kernel.clone()), time);
     rig.clock.advance(PROJECTION_PERIOD_MS);
     assert_eq!(

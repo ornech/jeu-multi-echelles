@@ -205,8 +205,7 @@ fn main() -> ExitCode {
                 cert_out,
                 identity,
             },
-            navigation_profiles,
-            nav_profile,
+            navigation_profiles.zip(nav_profile),
             Logs::from_settings(log),
         ),
         Command::Reset { data, local, state } => reset(data, local, state),
@@ -299,8 +298,7 @@ fn run(
     pg_config: Option<PathBuf>,
     listen: String,
     access: Access,
-    navigation_profiles: Option<PathBuf>,
-    nav_profile: Option<String>,
+    nav_profile: Option<(PathBuf, String)>,
     logs: Logs,
 ) -> Result<(), String> {
     if access.local && !is_loopback(&listen) {
@@ -324,7 +322,7 @@ fn run(
     if pg_config.is_some() {
         return Err("world.database_not_supported".to_owned());
     }
-    if (navigation_profiles.is_some() || nav_profile.is_some()) && !access.local {
+    if nav_profile.is_some() && !access.local {
         return Err("navigation_profiles.local_only".to_owned());
     }
     let route_diagnostics = std::env::var("SILLAGE_NAV_ROUTE_DECISIONS").as_deref() == Ok("1");
@@ -356,7 +354,7 @@ fn run(
         std::fs::write(state.join("overdue-flights-recovery.csv"), report)
             .map_err(|error| error.to_string())?;
     }
-    if let (Some(path), Some(id)) = (navigation_profiles.as_deref(), nav_profile.as_deref()) {
+    if let Some((path, id)) = &nav_profile {
         let active = server::navigation::load(path, id)?;
         kernel.set_ground_profile(
             active.id.clone(),
@@ -378,12 +376,13 @@ fn run(
         );
         let journal = state.join("navigation-profile.csv");
         let row = format!(
-            "{},{},{},{},{:.6},{}\n",
+            "{},{},{},{},{}.{:06},{}\n",
             active.id,
             active.clearance_percent,
             active.kinematics.braking_distance_nm / 1_000_000_000,
             active.kinematics.final_distance_nm / 1_000_000_000,
-            active.kinematics.final_entry_speed_um_s as f64 / 1_000_000.0,
+            active.kinematics.final_entry_speed_um_s / 1_000_000,
+            active.kinematics.final_entry_speed_um_s % 1_000_000,
             active.kinematics.held_thrust_tenths
         );
         if !journal.exists() {

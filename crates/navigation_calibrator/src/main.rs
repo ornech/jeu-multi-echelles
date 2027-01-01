@@ -948,8 +948,7 @@ fn run_native_clearance_sweep(
                 profile_id,
                 clearance,
                 &route,
-                c15_reference.duration_ms,
-                c15_reference.length_m,
+                &c15_reference,
             );
             summaries.push(summary);
             for sample in &route.samples {
@@ -1046,8 +1045,7 @@ fn native_route_summary(
     profile_id: &str,
     clearance: i128,
     route: &kernel::Native3dDiagnostic,
-    c15_duration_ms: i64,
-    c15_length_m: f64,
+    c15_reference: &kernel::Native3dDiagnostic,
 ) -> Value {
     let phases = [
         ("D1_vertical_clearance", route.departure_lift_duration_ms),
@@ -1064,7 +1062,8 @@ fn native_route_summary(
                 - route.departure_transition_duration_ms,
         ),
     ];
-    let c15_duration_s = c15_duration_ms as f64 / 1000.0;
+    let c15_length_m = c15_reference.length_m;
+    let c15_duration_s = c15_reference.duration_ms as f64 / 1000.0;
     let duration_s = route.duration_ms as f64 / 1000.0;
     let destination_distance_m = geographic_distance_m(
         route.body_radius_m as f64,
@@ -1652,7 +1651,7 @@ fn interactive_recalculate(
                 let requested_clearance = if id == "historical-default" {
                     25
                 } else {
-                    integer(&selected["clearance_percent"], 25) as i64
+                    integer(&selected["clearance_percent"], 25)
                 };
                 let native = run_kernel
                     .navigation_diagnostic_native_3d_with_clearance(
