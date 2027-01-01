@@ -1150,6 +1150,39 @@ impl Space {
         angular_velocity_limit_deg_s: f64,
         angular_acceleration_limit_deg_s2: f64,
     ) -> Result<Native3dDiagnostic, SpaceError> {
+        self.native_3d_route_with_clearance(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+            self.ground_clearance_percent(),
+            None,
+        )
+    }
+
+    /// Sweep-only variant that pins D3 while varying the exact D4 contour clearance.
+    #[cfg(feature = "local-3d-experiment")]
+    pub(crate) fn native_3d_route_with_clearance(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+        clearance_percent: i128,
+        departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+    ) -> Result<Native3dDiagnostic, SpaceError> {
         let first = self.attached(from.0, from.1)?;
         let last = self.attached(to.0, to.1)?;
         let body = self
@@ -1180,7 +1213,7 @@ impl Space {
             rotation_ndeg_per_day: rotation.ndeg_per_day,
             departure_ms,
             acceleration_mm_s2,
-            clearance_percent: self.ground_clearance_percent(),
+            clearance_percent,
             lift_height_m: lift.lift_height_m,
             lift_duration_ms: lift.lift_duration_ms,
             sample_step_ms,
@@ -1188,6 +1221,7 @@ impl Space {
             initial_heading_deg,
             angular_velocity_limit_deg_s,
             angular_acceleration_limit_deg_s2,
+            departure_transition_direction_xyz_body_fixed,
         }
         .build()
     }
@@ -1762,6 +1796,7 @@ mod orbit_tests {
 mod ground_profile_tests {
     use super::Space;
     use crate::route::GroundKinematicProfile;
+    use alloc::format;
 
     #[test]
     fn explicit_clearance_is_not_clamped_to_the_historical_default() {
@@ -1775,6 +1810,20 @@ mod ground_profile_tests {
 
         assert_eq!(explicit_25.ground_clearance_percent(), 25);
         assert_eq!(explicit_15.ground_clearance_percent(), 15);
+
+        for clearance in [1, 2, 5, 10, 15] {
+            let mut explicit = Space::default();
+            explicit.set_ground_profile(
+                format!("explicit-{clearance}"),
+                clearance,
+                GroundKinematicProfile::REFERENCE,
+            );
+            assert_eq!(
+                explicit.ground_clearance_percent(),
+                clearance,
+                "explicit {clearance}% must not be clamped"
+            );
+        }
     }
 }
 

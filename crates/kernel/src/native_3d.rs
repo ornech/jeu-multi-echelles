@@ -16,7 +16,7 @@ const MIN_SPLINE_LEG_DURATION_S: f64 = 5.0;
 
 type Vec3 = [f64; 3];
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Native3dSample {
     pub elapsed_ms: i64,
     pub position_xyz_m: Vec3,
@@ -33,6 +33,7 @@ pub struct Native3dSample {
     pub ground_heading_deg: Option<f64>,
     pub lateral_acceleration_m_s2: f64,
     pub altitude_m: f64,
+    pub vertical_speed_m_s: f64,
     pub segment_index: usize,
 }
 
@@ -54,11 +55,21 @@ pub struct Native3dDiagnostic {
     pub duration_ms: i64,
     pub length_m: f64,
     pub minimum_altitude_m: f64,
+    pub maximum_altitude_m: f64,
+    /// D4 transit only; D1/D3 and the terminal approach are excluded.
+    pub minimum_contour_altitude_m: f64,
+    pub maximum_contour_altitude_m: f64,
+    pub maximum_vertical_speed_m_s: f64,
+    pub minimum_signed_longitudinal_speed_m_s: f64,
+    pub maximum_signed_longitudinal_speed_m_s: f64,
     pub maximum_acceleration_m_s2: f64,
     pub maximum_initial_departure_acceleration_m_s2: f64,
     pub maximum_lateral_acceleration_m_s2: f64,
     pub maximum_cross_track_m: f64,
     pub maximum_ground_speed_m_s: f64,
+    /// Body-fixed direction used by D3; records the exact input shared by a sweep.
+    pub departure_transition_direction_xyz_body_fixed: [f64; 3],
+    pub departure_transition_direction_overridden: bool,
     pub waypoint_offset_deg: f64,
     pub initial_heading_deg: f64,
     pub target_heading_deg: f64,
@@ -95,6 +106,7 @@ pub(crate) struct Native3dRequest {
     pub initial_heading_deg: f64,
     pub angular_velocity_limit_deg_s: f64,
     pub angular_acceleration_limit_deg_s2: f64,
+    pub departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
 }
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
@@ -490,6 +502,12 @@ impl Native3dRequest {
             || self.angular_acceleration_limit_deg_s2 <= 0.0
             || self.angular_acceleration_limit_deg_s2 > 15.0
             || !(0.0..=30.0).contains(&self.waypoint_offset_deg.abs())
+            || self
+                .departure_transition_direction_xyz_body_fixed
+                .is_some_and(|direction| {
+                    direction.iter().any(|component| !component.is_finite())
+                        || length(direction) <= 1e-12
+                })
         {
             return Err(SpaceError::BadAcceleration);
         }
@@ -536,9 +554,10 @@ impl Native3dRequest {
         let longitude = self.longitudes_ndeg[0] as f64 * RAD_PER_NDEG;
         let east = [-longitude.sin(), longitude.cos(), 0.0];
         let north = unit(cross(first, east));
-        let tangent = unit(sub(knots[1], mul(first, dot(knots[1], first))));
-        let target_heading = dot(tangent, east)
-            .atan2(dot(tangent, north))
+        // The contour radius must not perturb D2: its surface tangent is the route's `along`
+        // vector, independent of the requested altitude.
+        let target_heading = dot(along, east)
+            .atan2(dot(along, north))
             .to_degrees()
             .rem_euclid(360.0);
         let initial_heading = self.initial_heading_deg.rem_euclid(360.0);
@@ -556,7 +575,17 @@ impl Native3dRequest {
         let limit = self.acceleration_mm_s2 as f64 / 1000.0;
         let departure_position = mul(first, radius + lift);
         let transition_peak_acceleration = limit.min(DEPARTURE_ACCELERATION_LIMIT_M_S2);
-        let transition_direction = unit(sub(knots[1], departure_position));
+        let computed_transition_direction = unit(sub(knots[1], departure_position));
+        let transition_direction = self
+            .departure_transition_direction_xyz_body_fixed
+            .map(|direction| {
+                if (length(direction) - 1.0).abs() <= 1e-12 {
+                    direction
+                } else {
+                    unit(direction)
+                }
+            })
+            .unwrap_or(computed_transition_direction);
         let (transition_end_position, transition_end_velocity, _) = departure_transition_at(
             departure_position,
             transition_direction,
@@ -660,6 +689,12 @@ impl Native3dRequest {
         };
         let mut samples: Vec<Native3dSample> = Vec::new();
         let mut minimum = f64::INFINITY;
+        let mut maximum_altitude = f64::NEG_INFINITY;
+        let mut minimum_contour_altitude = f64::INFINITY;
+        let mut maximum_contour_altitude = f64::NEG_INFINITY;
+        let mut maximum_vertical_speed = 0.0_f64;
+        let mut minimum_signed_longitudinal_speed = f64::INFINITY;
+        let mut maximum_signed_longitudinal_speed = f64::NEG_INFINITY;
         let mut maximum = 0.0_f64;
         let mut maximum_initial_departure_acceleration = 0.0_f64;
         let mut maximum_lateral = 0.0_f64;
@@ -668,6 +703,7 @@ impl Native3dRequest {
         let mut maximum_angular_speed = 0.0_f64;
         let mut maximum_angular_acceleration = 0.0_f64;
         let mut travelled = 0.0;
+        let mut previous_position: Option<Vec3> = None;
         // Denser independent validation detects excursions between exported samples.
         let validation_step = 100;
         let mut at_ms = 0;
@@ -737,7 +773,21 @@ impl Native3dRequest {
                 mul(cross([0.0, 0.0, 1.0], rotation_v), omega),
             );
             let altitude = length(body_p) - self.radius_m as f64;
+            let up = unit(body_p);
             minimum = minimum.min(altitude);
+            maximum_altitude = maximum_altitude.max(altitude);
+            let vertical_speed = dot(body_v, up);
+            maximum_vertical_speed = maximum_vertical_speed.max(vertical_speed.abs());
+            // `segment` includes the D1–D3 offset (+3); exclude the first D4 climb
+            // from the pad and the final D4 descent to the dock when measuring contour.
+            if phase == "D4_xyz_route" && segment > 3 && segment < legs.len() + 1 {
+                minimum_contour_altitude = minimum_contour_altitude.min(altitude);
+                maximum_contour_altitude = maximum_contour_altitude.max(altitude);
+            }
+            if let Some(previous) = previous_position {
+                travelled += length(sub(position, previous));
+            }
+            previous_position = Some(position);
             maximum = maximum.max(length(acceleration));
             if phase == "D3_departure_acceleration" {
                 maximum_initial_departure_acceleration =
@@ -745,7 +795,6 @@ impl Native3dRequest {
             }
             maximum_cross_track = maximum_cross_track.max(dot(body_p, plane_normal).abs());
             maximum_ground_speed = maximum_ground_speed.max(length(body_v));
-            let up = unit(body_p);
             let horizontal_v = sub(body_v, mul(up, dot(body_v, up)));
             let horizontal_a = sub(body_a, mul(up, dot(body_a, up)));
             let lateral = if length(horizontal_v) > 1e-6 {
@@ -822,6 +871,11 @@ impl Native3dRequest {
             maximum_angular_speed = maximum_angular_speed.max(length(angular_rate));
             maximum_angular_acceleration =
                 maximum_angular_acceleration.max(length(angular_acceleration));
+            let longitudinal_speed = dot(q_rotate(attitude, [0.0, 0.0, -1.0]), rotated_v);
+            minimum_signed_longitudinal_speed =
+                minimum_signed_longitudinal_speed.min(longitudinal_speed);
+            maximum_signed_longitudinal_speed =
+                maximum_signed_longitudinal_speed.max(longitudinal_speed);
             previous_attitude_ms = at_ms;
             let transition_end_ms = (transition_end_s * 1000.0).round() as i64;
             if at_ms == next_export_ms
@@ -829,9 +883,6 @@ impl Native3dRequest {
                 || at_ms == alignment_end_ms
                 || at_ms == transition_end_ms
             {
-                if let Some(previous) = samples.last() {
-                    travelled += length(sub(position, previous.position_xyz_m));
-                }
                 samples.push(Native3dSample {
                     elapsed_ms: at_ms,
                     position_xyz_m: position,
@@ -855,6 +906,7 @@ impl Native3dRequest {
                     ground_heading_deg: heading,
                     lateral_acceleration_m_s2: lateral,
                     altitude_m: altitude,
+                    vertical_speed_m_s: vertical_speed,
                     segment_index: segment,
                 });
                 if at_ms == next_export_ms {
@@ -900,11 +952,21 @@ impl Native3dRequest {
             duration_ms,
             length_m: travelled,
             minimum_altitude_m: minimum,
+            maximum_altitude_m: maximum_altitude,
+            minimum_contour_altitude_m: minimum_contour_altitude,
+            maximum_contour_altitude_m: maximum_contour_altitude,
+            maximum_vertical_speed_m_s: maximum_vertical_speed,
+            minimum_signed_longitudinal_speed_m_s: minimum_signed_longitudinal_speed,
+            maximum_signed_longitudinal_speed_m_s: maximum_signed_longitudinal_speed,
             maximum_acceleration_m_s2: maximum,
             maximum_initial_departure_acceleration_m_s2: maximum_initial_departure_acceleration,
             maximum_lateral_acceleration_m_s2: maximum_lateral,
             maximum_cross_track_m: maximum_cross_track,
             maximum_ground_speed_m_s: maximum_ground_speed,
+            departure_transition_direction_xyz_body_fixed: transition_direction,
+            departure_transition_direction_overridden: self
+                .departure_transition_direction_xyz_body_fixed
+                .is_some(),
             waypoint_offset_deg: self.waypoint_offset_deg,
             initial_heading_deg: initial_heading,
             target_heading_deg: target_heading,
@@ -996,6 +1058,51 @@ mod tests {
         assert_eq!(route.samples.last().unwrap().elapsed_ms, route.duration_ms);
     }
 
+    #[test]
+    fn contour_sweep_keeps_d1_d2_and_d3_samples_identical() {
+        let reference = request(
+            [45_000_000_000, 5_000_000_000],
+            [63_000_000_000, -52_000_000_000],
+            6_371_000,
+            0.0,
+        )
+        .build()
+        .unwrap();
+        let reference_d3 = reference.departure_transition_direction_xyz_body_fixed;
+        for clearance in [1, 2, 5, 10, 15] {
+            let mut input = request(
+                [45_000_000_000, 5_000_000_000],
+                [63_000_000_000, -52_000_000_000],
+                6_371_000,
+                0.0,
+            );
+            input.clearance_percent = clearance;
+            input.departure_transition_direction_xyz_body_fixed = Some(reference_d3);
+            let route = input.build().unwrap();
+            assert!(route.departure_transition_direction_overridden);
+            assert_eq!(route.clearance_percent, clearance as i64);
+            assert_eq!(
+                route.departure_transition_direction_xyz_body_fixed,
+                reference_d3
+            );
+            assert_eq!(
+                route
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .collect::<Vec<_>>(),
+                reference
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .collect::<Vec<_>>(),
+                "clearance {clearance}% changed D1–D3"
+            );
+            assert!(route.minimum_altitude_m >= -1e-9);
+            assert!(route.maximum_acceleration_m_s2 <= route.acceleration_limit_m_s2 + 1e-4);
+        }
+    }
+
     fn request(
         latitudes_ndeg: [i64; 2],
         longitudes_ndeg: [i64; 2],
@@ -1023,6 +1130,7 @@ mod tests {
             initial_heading_deg: 0.0,
             angular_velocity_limit_deg_s: 30.0,
             angular_acceleration_limit_deg_s2: 15.0,
+            departure_transition_direction_xyz_body_fixed: None,
         }
     }
 

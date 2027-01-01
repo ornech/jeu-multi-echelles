@@ -2,6 +2,7 @@
 //! Specification: `specs/noyau/sequenceur-pilotage.md` for the J5.4 bis.3 viewer bridge.
 //! It loads the starting world in memory, never opens the persistent world store, and calls the
 //! kernel's diagnostic API for deterministic recalculation.
+#![recursion_limit = "256"]
 
 use std::env;
 use std::fs::{self, File};
@@ -32,6 +33,7 @@ struct Options {
     departure_ms: i64,
     acceleration_mm_s2: i64,
     sample_step_ms: i64,
+    native_clearance_sweep: bool,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -41,8 +43,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let options = Options::parse(arguments.into_iter())?;
     fs::create_dir_all(&options.output)?;
-    fs::write(options.output.join("indicators.jsonl"), "")?;
     let starting = server::starting::load(&options.data).map_err(io::Error::other)?;
+    if options.native_clearance_sweep {
+        return run_native_clearance_sweep(&options, starting);
+    }
+    fs::write(options.output.join("indicators.jsonl"), "")?;
     let kernel = starting.kernel;
     let from = named_place(&kernel, &options.from)?;
     let to = named_place(&kernel, &options.to)?;
@@ -115,6 +120,620 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         options.output.display()
     );
     Ok(())
+}
+
+const CLEARANCE_SWEEP: [(&str, i128); 5] =
+    [("C01", 1), ("C02", 2), ("C05", 5), ("C10", 10), ("C15", 15)];
+const LOT_B_SCENARIOS: [(&str, &str, &str); 5] = [
+    ("ceres_ahuna", "Colonie de Cérès", "Colonie d'Ahuna"),
+    ("ahuna_ceres", "Colonie d'Ahuna", "Colonie de Cérès"),
+    ("ahuna_occator", "Colonie d'Ahuna", "Colonie d'Occator"),
+    ("baikonour_kourou", "Base de Baïkonour", "Base de Kourou"),
+    (
+        "shackleton_malapert",
+        "Colonie de Shackleton",
+        "Colonie de Malapert",
+    ),
+];
+const LOT_B_T3_ACCELERATION_MM_S2: i64 = 49_050;
+
+fn run_native_clearance_sweep(
+    options: &Options,
+    starting: server::starting::StartingWorld,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if starting.time.k != 1 {
+        return Err(format!(
+            "calibration requires time factor x1, got x{}",
+            starting.time.k
+        )
+        .into());
+    }
+    let source_commit = std::process::Command::new("git")
+        .args([
+            "-C",
+            options.data.to_str().ok_or("non-UTF8 data path")?,
+            "rev-parse",
+            "HEAD",
+        ])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned());
+    let departure_ms = options.departure_ms;
+    let sample_step_ms = options.sample_step_ms;
+    if sample_step_ms <= 0 {
+        return Err("sample step must be positive".into());
+    }
+    let mut summaries = Vec::new();
+    let mut details = Vec::new();
+    let mut samples_csv = String::from(
+        "scenario_id,from,to,profile_id,clearance_percent,elapsed_ms,phase,segment_index,position_x_m,position_y_m,position_z_m,body_fixed_x_m,body_fixed_y_m,body_fixed_z_m,velocity_x_m_s,velocity_y_m_s,velocity_z_m_s,ground_vx_m_s,ground_vy_m_s,ground_vz_m_s,accel_x_m_s2,accel_y_m_s2,accel_z_m_s2,net_acceleration_direction_x,net_acceleration_direction_y,net_acceleration_direction_z,attitude_qx,attitude_qy,attitude_qz,attitude_qw,euler_roll_deg,euler_pitch_deg,euler_yaw_deg,signed_longitudinal_speed_m_s,vertical_speed_m_s,angular_vx_deg_s,angular_vy_deg_s,angular_vz_deg_s,angular_ax_deg_s2,angular_ay_deg_s2,angular_az_deg_s2,ground_heading_deg,lateral_acceleration_m_s2,altitude_m,axis_velocity_error_deg\n",
+    );
+
+    for (scenario_id, from_name, to_name) in LOT_B_SCENARIOS {
+        let from = named_place(&starting.kernel, from_name)?;
+        let to = named_place(&starting.kernel, to_name)?;
+        let latitudes = [
+            starting
+                .layouts
+                .latitude_ndeg(from_name)
+                .ok_or_else(|| format!("missing latitude for {from_name}"))?,
+            starting
+                .layouts
+                .latitude_ndeg(to_name)
+                .ok_or_else(|| format!("missing latitude for {to_name}"))?,
+        ];
+        let mut kernel = starting.kernel.clone();
+        kernel.set_departure_calibration(Some(DepartureCalibration {
+            lift_height_m: 30,
+            lift_duration_ms: 11_000,
+            hover_duration_ms: 0,
+        }));
+        kernel.set_ground_profile(
+            format!("j1-lot-b-{scenario_id}-c15-reference"),
+            15,
+            GroundKinematicProfile::REFERENCE,
+        );
+        let c15_reference = kernel
+            .navigation_diagnostic_native_3d_with_clearance(
+                from,
+                to,
+                latitudes,
+                departure_ms,
+                LOT_B_T3_ACCELERATION_MM_S2,
+                sample_step_ms,
+                0.0,
+                0.0,
+                30.0,
+                15.0,
+                15,
+                None,
+            )
+            .map_err(|error| format!("{scenario_id}/C15 reference: {}", error.code()))?;
+        let fixed_d3 = c15_reference.departure_transition_direction_xyz_body_fixed;
+        let mut reference_d1_d3: Option<Vec<kernel::Native3dSample>> = None;
+
+        // C15 defines the unchanged D1–D3 inputs for this scenario. Other contour values
+        // receive that same transition vector; only D4's contour radius is varied.
+        for (profile_id, clearance) in CLEARANCE_SWEEP {
+            kernel.set_ground_profile(
+                format!("j1-lot-b-{scenario_id}-{profile_id}"),
+                clearance,
+                GroundKinematicProfile::REFERENCE,
+            );
+            let route = if clearance == 15 {
+                c15_reference.clone()
+            } else {
+                kernel
+                    .navigation_diagnostic_native_3d_with_clearance(
+                        from,
+                        to,
+                        latitudes,
+                        departure_ms,
+                        LOT_B_T3_ACCELERATION_MM_S2,
+                        sample_step_ms,
+                        0.0,
+                        0.0,
+                        30.0,
+                        15.0,
+                        clearance,
+                        Some(fixed_d3),
+                    )
+                    .map_err(|error| format!("{scenario_id}/{profile_id}: {}", error.code()))?
+            };
+            if route.clearance_percent != clearance as i64 {
+                return Err(format!(
+                    "{scenario_id}/{profile_id}: clearance changed to {}",
+                    route.clearance_percent
+                )
+                .into());
+            }
+            let d1_d3 = route
+                .samples
+                .iter()
+                .filter(|sample| sample.phase != "D4_xyz_route")
+                .cloned()
+                .collect::<Vec<_>>();
+            if let Some(reference) = &reference_d1_d3 {
+                if &d1_d3 != reference {
+                    return Err(format!(
+                        "{scenario_id}/{profile_id}: D1–D3 changed during contour-only sweep"
+                    )
+                    .into());
+                }
+            } else {
+                reference_d1_d3 = Some(d1_d3);
+            }
+            if route.minimum_altitude_m < -1e-9 {
+                return Err(format!(
+                    "{scenario_id}/{profile_id}: surface excursion {:.9} m",
+                    route.minimum_altitude_m
+                )
+                .into());
+            }
+            if route.maximum_acceleration_m_s2 > route.acceleration_limit_m_s2 + 1e-4 {
+                return Err(
+                    format!("{scenario_id}/{profile_id}: acceleration cap exceeded").into(),
+                );
+            }
+            if route.endpoint_error_m.iter().any(|error| *error > 0.01) {
+                return Err(
+                    format!("{scenario_id}/{profile_id}: endpoint error exceeds 1 cm").into(),
+                );
+            }
+            if scenario_id == "ceres_ahuna"
+                && clearance == 15
+                && (route.duration_ms as f64 / 1000.0 - 545.4).abs() > 0.3
+            {
+                return Err(format!(
+                    "Cérès→Ahuna C15/T3 duration regression: {:.3}s",
+                    route.duration_ms as f64 / 1000.0
+                )
+                .into());
+            }
+            let summary = native_route_summary(
+                scenario_id,
+                from_name,
+                to_name,
+                profile_id,
+                clearance,
+                &route,
+                c15_reference.duration_ms,
+                c15_reference.length_m,
+            );
+            summaries.push(summary);
+            for sample in &route.samples {
+                write_native_sample_csv(
+                    &mut samples_csv,
+                    scenario_id,
+                    from_name,
+                    to_name,
+                    profile_id,
+                    clearance,
+                    sample,
+                );
+            }
+            details.push(json!({
+                "scenario_id": scenario_id,
+                "from": from_name,
+                "to": to_name,
+                "profile_id": profile_id,
+                "requested_clearance_percent": clearance,
+                "applied_clearance_percent": route.clearance_percent,
+                "fixed_d3_reference_profile": "C15",
+                "d1_d3_samples_identical_to_c15": true,
+                "diagnostic": route,
+            }));
+        }
+    }
+    write_summary_csv(&options.output.join("clearance-summary.csv"), &summaries)?;
+    fs::write(options.output.join("clearance-samples.csv"), samples_csv)?;
+    write_json(
+        &options.output.join("clearance-results.json"),
+        &json!({
+            "schema": "j1-lot-b-native-xyz-clearance-sweep-v1",
+            "source_commit": source_commit,
+            "time_factor": starting.time.k,
+            "departure_ms": departure_ms,
+            "acceleration_cap_mm_s2": LOT_B_T3_ACCELERATION_MM_S2,
+            "clearance_profiles_percent": CLEARANCE_SWEEP.map(|(_, value)| value),
+            "scenario_count": LOT_B_SCENARIOS.len(),
+            "distance_and_braking_margin": "not independently modeled by the native XYZ spline diagnostic",
+            "obstacle_geometry": "not available; only spherical body surface is checked",
+            "sample_interval_ms": sample_step_ms,
+            "surface_validation_interval_ms": 100,
+            "surface_numeric_tolerance_m": 1e-9,
+            "initial_conditions": {
+                "departure_ms": departure_ms,
+                "initial_heading_deg": 0.0,
+                "waypoint_offset_deg": 0.0,
+                "departure_lift_height_m": 30,
+                "departure_lift_duration_ms": 11000,
+                "departure_transition_duration_ms": 2000,
+                "departure_transition_acceleration_limit_m_s2": 2.0,
+                "angular_velocity_limit_deg_s": 30.0,
+                "angular_acceleration_limit_deg_s2": 15.0,
+            },
+            "attitude_source": "kernel native XYZ guidance quaternion; Euler values derived from that quaternion for plotting",
+            "trajectory_source": "kernel native XYZ spline diagnostic",
+            "runs": details,
+        }),
+    )?;
+    println!("J1 Lot B — T3 49.05 m/s², x1, 5 scenarios × 5 clearances");
+    println!(
+        "scenario,profile,clearance,duration_s,length_km,min_contour_alt_m,max_alt_m,max_speed_m_s,max_accel_m_s2,max_lateral_m_s2,min_longitudinal_m_s"
+    );
+    for row in &summaries {
+        println!(
+            "{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+            row["scenario_id"].as_str().unwrap_or(""),
+            row["profile_id"].as_str().unwrap_or(""),
+            row["clearance_percent"].as_i64().unwrap_or_default(),
+            row["duration_real_s"].as_f64().unwrap_or_default(),
+            row["length_m"].as_f64().unwrap_or_default() / 1000.0,
+            row["minimum_contour_altitude_m"]
+                .as_f64()
+                .unwrap_or_default(),
+            row["maximum_altitude_m"].as_f64().unwrap_or_default(),
+            row["max_surface_speed_m_s"].as_f64().unwrap_or_default(),
+            row["max_acceleration_m_s2"].as_f64().unwrap_or_default(),
+            row["maximum_lateral_acceleration_m_s2"]
+                .as_f64()
+                .unwrap_or_default(),
+            row["min_signed_longitudinal_speed_m_s"]
+                .as_f64()
+                .unwrap_or_default(),
+        );
+    }
+    println!("Outputs: {}", options.output.display());
+    Ok(())
+}
+
+fn native_route_summary(
+    scenario_id: &str,
+    from: &str,
+    to: &str,
+    profile_id: &str,
+    clearance: i128,
+    route: &kernel::Native3dDiagnostic,
+    c15_duration_ms: i64,
+    c15_length_m: f64,
+) -> Value {
+    let phases = [
+        ("D1_vertical_clearance", route.departure_lift_duration_ms),
+        ("D2_heading_alignment", route.alignment_duration_ms),
+        (
+            "D3_departure_acceleration",
+            route.departure_transition_duration_ms,
+        ),
+        (
+            "D4_xyz_route",
+            route.duration_ms
+                - route.departure_lift_duration_ms
+                - route.alignment_duration_ms
+                - route.departure_transition_duration_ms,
+        ),
+    ];
+    let c15_duration_s = c15_duration_ms as f64 / 1000.0;
+    let duration_s = route.duration_ms as f64 / 1000.0;
+    let destination_distance_m = geographic_distance_m(
+        route.body_radius_m as f64,
+        route.departure_latitude_ndeg,
+        route.departure_longitude_ndeg,
+        route.arrival_latitude_ndeg,
+        route.arrival_longitude_ndeg,
+    );
+    let maximum_axis_velocity_error_deg = route
+        .samples
+        .iter()
+        .filter_map(axis_velocity_error_deg)
+        .fold(0.0, f64::max);
+    let maximum_exported_attitude_step_deg = route
+        .samples
+        .windows(2)
+        .map(|pair| {
+            quaternion_step_degrees(
+                pair[0].attitude_quaternion_xyzw,
+                pair[1].attitude_quaternion_xyzw,
+            )
+        })
+        .fold(0.0, f64::max);
+    json!({
+        "scenario_id": scenario_id,
+        "from": from,
+        "to": to,
+        "profile_id": profile_id,
+        "clearance_percent": clearance,
+        "clearance_applied_percent": route.clearance_percent,
+        "requested_contour_altitude_m": route.body_radius_m as f64 * clearance as f64 / 100.0,
+        "actual_contour_min_altitude_m": route.minimum_contour_altitude_m,
+        "contour_shortfall_m": (route.body_radius_m as f64 * clearance as f64 / 100.0 - route.minimum_contour_altitude_m).max(0.0),
+        "duration_real_s": duration_s,
+        "duration_simulated_s": duration_s,
+        "gain_seconds_vs_c15": c15_duration_s - duration_s,
+        "gain_percent_vs_c15": (c15_duration_s - duration_s) / c15_duration_s * 100.0,
+        "phase_durations_ms": phases.into_iter().collect::<std::collections::BTreeMap<_, _>>(),
+        "phase_measurements": native_phase_measurements(route),
+        "length_m": route.length_m,
+        "destination_geographic_distance_m": destination_distance_m,
+        "distance_gain_m_vs_c15": c15_length_m - route.length_m,
+        "distance_gain_percent_vs_c15": (c15_length_m - route.length_m) / c15_length_m * 100.0,
+        "minimum_altitude_m": route.minimum_altitude_m,
+        "maximum_altitude_m": route.maximum_altitude_m,
+        "minimum_contour_altitude_m": route.minimum_contour_altitude_m,
+        "maximum_contour_altitude_m": route.maximum_contour_altitude_m,
+        "max_surface_speed_m_s": route.maximum_ground_speed_m_s,
+        "max_vertical_speed_m_s": route.maximum_vertical_speed_m_s,
+        "max_signed_longitudinal_speed_m_s": route.maximum_signed_longitudinal_speed_m_s,
+        "min_signed_longitudinal_speed_m_s": route.minimum_signed_longitudinal_speed_m_s,
+        "max_acceleration_m_s2": route.maximum_acceleration_m_s2,
+        "max_lateral_acceleration_m_s2": route.maximum_lateral_acceleration_m_s2,
+        "max_angular_speed_deg_s": route.maximum_angular_speed_deg_s,
+        "max_angular_acceleration_deg_s2": route.maximum_angular_acceleration_deg_s2,
+        "maximum_axis_to_velocity_error_deg": maximum_axis_velocity_error_deg,
+        "maximum_exported_attitude_step_deg": maximum_exported_attitude_step_deg,
+        "minimum_surface_clearance_sampled_m": route.minimum_altitude_m,
+        "surface_clearance_status": if route.minimum_altitude_m < -1e-9 { "outside_tolerance" } else { "within_1nm_numerical_tolerance" },
+        "acceleration_limit_status": if route.maximum_acceleration_m_s2 > route.acceleration_limit_m_s2 + 1e-4 { "exceeded" } else { "within_limit" },
+        "endpoint_error_max_m": route.endpoint_error_m.iter().copied().fold(0.0, f64::max),
+        "endpoint_error_m": route.endpoint_error_m,
+        "d1_d3_reference_direction_body_fixed": route.departure_transition_direction_xyz_body_fixed,
+        "duration_scale": route.duration_scale,
+        "sampling_ms": route.samples.windows(2).map(|pair| pair[1].elapsed_ms - pair[0].elapsed_ms).min(),
+        "braking_margin": null,
+        "maneuver_count_amplitude_duration": null,
+        "maneuver_limitation": "The kernel diagnostic exports continuous attitude samples but does not label semantic maneuvers; count and event duration are not inferred.",
+        "fuel_consumption": null,
+        "thrust_direction_limitation": "CSV acceleration direction is normalized net kinematic acceleration, not a separately modeled propulsion command.",
+        "limitation": "No separate braking/approach controller or braking margin, hull envelope, terrain or facility obstacle model; D4 is a kernel spline. Surface clearance is checked against the spherical body every 100 ms.",
+    })
+}
+
+fn native_phase_measurements(route: &kernel::Native3dDiagnostic) -> Value {
+    let mut result = serde_json::Map::new();
+    for phase in [
+        "D1_vertical_clearance",
+        "D2_heading_alignment",
+        "D3_departure_acceleration",
+        "D4_xyz_route",
+    ] {
+        let samples = route
+            .samples
+            .iter()
+            .filter(|sample| sample.phase == phase)
+            .collect::<Vec<_>>();
+        let mut distance_sampled_m = 0.0;
+        for pair in samples.windows(2) {
+            distance_sampled_m += (0..3)
+                .map(|axis| (pair[1].position_xyz_m[axis] - pair[0].position_xyz_m[axis]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+        }
+        let value = if samples.is_empty() {
+            json!({"available": false, "reason": "phase has no exported sample"})
+        } else {
+            json!({
+                "available": true,
+                "sample_count": samples.len(),
+                "duration_sampled_ms": samples.last().unwrap().elapsed_ms - samples.first().unwrap().elapsed_ms,
+                "distance_sampled_m": distance_sampled_m,
+                "minimum_altitude_m": samples.iter().map(|sample| sample.altitude_m).fold(f64::INFINITY, f64::min),
+                "maximum_altitude_m": samples.iter().map(|sample| sample.altitude_m).fold(f64::NEG_INFINITY, f64::max),
+                "maximum_surface_speed_m_s": samples.iter().map(|sample| norm3(sample.ground_velocity_xyz_m_s)).fold(0.0, f64::max),
+                "maximum_vertical_speed_m_s": samples.iter().map(|sample| sample.vertical_speed_m_s.abs()).fold(0.0, f64::max),
+                "maximum_acceleration_m_s2": samples.iter().map(|sample| norm3(sample.acceleration_xyz_m_s2)).fold(0.0, f64::max),
+                "maximum_lateral_acceleration_m_s2": samples.iter().map(|sample| sample.lateral_acceleration_m_s2.abs()).fold(0.0, f64::max),
+                "signed_longitudinal_speed_min_m_s": samples.iter().map(|sample| sample.signed_longitudinal_speed_m_s).fold(f64::INFINITY, f64::min),
+                "signed_longitudinal_speed_max_m_s": samples.iter().map(|sample| sample.signed_longitudinal_speed_m_s).fold(f64::NEG_INFINITY, f64::max),
+                "maximum_angular_speed_deg_s": samples.iter().map(|sample| norm3(sample.angular_velocity_xyz_deg_s)).fold(0.0, f64::max),
+                "maximum_angular_acceleration_deg_s2": samples.iter().map(|sample| norm3(sample.angular_acceleration_xyz_deg_s2)).fold(0.0, f64::max),
+            })
+        };
+        result.insert(phase.to_owned(), value);
+    }
+    Value::Object(result)
+}
+
+fn norm3(values: [f64; 3]) -> f64 {
+    values.iter().map(|value| value * value).sum::<f64>().sqrt()
+}
+
+fn write_native_sample_csv(
+    output: &mut String,
+    scenario_id: &str,
+    from: &str,
+    to: &str,
+    profile_id: &str,
+    clearance: i128,
+    sample: &kernel::Native3dSample,
+) {
+    let mut fields = vec![
+        scenario_id.to_owned(),
+        from.to_owned(),
+        to.to_owned(),
+        profile_id.to_owned(),
+        clearance.to_string(),
+        sample.elapsed_ms.to_string(),
+        sample.phase.to_owned(),
+        sample.segment_index.to_string(),
+    ];
+    for values in [
+        sample.position_xyz_m,
+        sample.position_body_fixed_xyz_m,
+        sample.velocity_xyz_m_s,
+        sample.ground_velocity_xyz_m_s,
+        sample.acceleration_xyz_m_s2,
+        sample.thrust_direction_xyz,
+        sample.attitude_quaternion_xyzw[..3]
+            .try_into()
+            .expect("3 quaternion fields"),
+    ] {
+        fields.extend(values.map(|value| format!("{value:.12}")));
+    }
+    fields.push(format!("{:.12}", sample.attitude_quaternion_xyzw[3]));
+    let [roll, pitch, yaw] = quaternion_euler_degrees(sample.attitude_quaternion_xyzw);
+    fields.extend([roll, pitch, yaw].map(|value| format!("{value:.12}")));
+    fields.push(format!("{:.12}", sample.signed_longitudinal_speed_m_s));
+    fields.push(format!("{:.12}", sample.vertical_speed_m_s));
+    fields.extend(
+        sample
+            .angular_velocity_xyz_deg_s
+            .map(|value| format!("{value:.12}")),
+    );
+    fields.extend(
+        sample
+            .angular_acceleration_xyz_deg_s2
+            .map(|value| format!("{value:.12}")),
+    );
+    fields.push(
+        sample
+            .ground_heading_deg
+            .map(|value| format!("{value:.12}"))
+            .unwrap_or_default(),
+    );
+    fields.push(format!("{:.12}", sample.lateral_acceleration_m_s2));
+    fields.push(format!("{:.12}", sample.altitude_m));
+    fields.push(
+        axis_velocity_error_deg(sample)
+            .map(|value| format!("{value:.12}"))
+            .unwrap_or_default(),
+    );
+    output.push_str(
+        &fields
+            .iter()
+            .map(|field| csv_cell(field))
+            .collect::<Vec<_>>()
+            .join(","),
+    );
+    output.push('\n');
+}
+
+fn quaternion_euler_degrees([x, y, z, w]: [f64; 4]) -> [f64; 3] {
+    let roll = (2.0 * (w * x + y * z)).atan2(1.0 - 2.0 * (x * x + y * y));
+    let pitch = (2.0 * (w * y - z * x)).clamp(-1.0, 1.0).asin();
+    let yaw = (2.0 * (w * z + x * y)).atan2(1.0 - 2.0 * (y * y + z * z));
+    [roll.to_degrees(), pitch.to_degrees(), yaw.to_degrees()]
+}
+
+fn geographic_distance_m(radius_m: f64, lat1: i64, lon1: i64, lat2: i64, lon2: i64) -> f64 {
+    const RAD_PER_NDEG: f64 = std::f64::consts::PI / 180_000_000_000.0;
+    let (lat1, lon1, lat2, lon2) = (
+        lat1 as f64 * RAD_PER_NDEG,
+        lon1 as f64 * RAD_PER_NDEG,
+        lat2 as f64 * RAD_PER_NDEG,
+        lon2 as f64 * RAD_PER_NDEG,
+    );
+    let first = [lat1.cos() * lon1.cos(), lat1.cos() * lon1.sin(), lat1.sin()];
+    let last = [lat2.cos() * lon2.cos(), lat2.cos() * lon2.sin(), lat2.sin()];
+    let dot = first
+        .iter()
+        .zip(last)
+        .map(|(a, b)| a * b)
+        .sum::<f64>()
+        .clamp(-1.0, 1.0);
+    radius_m * dot.acos()
+}
+
+fn axis_velocity_error_deg(sample: &kernel::Native3dSample) -> Option<f64> {
+    let [x, y, z, w] = sample.attitude_quaternion_xyzw;
+    let forward = [
+        -2.0 * (x * z + y * w),
+        2.0 * (x * w - y * z),
+        -1.0 + 2.0 * (x * x + y * y),
+    ];
+    let speed = norm3(sample.ground_velocity_xyz_m_s);
+    if speed <= 1e-8 {
+        return None;
+    }
+    let cosine = forward
+        .iter()
+        .zip(sample.ground_velocity_xyz_m_s)
+        .map(|(axis, velocity)| axis * velocity)
+        .sum::<f64>()
+        / speed;
+    Some(cosine.clamp(-1.0, 1.0).acos().to_degrees())
+}
+
+fn quaternion_step_degrees(first: [f64; 4], second: [f64; 4]) -> f64 {
+    let dot = first
+        .iter()
+        .zip(second)
+        .map(|(a, b)| a * b)
+        .sum::<f64>()
+        .abs()
+        .clamp(0.0, 1.0);
+    2.0 * dot.acos().to_degrees()
+}
+
+fn csv_cell(value: &str) -> String {
+    if value.contains([',', '"', '\n']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_owned()
+    }
+}
+
+fn write_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
+    let columns = [
+        "scenario_id",
+        "from",
+        "to",
+        "profile_id",
+        "clearance_percent",
+        "clearance_applied_percent",
+        "requested_contour_altitude_m",
+        "actual_contour_min_altitude_m",
+        "contour_shortfall_m",
+        "duration_real_s",
+        "duration_simulated_s",
+        "gain_seconds_vs_c15",
+        "gain_percent_vs_c15",
+        "length_m",
+        "destination_geographic_distance_m",
+        "distance_gain_m_vs_c15",
+        "distance_gain_percent_vs_c15",
+        "minimum_altitude_m",
+        "maximum_altitude_m",
+        "minimum_contour_altitude_m",
+        "maximum_contour_altitude_m",
+        "max_surface_speed_m_s",
+        "max_vertical_speed_m_s",
+        "max_signed_longitudinal_speed_m_s",
+        "min_signed_longitudinal_speed_m_s",
+        "max_acceleration_m_s2",
+        "max_lateral_acceleration_m_s2",
+        "max_angular_speed_deg_s",
+        "max_angular_acceleration_deg_s2",
+        "maximum_axis_to_velocity_error_deg",
+        "minimum_surface_clearance_sampled_m",
+        "surface_clearance_status",
+        "acceleration_limit_status",
+        "endpoint_error_max_m",
+        "duration_scale",
+        "braking_margin",
+        "limitation",
+    ];
+    let mut output = columns.join(",");
+    output.push('\n');
+    for row in rows {
+        output.push_str(
+            &columns
+                .iter()
+                .map(|column| {
+                    let value = &row[*column];
+                    let text = match value {
+                        Value::String(value) => value.clone(),
+                        Value::Null => String::new(),
+                        _ => value.to_string(),
+                    };
+                    csv_cell(&text)
+                })
+                .collect::<Vec<_>>()
+                .join(","),
+        );
+        output.push('\n');
+    }
+    fs::write(path, output)
 }
 
 fn run_interactive(arguments: &[String]) -> Result<(), Box<dyn std::error::Error>> {
@@ -444,6 +1063,7 @@ impl Options {
             departure_ms: DEFAULT_DEPARTURE_MS,
             acceleration_mm_s2: DEFAULT_ACCELERATION_MM_S2,
             sample_step_ms: 1_000,
+            native_clearance_sweep: false,
         };
         while index < args.len() {
             let arg = &args[index];
@@ -472,9 +1092,10 @@ impl Options {
                 "--sample-step-ms" => {
                     options.sample_step_ms = value("--sample-step-ms", &mut index)?.parse()?
                 }
+                "--native-clearance-sweep" => options.native_clearance_sweep = true,
                 "--help" => {
                     println!(
-                        "--data DIR --captures DIR --output DIR --from NAME --to NAME --departure-ms MS --acceleration-mm-s2 MM/S2 --sample-step-ms MS"
+                        "--native-clearance-sweep --data DIR --captures DIR --output DIR --from NAME --to NAME --departure-ms MS --acceleration-mm-s2 MM/S2 --sample-step-ms MS"
                     );
                     std::process::exit(0);
                 }
@@ -1266,5 +1887,56 @@ mod local_3d_tests {
             azimuth_dot < 0.5,
             "different destinations from Baikonur must have distinct physical azimuths"
         );
+    }
+}
+
+#[cfg(test)]
+mod lot_b_tests {
+    use super::*;
+
+    fn sample(q: [f64; 4], velocity: [f64; 3]) -> kernel::Native3dSample {
+        kernel::Native3dSample {
+            elapsed_ms: 0,
+            position_xyz_m: [0.0; 3],
+            position_body_fixed_xyz_m: [0.0; 3],
+            velocity_xyz_m_s: velocity,
+            ground_velocity_xyz_m_s: velocity,
+            acceleration_xyz_m_s2: [0.0; 3],
+            thrust_direction_xyz: [0.0; 3],
+            attitude_quaternion_xyzw: q,
+            signed_longitudinal_speed_m_s: 0.0,
+            angular_velocity_xyz_deg_s: [0.0; 3],
+            angular_acceleration_xyz_deg_s2: [0.0; 3],
+            phase: "D4_xyz_route",
+            ground_heading_deg: None,
+            lateral_acceleration_m_s2: 0.0,
+            altitude_m: 0.0,
+            vertical_speed_m_s: 0.0,
+            segment_index: 0,
+        }
+    }
+
+    #[test]
+    fn compares_velocity_against_the_vessel_local_negative_z_axis() {
+        let half = std::f64::consts::FRAC_1_SQRT_2;
+        assert!(
+            axis_velocity_error_deg(&sample([0.0, 0.0, 0.0, 1.0], [0.0, 0.0, -5.0]))
+                .unwrap()
+                .abs()
+                < 1e-10
+        );
+        assert!(
+            axis_velocity_error_deg(&sample([0.0, half, 0.0, half], [-5.0, 0.0, 0.0]))
+                .unwrap()
+                .abs()
+                < 1e-10
+        );
+        assert!(
+            (axis_velocity_error_deg(&sample([0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 5.0])).unwrap()
+                - 180.0)
+                .abs()
+                < 1e-10
+        );
+        assert!(axis_velocity_error_deg(&sample([0.0, 0.0, 0.0, 1.0], [0.0; 3])).is_none());
     }
 }

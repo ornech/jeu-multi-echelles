@@ -43,6 +43,13 @@ func _run() -> void:
 	if view.local_3d_enabled.get_parent() != view.recalculate_button.get_parent():
 		_fail("the local 3d selector must remain visible beside Recalculate")
 		return
+	var saved_clearance: float = view.clearance.value
+	for requested_clearance in [1.0, 2.0, 5.0, 10.0, 15.0]:
+		view.clearance.value = requested_clearance
+		if view.clearance.value != requested_clearance:
+			_fail("calibrator must accept the requested contour clearance without a UI floor")
+			return
+	view.clearance.value = saved_clearance
 	for pair in [["Base de Baïkonour", "Base de Kourou"],
 			["Base de Baïkonour", "Base de Malindi"],
 			["Colonie de Shackleton", "Colonie de Malapert"],
