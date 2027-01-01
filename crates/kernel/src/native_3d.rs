@@ -24,12 +24,21 @@ pub struct Native3dSample {
     pub velocity_xyz_m_s: Vec3,
     pub ground_velocity_xyz_m_s: Vec3,
     pub acceleration_xyz_m_s2: Vec3,
+    pub tangential_acceleration_m_s2: f64,
+    pub normal_acceleration_m_s2: f64,
+    pub jerk_m_s3: f64,
+    pub distance_remaining_m: f64,
     pub thrust_direction_xyz: Vec3,
     pub attitude_quaternion_xyzw: [f64; 4],
+    pub local_pitch_deg: f64,
+    pub local_roll_deg: f64,
+    pub local_heading_deg: f64,
     pub signed_longitudinal_speed_m_s: f64,
     pub angular_velocity_xyz_deg_s: Vec3,
     pub angular_acceleration_xyz_deg_s2: Vec3,
     pub phase: &'static str,
+    pub d4_phase: Option<&'static str>,
+    pub speed_constraint: &'static str,
     pub ground_heading_deg: Option<f64>,
     pub lateral_acceleration_m_s2: f64,
     pub altitude_m: f64,
@@ -63,6 +72,14 @@ pub struct Native3dDiagnostic {
     pub minimum_signed_longitudinal_speed_m_s: f64,
     pub maximum_signed_longitudinal_speed_m_s: f64,
     pub maximum_acceleration_m_s2: f64,
+    pub maximum_jerk_m_s3: f64,
+    pub maximum_d4_jerk_m_s3: f64,
+    pub maximum_jerk_elapsed_ms: i64,
+    pub maximum_d4_jerk_elapsed_ms: Option<i64>,
+    pub intermediate_speed_reductions: usize,
+    pub braking_start_ms: Option<i64>,
+    pub braking_duration_ms: i64,
+    pub d4_altitude_range_m: f64,
     pub maximum_initial_departure_acceleration_m_s2: f64,
     pub maximum_lateral_acceleration_m_s2: f64,
     pub maximum_cross_track_m: f64,
@@ -81,6 +98,7 @@ pub struct Native3dDiagnostic {
     pub angular_acceleration_limit_deg_s2: f64,
     pub acceleration_limit_m_s2: f64,
     pub clearance_percent: i64,
+    pub d4_profile: &'static str,
     pub departure_lift_height_m: i64,
     pub departure_lift_duration_ms: i64,
     pub departure_transition_duration_ms: i64,
@@ -107,6 +125,7 @@ pub(crate) struct Native3dRequest {
     pub angular_velocity_limit_deg_s: f64,
     pub angular_acceleration_limit_deg_s2: f64,
     pub departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+    pub corrected_d4: bool,
 }
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
@@ -256,6 +275,45 @@ fn q_rotate(q: [f64; 4], vector: Vec3) -> Vec3 {
     );
     [rotated[0], rotated[1], rotated[2]]
 }
+
+fn local_attitude_angles(attitude: [f64; 4], position: Vec3, spin_axis: Vec3) -> [f64; 3] {
+    let up = unit(position);
+    let north_projection = sub(spin_axis, mul(up, dot(spin_axis, up)));
+    let north = if length(north_projection) > 1e-10 {
+        unit(north_projection)
+    } else {
+        unit(sub([1.0, 0.0, 0.0], mul(up, up[0])))
+    };
+    let east_axis = cross(spin_axis, up);
+    let east = if length(east_axis) > 1e-10 {
+        unit(east_axis)
+    } else {
+        unit(cross(spin_axis, north))
+    };
+    let forward = q_rotate(attitude, [0.0, 0.0, -1.0]);
+    let horizontal = sub(forward, mul(up, dot(forward, up)));
+    let pitch = dot(forward, up).clamp(-1.0, 1.0).asin().to_degrees();
+    let heading = if length(horizontal) > 1e-10 {
+        dot(horizontal, east)
+            .atan2(dot(horizontal, north))
+            .to_degrees()
+            .rem_euclid(360.0)
+    } else {
+        0.0
+    };
+    let horizon_up_projection = sub(up, mul(forward, dot(up, forward)));
+    let horizon_up = if length(horizon_up_projection) > 1e-10 {
+        unit(horizon_up_projection)
+    } else {
+        north
+    };
+    let reference_right = unit(cross(forward, horizon_up));
+    let vessel_up = q_rotate(attitude, [0.0, 1.0, 0.0]);
+    let roll = dot(vessel_up, reference_right)
+        .atan2(dot(vessel_up, horizon_up))
+        .to_degrees();
+    [pitch, roll, heading]
+}
 fn q_near(q: [f64; 4], reference: [f64; 4]) -> [f64; 4] {
     if q_dot(q, reference) < 0.0 {
         q.map(|value| -value)
@@ -351,11 +409,7 @@ fn turn_at(
     } else {
         (angle - ramp_angle_total) / maximum_rate
     };
-    let accel_deg_s2 = if angle <= ramp_angle_total {
-        maximum_acceleration
-    } else {
-        maximum_acceleration
-    };
+    let accel_deg_s2 = maximum_acceleration;
     let peak_deg_s = accel_deg_s2 * ramp_s;
     if elapsed_s < ramp_s {
         let t = elapsed_s.max(0.0);
@@ -437,22 +491,555 @@ fn departure_lift_at(height_m: f64, duration_s: f64, time_s: f64) -> Option<(f64
 struct Leg {
     first: Vec3,
     velocity: Vec3,
+    c2: Vec3,
     c3: Vec3,
     c4: Vec3,
     c5: Vec3,
     seconds: f64,
 }
 
+const GEOMETRY_SUBDIVISIONS: usize = 1_024;
+
+struct CurveLeg {
+    shape: Leg,
+    radius: Leg,
+}
+
+#[derive(Clone, Copy)]
+struct CurveState {
+    position: Vec3,
+    tangent: Vec3,
+    curvature: Vec3,
+}
+
+#[derive(Clone, Copy)]
+struct ArcNode {
+    distance_m: f64,
+    leg: usize,
+    u: f64,
+    curvature_m_inv: f64,
+}
+
+struct CurvePath {
+    legs: Vec<CurveLeg>,
+    nodes: Vec<ArcNode>,
+    total_distance_m: f64,
+}
+
+impl CurveLeg {
+    fn at(&self, u: f64) -> CurveState {
+        let u = u.clamp(0.0, 1.0);
+        let (raw, raw_d, raw_dd) = self.shape.at(u);
+        let ([radius, _, _], [radius_d, _, _], [radius_dd, _, _]) = self.radius.at(u);
+        let raw_length = length(raw).max(1e-12);
+        let direction = mul(raw, 1.0 / raw_length);
+        let raw_length_d = dot(direction, raw_d);
+        let direction_d = mul(sub(raw_d, mul(direction, raw_length_d)), 1.0 / raw_length);
+        let raw_length_dd =
+            (dot(raw_d, raw_d) + dot(raw, raw_dd) - raw_length_d * raw_length_d) / raw_length;
+        let direction_dd = add(
+            add(
+                mul(raw_dd, 1.0 / raw_length),
+                mul(raw_d, -2.0 * raw_length_d / raw_length.powi(2)),
+            ),
+            add(
+                mul(raw, -raw_length_dd / raw_length.powi(2)),
+                mul(raw, 2.0 * raw_length_d.powi(2) / raw_length.powi(3)),
+            ),
+        );
+        let position = mul(direction, radius);
+        let derivative = add(mul(direction_d, radius), mul(direction, radius_d));
+        let second = add(
+            add(mul(direction_dd, radius), mul(direction_d, 2.0 * radius_d)),
+            mul(direction, radius_dd),
+        );
+        let derivative_length = length(derivative).max(1e-12);
+        let tangent = mul(derivative, 1.0 / derivative_length);
+        let curvature = mul(
+            sub(second, mul(tangent, dot(second, tangent))),
+            1.0 / derivative_length.powi(2),
+        );
+        CurveState {
+            position,
+            tangent,
+            curvature,
+        }
+    }
+}
+
+impl CurvePath {
+    fn new(knots: &[Vec3], start_direction: Vec3) -> Result<Self, SpaceError> {
+        let mut tangents = alloc::vec![[0.0; 3]; knots.len()];
+        let first_length = length(sub(knots[1], knots[0]));
+        tangents[0] = mul(unit(start_direction), first_length);
+        for index in 1..knots.len() - 2 {
+            let before = length(sub(knots[index], knots[index - 1]));
+            let after = length(sub(knots[index + 1], knots[index]));
+            tangents[index] = mul(
+                unit(sub(knots[index + 1], knots[index - 1])),
+                (before + after) * 0.5,
+            );
+        }
+        let last = *knots.last().ok_or(SpaceError::BadAcceleration)?;
+        let final_leg_length = length(sub(last, knots[knots.len() - 2]));
+        tangents[knots.len() - 2] = mul(unit(last), -final_leg_length);
+        tangents[knots.len() - 1] = tangents[knots.len() - 2];
+        let first_up = unit(knots[0]);
+        let start_radius_slope = dot(tangents[0], first_up);
+        let mut legs = Vec::with_capacity(knots.len() - 1);
+        for index in 0..knots.len() - 1 {
+            let start_radius = length(knots[index]);
+            let end_radius = length(knots[index + 1]);
+            let radius_start_slope = if index == 0 { start_radius_slope } else { 0.0 };
+            let shape = if index == 0 {
+                let tangent = sub(tangents[0], mul(first_up, start_radius_slope));
+                Leg::new_with_accel(
+                    knots[index],
+                    knots[index + 1],
+                    tangents[index],
+                    tangents[index + 1],
+                    mul(
+                        first_up,
+                        -start_radius * length(tangent).powi(2) / start_radius.powi(2),
+                    ),
+                    [0.0; 3],
+                    1.0,
+                )
+            } else {
+                Leg::new(
+                    knots[index],
+                    knots[index + 1],
+                    tangents[index],
+                    tangents[index + 1],
+                    1.0,
+                )
+            };
+            let radius = Leg::new(
+                [start_radius, 0.0, 0.0],
+                [end_radius, 0.0, 0.0],
+                [radius_start_slope, 0.0, 0.0],
+                [0.0; 3],
+                1.0,
+            );
+            legs.push(CurveLeg { shape, radius });
+        }
+
+        let terminal_leg = legs.len() - 1;
+        let mut nodes = Vec::with_capacity(legs.len() * GEOMETRY_SUBDIVISIONS + 1);
+        let mut distance = 0.0;
+        let mut previous: Option<Vec3> = None;
+        for (leg_index, leg) in legs.iter().enumerate() {
+            for step in 0..=GEOMETRY_SUBDIVISIONS {
+                if leg_index > 0 && step == 0 {
+                    continue;
+                }
+                let u = step as f64 / GEOMETRY_SUBDIVISIONS as f64;
+                let state = leg.at(u);
+                if let Some(previous_position) = previous {
+                    distance += length(sub(state.position, previous_position));
+                }
+                previous = Some(state.position);
+                nodes.push(ArcNode {
+                    distance_m: distance,
+                    leg: leg_index,
+                    u,
+                    curvature_m_inv: length(state.curvature),
+                });
+            }
+        }
+        let terminal_start_m = nodes
+            .iter()
+            .find(|node| node.leg == terminal_leg - 1 && (node.u - 1.0).abs() < 1e-12)
+            .map(|node| node.distance_m)
+            .ok_or(SpaceError::BadAcceleration)?;
+        if distance <= 0.0 || terminal_start_m >= distance {
+            return Err(SpaceError::BadAcceleration);
+        }
+        Ok(Self {
+            legs,
+            nodes,
+            total_distance_m: distance,
+        })
+    }
+
+    fn at_distance(&self, distance_m: f64) -> CurveState {
+        let distance_m = distance_m.clamp(0.0, self.total_distance_m);
+        let upper = self
+            .nodes
+            .partition_point(|node| node.distance_m < distance_m)
+            .clamp(1, self.nodes.len() - 1);
+        let left = self.nodes[upper - 1];
+        let right = self.nodes[upper];
+        let span = (right.distance_m - left.distance_m).max(1e-12);
+        let fraction = ((distance_m - left.distance_m) / span).clamp(0.0, 1.0);
+        let (leg, u) = if left.leg == right.leg {
+            (right.leg, left.u + (right.u - left.u) * fraction)
+        } else {
+            (right.leg, right.u * fraction)
+        };
+        self.legs[leg].at(u)
+    }
+
+    fn leg_at_distance(&self, distance_m: f64) -> usize {
+        let upper = self
+            .nodes
+            .partition_point(|node| node.distance_m < distance_m)
+            .clamp(1, self.nodes.len() - 1);
+        self.nodes[upper].leg
+    }
+
+    fn node_at_distance(&self, distance_m: f64) -> ArcNode {
+        let upper = self
+            .nodes
+            .partition_point(|node| node.distance_m < distance_m)
+            .clamp(1, self.nodes.len() - 1);
+        let left = self.nodes[upper - 1];
+        let right = self.nodes[upper];
+        let span = (right.distance_m - left.distance_m).max(1e-12);
+        let fraction = ((distance_m - left.distance_m) / span).clamp(0.0, 1.0);
+        let (leg, u) = if left.leg == right.leg {
+            (right.leg, left.u + (right.u - left.u) * fraction)
+        } else {
+            (right.leg, right.u * fraction)
+        };
+        ArcNode {
+            distance_m,
+            leg,
+            u,
+            curvature_m_inv: length(self.legs[leg].at(u).curvature),
+        }
+    }
+}
+
+impl SpeedPlan {
+    fn build(
+        path: CurvePath,
+        initial_speed: f64,
+        acceleration_limit: f64,
+    ) -> Result<Self, SpaceError> {
+        let terminal_distance_m = (path.total_distance_m * 0.08).min(10_000.0);
+        if terminal_distance_m <= 0.0 || terminal_distance_m >= path.total_distance_m {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let terminal_start_m = path.total_distance_m - terminal_distance_m;
+        let mut main_nodes = path
+            .nodes
+            .iter()
+            .copied()
+            .take_while(|node| node.distance_m < terminal_start_m)
+            .collect::<Vec<_>>();
+        main_nodes.push(path.node_at_distance(terminal_start_m));
+        let terminal_start_index = main_nodes.len() - 1;
+        let tangential_plan_limit = acceleration_limit * 0.5;
+        let normal_plan_limit = acceleration_limit * 0.5;
+        let terminal_speed = (1.5 * tangential_plan_limit * terminal_distance_m).sqrt();
+        let mut distances = main_nodes
+            .iter()
+            .map(|node| node.distance_m)
+            .collect::<Vec<_>>();
+        let mut speed_caps = main_nodes
+            .iter()
+            .map(|node| {
+                if node.curvature_m_inv > 1e-14 {
+                    (normal_plan_limit / node.curvature_m_inv).sqrt()
+                } else {
+                    f64::INFINITY
+                }
+            })
+            .collect::<Vec<_>>();
+        let mut speed_constraints = speed_caps
+            .iter()
+            .map(|cap| {
+                if cap.is_finite() {
+                    "curvature"
+                } else {
+                    "propulsion"
+                }
+            })
+            .collect::<Vec<_>>();
+        let terminal_speed = terminal_speed.min(speed_caps[terminal_start_index]);
+        if initial_speed > speed_caps[0] * (1.0 + 1e-6) {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let global_cap = (initial_speed * initial_speed
+            + 2.0 * tangential_plan_limit * terminal_start_m)
+            .sqrt()
+            .max(terminal_speed);
+        for cap in &mut speed_caps {
+            *cap = cap.min(global_cap);
+        }
+        for (index, cap) in speed_caps.iter().enumerate() {
+            if !cap.is_finite() || *cap >= global_cap {
+                speed_constraints[index] = "propulsion";
+            }
+        }
+        let mut speeds = speed_caps.clone();
+        speeds[0] = initial_speed;
+        speeds[terminal_start_index] = terminal_speed;
+        speed_constraints[terminal_start_index] = "terminal_braking";
+        for _ in 0..8 {
+            for index in 0..terminal_start_index {
+                let ds = distances[index + 1] - distances[index];
+                let reachable =
+                    (speeds[index] * speeds[index] + 2.0 * tangential_plan_limit * ds).sqrt();
+                if reachable < speeds[index + 1] {
+                    speeds[index + 1] = reachable;
+                    speed_constraints[index + 1] = "propulsion";
+                }
+                if speed_caps[index + 1] < speeds[index + 1] {
+                    speeds[index + 1] = speed_caps[index + 1];
+                    speed_constraints[index + 1] = "curvature";
+                }
+            }
+            if speeds[terminal_start_index] + 1e-8 < terminal_speed {
+                return Err(SpaceError::BadAcceleration);
+            }
+            for index in (0..terminal_start_index).rev() {
+                let ds = distances[index + 1] - distances[index];
+                let reachable = (speeds[index + 1] * speeds[index + 1]
+                    + 2.0 * tangential_plan_limit * ds)
+                    .sqrt();
+                if reachable < speeds[index] {
+                    speeds[index] = reachable;
+                    speed_constraints[index] = speed_constraints[index + 1];
+                }
+                if speed_caps[index] < speeds[index] {
+                    speeds[index] = speed_caps[index];
+                    speed_constraints[index] = "curvature";
+                }
+            }
+            speeds[0] = initial_speed;
+            speeds[terminal_start_index] = terminal_speed;
+        }
+        if speeds
+            .iter()
+            .any(|speed| !speed.is_finite() || *speed <= 0.0)
+        {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let squared_speeds = speeds.iter().map(|speed| speed * speed).collect::<Vec<_>>();
+        let squared_speed_slopes =
+            monotone_slopes(&distances, &squared_speeds, terminal_distance_m);
+        let mut interval_times_s = Vec::with_capacity(distances.len());
+        let mut duration_s = 0.0;
+        for index in 0..distances.len() - 1 {
+            let dt = integrate_inverse_speed(
+                distances[index],
+                distances[index + 1],
+                distances[index + 1],
+                squared_speeds[index],
+                squared_speeds[index + 1],
+                squared_speed_slopes[index],
+                squared_speed_slopes[index + 1],
+            );
+            if !dt.is_finite() || dt <= 0.0 {
+                return Err(SpaceError::BadTime);
+            }
+            duration_s += dt;
+            interval_times_s.push(duration_s);
+        }
+        let terminal_duration_s = 3.0 * terminal_distance_m / terminal_speed;
+        Ok(Self {
+            path,
+            distances_m: core::mem::take(&mut distances),
+            squared_speeds,
+            squared_speed_slopes,
+            speed_constraints,
+            interval_times_s,
+            duration_s: duration_s + terminal_duration_s,
+            terminal_speed_m_s: terminal_speed,
+            terminal_duration_s,
+            acceleration_limit_m_s2: acceleration_limit,
+        })
+    }
+
+    fn q_at(&self, interval: usize, distance_m: f64) -> (f64, f64) {
+        let s0 = self.distances_m[interval];
+        let s1 = self.distances_m[interval + 1];
+        let span = s1 - s0;
+        let u = ((distance_m - s0) / span).clamp(0.0, 1.0);
+        let q0 = self.squared_speeds[interval];
+        let q1 = self.squared_speeds[interval + 1];
+        let m0 = self.squared_speed_slopes[interval];
+        let m1 = self.squared_speed_slopes[interval + 1];
+        let h00 = 2.0 * u.powi(3) - 3.0 * u.powi(2) + 1.0;
+        let h10 = u.powi(3) - 2.0 * u.powi(2) + u;
+        let h01 = -2.0 * u.powi(3) + 3.0 * u.powi(2);
+        let h11 = u.powi(3) - u.powi(2);
+        let q = h00 * q0 + h10 * span * m0 + h01 * q1 + h11 * span * m1;
+        let dq_du = (6.0 * u * u - 6.0 * u) * q0
+            + (3.0 * u * u - 4.0 * u + 1.0) * span * m0
+            + (-6.0 * u * u + 6.0 * u) * q1
+            + (3.0 * u * u - 2.0 * u) * span * m1;
+        (q.max(0.0), dq_du / span)
+    }
+
+    fn distance_at_time(&self, elapsed_s: f64) -> f64 {
+        let main_duration_s = *self.interval_times_s.last().unwrap_or(&0.0);
+        if elapsed_s >= main_duration_s {
+            let terminal_elapsed =
+                (elapsed_s - main_duration_s).clamp(0.0, self.terminal_duration_s);
+            let remaining_fraction = (1.0 - terminal_elapsed / self.terminal_duration_s).max(0.0);
+            return self.path.total_distance_m
+                - (self.path.total_distance_m - self.distances_m[self.distances_m.len() - 1])
+                    * remaining_fraction.powi(3);
+        }
+        let interval = self
+            .interval_times_s
+            .partition_point(|time| *time < elapsed_s);
+        let interval = interval.min(self.interval_times_s.len() - 1);
+        let start_time = if interval == 0 {
+            0.0
+        } else {
+            self.interval_times_s[interval - 1]
+        };
+        let wanted = elapsed_s - start_time;
+        let mut low = self.distances_m[interval];
+        let mut high = self.distances_m[interval + 1];
+        for _ in 0..32 {
+            let middle = (low + high) * 0.5;
+            let partial = integrate_inverse_speed(
+                self.distances_m[interval],
+                self.distances_m[interval + 1],
+                middle,
+                self.squared_speeds[interval],
+                self.squared_speeds[interval + 1],
+                self.squared_speed_slopes[interval],
+                self.squared_speed_slopes[interval + 1],
+            );
+            if partial < wanted {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        (low + high) * 0.5
+    }
+
+    fn state_at_time(&self, elapsed_s: f64) -> (f64, f64, f64, bool, bool, &'static str) {
+        let main_duration_s = *self.interval_times_s.last().unwrap_or(&0.0);
+        if elapsed_s >= main_duration_s {
+            let t = (elapsed_s - main_duration_s).clamp(0.0, self.terminal_duration_s);
+            let z = (1.0 - t / self.terminal_duration_s).max(0.0);
+            let speed = self.terminal_speed_m_s * z * z;
+            let tangential = -2.0 * self.terminal_speed_m_s / self.terminal_duration_s * z;
+            return (
+                self.path.total_distance_m
+                    - (self.path.total_distance_m - self.distances_m[self.distances_m.len() - 1])
+                        * z.powi(3),
+                speed,
+                tangential,
+                false,
+                true,
+                "terminal_conditions",
+            );
+        }
+        let distance = self.distance_at_time(elapsed_s);
+        let index = self.distances_m.partition_point(|value| *value < distance);
+        let interval = index.saturating_sub(1).min(self.distances_m.len() - 2);
+        let (q, dq_ds) = self.q_at(interval, distance);
+        let curve = self.path.at_distance(distance);
+        let normal_acceleration = q * length(curve.curvature);
+        let curvature_limited = normal_acceleration >= 0.45 * self.acceleration_limit_m_s2;
+        (
+            distance,
+            q.sqrt(),
+            dq_ds * 0.5,
+            curvature_limited,
+            false,
+            self.speed_constraints[interval],
+        )
+    }
+}
+
+fn monotone_slopes(distances: &[f64], values: &[f64], terminal_length_m: f64) -> Vec<f64> {
+    let mut slopes = alloc::vec![0.0; values.len()];
+    for index in 1..values.len() - 1 {
+        let h0 = distances[index] - distances[index - 1];
+        let h1 = distances[index + 1] - distances[index];
+        let d0 = (values[index] - values[index - 1]) / h0;
+        let d1 = (values[index + 1] - values[index]) / h1;
+        if d0 * d1 > 0.0 {
+            let w1 = 2.0 * h1 + h0;
+            let w2 = h1 + 2.0 * h0;
+            slopes[index] = (w1 + w2) / (w1 / d0 + w2 / d1);
+        }
+    }
+    let last = values.len() - 1;
+    slopes[last] = -4.0 * values[last] / (3.0 * terminal_length_m);
+    slopes
+}
+
+fn integrate_inverse_speed(
+    start: f64,
+    curve_end: f64,
+    end: f64,
+    q0: f64,
+    q1: f64,
+    m0: f64,
+    m1: f64,
+) -> f64 {
+    if end <= start {
+        return 0.0;
+    }
+    let span = curve_end - start;
+    let q_at = |s: f64| {
+        let u = ((s - start) / span).clamp(0.0, 1.0);
+        let h00 = 2.0 * u.powi(3) - 3.0 * u.powi(2) + 1.0;
+        let h10 = u.powi(3) - 2.0 * u.powi(2) + u;
+        let h01 = -2.0 * u.powi(3) + 3.0 * u.powi(2);
+        let h11 = u.powi(3) - u.powi(2);
+        (h00 * q0 + h10 * span * m0 + h01 * q1 + h11 * span * m1).max(1e-18)
+    };
+    let subdivisions = 8;
+    let h = (end - start) / subdivisions as f64;
+    let mut sum = 1.0 / q_at(start).sqrt() + 1.0 / q_at(end).sqrt();
+    for index in 1..subdivisions {
+        sum += if index % 2 == 0 { 2.0 } else { 4.0 } / q_at(start + h * index as f64).sqrt();
+    }
+    sum * h / 3.0
+}
+
+struct SpeedPlan {
+    path: CurvePath,
+    distances_m: Vec<f64>,
+    squared_speeds: Vec<f64>,
+    squared_speed_slopes: Vec<f64>,
+    speed_constraints: Vec<&'static str>,
+    interval_times_s: Vec<f64>,
+    duration_s: f64,
+    terminal_speed_m_s: f64,
+    terminal_duration_s: f64,
+    acceleration_limit_m_s2: f64,
+}
+
 impl Leg {
     fn new(first: Vec3, last: Vec3, v0: Vec3, v1: Vec3, seconds: f64) -> Self {
-        let d = sub(sub(last, first), mul(v0, seconds));
-        let v = mul(sub(v1, v0), seconds);
+        Self::new_with_accel(first, last, v0, v1, [0.0; 3], [0.0; 3], seconds)
+    }
+
+    fn new_with_accel(
+        first: Vec3,
+        last: Vec3,
+        v0: Vec3,
+        v1: Vec3,
+        a0: Vec3,
+        a1: Vec3,
+        seconds: f64,
+    ) -> Self {
+        let d = sub(
+            sub(sub(last, first), mul(v0, seconds)),
+            mul(a0, 0.5 * seconds * seconds),
+        );
+        let v = mul(sub(sub(v1, v0), mul(a0, seconds)), seconds);
+        let a = mul(sub(a1, a0), seconds * seconds);
         Self {
             first,
             velocity: v0,
-            c3: sub(mul(d, 10.0), mul(v, 4.0)),
-            c4: add(mul(d, -15.0), mul(v, 7.0)),
-            c5: sub(mul(d, 6.0), mul(v, 3.0)),
+            c2: mul(a0, 0.5 * seconds * seconds),
+            c3: add(sub(mul(d, 10.0), mul(v, 4.0)), mul(a, 0.5)),
+            c4: add(sub(mul(d, -15.0), mul(v, -7.0)), mul(a, -1.0)),
+            c5: add(sub(mul(d, 6.0), mul(v, 3.0)), mul(a, 0.5)),
             seconds,
         }
     }
@@ -461,24 +1048,24 @@ impl Leg {
         let p = add(
             add(self.first, mul(self.velocity, self.seconds * u)),
             add(
-                add(mul(self.c3, u.powi(3)), mul(self.c4, u.powi(4))),
-                mul(self.c5, u.powi(5)),
+                add(mul(self.c2, u.powi(2)), mul(self.c3, u.powi(3))),
+                add(mul(self.c4, u.powi(4)), mul(self.c5, u.powi(5))),
             ),
         );
         let v = add(
             self.velocity,
             mul(
                 add(
-                    add(mul(self.c3, 3.0 * u * u), mul(self.c4, 4.0 * u.powi(3))),
-                    mul(self.c5, 5.0 * u.powi(4)),
+                    add(mul(self.c2, 2.0 * u), mul(self.c3, 3.0 * u * u)),
+                    add(mul(self.c4, 4.0 * u.powi(3)), mul(self.c5, 5.0 * u.powi(4))),
                 ),
                 1.0 / self.seconds,
             ),
         );
         let a = mul(
             add(
-                add(mul(self.c3, 6.0 * u), mul(self.c4, 12.0 * u * u)),
-                mul(self.c5, 20.0 * u.powi(3)),
+                add(mul(self.c2, 2.0), mul(self.c3, 6.0 * u)),
+                add(mul(self.c4, 12.0 * u * u), mul(self.c5, 20.0 * u.powi(3))),
             ),
             1.0 / (self.seconds * self.seconds),
         );
@@ -487,7 +1074,132 @@ impl Leg {
 }
 
 impl Native3dRequest {
+    fn build_curvature_limited(self) -> Result<Native3dDiagnostic, SpaceError> {
+        if self.radius_m <= 0
+            || self.acceleration_mm_s2 <= 0
+            || self.sample_step_ms <= 0
+            || self.lift_height_m <= 0
+            || self.lift_duration_ms <= 0
+            || !self.initial_heading_deg.is_finite()
+            || self.angular_velocity_limit_deg_s <= 0.0
+            || self.angular_velocity_limit_deg_s > 30.0
+            || self.angular_acceleration_limit_deg_s2 <= 0.0
+            || self.angular_acceleration_limit_deg_s2 > 15.0
+            || !(0.0..=30.0).contains(&self.waypoint_offset_deg.abs())
+        {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let first = site(self.latitudes_ndeg[0], self.longitudes_ndeg[0]);
+        let last = site(self.latitudes_ndeg[1], self.longitudes_ndeg[1]);
+        let angle = dot(first, last).clamp(-1.0, 1.0).acos();
+        if angle < 1e-8 || angle > core::f64::consts::PI - 1e-7 {
+            return Err(SpaceError::SameBody);
+        }
+        let plane_normal = unit(cross(first, last));
+        let along = unit(sub(last, mul(first, dot(first, last))));
+        let radius = self.radius_m as f64;
+        let contour = radius * (1.0 + self.clearance_percent as f64 / 100.0);
+        let lift_height = self.lift_height_m as f64;
+        let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
+        if departure_lift_profile(lift_height, lift_seconds).is_none() {
+            return Err(SpaceError::BadAcceleration);
+        }
+        let mut knots = alloc::vec![mul(first, radius + lift_height)];
+        for fraction in [0.12_f64, 0.28, 0.50, 0.72, 0.88] {
+            let theta = angle * fraction;
+            let horizontal = add(mul(first, theta.cos()), mul(along, theta.sin()));
+            let shape = if fraction == 0.50 {
+                1.0
+            } else if fraction == 0.28 || fraction == 0.72 {
+                0.55
+            } else {
+                0.0
+            };
+            let lateral = self.waypoint_offset_deg.to_radians().tan() * shape;
+            knots.push(mul(
+                unit(add(horizontal, mul(plane_normal, lateral))),
+                contour,
+            ));
+        }
+        knots.push(mul(last, radius + lift_height));
+        knots.push(mul(last, radius));
+        let longitude = self.longitudes_ndeg[0] as f64 * RAD_PER_NDEG;
+        let east = [-longitude.sin(), longitude.cos(), 0.0];
+        let north = unit(cross(first, east));
+        let target_heading = dot(along, east)
+            .atan2(dot(along, north))
+            .to_degrees()
+            .rem_euclid(360.0);
+        let initial_heading = self.initial_heading_deg.rem_euclid(360.0);
+        let mut alignment_delta =
+            (target_heading - initial_heading + 180.0).rem_euclid(360.0) - 180.0;
+        if (alignment_delta + 180.0).abs() < 1e-9 {
+            alignment_delta = 180.0;
+        }
+        let alignment_seconds = turn_duration(
+            alignment_delta,
+            self.angular_velocity_limit_deg_s,
+            self.angular_acceleration_limit_deg_s2,
+        );
+        let route_start_s = lift_seconds + alignment_seconds;
+        let acceleration_limit = self.acceleration_mm_s2 as f64 / 1000.0;
+        let departure_position = mul(first, radius + lift_height);
+        let transition_peak_acceleration =
+            acceleration_limit.min(DEPARTURE_ACCELERATION_LIMIT_M_S2);
+        let transition_direction = self
+            .departure_transition_direction_xyz_body_fixed
+            .map(|direction| {
+                if (length(direction) - 1.0).abs() <= 1e-12 {
+                    direction
+                } else {
+                    unit(direction)
+                }
+            })
+            .unwrap_or_else(|| unit(sub(knots[1], departure_position)));
+        let (transition_end_position, transition_end_velocity, transition_end_acceleration) =
+            departure_transition_at(
+                departure_position,
+                transition_direction,
+                transition_peak_acceleration,
+                DEPARTURE_TRANSITION_S,
+            );
+        knots[0] = transition_end_position;
+        let path = CurvePath::new(&knots, transition_direction)?;
+        let plan = SpeedPlan::build(path, length(transition_end_velocity), acceleration_limit)?;
+        let _ = transition_end_acceleration;
+        let diagnostic = self.sample(
+            &[],
+            first,
+            last,
+            departure_position,
+            transition_direction,
+            transition_peak_acceleration,
+            plane_normal,
+            north,
+            east,
+            initial_heading,
+            target_heading,
+            alignment_delta,
+            alignment_seconds,
+            route_start_s,
+            Some(&plan),
+        )?;
+        if diagnostic.maximum_acceleration_m_s2 > acceleration_limit * (1.0 + 1e-6)
+            || diagnostic.minimum_altitude_m < -1e-9
+            || diagnostic
+                .endpoint_error_m
+                .iter()
+                .any(|error| *error > 0.01)
+        {
+            return Err(SpaceError::BadAcceleration);
+        }
+        Ok(diagnostic)
+    }
+
     pub(crate) fn build(self) -> Result<Native3dDiagnostic, SpaceError> {
+        if self.corrected_d4 {
+            return self.build_curvature_limited();
+        }
         if self.radius_m <= 0
             || self
                 .gravitational_parameter_thousands_m3_s2
@@ -629,6 +1341,7 @@ impl Native3dRequest {
                 alignment_delta,
                 alignment_seconds,
                 route_start_s,
+                None,
             )?;
             if diagnostic.minimum_altitude_m < -1e-6 {
                 return Err(SpaceError::NotConverged);
@@ -666,6 +1379,7 @@ impl Native3dRequest {
         alignment_delta: f64,
         alignment_seconds: f64,
         route_start_s: f64,
+        corrected: Option<&SpeedPlan>,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let lift_seconds = self.lift_duration_ms as f64 / 1000.0;
         let lift_height = self.lift_height_m as f64;
@@ -675,7 +1389,12 @@ impl Native3dRequest {
         for leg in legs {
             boundaries.push(boundaries.last().unwrap() + leg.seconds);
         }
-        let duration_ms = (boundaries.last().unwrap() * 1000.0).round() as i64;
+        let duration_s = transition_end_s
+            + corrected.map_or_else(
+                || legs.iter().map(|leg| leg.seconds).sum(),
+                |plan| plan.duration_s,
+            );
+        let duration_ms = (duration_s * 1000.0).round() as i64;
         let alignment_end_ms = (route_start_s * 1000.0).round() as i64;
         if duration_ms <= 0 || duration_ms > 86_400_000 {
             return Err(SpaceError::BadTime);
@@ -702,6 +1421,17 @@ impl Native3dRequest {
         let mut maximum_ground_speed = 0.0_f64;
         let mut maximum_angular_speed = 0.0_f64;
         let mut maximum_angular_acceleration = 0.0_f64;
+        let mut maximum_jerk = 0.0_f64;
+        let mut maximum_d4_jerk = 0.0_f64;
+        let mut maximum_jerk_elapsed_ms = 0_i64;
+        let mut maximum_d4_jerk_elapsed_ms = None;
+        let mut previous_acceleration: Option<Vec3> = None;
+        let mut previous_acceleration_ms: Option<i64> = None;
+        let mut in_intermediate_reduction = false;
+        let mut intermediate_speed_reductions = 0_usize;
+        let mut braking_start_ms = None;
+        let mut d4_min_altitude = f64::INFINITY;
+        let mut d4_max_altitude = f64::NEG_INFINITY;
         let mut travelled = 0.0;
         let mut previous_position: Option<Vec3> = None;
         // Denser independent validation detects excursions between exported samples.
@@ -725,7 +1455,7 @@ impl Native3dRequest {
         let mut previous_attitude_ms = 0_i64;
         loop {
             let time = at_ms as f64 / 1000.0;
-            let (body_p, body_v, body_a, segment, phase) = if time < lift_seconds {
+            let (body_p, body_v, body_a, segment, phase, d4_metrics) = if time < lift_seconds {
                 let (altitude, speed, acceleration) =
                     departure_lift_at(lift_height, lift_seconds, time)
                         .ok_or(SpaceError::BadAcceleration)?;
@@ -735,6 +1465,7 @@ impl Native3dRequest {
                     mul(first, acceleration),
                     0,
                     "D1_vertical_clearance",
+                    None,
                 )
             } else if time < route_start_s {
                 (
@@ -743,6 +1474,7 @@ impl Native3dRequest {
                     [0.0; 3],
                     1,
                     "D2_heading_alignment",
+                    None,
                 )
             } else if time < transition_end_s {
                 let (p, v, a) = departure_transition_at(
@@ -751,14 +1483,46 @@ impl Native3dRequest {
                     transition_peak_acceleration,
                     time - route_start_s,
                 );
-                (p, v, a, 2, "D3_departure_acceleration")
+                (p, v, a, 2, "D3_departure_acceleration", None)
+            } else if let Some(plan) = corrected {
+                let d4_time = (time - transition_end_s).clamp(0.0, plan.duration_s);
+                let (distance, speed, tangential, curvature_limited, terminal, plan_constraint) =
+                    plan.state_at_time(d4_time);
+                let curve = plan.path.at_distance(distance);
+                let normal_vec = mul(curve.curvature, speed * speed);
+                let normal = length(normal_vec);
+                let acceleration = add(mul(curve.tangent, tangential), normal_vec);
+                let d4_phase = if tangential > 1e-5 {
+                    "acceleration"
+                } else if tangential < -1e-5 {
+                    "braking"
+                } else {
+                    "transit"
+                };
+                let constraint = if terminal {
+                    "terminal_conditions"
+                } else if tangential < -1e-5 {
+                    plan_constraint
+                } else if curvature_limited {
+                    "curvature"
+                } else {
+                    "propulsion"
+                };
+                (
+                    curve.position,
+                    mul(curve.tangent, speed),
+                    acceleration,
+                    plan.path.leg_at_distance(distance) + 3,
+                    "D4_xyz_route",
+                    Some((distance, tangential, normal, constraint, d4_phase)),
+                )
             } else {
                 let segment = boundaries
                     .partition_point(|end| *end <= time)
                     .saturating_sub(1)
                     .min(legs.len() - 1);
                 let (p, v, a) = legs[segment].at(time - boundaries[segment]);
-                (p, v, a, segment + 3, "D4_xyz_route")
+                (p, v, a, segment + 3, "D4_xyz_route", None)
             };
             let spin = spin_at(at_ms);
             let position = rotate(body_p, spin);
@@ -772,7 +1536,69 @@ impl Native3dRequest {
                 ),
                 mul(cross([0.0, 0.0, 1.0], rotation_v), omega),
             );
+            let d4_tangential = d4_metrics
+                .map(|(_, tangential, _, _, _)| tangential)
+                .unwrap_or_else(|| {
+                    if length(body_v) > 1e-9 {
+                        dot(body_a, unit(body_v))
+                    } else {
+                        0.0
+                    }
+                });
+            let d4_normal = d4_metrics
+                .map(|(_, _, normal, _, _)| normal)
+                .unwrap_or_else(|| {
+                    (length(body_a).powi(2) - d4_tangential.powi(2))
+                        .max(0.0)
+                        .sqrt()
+                });
+            let distance_remaining = corrected
+                .zip(d4_metrics)
+                .map(|(plan, (distance, _, _, _, _))| plan.path.total_distance_m - distance)
+                .unwrap_or(0.0);
+            let d4_phase = d4_metrics.map(|(_, _, _, _, phase)| phase);
+            let speed_constraint = d4_metrics
+                .map(|(_, _, _, constraint, _)| constraint)
+                .unwrap_or("historical_spline_spacing");
+            let current_jerk = previous_acceleration
+                .zip(previous_acceleration_ms)
+                .filter(|(_, previous_ms)| at_ms > *previous_ms)
+                .map(|(previous, previous_ms)| {
+                    length(sub(acceleration, previous)) / ((at_ms - previous_ms) as f64 / 1000.0)
+                })
+                .unwrap_or(0.0);
+            if current_jerk > maximum_jerk {
+                maximum_jerk = current_jerk;
+                maximum_jerk_elapsed_ms = at_ms;
+            }
+            if phase == "D4_xyz_route" && current_jerk > maximum_d4_jerk {
+                maximum_d4_jerk = current_jerk;
+                maximum_d4_jerk_elapsed_ms = Some(at_ms);
+            }
+            previous_acceleration = Some(acceleration);
+            previous_acceleration_ms = Some(at_ms);
             let altitude = length(body_p) - self.radius_m as f64;
+            if phase == "D4_xyz_route" {
+                d4_min_altitude = d4_min_altitude.min(altitude);
+                d4_max_altitude = d4_max_altitude.max(altitude);
+                // The terminal constraint is propagated backwards through the speed
+                // envelope. Its first negative tangential acceleration is the actual
+                // planned brake onset; waiting for terminal_conditions would report
+                // only the final easing segment and hide the approach deceleration.
+                if d4_phase == Some("braking")
+                    && matches!(speed_constraint, "terminal_braking" | "terminal_conditions")
+                    && braking_start_ms.is_none()
+                {
+                    braking_start_ms = Some(at_ms);
+                }
+                let reducing = d4_phase == Some("braking")
+                    && speed_constraint != "terminal_braking"
+                    && braking_start_ms.is_none();
+                if reducing && !in_intermediate_reduction {
+                    intermediate_speed_reductions += 1;
+                }
+                in_intermediate_reduction = reducing;
+            }
             let up = unit(body_p);
             minimum = minimum.min(altitude);
             maximum_altitude = maximum_altitude.max(altitude);
@@ -780,7 +1606,12 @@ impl Native3dRequest {
             maximum_vertical_speed = maximum_vertical_speed.max(vertical_speed.abs());
             // `segment` includes the D1–D3 offset (+3); exclude the first D4 climb
             // from the pad and the final D4 descent to the dock when measuring contour.
-            if phase == "D4_xyz_route" && segment > 3 && segment < legs.len() + 1 {
+            let in_contour = if let Some(plan) = corrected {
+                segment > 3 && segment < plan.path.legs.len() + 1
+            } else {
+                segment > 3 && segment < legs.len() + 1
+            };
+            if phase == "D4_xyz_route" && in_contour {
                 minimum_contour_altitude = minimum_contour_altitude.min(altitude);
                 maximum_contour_altitude = maximum_contour_altitude.max(altitude);
             }
@@ -883,6 +1714,7 @@ impl Native3dRequest {
                 || at_ms == alignment_end_ms
                 || at_ms == transition_end_ms
             {
+                let local_angles = local_attitude_angles(attitude, position, [0.0, 0.0, 1.0]);
                 samples.push(Native3dSample {
                     elapsed_ms: at_ms,
                     position_xyz_m: position,
@@ -890,12 +1722,19 @@ impl Native3dRequest {
                     velocity_xyz_m_s: velocity,
                     ground_velocity_xyz_m_s: rotated_v,
                     acceleration_xyz_m_s2: acceleration,
+                    tangential_acceleration_m_s2: d4_tangential,
+                    normal_acceleration_m_s2: d4_normal,
+                    jerk_m_s3: current_jerk,
+                    distance_remaining_m: distance_remaining,
                     thrust_direction_xyz: if length(acceleration) > 1e-9 {
                         unit(acceleration)
                     } else {
                         [0.0; 3]
                     },
                     attitude_quaternion_xyzw: attitude,
+                    local_pitch_deg: local_angles[0],
+                    local_roll_deg: local_angles[1],
+                    local_heading_deg: local_angles[2],
                     signed_longitudinal_speed_m_s: dot(
                         q_rotate(attitude, [0.0, 0.0, -1.0]),
                         rotated_v,
@@ -903,6 +1742,8 @@ impl Native3dRequest {
                     angular_velocity_xyz_deg_s: angular_rate,
                     angular_acceleration_xyz_deg_s2: angular_acceleration,
                     phase,
+                    d4_phase,
+                    speed_constraint,
                     ground_heading_deg: heading,
                     lateral_acceleration_m_s2: lateral,
                     altitude_m: altitude,
@@ -959,6 +1800,18 @@ impl Native3dRequest {
             minimum_signed_longitudinal_speed_m_s: minimum_signed_longitudinal_speed,
             maximum_signed_longitudinal_speed_m_s: maximum_signed_longitudinal_speed,
             maximum_acceleration_m_s2: maximum,
+            maximum_jerk_m_s3: maximum_jerk,
+            maximum_d4_jerk_m_s3: maximum_d4_jerk,
+            maximum_jerk_elapsed_ms,
+            maximum_d4_jerk_elapsed_ms,
+            intermediate_speed_reductions,
+            braking_start_ms,
+            braking_duration_ms: braking_start_ms.map_or(0, |ms| duration_ms - ms),
+            d4_altitude_range_m: if d4_min_altitude.is_finite() {
+                d4_max_altitude - d4_min_altitude
+            } else {
+                0.0
+            },
             maximum_initial_departure_acceleration_m_s2: maximum_initial_departure_acceleration,
             maximum_lateral_acceleration_m_s2: maximum_lateral,
             maximum_cross_track_m: maximum_cross_track,
@@ -978,6 +1831,11 @@ impl Native3dRequest {
             angular_acceleration_limit_deg_s2: self.angular_acceleration_limit_deg_s2,
             acceleration_limit_m_s2: self.acceleration_mm_s2 as f64 / 1000.0,
             clearance_percent: self.clearance_percent as i64,
+            d4_profile: if corrected.is_some() {
+                "curvature_limited_speed_plan"
+            } else {
+                "historical_waypoint_spline"
+            },
             departure_lift_height_m: self.lift_height_m,
             departure_lift_duration_ms: self.lift_duration_ms,
             departure_transition_duration_ms: (DEPARTURE_TRANSITION_S * 1000.0) as i64,
@@ -1131,6 +1989,141 @@ mod tests {
             angular_velocity_limit_deg_s: 30.0,
             angular_acceleration_limit_deg_s2: 15.0,
             departure_transition_direction_xyz_body_fixed: None,
+            corrected_d4: false,
+        }
+    }
+
+    #[test]
+    fn corrected_d4_uses_contour_geometry_and_a_bounded_distance_speed_plan() {
+        let mut input = request(
+            [12_000_000_000, 18_000_000_000],
+            [-30_000_000_000, -20_000_000_000],
+            469_700,
+            0.0,
+        );
+        input.acceleration_mm_s2 = 49_050;
+        input.sample_step_ms = 100;
+        input.corrected_d4 = true;
+        let route = input.build().unwrap();
+        assert_eq!(route.d4_profile, "curvature_limited_speed_plan");
+        assert!(route.maximum_acceleration_m_s2 <= 49.05 + 1e-5);
+        assert!(route.minimum_altitude_m >= -1e-9);
+        assert!(
+            (route.minimum_contour_altitude_m - 70_455.0).abs() < 1.0,
+            "sampled contour minimum {} m",
+            route.minimum_contour_altitude_m
+        );
+        assert!(route.endpoint_error_m.iter().all(|error| *error < 0.01));
+        assert!(route.maximum_jerk_m_s3.is_finite());
+        let braking_start_ms = route.braking_start_ms.expect("terminal braking is planned");
+        let braking_start = route
+            .samples
+            .iter()
+            .find(|sample| sample.elapsed_ms == braking_start_ms)
+            .expect("braking timestamp must identify a sampled physical state");
+        assert_eq!(braking_start.d4_phase, Some("braking"));
+        assert!(braking_start.tangential_acceleration_m_s2 < 0.0);
+        assert!(matches!(
+            braking_start.speed_constraint,
+            "terminal_braking" | "terminal_conditions"
+        ));
+        assert!(route.braking_duration_ms > 0);
+        assert!(length(route.samples.last().unwrap().ground_velocity_xyz_m_s) < 1e-8);
+        assert!(
+            route
+                .samples
+                .last()
+                .unwrap()
+                .acceleration_xyz_m_s2
+                .iter()
+                .all(|value| value.is_finite())
+        );
+    }
+
+    #[test]
+    fn corrected_curve_joints_are_c2_in_position_tangent_and_curvature() {
+        let points = [
+            [4_000.0, 0.0, 0.0],
+            [4_100.0, 600.0, 200.0],
+            [3_800.0, 1_200.0, 400.0],
+            [3_300.0, 1_700.0, 700.0],
+        ];
+        let path = CurvePath::new(&points, unit(sub(points[1], points[0]))).unwrap();
+        for index in 0..path.legs.len() - 1 {
+            let left = path.legs[index].at(1.0);
+            let right = path.legs[index + 1].at(0.0);
+            assert!(
+                length(sub(left.position, right.position)) < 1e-8,
+                "position at join {index}: error={:?} left={:?} right={:?} raw_left={:?} raw_right={:?} radius_left={:?} radius_right={:?}",
+                sub(left.position, right.position),
+                left.position,
+                right.position,
+                path.legs[index].shape.at(1.0).0,
+                path.legs[index + 1].shape.at(0.0).0,
+                path.legs[index].radius.at(1.0).0,
+                path.legs[index + 1].radius.at(0.0).0
+            );
+            assert!(
+                length(sub(left.tangent, right.tangent)) < 1e-8,
+                "tangent at join {index}"
+            );
+            assert!(
+                length(sub(left.curvature, right.curvature)) < 1e-7,
+                "curvature at join {index}"
+            );
+        }
+    }
+
+    #[test]
+    fn corrected_d4_contour_sweep_keeps_d1_d3_and_has_no_unexplained_speed_reversal() {
+        let mut reference = request(
+            [12_000_000_000, 18_000_000_000],
+            [-30_000_000_000, -20_000_000_000],
+            469_700,
+            0.0,
+        );
+        reference.acceleration_mm_s2 = 49_050;
+        reference.sample_step_ms = 500;
+        reference.corrected_d4 = true;
+        let c15 = reference.build().unwrap();
+        for clearance in [1, 2, 5, 10] {
+            let mut input = request(
+                [12_000_000_000, 18_000_000_000],
+                [-30_000_000_000, -20_000_000_000],
+                469_700,
+                0.0,
+            );
+            input.acceleration_mm_s2 = 49_050;
+            input.sample_step_ms = 500;
+            input.clearance_percent = clearance;
+            input.departure_transition_direction_xyz_body_fixed =
+                Some(c15.departure_transition_direction_xyz_body_fixed);
+            input.corrected_d4 = true;
+            let route = input.build().unwrap();
+            let d1_d3 = |diagnostic: &Native3dDiagnostic| {
+                diagnostic
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .cloned()
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(d1_d3(&route), d1_d3(&c15), "clearance={clearance}");
+            assert!(route.maximum_acceleration_m_s2 <= 49.05 + 1e-5);
+            assert!(
+                route
+                    .samples
+                    .iter()
+                    .filter(|sample| sample.d4_phase == Some("braking"))
+                    .all(|sample| matches!(
+                        sample.speed_constraint,
+                        "curvature" | "terminal_braking" | "terminal_conditions"
+                    ))
+            );
+            assert!(
+                (route.minimum_contour_altitude_m - 469_700.0 * clearance as f64 / 100.0).abs()
+                    < 1e-5
+            );
         }
     }
 

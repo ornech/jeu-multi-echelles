@@ -41,10 +41,13 @@ mod kernel_snapshot;
 mod ledger;
 mod live;
 #[cfg(feature = "local-3d-experiment")]
+#[allow(clippy::float_arithmetic)] // Opt-in XYZ diagnostics require trigonometric vector math.
 mod local_3d;
 mod market;
 mod mine;
 #[cfg(feature = "local-3d-experiment")]
+#[allow(clippy::float_arithmetic, clippy::too_many_arguments)]
+// Opt-in XYZ route math and explicit diagnostic inputs.
 mod native_3d;
 mod needs;
 mod personal_items;

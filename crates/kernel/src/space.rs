@@ -1137,6 +1137,7 @@ impl Space {
 
     /// Independent XYZ surface route, confined to this opt-in diagnostic feature.
     #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn native_3d_route(
         &self,
         from: (EntityId, Option<EntityKind>),
@@ -1163,11 +1164,13 @@ impl Space {
             angular_acceleration_limit_deg_s2,
             self.ground_clearance_percent(),
             None,
+            false,
         )
     }
 
     /// Sweep-only variant that pins D3 while varying the exact D4 contour clearance.
     #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn native_3d_route_with_clearance(
         &self,
         from: (EntityId, Option<EntityKind>),
@@ -1182,6 +1185,7 @@ impl Space {
         angular_acceleration_limit_deg_s2: f64,
         clearance_percent: i128,
         departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+        corrected_d4: bool,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let first = self.attached(from.0, from.1)?;
         let last = self.attached(to.0, to.1)?;
@@ -1222,6 +1226,7 @@ impl Space {
             angular_velocity_limit_deg_s,
             angular_acceleration_limit_deg_s2,
             departure_transition_direction_xyz_body_fixed,
+            corrected_d4,
         }
         .build()
     }
@@ -1229,6 +1234,7 @@ impl Space {
     /// A diagnostic-only equatorial proxy with the same central separation as two real
     /// ground sites. The cloned attachment never enters the persistent world.
     #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::float_arithmetic)] // Converts orbital integer states for the local XYZ diagnostic.
     pub(crate) fn local_3d_template(
         &self,
         from: (EntityId, Option<EntityKind>),

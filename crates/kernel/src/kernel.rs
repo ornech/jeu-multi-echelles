@@ -11876,6 +11876,7 @@ impl Kernel {
 
     /// Native XYZ route for an isolated local calibration, never a live flight.
     #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
     pub fn navigation_diagnostic_native_3d(
         &self,
         from: EntityId,
@@ -11936,6 +11937,43 @@ impl Kernel {
             angular_acceleration_limit_deg_s2,
             clearance_percent,
             departure_transition_direction_xyz_body_fixed,
+            false,
+        )
+    }
+
+    /// Corrected D4 diagnostic using contour-constrained geometry and a curvature-limited speed plan.
+    #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn navigation_diagnostic_native_3d_corrected_with_clearance(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+        clearance_percent: i128,
+        departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route_with_clearance(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+            clearance_percent,
+            departure_transition_direction_xyz_body_fixed,
+            true,
         )
     }
 
