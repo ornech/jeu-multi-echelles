@@ -428,6 +428,12 @@ fn native_route_summary(
         .iter()
         .filter_map(axis_velocity_error_deg)
         .fold(0.0, f64::max);
+    let maximum_d4_axis_velocity_error_deg = route
+        .samples
+        .iter()
+        .filter(|sample| sample.phase == "D4_xyz_route")
+        .filter_map(axis_velocity_error_deg)
+        .fold(0.0, f64::max);
     let maximum_exported_attitude_step_deg = route
         .samples
         .windows(2)
@@ -471,6 +477,7 @@ fn native_route_summary(
         "max_angular_speed_deg_s": route.maximum_angular_speed_deg_s,
         "max_angular_acceleration_deg_s2": route.maximum_angular_acceleration_deg_s2,
         "maximum_axis_to_velocity_error_deg": maximum_axis_velocity_error_deg,
+        "maximum_d4_axis_to_velocity_error_deg": maximum_d4_axis_velocity_error_deg,
         "maximum_exported_attitude_step_deg": maximum_exported_attitude_step_deg,
         "minimum_surface_clearance_sampled_m": route.minimum_altitude_m,
         "surface_clearance_status": if route.minimum_altitude_m < -1e-9 { "outside_tolerance" } else { "within_1nm_numerical_tolerance" },
@@ -527,6 +534,7 @@ fn native_phase_measurements(route: &kernel::Native3dDiagnostic) -> Value {
                 "signed_longitudinal_speed_max_m_s": samples.iter().map(|sample| sample.signed_longitudinal_speed_m_s).fold(f64::NEG_INFINITY, f64::max),
                 "maximum_angular_speed_deg_s": samples.iter().map(|sample| norm3(sample.angular_velocity_xyz_deg_s)).fold(0.0, f64::max),
                 "maximum_angular_acceleration_deg_s2": samples.iter().map(|sample| norm3(sample.angular_acceleration_xyz_deg_s2)).fold(0.0, f64::max),
+                "maximum_axis_to_velocity_error_deg": samples.iter().filter_map(|sample| axis_velocity_error_deg(sample)).fold(0.0, f64::max),
             })
         };
         result.insert(phase.to_owned(), value);
@@ -705,6 +713,8 @@ fn write_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "max_angular_speed_deg_s",
         "max_angular_acceleration_deg_s2",
         "maximum_axis_to_velocity_error_deg",
+        "maximum_d4_axis_to_velocity_error_deg",
+        "maximum_exported_attitude_step_deg",
         "minimum_surface_clearance_sampled_m",
         "surface_clearance_status",
         "acceleration_limit_status",
