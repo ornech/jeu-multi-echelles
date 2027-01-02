@@ -36,9 +36,8 @@ const SHORTER_SHARE: i128 = 4;
 /// there, in this time; above, it flies its way nose ahead (JF, 2026-12-27).
 const RISE_NM: i128 = 3 * NM_PER_M;
 
-/// The last way to a berth, and the speed of a vessel when it starts it: 3.8 m/s of the world are
-/// about 328 km/h on a screen at k = 24. From
-/// there, the speed falls evenly to nothing.
+/// The last way to a berth starts 3 km from it at 2.8 m/s (JF, 2026-12-26: at most 250 km/h on
+/// a screen, at the k of that day). From there, the speed falls evenly to nothing.
 /// Before it, over the ground, a gentle end brakes at a steady thrust, flown in parts of about this
 /// time, at most this many.
 const STEP_MS: i128 = 8_000;
@@ -91,8 +90,8 @@ impl GroundKinematicProfile {
         fold_share: 40,
         longest_fold_ms: 168_000,
         braking_distance_nm: 0,
-        final_distance_nm: 1_000 * NM_PER_M,
-        final_entry_speed_um_s: 3_800_000,
+        final_distance_nm: 3_000 * NM_PER_M,
+        final_entry_speed_um_s: 2_800_000,
         final_step_count: 32,
     };
 
@@ -1397,18 +1396,29 @@ mod tests {
         std::eprintln!("J2 ground-clearance metrics written for 5, 10, 15, 20 and 25 percent");
     }
 
-    /// J3: compare arrival-only kinematic candidates while leaving the reference profile intact.
-    #[test]
-    fn j3_ground_kinematics_experiment_writes_curves() {
-        let reference = GroundKinematicProfile::REFERENCE;
-        let profiles = [
-            ("reference", reference),
-            ("historical_15pct", reference),
+    /// The base of the J3 candidates, spelled out so that a change of the reference profile
+    /// never moves them.
+    const J3_BASE: GroundKinematicProfile = GroundKinematicProfile {
+        rise_duration_ms: 60_000,
+        departure_climb_ratio: 2,
+        arrival_descent_ratio: 3,
+        held_thrust_tenths: 9,
+        fold_share: 40,
+        longest_fold_ms: 168_000,
+        braking_distance_nm: 0,
+        final_distance_nm: 1_000 * NM_PER_M,
+        final_entry_speed_um_s: 3_800_000,
+        final_step_count: 32,
+    };
+
+    fn j3_experimental_profiles() -> [(&'static str, GroundKinematicProfile); 13] {
+        [
+            ("final_1000m_entry_3_8", J3_BASE),
             (
                 "braking_3000m",
                 GroundKinematicProfile {
                     braking_distance_nm: 3_000 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1416,7 +1426,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 3_000 * NM_PER_M,
                     final_distance_nm: 500 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1424,7 +1434,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 3_000 * NM_PER_M,
                     final_distance_nm: 200 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1433,7 +1443,7 @@ mod tests {
                     braking_distance_nm: 3_000 * NM_PER_M,
                     final_distance_nm: 200 * NM_PER_M,
                     final_entry_speed_um_s: 2_800_000,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1442,7 +1452,7 @@ mod tests {
                     braking_distance_nm: 3_000 * NM_PER_M,
                     final_distance_nm: 200 * NM_PER_M,
                     final_step_count: 64,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1450,7 +1460,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 10_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1458,7 +1468,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 20_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1466,7 +1476,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 50_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1474,7 +1484,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 100_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1483,7 +1493,7 @@ mod tests {
                     braking_distance_nm: 100_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
                     held_thrust_tenths: 7,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1491,7 +1501,7 @@ mod tests {
                 GroundKinematicProfile {
                     braking_distance_nm: 150_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
             (
@@ -1500,10 +1510,65 @@ mod tests {
                     braking_distance_nm: 150_000 * NM_PER_M,
                     final_distance_nm: 100 * NM_PER_M,
                     held_thrust_tenths: 7,
-                    ..reference
+                    ..J3_BASE
                 },
             ),
-        ];
+        ]
+    }
+
+    #[test]
+    fn the_reference_profile_keeps_its_historical_values() {
+        let historical = GroundKinematicProfile {
+            rise_duration_ms: 60_000,
+            departure_climb_ratio: 2,
+            arrival_descent_ratio: 3,
+            held_thrust_tenths: 9,
+            fold_share: 40,
+            longest_fold_ms: 168_000,
+            braking_distance_nm: 0,
+            final_distance_nm: 3_000 * NM_PER_M,
+            final_entry_speed_um_s: 2_800_000,
+            final_step_count: 32,
+        };
+        assert_eq!(GroundKinematicProfile::REFERENCE, historical);
+        assert_eq!(DEFAULT_GROUND_CLEARANCE_PERCENT, 25);
+        assert_eq!(FINAL_MS, 2_142_857);
+    }
+
+    #[test]
+    fn the_j3_candidates_do_not_follow_the_reference_profile() {
+        let last_ways = j3_experimental_profiles().map(|(_, profile)| {
+            (
+                profile.final_distance_nm / NM_PER_M,
+                profile.final_entry_speed_um_s,
+            )
+        });
+        assert_eq!(
+            last_ways,
+            [
+                (1_000, 3_800_000),
+                (1_000, 3_800_000),
+                (500, 3_800_000),
+                (200, 3_800_000),
+                (200, 2_800_000),
+                (200, 3_800_000),
+                (100, 3_800_000),
+                (100, 3_800_000),
+                (100, 3_800_000),
+                (100, 3_800_000),
+                (100, 3_800_000),
+                (100, 3_800_000),
+                (100, 3_800_000),
+            ]
+        );
+    }
+
+    /// J3: compare arrival-only kinematic candidates while leaving the reference profile intact.
+    #[test]
+    fn j3_ground_kinematics_experiment_writes_curves() {
+        let reference = GroundKinematicProfile::REFERENCE;
+        let mut profiles = alloc::vec![("reference", reference), ("historical_15pct", reference)];
+        profiles.extend(j3_experimental_profiles());
         let body = Round::drawn(469_700, None);
         let bodies = [body];
         let base = |phase| move |t| orbit_motion(Some((469_700, 4_178_000, phase)), t);

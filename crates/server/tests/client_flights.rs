@@ -231,7 +231,7 @@ fn active_flight_projection_is_readable_by_the_following_client() {
     let profile = &value["flight"]["ground_profile_snapshot"];
     assert_eq!(profile["ground_clearance_percent"], "25");
     assert_eq!(profile["held_thrust_tenths"], "9");
-    assert_eq!(profile["final_entry_speed_um_s"], "3800000");
+    assert_eq!(profile["final_entry_speed_um_s"], "2800000");
     assert_eq!(profile["rise_duration_ms"], 60_000);
     assert!(value["flight"].get("route_decisions").is_none());
     serde_json::from_str::<protocol::message::ServerMessage>(&raw)

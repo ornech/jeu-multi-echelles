@@ -1050,8 +1050,7 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     let flight = flight_view(&kernel, start + 900_000).expect("the glide as a flight");
     // As any other trip: from as still as the station to as still as it, in half an hour, then
     // the slow last way to the berth.
-    // The active historical reference enters its 1 km finale at 3.8 m/s.
-    let docked = start + 1_800_000 + 2 * 1_000_000_000 / 3_800;
+    let docked = start + 1_800_000 + 2_142_857;
     assert!((docked - 60_000..=docked).contains(&flight.end_ms));
     assert_eq!(flight_view(&kernel, docked), None);
     let station = at(&kernel, docked);
