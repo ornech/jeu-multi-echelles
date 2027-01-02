@@ -565,7 +565,7 @@ pub(crate) fn handle(
             };
             let reached = world.reached.load(Ordering::SeqCst);
             let clock_ms = clock.now_ms();
-            let intent_tick = world.time.tick_at(clock_ms).max(reached);
+            let now = world.time.tick_at(clock_ms).max(reached);
             let Some(world_ms) = world
                 .time
                 .simulation_ms(clock_ms)
@@ -574,35 +574,25 @@ pub(crate) fn handle(
                 return refusal(request, "world.time_overflow");
             };
             // Catch up business ticks before recording any sub-tick physical transition.
-            if intent_tick > reached {
-                if let Err(error) = port.advance_to(intent_tick) {
+            if now > reached {
+                if let Err(error) = port.advance_to(now) {
                     return refusal(request, &error);
                 }
-                if let Err(error) = port.advance_port_police(intent_tick, world.time) {
+                if let Err(error) = port.advance_port_police(now, world.time) {
                     return refusal(request, &error);
                 }
-                world.settle(&mut **port, intent_tick);
-                world.reached.store(intent_tick, Ordering::SeqCst);
+                world.settle(&mut **port, now);
+                world.reached.store(now, Ordering::SeqCst);
             }
             if let Err(error) = port.advance_interactive_to(world_ms) {
                 return refusal(request, &error);
             }
+            // A flight event of the minute in progress is already written at the next tick:
+            // the command takes that tick too.
+            let intent_tick = now.max(port.last_fact_tick());
             let answer = submit(&mut **port, world.time, intent_tick, character, body, logs);
             if world.persist(&**port, None).is_err() {
                 return refusal(request, "world.persistence_io");
-            }
-            // An intent can advance the kernel past the advance task's current slice.
-            // Publish that reached tick while holding the same world lock so the next
-            // slice cannot try to advance behind the newly recorded facts.
-            if matches!(
-                answer,
-                ServerMessage::IntentResult {
-                    outcome: Outcome::Accepted,
-                    ..
-                }
-            ) && intent_tick > reached
-            {
-                world.reached.store(intent_tick, Ordering::SeqCst);
             }
             if let Some((previous, log)) = previous.zip(port.fact_log()) {
                 for fact in log.iter().skip(previous) {

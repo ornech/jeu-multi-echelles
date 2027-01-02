@@ -1091,6 +1091,29 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
 }
 
 #[test]
+fn p0_the_minute_in_progress_processed_early_records_no_arrival_to_come() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "p0-early-tick"))
+        .expect("departure accepted");
+    let end = flight_view(&kernel, ms(1)).expect("flight").end_ms;
+    let closing = u64::try_from((end + 59_999) / 60_000).unwrap();
+    kernel.advance_to(closing - 1).unwrap();
+    assert!(!kernel.advance_interactive_to(end - 1).unwrap());
+    // A command of that minute, dated from the tick that closes it.
+    let _ = kernel.submit_intent(closing, &order(&to, LIMIT / 2, "p0-early-command"));
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 0);
+    assert!(kernel.advance_interactive_to(end).unwrap());
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 1);
+    assert_eq!(
+        kernel.fact_log().iter().last().expect("arrival").tick(),
+        closing,
+        "the fact takes the tick that reaches the instant"
+    );
+}
+
+#[test]
 fn p0_flight_completion_is_recorded_once_at_its_physical_deadline() {
     let mut kernel = world();
     let snapshot = kernel.snapshot(0).expect("zero-state snapshot");

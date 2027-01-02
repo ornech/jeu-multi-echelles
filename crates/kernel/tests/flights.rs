@@ -115,7 +115,7 @@ fn bl_t05_fl_t02_the_control_values_are_found_again() {
         program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
         kernel.advance_to(108).expect("advanced");
         let (tick, arrival) = only(&kernel, "vessel.flight.arrived");
-        assert_eq!(tick, 107);
+        assert_eq!(tick, 108);
         close("arrival", arrival["arrived_at"], FLIGHT_MS, 20);
         close("burned", arrival["burned"], burned, 1);
         assert!(arrival["burned"] <= on_board);
@@ -157,7 +157,7 @@ fn bl_t05_fl_t02_the_control_values_are_found_again() {
     program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
     kernel.advance_to(19).expect("advanced");
     let (tick, dry) = only(&kernel, "vessel.flight.exhausted");
-    assert_eq!(tick, 18);
+    assert_eq!(tick, 19);
     for (name, expected) in [("x", -19_484_643), ("y", -6_127_978)] {
         close(name, dry[name], expected, 500);
     }
@@ -533,8 +533,8 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
         initial_stock: 100,
         initial_price: 1_000,
         production: 1,
-        period_ms: 107 * TICK_MS,
-        first_deadline_ms: 107 * TICK_MS,
+        period_ms: 108 * TICK_MS,
+        first_deadline_ms: 108 * TICK_MS,
         reference_demand: 0,
         reference_price: 1_000,
         demand_sensitivity: 0,
@@ -549,11 +549,9 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     for vessel in [31, AUBE] {
         program(&mut kernel, 0, vessel, P1, LIMIT).expect("programmed");
     }
-    kernel.advance_to(106).expect("advanced");
-    let before = kernel.fact_log().len();
-    // The market is due on the tick; the arrivals fall later in that same minute.
     kernel.advance_to(107).expect("advanced");
     assert!(facts(&kernel, "vessel.flight.arrived").is_empty());
+    let before = kernel.fact_log().len();
     kernel.advance_to(108).expect("advanced");
     let written: Vec<(String, u64, Option<i64>)> = kernel
         .fact_log()
@@ -567,7 +565,7 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
             (fact.fact_type().to_string(), fact.tick(), vessel)
         })
         .collect();
-    assert!(written.iter().all(|(_, tick, _)| *tick == 107));
+    assert!(written.iter().all(|(_, tick, _)| *tick == 108));
     let market = written
         .iter()
         .take_while(|(name, ..)| name.starts_with("market."))
@@ -611,7 +609,7 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     assert!(matches!(state(&kernel, AUBE), VesselState::InFlight { .. }));
     kernel.advance_to(44).expect("advanced");
     let (tick, arrival) = only(&kernel, "vessel.flight.arrived");
-    assert_eq!(tick, 43);
+    assert_eq!(tick, 44);
     assert!(arrival["arrived_at"] < 44 * TICK_MS);
 }
 

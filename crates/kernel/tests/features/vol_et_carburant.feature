@@ -79,8 +79,8 @@ Fonctionnalité: Vol et carburant
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Quand le monde avance jusqu'au tick 108
-      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 107
-      Et l'amarrage de "Aube" à "P1" est enregistré au tick 107
+      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 108
+      Et l'amarrage de "Aube" à "P1" est enregistré au tick 108
       Et "Aube" est à quai à "P1"
       Et le réservoir de "Aube" contient 19493 kg, à 1 kg près
       Et le carburant à bord et le carburant détruit de "Aube" totalisent 24000 kg
@@ -139,7 +139,7 @@ Fonctionnalité: Vol et carburant
       Étant donné le réservoir de "Aube" rempli de 1000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Quand le monde avance jusqu'au tick 19
-      Alors la panne sèche de "Aube" est enregistrée au tick 18, à l'heure 1120917 ms à 20 ms près
+      Alors la panne sèche de "Aube" est enregistrée au tick 19, à l'heure 1120917 ms à 20 ms près
       Et la position à la panne est x = -19484643 m et y = -6127978 m, à 500 m près
       Et la vitesse à la panne est x = 6437173 mm/s et y = 4053345 mm/s, à 1000 mm/s près
       Et le réservoir de "Aube" contient 0 kg

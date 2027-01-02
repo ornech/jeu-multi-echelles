@@ -110,5 +110,5 @@ Fonctionnalité: Pilotage AUTO et MANUEL
 
     Exemple: Le vol programmé de vol_et_carburant.feature est inchangé
       Quand le monde avance jusqu'au tick 108
-      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 107
+      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 108
       Et le réservoir de "Aube" contient 19493 kg, à 1 kg près

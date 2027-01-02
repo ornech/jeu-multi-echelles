@@ -13,6 +13,7 @@ use kernel::{
     EntityId, FactPayload, Intent, IntentBody, IntentRejection, Kernel, LogbookView, PositionView,
     QueryRefusal, Rest, VesselState, VesselView,
 };
+use protocol::message::{Outcome, ServerMessage, Signed, SubmitBody};
 use server::advance::{CATCH_UP_SLICE, period_ms};
 use server::clock::{Clock, ResumedClock};
 use server::connection::Server;
@@ -116,6 +117,42 @@ fn physical_flight_deadline_is_applied_between_business_ticks() {
     let after = probe.fact_count();
     server.advance_step().expect("idempotent second wake");
     assert_eq!(probe.fact_count(), after);
+
+    // A command of the same minute takes the tick that the arrival was written at.
+    let last_tick = || {
+        let kernel = probe.kernel.lock().unwrap();
+        kernel.fact_log().iter().last().expect("facts").tick()
+    };
+    let arrival_tick = last_tick();
+    assert_eq!(arrival_tick, business_tick.expect("reached tick") + 1);
+    *probe.control.lock().unwrap() =
+        Some(HashMap::from([(common::ACCOUNT.to_string(), character.0)]));
+    let mut client = open(&server, 1);
+    let reply = common::send(
+        &mut client,
+        &Signed::IntentSubmit(SubmitBody {
+            request: 1,
+            intent_id: "p0-after-arrival".into(),
+            intent: protocol::message::IntentBody {
+                kind: "character.rest.change".into(),
+                type_version: 1,
+                payload: serde_json::json!({ "asleep": true }),
+            },
+        }),
+    );
+    assert!(
+        matches!(
+            reply.send,
+            Some(ServerMessage::IntentResult {
+                outcome: Outcome::Accepted,
+                ..
+            })
+        ),
+        "{:?}",
+        reply.send
+    );
+    assert!(probe.fact_count() > after);
+    assert_eq!(last_tick(), arrival_tick);
 }
 
 #[test]

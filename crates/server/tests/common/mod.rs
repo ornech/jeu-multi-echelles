@@ -304,6 +304,10 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().next_interactive_due_ms()
     }
 
+    fn last_fact_tick(&self) -> u64 {
+        WorldPort::last_fact_tick(&*self.kernel.lock().unwrap())
+    }
+
     fn advance_interactive_to(&mut self, world_ms: i64) -> Result<bool, String> {
         WorldPort::advance_interactive_to(&mut *self.kernel.lock().unwrap(), world_ms)
     }

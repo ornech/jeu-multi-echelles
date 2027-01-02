@@ -34,6 +34,10 @@ pub struct QuestTerms {
 
 /// The world the server talks to. `Send` because the server is shared between tasks.
 pub trait WorldPort: Send {
+    /// The tick of the last fact written.
+    fn last_fact_tick(&self) -> u64 {
+        0
+    }
     fn fact_log(&self) -> Option<&kernel::FactLog> {
         None
     }
@@ -588,6 +592,13 @@ impl WorldTime {
 }
 
 impl WorldPort for Kernel {
+    fn last_fact_tick(&self) -> u64 {
+        Kernel::fact_log(self)
+            .iter()
+            .last()
+            .map_or(0, kernel::Fact::tick)
+    }
+
     fn fact_log(&self) -> Option<&kernel::FactLog> {
         Some(Kernel::fact_log(self))
     }

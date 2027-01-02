@@ -216,26 +216,26 @@ fn rs_t02_a_full_cycle_gives_the_expected_facts_at_the_expected_ticks() {
     expected.extend([
         (46, "vessel.refuel.completed", Some(refuel)),
         (46, "vessel.destination.programmed", Some(departure)),
-        // 5 835 309 ms of flight from 2 760 000 ms end during tick 143.
-        (143, "vessel.flight.arrived", None),
-        (143, "vessel.docking.completed", None),
+        // 5 835 309 ms of flight from 2 760 000 ms end during tick 144.
+        (144, "vessel.flight.arrived", None),
+        (144, "vessel.docking.completed", None),
         (
-            158,
+            159,
             "cargo.container.unloaded",
             Some(unloaded(9_001, 10_000)),
         ),
         (
-            173,
+            174,
             "cargo.container.unloaded",
             Some(unloaded(9_002, 10_000)),
         ),
         (
-            188,
+            189,
             "cargo.container.unloaded",
             Some(unloaded(9_003, 5_000)),
         ),
-        (188, "supply.call.due", Some(call(B, A, 0, 0))),
-        (188, "supply.call.assessed", Some(answer(0, 0))),
+        (189, "supply.call.due", Some(call(B, A, 0, 0))),
+        (189, "supply.call.assessed", Some(answer(0, 0))),
     ]);
     let shape: Vec<(u64, &str)> = found.iter().map(|e| (e.0, e.1.as_str())).collect();
     let wanted: Vec<(u64, &str)> = expected.iter().map(|e| (e.0, e.1)).collect();
@@ -313,11 +313,11 @@ fn an_empty_carrier_goes_where_the_goods_are_and_loads_there() {
     // A full tank: nothing to refuel.
     assert!(facts(&kernel, "vessel.refuel.completed").is_empty());
     assert_eq!(facts(&kernel, "vessel.destination.programmed").len(), 1);
-    // 5 835 309 ms of flight from 60 000 ms end during tick 98.
+    // 5 835 309 ms of flight from 60 000 ms end during tick 99.
     kernel.advance_to(99).expect("advanced");
     let due = facts(&kernel, "supply.call.due");
     assert_eq!(due.len(), 2);
-    assert_eq!((due[1].0, &due[1].1), (98, &call(B, A, 25_000, 0)));
+    assert_eq!((due[1].0, &due[1].1), (99, &call(B, A, 25_000, 0)));
     kernel.advance_to(114).expect("advanced");
     let purchases = facts(&kernel, "cargo.container.purchased");
     assert_eq!(purchases.len(), 1);

@@ -157,8 +157,7 @@ fn a_dry_tank_ends_the_circle() {
     let [(written, done)] = &ended[..] else {
         panic!("one end: {ended:?}")
     };
-    // The tank runs dry within the minute before `tick`.
-    assert_eq!((*written, done["burned"]), (tick - 1, held));
+    assert_eq!((*written, done["burned"]), (tick, held));
     assert_eq!(fuel(&kernel, time(tick)), 0);
 }
 

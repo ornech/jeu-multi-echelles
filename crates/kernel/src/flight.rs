@@ -3070,7 +3070,10 @@ impl Flight {
         } else {
             self.owed(due_tick, vessel, around).ok()?
         };
-        owed.tick = u64::try_from(at_ms.div_euclid(TICK_MS)).ok()?;
+        // The first tick that reaches the instant: nothing reacts to an event before it.
+        owed.tick = u64::try_from(at_ms)
+            .ok()?
+            .div_ceil(u64::try_from(TICK_MS).ok()?);
         owed.fact.fields.insert("event_ms".into(), at_ms);
         Some(owed)
     }

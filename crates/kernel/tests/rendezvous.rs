@@ -130,7 +130,7 @@ fn rv_t01_the_control_values_are_found_again() {
     join(&mut kernel, 20, number(SECOURS), number(AUBE), LIMIT).expect("programmed");
     kernel.advance_to(118).expect("advanced");
     let (tick, done) = only(&kernel, COMPLETED);
-    assert_eq!(tick, 47);
+    assert_eq!(tick, 48);
     close("duration", done["arrived_at"] - time(20), 1_646_007, 20);
     close("burned", done["burned"], 1_660, 1);
     for vessel in [AUBE, SECOURS] {
@@ -145,7 +145,7 @@ fn rv_t01_the_control_values_are_found_again() {
     join(&mut kernel, 20, number(SECOURS), number(AUBE), LIMIT).expect("programmed");
     kernel.advance_to(36).expect("advanced");
     let (tick, dry) = only(&kernel, EXHAUSTED);
-    assert_eq!(tick, 35);
+    assert_eq!(tick, 36);
     close("dry", dry["dry_at"], 2_101_026, 20);
     assert_eq!(dry["burned"], 1_000);
 }
@@ -719,7 +719,7 @@ fn rv_t07_a_rendezvous_short_of_fuel_ends_with_a_distress_call() {
         .iter()
         .map(|call| (call.vessel, call.since_ms))
         .collect();
-    assert_eq!(calls, [(EntityId(SECOURS), time(35))]);
+    assert_eq!(calls, [(EntityId(SECOURS), time(36))]);
 }
 
 /// Section 3.4: leaving for a rendezvous erases the destination programmed at the berth.

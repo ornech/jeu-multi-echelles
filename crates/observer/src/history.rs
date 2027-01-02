@@ -482,13 +482,7 @@ fn vessel_point(
     VesselPoint {
         t_ms,
         station,
-        // A course starting within the minute of the tick cannot answer at its start: read its end.
-        carburant: replay
-            .fuel_on_board(id, time)
-            .or_else(|_| {
-                replay.fuel_on_board(id, time + TickDuration::REGION_DEFAULT_MS.cast_signed() - 1)
-            })
-            .ok(),
+        carburant: replay.fuel_on_board(id, time).ok(),
         caissons,
     }
 }

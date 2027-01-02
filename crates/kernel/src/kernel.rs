@@ -325,6 +325,8 @@ pub struct Kernel {
     unreported: Reactions,
     /// The last tick the world was advanced to: the tick of the derived readings.
     reached: u64,
+    /// The instant of the world given to `advance_interactive_to` since the last `advance_to`.
+    instant_ms: Option<i64>,
     /// Time scale of the last advance, used to turn real durations into ticks (not a fact).
     door_clock: (u64, u64),
 }
@@ -383,6 +385,7 @@ impl Kernel {
             log: LiveLog::new(region),
             unreported: Reactions::default(),
             reached: 0,
+            instant_ms: None,
             door_clock: (0, 0),
         }
     }
@@ -423,6 +426,7 @@ impl Kernel {
             log: LiveLog::with_header(region, header),
             unreported: Reactions::default(),
             reached: 0,
+            instant_ms: None,
             door_clock: (0, 0),
         }
     }
@@ -853,6 +857,7 @@ impl Kernel {
             log: LiveLog::restore(snapshot, log, expected_head)?,
             unreported: Reactions::default(),
             reached: 0,
+            instant_ms: None,
             door_clock: (0, 0),
         })
     }
@@ -9138,6 +9143,8 @@ impl Kernel {
             let error = FactLogError::TickWentBackwards { last, given: tick };
             return Err(SubmitError::Log(error));
         }
+        // Advancing the world says that its clock has reached that tick.
+        self.instant_ms = None;
         self.reach(tick).map_err(SubmitError::Log)?;
         self.reached = self.reached.max(tick);
         Ok(core::mem::take(&mut self.unreported))
@@ -9146,6 +9153,7 @@ impl Kernel {
     /// Flight transitions due between region ticks, without running economic deadlines.
     /// Their exact world time is retained in the fact; a replay sees the same transition once.
     pub fn advance_interactive_to(&mut self, world_ms: i64) -> Result<bool, SubmitError> {
+        self.instant_ms = Some(world_ms);
         let mut changed = false;
         let registry = self.catalog().ledger_registry();
         loop {
@@ -9176,10 +9184,19 @@ impl Kernel {
 
     fn flight_due(&self, tick: u64) -> Option<ComponentFact> {
         let state = self.log.state();
-        let legacy = state.flight_due(tick);
-        let precise = i64::try_from(tick)
+        let end = i64::try_from(tick)
             .ok()
-            .and_then(|at| at.checked_mul(flight::TICK_MS))
+            .and_then(|at| at.checked_mul(flight::TICK_MS));
+        // The tick of the minute in progress can be processed early, for a command received
+        // after an event of that minute: what flights have not reached yet stays owed.
+        let early = self.instant_ms.filter(|&now| {
+            end.is_some_and(|end| (end.saturating_sub(flight::TICK_MS)..end).contains(&now))
+        });
+        let legacy = state
+            .flight_due(tick)
+            .filter(|due| early.is_none() || due.tick < tick);
+        let precise = early
+            .or(end)
             .and_then(|through| {
                 state
                     .flight
@@ -9190,7 +9207,7 @@ impl Kernel {
                 due
             });
         match (precise, legacy) {
-            (Some(precise), Some(legacy)) if legacy.tick <= precise.tick => Some(legacy),
+            (Some(precise), Some(legacy)) if legacy.tick < precise.tick => Some(legacy),
             (Some(precise), _) => Some(precise),
             (_, legacy) => legacy,
         }
@@ -9363,22 +9380,11 @@ impl Kernel {
             }
             let station_due = self.market().next_due(tick, self.population());
             let flight_due = self.flight_due(tick);
-            // A physical event between two business boundaries follows every service due
-            // at the start of its own tick, but precedes services at the next boundary.
-            let flight_order_tick = flight_due.as_ref().map(|due| {
-                if due.fact.fields.get("event_ms").is_some_and(|at| {
-                    i128::from(*at) > i128::from(due.tick) * i128::from(flight::TICK_MS)
-                }) {
-                    due.tick.saturating_add(1)
-                } else {
-                    due.tick
-                }
-            });
             let others = station_due
                 .as_ref()
                 .map(|due| due.tick)
                 .into_iter()
-                .chain(flight_order_tick)
+                .chain(flight_due.as_ref().map(|due| due.tick))
                 .min();
             // A service acts at a tick once nothing else is owed at it; at one tick, the
             // rescue services before the supply services.
