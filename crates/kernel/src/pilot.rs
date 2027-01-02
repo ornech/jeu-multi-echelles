@@ -203,4 +203,29 @@ pub struct PilotFlight {
     pub emerged: bool,
     /// A tug keeps the vessel off the ground and brings it to its destination.
     pub assisted: bool,
+    /// Local diagnostic profile used to construct this projection.
+    pub ground_profile_id: String,
+    pub ground_clearance_percent: i128,
+    pub braking_distance_m: i128,
+    pub final_distance_m: i128,
+    pub held_thrust_tenths: i128,
+    /// Full local diagnostic configuration observed when the flight is first projected.
+    pub ground_profile_snapshot: GroundProfileSnapshot,
+}
+
+/// Route parameters for diagnostic capture. They do not form part of the world facts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroundProfileSnapshot {
+    pub id: String,
+    pub ground_clearance_percent: i128,
+    pub rise_duration_ms: i64,
+    pub departure_climb_ratio: i128,
+    pub arrival_descent_ratio: i128,
+    pub held_thrust_tenths: i128,
+    pub fold_share: i64,
+    pub longest_fold_ms: i64,
+    pub braking_distance_nm: i128,
+    pub final_distance_nm: i128,
+    pub final_entry_speed_um_s: i128,
+    pub final_step_count: i128,
 }

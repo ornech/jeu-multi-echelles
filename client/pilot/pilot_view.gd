@@ -50,6 +50,7 @@ const PanelKeys := preload("res://pilot/mfd/panel_button.gd")
 const Cabin := preload("res://pilot/cabin.gd")
 const CockpitSound := preload("res://pilot/cockpit_sound.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
+const FlightCapture := preload("res://pilot/flight_capture.gd")
 const Circling := preload("res://pilot/circling.gd")
 const Motion := preload("res://pilot/motion.gd")
 const Combat := preload("res://pilot/combat.gd")
@@ -125,6 +126,9 @@ var _images_s := 0.0
 var _notice_until_ms := 0
 ## When the answer to the last order leaves the pages; 0 without one.
 var _answer_until_ms := 0
+## Local diagnostic only; absent in normal play.
+var _capture: FlightCapture
+var _capture_departure_ms := -1
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -132,11 +136,15 @@ func _init(catalogue: RefCounted) -> void:
 	theme = Theme.new()
 	theme.default_font = InstrumentFont.PANEL
 	settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+	if OS.get_environment("SILLAGE_NAV_CAPTURE") == "1":
+		_capture = FlightCapture.new()
+		sky.decision_trace_enabled = true
 	var back := ColorRect.new()
 	back.color = FRAME
 	add_child(back)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	windshield = Windshield.new(settings)
+	windshield.capture_enabled = _capture != null
 	add_child(windshield)
 	near_field = NearField.new(settings.hull_light, settings.bases)
 	add_child(near_field)
@@ -226,6 +234,8 @@ func _show_hint() -> void:
 
 func _exit_tree() -> void:
 	_arm(false)
+	if _capture != null:
+		_capture.stop()
 
 
 ## Shows the attacks `fight` plays, from the cockpit and from the turret.
@@ -481,6 +491,7 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	var moored := sky.moored()
 	var cut_short := sky.cut_short
 	sky.take_pilot(message, now_ms)
+	_capture_projection(message)
 	if known and sky.on():
 		if sky.moored() != moored:
 			_say("release" if moored else "clamp")
@@ -506,8 +517,26 @@ func take_systems(message: Dictionary, now_ms: int) -> void:
 	if message.get("state") == "on":
 		_resume_feed()
 	sky.take_systems(message, now_ms)
+	_capture_projection(message)
 	_follow_lever(now_ms)
 	_refresh_keys()
+
+
+## The first projection of a departure freezes the complete flight and profile for this capture.
+func _capture_projection(message: Dictionary) -> void:
+	if _capture == null or message.get("state") != "on":
+		return
+	var flight: Dictionary = message.get("flight", {})
+	if not flight.is_empty():
+		var departure_ms := int(flight.get("departure_ms", -1))
+		if departure_ms >= 0 and departure_ms != _capture_departure_ms:
+			_capture_departure_ms = departure_ms
+			_capture.begin(flight, str(message.get("frame", "")), sky.time_rate)
+	elif _capture.active():
+		if sky.moored():
+			_capture.finish("docked")
+		elif sky.cut_short:
+			_capture.finish("flight_interrupted")
 
 
 func _resume_feed() -> void:
@@ -622,6 +651,9 @@ func take_radar(message: Dictionary) -> bool:
 ## The agent has ended: the time stops at the last message, the MFDs say so.
 func end() -> void:
 	sky.stopped = true
+	if _capture != null and _capture.active():
+		_capture.finish("feed_interrupted")
+		_capture_departure_ms = -1
 	for unit in units:
 		unit.screen.ended = true
 	radar.end()
@@ -830,10 +862,20 @@ func _process(delta: float) -> void:
 	var angle := field_of_view()
 	_follow_circle(now)
 	if visible and sky.on():
+		if _capture != null and _capture.active():
+			sky.nose_decision = {}
+			sky.horizon_decision = {}
 		windshield.turn = look
 		windshield.camera.fov = angle
 		glass.scene = windshield.show_sky(sky, now)
+		if _capture != null and _capture.active():
+			_capture.sample_frame(sky, windshield, glass.scene, now,
+					"turret" if manned else "board" if at_board else "cockpit")
+		elif _capture != null and sky.moored():
+			_capture.stage_predeparture(sky, windshield, now)
 		_play_jump(now)
+	elif _capture != null and _capture.active():
+		_capture.not_rendered()
 	if combat != null and visible:
 		combat.moored = sky.on() and sky.moored()
 		_watch(now)

@@ -8,6 +8,8 @@
 #![no_std]
 
 extern crate alloc;
+#[cfg(any(feature = "local-3d-experiment", test))]
+extern crate std;
 
 mod canonical;
 mod cargo;
@@ -38,8 +40,15 @@ mod kernel;
 mod kernel_snapshot;
 mod ledger;
 mod live;
+#[cfg(feature = "local-3d-experiment")]
+#[allow(clippy::float_arithmetic)] // Opt-in XYZ diagnostics require trigonometric vector math.
+mod local_3d;
 mod market;
 mod mine;
+#[cfg(feature = "local-3d-experiment")]
+#[allow(clippy::float_arithmetic, clippy::too_many_arguments)]
+// Opt-in XYZ route math and explicit diagnostic inputs.
+mod native_3d;
 mod needs;
 mod personal_items;
 mod pilot;
@@ -71,6 +80,14 @@ mod time;
 mod trajectory;
 mod vector;
 mod zero_state;
+
+#[cfg(feature = "local-3d-experiment")]
+pub use local_3d::{Local3dDiagnostic, Local3dSample};
+#[cfg(feature = "local-3d-experiment")]
+pub use native_3d::{
+    D4Timing, Native3dDiagnostic, Native3dSample, TerminalApproach, TerminalApproachCalibration,
+    TerminalApproachObservation, TerminalPhase, TerminalPhaseTracker,
+};
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{
@@ -137,8 +154,9 @@ pub use personal_items::{
     PersonalItemInstance, PersonalItemType, PersonalItems, initial_uniform_item,
 };
 pub use pilot::{
-    PilotCircle, PilotContainer, PilotDestination, PilotEstablishment, PilotFlight, PilotImage,
-    PilotJump, PilotOrbit, PilotVessel, PilotView, PropulsionEngineView, PropulsionLevelView,
+    GroundProfileSnapshot, PilotCircle, PilotContainer, PilotDestination, PilotEstablishment,
+    PilotFlight, PilotImage, PilotJump, PilotOrbit, PilotVessel, PilotView, PropulsionEngineView,
+    PropulsionLevelView,
 };
 pub use population::{Cohort, Population, PopulationError};
 pub use port_incident::{Gravity, PortPolice, PortPresence, PortSanction, PortShot, PortVictim};
@@ -171,6 +189,7 @@ pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
 };
+pub use route::{DepartureCalibration, GroundKinematicProfile};
 pub use routine::RoutineAt;
 pub use rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, Condition, DeclaredFact, Emission, Emitter,
@@ -183,6 +202,10 @@ pub use shipyard::{EquipmentOffer, ShipyardError, VesselOffer};
 pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,
     replay, replay_from_snapshot, state_hash, verify_prefix,
+};
+pub use space::{
+    NavigationDiagnostic, NavigationDiagnosticBody, NavigationDiagnosticSample,
+    NavigationDiagnosticSegment, NavigationDiagnosticStage, NavigationRouteDecision,
 };
 pub use space::{OrbitalPoint, SpaceError, TravelEstimate};
 pub use speech::{Occasion, SpeechMemory, Utterance};

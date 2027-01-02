@@ -2,6 +2,7 @@
 //! `Connection` state machine. Shared by `server run` and the end-to-end tests.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use protocol::message::{Outcome, ServerMessage, ViewContent};
@@ -11,6 +12,10 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::connection::Server;
 use crate::logging::{Category, Level, Logs};
+
+/// Projection cadence in real time. It is independent of the 60-second business tick and of
+/// the simulation-time factor. Commands are handled immediately by the WebSocket branch.
+pub const PROJECTION_PERIOD_MS: u64 = 2_500;
 
 /// Accepts connections forever; returns only on a listener error.
 pub async fn serve(
@@ -74,6 +79,9 @@ pub async fn serve_with_logs(
             // (specs/noyau/radar-de-bord.md, section 3.3); only the last one is read.
             let mut ticks = server.subscribe_ticks();
             ticks.mark_unchanged();
+            let mut publication =
+                tokio::time::interval(Duration::from_millis(PROJECTION_PERIOD_MS));
+            publication.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             let mut signals = server.subscribe_signals();
             let mut last_port = None;
             loop {
@@ -97,11 +105,19 @@ pub async fn serve_with_logs(
                         }
                         continue;
                     }
-                    changed = ticks.changed() => {
-                        if changed.is_err() {
+                    available = async {
+                        tokio::select! {
+                            _ = publication.tick() => true,
+                            changed = ticks.changed() => changed.is_ok(),
+                        }
+                    } => {
+                        if !available {
                             break;
                         }
-                        let tick = *ticks.borrow_and_update();
+                        let _ = *ticks.borrow_and_update();
+                        let Some((tick, world_ms)) = server.projection_time() else {
+                            continue;
+                        };
                         // Then what the character perceives aboard
                         // (specs/noyau/bord-du-vaisseau.md, section 3.1).
                         let port_key = conn.port_key();
@@ -126,11 +142,11 @@ pub async fn serve_with_logs(
                         };
                         let mut sent = true;
                         for image in [
-                            conn.radar(tick),
+                            conn.radar_at(tick, world_ms),
                             port_layout,
-                            conn.aboard(tick),
-                            conn.pilot(tick),
-                            conn.systems(tick),
+                            conn.aboard_at(tick, world_ms),
+                            conn.pilot_at(tick, world_ms),
+                            conn.systems_at(tick, world_ms),
                         ]
                             .into_iter()
                             .flatten()

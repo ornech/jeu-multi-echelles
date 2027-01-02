@@ -4220,6 +4220,34 @@ func test_windshield_angle_of_view() -> bool:
 	return true
 
 
+# Regression: on approach the nose may point away from Earth; the camera still keeps its edge
+# in view. This is a display adjustment only, including when a failed engine ends the flight.
+func test_windshield_approach_body_visible() -> bool:
+	var settings := _pilot_settings()
+	var radius := float(_sky(_pilot_message(0, 0), 0).bodies[_frame()].radius_m)
+	var message := _pilot_message(radius * 1.7, 0)
+	message.velocity_mm_s = [1000000, 0]
+	var sky := _sky(message, 0)
+	var time := sky.world_ms(0)
+	var nose := sky.aim(time)
+	var position := sky.course(time)
+	var seen := sky.camera(time, float(settings.eye_m))
+	var toward := Motion.position(Motion.minus(sky.carried(_frame(), time), seen.eye))
+	var half := asin(minf(radius / toward.length(), 1.0))
+	var edge := absf((seen.aim as Vector2).angle_to(toward)) - half
+	expect(nose.dot(toward.normalized()) < -0.99, "the test body is not behind the nose")
+	expect(edge <= deg_to_rad(float(settings.aim.horizon_deg) + 0.1),
+			"the approaching body is outside the windshield: %.1f degrees" % rad_to_deg(edge))
+	expect(sky.aim(time).is_equal_approx(nose) and
+			Motion.distance(Motion.minus(position, sky.course(time))) < 0.001,
+			"the camera changed the vessel heading or position")
+	message.x_m = radius * 5.0
+	var far := _sky(message, 0)
+	expect((far.camera(far.world_ms(0), float(settings.eye_m)).aim as Vector2).is_equal_approx(
+			far.aim(far.world_ms(0))), "the camera bends its aim far from the body")
+	return true
+
+
 # The page NAV opens on the route of a flight, and a key still chooses another view.
 func test_nav_opens_on_the_route() -> bool:
 	var view := MfdView.new(Texts.new())

@@ -91,11 +91,29 @@ static func hazard(item: CanvasItem, area: Rect2, zoom: float) -> void:
 	var x := area.position.x
 	while x < area.end.x:
 		var right := minf(x + wide, area.end.x)
-		item.draw_colored_polygon(PackedVector2Array([
-				Vector2(minf(x + lean, area.end.x), area.position.y),
-				Vector2(minf(right + lean, area.end.x), area.position.y),
-				Vector2(right, area.end.y), Vector2(x, area.end.y)]), YELLOW)
+		var points := PackedVector2Array()
+		_append_distinct(points, Vector2(x, area.end.y))
+		_append_distinct(points, Vector2(right, area.end.y))
+		_append_distinct(points, Vector2(minf(right + lean, area.end.x), area.position.y))
+		_append_distinct(points, Vector2(minf(x + lean, area.end.x), area.position.y))
+		if points.size() > 2 and points[-1].distance_squared_to(points[0]) < 0.0001:
+			points.remove_at(points.size() - 1)
+		if points.size() > 2 and absf(_signed_area(points)) > 0.0001:
+			item.draw_colored_polygon(points, YELLOW)
 		x += 2.0 * wide
+
+
+static func _append_distinct(points: PackedVector2Array, point: Vector2) -> void:
+	if points.is_empty() or points[-1].distance_squared_to(point) >= 0.0001:
+		points.append(point)
+
+
+static func _signed_area(points: PackedVector2Array) -> float:
+	var area := 0.0
+	for index in points.size():
+		var next := (index + 1) % points.size()
+		area += points[index].x * points[next].y - points[next].x * points[index].y
+	return area * 0.5
 
 
 ## A mark painted on the metal, from its baseline at `at`, turned by `turn`.

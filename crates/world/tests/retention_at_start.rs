@@ -54,8 +54,8 @@ fn sort(fact_type: &str, ledger_reason: Option<&str>) -> KeptSort {
 fn sf_t12_the_loader_gives_the_duration_in_world_time_and_the_sorts_of_the_file() {
     let sources = read_sources(&layout()).expect("the files are readable");
     let retention = sources.retention.as_ref().expect("a retention");
-    // Seven real days with k = 24: 168 days of the world.
-    assert_eq!(retention.duration_ms, 168 * 86_400_000);
+    // Seven real days with k = 1: seven days of the world.
+    assert_eq!(retention.duration_ms, 7 * 86_400_000);
     assert_eq!(
         retention.kept,
         [

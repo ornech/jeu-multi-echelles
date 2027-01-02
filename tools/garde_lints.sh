@@ -11,6 +11,9 @@ fresh_copy() {
   rm -rf "$tmp/ws"
   mkdir -p "$tmp/ws/crates"
   cp -r "$root/crates/kernel" "$tmp/ws/crates/kernel"
+  # Kernel route tests embed this shared time reference from the workspace root.
+  mkdir -p "$tmp/ws/data/monde-reference/parametres"
+  cp "$root/data/monde-reference/parametres/temps.json" "$tmp/ws/data/monde-reference/parametres/temps.json"
   # The loaders are only dev-dependencies of the kernel and are not copied.
   sed -i '/^rule_loader = /d;/^starting_world = /d' "$tmp/ws/crates/kernel/Cargo.toml"
   cp "$root/rust-toolchain.toml" "$root/rustfmt.toml" "$root/Cargo.lock" "$tmp/ws/"

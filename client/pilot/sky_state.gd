@@ -44,6 +44,10 @@ var _held := Vector2.ZERO
 var globes := Globes.new()
 ## The `aim` parameters of pilote.json; without them the camera looks along the nose alone.
 var aim_settings: Dictionary = {}
+var decision_trace_enabled := false
+var aim_decision: Dictionary = {}
+var nose_decision: Dictionary = {}
+var horizon_decision: Dictionary = {}
 ## The real time (ms) the last `pilot` message came at.
 var received_ms := 0
 ## How far the time shown was from that of the last message when it came, in world milliseconds:
@@ -57,6 +61,27 @@ var _frame := ""
 var cuts := 0
 ## The agent has ended: the time shown stays at the last message.
 var stopped := false
+
+
+## The last-flight analysis is deliberately forgotten only on an explicit navigation reset.
+func clear_last_flight() -> void:
+	last_flight = {}
+	cut_short = false
+
+
+## The active flight, or the last completed one kept for post-arrival analysis.
+func displayed_flight(subject: String, time_ms: float) -> Dictionary:
+	var active: Dictionary = operational(subject).get("flight", {})
+	if not active.is_empty() and not flight_completed(active, time_ms):
+		return active
+	if cut_short:
+		return {}
+	return last_flight
+
+
+func flight_completed(flight: Dictionary, time_ms: float) -> bool:
+	return not flight.is_empty() and (moored()
+			or time_ms >= float(flight.get("arrival_ms", flight.get("end_ms", 0))))
 
 
 func take_sky(message: Dictionary) -> void:
@@ -365,24 +390,30 @@ func around() -> Array[String]:
 ## its flight was cut or its jump started; at a berth, the way it came in, or else as `_rest`.
 func aim(time_ms: float) -> Vector2:
 	if _in_orbit(time_ms):
-		return Motion.velocity(Orbiting.circle(orbiting(), time_ms)).normalized()
+		return _trace_aim(Motion.velocity(Orbiting.circle(orbiting(), time_ms)).normalized(), "orbit", time_ms)
 	if not circling().is_empty():
-		return Circling.nose(circling(), time_ms)
+		return _trace_aim(Circling.nose(circling(), time_ms), "circling", time_ms)
 	if _jumping(pilot) and not _held.is_zero_approx():
-		return _held
+		return _trace_aim(_held, "jump_hold", time_ms)
 	var flight: Dictionary = pilot.get("flight", {})
 	if flight.has("manual"):
-		return _hand_nose(flight, time_ms)
+		return _trace_aim(_hand_nose(flight, time_ms), "manual_thrust", time_ms)
 	if flight.is_empty() and not cut_short:
 		flight = last_flight
 	if not flight.is_empty() and (not moored() or time_ms < float(flight.arrival_ms)):
-		return Nose.of(self, flight, time_ms)
+		return _trace_aim(Nose.of(self, flight, time_ms), "programmed_flight", time_ms)
 	if moored():
-		return _berthed(time_ms)
+		return _trace_aim(_berthed(time_ms), "berthed", time_ms)
 	if cut_short and not _held.is_zero_approx():
-		return _held
+		return _trace_aim(_held, "cut_hold", time_ms)
 	var own := course(time_ms)
-	return Motion.velocity(own).normalized() if Motion.speed(own) > 0.001 else _rest(own, time_ms)
+	return _trace_aim(Motion.velocity(own).normalized() if Motion.speed(own) > 0.001 else _rest(own, time_ms), "drift" if Motion.speed(own) > 0.001 else "rest", time_ms)
+
+
+func _trace_aim(result: Vector2, trigger: String, time_ms: float) -> Vector2:
+	if decision_trace_enabled:
+		aim_decision = {"origin": "SkyState.aim", "trigger": trigger, "time_ms": time_ms, "result_xy": [result.x, result.y]}
+	return result
 
 
 ## The aim of a vessel moored: at the berth its flight has just led it to, the way it came in, which
@@ -423,8 +454,8 @@ func leaving(time_ms: float, for_ms: float) -> bool:
 
 
 ## The camera at `time_ms`: its place in the frame and its aim. Lower than `eye_m` metres over a body,
-## it is pushed out along the radius to that height, so it never jumps. It leans to the horizon in orbit
-## only: in flight nothing bends it from its way.
+## it is pushed out along the radius to that height, so it never jumps. Near a body, the camera
+## keeps its horizon visible without changing the vessel's physical heading.
 func camera(time_ms: float, eye_m: float) -> Dictionary:
 	var looking := aim(time_ms)
 	var eye := course(time_ms)
@@ -434,7 +465,7 @@ func camera(time_ms: float, eye_m: float) -> Dictionary:
 		if lift > 0.0:
 			var side := Motion.position(out).normalized() if Motion.distance(out) > 1.0 else -looking
 			eye = Motion.plus(eye, Motion.still(side.x * lift, side.y * lift))
-	return {"eye": eye, "aim": _over_horizon(looking, eye, time_ms) if _in_orbit(time_ms) else looking}
+	return {"eye": eye, "aim": _over_horizon(looking, eye, time_ms)}
 
 
 func _in_orbit(time_ms: float) -> bool:
@@ -459,22 +490,31 @@ func berth_axes(dock: Dictionary, time_ms: float) -> Dictionary:
 func _over_horizon(looking: Vector2, at: PackedFloat64Array, time_ms: float) -> Vector2:
 	var key := below(at, time_ms)
 	if not bodies.has(key) or not aim_settings.has("horizon_deg"):
+		if decision_trace_enabled:
+			horizon_decision = {"origin": "SkyState._over_horizon", "trigger": "no_body_or_margin", "before_xy": [looking.x, looking.y], "after_xy": [looking.x, looking.y], "body": key}
 		return looking
-	return _framed(looking, Motion.position(Motion.minus(at, carried(key, time_ms))),
+	var result := _framed(looking, Motion.position(Motion.minus(at, carried(key, time_ms))),
 			float(bodies[key].radius_m), float(aim_settings.horizon_deg))
+	if decision_trace_enabled:
+		horizon_decision = {"origin": "SkyState._over_horizon", "trigger": "body_horizon", "before_xy": [looking.x, looking.y], "after_xy": [result.x, result.y], "body": key, "radius_m": bodies[key].radius_m, "margin_deg": aim_settings.horizon_deg, "rotation_deg": rad_to_deg(looking.angle_to(result))}
+	return result
 
 
 ## `looking` lowered towards the body below, of `radius_m`, seen from `position` from its centre,
-## until its horizon is at most `margin_deg` under the middle of the image. Only near the body,
-## fading as it gets smaller, but always in orbit, so the body orbited stays in sight.
+## until its horizon is at most `margin_deg` under the middle of the image. The correction grows
+## as the body gets close and fades away beyond `near_radii`; in orbit it is always complete.
 func _framed(looking: Vector2, position: Vector2, radius_m: float, margin_deg: float) -> Vector2:
 	var half := asin(minf(radius_m / maxf(position.length(), 1.0), 1.0))
 	var down := looking.angle_to(-position)
 	var over := absf(down) - half - deg_to_rad(margin_deg)
 	if over <= 0.0:
 		return looking
-	return looking.rotated(signf(down) * over * (smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half)
-			if orbiting().is_empty() else 1.0))
+	var near_radii := maxf(float(aim_settings.get("near_radii", 0.0)), 1.0)
+	var distance_radii := position.length() / maxf(radius_m, 1.0)
+	var close := 1.0 - smoothstep(near_radii * 0.75, near_radii, distance_radii)
+	var strength := 1.0 if not orbiting().is_empty() else maxf(
+			smoothstep(HORIZON_FADE.x, HORIZON_FADE.y, half), close)
+	return looking.rotated(signf(down) * over * strength)
 
 
 ## The scene of the windshield: each body around, in its direction from the camera, at most

@@ -23,13 +23,13 @@ Hors périmètre : la perception et l'envoi aux clients (briques 2 à 4) ; la pe
 
 ### 3.1 Tick courant
 
-Le tick courant est celui que donne déjà le serveur pour une intention : l'horloge monotone du serveur, convertie par k puis divisée par la durée du tick de région (`WorldTime::tick_at`). Les deux valeurs viennent des données (`temps.json`, provisoire) ; aujourd'hui, k = 24 et un tick de région dure 60 000 ms du monde, soit 2,5 s réelles.
+Le tick courant est celui que donne déjà le serveur pour une intention : l'horloge monotone du serveur, convertie par k puis divisée par la durée du tick de région (`WorldTime::tick_at`). Les deux valeurs viennent des données (`temps.json`) ; depuis la décision du 30 décembre 2026, k = 1 et un tick de région dure 60 000 ms réels et simulés.
 
 ### 3.2 Tâche d'avance
 
 Une seule tâche par serveur, lancée après le chargement du monde et avant l'écoute :
 
-1. elle se réveille à chaque durée réelle d'un tick de région (durée du tick divisée par k) ;
+1. elle se réveille à la prochaine frontière du tick de région ou à une échéance physique précise, et se réveille aussi lorsqu'une commande modifie cette échéance ;
 2. elle lit le tick courant ;
 3. s'il dépasse le dernier tick atteint, elle prend le verrou unique du monde, appelle `advance_to` jusqu'au tick courant, au plus jusqu'à la fin d'une **tranche de rattrapage**, puis rend le verrou ;
 4. si le tick courant n'est pas atteint, elle recommence au point 3 sans attendre le réveil suivant.
@@ -42,6 +42,7 @@ L'horloge est lue par le serveur, jamais par le noyau : le noyau reçoit des tic
 
 - Une intention est déjà précédée, dans le noyau, du traitement des échéances de son tick (`submit_intent` appelle la même avance). Rien ne change : l'intention et la tâche passent par le même verrou, dans l'ordre où elles le prennent.
 - Une intention dont le tick est antérieur au dernier tick atteint par la tâche reçoit le tick atteint. Elle n'est jamais refusée pour un retour en arrière du temps, qui ne vient que de l'ordre d'arrivée au verrou.
+- Si une intention acceptée avance le noyau au-delà de la tranche de rattrapage courante, le serveur publie ce tick atteint sous le même verrou avant la tranche suivante. Celle-ci ne peut pas demander un tick antérieur aux faits déjà enregistrés.
 - Une requête (position, Logbook, vaisseau) lit l'état au dernier tick atteint, sans avancer le monde.
 
 ### 3.4 Échecs signalés par l'avance
@@ -54,7 +55,15 @@ Une erreur de l'avance elle-même (FactLog refusant l'écriture) arrête le serv
 
 Le temps du monde s'arrête avec le serveur. Tant que le FactLog du monde de départ n'est pas persisté, un redémarrage réimporte l'état zéro et repart du tick 0 : c'est le comportement actuel, conforme à PR1.
 
-Quand la persistance viendra, le serveur reprendra au dernier tick du FactLog conservé. Son origine sera alors l'instant du démarrage moins la durée réelle de ce tick, et non un instant enregistré : aucune origine du temps n'est à persister. Le sujet « Origine du temps du monde » de la feuille de route est réglé par PR1 ; il reste un point de la persistance (Q1).
+Le FactLog persistant conserve les faits et le dernier tick atteint. Un arrêt propre conserve aussi l'instant simulé sous la minute ; une ancienne sauvegarde ou une interruption sans arrêt propre reprend au tick enregistré. Le temps ne progresse pas pendant l'arrêt du serveur.
+
+### 3.6 Cadences indépendantes après le passage au temps réel
+
+- Les commandes reçues sont traitées immédiatement sous le verrou du monde, sans attendre le réveil du tick métier.
+- La trajectoire physique est projetée à l'instant simulé courant, entre les ticks métier, sans modifier le FactLog.
+- Les vues réseau sont publiées au plus tard toutes les 2,5 secondes réelles, ainsi qu'aux changements de tick ; cette cadence ne lance aucun traitement économique.
+- Les événements métier et leurs échéances conservent le tick de région de 60 secondes. L'affichage Godot garde sa cadence de rendu propre.
+- La fin d'un vol, l'amarrage, la fin d'une transition de navigation et l'émergence sont déclenchés à leur échéance physique en millisecondes simulées. Le fait porte `event_ms` et le premier tick qui atteint cet instant (arrondi supérieur, JF, 2027-01-02) : rien ne réagit à l'événement avant qu'il ait eu lieu ; si un point de contrôle a fermé ce tick, il prend le suivant. Une commande reçue ensuite dans la même minute prend ce tick : ses traitements économiques sont alors exécutés jusqu'à 60 s en avance, sans qu'aucun événement de vol à venir soit inscrit ; les événements économiques restent soumis au tick de 60 s. Une reprise ne réémet pas une transition déjà inscrite dans le FactLog.
 
 ## 4. Invariants
 

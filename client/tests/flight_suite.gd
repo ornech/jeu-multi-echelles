@@ -10,7 +10,7 @@ const Windshield := preload("res://pilot/windshield.gd")
 const FLIGHTS := "res://tests/flights.json"
 const SETTINGS := "res://data/pilote.json"
 ## An image comes every so many real milliseconds, and the sky is looked at this often.
-const IMAGE_MS := 2500
+const IMAGE_MS := 15000
 const LOOK_MS := 250
 
 var failures := 0
@@ -93,7 +93,7 @@ func _check_followed(named: String) -> void:
 	var seen := sky()
 	var all := images(named)
 	var last := {}
-	var worst := {"off": 0.0, "step": 0.0, "gap": 0.0, "push": 0.0, "turn": 0.0, "low": INF}
+	var worst := {"off": 0.0, "off_index": -1, "step": 0.0, "gap": 0.0, "push": 0.0, "turn": 0.0, "low": INF}
 	for index in all.size():
 		var now := came_ms(index)
 		var cuts := seen.cuts
@@ -109,7 +109,10 @@ func _check_followed(named: String) -> void:
 			before.erase("aim")
 		if not _jumping(all[index]):
 			var told := Vector2(all[index].x_m, all[index].y_m)
-			worst.off = maxf(worst.off, seen.vessel(now).distance_to(told) - _rounding(told))
+			var off := seen.vessel(now).distance_to(told) - _rounding(told)
+			if off > worst.off:
+				worst.off = off
+				worst.off_index = index
 		for ms in range(0, IMAGE_MS, LOOK_MS):
 			var look := _look(seen, now + ms)
 			if ms == 0 and before.has("own"):
@@ -129,7 +132,7 @@ func _check_followed(named: String) -> void:
 				var out := Motion.minus(look.own, seen.carried(key, seen.world_ms(now + ms)))
 				worst.low = minf(worst.low, Motion.distance(out) - float(seen.bodies[key].radius_m))
 			last = look
-	check(worst.off < 2.0, "%s: %f m off the kernel" % [named, worst.off])
+	check(worst.off < 2.0, "%s: %f m off the kernel at image %d" % [named, worst.off, worst.off_index])
 	check(worst.step < 2.0, "%s: the vessel steps by %f m at an image" % [named, worst.step])
 	check(worst.gap < 0.3, "%s: the vessel jumps by %f of its push" % [named, worst.gap])
 	check(worst.push < 1.1, "%s: the speed breaks by %f of its push" % [named, worst.push])
@@ -187,7 +190,14 @@ func _check_cut(named: String) -> void:
 ## Out of a berth: even moored the wrong way round, the vessel has turned to its way before it has gone
 ## anywhere, then climbs with its nose along that way, seen from the place it leaves.
 func _check_departure(named: String) -> void:
-	var seen := sky_after(named, 2)
+	var all := images(named)
+	var first := 0
+	while first < all.size() and not all[first].has("flight"):
+		first += 1
+	if first == all.size():
+		check(false, named + ": no departure")
+		return
+	var seen := sky_after(named, first + 1)
 	var flight: Dictionary = seen.pilot.flight
 	var dock := seen.dock_named(str(flight.from))
 	var departure := float(flight.departure_ms)

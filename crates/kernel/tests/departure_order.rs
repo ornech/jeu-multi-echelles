@@ -10,7 +10,7 @@ use flight_support::*;
 use kernel::{
     DepartureRefusal, EntityId, FactPayload, Intent, IntentBody, IntentRejection, IntentStatus,
     Kernel, OrbitOrder, OrbitalPoint, PilotDestination, PilotFlight, PilotJump, PilotOrbit,
-    PilotView, VesselState,
+    PilotView, PlaceAnchor, VesselState,
 };
 
 const VESSEL: u64 = 11;
@@ -39,9 +39,28 @@ fn world_with_fuel(tank: i64) -> Kernel {
 }
 
 fn world_filled(starting: usize, tank: i64) -> Kernel {
+    world_filled_with_surface(starting, tank, false)
+}
+
+fn world_filled_with_surface(starting: usize, tank: i64, surface: bool) -> Kernel {
     let mut kernel = Kernel::new("r1");
     common::record_catalog(&mut kernel, 0);
     let mut facts = catalogue_facts(SETUP);
+    if surface {
+        let mut ceres = body("ceres", None);
+        if let FactPayload::SpaceBodyDefined {
+            mean_radius_m,
+            rotation_initial_ndeg,
+            rotation_ndeg_per_day,
+            ..
+        } = &mut ceres
+        {
+            *mean_radius_m = 469_700;
+            *rotation_initial_ndeg = Some(0);
+            *rotation_ndeg_per_day = Some(1);
+        }
+        facts.push(ceres);
+    }
     facts.push(body(FAR_BODY, None));
     // 2 000 km³/s²: a kilometre a second, 1 000 km above the ground.
     let mut giant = body(GIANT_BODY, Some((40_000_000, 100_000_000_000, 0)));
@@ -77,6 +96,17 @@ fn world_filled(starting: usize, tank: i64) -> Kernel {
     });
     facts.extend(objects.into_iter().map(|fact| {
         match fact {
+            FactPayload::PlaceBodyDeclared { place, .. }
+                if surface && (place == id(B1) || place == id(P1)) =>
+            {
+                FactPayload::PlaceBodyDeclared {
+                    place,
+                    body: "ceres".to_string(),
+                    anchor: Some(PlaceAnchor::Rotation),
+                    distance_m: Some(469_700),
+                    angle_ndeg: Some(if place == id(B1) { 0 } else { 90_000_000_000 }),
+                }
+            }
             FactPayload::PlaceCreationCompleted {
                 place,
                 enclosing_place,
@@ -256,6 +286,22 @@ fn od_t01_an_order_from_the_console_starts_the_flight() {
         "an ordinary flight is no clearance (NV-6)"
     );
     assert_eq!(image.vessel.expect("the vessel").berth, None);
+}
+
+#[test]
+fn j54_route_decisions_match_the_active_flight_without_writing_facts() {
+    let mut kernel = world_filled_with_surface(0, TANK, true);
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "route-trace"))
+        .expect("an accepted order");
+    let facts_before = kernel.fact_log().len();
+    let decisions = kernel
+        .pilot_route_decisions(CREW, ms(2))
+        .expect("the reconstructed route must match the programmed flight");
+    assert_eq!(decisions.len(), 1);
+    assert_eq!(decisions[0].source, "Route::plan_with_decision");
+    assert_eq!(kernel.fact_log().len(), facts_before);
 }
 
 /// OD-T02 (3.2): each refusal gives its code and writes nothing; FAR stands around another central
@@ -660,6 +706,58 @@ fn se_t13_a_jump_order_cuts_the_engines() {
     assert_eq!(kernel.moored_at(EntityId(VESSEL)), Some(id(P1)));
 }
 
+/// A same-body jump cannot emerge beneath the surface; refusal preserves the active flight.
+#[test]
+fn se_unsafe_emergence_preserves_the_active_flight() {
+    let mut kernel = world_filled_with_surface(0, TANK, true);
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &order(&to, LIMIT, "surface-flight"))
+        .expect("departure");
+    let tick = (2..100)
+        .find(|&tick| {
+            kernel.advance_to(tick).expect("ordinary flight advances");
+            jump_hold(&kernel, tick).is_none()
+                && kernel
+                    .flight_progress(EntityId(VESSEL), ms(tick))
+                    .expect("progress")
+                    .is_some()
+        })
+        .expect("an unsafe emergence while in flight");
+    let state_before = kernel.vessel_state(EntityId(VESSEL));
+    let progress_before = kernel
+        .flight_progress(EntityId(VESSEL), ms(tick))
+        .expect("progress");
+    let facts_before = kernel.fact_log().len();
+    assert_eq!(
+        kernel
+            .submit_intent(tick, &jump(&to, "unsafe-jump"))
+            .map(drop),
+        Err(IntentRejection::Departure(
+            DepartureRefusal::UnsafeEmergence
+        ))
+    );
+    assert_eq!(kernel.fact_log().len(), facts_before);
+    assert_eq!(kernel.vessel_state(EntityId(VESSEL)), state_before);
+    assert_eq!(
+        kernel
+            .flight_progress(EntityId(VESSEL), ms(tick))
+            .expect("progress"),
+        progress_before
+    );
+    assert_eq!(written(&kernel, "vessel.jump.started"), 0);
+    assert_eq!(written(&kernel, "vessel.jump.programmed"), 0);
+    kernel
+        .advance_to(tick + 1)
+        .expect("ordinary flight advances");
+    assert!(
+        kernel
+            .flight_progress(EntityId(VESSEL), ms(tick + 1))
+            .expect("progress")
+            .is_some()
+    );
+}
+
 /// SE-14: above the entry speed, the vessel brakes first, and the engine writes the jump by
 /// itself at the end of the braking, with the overdrive ordered.
 #[test]
@@ -691,15 +789,26 @@ fn se_t14_a_vessel_too_fast_brakes_then_jumps() {
             (least..least + least / 5).contains(&lasted),
             "{lasted} ms, at least {least}"
         );
-        let end = u64::try_from(flight.arrival_ms / 60_000).unwrap() + 1;
-        kernel.advance_to(end).expect("advanced");
+        let end = u64::try_from(flight.arrival_ms.div_euclid(60_000)).unwrap() + 1;
+        kernel
+            .advance_to(end - 1)
+            .expect("advanced to the business tick");
+        assert_eq!(written(&kernel, "vessel.jump.started"), 0);
+        assert!(
+            kernel
+                .advance_interactive_to(flight.arrival_ms)
+                .expect("braking ends")
+        );
         assert_eq!(written(&kernel, "vessel.jump.started"), 1);
         assert_eq!(written(&kernel, "vessel.clearance.completed"), 0);
         assert!(fuel(&kernel, end) < before, "braking burns fuel");
-        let (started, emerges) = jump_window(&kernel, ms(end)).expect("a jump under way");
-        assert_eq!(started, ms(end));
+        let (started, emerges) = jump_window(&kernel, flight.arrival_ms).expect("a jump under way");
+        assert_eq!(
+            started, flight.arrival_ms,
+            "jump begins at the physical end of braking"
+        );
         assert!(emerges > started);
-        let (left, _) = reserve(&kernel, ms(end));
+        let (left, _) = reserve(&kernel, flight.arrival_ms);
         kernel.check_live_state().expect("same state while jumping");
         kernel.advance_to(end + 5_000).expect("advanced");
         assert_eq!(kernel.moored_at(EntityId(VESSEL)), Some(id(P1)));
@@ -909,8 +1018,8 @@ fn metres_between(a: OrbitalPoint, b: OrbitalPoint) -> i64 {
 }
 
 /// SE-1 (`specs/noyau/saut-et-emergence.md`, rule 6): the vessel emerges at the limit of the
-/// control zone (halfway, from a closer place), glides to the station in a straight line at a constant speed for 30 min (75 s of real time),
-/// the pilot view showing that glide as a flight without thrust, and docks at the tick it ends.
+/// control zone (halfway, from a closer place), approaches the station over about 30 simulated
+/// minutes plus the terminal leg, and docks at the physical end of that approach.
 #[test]
 fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     let mut kernel = world();
@@ -924,13 +1033,17 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     kernel.advance_to(emerged).expect("advanced");
     assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
     assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
-    let emerged = kernel
+    let emergence = kernel
         .fact_log()
         .iter()
         .find(|f| f.payload().fact_type() == "vessel.jump.emerged")
-        .expect("the emergence")
-        .tick();
-    let start = ms(emerged);
+        .expect("the emergence");
+    let start = match emergence.payload() {
+        FactPayload::Declared(declared) => {
+            *declared.fields.get("event_ms").expect("exact emergence")
+        }
+        _ => unreachable!("emergence is a declared fact"),
+    };
     let vessel = EntityId(VESSEL);
     let at = |kernel: &Kernel, time| kernel.vessel_position(vessel, time).expect("seen");
     let glide = [at(&kernel, start), at(&kernel, start + 900_000)];
@@ -941,12 +1054,23 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
     assert!((docked - 60_000..=docked).contains(&flight.end_ms));
     assert_eq!(flight_view(&kernel, docked), None);
     let station = at(&kernel, docked);
-    kernel.advance_to(emerged + 65).expect("advanced");
+    kernel
+        .advance_to(u64::try_from((flight.end_ms - 1).div_euclid(60_000)).unwrap())
+        .expect("advanced before the physical deadline");
     assert_eq!(written(&kernel, "vessel.docking.completed"), 0);
-    kernel.advance_to(emerged + 66).expect("advanced");
+    assert!(
+        !kernel
+            .advance_interactive_to(flight.end_ms - 1)
+            .expect("not yet due")
+    );
+    assert!(
+        kernel
+            .advance_interactive_to(flight.end_ms)
+            .expect("exact docking")
+    );
     assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
     assert_eq!(kernel.moored_at(vessel), Some(id(P1)));
-    assert!(metres_between(at(&kernel, ms(emerged + 66)), station) < 1_000_000);
+    assert!(metres_between(at(&kernel, flight.end_ms), station) < 1_000_000);
     // At the limit of the control zone, 200 000 km, or halfway when the places are closer.
     let apart = kernel
         .distance_between(id(B1), id(P1), start)
@@ -964,6 +1088,95 @@ fn se_t08_the_emergence_glides_to_the_station_then_docks() {
         .expect("the station");
     let left = metres_between(glide[1], then);
     assert!((reach / 5..reach / 2).contains(&left), "{left} of {reach}");
+}
+
+#[test]
+fn p0_the_minute_in_progress_processed_early_records_no_arrival_to_come() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "p0-early-tick"))
+        .expect("departure accepted");
+    let end = flight_view(&kernel, ms(1)).expect("flight").end_ms;
+    let closing = u64::try_from((end + 59_999) / 60_000).unwrap();
+    kernel.advance_to(closing - 1).unwrap();
+    assert!(!kernel.advance_interactive_to(end - 1).unwrap());
+    // A command of that minute, dated from the tick that closes it.
+    let _ = kernel.submit_intent(closing, &order(&to, LIMIT / 2, "p0-early-command"));
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 0);
+    assert!(kernel.advance_interactive_to(end).unwrap());
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 1);
+    assert_eq!(
+        kernel.fact_log().iter().last().expect("arrival").tick(),
+        closing,
+        "the fact takes the tick that reaches the instant"
+    );
+}
+
+#[test]
+fn p0_flight_completion_is_recorded_once_at_its_physical_deadline() {
+    let mut kernel = world();
+    let snapshot = kernel.snapshot(0).expect("zero-state snapshot");
+    let to = elsewhere(&kernel);
+    kernel
+        .submit_intent(1, &order(&to, LIMIT / 2, "p0-precise-flight"))
+        .expect("departure accepted");
+    let end = flight_view(&kernel, ms(1)).expect("flight").end_ms;
+    assert_ne!(
+        end.rem_euclid(60_000),
+        0,
+        "scenario needs a sub-tick arrival"
+    );
+    kernel
+        .advance_to(u64::try_from(end.div_euclid(60_000)).unwrap())
+        .unwrap();
+    assert!(!kernel.advance_interactive_to(end - 1).unwrap());
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 0);
+    assert!(kernel.advance_interactive_to(end).unwrap());
+    assert_eq!(written(&kernel, "vessel.flight.arrived"), 1);
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
+    assert!(!kernel.advance_interactive_to(end).unwrap());
+    kernel
+        .advance_to(u64::try_from((end + 59_999) / 60_000).unwrap())
+        .unwrap();
+    assert_eq!(written(&kernel, "vessel.docking.completed"), 1);
+    kernel.fact_log().verify().expect("ordered FactLog");
+    let log = kernel.fact_log().clone();
+    let count = log.len();
+    let head = log.head();
+    let mut resumed = Kernel::restore(&snapshot, log, head).expect("replayed exact arrival");
+    assert!(
+        !resumed
+            .advance_interactive_to(end)
+            .expect("resume is idempotent")
+    );
+    assert_eq!(
+        resumed.fact_log().len(),
+        count,
+        "no arrival or docking is duplicated"
+    );
+}
+
+#[test]
+fn p0_jump_emergence_starts_its_approach_between_business_ticks() {
+    let mut kernel = world();
+    let to = elsewhere(&kernel);
+    let tick = cleared(&mut kernel, &to);
+    kernel
+        .submit_intent(tick, &jump(&to, "p0-precise-jump"))
+        .expect("jump accepted");
+    let (_, emerges_ms) = jump_window(&kernel, ms(tick)).expect("jump underway");
+    assert_ne!(emerges_ms.rem_euclid(60_000), 0);
+    kernel
+        .advance_to(u64::try_from(emerges_ms.div_euclid(60_000)).unwrap())
+        .unwrap();
+    assert_eq!(written(&kernel, "vessel.jump.emerged"), 0);
+    assert!(!kernel.advance_interactive_to(emerges_ms - 1).unwrap());
+    assert!(kernel.advance_interactive_to(emerges_ms).unwrap());
+    assert_eq!(written(&kernel, "vessel.jump.emerged"), 1);
+    assert!(flight_view(&kernel, emerges_ms).is_some());
+    assert!(!kernel.advance_interactive_to(emerges_ms).unwrap());
+    kernel.fact_log().verify().expect("ordered FactLog");
 }
 
 /// SE-10 (`specs/noyau/saut-et-emergence.md`, rule 4): at overdrive 2 the jump lasts no longer

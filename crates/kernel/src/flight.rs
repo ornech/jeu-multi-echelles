@@ -166,6 +166,7 @@ pub enum FlightError {
     Dock(DockError),
     /// A jump from too near the place left (specs/noyau/saut-et-emergence.md, rule 1).
     TooClose,
+    UnsafeEmergence,
     /// A jump faster than the entry speed allows.
     TooFast,
     /// A jump longer than the jump reserve holds.
@@ -216,6 +217,7 @@ impl FlightError {
             Self::MissingField => "champs_non_conformes",
             Self::Dock(error) => error.code(),
             Self::TooClose => "flight_too_close",
+            Self::UnsafeEmergence => "flight_unsafe_emergence",
             Self::TooFast => "flight_too_fast",
             Self::ReserveTooLow => "flight_reserve_too_low",
             Self::FuelTooLow => "flight_fuel_too_low",
@@ -288,6 +290,8 @@ pub struct FlightProgress {
     pub origin: EntityId,
     pub destination: EntityId,
     pub departure_ms: i64,
+    /// Requested acceleration of a programmed trip; absent for a post-jump approach.
+    pub acceleration_mm_s2: Option<i64>,
     /// When the vessel turns over to brake for good.
     pub switch_at_ms: i64,
     /// Planned arrival.
@@ -440,19 +444,18 @@ struct Orbit {
 }
 
 impl Orbit {
-    /// The insertion after a jump at `tick`: from the limit of the control zone on the side of
+    /// The insertion after a jump at `start_ms`: from the limit of the control zone on the side of
     /// `from`, on the tangent to the circle in the sense of the orbit
     /// (specs/noyau/mise-en-orbite.md, section 3.3).
     fn after_jump(
         from: EntityId,
         place: EntityId,
         order: OrbitOrder,
-        tick: u64,
+        start_ms: i64,
         around: &Around,
     ) -> Result<Self, FlightError> {
         let (body_radius_m, gm) = orbited(place, around).ok_or(FlightError::BadOrbit)?;
         let radius_m = body_radius_m + order.altitude_m;
-        let start_ms = time_of(tick)?;
         let radius = i128::from(radius_m);
         // The side the vessel comes from; any when it left the very same spot.
         let side = emergence(from, place, start_ms, around)?.unwrap_or([1, 0]);
@@ -601,8 +604,12 @@ impl Inbound {
     }
 
     /// The approach of a station; `None` when the jump left the very same spot.
-    fn to_station(from: EntityId, station: EntityId, tick: u64, around: &Around) -> Option<Self> {
-        let start_ms = time_of(tick).ok()?;
+    fn to_station(
+        from: EntityId,
+        station: EntityId,
+        start_ms: i64,
+        around: &Around,
+    ) -> Option<Self> {
         let side = emergence(from, station, start_ms, around).ok()??;
         let kind = around.entities.known().get(&station).copied();
         let to = TripEnd::Place((station, kind));
@@ -667,6 +674,9 @@ enum Course {
         destination: EntityId,
         cause: String,
         from: EntityId,
+        /// Exact emergence of a new jump; old facts continue at their recorded tick.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        emerges_ms: Option<i64>,
         /// The orbit it takes when it emerges.
         #[serde(skip_serializing_if = "Option::is_none")]
         orbit: Option<OrbitOrder>,
@@ -1147,7 +1157,8 @@ impl Flight {
                     overdrive_pct: field(fact, "overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT),
                     orbit: orbit_of(fact),
                 };
-                let (emerges_at, _) = self.plan_jump(vessel, order, around, tick)?;
+                let at_ms = field(fact, "event_ms").unwrap_or(time_of(tick)?);
+                let (emerges_at, _) = self.plan_jump_at_ms(vessel, order, around, at_ms)?;
                 if u64::try_from(field(fact, "emerges_at")?) != Ok(emerges_at) {
                     return Err(FlightError::Overflow);
                 }
@@ -1166,8 +1177,18 @@ impl Flight {
         around: &Around,
         tick: u64,
     ) -> Result<(u64, i64), FlightError> {
-        let (_, drift) = self.launched(vessel, around, tick)?;
-        self.jump_from(vessel, drift, order, around, tick)
+        self.plan_jump_at_ms(vessel, order, around, time_of(tick)?)
+    }
+
+    fn plan_jump_at_ms(
+        &self,
+        vessel: EntityId,
+        order: JumpOrder,
+        around: &Around,
+        time_ms: i64,
+    ) -> Result<(u64, i64), FlightError> {
+        let (_, drift) = self.launched_at_ms(vessel, around, time_ms)?;
+        self.jump_from(vessel, drift, order, around, time_ms)
     }
 
     /// The fuel a vessel out of any berth has burned in its flight at `tick`, and the drift it
@@ -1178,17 +1199,26 @@ impl Flight {
         around: &Around,
         tick: u64,
     ) -> Result<(i64, Drift), FlightError> {
+        self.launched_at_ms(vessel, around, time_of(tick)?)
+    }
+
+    fn launched_at_ms(
+        &self,
+        vessel: EntityId,
+        around: &Around,
+        time_ms: i64,
+    ) -> Result<(i64, Drift), FlightError> {
         match self.courses.get(&vessel) {
             Some(Course::Adrift(drift)) => Ok((0, *drift)),
-            Some(Course::Orbiting(orbit)) => Ok((0, orbit.left_at(time_of(tick)?, around)?)),
-            Some(Course::Beside { .. }) => self.if_cut(vessel, tick, around),
+            Some(Course::Orbiting(orbit)) => Ok((0, orbit.left_at(time_ms, around)?)),
+            Some(Course::Beside { .. }) => self.if_cut_at_ms(vessel, time_ms, around),
             Some(Course::Flying(trip)) if trip.towed.is_none() => match trip.target {
-                Some(end) if trip.clearance && time_of(tick)? >= trip.end_ms => {
+                Some(end) if trip.clearance && time_ms >= trip.end_ms => {
                     Ok((trip.burned(trip.end_ms)?, end))
                 }
-                _ => self.if_cut(vessel, tick, around),
+                _ => self.if_cut_at_ms(vessel, time_ms, around),
             },
-            Some(Course::Circling(_)) => self.if_cut(vessel, tick, around),
+            Some(Course::Circling(_)) => self.if_cut_at_ms(vessel, time_ms, around),
             Some(Course::Holding { .. }) => Err(FlightError::TooClose),
             None if around.entities.moored_at(vessel).is_some() => Err(FlightError::TooClose),
             _ => Err(FlightError::NotAdrift),
@@ -1298,10 +1328,9 @@ impl Flight {
         Ok(())
     }
 
-    /// The jump of `vessel` from `drift` at `tick`: far enough from the place it left, slow
+    /// The jump of `vessel` from `drift` at `time_ms`: far enough from the place it left, slow
     /// enough relative to it, with reserve enough for its length times its overdrive. The
-    /// duration is the distance at the speed of a jump times the overdrive, rounded up to a
-    /// tick.
+    /// duration is the distance at the speed of a jump times the overdrive.
     fn jump_from(
         &self,
         vessel: EntityId,
@@ -1312,7 +1341,7 @@ impl Flight {
             orbit,
         }: JumpOrder,
         around: &Around,
-        tick: u64,
+        time_ms: i64,
     ) -> Result<(u64, i64), FlightError> {
         if !JUMP_OVERDRIVES_PCT.contains(&overdrive_pct) {
             return Err(FlightError::UnknownOverdrive);
@@ -1332,7 +1361,6 @@ impl Flight {
             return Err(FlightError::NotMoored);
         }
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
-        let time_ms = time_of(tick)?;
         self.clear_and_slow(vessel, drift, around, time_ms)?;
         let distance_m = around
             .space
@@ -1341,11 +1369,21 @@ impl Flight {
             return Err(FlightError::ReserveTooLow);
         }
         let duration_ms = jump_duration_ms(distance_m, overdrive_pct);
-        let ticks = (duration_ms + i128::from(TICK_MS) - 1) / i128::from(TICK_MS);
-        let emerges_at = u64::try_from(ticks)
-            .ok()
-            .and_then(|ticks| tick.checked_add(ticks.max(1)))
+        let emergence_ms = i128::from(time_ms)
+            .checked_add(duration_ms)
+            .and_then(|ms| i64::try_from(ms).ok())
             .ok_or(FlightError::Overflow)?;
+        let emerges_at = u64::try_from(
+            (i128::from(emergence_ms) + i128::from(TICK_MS) - 1) / i128::from(TICK_MS),
+        )
+        .map_err(|_| FlightError::Overflow)?;
+        if let Some(side) = emergence(origin, destination, emergence_ms, around)?
+            && around
+                .space
+                .emergence_below_surface(place(destination), side, emergence_ms)?
+        {
+            return Err(FlightError::UnsafeEmergence);
+        }
         Ok((emerges_at, distance_m))
     }
 
@@ -2194,8 +2232,7 @@ impl Flight {
         trip.clearance = true;
         trip.jump_overdrive_pct = Some(order.overdrive_pct);
         trip.jump_orbit = order.orbit;
-        let end = trip.reached_after(tick).ok_or(FlightError::Overflow)?;
-        self.jump_from(vessel, drift, order, around, end)?;
+        self.jump_from(vessel, drift, order, around, trip.end_ms)?;
         Ok(trip)
     }
 
@@ -2220,7 +2257,11 @@ impl Flight {
         };
         let started = self.since.get(&vessel).copied()?;
         let tick = self.due.iter().find(|&&(_, due)| due == vessel)?.0;
-        Some((started, time_of(tick).ok()?, destination))
+        let exact = match self.courses.get(&vessel) {
+            Some(Course::Jumping { emerges_ms, .. }) => *emerges_ms,
+            _ => None,
+        };
+        Some((started, exact.or_else(|| time_of(tick).ok())?, destination))
     }
 
     /// The capacity of a jump reserve, in metres of jump.
@@ -2487,7 +2528,15 @@ impl Flight {
         tick: u64,
         around: &Around,
     ) -> Result<(i64, Drift), FlightError> {
-        let time_ms = time_of(tick)?;
+        self.if_cut_at_ms(vessel, time_of(tick)?, around)
+    }
+
+    fn if_cut_at_ms(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+        around: &Around,
+    ) -> Result<(i64, Drift), FlightError> {
         match self.courses.get(&vessel) {
             Some(Course::Flying(trip)) => Ok((trip.burned(time_ms)?, trip.drift_at(time_ms)?)),
             Some(Course::Circling(circling)) => {
@@ -2617,9 +2666,10 @@ impl Flight {
                 let destination = read("destination").and_then(entity)?;
                 let emerges_at = u64::try_from(read("emerges_at")?).ok()?;
                 let overdrive = read("overdrive_pct").unwrap_or(DEFAULT_OVERDRIVE_PCT);
-                let time_ms = time_of(tick).ok()?;
+                let time_ms = read("event_ms").or_else(|| time_of(tick).ok())?;
                 let mut from = destination;
-                if let Ok((burned, drift)) = self.launched(vessel, around, tick) {
+                let mut emerges_ms = None;
+                if let Ok((burned, drift)) = self.launched_at_ms(vessel, around, time_ms) {
                     self.destroy(vessel, burned);
                     from = drift.from;
                     // The jump spends its length times its overdrive from the reserve (rule 3).
@@ -2628,6 +2678,9 @@ impl Flight {
                         .space
                         .distance(place(drift.from), place(destination), time_ms)
                         .ok()?;
+                    emerges_ms = i64::try_from(jump_duration_ms(length, overdrive))
+                        .ok()
+                        .and_then(|duration| time_ms.checked_add(duration));
                     let cost = i64::try_from(jump_cost(length, overdrive)).ok()?;
                     let left = self.jump_reserve(vessel, time_ms).saturating_sub(cost);
                     self.jump_reserves.insert(vessel, (time_ms, left));
@@ -2640,6 +2693,7 @@ impl Flight {
                     destination,
                     cause: String::from(fact.id()),
                     from,
+                    emerges_ms,
                     orbit: orbit_of(declared),
                 };
                 self.courses.insert(vessel, jumping);
@@ -2649,20 +2703,21 @@ impl Flight {
                 // Provisional: the vessel flies from the limit of the control zone to the
                 // station, then docks or holds, until the CONTACT sequence replaces it.
                 let station = read("station").and_then(entity)?;
-                self.since.insert(vessel, time_of(tick).ok()?);
+                let event_ms = read("event_ms").or_else(|| time_of(tick).ok())?;
+                self.since.insert(vessel, event_ms);
                 let (from, orbit) = match self.courses.get(&vessel) {
                     Some(&Course::Jumping { from, orbit, .. }) => (from, orbit),
                     _ => (station, None),
                 };
-                if let Some(orbit) = orbit
-                    .and_then(|order| Orbit::after_jump(from, station, order, tick, around).ok())
-                {
+                if let Some(orbit) = orbit.and_then(|order| {
+                    Orbit::after_jump(from, station, order, event_ms, around).ok()
+                }) {
                     self.due.retain(|&(_, due)| due != vessel);
                     self.destinations.remove(&vessel);
                     self.courses.insert(vessel, Course::Orbiting(orbit));
                     return None;
                 }
-                let approach = Inbound::to_station(from, station, tick, around);
+                let approach = Inbound::to_station(from, station, event_ms, around);
                 if let Some(due) = approach
                     .as_ref()
                     .and_then(|approach| u64::try_from(approach.end_ms()).ok())
@@ -2851,7 +2906,7 @@ impl Flight {
                 let station = read("station").and_then(entity)?;
                 let dock = read("dock").and_then(|dock| u32::try_from(dock).ok());
                 self.due.retain(|&(_, due)| due != vessel);
-                let docked_ms = i64::try_from(tick).ok()?.checked_mul(TICK_MS)?;
+                let docked_ms = read("event_ms").or_else(|| time_of(tick).ok())?;
                 self.since.insert(vessel, docked_ms);
                 self.courses.remove(&vessel);
                 return Some((vessel, Some((station, dock))));
@@ -2859,7 +2914,7 @@ impl Flight {
             HOLDING_STARTED => {
                 let station = read("station").and_then(entity)?;
                 self.due.retain(|&(_, due)| due != vessel);
-                let held_ms = i64::try_from(tick).ok()?.checked_mul(TICK_MS)?;
+                let held_ms = read("event_ms").or_else(|| time_of(tick).ok())?;
                 self.since.insert(vessel, held_ms);
                 let holding = Course::Holding {
                     station,
@@ -2957,6 +3012,112 @@ impl Flight {
         let (at, vessel) = first?;
         let owed = self.owed(at, vessel, around);
         Some(owed.expect("a programmed flight was computed up to its end"))
+    }
+
+    /// Next physical transition whose calculated millisecond deadline has passed. The fact
+    /// retains the region tick for FactLog ordering and carries the exact instant in its payload.
+    /// Old jumps without an exact instant keep their historical tick deadline.
+    pub(crate) fn next_precise_due(
+        &self,
+        through_ms: i64,
+        around: &Around,
+    ) -> Option<ComponentFact> {
+        let flight_due = self
+            .due
+            .iter()
+            .filter_map(|&(due_tick, vessel)| {
+                let at_ms = match self.courses.get(&vessel)? {
+                    Course::Flying(trip) if let Some(manual) = trip.manual.as_ref() => {
+                        manual.precise_deadline_ms(trip.departure_ms, self.braking_notice_ms)?
+                    }
+                    Course::Flying(trip) => trip.end_ms,
+                    Course::Circling(circle) => circle.end_ms,
+                    Course::Approaching {
+                        approach: Some(approach),
+                        ..
+                    } => approach.end_ms(),
+                    Course::Approaching { approach: None, .. } => *self.since.get(&vessel)?,
+                    Course::Jumping {
+                        emerges_ms: Some(at),
+                        ..
+                    } => *at,
+                    _ => return None,
+                };
+                (at_ms <= through_ms).then_some((at_ms, due_tick, vessel))
+            })
+            .min();
+        let ground_due = self
+            .grounds
+            .iter()
+            .filter_map(|(&vessel, ground)| {
+                let at = ground.deadline_tick()?;
+                let at_ms = ground.deadline_ms()?;
+                (at_ms <= through_ms).then_some((at_ms, at, vessel))
+            })
+            .min();
+        let (at_ms, due_tick, vessel, ground) = match (flight_due, ground_due) {
+            (Some((at, tick, vessel)), Some((ground_at, _, ground_vessel)))
+                if (at, vessel) <= (ground_at, ground_vessel) =>
+            {
+                (at, tick, vessel, false)
+            }
+            (Some((at, tick, vessel)), _) => (at, tick, vessel, false),
+            (None, Some((at, tick, vessel))) => (at, tick, vessel, true),
+            (None, None) => return None,
+        };
+        let mut owed = if ground {
+            self.next_avoidance(due_tick, around)?
+        } else {
+            self.owed(due_tick, vessel, around).ok()?
+        };
+        // The first tick that reaches the instant: nothing reacts to an event before it.
+        owed.tick = u64::try_from(at_ms)
+            .ok()?
+            .div_ceil(u64::try_from(TICK_MS).ok()?);
+        owed.fact.fields.insert("event_ms".into(), at_ms);
+        Some(owed)
+    }
+
+    pub(crate) fn next_precise_deadline_ms(&self) -> Option<i64> {
+        self.due
+            .iter()
+            .filter_map(|&(_, vessel)| match self.courses.get(&vessel)? {
+                Course::Flying(trip) if let Some(manual) = trip.manual.as_ref() => {
+                    manual.precise_deadline_ms(trip.departure_ms, self.braking_notice_ms)
+                }
+                Course::Flying(trip) => Some(trip.end_ms),
+                Course::Circling(circle) => Some(circle.end_ms),
+                Course::Approaching {
+                    approach: Some(approach),
+                    ..
+                } => Some(approach.end_ms()),
+                Course::Approaching { approach: None, .. } => self.since.get(&vessel).copied(),
+                Course::Jumping { emerges_ms, .. } => *emerges_ms,
+                _ => None,
+            })
+            .chain(self.grounds.values().filter_map(Ground::deadline_ms))
+            .min()
+    }
+
+    /// Local recovery of flights reconstructed with an already elapsed deadline.
+    /// Keeps the computed flight and lets its pending completion be recorded next tick.
+    pub(crate) fn reschedule_overdue(&mut self, reached: u64) -> Vec<(u64, u64, u64, u64)> {
+        let next = reached.saturating_add(1);
+        let old: Vec<_> = self
+            .due
+            .iter()
+            .copied()
+            .filter(|(at, _)| *at <= reached)
+            .collect();
+        let mut repaired = Vec::new();
+        for (at, vessel) in old {
+            if let Some(Course::Flying(trip)) = self.courses.get(&vessel) {
+                repaired.push((vessel.0, at, next, trip.destination.0));
+                self.due.remove(&(at, vessel));
+                self.due.insert((next, vessel));
+            }
+        }
+        repaired
     }
 
     fn owed(
@@ -3112,7 +3273,9 @@ impl Flight {
             overdrive_pct,
             orbit: trip.jump_orbit,
         };
-        let (emerges_at, _) = self.plan_jump(vessel, order, around, tick).ok()?;
+        let (emerges_at, _) = self
+            .plan_jump_at_ms(vessel, order, around, trip.end_ms)
+            .ok()?;
         Some((overdrive_pct, i64::try_from(emerges_at).ok()?))
     }
 
@@ -3208,6 +3371,7 @@ impl Flight {
             origin: trip.origin,
             destination: trip.destination,
             departure_ms: trip.departure_ms,
+            acceleration_mm_s2: Some(trip.acceleration_mm_s2),
             switch_at_ms: trip.departure_ms + trajectory.braking_ms()?,
             arrival_ms,
             end_ms: trip.end_ms,
@@ -3259,6 +3423,7 @@ impl Flight {
             origin: approach.from,
             destination: *station,
             departure_ms: start_ms,
+            acceleration_mm_s2: None,
             switch_at_ms: start_ms + approach.trajectory.braking_ms()?,
             arrival_ms: end_ms,
             end_ms,

@@ -4,7 +4,8 @@
 //! file carries it. Answers are views or refusals reduced to their reason. The kernel's log is
 //! the only memory of intents: this layer keeps none.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kernel::{Claim, EntityId, Intent};
@@ -15,6 +16,7 @@ use protocol::message::{
     VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
+use tokio::sync::Notify;
 
 use crate::clock::Clock;
 use crate::logging::{Category, Level, Logs};
@@ -22,11 +24,18 @@ use crate::persistence::Store;
 use crate::place_layouts::PlaceLayouts;
 use crate::world_port::{PortStatus, WorldPort, WorldTime, nearest_offers};
 
+type RouteDiagnosticCache = BTreeMap<(u64, i64), Option<Vec<kernel::NavigationRouteDecision>>>;
+
 /// The world and the conversion of server time into world time.
 pub(crate) struct World {
     // One lock for the whole world: the consultation of an intent and its submission happen
     // under the same guard, so two sessions cannot both find an identifier unknown.
     pub(crate) port: Mutex<Box<dyn WorldPort>>,
+    /// Wake the physical deadline timer when a command changes the next deadline.
+    pub(crate) interactive_changed: Notify,
+    /// Ephemeral, local-only diagnostic. No route trace enters the persisted world.
+    pub(crate) route_diagnostics_enabled: AtomicBool,
+    pub(crate) route_cache: Mutex<RouteDiagnosticCache>,
     pub(crate) layouts: Option<PlaceLayouts>,
     /// What the client shows of each catalogue object.
     pub(crate) items: world::item_looks::ItemLooks,
@@ -555,15 +564,33 @@ pub(crate) fn handle(
                 None
             };
             let reached = world.reached.load(Ordering::SeqCst);
-            let answer = submit(
-                &mut **port,
-                world.time,
-                clock,
-                reached,
-                character,
-                body,
-                logs,
-            );
+            let clock_ms = clock.now_ms();
+            let now = world.time.tick_at(clock_ms).max(reached);
+            let Some(world_ms) = world
+                .time
+                .simulation_ms(clock_ms)
+                .and_then(|ms| i64::try_from(ms).ok())
+            else {
+                return refusal(request, "world.time_overflow");
+            };
+            // Catch up business ticks before recording any sub-tick physical transition.
+            if now > reached {
+                if let Err(error) = port.advance_to(now) {
+                    return refusal(request, &error);
+                }
+                if let Err(error) = port.advance_port_police(now, world.time) {
+                    return refusal(request, &error);
+                }
+                world.settle(&mut **port, now);
+                world.reached.store(now, Ordering::SeqCst);
+            }
+            if let Err(error) = port.advance_interactive_to(world_ms) {
+                return refusal(request, &error);
+            }
+            // A flight event of the minute in progress is already written at the next tick:
+            // the command takes that tick too.
+            let intent_tick = now.max(port.last_fact_tick());
+            let answer = submit(&mut **port, world.time, intent_tick, character, body, logs);
             if world.persist(&**port, None).is_err() {
                 return refusal(request, "world.persistence_io");
             }
@@ -592,6 +619,7 @@ pub(crate) fn handle(
                     format_args!("Intention de la requête {request} refusée ({reason})",),
                 );
             }
+            world.interactive_changed.notify_one();
             answer
         }
         Signed::Query(QueryBody::Position { request }) => match port.where_am_i(character) {
@@ -1017,8 +1045,7 @@ fn delivery_contract(
 fn submit(
     port: &mut dyn WorldPort,
     time: WorldTime,
-    clock: &Arc<dyn Clock>,
-    reached: u64,
+    intent_tick: u64,
     character: EntityId,
     body: &SubmitBody,
     logs: Logs,
@@ -1862,7 +1889,7 @@ fn submit(
         PortStatus::Unknown => {
             // The tick is read inside the guard, at the moment of writing; never before the tick
             // the advance task reached (specs/noyau/avance-du-monde.md, section 3.3).
-            let tick = time.tick_at(clock.now_ms()).max(reached);
+            let tick = intent_tick;
             match port.submit_intent(tick, &intent) {
                 Ok(()) => {
                     if let Err(error) = port.advance_port_police(tick, time) {

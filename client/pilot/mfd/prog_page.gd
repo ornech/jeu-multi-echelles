@@ -20,7 +20,7 @@ static func subs(screen: Control) -> Array:
 
 
 static func _flight(screen: Control) -> Dictionary:
-	return screen.sky.operational(screen.subject).get("flight", {})
+	return screen.sky.displayed_flight(screen.subject, screen.time_ms())
 
 
 ## The jump under way, or empty.

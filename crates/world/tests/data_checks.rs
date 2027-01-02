@@ -610,7 +610,7 @@ fn qd_t14_a_text_holding_the_null_character_is_refused() {
 fn qd_t15_the_time_parameters_declare_their_status_and_source() {
     let layout = Layout::under(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
     let reference = world::read_time(&layout).expect("the reference parameters");
-    let data = |status: &str, source: &str| json!({"k": 24, "duree_tick_region_ms": 60_000, "statut": status, "source": source});
+    let data = |status: &str, source: &str| json!({"k": 1, "duree_tick_region_ms": 60_000, "statut": status, "source": source});
     let altered = world::check_time(&layout, &data("PROJECTION", "another"), "temps.json");
     assert_eq!(altered.expect("accepted"), reference);
     for column in ["statut", "source"] {

@@ -1276,6 +1276,52 @@ pub struct PilotFlight {
     /// The thrust the pilot commands; none while the engine flies the plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manual: Option<PilotThrust>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ground_profile_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_clearance_percent: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub braking_distance_m: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_distance_m: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_thrust_tenths: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_profile_snapshot: Option<GroundProfileSnapshot>,
+    /// Local opt-in diagnostic, present only when the kernel reconstruction matches this flight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route_decisions: Option<Vec<RouteDecision>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RouteDecision {
+    pub source: String,
+    pub branch: String,
+    pub first_segment_index: usize,
+    pub last_segment_index: usize,
+    pub acceleration_mm_s2: i64,
+    pub ground_clearance_percent: String,
+    pub profile_id: String,
+}
+
+/// Optional local diagnostic snapshot; a current client can also read older flights without it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroundProfileSnapshot {
+    pub id: String,
+    /// Decimal strings preserve the kernel's i128 precision over JSON and in Godot.
+    pub ground_clearance_percent: String,
+    pub rise_duration_ms: i64,
+    pub departure_climb_ratio: String,
+    pub arrival_descent_ratio: String,
+    pub held_thrust_tenths: String,
+    pub fold_share: i64,
+    pub longest_fold_ms: i64,
+    pub braking_distance_nm: String,
+    pub final_distance_nm: String,
+    pub final_entry_speed_um_s: String,
+    pub final_step_count: String,
 }
 
 /// A vessel flown by hand (specs/noyau/pilotage-auto-manuel.md): its flight has no arrival, and

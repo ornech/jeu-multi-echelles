@@ -28,7 +28,10 @@ static func of(sky: SkyState, flight: Dictionary, time_ms: float) -> Vector2:
 	var arrival := float(flight.arrival_ms)
 	var dock := sky.reached(flight)
 	var ends := arrival - (ENDS_MS if dock.is_empty() else LIFT_MS)
-	var start := departure + minf(LIFT_MS, (arrival - departure) / 2.0)
+	# An isolated calibration may hold position above the pad before translating. Sample the
+	# first actual movement, while ordinary flights retain the historical 65 s lookahead.
+	var departure_lookahead_ms := float(flight.get("departure_aim_sample_ms", LIFT_MS))
+	var start := departure + minf(departure_lookahead_ms, (arrival - departure) / 2.0)
 	var at := maxf(minf(time_ms, minf(ends, float(flight.end_ms) - ENDS_MS)), start)
 	var own := Flight.exact(flight, at)
 	var left := _left(sky, flight, own, at)
@@ -40,9 +43,14 @@ static func of(sky: SkyState, flight: Dictionary, time_ms: float) -> Vector2:
 	var way := Vector2(own[2] - lerpf(left[2], reached[2], gone),
 			own[3] - lerpf(left[3], reached[3], gone)).normalized()
 	var held := minf(time_ms, arrival)
+	var result := way
 	if dock.is_empty() or held <= ends:
-		return way
-	return way.rotated(sky.bearing(dock, held) - sky.bearing(dock, ends))
+		result = way
+	else:
+		result = way.rotated(sky.bearing(dock, held) - sky.bearing(dock, ends))
+	if sky.decision_trace_enabled:
+		sky.nose_decision = {"origin": "Nose.of", "time_ms": time_ms, "sampled_ms": at, "trigger": "arrival_bearing_hold" if held > ends and not dock.is_empty() else "flight_way", "crossing_fraction": gone, "departure_xy": [left[0], left[1]], "arrival_xy": [reached[0], reached[1]], "before_bearing_xy": [way.x, way.y], "after_xy": [result.x, result.y], "rotation_deg": rad_to_deg(way.angle_to(result))}
+	return result
 
 
 ## What carries the place `flight` leaves where `own` is, at `time_ms`; empty when it leaves none.

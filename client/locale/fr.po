@@ -1275,6 +1275,15 @@ msgstr "VECT"
 msgid "client.mfd.key.orbits"
 msgstr "ORB"
 
+msgid "client.mfd.key.reference"
+msgstr "RÉF\n{v}"
+
+msgid "client.mfd.key.surface"
+msgstr "SURF"
+
+msgid "client.mfd.key.inertial"
+msgstr "INER"
+
 msgid "client.mfd.key.acceleration"
 msgstr "ACC\n{unit}"
 
@@ -1328,6 +1337,9 @@ msgstr "{from} → {to}"
 
 msgid "client.mfd.nav.arrived"
 msgstr "ARRIVÉ"
+
+msgid "client.mfd.nav.completed"
+msgstr "VOL TERMINÉ"
 
 msgid "client.mfd.nav.insertion"
 msgstr "MISE EN ORBITE"
@@ -2024,6 +2036,9 @@ msgstr "REFUS · NOYAU"
 
 msgid "departure.too_close"
 msgstr "REFUS · STATION TROP PROCHE"
+
+msgid "departure.unsafe_emergence"
+msgstr "REFUS · ÉMERGENCE SOUS LA SURFACE"
 
 msgid "departure.obstructed"
 msgstr "REFUS · OBSTACLE SUR LA LIGNE"

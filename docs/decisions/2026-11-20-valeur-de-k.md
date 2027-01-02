@@ -1,5 +1,7 @@
 # Décision : valeur de k, accélération de référence, vieillissement
 
+> Historique : la décision explicite de JF du 30 décembre 2026 (« Passage définitif au temps réel ») remplace uniquement la valeur k = 24 ci-dessous par k = 1. Les anciennes captures conservent leur facteur enregistré. Les autres paramètres physiques ne changent pas.
+
 - **Date** : 2026-11-20
 - **Statut** : acceptée, modifiée par `2026-11-25-acceleration-des-vaisseaux.md` (accélération de référence)
 - **Modifie** : `2026-11-20-rythme-et-temps.md` (k fixé), `2026-11-20-cadre-etendue-epoque.md` (point ouvert résolu)

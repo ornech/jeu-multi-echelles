@@ -87,6 +87,8 @@ var view := -1
 var map_zoom := 1.0
 var show_vectors := true
 var show_orbits := true
+## Temporary J1 comparison: surface for same-body ground flights, inertial otherwise.
+var surface_reference := true
 var acceleration_in_g := true
 var flow_in_kg_s := false
 var brightness := 1.0
@@ -210,7 +212,11 @@ func keys() -> Dictionary:
 				var view_key := str(NavPage.VIEWS[NavPage.view_of(self)])
 				found[6] = [t("key.view", {"v": t("key." + view_key)}), null, _next_view]
 				found[7] = [t("key.vectors"), show_vectors, _flip.bind("show_vectors")]
-				found[8] = [t("key.orbits"), show_orbits, _flip.bind("show_orbits")]
+				if NavPage.can_surface_reference(self) and NavPage.view_of(self) == NavPage.VIEWS.find("route"):
+					found[8] = [t("key.reference", {"v": t("key.surface") if surface_reference
+							else t("key.inertial")}), surface_reference, _flip.bind("surface_reference")]
+				else:
+					found[8] = [t("key.orbits"), show_orbits, _flip.bind("show_orbits")]
 				found[9] = [t("key.zoom_in"), null, _magnify.bind(1.5)]
 				found[10] = [t("key.zoom_out"), null, _magnify.bind(1.0 / 1.5)]
 		"prop":
@@ -543,6 +549,8 @@ func _switch_radar() -> void:
 
 func _reset_nav() -> void:
 	clear_plan()
+	if sky != null:
+		sky.clear_last_flight()
 	nav_reset_asked.emit()
 
 

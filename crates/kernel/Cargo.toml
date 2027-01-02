@@ -10,6 +10,7 @@ sha2 = { version = "0.11.1", default-features = false }
 serde_json = { version = "1.0.154", default-features = false, features = ["alloc"] }
 
 [features]
+local-3d-experiment = []
 # Test-only entry points (record_world_fact). Never enabled by a normal build:
 # only the dev-dependency on this crate itself turns it on.
 test-support = []

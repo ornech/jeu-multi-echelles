@@ -513,6 +513,8 @@ pub enum DepartureRefusal {
     OutOfReach,
     /// A jump from too near the place left (specs/noyau/saut-et-emergence.md, rule 1).
     TooClose,
+    /// The calculated jump emergence lies below the destination body's surface.
+    UnsafeEmergence,
     /// A body or a station stands between the vessel and its destination (rule 1).
     Obstructed,
     /// A jump faster than the entry speed allows.
@@ -552,6 +554,7 @@ impl DepartureRefusal {
             DepartureRefusal::BadAcceleration => "departure.bad_acceleration",
             DepartureRefusal::OutOfReach => "departure.out_of_reach",
             DepartureRefusal::TooClose => "departure.too_close",
+            DepartureRefusal::UnsafeEmergence => "departure.unsafe_emergence",
             DepartureRefusal::Obstructed => "departure.obstructed",
             DepartureRefusal::TooFast => "departure.too_fast",
             DepartureRefusal::BadOrbit => "departure.bad_orbit",

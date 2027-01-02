@@ -15,6 +15,7 @@ pub mod entropy;
 pub mod identity;
 pub mod logging;
 pub mod manager;
+pub mod navigation;
 pub mod net;
 pub mod observatory;
 pub mod persistence;

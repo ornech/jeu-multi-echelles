@@ -64,6 +64,7 @@ use crate::radar::{RadarImage, Seen};
 use crate::relation::{RelationError, Relations};
 use crate::rescue::{Rescue, RescueError};
 use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
+use crate::route::GroundKinematicProfile;
 use crate::routine::RoutineAt;
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
@@ -324,6 +325,8 @@ pub struct Kernel {
     unreported: Reactions,
     /// The last tick the world was advanced to: the tick of the derived readings.
     reached: u64,
+    /// The instant of the world given to `advance_interactive_to` since the last `advance_to`.
+    instant_ms: Option<i64>,
     /// Time scale of the last advance, used to turn real durations into ticks (not a fact).
     door_clock: (u64, u64),
 }
@@ -332,6 +335,7 @@ pub struct Kernel {
 fn jump_refusal(error: &FlightError) -> DepartureRefusal {
     match error {
         FlightError::TooClose => DepartureRefusal::TooClose,
+        FlightError::UnsafeEmergence => DepartureRefusal::UnsafeEmergence,
         FlightError::TooFast => DepartureRefusal::TooFast,
         FlightError::ReserveTooLow => DepartureRefusal::ReserveTooLow,
         FlightError::FuelTooLow => DepartureRefusal::FuelTooLow,
@@ -381,8 +385,38 @@ impl Kernel {
             log: LiveLog::new(region),
             unreported: Reactions::default(),
             reached: 0,
+            instant_ms: None,
             door_clock: (0, 0),
         }
+    }
+
+    /// Applies a local, non-world navigation profile to future route calculations.
+    pub fn set_ground_profile(
+        &mut self,
+        id: String,
+        clearance_percent: i128,
+        profile: GroundKinematicProfile,
+    ) {
+        self.log
+            .state_mut()
+            .space
+            .set_ground_profile(id, clearance_percent, profile);
+    }
+
+    /// Applies a non-persistent departure experiment to this in-memory kernel clone.
+    pub fn set_departure_calibration(
+        &mut self,
+        calibration: Option<crate::route::DepartureCalibration>,
+    ) {
+        self.log
+            .state_mut()
+            .space
+            .set_departure_calibration(calibration);
+    }
+
+    /// Diagnostic recovery on an isolated local save, before the server starts advancing.
+    pub fn reschedule_overdue_flights(&mut self, reached: u64) -> Vec<(u64, u64, u64, u64)> {
+        self.log.state_mut().flight.reschedule_overdue(reached)
     }
 
     /// Test support: a new kernel whose log starts with `header`, its seed among others.
@@ -392,6 +426,7 @@ impl Kernel {
             log: LiveLog::with_header(region, header),
             unreported: Reactions::default(),
             reached: 0,
+            instant_ms: None,
             door_clock: (0, 0),
         }
     }
@@ -785,7 +820,7 @@ impl Kernel {
     /// `tick` by the caller, which receives the reactions.
     pub fn snapshot(&mut self, tick: u64) -> Result<KernelSnapshot, RetentionError> {
         if self.market().next_due(tick, self.population()).is_some()
-            || self.log.state().flight_due(tick).is_some()
+            || self.flight_due(tick).is_some()
         {
             return Err(RetentionError::DeadlinesPending);
         }
@@ -822,6 +857,7 @@ impl Kernel {
             log: LiveLog::restore(snapshot, log, expected_head)?,
             unreported: Reactions::default(),
             reached: 0,
+            instant_ms: None,
             door_clock: (0, 0),
         })
     }
@@ -1404,6 +1440,28 @@ impl Kernel {
     /// Proper noun of a place, for the views that name a station (world data, not translated).
     pub fn place_name(&self, place: EntityId) -> Option<&str> {
         self.entities().place_name(place)
+    }
+
+    /// Named places available to read-only diagnostic tools.
+    pub fn named_places(&self) -> Vec<(EntityId, String)> {
+        self.entities()
+            .stations()
+            .map(|(id, name)| (id, name.to_owned()))
+            .collect()
+    }
+
+    /// Named places and their parent body for local navigation diagnostics.
+    pub fn named_places_with_bodies(&self) -> Vec<(EntityId, String, String)> {
+        self.entities()
+            .stations()
+            .filter_map(|(id, name)| {
+                self.log
+                    .state()
+                    .space
+                    .body_designation((id, self.kind_of(id)))
+                    .map(|body| (id, name.to_owned(), body.to_owned()))
+            })
+            .collect()
     }
 
     /// Catalogue key of a good's designation, translated by the client (A12).
@@ -6761,6 +6819,7 @@ impl Kernel {
         let state = self.log.state();
         let has_terms = state.delivery.terms().is_some();
         let mut taken_offer: BTreeMap<EntityId, i64> = BTreeMap::new();
+        let mut taken_stock: BTreeMap<(EntityId, i64), i64> = BTreeMap::new();
         let mut taken_container: BTreeMap<EntityId, i64> = BTreeMap::new();
         let mut deposits = 0_i64;
         let mut review = Vec::new();
@@ -6797,6 +6856,22 @@ impl Kernel {
                 if quantity <= 0 || quantity > left {
                     return LineVerdict::Reduced { available: left };
                 }
+                if line.container.is_none() {
+                    let item = offer.unwrap();
+                    let key = (item.offer_station, item.good);
+                    let stock = state.stock(key.0, key.1);
+                    let free = stock.saturating_sub(taken_stock.get(&key).copied().unwrap_or(0));
+                    if quantity > free {
+                        let available = if free < state.delivery.terms().unwrap().min_quantity
+                            && free != left
+                        {
+                            0
+                        } else {
+                            free
+                        };
+                        return LineVerdict::Reduced { available };
+                    }
+                }
                 if let Some(container) = line.container {
                     let committed: i64 = state
                         .delivery
@@ -6832,6 +6907,12 @@ impl Kernel {
                         }
                         deposits = deposits.saturating_add(deposit);
                         *taken_offer.entry(line.contract).or_insert(0) += quantity;
+                        if line.container.is_none() {
+                            let item = offer.unwrap();
+                            *taken_stock
+                                .entry((item.offer_station, item.good))
+                                .or_insert(0) += quantity;
+                        }
                         if let Some(container) = line.container {
                             *taken_container.entry(container).or_insert(0) += quantity;
                         }
@@ -6952,24 +7033,12 @@ impl Kernel {
             ));
         }
         let review = self.basket_review(tick, intent.character, station, vessel, lines);
-        let stock_check: Vec<(EntityId, i64)> = lines
-            .iter()
-            .filter(|line| line.container.is_none())
-            .map(|line| {
-                let wanted = line
-                    .quantity
-                    .unwrap_or_else(|| self.log.state().delivery.remainder(line.contract));
-                (line.contract, wanted)
-            })
-            .collect();
         if review
             .iter()
             .any(|entry| entry.verdict != crate::commerce::LineVerdict::Accepted)
         {
             return Err(IntentRejection::Basket(review));
         }
-        self.check_stock(&stock_check)
-            .map_err(IntentRejection::Cargo)?;
         for line in lines {
             let source = if self.log.state().delivery.terms().is_some() {
                 self.part_source(
@@ -8568,6 +8637,26 @@ impl Kernel {
                 emerged: p.emerged,
                 assisted: p.assisted,
                 manual: p.manual,
+                ground_profile_id: state.space.ground_profile_id().to_owned(),
+                ground_clearance_percent: state.space.ground_clearance_percent(),
+                braking_distance_m: state.space.ground_kinematics().braking_distance_nm
+                    / 1_000_000_000,
+                final_distance_m: state.space.ground_kinematics().final_distance_nm / 1_000_000_000,
+                held_thrust_tenths: state.space.ground_kinematics().held_thrust_tenths,
+                ground_profile_snapshot: crate::pilot::GroundProfileSnapshot {
+                    id: state.space.ground_profile_id().to_owned(),
+                    ground_clearance_percent: state.space.ground_clearance_percent(),
+                    rise_duration_ms: state.space.ground_kinematics().rise_duration_ms,
+                    departure_climb_ratio: state.space.ground_kinematics().departure_climb_ratio,
+                    arrival_descent_ratio: state.space.ground_kinematics().arrival_descent_ratio,
+                    held_thrust_tenths: state.space.ground_kinematics().held_thrust_tenths,
+                    fold_share: state.space.ground_kinematics().fold_share,
+                    longest_fold_ms: state.space.ground_kinematics().longest_fold_ms,
+                    braking_distance_nm: state.space.ground_kinematics().braking_distance_nm,
+                    final_distance_nm: state.space.ground_kinematics().final_distance_nm,
+                    final_entry_speed_um_s: state.space.ground_kinematics().final_entry_speed_um_s,
+                    final_step_count: state.space.ground_kinematics().final_step_count,
+                },
             }),
             ground_ms: state.flight.announced_ground(vessel, time_ms),
             vessel: self.pilot_vessel(vessel, time_ms),
@@ -9054,9 +9143,74 @@ impl Kernel {
             let error = FactLogError::TickWentBackwards { last, given: tick };
             return Err(SubmitError::Log(error));
         }
+        // Advancing the world says that its clock has reached that tick.
+        self.instant_ms = None;
         self.reach(tick).map_err(SubmitError::Log)?;
         self.reached = self.reached.max(tick);
         Ok(core::mem::take(&mut self.unreported))
+    }
+
+    /// Flight transitions due between region ticks, without running economic deadlines.
+    /// Their exact world time is retained in the fact; a replay sees the same transition once.
+    pub fn advance_interactive_to(&mut self, world_ms: i64) -> Result<bool, SubmitError> {
+        self.instant_ms = Some(world_ms);
+        let mut changed = false;
+        let registry = self.catalog().ledger_registry();
+        loop {
+            let due = {
+                let state = self.log.state();
+                state
+                    .flight
+                    .next_precise_due(world_ms, &state.around_flight())
+            };
+            let Some(mut due) = due else { break };
+            due.tick = due.tick.max(self.log.first_open_tick());
+            let arrival = due.fact.clone();
+            let at = due.tick;
+            self.record_component_and_apply(&registry, due)
+                .map_err(SubmitError::Log)?;
+            self.complete_autonomous_arrival(&registry, at, &arrival)
+                .map_err(SubmitError::Log)?;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
+    /// Earliest exact flight deadline, for the server's timer. Economic ticks stay separate.
+    pub fn next_interactive_due_ms(&self) -> Option<i64> {
+        let state = self.log.state();
+        state.flight.next_precise_deadline_ms()
+    }
+
+    fn flight_due(&self, tick: u64) -> Option<ComponentFact> {
+        let state = self.log.state();
+        let end = i64::try_from(tick)
+            .ok()
+            .and_then(|at| at.checked_mul(flight::TICK_MS));
+        // The tick of the minute in progress can be processed early, for a command received
+        // after an event of that minute: what flights have not reached yet stays owed.
+        let early = self.instant_ms.filter(|&now| {
+            end.is_some_and(|end| (end.saturating_sub(flight::TICK_MS)..end).contains(&now))
+        });
+        let legacy = state
+            .flight_due(tick)
+            .filter(|due| early.is_none() || due.tick < tick);
+        let precise = early
+            .or(end)
+            .and_then(|through| {
+                state
+                    .flight
+                    .next_precise_due(through, &state.around_flight())
+            })
+            .map(|mut due| {
+                due.tick = due.tick.max(self.log.first_open_tick());
+                due
+            });
+        match (precise, legacy) {
+            (Some(precise), Some(legacy)) if legacy.tick < precise.tick => Some(legacy),
+            (Some(precise), _) => Some(precise),
+            (_, legacy) => legacy,
+        }
     }
 
     /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
@@ -9068,7 +9222,7 @@ impl Kernel {
         if self.aboard_due(tick).is_none()
             && self.market().next_due(tick, self.population()).is_none()
             && self.log.state().industry_due(tick).is_none()
-            && self.log.state().flight_due(tick).is_none()
+            && self.flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
             && self.log.state().delivery_due(tick).is_none()
@@ -9225,11 +9379,12 @@ impl Kernel {
                 continue;
             }
             let station_due = self.market().next_due(tick, self.population());
-            let flight_due = self.log.state().flight_due(tick);
-            let others = [&station_due, &flight_due]
-                .into_iter()
-                .flatten()
+            let flight_due = self.flight_due(tick);
+            let others = station_due
+                .as_ref()
                 .map(|due| due.tick)
+                .into_iter()
+                .chain(flight_due.as_ref().map(|due| due.tick))
                 .min();
             // A service acts at a tick once nothing else is owed at it; at one tick, the
             // rescue services before the supply services.
@@ -10080,7 +10235,7 @@ impl Kernel {
                 .next_due(tick, self.population())
                 .map(|due| due.tick),
             state.industry_due(tick).map(|due| due.tick),
-            state.flight_due(tick).map(|due| due.tick),
+            self.flight_due(tick).map(|due| due.tick),
             state.rescue_due(tick).map(|due| due.tick),
             state.supply_due(tick).map(|due| due.tick),
             state.delivery_due(tick).map(|due| due.tick),
@@ -11678,6 +11833,248 @@ impl Kernel {
             .state()
             .space
             .estimate(from, to, departure_ms, acceleration_mm_s2)
+    }
+
+    /// Read-only route construction trace for the autonomous navigation calibrator.
+    pub fn navigation_diagnostic(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+    ) -> Result<crate::NavigationDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.diagnostic_route(
+            from,
+            to,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+        )
+    }
+
+    /// Opt-in, read-only local 3D experiment. The live flight state remains planar.
+    #[cfg(feature = "local-3d-experiment")]
+    pub fn navigation_diagnostic_local_3d(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+    ) -> Result<crate::Local3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log
+            .state()
+            .space
+            .local_3d_template(
+                from,
+                to,
+                latitudes_ndeg,
+                departure_ms,
+                acceleration_mm_s2,
+                sample_step_ms,
+            )
+            .map(|template| template.build())
+    }
+
+    /// Native XYZ route for an isolated local calibration, never a live flight.
+    #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn navigation_diagnostic_native_3d(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+        )
+    }
+
+    /// Sweep-only XYZ diagnostic: exact contour clearance and a shared D3 vector.
+    #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn navigation_diagnostic_native_3d_with_clearance(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+        clearance_percent: i128,
+        departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route_with_clearance(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+            clearance_percent,
+            departure_transition_direction_xyz_body_fixed,
+            false,
+            None,
+            crate::D4Timing::LocalCaps,
+            None,
+        )
+    }
+
+    /// Corrected D4 diagnostic using contour-constrained geometry and a curvature-limited speed plan.
+    #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn navigation_diagnostic_native_3d_corrected_with_clearance(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+        clearance_percent: i128,
+        departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route_with_clearance(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+            clearance_percent,
+            departure_transition_direction_xyz_body_fixed,
+            true,
+            None,
+            crate::D4Timing::LocalCaps,
+            None,
+        )
+    }
+
+    /// Jerk-bounded D4 diagnostic using the same native XYZ route and D1-D3 setup.
+    #[cfg(feature = "local-3d-experiment")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn navigation_diagnostic_native_3d_jerk_limited_with_clearance(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        latitudes_ndeg: [i64; 2],
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+        sample_step_ms: i64,
+        waypoint_offset_deg: f64,
+        initial_heading_deg: f64,
+        angular_velocity_limit_deg_s: f64,
+        angular_acceleration_limit_deg_s2: f64,
+        clearance_percent: i128,
+        departure_transition_direction_xyz_body_fixed: Option<[f64; 3]>,
+        jerk_limit_m_s3: f64,
+        d4_timing: crate::D4Timing,
+        terminal: Option<crate::TerminalApproach>,
+    ) -> Result<crate::Native3dDiagnostic, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.native_3d_route_with_clearance(
+            from,
+            to,
+            latitudes_ndeg,
+            departure_ms,
+            acceleration_mm_s2,
+            sample_step_ms,
+            waypoint_offset_deg,
+            initial_heading_deg,
+            angular_velocity_limit_deg_s,
+            angular_acceleration_limit_deg_s2,
+            clearance_percent,
+            departure_transition_direction_xyz_body_fixed,
+            true,
+            Some(jerk_limit_m_s3),
+            d4_timing,
+            terminal,
+        )
+    }
+
+    /// Local read-only trace, accepted only when a fresh reconstruction matches every flown leg.
+    /// The caller decides whether local diagnostic output is enabled; this query writes no fact.
+    pub fn pilot_route_decisions(
+        &self,
+        character: EntityId,
+        time_ms: i64,
+    ) -> Option<Vec<crate::NavigationRouteDecision>> {
+        let vessel = self.viewing_vessel(character)?;
+        let state = self.log.state();
+        let progress = state
+            .flight
+            .progress(vessel, time_ms, &state.around_flight())
+            .ok()??;
+        let acceleration = progress.acceleration_mm_s2?;
+        let step = (progress.arrival_ms - progress.departure_ms).max(1);
+        let diagnostic = state
+            .space
+            .diagnostic_route(
+                (progress.origin, self.kind_of(progress.origin)),
+                (progress.destination, self.kind_of(progress.destination)),
+                progress.departure_ms,
+                acceleration,
+                step,
+            )
+            .ok()?;
+        if diagnostic.duration_ms != progress.arrival_ms - progress.departure_ms
+            || diagnostic.segments.len() != progress.legs.len()
+        {
+            return None;
+        }
+        for (calculated, flown) in diagnostic.segments.iter().zip(&progress.legs) {
+            if calculated.start_ms != flown.start_ms - progress.departure_ms
+                || calculated.end_ms != flown.end_ms - progress.departure_ms
+                || calculated.position_x_mm != flown.position_mm.0
+                || calculated.position_y_mm != flown.position_mm.1
+                || calculated.velocity_x_um_s != flown.velocity_um_s.0
+                || calculated.velocity_y_um_s != flown.velocity_um_s.1
+                || calculated.thrust_x_nm_s2 != flown.thrust_nm_s2.0
+                || calculated.thrust_y_nm_s2 != flown.thrust_nm_s2.1
+            {
+                return None;
+            }
+        }
+        Some(diagnostic.route_decisions)
     }
 
     /// Test support: bodies consulted by the space queries and checks (PO-T05).

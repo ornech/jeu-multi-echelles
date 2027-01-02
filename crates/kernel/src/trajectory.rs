@@ -797,10 +797,7 @@ mod tests {
             manner,
             berth: false,
         });
-        let route = Route {
-            bodies: &[],
-            acceleration_mm_s2,
-        };
+        let route = Route::new(&[], acceleration_mm_s2);
         route.plan(&from, &to, 0).expect("a way")
     }
 

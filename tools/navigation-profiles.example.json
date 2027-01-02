@@ -1,0 +1,46 @@
+{
+  "profiles": {
+    "ceres-ahuna-25-150": {
+      "ground_clearance_percent": 25,
+      "braking_distance_m": 150000,
+      "final_distance_m": 100,
+      "final_entry_speed_m_s": "3.8",
+      "held_thrust_tenths": 9
+    },
+    "ceres-ahuna-15-10": {
+      "ground_clearance_percent": 15,
+      "braking_distance_m": 10000,
+      "final_distance_m": 100,
+      "final_entry_speed_m_s": "3.8",
+      "held_thrust_tenths": 9
+    },
+    "ceres-ahuna-15-20": {
+      "ground_clearance_percent": 15,
+      "braking_distance_m": 20000,
+      "final_distance_m": 100,
+      "final_entry_speed_m_s": "3.8",
+      "held_thrust_tenths": 9
+    },
+    "ceres-ahuna-15-50": {
+      "ground_clearance_percent": 15,
+      "braking_distance_m": 50000,
+      "final_distance_m": 100,
+      "final_entry_speed_m_s": "3.8",
+      "held_thrust_tenths": 9
+    },
+    "ceres-ahuna-15-100": {
+      "ground_clearance_percent": 15,
+      "braking_distance_m": 100000,
+      "final_distance_m": 100,
+      "final_entry_speed_m_s": "3.8",
+      "held_thrust_tenths": 9
+    },
+    "ceres-ahuna-15-150": {
+      "ground_clearance_percent": 15,
+      "braking_distance_m": 150000,
+      "final_distance_m": 100,
+      "final_entry_speed_m_s": "3.8",
+      "held_thrust_tenths": 9
+    }
+  }
+}

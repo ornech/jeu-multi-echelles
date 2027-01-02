@@ -1,0 +1,1025 @@
+d4_case scenario=baikonour_kourou clearance=15 jerk=2.5
+d4_cost iteration=1 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8136 flight_s=7768.564977538406 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8136 flight_s=7768.564977538406 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=21.85281997038957 limit=49.05 jerk=3.8398284615675218 limit=2.5 segment=Some(5) distance=Some(6437249.44092728)
+d4_cost iteration=2 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8128 flight_s=7800.761538386361 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8128 flight_s=7800.761538386361 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=21.85281997038957 limit=49.05 jerk=3.789747530420915 limit=2.5 segment=Some(6) distance=Some(9675061.3555426)
+d4_cost iteration=3 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8120 flight_s=7836.163696137717 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8120 flight_s=7836.163696137717 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=21.85281997038957 limit=49.05 jerk=3.6907301495180698 limit=2.5 segment=Some(8) distance=Some(12757576.507087216)
+d4_cost iteration=4 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8120 flight_s=8015.899718568184 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8120 flight_s=8015.899718568184 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=21.85281997038957 limit=49.05 jerk=3.6496779129668293 limit=2.5 segment=Some(3) distance=Some(1373586.4699770552)
+d4_cost iteration=5 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8116 flight_s=8188.158737835187 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8116 flight_s=8188.158737835187 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.8599133051045946 limit=2.5 segment=Some(5) distance=Some(4306324.8118304275)
+d4_cost iteration=6 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8108 flight_s=8226.857274430018 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8108 flight_s=8226.857274430018 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.825353065906243 limit=2.5 segment=Some(4) distance=Some(3979930.673679004)
+d4_cost iteration=7 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8102 flight_s=8241.043204624479 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8102 flight_s=8241.043204624479 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.906489135423274 limit=2.5 segment=Some(7) distance=Some(11524978.960764935)
+d4_cost iteration=8 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8098 flight_s=8254.846634051713 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8098 flight_s=8254.846634051713 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.4095494666804025 limit=2.5 segment=Some(6) distance=Some(8333181.728707018)
+d4_cost iteration=9 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8096 flight_s=8281.511845577565 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8096 flight_s=8281.511845577565 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.266292327344617 limit=2.5 segment=Some(7) distance=Some(10048238.882695587)
+d4_cost iteration=10 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8086 flight_s=8294.665745740549 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8086 flight_s=8294.665745740549 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.2315977135957468 limit=2.5 segment=Some(8) distance=Some(12657197.218466295)
+d4_cost iteration=11 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8086 flight_s=8446.135224670603 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8086 flight_s=8446.135224670603 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.219640250634786 limit=2.5 segment=Some(6) distance=Some(8332553.750328178)
+d4_cost iteration=12 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8082 flight_s=8470.017976854482 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8082 flight_s=8470.017976854482 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.0443193781155404 limit=2.5 segment=Some(6) distance=Some(8266541.027744279)
+d4_cost iteration=13 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8080 flight_s=8492.388799037455 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8080 flight_s=8492.388799037455 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.051021727671474 limit=2.5 segment=Some(7) distance=Some(10954313.088621398)
+d4_cost iteration=14 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8080 flight_s=8504.943613168352 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8080 flight_s=8504.943613168352 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=2.9807846683112453 limit=2.5 segment=Some(5) distance=Some(6033752.886654116)
+d4_cost iteration=15 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8080 flight_s=8524.21953678182 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8080 flight_s=8524.21953678182 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.05200581151998 limit=2.5 segment=Some(5) distance=Some(5801685.3762189355)
+d4_cost iteration=16 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8076 flight_s=8546.478267355724 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8076 flight_s=8546.478267355724 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.5547609798390805 limit=2.5 segment=Some(6) distance=Some(9794781.073621053)
+d4_cost iteration=17 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8076 flight_s=8580.420938708628 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8076 flight_s=8580.420938708628 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.1621346964817767 limit=2.5 segment=Some(5) distance=Some(4470844.126516573)
+d4_cost iteration=18 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8074 flight_s=8604.736168590296 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8074 flight_s=8604.736168590296 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.046284780395954 limit=2.5 segment=Some(7) distance=Some(10438769.633890454)
+d4_cost iteration=19 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8074 flight_s=8616.032353511831 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8074 flight_s=8616.032353511831 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.3224326678515665 limit=2.5 segment=Some(7) distance=Some(10322556.311868777)
+d4_cost iteration=20 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8074 flight_s=8630.364735542404 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8074 flight_s=8630.364735542404 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.029572798157418 limit=2.5 segment=Some(6) distance=Some(8258645.5004031425)
+d4_cost iteration=21 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8072 flight_s=8648.929019608791 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8072 flight_s=8648.929019608791 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=3.5142068832735944 limit=2.5 segment=Some(7) distance=Some(11010802.832532478)
+d4_cost iteration=22 local_caps=0
+d4_cost construction_ms=60 nodes=7309 phases=8070 flight_s=8667.448367156867 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8070 flight_s=8667.448367156867 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=2.8781423487682436 limit=2.5 segment=Some(4) distance=Some(4032526.7501791143)
+d4_cost iteration=23 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8070 flight_s=8672.80267016599 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8070 flight_s=8672.80267016599 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=2.8854075360620683 limit=2.5 segment=Some(5) distance=Some(4296885.889004926)
+d4_cost iteration=24 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8070 flight_s=8687.682087716754 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8070 flight_s=8687.682087716754 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=2.9443820721006855 limit=2.5 segment=Some(4) distance=Some(4033183.606725905)
+d4_cost iteration=25 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8068 flight_s=8692.924492808841 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8068 flight_s=8692.924492808841 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=2.8636210326429348 limit=2.5 segment=Some(6) distance=Some(9200224.913333926)
+d4_cost iteration=26 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8068 flight_s=8705.339835166757 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8068 flight_s=8705.339835166757 validation_step_ms=1000
+d4_cost validation_ms=14 sampled_ok=true
+d4_cost measured acceleration=15.870312368245429 limit=49.05 jerk=2.6880865849579063 limit=2.5 segment=Some(3) distance=Some(1736029.1617306927)
+d4_cost iteration=27 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8064 flight_s=8769.408811956835 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8064 flight_s=8769.408811956835 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=14.729153386229566 limit=49.05 jerk=2.8612912540257076 limit=2.5 segment=Some(3) distance=Some(1865331.9554071925)
+d4_cost iteration=28 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8064 flight_s=8882.95043104223 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8064 flight_s=8882.95043104223 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=2.7587876069366835 limit=2.5 segment=Some(5) distance=Some(4199929.452185007)
+d4_cost iteration=29 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8064 flight_s=8893.577259221825 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8064 flight_s=8893.577259221825 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=2.954717552946659 limit=2.5 segment=Some(6) distance=Some(9814802.12253257)
+d4_cost iteration=30 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8062 flight_s=8908.598435807282 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8062 flight_s=8908.598435807282 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=2.6550535545789473 limit=2.5 segment=Some(4) distance=Some(3727755.828995072)
+d4_cost iteration=31 local_caps=0
+d4_cost construction_ms=56 nodes=7309 phases=8062 flight_s=8911.543072301143 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8062 flight_s=8911.543072301143 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=2.796155085937985 limit=2.5 segment=Some(4) distance=Some(3907294.3582865405)
+d4_cost iteration=32 local_caps=0
+d4_cost construction_ms=55 nodes=7309 phases=8062 flight_s=8915.454529199242 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8062 flight_s=8915.454529199242 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=2.963552847173806 limit=2.5 segment=Some(5) distance=Some(4413219.956390852)
+d4_cost iteration=33 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8062 flight_s=8930.245368956932 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8062 flight_s=8930.245368956932 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=3.250890349743979 limit=2.5 segment=Some(8) distance=Some(12478325.333364783)
+d4_cost iteration=34 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8060 flight_s=9188.73350786654 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8060 flight_s=9188.73350786654 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.828135686451377 limit=49.05 jerk=2.5960495525024934 limit=2.5 segment=Some(3) distance=Some(1872386.1995993678)
+d4_cost iteration=35 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8060 flight_s=9260.230444680838 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8060 flight_s=9260.230444680838 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.20352357475626 limit=49.05 jerk=3.154335693386392 limit=2.5 segment=Some(4) distance=Some(3733241.504578622)
+d4_cost iteration=36 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8058 flight_s=9271.640622012459 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8058 flight_s=9271.640622012459 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.20352357475626 limit=49.05 jerk=2.906214049854325 limit=2.5 segment=Some(5) distance=Some(4401054.338951654)
+d4_cost iteration=37 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8057 flight_s=9290.65411503613 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8057 flight_s=9290.65411503613 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=12.20352357475626 limit=49.05 jerk=2.8475207458398524 limit=2.5 segment=Some(3) distance=Some(1919604.1912291443)
+d4_cost iteration=38 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8054 flight_s=9441.946520481037 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8054 flight_s=9441.946520481037 validation_step_ms=1000
+d4_cost validation_ms=9 sampled_ok=true
+d4_cost measured acceleration=10.556777331719642 limit=49.05 jerk=3.0124147245575874 limit=2.5 segment=Some(6) distance=Some(9918293.198039345)
+d4_cost iteration=39 local_caps=1
+d4_cost construction_ms=58 nodes=7309 phases=8180 flight_s=9540.261601102973 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8180 flight_s=9540.261601102973 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8180 flight_s=9540.261601102973 validation_step_ms=100
+d4_cost validation_ms=87 sampled_ok=true
+d4_cost measured acceleration=10.969380958897345 limit=49.05 jerk=30.159557421832126 limit=2.5 segment=Some(5) distance=Some(4616656.532916826)
+d4_cost iteration=40 local_caps=2
+d4_cost construction_ms=62 nodes=7309 phases=8330 flight_s=11540.279678643767 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8330 flight_s=11540.279678643767 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8330 flight_s=11540.279678643767 validation_step_ms=100
+d4_cost validation_ms=107 sampled_ok=true
+d4_cost measured acceleration=10.969380958897345 limit=49.05 jerk=24.578027028235677 limit=2.5 segment=Some(7) distance=Some(10867837.282225704)
+d4_cost iteration=41 local_caps=2
+d4_cost construction_ms=63 nodes=7309 phases=8468 flight_s=11574.27339035045 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8468 flight_s=11574.27339035045 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8468 flight_s=11574.27339035045 validation_step_ms=100
+d4_cost validation_ms=107 sampled_ok=true
+d4_cost measured acceleration=10.969380958897345 limit=49.05 jerk=25.441673496603492 limit=2.5 segment=Some(7) distance=Some(11127267.77291974)
+d4_cost iteration=42 local_caps=3
+d4_cost construction_ms=67 nodes=7309 phases=8868 flight_s=14140.521781351792 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8868 flight_s=14140.521781351792 validation_step_ms=1000
+d4_cost validation_ms=13 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8868 flight_s=14140.521781351792 validation_step_ms=100
+d4_cost validation_ms=130 sampled_ok=true
+d4_cost measured acceleration=10.969380958897345 limit=49.05 jerk=22.910935318335095 limit=2.5 segment=Some(3) distance=Some(1675360.3698309904)
+d4_cost iteration=43 local_caps=3
+d4_cost construction_ms=67 nodes=7309 phases=8868 flight_s=16579.627545077175 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8868 flight_s=16579.627545077175 validation_step_ms=1000
+d4_cost validation_ms=15 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8868 flight_s=16579.627545077175 validation_step_ms=100
+d4_cost validation_ms=152 sampled_ok=true
+d4_cost measured acceleration=6.608664241945404 limit=49.05 jerk=14.83897714056811 limit=2.5 segment=Some(6) distance=Some(7326614.702248271)
+d4_cost iteration=44 local_caps=4
+d4_cost construction_ms=69 nodes=7309 phases=9010 flight_s=17392.177873602952 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9010 flight_s=17392.177873602952 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9010 flight_s=17392.177873602952 validation_step_ms=100
+d4_cost validation_ms=160 sampled_ok=true
+d4_cost measured acceleration=6.565758104458801 limit=49.05 jerk=14.628261725733182 limit=2.5 segment=Some(8) distance=Some(12941699.167908104)
+d4_cost iteration=45 local_caps=4
+d4_cost construction_ms=71 nodes=7309 phases=9010 flight_s=18750.945975330946 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9010 flight_s=18750.945975330946 validation_step_ms=1000
+d4_cost validation_ms=17 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9010 flight_s=18750.945975330946 validation_step_ms=100
+d4_cost validation_ms=172 sampled_ok=true
+d4_cost measured acceleration=4.499367081777283 limit=49.05 jerk=14.26506473606163 limit=2.5 segment=Some(4) distance=Some(3227684.523571894)
+d4_cost iteration=46 local_caps=4
+d4_cost construction_ms=71 nodes=7309 phases=9012 flight_s=19218.89513476163 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9012 flight_s=19218.89513476163 validation_step_ms=1000
+d4_cost validation_ms=18 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9012 flight_s=19218.89513476163 validation_step_ms=100
+d4_cost validation_ms=175 sampled_ok=true
+d4_cost measured acceleration=4.5263281750399615 limit=49.05 jerk=11.266715869919887 limit=2.5 segment=Some(5) distance=Some(5929124.434958984)
+d4_cost iteration=47 local_caps=5
+d4_cost construction_ms=72 nodes=7309 phases=9152 flight_s=19707.327017026302 validation_step_ms=10000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9152 flight_s=19707.327017026302 validation_step_ms=1000
+d4_cost validation_ms=18 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9152 flight_s=19707.327017026302 validation_step_ms=100
+d4_cost validation_ms=181 sampled_ok=true
+d4_cost measured acceleration=4.546762833197503 limit=49.05 jerk=9.897946763687482 limit=2.5 segment=Some(6) distance=Some(8620271.68273802)
+d4_cost iteration=48 local_caps=6
+d4_cost construction_ms=74 nodes=7309 phases=9296 flight_s=20123.58144733987 validation_step_ms=10000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9296 flight_s=20123.58144733987 validation_step_ms=1000
+d4_cost validation_ms=19 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9296 flight_s=20123.58144733987 validation_step_ms=100
+d4_cost validation_ms=185 sampled_ok=true
+d4_cost measured acceleration=4.507892690237115 limit=49.05 jerk=7.618349677004684 limit=2.5 segment=Some(4) distance=Some(3184283.2706445265)
+d4_case scenario=baikonour_kourou clearance=15 jerk=5
+d4_cost iteration=1 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8136 flight_s=6165.927795914252 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8136 flight_s=6165.927795914252 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.8898602791296595 limit=5 segment=Some(5) distance=Some(6145179.652126734)
+d4_cost iteration=2 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8130 flight_s=6185.452667139908 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8130 flight_s=6185.452667139908 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.875972165007945 limit=5 segment=Some(6) distance=Some(8463615.386967333)
+d4_cost iteration=3 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8124 flight_s=6207.55520209101 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8124 flight_s=6207.55520209101 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.533118991160819 limit=5 segment=Some(8) distance=Some(12752960.21882393)
+d4_cost iteration=4 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8124 flight_s=6307.862966525398 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8124 flight_s=6307.862966525398 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.036615208302735 limit=5 segment=Some(4) distance=Some(3980118.229484411)
+d4_cost iteration=5 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8120 flight_s=6313.57755804211 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8120 flight_s=6313.57755804211 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.074264331220956 limit=5 segment=Some(7) distance=Some(10342622.967225187)
+d4_cost iteration=6 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8118 flight_s=6319.152105805723 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8118 flight_s=6319.152105805723 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=5.70693003931311 limit=5 segment=Some(5) distance=Some(4638953.372090148)
+d4_cost iteration=7 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8114 flight_s=6329.597876305235 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8114 flight_s=6329.597876305235 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.514325399612131 limit=5 segment=Some(7) distance=Some(10342344.525416821)
+d4_cost iteration=8 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8112 flight_s=6336.286611445028 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8112 flight_s=6336.286611445028 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=6.32615605671977 limit=5 segment=Some(6) distance=Some(9648246.624036694)
+d4_cost iteration=9 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8110 flight_s=6353.511773377564 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8110 flight_s=6353.511773377564 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=33.8050148375335 limit=49.05 jerk=5.556332609764019 limit=5 segment=Some(3) distance=Some(1756825.8779341057)
+d4_cost iteration=10 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8108 flight_s=6398.475627963901 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8108 flight_s=6398.475627963901 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=29.483910055303753 limit=49.05 jerk=5.711027468193937 limit=5 segment=Some(4) distance=Some(3770197.6787221096)
+d4_cost iteration=11 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8106 flight_s=6402.785963173733 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8106 flight_s=6402.785963173733 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=29.483910055303753 limit=49.05 jerk=5.367000735647184 limit=5 segment=Some(4) distance=Some(4031859.6493736757)
+d4_cost iteration=12 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8106 flight_s=6405.589567374268 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8106 flight_s=6405.589567374268 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=29.483910055303753 limit=49.05 jerk=5.171699577722156 limit=5 segment=Some(3) distance=Some(1449629.01922734)
+d4_cost iteration=13 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8106 flight_s=6438.4662885086755 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8106 flight_s=6438.4662885086755 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.163813710872121 limit=5 segment=Some(7) distance=Some(10727595.423000868)
+d4_cost iteration=14 local_caps=0
+d4_cost construction_ms=52 nodes=7309 phases=8102 flight_s=6441.597193898681 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8102 flight_s=6441.597193898681 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8102 flight_s=6441.597193898681 validation_step_ms=100
+d4_cost validation_ms=59 sampled_ok=true
+d4_cost measured acceleration=29.083667087966603 limit=49.05 jerk=60.09122757246954 limit=5 segment=Some(5) distance=Some(5713665.406145173)
+d4_cost iteration=15 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8088 flight_s=6596.799946460772 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8088 flight_s=6596.799946460772 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.309991418233815 limit=5 segment=Some(6) distance=Some(8365295.676658055)
+d4_cost iteration=16 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8088 flight_s=6603.093140322644 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8088 flight_s=6603.093140322644 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.768981893387176 limit=5 segment=Some(7) distance=Some(11502684.656152789)
+d4_cost iteration=17 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8082 flight_s=6611.074087212688 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8082 flight_s=6611.074087212688 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.027951685656684 limit=5 segment=Some(6) distance=Some(7755009.138982843)
+d4_cost iteration=18 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8078 flight_s=6617.504908826134 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8078 flight_s=6617.504908826134 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.249083196718666 limit=5 segment=Some(8) distance=Some(12561656.030800031)
+d4_cost iteration=19 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8078 flight_s=6653.895477829985 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8078 flight_s=6653.895477829985 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.16279641884495 limit=5 segment=Some(6) distance=Some(9542281.796731647)
+d4_cost iteration=20 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8076 flight_s=6660.5324945007615 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8076 flight_s=6660.5324945007615 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost measured acceleration=28.535316559572607 limit=49.05 jerk=5.000358334863042 limit=5 segment=Some(9) distance=Some(13930897.451514771)
+d4_cost iteration=21 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8076 flight_s=6660.738702548335 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8076 flight_s=6660.738702548335 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8076 flight_s=6660.738702548335 validation_step_ms=100
+d4_cost validation_ms=61 sampled_ok=true
+d4_cost measured acceleration=29.083667087966603 limit=49.05 jerk=58.728882686637554 limit=5 segment=Some(7) distance=Some(10023680.583733108)
+d4_cost iteration=22 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8072 flight_s=6749.21348541155 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8072 flight_s=6749.21348541155 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8072 flight_s=6749.21348541155 validation_step_ms=100
+d4_cost validation_ms=62 sampled_ok=true
+d4_cost measured acceleration=29.083667087966603 limit=49.05 jerk=55.18092557717649 limit=5 segment=Some(3) distance=Some(1810238.0161811735)
+d4_cost iteration=23 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8060 flight_s=8285.366299161438 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8060 flight_s=8285.366299161438 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8060 flight_s=8285.366299161438 validation_step_ms=100
+d4_cost validation_ms=75 sampled_ok=true
+d4_cost measured acceleration=15.981960757746892 limit=49.05 jerk=50.34529478021776 limit=5 segment=Some(6) distance=Some(8453969.356918674)
+d4_cost iteration=24 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8056 flight_s=8416.48046941442 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8056 flight_s=8416.48046941442 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost measured acceleration=15.831291137106113 limit=49.05 jerk=5.489166360023486 limit=5 segment=Some(8) distance=Some(12427833.536409402)
+d4_cost iteration=25 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8056 flight_s=8469.746090357903 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8056 flight_s=8469.746090357903 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8056 flight_s=8469.746090357903 validation_step_ms=100
+d4_cost validation_ms=78 sampled_ok=true
+d4_cost measured acceleration=14.529735993025891 limit=49.05 jerk=45.60189219499979 limit=5 segment=Some(7) distance=Some(11104800.46870058)
+d4_cost iteration=26 local_caps=1
+d4_cost construction_ms=59 nodes=7309 phases=8329 flight_s=10819.974485607652 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8329 flight_s=10819.974485607652 validation_step_ms=1000
+d4_cost validation_ms=10 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8329 flight_s=10819.974485607652 validation_step_ms=100
+d4_cost validation_ms=100 sampled_ok=true
+d4_cost measured acceleration=14.610129024225548 limit=49.05 jerk=39.158106629673554 limit=5 segment=Some(4) distance=Some(3499122.0668324875)
+d4_cost iteration=27 local_caps=1
+d4_cost construction_ms=59 nodes=7309 phases=8329 flight_s=11298.703371177398 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8329 flight_s=11298.703371177398 validation_step_ms=1000
+d4_cost validation_ms=10 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8329 flight_s=11298.703371177398 validation_step_ms=100
+d4_cost validation_ms=104 sampled_ok=true
+d4_cost measured acceleration=14.531902285690594 limit=49.05 jerk=26.47755799367605 limit=5 segment=Some(8) distance=Some(12902986.397578696)
+d4_cost iteration=28 local_caps=1
+d4_cost construction_ms=58 nodes=7309 phases=8329 flight_s=12146.301056286546 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8329 flight_s=12146.301056286546 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8329 flight_s=12146.301056286546 validation_step_ms=100
+d4_cost validation_ms=111 sampled_ok=true
+d4_cost measured acceleration=6.557030868728298 limit=49.05 jerk=25.480472101157343 limit=5 segment=Some(5) distance=Some(5286161.2368891)
+d4_cost iteration=29 local_caps=2
+d4_cost construction_ms=62 nodes=7309 phases=8507 flight_s=13091.489192420864 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8507 flight_s=13091.489192420864 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8507 flight_s=13091.489192420864 validation_step_ms=100
+d4_cost validation_ms=120 sampled_ok=true
+d4_cost measured acceleration=6.557763831107289 limit=49.05 jerk=18.003895885270566 limit=5 segment=Some(6) distance=Some(8125569.682521479)
+d4_cost iteration=30 local_caps=3
+d4_cost construction_ms=65 nodes=7309 phases=8719 flight_s=13832.801897602332 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8719 flight_s=13832.801897602332 validation_step_ms=1000
+d4_cost validation_ms=13 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8719 flight_s=13832.801897602332 validation_step_ms=100
+d4_cost validation_ms=127 sampled_ok=true
+d4_cost measured acceleration=6.560816788734213 limit=49.05 jerk=15.692564852528427 limit=5 segment=Some(4) distance=Some(3502521.115050428)
+d4_cost iteration=31 local_caps=4
+d4_cost construction_ms=68 nodes=7309 phases=8909 flight_s=14320.95107950398 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8909 flight_s=14320.95107950398 validation_step_ms=1000
+d4_cost validation_ms=13 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8909 flight_s=14320.95107950398 validation_step_ms=100
+d4_cost validation_ms=133 sampled_ok=true
+d4_cost measured acceleration=6.729271940499933 limit=49.05 jerk=13.954840178459664 limit=5 segment=Some(5) distance=Some(6732577.032488642)
+d4_cost iteration=32 local_caps=5
+d4_cost construction_ms=70 nodes=7309 phases=9093 flight_s=14674.125888217259 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9093 flight_s=14674.125888217259 validation_step_ms=1000
+d4_cost validation_ms=14 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9093 flight_s=14674.125888217259 validation_step_ms=100
+d4_cost validation_ms=135 sampled_ok=true
+d4_cost measured acceleration=6.668774541603079 limit=49.05 jerk=13.22703069703673 limit=5 segment=Some(3) distance=Some(1510776.7497750171)
+d4_cost iteration=33 local_caps=6
+d4_cost construction_ms=72 nodes=7309 phases=9303 flight_s=15034.026762111815 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9303 flight_s=15034.026762111815 validation_step_ms=1000
+d4_cost validation_ms=14 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9303 flight_s=15034.026762111815 validation_step_ms=100
+d4_cost validation_ms=138 sampled_ok=true
+d4_cost measured acceleration=6.672707067233894 limit=49.05 jerk=13.83174157424406 limit=5 segment=Some(8) distance=Some(12409691.43408824)
+d4_cost iteration=34 local_caps=6
+d4_cost construction_ms=72 nodes=7309 phases=9303 flight_s=15997.800768815669 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9303 flight_s=15997.800768815669 validation_step_ms=1000
+d4_cost validation_ms=15 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9303 flight_s=15997.800768815669 validation_step_ms=100
+d4_cost validation_ms=147 sampled_ok=true
+d4_cost measured acceleration=6.555737250230327 limit=49.05 jerk=12.088152612331717 limit=5 segment=Some(5) distance=Some(4667476.271599531)
+d4_cost iteration=35 local_caps=7
+d4_cost construction_ms=74 nodes=7309 phases=9465 flight_s=16261.495945590641 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9465 flight_s=16261.495945590641 validation_step_ms=1000
+d4_cost validation_ms=15 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9465 flight_s=16261.495945590641 validation_step_ms=100
+d4_cost validation_ms=153 sampled_ok=true
+d4_cost measured acceleration=6.53403274013483 limit=49.05 jerk=11.185254610711967 limit=5 segment=Some(6) distance=Some(9776407.37700101)
+d4_cost iteration=36 local_caps=8
+d4_cost construction_ms=77 nodes=7309 phases=9685 flight_s=16589.638956845898 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9685 flight_s=16589.638956845898 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9685 flight_s=16589.638956845898 validation_step_ms=100
+d4_cost validation_ms=153 sampled_ok=true
+d4_cost measured acceleration=6.727583363078962 limit=49.05 jerk=9.567771640029617 limit=5 segment=Some(7) distance=Some(11247712.241689673)
+d4_cost iteration=37 local_caps=9
+d4_cost construction_ms=80 nodes=7309 phases=9736 flight_s=16897.528107533537 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9736 flight_s=16897.528107533537 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9736 flight_s=16897.528107533537 validation_step_ms=100
+d4_cost validation_ms=156 sampled_ok=true
+d4_cost measured acceleration=6.678761464484849 limit=49.05 jerk=8.978721477926797 limit=5 segment=Some(5) distance=Some(5948484.961768788)
+d4_cost iteration=38 local_caps=10
+d4_cost construction_ms=81 nodes=7309 phases=9868 flight_s=17017.85215413647 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9868 flight_s=17017.85215413647 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9868 flight_s=17017.85215413647 validation_step_ms=100
+d4_cost validation_ms=157 sampled_ok=true
+d4_cost measured acceleration=6.724436095034153 limit=49.05 jerk=9.498065466268681 limit=5 segment=Some(6) distance=Some(8894307.631735431)
+d4_cost iteration=39 local_caps=11
+d4_cost construction_ms=83 nodes=7309 phases=10030 flight_s=17187.098938646082 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10030 flight_s=17187.098938646082 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10030 flight_s=17187.098938646082 validation_step_ms=100
+d4_cost validation_ms=160 sampled_ok=true
+d4_cost measured acceleration=6.547501487405409 limit=49.05 jerk=8.852290069654591 limit=5 segment=Some(4) distance=Some(2840534.473780622)
+d4_cost iteration=40 local_caps=12
+d4_cost construction_ms=84 nodes=7309 phases=10236 flight_s=17343.59357908409 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10236 flight_s=17343.59357908409 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10236 flight_s=17343.59357908409 validation_step_ms=100
+d4_cost validation_ms=159 sampled_ok=true
+d4_cost measured acceleration=6.53802384837072 limit=49.05 jerk=8.828540249733074 limit=5 segment=Some(8) distance=Some(12234351.76932844)
+d4_cost iteration=41 local_caps=13
+d4_cost construction_ms=88 nodes=7309 phases=10516 flight_s=17529.01377284121 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10516 flight_s=17529.01377284121 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10516 flight_s=17529.01377284121 validation_step_ms=100
+d4_cost validation_ms=160 sampled_ok=true
+d4_cost measured acceleration=6.614255356671008 limit=49.05 jerk=8.246258887229843 limit=5 segment=Some(5) distance=Some(5249523.744986334)
+d4_cost iteration=42 local_caps=14
+d4_cost construction_ms=88 nodes=7309 phases=10516 flight_s=17635.08127517743 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10516 flight_s=17635.08127517743 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10516 flight_s=17635.08127517743 validation_step_ms=100
+d4_cost validation_ms=162 sampled_ok=true
+d4_cost measured acceleration=6.593391423151253 limit=49.05 jerk=7.860434848477376 limit=5 segment=Some(6) distance=Some(7581901.810604683)
+d4_cost iteration=43 local_caps=15
+d4_cost construction_ms=89 nodes=7309 phases=10630 flight_s=17745.45326819291 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10630 flight_s=17745.45326819291 validation_step_ms=1000
+d4_cost validation_ms=16 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10630 flight_s=17745.45326819291 validation_step_ms=100
+d4_cost validation_ms=168 sampled_ok=true
+d4_cost measured acceleration=6.71942284144746 limit=49.05 jerk=8.195724159662504 limit=5 segment=Some(7) distance=Some(10394207.093933865)
+d4_cost iteration=44 local_caps=16
+d4_cost construction_ms=91 nodes=7309 phases=10758 flight_s=17872.77182157898 validation_step_ms=10000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10758 flight_s=17872.77182157898 validation_step_ms=1000
+d4_cost validation_ms=17 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10758 flight_s=17872.77182157898 validation_step_ms=100
+d4_cost validation_ms=167 sampled_ok=true
+d4_cost measured acceleration=6.635932612229566 limit=49.05 jerk=7.77455879950093 limit=5 segment=Some(4) distance=Some(4056437.5850680685)
+d4_cost iteration=45 local_caps=17
+d4_cost construction_ms=95 nodes=7309 phases=10884 flight_s=17958.343651921536 validation_step_ms=10000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10884 flight_s=17958.343651921536 validation_step_ms=1000
+d4_cost validation_ms=17 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10884 flight_s=17958.343651921536 validation_step_ms=100
+d4_cost validation_ms=171 sampled_ok=true
+d4_cost measured acceleration=6.748711200851984 limit=49.05 jerk=7.6464467442398005 limit=5 segment=Some(4) distance=Some(3504847.098781543)
+d4_cost iteration=46 local_caps=18
+d4_cost construction_ms=95 nodes=7309 phases=10884 flight_s=18078.55367398485 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10884 flight_s=18078.55367398485 validation_step_ms=1000
+d4_cost validation_ms=17 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10884 flight_s=18078.55367398485 validation_step_ms=100
+d4_cost validation_ms=168 sampled_ok=true
+d4_cost measured acceleration=6.7175967776516385 limit=49.05 jerk=7.39936396687021 limit=5 segment=Some(5) distance=Some(6256546.022074222)
+d4_cost iteration=47 local_caps=19
+d4_cost construction_ms=93 nodes=7309 phases=10908 flight_s=18136.00867597779 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10908 flight_s=18136.00867597779 validation_step_ms=1000
+d4_cost validation_ms=17 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10908 flight_s=18136.00867597779 validation_step_ms=100
+d4_cost validation_ms=168 sampled_ok=true
+d4_cost measured acceleration=6.591319474602201 limit=49.05 jerk=7.208297454635096 limit=5 segment=Some(3) distance=Some(1957318.542181993)
+d4_cost iteration=48 local_caps=20
+d4_cost construction_ms=94 nodes=7309 phases=11072 flight_s=18233.944475789678 validation_step_ms=10000
+d4_cost validation_ms=3 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=11072 flight_s=18233.944475789678 validation_step_ms=1000
+d4_cost validation_ms=17 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=11072 flight_s=18233.944475789678 validation_step_ms=100
+d4_cost validation_ms=168 sampled_ok=true
+d4_cost measured acceleration=6.752418607254779 limit=49.05 jerk=7.540975940432891 limit=5 segment=Some(4) distance=Some(2568824.0538624474)
+d4_case scenario=baikonour_kourou clearance=15 jerk=10
+d4_cost iteration=1 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8137 flight_s=4894.00787298585 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8137 flight_s=4894.00787298585 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost measured acceleration=49.036007934858155 limit=49.05 jerk=11.821086835517198 limit=10 segment=Some(5) distance=Some(5403941.637223007)
+d4_cost iteration=2 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8135 flight_s=4903.259693126928 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8135 flight_s=4903.259693126928 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost measured acceleration=49.036007934858155 limit=49.05 jerk=10.771531485205912 limit=10 segment=Some(4) distance=Some(3999166.3417308354)
+d4_cost iteration=3 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8133 flight_s=4905.702754410267 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8133 flight_s=4905.702754410267 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost measured acceleration=49.036007934858155 limit=49.05 jerk=10.625347304123949 limit=10 segment=Some(6) distance=Some(7299725.646390657)
+d4_cost iteration=4 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8131 flight_s=4910.733178800368 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8131 flight_s=4910.733178800368 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=49.036007934858155 limit=49.05 jerk=10.453024279679633 limit=10 segment=Some(6) distance=Some(7540374.102644948)
+d4_cost iteration=5 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8129 flight_s=4915.767374070029 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8129 flight_s=4915.767374070029 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost measured acceleration=49.036007934858155 limit=49.05 jerk=10.271909171453084 limit=10 segment=Some(8) distance=Some(13269272.656161496)
+d4_cost iteration=6 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8129 flight_s=4940.949156348524 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8129 flight_s=4940.949156348524 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost measured acceleration=49.036007934858155 limit=49.05 jerk=10.154335369392369 limit=10 segment=Some(3) distance=Some(1863208.0042143452)
+d4_cost iteration=7 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8127 flight_s=4964.384242305198 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8127 flight_s=4964.384242305198 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost measured acceleration=49.03600875380783 limit=49.05 jerk=10.174450384068438 limit=10 segment=Some(7) distance=Some(10343328.133798348)
+d4_cost iteration=8 local_caps=0
+d4_cost construction_ms=54 nodes=7309 phases=8125 flight_s=4966.322060905407 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8125 flight_s=4966.322060905407 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8125 flight_s=4966.322060905407 validation_step_ms=100
+d4_cost validation_ms=46 sampled_ok=true
+d4_cost measured acceleration=49.0360094926764 limit=49.05 jerk=95.87905577116321 limit=10 segment=Some(5) distance=Some(4853223.895263398)
+d4_cost iteration=9 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8103 flight_s=5082.229790084937 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8103 flight_s=5082.229790084937 validation_step_ms=1000
+d4_cost validation_ms=4 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8103 flight_s=5082.229790084937 validation_step_ms=100
+d4_cost validation_ms=47 sampled_ok=true
+d4_cost measured acceleration=49.0360094926764 limit=49.05 jerk=106.57952001153441 limit=10 segment=Some(6) distance=Some(8487471.539732527)
+d4_cost iteration=10 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8087 flight_s=5197.516668204911 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8087 flight_s=5197.516668204911 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8087 flight_s=5197.516668204911 validation_step_ms=100
+d4_cost validation_ms=47 sampled_ok=true
+d4_cost measured acceleration=49.0360094926764 limit=49.05 jerk=93.88627092757987 limit=10 segment=Some(7) distance=Some(11462595.707890363)
+d4_cost iteration=11 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8073 flight_s=5255.599957392541 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8073 flight_s=5255.599957392541 validation_step_ms=1000
+d4_cost validation_ms=5 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8073 flight_s=5255.599957392541 validation_step_ms=100
+d4_cost validation_ms=48 sampled_ok=true
+d4_cost measured acceleration=49.0360094926764 limit=49.05 jerk=85.81172932454 limit=10 segment=Some(8) distance=Some(12582869.528583854)
+d4_cost iteration=12 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8071 flight_s=6694.064416541451 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8071 flight_s=6694.064416541451 validation_step_ms=1000
+d4_cost validation_ms=6 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8071 flight_s=6694.064416541451 validation_step_ms=100
+d4_cost validation_ms=61 sampled_ok=true
+d4_cost measured acceleration=49.0360094926764 limit=49.05 jerk=85.17921110608236 limit=10 segment=Some(3) distance=Some(1718715.3811860057)
+d4_cost iteration=13 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8058 flight_s=7717.051243122401 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8058 flight_s=7717.051243122401 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8058 flight_s=7717.051243122401 validation_step_ms=100
+d4_cost validation_ms=70 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=76.26077956702291 limit=10 segment=Some(4) distance=Some(3556047.8180146907)
+d4_cost iteration=14 local_caps=0
+d4_cost construction_ms=53 nodes=7309 phases=8055 flight_s=8169.617136720332 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8055 flight_s=8169.617136720332 validation_step_ms=1000
+d4_cost validation_ms=7 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8055 flight_s=8169.617136720332 validation_step_ms=100
+d4_cost validation_ms=75 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=54.030185418286315 limit=10 segment=Some(6) distance=Some(8240554.756351872)
+d4_cost iteration=15 local_caps=1
+d4_cost construction_ms=58 nodes=7309 phases=8194 flight_s=9011.650633824807 validation_step_ms=10000
+d4_cost validation_ms=1 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8194 flight_s=9011.650633824807 validation_step_ms=1000
+d4_cost validation_ms=8 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8194 flight_s=9011.650633824807 validation_step_ms=100
+d4_cost validation_ms=85 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=43.11698893690991 limit=10 segment=Some(5) distance=Some(4721788.958735227)
+d4_cost iteration=16 local_caps=2
+d4_cost construction_ms=62 nodes=7309 phases=8352 flight_s=9512.068767256025 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8352 flight_s=9512.068767256025 validation_step_ms=1000
+d4_cost validation_ms=9 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8352 flight_s=9512.068767256025 validation_step_ms=100
+d4_cost validation_ms=88 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=32.04677069511362 limit=10 segment=Some(7) distance=Some(11011372.565553293)
+d4_cost iteration=17 local_caps=3
+d4_cost construction_ms=64 nodes=7309 phases=8540 flight_s=9913.526647978162 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8540 flight_s=9913.526647978162 validation_step_ms=1000
+d4_cost validation_ms=9 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8540 flight_s=9913.526647978162 validation_step_ms=100
+d4_cost validation_ms=91 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=30.34622910196692 limit=10 segment=Some(5) distance=Some(6476277.440060526)
+d4_cost iteration=18 local_caps=4
+d4_cost construction_ms=66 nodes=7309 phases=8692 flight_s=10170.552543833543 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8692 flight_s=10170.552543833543 validation_step_ms=1000
+d4_cost validation_ms=9 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8692 flight_s=10170.552543833543 validation_step_ms=100
+d4_cost validation_ms=93 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=30.229843782549047 limit=10 segment=Some(4) distance=Some(3099964.90776028)
+d4_cost iteration=19 local_caps=4
+d4_cost construction_ms=67 nodes=7309 phases=8692 flight_s=10257.019392560112 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8692 flight_s=10257.019392560112 validation_step_ms=1000
+d4_cost validation_ms=9 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8692 flight_s=10257.019392560112 validation_step_ms=100
+d4_cost validation_ms=94 sampled_ok=true
+d4_cost measured acceleration=11.828232707208198 limit=49.05 jerk=28.012856298565918 limit=10 segment=Some(3) distance=Some(1913516.5854172197)
+d4_cost iteration=20 local_caps=4
+d4_cost construction_ms=66 nodes=7309 phases=8693 flight_s=11335.859457151528 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8693 flight_s=11335.859457151528 validation_step_ms=1000
+d4_cost validation_ms=10 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8693 flight_s=11335.859457151528 validation_step_ms=100
+d4_cost validation_ms=105 sampled_ok=true
+d4_cost measured acceleration=11.095872428583762 limit=49.05 jerk=23.796154763783413 limit=10 segment=Some(6) distance=Some(8968093.474155404)
+d4_cost iteration=21 local_caps=5
+d4_cost construction_ms=68 nodes=7309 phases=8835 flight_s=11559.018992840656 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8835 flight_s=11559.018992840656 validation_step_ms=1000
+d4_cost validation_ms=10 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=8835 flight_s=11559.018992840656 validation_step_ms=100
+d4_cost validation_ms=108 sampled_ok=true
+d4_cost measured acceleration=11.30877174536533 limit=49.05 jerk=23.69271073760539 limit=10 segment=Some(8) distance=Some(12484622.301518692)
+d4_cost iteration=22 local_caps=6
+d4_cost construction_ms=71 nodes=7309 phases=9003 flight_s=11735.436266773824 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9003 flight_s=11735.436266773824 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9003 flight_s=11735.436266773824 validation_step_ms=100
+d4_cost validation_ms=110 sampled_ok=true
+d4_cost measured acceleration=11.136032423030905 limit=49.05 jerk=21.566528998210174 limit=10 segment=Some(6) distance=Some(7435845.455319778)
+d4_cost iteration=23 local_caps=7
+d4_cost construction_ms=72 nodes=7309 phases=9151 flight_s=11854.399117986486 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9151 flight_s=11854.399117986486 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9151 flight_s=11854.399117986486 validation_step_ms=100
+d4_cost validation_ms=110 sampled_ok=true
+d4_cost measured acceleration=11.468996538984822 limit=49.05 jerk=21.26800876165364 limit=10 segment=Some(5) distance=Some(4227202.930034626)
+d4_cost iteration=24 local_caps=8
+d4_cost construction_ms=75 nodes=7309 phases=9324 flight_s=12071.854751717026 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9324 flight_s=12071.854751717026 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9324 flight_s=12071.854751717026 validation_step_ms=100
+d4_cost validation_ms=111 sampled_ok=true
+d4_cost measured acceleration=11.048818085407595 limit=49.05 jerk=22.964170657401624 limit=10 segment=Some(5) distance=Some(5602922.793331662)
+d4_cost iteration=25 local_caps=9
+d4_cost construction_ms=76 nodes=7309 phases=9454 flight_s=12197.7272521097 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9454 flight_s=12197.7272521097 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9454 flight_s=12197.7272521097 validation_step_ms=100
+d4_cost validation_ms=112 sampled_ok=true
+d4_cost measured acceleration=11.226179059330892 limit=49.05 jerk=19.335108001812664 limit=10 segment=Some(7) distance=Some(10004256.305328121)
+d4_cost iteration=26 local_caps=10
+d4_cost construction_ms=79 nodes=7309 phases=9612 flight_s=12307.3847146029 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9612 flight_s=12307.3847146029 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9612 flight_s=12307.3847146029 validation_step_ms=100
+d4_cost validation_ms=116 sampled_ok=true
+d4_cost measured acceleration=11.348446928798014 limit=49.05 jerk=16.640336560273962 limit=10 segment=Some(5) distance=Some(6784903.41328576)
+d4_cost iteration=27 local_caps=11
+d4_cost construction_ms=79 nodes=7309 phases=9670 flight_s=12389.46316047358 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9670 flight_s=12389.46316047358 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9670 flight_s=12389.46316047358 validation_step_ms=100
+d4_cost validation_ms=115 sampled_ok=true
+d4_cost measured acceleration=11.13290564646721 limit=49.05 jerk=19.71828092606383 limit=10 segment=Some(7) distance=Some(11449812.851722142)
+d4_cost iteration=28 local_caps=12
+d4_cost construction_ms=80 nodes=7309 phases=9816 flight_s=12543.298033805957 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9816 flight_s=12543.298033805957 validation_step_ms=1000
+d4_cost validation_ms=11 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9816 flight_s=12543.298033805957 validation_step_ms=100
+d4_cost validation_ms=116 sampled_ok=true
+d4_cost measured acceleration=11.47983834393909 limit=49.05 jerk=15.99898960973611 limit=10 segment=Some(5) distance=Some(5921839.552237594)
+d4_cost iteration=29 local_caps=13
+d4_cost construction_ms=82 nodes=7309 phases=9880 flight_s=12612.957389553834 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9880 flight_s=12612.957389553834 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9880 flight_s=12612.957389553834 validation_step_ms=100
+d4_cost validation_ms=116 sampled_ok=true
+d4_cost measured acceleration=11.0751964518512 limit=49.05 jerk=17.266365106161768 limit=10 segment=Some(6) distance=Some(8111806.70932706)
+d4_cost iteration=30 local_caps=14
+d4_cost construction_ms=81 nodes=7309 phases=9906 flight_s=12708.797380057542 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9906 flight_s=12708.797380057542 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9906 flight_s=12708.797380057542 validation_step_ms=100
+d4_cost validation_ms=116 sampled_ok=true
+d4_cost measured acceleration=11.475101468398414 limit=49.05 jerk=15.82507936327849 limit=10 segment=Some(5) distance=Some(5077955.82752985)
+d4_cost iteration=31 local_caps=15
+d4_cost construction_ms=81 nodes=7309 phases=9964 flight_s=12759.200555133673 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9964 flight_s=12759.200555133673 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=9964 flight_s=12759.200555133673 validation_step_ms=100
+d4_cost validation_ms=118 sampled_ok=true
+d4_cost measured acceleration=11.454625067270847 limit=49.05 jerk=15.464650397624746 limit=10 segment=Some(4) distance=Some(2960813.8979286337)
+d4_cost iteration=32 local_caps=16
+d4_cost construction_ms=85 nodes=7309 phases=10264 flight_s=12891.842448216063 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10264 flight_s=12891.842448216063 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10264 flight_s=12891.842448216063 validation_step_ms=100
+d4_cost validation_ms=118 sampled_ok=true
+d4_cost measured acceleration=11.074218003545761 limit=49.05 jerk=17.26902997186813 limit=10 segment=Some(6) distance=Some(9465576.190422745)
+d4_cost iteration=33 local_caps=17
+d4_cost construction_ms=85 nodes=7309 phases=10366 flight_s=12963.768359762526 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10366 flight_s=12963.768359762526 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10366 flight_s=12963.768359762526 validation_step_ms=100
+d4_cost validation_ms=118 sampled_ok=true
+d4_cost measured acceleration=11.184898532886612 limit=49.05 jerk=16.15912182420063 limit=10 segment=Some(8) distance=Some(12963449.767997969)
+d4_cost iteration=34 local_caps=18
+d4_cost construction_ms=89 nodes=7309 phases=10506 flight_s=13007.214114386788 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10506 flight_s=13007.214114386788 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10506 flight_s=13007.214114386788 validation_step_ms=100
+d4_cost validation_ms=120 sampled_ok=true
+d4_cost measured acceleration=11.357556281737413 limit=49.05 jerk=15.72015104734542 limit=10 segment=Some(7) distance=Some(10885703.160671415)
+d4_cost iteration=35 local_caps=19
+d4_cost construction_ms=89 nodes=7309 phases=10542 flight_s=13102.29446212907 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10542 flight_s=13102.29446212907 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10542 flight_s=13102.29446212907 validation_step_ms=100
+d4_cost validation_ms=120 sampled_ok=true
+d4_cost measured acceleration=11.445922184821642 limit=49.05 jerk=16.821480499435467 limit=10 segment=Some(8) distance=Some(12109213.209289052)
+d4_cost iteration=36 local_caps=20
+d4_cost construction_ms=92 nodes=7309 phases=10678 flight_s=13171.364231031333 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10678 flight_s=13171.364231031333 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10678 flight_s=13171.364231031333 validation_step_ms=100
+d4_cost validation_ms=121 sampled_ok=true
+d4_cost measured acceleration=11.143611223360264 limit=49.05 jerk=13.54651147278394 limit=10 segment=Some(5) distance=Some(5414372.1608614735)
+d4_cost iteration=37 local_caps=21
+d4_cost construction_ms=91 nodes=7309 phases=10678 flight_s=13202.179248774348 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10678 flight_s=13202.179248774348 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10678 flight_s=13202.179248774348 validation_step_ms=100
+d4_cost validation_ms=122 sampled_ok=true
+d4_cost measured acceleration=11.29378864579317 limit=49.05 jerk=14.835960215255565 limit=10 segment=Some(7) distance=Some(10295914.477095284)
+d4_cost iteration=38 local_caps=22
+d4_cost construction_ms=91 nodes=7309 phases=10754 flight_s=13240.587643480947 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10754 flight_s=13240.587643480947 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10754 flight_s=13240.587643480947 validation_step_ms=100
+d4_cost validation_ms=122 sampled_ok=true
+d4_cost measured acceleration=11.377735707181866 limit=49.05 jerk=13.717486226779895 limit=10 segment=Some(8) distance=Some(12747987.48990514)
+d4_cost iteration=39 local_caps=23
+d4_cost construction_ms=92 nodes=7309 phases=10758 flight_s=13270.07282773275 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10758 flight_s=13270.07282773275 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10758 flight_s=13270.07282773275 validation_step_ms=100
+d4_cost validation_ms=122 sampled_ok=true
+d4_cost measured acceleration=11.229578232529578 limit=49.05 jerk=13.321370922862025 limit=10 segment=Some(5) distance=Some(4698676.246358347)
+d4_cost iteration=40 local_caps=24
+d4_cost construction_ms=92 nodes=7309 phases=10762 flight_s=13299.929309896857 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10762 flight_s=13299.929309896857 validation_step_ms=1000
+d4_cost validation_ms=13 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10762 flight_s=13299.929309896857 validation_step_ms=100
+d4_cost validation_ms=122 sampled_ok=true
+d4_cost measured acceleration=11.20560118807814 limit=49.05 jerk=14.356431078579812 limit=10 segment=Some(6) distance=Some(8480661.524425602)
+d4_cost iteration=41 local_caps=25
+d4_cost construction_ms=92 nodes=7309 phases=10784 flight_s=13345.185087446249 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10784 flight_s=13345.185087446249 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10784 flight_s=13345.185087446249 validation_step_ms=100
+d4_cost validation_ms=123 sampled_ok=true
+d4_cost measured acceleration=11.35217536142244 limit=49.05 jerk=13.948857277255552 limit=10 segment=Some(6) distance=Some(7747380.216081527)
+d4_cost iteration=42 local_caps=26
+d4_cost construction_ms=93 nodes=7309 phases=10806 flight_s=13381.982968612812 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10806 flight_s=13381.982968612812 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10806 flight_s=13381.982968612812 validation_step_ms=100
+d4_cost validation_ms=123 sampled_ok=true
+d4_cost measured acceleration=11.330987027639683 limit=49.05 jerk=16.408282418762813 limit=10 segment=Some(6) distance=Some(9840619.785543246)
+d4_cost iteration=43 local_caps=27
+d4_cost construction_ms=93 nodes=7309 phases=10808 flight_s=13443.384175609217 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10808 flight_s=13443.384175609217 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10808 flight_s=13443.384175609217 validation_step_ms=100
+d4_cost validation_ms=123 sampled_ok=true
+d4_cost measured acceleration=11.343056991627355 limit=49.05 jerk=13.088766583697073 limit=10 segment=Some(4) distance=Some(3643753.7130240398)
+d4_cost iteration=44 local_caps=28
+d4_cost construction_ms=94 nodes=7309 phases=10918 flight_s=13504.23283789355 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10918 flight_s=13504.23283789355 validation_step_ms=1000
+d4_cost validation_ms=13 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10918 flight_s=13504.23283789355 validation_step_ms=100
+d4_cost validation_ms=125 sampled_ok=true
+d4_cost measured acceleration=11.170321223762315 limit=49.05 jerk=12.137803398140493 limit=10 segment=Some(6) distance=Some(7288271.413339934)
+d4_cost iteration=45 local_caps=29
+d4_cost construction_ms=95 nodes=7309 phases=10928 flight_s=13526.430396191055 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10928 flight_s=13526.430396191055 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10928 flight_s=13526.430396191055 validation_step_ms=100
+d4_cost validation_ms=123 sampled_ok=true
+d4_cost measured acceleration=11.194738246943938 limit=49.05 jerk=13.0642186982315 limit=10 segment=Some(8) distance=Some(13054411.735238748)
+d4_cost iteration=46 local_caps=30
+d4_cost construction_ms=96 nodes=7309 phases=10938 flight_s=13555.885980318712 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10938 flight_s=13555.885980318712 validation_step_ms=1000
+d4_cost validation_ms=13 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10938 flight_s=13555.885980318712 validation_step_ms=100
+d4_cost validation_ms=124 sampled_ok=true
+d4_cost measured acceleration=11.361104085505628 limit=49.05 jerk=12.797902843555008 limit=10 segment=Some(6) distance=Some(7840130.452850371)
+d4_cost iteration=47 local_caps=31
+d4_cost construction_ms=96 nodes=7309 phases=10936 flight_s=13589.021185895364 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10936 flight_s=13589.021185895364 validation_step_ms=1000
+d4_cost validation_ms=12 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10936 flight_s=13589.021185895364 validation_step_ms=100
+d4_cost validation_ms=125 sampled_ok=true
+d4_cost measured acceleration=11.286841198882772 limit=49.05 jerk=12.107589615940023 limit=10 segment=Some(6) distance=Some(9189827.895121474)
+d4_cost iteration=48 local_caps=32
+d4_cost construction_ms=97 nodes=7309 phases=10938 flight_s=13608.085645057095 validation_step_ms=10000
+d4_cost validation_ms=2 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10938 flight_s=13608.085645057095 validation_step_ms=1000
+d4_cost validation_ms=14 sampled_ok=true
+d4_cost construction_ms=0 nodes=7309 phases=10938 flight_s=13608.085645057095 validation_step_ms=100
+d4_cost validation_ms=128 sampled_ok=true
+d4_cost measured acceleration=11.35775146977376 limit=49.05 jerk=11.985370760376547 limit=10 segment=Some(5) distance=Some(6338830.882196574)

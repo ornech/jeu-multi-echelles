@@ -2834,7 +2834,8 @@ fn the_personal_items_view_carries_the_catalogue_description_of_each_item() {
         loaded.items,
     );
     let mut client = open(&server, 1);
-    clock.advance(2_500);
+    // One tick of world time before the order: 60 s at k = 1.
+    clock.advance(60_000);
     send(
         &mut client,
         &Signed::IntentSubmit(SubmitBody {

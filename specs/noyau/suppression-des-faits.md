@@ -45,7 +45,7 @@ Nouveau fichier de paramètres du monde, `data/monde-reference/parametres/conser
 | durée de garde des faits ordinaires | 7 jours réels | DÉCISION DE CONCEPTION |
 | sortes conservées | `logbook.entry.recorded` ; `cohort.members.left` et `cohort.children.left` au motif `population.emigration` ; `cargo.container.purchased` (ajouté le 2026-11-28, `specs/noyau/service-de-ravitaillement.md`, section 3.8) | DÉCISION DE CONCEPTION |
 
-Le chargeur convertit la durée en temps du monde avec le facteur k de `temps.json` : avec k = 24, 168 jours du monde. Le noyau ne reçoit que des durées du monde. Aucun fait de transaction d'argent n'existe encore dans le noyau : le module qui l'apportera l'ajoutera à la liste.
+Le chargeur convertit la durée en temps du monde avec le facteur k de `temps.json` : avec k = 1, 7 jours du monde. Le noyau ne reçoit que des durées du monde. Aucun fait de transaction d'argent n'existe encore dans le noyau : le module qui l'apportera l'ajoutera à la liste.
 
 ### 3.3 Faits de définition
 

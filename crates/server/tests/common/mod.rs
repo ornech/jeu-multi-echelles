@@ -300,6 +300,18 @@ impl WorldPort for Probe {
         WorldPort::advance_to(&mut *self.kernel.lock().unwrap(), tick)
     }
 
+    fn next_interactive_due_ms(&self) -> Option<i64> {
+        self.kernel.lock().unwrap().next_interactive_due_ms()
+    }
+
+    fn last_fact_tick(&self) -> u64 {
+        WorldPort::last_fact_tick(&*self.kernel.lock().unwrap())
+    }
+
+    fn advance_interactive_to(&mut self, world_ms: i64) -> Result<bool, String> {
+        WorldPort::advance_interactive_to(&mut *self.kernel.lock().unwrap(), world_ms)
+    }
+
     fn read_logbook(
         &self,
         reader: EntityId,
@@ -498,6 +510,17 @@ impl WorldPort for Probe {
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> kernel::PilotView {
         self.note("pilot_view");
         self.kernel.lock().unwrap().pilot_view(character, time_ms)
+    }
+
+    fn pilot_route_decisions(
+        &self,
+        character: EntityId,
+        time_ms: i64,
+    ) -> Option<Vec<kernel::NavigationRouteDecision>> {
+        self.kernel
+            .lock()
+            .unwrap()
+            .pilot_route_decisions(character, time_ms)
     }
 
     // Read once when the server starts, before any message: not a call S8 watches.

@@ -45,6 +45,16 @@ pub(super) struct Ground {
     at: Option<u64>,
 }
 
+impl Ground {
+    pub(super) fn deadline_tick(&self) -> Option<u64> {
+        self.at
+    }
+
+    pub(super) fn deadline_ms(&self) -> Option<i64> {
+        self.at.and_then(|tick| time_of(tick).ok())
+    }
+}
+
 /// How a vessel is kept off the ground: what the fact says.
 #[derive(Clone, Copy)]
 struct Escape {
@@ -427,10 +437,7 @@ fn braking(
     // um/s over mm/s^2 is a millisecond.
     let duration_ms = i64::try_from(length(speed) / thrust).map_err(|_| SpaceError::Overflow)?;
     let braked = Trajectory::under(from, kick, duration_ms);
-    let route = Route {
-        bodies: &[],
-        acceleration_mm_s2: thrust_mm_s2.saturating_mul(2),
-    };
+    let route = Route::new(&[], thrust_mm_s2.saturating_mul(2));
     Ok(route
         .keeps_above(&braked, time_ms, body, HEIGHT_NM)?
         .then_some(braked))

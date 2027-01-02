@@ -595,8 +595,10 @@ fn alarm_recorded(world: &mut KernelWorld, vessel: String, seconds: i64) {
     assert_eq!(fields["vessel_id"], vessel);
     let alarm_at = fields["braking_at"] - seconds * 1_000;
     assert_eq!(fields["alarm_at"], alarm_at);
-    // The tick in which the notice starts.
-    assert_eq!(i64::try_from(tick), Ok(alarm_at / TICK_MS));
+    // The alarm keeps the region tick: it is counted from the minute in which braking falls.
+    let braking_minute = fields["braking_at"] / TICK_MS * TICK_MS;
+    let rung = (braking_minute - seconds * 1_000) / TICK_MS;
+    assert_eq!(i64::try_from(tick), Ok(rung));
 }
 
 #[then(expr = "le monde avance jusqu'à l'arrivée de {string} et {string} est amarrée à {string}")]

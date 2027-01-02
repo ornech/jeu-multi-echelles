@@ -123,6 +123,12 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
         /// at first use. Without it, a new certificate is made at each start.
         #[arg(long, value_name = "FILE")]
         identity: Option<PathBuf>,
+        /// Local-only declarative navigation profile file.
+        #[arg(long, value_name = "FILE", requires = "nav_profile")]
+        navigation_profiles: Option<PathBuf>,
+        /// Local-only navigation profile identifier.
+        #[arg(long, value_name = "ID", requires = "navigation_profiles")]
+        nav_profile: Option<String>,
         /// Terminal logs on the error output, one [type] line per event. Repeatable; later
         /// settings override earlier ones.
         ///
@@ -185,6 +191,8 @@ fn main() -> ExitCode {
             enrolments,
             cert_out,
             identity,
+            navigation_profiles,
+            nav_profile,
             log,
         } => run(
             data,
@@ -197,6 +205,7 @@ fn main() -> ExitCode {
                 cert_out,
                 identity,
             },
+            navigation_profiles.zip(nav_profile),
             Logs::from_settings(log),
         ),
         Command::Reset { data, local, state } => reset(data, local, state),
@@ -289,6 +298,7 @@ fn run(
     pg_config: Option<PathBuf>,
     listen: String,
     access: Access,
+    nav_profile: Option<(PathBuf, String)>,
     logs: Logs,
 ) -> Result<(), String> {
     if access.local && !is_loopback(&listen) {
@@ -312,6 +322,13 @@ fn run(
     if pg_config.is_some() {
         return Err("world.database_not_supported".to_owned());
     }
+    if nav_profile.is_some() && !access.local {
+        return Err("navigation_profiles.local_only".to_owned());
+    }
+    let route_diagnostics = std::env::var("SILLAGE_NAV_ROUTE_DECISIONS").as_deref() == Ok("1");
+    if route_diagnostics && !access.local {
+        return Err("navigation.route_decisions.local_only".to_owned());
+    }
     let state = state_folder(&data, state, access.local, folder.as_ref());
     let users = server::users::of_current_run(&state)?;
     // k and the region tick duration are world data, not options.
@@ -324,7 +341,65 @@ fn run(
         layouts,
         items,
     } = server::starting::load_with(&data, &users)?;
-    let (store, kernel, reached) = Store::open_with(&state, kernel, &zero_snapshot, &users)?;
+    let (store, mut kernel, reached) = Store::open_with(&state, kernel, &zero_snapshot, &users)?;
+    if access.local && std::env::var_os("SILLAGE_REPAIR_OVERDUE_FLIGHTS").is_some() {
+        let repaired = kernel.reschedule_overdue_flights(reached);
+        let mut report = String::from("vessel_id,old_due_tick,new_due_tick,destination_id\n");
+        for (vessel, old, new, destination) in &repaired {
+            report.push_str(&format!("{vessel},{old},{new},{destination}\n"));
+            logs.write(Category::World, Level::Info, format_args!(
+                "navigation.overdue_flight vessel={vessel} old={old} new={new} destination={destination}"
+            ));
+        }
+        std::fs::write(state.join("overdue-flights-recovery.csv"), report)
+            .map_err(|error| error.to_string())?;
+    }
+    if let Some((path, id)) = &nav_profile {
+        let active = server::navigation::load(path, id)?;
+        kernel.set_ground_profile(
+            active.id.clone(),
+            active.clearance_percent,
+            active.kinematics,
+        );
+        logs.write(
+            Category::World,
+            Level::Info,
+            format_args!(
+                "navigation.profile id={} clearance={} braking_m={} final_m={} entry_speed_um_s={} held_thrust_tenths={}",
+                active.id,
+                active.clearance_percent,
+                active.kinematics.braking_distance_nm / 1_000_000_000,
+                active.kinematics.final_distance_nm / 1_000_000_000,
+                active.kinematics.final_entry_speed_um_s,
+                active.kinematics.held_thrust_tenths
+            ),
+        );
+        let journal = state.join("navigation-profile.csv");
+        let row = format!(
+            "{},{},{},{},{}.{:06},{}\n",
+            active.id,
+            active.clearance_percent,
+            active.kinematics.braking_distance_nm / 1_000_000_000,
+            active.kinematics.final_distance_nm / 1_000_000_000,
+            active.kinematics.final_entry_speed_um_s / 1_000_000,
+            active.kinematics.final_entry_speed_um_s % 1_000_000,
+            active.kinematics.held_thrust_tenths
+        );
+        if !journal.exists() {
+            std::fs::write(
+                &journal,
+                format!("profile_id,clearance_percent,braking_distance_m,final_distance_m,final_entry_speed_m_s,held_thrust_tenths\n{row}"),
+            )
+            .map_err(|e| e.to_string())?;
+        } else {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&journal)
+                .map_err(|e| e.to_string())?;
+            file.write_all(row.as_bytes()).map_err(|e| e.to_string())?;
+        }
+    }
     for notice in notices {
         logs.write(Category::World, Level::Info, format_args!("{notice}"));
     }
@@ -342,7 +417,14 @@ fn run(
             .ok_or_else(|| "server.local_no_account".to_owned())?;
         enrolments = enrolments.with_local_device(folder.join("device.pub"), account);
     }
-    let clock = ResumedClock::new(reached, time.k, time.region_tick_ms)?;
+    let clock = if let Some(world_ms) = store.resume_world_ms() {
+        if world_ms / time.region_tick_ms != reached {
+            return Err("world.persistence_time".to_owned());
+        }
+        ResumedClock::from_world_ms(world_ms, time.k)?
+    } else {
+        ResumedClock::new(reached, time.k, time.region_tick_ms)?
+    };
     let server = Server::with_restored_world_and_layouts(
         enrolments,
         Arc::new(clock),
@@ -354,6 +436,14 @@ fn run(
         Some(layouts),
         items,
     );
+    if route_diagnostics {
+        server.enable_local_route_diagnostics();
+        logs.write(
+            Category::World,
+            Level::Info,
+            format_args!("navigation.route_decisions enabled (local, ephemeral)"),
+        );
+    }
     let identity = match &access.identity {
         Some(path) => Identity::kept(path)?,
         None => Identity::generate()?,

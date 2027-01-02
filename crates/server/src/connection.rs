@@ -20,7 +20,7 @@ use protocol::message::{
     WantedNotice, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{Notify, broadcast, watch};
 
 use crate::clock::Clock;
 use crate::enrollment::Enrollments;
@@ -370,6 +370,15 @@ pub struct Server {
 }
 
 impl Server {
+    /// Enables ephemeral route diagnostics only when the local runner explicitly requests them.
+    pub fn enable_local_route_diagnostics(&self) {
+        if let Some(world) = &self.world {
+            world
+                .route_diagnostics_enabled
+                .store(true, Ordering::Relaxed);
+        }
+    }
+
     pub fn new(
         enrolments: Enrollments,
         clock: Arc<dyn Clock>,
@@ -471,6 +480,9 @@ impl Server {
                     })
                     .collect(),
                 port: Mutex::new(world),
+                interactive_changed: Notify::new(),
+                route_diagnostics_enabled: AtomicBool::new(false),
+                route_cache: Mutex::new(std::collections::BTreeMap::new()),
                 layouts,
                 items,
                 speech: crate::speech::Memories::default(),
@@ -535,12 +547,27 @@ impl Server {
             .map(|world| world.reached.load(Ordering::SeqCst))
     }
 
+    /// Independent projection clock. Repeated publications can carry the same business tick
+    /// while the physical trajectory advances continuously between ticks.
+    pub fn projection_time(&self) -> Option<(u64, u64)> {
+        let world = self.world.as_ref()?;
+        let world_ms = world.time.simulation_ms(self.clock.now_ms())?;
+        let reached = world.reached.load(Ordering::SeqCst);
+        Some((
+            reached,
+            world_ms.max(reached.saturating_mul(world.time.region_tick_ms)),
+        ))
+    }
+
     pub fn observatory_paused(&self) -> bool {
         self.paused.load(Ordering::SeqCst)
     }
 
     pub fn observatory_set_paused(&self, paused: bool) {
         self.paused.store(paused, Ordering::SeqCst);
+        if let Some(world) = &self.world {
+            world.interactive_changed.notify_one();
+        }
     }
 
     pub fn observatory_advance(&self, ticks: u64) -> Result<u64, String> {
@@ -570,13 +597,37 @@ impl Server {
         let Some(world) = &self.world else {
             return Ok(());
         };
+        if !self.observatory_paused() {
+            while !self.advance_step()?.caught_up {}
+        }
         let port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
         let last_fact = port
             .fact_log()
             .and_then(|log| log.facts().last())
             .map_or(0, |fact| fact.tick());
         let reached = world.reached.load(Ordering::SeqCst).max(last_fact);
-        world.persist(&**port, Some(reached))
+        if let Some(store) = &world.persistence {
+            let log = port.fact_log().ok_or("world.persistence_no_factlog")?;
+            let world_ms = world
+                .time
+                .simulation_ms(self.clock.now_ms())
+                .ok_or("world.time_overflow")?
+                .max(reached.saturating_mul(world.time.region_tick_ms))
+                .min(
+                    reached
+                        .saturating_add(1)
+                        .saturating_mul(world.time.region_tick_ms)
+                        .saturating_sub(1),
+                );
+            store
+                .save_at(log, Some(reached), Some(world_ms))
+                .inspect_err(|error| {
+                    *world.persistence_failure.lock().expect("persistence lock") =
+                        Some(error.clone());
+                })
+        } else {
+            Ok(())
+        }
     }
 
     /// JSON-ready read-only projection for the local web observatory.
@@ -952,14 +1003,17 @@ impl Connection {
     /// The radar image of the character of an open session at `tick`, computed under the world
     /// lock; nothing for a session not open or a server without a world.
     pub fn radar(&self, tick: u64) -> Option<ServerMessage> {
+        let world = self.server.world.as_ref()?;
+        self.radar_at(tick, tick.saturating_mul(world.time.region_tick_ms))
+    }
+
+    pub fn radar_at(&self, tick: u64, world_ms: u64) -> Option<ServerMessage> {
         let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
             return None;
         };
         let port = world.port.lock().expect("world lock");
         let character = port.controlled_character(&open.account)?;
-        let time_ms = tick
-            .checked_mul(world.time.region_tick_ms)
-            .and_then(|ms| i64::try_from(ms).ok())?;
+        let time_ms = i64::try_from(world_ms).ok()?;
         let (state, blips) = match port.radar(character, time_ms) {
             kernel::RadarImage::Unavailable => (RadarState::Unavailable, Vec::new()),
             kernel::RadarImage::Off => (RadarState::Off, Vec::new()),
@@ -997,14 +1051,17 @@ impl Connection {
     /// The pilot's image of the character of an open session at `tick`
     /// (specs/noyau/vue-pilote.md, section 3.3); `None` before the session is open.
     pub fn pilot(&self, tick: u64) -> Option<ServerMessage> {
+        let world = self.server.world.as_ref()?;
+        self.pilot_at(tick, tick.saturating_mul(world.time.region_tick_ms))
+    }
+
+    pub fn pilot_at(&self, tick: u64, world_ms: u64) -> Option<ServerMessage> {
         let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
             return None;
         };
         let port = world.port.lock().expect("world lock");
         let character = port.controlled_character(&open.account)?;
-        let time_ms = tick
-            .checked_mul(world.time.region_tick_ms)
-            .and_then(|ms| i64::try_from(ms).ok())?;
+        let time_ms = i64::try_from(world_ms).ok()?;
         let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
         let unavailable = ServerMessage::Pilot {
             tick,
@@ -1022,6 +1079,24 @@ impl Connection {
         let kernel::PilotView::On(image) = port.pilot_view(character, time_ms) else {
             return Some(unavailable);
         };
+        let route_decisions = if world.route_diagnostics_enabled.load(Ordering::Relaxed) {
+            image.flight.as_ref().and_then(|flight| {
+                let key = (character.0, flight.departure_ms);
+                let mut cache = world.route_cache.lock().expect("route cache lock");
+                if !cache.contains_key(&key) {
+                    cache.retain(|(owner, _), _| *owner != character.0);
+                    cache.insert(key, port.pilot_route_decisions(character, time_ms));
+                }
+                cache.get(&key).cloned().flatten().map(|decisions| {
+                    decisions
+                        .into_iter()
+                        .map(route_decision)
+                        .collect::<Vec<_>>()
+                })
+            })
+        } else {
+            None
+        };
         Some(ServerMessage::Pilot {
             tick,
             state: PilotState::On,
@@ -1030,7 +1105,11 @@ impl Connection {
             x_m: Some(image.position.x_m),
             y_m: Some(image.position.y_m),
             velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
-            flight: image.flight.map(pilot_flight).map(Box::new),
+            flight: image.flight.map(|flight| {
+                let mut projected = pilot_flight(flight);
+                projected.route_decisions = route_decisions;
+                Box::new(projected)
+            }),
             ground_ms: image.ground_ms,
             establishments: image
                 .establishments
@@ -1114,6 +1193,11 @@ impl Connection {
     /// The vessel systems image at a tick. Unlike `pilot`, it remains available while the
     /// character is in any room aboard the vessel (specs/noyau/acces-aux-systemes-et-panneaux.md).
     pub fn systems(&self, tick: u64) -> Option<ServerMessage> {
+        let world = self.server.world.as_ref()?;
+        self.systems_at(tick, tick.saturating_mul(world.time.region_tick_ms))
+    }
+
+    pub fn systems_at(&self, tick: u64, world_ms: u64) -> Option<ServerMessage> {
         let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
             return None;
         };
@@ -1122,9 +1206,7 @@ impl Connection {
         if matches!(port.room_of(character), kernel::RoomOf::NotAboard) {
             return None;
         }
-        let time_ms = tick
-            .checked_mul(world.time.region_tick_ms)
-            .and_then(|ms| i64::try_from(ms).ok())?;
+        let time_ms = i64::try_from(world_ms).ok()?;
         let decimals = port.credit_unit().map_or(0, |(_, decimals)| decimals);
         let (radar, blips) = match port.radar(character, time_ms) {
             kernel::RadarImage::On { blips } => (
@@ -1239,6 +1321,11 @@ impl Connection {
     /// stands and where each other crew member stands, by name. `None` before the session is
     /// open.
     pub fn aboard(&self, tick: u64) -> Option<ServerMessage> {
+        let world = self.server.world.as_ref()?;
+        self.aboard_at(tick, tick.saturating_mul(world.time.region_tick_ms))
+    }
+
+    pub fn aboard_at(&self, tick: u64, world_ms: u64) -> Option<ServerMessage> {
         let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
             return None;
         };
@@ -1250,7 +1337,7 @@ impl Connection {
             .collect();
         let ashore = ServerMessage::Aboard {
             tick,
-            world_time_ms: tick.saturating_mul(world.time.region_tick_ms),
+            world_time_ms: world_ms,
             state: AboardState::Ashore,
             access: None,
             vessel_class: None,
@@ -1520,7 +1607,7 @@ impl Connection {
         };
         Some(ServerMessage::Aboard {
             tick,
-            world_time_ms: tick.saturating_mul(world.time.region_tick_ms),
+            world_time_ms: world_ms,
             state: AboardState::Aboard,
             access: Some(match port.vessel_state(character) {
                 Some(kernel::VesselState::Moored { .. }) => AboardAccess::Docked,
@@ -2187,6 +2274,41 @@ fn pilot_flight(f: kernel::PilotFlight) -> PilotFlight {
         emerged: f.emerged,
         assisted: f.assisted,
         manual: f.manual.map(pilot_thrust),
+        ground_profile_id: f.ground_profile_id,
+        ground_clearance_percent: i64::try_from(f.ground_clearance_percent).ok(),
+        braking_distance_m: i64::try_from(f.braking_distance_m).ok(),
+        final_distance_m: i64::try_from(f.final_distance_m).ok(),
+        held_thrust_tenths: i64::try_from(f.held_thrust_tenths).ok(),
+        ground_profile_snapshot: Some(protocol::message::GroundProfileSnapshot {
+            id: f.ground_profile_snapshot.id,
+            ground_clearance_percent: f
+                .ground_profile_snapshot
+                .ground_clearance_percent
+                .to_string(),
+            rise_duration_ms: f.ground_profile_snapshot.rise_duration_ms,
+            departure_climb_ratio: f.ground_profile_snapshot.departure_climb_ratio.to_string(),
+            arrival_descent_ratio: f.ground_profile_snapshot.arrival_descent_ratio.to_string(),
+            held_thrust_tenths: f.ground_profile_snapshot.held_thrust_tenths.to_string(),
+            fold_share: f.ground_profile_snapshot.fold_share,
+            longest_fold_ms: f.ground_profile_snapshot.longest_fold_ms,
+            braking_distance_nm: f.ground_profile_snapshot.braking_distance_nm.to_string(),
+            final_distance_nm: f.ground_profile_snapshot.final_distance_nm.to_string(),
+            final_entry_speed_um_s: f.ground_profile_snapshot.final_entry_speed_um_s.to_string(),
+            final_step_count: f.ground_profile_snapshot.final_step_count.to_string(),
+        }),
+        route_decisions: None,
+    }
+}
+
+fn route_decision(value: kernel::NavigationRouteDecision) -> protocol::message::RouteDecision {
+    protocol::message::RouteDecision {
+        source: value.source.into(),
+        branch: value.branch.into(),
+        first_segment_index: value.first_segment_index,
+        last_segment_index: value.last_segment_index,
+        acceleration_mm_s2: value.acceleration_mm_s2,
+        ground_clearance_percent: value.ground_clearance_percent.to_string(),
+        profile_id: value.profile_id,
     }
 }
 

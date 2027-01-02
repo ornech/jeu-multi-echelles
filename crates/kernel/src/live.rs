@@ -669,10 +669,13 @@ impl LiveState {
         };
         let tick = fact.tick();
         let around = self.around_flight();
-        let position = |of| {
-            let time_ms = i64::try_from(tick).ok()?.checked_mul(flight::TICK_MS)?;
-            self.flight.position(of, time_ms, &around).ok()
-        };
+        // The instant of the rendezvous, which falls within the minute of its tick.
+        let at_ms = declared
+            .fields
+            .get("event_ms")
+            .copied()
+            .or_else(|| i64::try_from(tick).ok()?.checked_mul(flight::TICK_MS));
+        let position = |of| self.flight.position(of, at_ms?, &around).ok();
         let beside = self.flight.is_underway(target)
             && position(vessel)
                 .zip(position(target))
@@ -969,7 +972,6 @@ impl LiveLog {
         &self.state
     }
 
-    #[cfg(feature = "test-support")]
     pub(crate) fn state_mut(&mut self) -> &mut LiveState {
         &mut self.state
     }
@@ -980,6 +982,14 @@ impl LiveLog {
 
     pub(crate) fn last_tick(&self) -> Option<u64> {
         self.facts.facts().last().map(Fact::tick)
+    }
+
+    /// The earliest tick a fact can still be written at: a checkpoint closes its own.
+    pub(crate) fn first_open_tick(&self) -> u64 {
+        self.facts.facts().last().map_or(0, |last| {
+            let closed = last.payload().as_checkpoint().is_some();
+            last.tick().saturating_add(u64::from(closed))
+        })
     }
 
     /// A recorded fact a write of the test support hands back.

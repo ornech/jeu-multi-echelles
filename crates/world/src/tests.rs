@@ -590,9 +590,9 @@ fn time_layout(name: &str, data: &str) -> Layout {
 }
 
 #[test]
-fn the_reference_world_gives_k_24_and_a_one_minute_region_tick() {
+fn the_reference_world_gives_real_time_and_a_one_minute_region_tick() {
     let t = crate::read_time(&Layout::under(root())).unwrap();
-    assert_eq!((t.k, t.region_tick_ms), (24, 60_000));
+    assert_eq!((t.k, t.region_tick_ms), (1, 60_000));
 }
 
 #[test]
