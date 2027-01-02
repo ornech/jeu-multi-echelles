@@ -852,7 +852,14 @@ fn vessel_point_of(kernel: &Kernel, tick: u64) -> Value {
         .collect();
     json!({
         "station": station,
-        "carburant": kernel.fuel_on_board(vessel, time).expect("a tank"),
+        // A course starting within the minute answers at its end.
+        "carburant": kernel
+            .fuel_on_board(vessel, time)
+            .or_else(|_| {
+                let end = time + i64::try_from(TICK_MS).expect("a time") - 1;
+                kernel.fuel_on_board(vessel, end)
+            })
+            .expect("a tank"),
         "caissons": containers,
     })
 }
@@ -942,6 +949,11 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
     let mut checked = 0;
     for &tick in instants.iter().filter(|&&tick| tick >= 2 * WEEK + 5) {
         travel(&mut oracle, &mut done, tick);
+        // A flight deadline within this minute bears its tick: it is part of that instant.
+        let minute_end = i64::try_from((tick + 1) * TICK_MS).expect("a time") - 1;
+        oracle
+            .advance_interactive_to(minute_end)
+            .expect("time advances");
         let t_ms = tick * TICK_MS;
         let point = points
             .iter()

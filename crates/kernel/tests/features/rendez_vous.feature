@@ -116,7 +116,7 @@ Fonctionnalité: Rendez-vous
       Étant donné le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² programmé
       Quand le monde avance jusqu'au tick 48
       Alors "Secours" est à couple de "Aube"
-      Et la fin du rendez-vous de "Secours" avec "Aube" est enregistrée au tick 48
+      Et la fin du rendez-vous de "Secours" avec "Aube" est enregistrée au tick 47
       Et le réservoir de "Secours" contient 22340 kg, à 1 kg près
 
     @simplification
@@ -154,5 +154,5 @@ Fonctionnalité: Rendez-vous
       Et le monde avancé jusqu'au tick 20
       Et le rendez-vous de "Secours" avec "Aube" à 9810 mm/s² programmé
       Quand le monde avance jusqu'au tick 49
-      Alors la panne sèche de "Secours" est enregistrée au tick 36, à l'heure 2101026 ms à 20 ms près
+      Alors la panne sèche de "Secours" est enregistrée au tick 35, à l'heure 2101026 ms à 20 ms près
       Et "Secours" est à la dérive

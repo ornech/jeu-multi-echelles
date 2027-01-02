@@ -190,7 +190,7 @@ fn rt_t01_the_control_values_are_found_again() {
     resume(&mut kernel, 20, number(AUBE), B1, LIMIT).expect("resumed");
     kernel.advance_to(100).expect("advanced");
     let (tick, done) = only(&kernel, ARRIVED);
-    assert_eq!(tick, 80);
+    assert_eq!(tick, 79);
     close("duration", done["arrived_at"] - time(20), 3_576_941, 20);
     close("burned", done["burned"], 1_625, 1);
 
@@ -227,19 +227,19 @@ fn rt_t01_the_control_values_are_found_again() {
     assert_eq!(progress(SECOURS).origin, id(B1));
     kernel.advance_to(200).expect("advanced");
     let (tick, done) = only(&kernel, ARRIVED);
-    assert_eq!(tick, 146);
+    assert_eq!(tick, 145);
     close("duration", done["arrived_at"] - time(60), 5_101_693, 20);
     close("burned", done["burned"], 2_359, 1);
     let docked: Vec<u64> = recorded(&kernel, "vessel.docking.completed")
         .iter()
         .map(|fact| fact.tick())
         .collect();
-    assert_eq!(docked, [146, 146]);
+    assert_eq!(docked, [145, 145]);
 
     // A dry vessel receives fuel; both then leave.
     let mut kernel = dry_and_joined();
     let (tick, done) = only(&kernel, COMPLETED);
-    assert_eq!(tick, 97);
+    assert_eq!(tick, 96);
     close("burned", done["burned"], 3_865, 1);
     transfer(&mut kernel, 118, number(SECOURS), number(AUBE), 8_000).expect("transferred");
     assert_eq!(fuel(&kernel, AUBE, time(118)), 8_000);
@@ -250,7 +250,7 @@ fn rt_t01_the_control_values_are_found_again() {
     let mut arrivals = facts(&kernel, ARRIVED);
     arrivals.sort_by_key(|(_, fields)| fields["vessel_id"]);
     for ((tick, done), burned) in arrivals.into_iter().zip([6_570, 6_570]) {
-        assert_eq!(tick, 255);
+        assert_eq!(tick, 254);
         close("duration", done["arrived_at"] - time(118), 8_190_055, 20);
         close("burned", done["burned"], burned, 1);
     }

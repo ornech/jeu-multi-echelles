@@ -63,7 +63,7 @@ Le FactLog persistant conserve les faits et le dernier tick atteint. Un arrêt p
 - La trajectoire physique est projetée à l'instant simulé courant, entre les ticks métier, sans modifier le FactLog.
 - Les vues réseau sont publiées au plus tard toutes les 2,5 secondes réelles, ainsi qu'aux changements de tick ; cette cadence ne lance aucun traitement économique.
 - Les événements métier et leurs échéances conservent le tick de région de 60 secondes. L'affichage Godot garde sa cadence de rendu propre.
-- La fin d'un vol, l'amarrage, la fin d'une transition de navigation et l'émergence sont déclenchés à leur échéance physique en millisecondes simulées. Le fait garde un tick chronologique et porte `event_ms` ; les événements économiques restent soumis au tick de 60 s. Une reprise ne réémet pas une transition déjà inscrite dans le FactLog.
+- La fin d'un vol, l'amarrage, la fin d'une transition de navigation et l'émergence sont déclenchés à leur échéance physique en millisecondes simulées. Le fait porte `event_ms` et le tick de la minute dans laquelle cet instant tombe (arrondi inférieur, JF, 2027-01-02) ; si un point de contrôle a fermé ce tick, il prend le suivant ; les événements économiques restent soumis au tick de 60 s. Une reprise ne réémet pas une transition déjà inscrite dans le FactLog.
 
 ## 4. Invariants
 

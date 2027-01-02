@@ -90,7 +90,7 @@ Fonctionnalité: Appels de détresse
       Quand le monde avance jusqu'au tick 19
       Alors les appels en cours sont
         | vaisseau | nature          | transpondeur | heure (ms) |
-        | Aube     | fuel_exhaustion | 7700         | 1140000 |
+        | Aube     | fuel_exhaustion | 7700         | 1080000 |
       Et l'appel de "Aube" a pour cause sa panne sèche
       Et "Aube" est à la dérive
 

@@ -89,7 +89,7 @@ Fonctionnalité: Dépannage
     @simplification
     Exemple: Le dépanneur part dès l'appel
       Quand le monde avance jusqu'au tick 19
-      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 19
+      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 18
       Et "Entraide" vole vers "Aube"
 
     @simplification
@@ -273,7 +273,7 @@ Fonctionnalité: Dépannage
       Et le monde avancé jusqu'au tick 21
       Et l'appel de détresse "system_failure" de "Aube" déclaré
       Quand le monde avance jusqu'au tick 121
-      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 121
+      Alors la mission de dépannage de "Entraide" vers "Aube" commence au tick 119
       Et "Brume" est à quai à "B1"
       Et "Entraide" vole vers "Aube"
 
