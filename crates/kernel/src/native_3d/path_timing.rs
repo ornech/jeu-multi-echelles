@@ -73,13 +73,6 @@ impl TimingState {
     }
 }
 
-#[derive(Clone, Copy, Default, Debug)]
-pub(super) struct TimingCost {
-    pub newton_steps: usize,
-    pub refinements: usize,
-    pub cells: usize,
-}
-
 #[derive(Clone, Copy)]
 struct Cell {
     start: f64,
@@ -100,7 +93,8 @@ pub(super) struct PathTiming {
     sections: Vec<Section>,
     limits: TimingLimits,
     pub duration_s: f64,
-    pub cost: TimingCost,
+    /// Spent on the whole path, against `MAXIMUM_NEWTON_STEPS`.
+    newton_steps: usize,
 }
 
 struct Point {
@@ -736,7 +730,7 @@ impl PathTiming {
             sections: Vec::new(),
             limits,
             duration_s: 0.0,
-            cost: TimingCost::default(),
+            newton_steps: 0,
         };
         let mut first_leg = 0;
         while first_leg < leg_count {
@@ -763,7 +757,6 @@ impl PathTiming {
                 );
             }
             let solution = timing.solve_section(path, first_leg, grid, moving_start)?;
-            timing.cost.cells += solution.cells.len();
             timing.sections.push(Section {
                 first_leg,
                 cells: solution.cells,
@@ -791,7 +784,7 @@ impl PathTiming {
                 &grid,
                 initial_speed_m_s,
                 &self.limits,
-                &mut self.cost.newton_steps,
+                &mut self.newton_steps,
             )?;
             let mut splits = Vec::new();
             for cell in &solution.cells {
@@ -807,7 +800,6 @@ impl PathTiming {
             if splits.is_empty() {
                 return Ok(solution);
             }
-            self.cost.refinements += 1;
             grid.extend(splits);
             grid.sort_by(f64::total_cmp);
         }

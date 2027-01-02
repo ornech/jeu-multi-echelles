@@ -21,6 +21,11 @@
     "velocity_y"
   ],
   "properties": {
+    "event_ms": {
+      "type": "integer",
+      "description": "World time of the deadline that produced this fact, in milliseconds.",
+      "x-optional": true
+    },
     "vessel_id": {
       "type": "integer",
       "description": "Entity identifier of the vessel."

@@ -1,12 +1,19 @@
 //! Guard: in production (without `test-support`), no public function of the
 //! kernel writes a world fact, except `from_genesis`, `submit_intent`,
-//! `advance_to` and the one-time materialization of a place layout
-//! (specs/noyau/marche-au-lancement.md, section 3.5).
+//! `advance_to`, `advance_interactive_to` (deadlines of a flight between two
+//! region ticks, specs/noyau/avance-du-monde.md, section 3.6) and the one-time
+//! materialization of a place layout (specs/noyau/marche-au-lancement.md,
+//! section 3.5).
 //! Same principle as the literal guard (`guard.rs`): the source of `src` is
 //! read as text; a public function is one declared `pub fn` (not
 //! `pub(crate)`) and not gated by `#[cfg(feature = "test-support")]`.
 
-const ALLOWED: [&str; 3] = ["from_genesis", "submit_intent", "advance_to"];
+const ALLOWED: [&str; 4] = [
+    "from_genesis",
+    "submit_intent",
+    "advance_to",
+    "advance_interactive_to",
+];
 
 /// What marks a write to the log of the kernel, directly or through a private writer
 /// (white space removed: a chained call may span lines).

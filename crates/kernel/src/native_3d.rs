@@ -2446,14 +2446,7 @@ impl Native3dRequest {
         let acceleration_limit = self.acceleration_mm_s2 as f64 / 1000.0;
         let jerk_limit = self.jerk_limit_m_s3.ok_or(SpaceError::BadAcceleration)?;
         let mut local_speed_caps: Vec<(f64, f64)> = Vec::new();
-        for iteration in 0..48 {
-            if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
-                std::eprintln!(
-                    "d4_cost iteration={} local_caps={}",
-                    iteration + 1,
-                    local_speed_caps.len()
-                );
-            }
+        for _ in 0..48 {
             let mut cached_plan = None;
             let mut route = self.build_jerk_limited_with_scales(
                 &scales,
@@ -2483,18 +2476,6 @@ impl Native3dRequest {
                 if !acceleration_exceeded && !jerk_exceeded {
                     return Ok(route);
                 }
-            }
-
-            if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
-                std::eprintln!(
-                    "d4_cost measured acceleration={} limit={} jerk={} limit={} segment={:?} distance={:?}",
-                    route.maximum_d4_acceleration_m_s2,
-                    acceleration_limit,
-                    route.maximum_d4_jerk_m_s3,
-                    jerk_limit,
-                    route.maximum_d4_jerk_segment_index,
-                    route.maximum_d4_jerk_distance_m,
-                );
             }
 
             // Satisfy the local jerk envelope first. A velocity cap is added
@@ -2683,8 +2664,6 @@ impl Native3dRequest {
                 DEPARTURE_TRANSITION_S,
             );
         knots[0] = transition_end_position;
-        let trace_cost = std::env::var_os("SILLAGE_D4_COST_TRACE").is_some();
-        let construction_started = std::time::Instant::now();
         let plan = if let Some(plan) = cached_plan.take() {
             plan
         } else {
@@ -2710,28 +2689,6 @@ impl Native3dRequest {
                 )?),
             }
         };
-        let geometry_nodes = plan.path().nodes.len();
-        if trace_cost {
-            match &plan {
-                D4Plan::Speed(plan) => std::eprintln!(
-                    "d4_cost construction_ms={} nodes={} phases={} flight_s={} validation_step_ms={}",
-                    construction_started.elapsed().as_millis(),
-                    geometry_nodes,
-                    plan.jerk_phases.as_ref().map_or(0, Vec::len),
-                    plan.duration_s,
-                    validation_step_ms
-                ),
-                D4Plan::Global(plan) => std::eprintln!(
-                    "d4_cost optimization_ms={} nodes={} {:?} flight_s={} validation_step_ms={}",
-                    construction_started.elapsed().as_millis(),
-                    geometry_nodes,
-                    plan.timing.cost,
-                    plan.timing.duration_s,
-                    validation_step_ms
-                ),
-            }
-        }
-        let validation_started = std::time::Instant::now();
         let diagnostic_result = self.sample(
             &[],
             first,
@@ -2750,13 +2707,6 @@ impl Native3dRequest {
             Some(&plan),
             validation_step_ms,
         );
-        if trace_cost {
-            std::eprintln!(
-                "d4_cost validation_ms={} sampled_ok={}",
-                validation_started.elapsed().as_millis(),
-                diagnostic_result.is_ok()
-            );
-        }
         *cached_plan = Some(plan);
         let diagnostic = diagnostic_result?;
         if diagnostic.minimum_altitude_m < -1e-9
