@@ -669,10 +669,13 @@ impl LiveState {
         };
         let tick = fact.tick();
         let around = self.around_flight();
-        let position = |of| {
-            let time_ms = i64::try_from(tick).ok()?.checked_mul(flight::TICK_MS)?;
-            self.flight.position(of, time_ms, &around).ok()
-        };
+        // The instant of the rendezvous, which falls within the minute of its tick.
+        let at_ms = declared
+            .fields
+            .get("event_ms")
+            .copied()
+            .or_else(|| i64::try_from(tick).ok()?.checked_mul(flight::TICK_MS));
+        let position = |of| self.flight.position(of, at_ms?, &around).ok();
         let beside = self.flight.is_underway(target)
             && position(vessel)
                 .zip(position(target))
