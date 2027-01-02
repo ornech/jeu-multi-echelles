@@ -40,6 +40,8 @@ const ENVELOPE_WINDOW: f64 = 0.97;
 pub(super) enum TimingError {
     /// The imposed initial state already breaks a limit, at any pace.
     InitialStateInfeasible,
+    /// The imposed arrival state already breaks a limit, at any pace.
+    ArrivalStateInfeasible,
     /// The method stalled. Says nothing about the physics of the path.
     NumericalFailure,
     /// The bounded number of steps was spent before convergence.
@@ -52,6 +54,14 @@ pub(super) struct TimingLimits {
     pub jerk_m_s3: f64,
     /// Rotation of the body frame around its z axis.
     pub spin_rad_s: f64,
+}
+
+/// Motion imposed at the end of a path that is left without stopping.
+#[derive(Clone, Copy)]
+pub(super) struct Arrival {
+    pub speed_m_s: f64,
+    /// Along the path, negative when braking.
+    pub acceleration_m_s2: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -338,6 +348,8 @@ struct Problem {
     limits: TimingLimits,
     /// Leading coefficients imposed by the initial speed and acceleration.
     fixed: usize,
+    /// Trailing coefficients imposed by the arrival in motion.
+    fixed_end: usize,
 }
 
 impl Problem {
@@ -374,7 +386,7 @@ impl Problem {
 
     /// Newton direction and decrement for `time / weight + barrier`.
     fn direction(&self, coefficients: &[f64], weight: f64) -> Option<(Vec<f64>, f64)> {
-        let size = coefficients.len() - self.fixed;
+        let size = coefficients.len() - self.fixed - self.fixed_end;
         let mut gradient = alloc::vec![0.0; size];
         let mut safe: Band = alloc::vec![[0.0; 4]; size];
         let mut exact: Band = alloc::vec![[0.0; 4]; size];
@@ -385,7 +397,10 @@ impl Problem {
             local.gradient[0] -= 0.5 * time / values[0];
             local.convex[0][0] += 0.75 * time / (values[0] * values[0]);
             for row in 0..4 {
-                let Some(i) = (point.first + row).checked_sub(self.fixed) else {
+                let Some(i) = (point.first + row)
+                    .checked_sub(self.fixed)
+                    .filter(|i| *i < size)
+                else {
                     continue;
                 };
                 let b = &point.basis[row];
@@ -503,12 +518,37 @@ fn leg_boundaries(start_scale: Option<f64>, end_scale: Option<f64>) -> Vec<f64> 
     boundaries
 }
 
-/// Whether some motion leaves the imposed state within the limits. Speed and
-/// tangential acceleration are given; only the jerk along the path is free.
-fn initial_state_admissible(jet: &PathJet, speed_m_s: f64, limits: &TimingLimits) -> bool {
+/// `h` and `h'` giving a speed and a tangential acceleration.
+fn imposed_profile(jet: &PathJet, speed_m_s: f64, acceleration_m_s2: f64) -> (f64, f64) {
     let steepness = dot(jet[1], jet[1]);
     let h = speed_m_s * speed_m_s / steepness;
-    let slope = -2.0 * h * dot(jet[1], jet[2]) / steepness;
+    (
+        h,
+        2.0 * (acceleration_m_s2 * steepness.sqrt() - h * dot(jet[1], jet[2])) / steepness,
+    )
+}
+
+/// Share of the arrival motion in the starting guess, and its `h`, at `u` on the
+/// last leg: the vessel crawls, then gathers the speed it must arrive with.
+fn arrival_guess(jet: &PathJet, u: f64, leg_length_m: f64, arrival: Arrival) -> (f64, f64) {
+    const GATHERING_M: f64 = 20_000.0;
+    let to_go = (1.0 - u) * leg_length_m;
+    let x = (to_go / GATHERING_M.min(0.5 * leg_length_m)).clamp(0.0, 1.0);
+    let share = 1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x);
+    let square = arrival.speed_m_s * arrival.speed_m_s - 2.0 * arrival.acceleration_m_s2 * to_go;
+    (share, share * square / dot(jet[1], jet[1]))
+}
+
+/// Whether some motion leaves the imposed state within the limits. Speed and
+/// tangential acceleration are given; only the jerk along the path is free.
+fn imposed_state_admissible(
+    jet: &PathJet,
+    speed_m_s: f64,
+    acceleration_m_s2: f64,
+    limits: &TimingLimits,
+) -> bool {
+    let steepness = dot(jet[1], jet[1]);
+    let (h, slope) = imposed_profile(jet, speed_m_s, acceleration_m_s2);
     let Motion { acceleration, jerk } = motion(jet, [h, slope, 0.0], limits.spin_rad_s);
     let imposed = sub(jerk, mul(jet[1], dot(jerk, jet[1]) / steepness));
     length(acceleration) <= limits.acceleration_m_s2 && length(imposed) <= limits.jerk_m_s3
@@ -524,6 +564,7 @@ fn solve_on_grid<F: Fn(usize, f64) -> PathJet>(
     first_leg: usize,
     grid: &[f64],
     initial_speed_m_s: Option<f64>,
+    arrival: Option<Arrival>,
     limits: &TimingLimits,
     steps: &mut usize,
 ) -> Result<SectionSolution, TimingError> {
@@ -563,20 +604,39 @@ fn solve_on_grid<F: Fn(usize, f64) -> PathJet>(
             spin_rad_s: limits.spin_rad_s,
         },
         fixed: if initial_speed_m_s.is_some() { 2 } else { 0 },
+        fixed_end: if arrival.is_some() { 2 } else { 0 },
     };
     let count = knots.len() - 4;
+    let last_leg = grid[last] - 1.0;
+    let end_jet = path(first_leg + last_leg as usize, 1.0);
+    // Joins a crawling profile to the arrival motion, which is then imposed exactly.
+    let with_arrival = |mut coefficients: Vec<f64>| {
+        let Some(arrival) = arrival else {
+            return coefficients;
+        };
+        for (i, c) in coefficients.iter_mut().enumerate() {
+            let u = (knots[i + 1] + knots[i + 2] + knots[i + 3]) / 3.0 - last_leg;
+            if u > 0.0 {
+                let jet = path(first_leg + last_leg as usize, u);
+                let (share, h) = arrival_guess(&jet, u, length(end_jet[1]), arrival);
+                *c = *c * (1.0 - share) + h;
+            }
+        }
+        let (h, slope) = imposed_profile(&end_jet, arrival.speed_m_s, arrival.acceleration_m_s2);
+        coefficients[count - 1] = h;
+        coefficients[count - 2] = h - slope * (grid[last] - grid[last - 1]) / 3.0;
+        coefficients
+    };
     let start = if let Some(speed) = initial_speed_m_s {
         let jet = path(first_leg, 0.0);
-        let steepness = dot(jet[1], jet[1]);
-        let h = speed * speed / steepness;
         // No tangential acceleration at the hand-over from the previous phase.
-        let slope = -2.0 * h * dot(jet[1], jet[2]) / steepness;
+        let (h, slope) = imposed_profile(&jet, speed, 0.0);
         let mut start = alloc::vec![h + slope * (grid[1] - grid[0]) / 3.0; count];
         start[0] = h;
-        start
+        with_arrival(start)
     } else {
         let mut h = 1.0;
-        let mut start = alloc::vec![h; count];
+        let mut start = with_arrival(alloc::vec![h; count]);
         while problem
             .evaluate(&start)
             .is_none_or(|(_, penalty)| penalty > 0.1 * problem.points.len() as f64)
@@ -585,14 +645,19 @@ fn solve_on_grid<F: Fn(usize, f64) -> PathJet>(
             if h < 1e-30 {
                 return Err(TimingError::NumericalFailure);
             }
-            start.fill(h);
+            start = with_arrival(alloc::vec![h; count]);
         }
         start
     };
     if let Some(speed) = initial_speed_m_s
-        && !initial_state_admissible(&path(first_leg, 0.0), speed, limits)
+        && !imposed_state_admissible(&path(first_leg, 0.0), speed, 0.0, limits)
     {
         return Err(TimingError::InitialStateInfeasible);
+    }
+    if let Some(end) = arrival
+        && !imposed_state_admissible(&end_jet, end.speed_m_s, end.acceleration_m_s2, limits)
+    {
+        return Err(TimingError::ArrivalStateInfeasible);
     }
     let coefficients = problem.minimize(start, steps)?;
 
@@ -715,11 +780,13 @@ fn state<F: Fn(usize, f64) -> PathJet>(
 impl PathTiming {
     /// `path` gives the jet of a leg at `u` in `[0, 1]`. Two legs are crossed in
     /// motion when their derivative at the join is not null; a null derivative is
-    /// a planned stop, where the two sides are independent problems.
+    /// a planned stop, where the two sides are independent problems. `arrival`
+    /// is the motion imposed at the end of a path that does not finish stopped.
     pub(super) fn build<F: Fn(usize, f64) -> PathJet>(
         path: &F,
         leg_count: usize,
         initial_speed_m_s: f64,
+        arrival: Option<Arrival>,
         limits: TimingLimits,
     ) -> Result<Self, TimingError> {
         let stops_at = |leg: usize, u: f64| {
@@ -739,6 +806,7 @@ impl PathTiming {
                 end_leg += 1;
             }
             let moving_start = (first_leg == 0 && !stops_at(0, 0.0)).then_some(initial_speed_m_s);
+            let moving_end = arrival.filter(|_| end_leg == leg_count);
             let mut grid = Vec::new();
             for leg in first_leg..end_leg {
                 // One metre after a moving start; a share of the leg at a stop,
@@ -746,7 +814,10 @@ impl PathTiming {
                 let start = (leg == first_leg).then(|| {
                     moving_start.map_or(0.02, |_| 1.0 / length(path(leg, 0.0)[1]).max(1.0))
                 });
-                let end = (leg + 1 == end_leg).then_some(0.02);
+                // A hundred metres before an arrival in motion.
+                let end = (leg + 1 == end_leg).then(|| {
+                    moving_end.map_or(0.02, |_| 100.0 / length(path(leg, 1.0)[1]).max(100.0))
+                });
                 let offset = (leg - first_leg) as f64;
                 let skipped = usize::from(leg > first_leg);
                 grid.extend(
@@ -756,7 +827,7 @@ impl PathTiming {
                         .map(|u| offset + u),
                 );
             }
-            let solution = timing.solve_section(path, first_leg, grid, moving_start)?;
+            let solution = timing.solve_section(path, first_leg, grid, moving_start, moving_end)?;
             timing.sections.push(Section {
                 first_leg,
                 cells: solution.cells,
@@ -776,6 +847,7 @@ impl PathTiming {
         first_leg: usize,
         mut grid: Vec<f64>,
         initial_speed_m_s: Option<f64>,
+        arrival: Option<Arrival>,
     ) -> Result<SectionSolution, TimingError> {
         for _ in 0..=MAXIMUM_REFINEMENTS {
             let solution = solve_on_grid(
@@ -783,6 +855,7 @@ impl PathTiming {
                 first_leg,
                 &grid,
                 initial_speed_m_s,
+                arrival,
                 &self.limits,
                 &mut self.newton_steps,
             )?;
@@ -868,7 +941,7 @@ mod tests {
     #[test]
     fn straight_line_reaches_the_known_optimal_time() {
         // Jerk-limited only: T = (32 d / j)^(1/3).
-        let short = PathTiming::build(&line(30.0), 1, 0.0, LIMITS).unwrap();
+        let short = PathTiming::build(&line(30.0), 1, 0.0, None, LIMITS).unwrap();
         let optimum = (32.0_f64 * 30.0 / 10.0).cbrt();
         assert!(
             short.duration_s >= optimum && short.duration_s < optimum * 1.01,
@@ -877,7 +950,7 @@ mod tests {
         );
         // Acceleration plateau: T = a/j + sqrt((a/j)^2 + 4 d / a).
         let distance = 1_000_000.0;
-        let long = PathTiming::build(&line(distance), 1, 0.0, LIMITS).unwrap();
+        let long = PathTiming::build(&line(distance), 1, 0.0, None, LIMITS).unwrap();
         let ramp: f64 = 49.05 / 10.0;
         let optimum = ramp + (ramp * ramp + 4.0 * distance / 49.05).sqrt();
         assert!(
@@ -895,6 +968,7 @@ mod tests {
                 &path,
                 1,
                 0.0,
+                None,
                 TimingLimits {
                     jerk_m_s3,
                     ..LIMITS
@@ -917,7 +991,7 @@ mod tests {
                 [100.0 * sin, -100.0 * cos, 0.0],
             ]
         };
-        let refused = PathTiming::build(&circle, 1, 500.0, LIMITS);
+        let refused = PathTiming::build(&circle, 1, 500.0, None, LIMITS);
         assert_eq!(refused.err(), Some(TimingError::InitialStateInfeasible));
     }
 }

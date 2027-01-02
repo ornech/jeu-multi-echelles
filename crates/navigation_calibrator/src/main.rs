@@ -288,12 +288,12 @@ fn run_native_d4_comparison(
                 let left_samples = left
                     .samples
                     .iter()
-                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .filter(|sample| is_departure(sample.phase))
                     .collect::<Vec<_>>();
                 let right_samples = right
                     .samples
                     .iter()
-                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .filter(|sample| is_departure(sample.phase))
                     .collect::<Vec<_>>();
                 let mut common = 0;
                 let mut values_match = true;
@@ -339,12 +339,12 @@ fn run_native_d4_comparison(
                 let before = historical
                     .samples
                     .iter()
-                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .filter(|sample| is_departure(sample.phase))
                     .collect::<Vec<_>>();
                 let after = corrected
                     .samples
                     .iter()
-                    .filter(|sample| sample.phase != "D4_xyz_route")
+                    .filter(|sample| is_departure(sample.phase))
                     .collect::<Vec<_>>();
                 let first_difference = before.iter().zip(&after).find_map(|(a, b)| {
                     let position_delta = norm3([
@@ -384,14 +384,20 @@ fn run_native_d4_comparison(
             ];
             let mut computation_ms = std::collections::BTreeMap::new();
             if include_lot_d {
-                for (prefix, d4_timing, jerk_limit) in [
+                let sweep = [
                     ("lot_d_bis", kernel::D4Timing::LocalCaps),
                     ("lot_d_ter", kernel::D4Timing::Global),
                 ]
                 .into_iter()
                 .flat_map(|(prefix, timing)| {
-                    [2.5_f64, 5.0, 10.0].map(|jerk_limit| (prefix, timing, jerk_limit))
-                }) {
+                    [2.5_f64, 5.0, 10.0].map(|jerk_limit| (prefix, timing, jerk_limit, None))
+                });
+                for (prefix, d4_timing, jerk_limit, terminal) in sweep.chain([(
+                    "lot_d5_d8",
+                    kernel::D4Timing::Global,
+                    2.5,
+                    Some(TERMINAL_APPROACH),
+                )]) {
                     let variant = format!("{prefix}_{}", jerk_limit.to_string().replace('.', "_"));
                     if std::env::var_os("SILLAGE_D4_COST_TRACE").is_some() {
                         eprintln!(
@@ -415,6 +421,7 @@ fn run_native_d4_comparison(
                             Some(fixed_d3),
                             jerk_limit,
                             d4_timing,
+                            terminal,
                         );
                     let elapsed_ms = computation_started.elapsed().as_secs_f64() * 1000.0;
                     computation_ms.insert(variant.clone(), elapsed_ms);
@@ -454,7 +461,7 @@ fn run_native_d4_comparison(
                         .jerk_limit_m_s3
                         .is_some_and(|limit| route.maximum_d4_jerk_m_s3 > limit * (1.0 + 1e-6))
                 {
-                    if variant.starts_with("lot_d_") {
+                    if variant.starts_with("lot_d") {
                         let rejected = json!({
                             "scenario_id":scenario_id,"from":from_name,"to":to_name,
                             "profile_id":profile_id,"clearance_percent":clearance,
@@ -635,11 +642,40 @@ fn run_native_d4_comparison(
     Ok(())
 }
 
+/// JF's choices of 2027-01-02, still experimental: no production profile uses them.
+const TERMINAL_APPROACH: kernel::TerminalApproach = kernel::TerminalApproach {
+    braking_distance_m: 3_000.0,
+    braking_duration_ms: 30_000,
+    standoff_altitude_m: 3.0,
+    stabilization_duration_ms: 2_000,
+    docking_position_tolerance_m: 0.5,
+    docking_speed_tolerance_m_s: 0.1,
+    docking_attitude_tolerance_deg: 1.0,
+};
+
+/// D1 to D3, the phases every variant must leave untouched.
+fn is_departure(phase: &str) -> bool {
+    ["D1_", "D2_", "D3_"]
+        .iter()
+        .any(|prefix| phase.starts_with(prefix))
+}
+
+/// Exported duration of a phase; zero when the variant does not have it.
+fn phase_duration_s(route: &kernel::Native3dDiagnostic, prefix: &str) -> f64 {
+    route
+        .samples
+        .windows(2)
+        .filter(|pair| pair[0].phase.starts_with(prefix))
+        .map(|pair| pair[1].elapsed_ms - pair[0].elapsed_ms)
+        .sum::<i64>() as f64
+        / 1000.0
+}
+
 fn refusal_reason(variant: &str, code: &str) -> &'static str {
     match code {
         // The local caps report the same code when they fail to converge.
-        "travel_bad_acceleration" if variant.starts_with("lot_d_ter_") => {
-            "physical refusal: the initial state already exceeds the acceleration or jerk limit"
+        "travel_bad_acceleration" if !variant.starts_with("lot_d_bis_") => {
+            "refusal: an imposed state exceeds a limit, or the requested geometry cannot be flown"
         }
         "travel_budget_exceeded" => {
             "computation budget exceeded; not proof of physical infeasibility"
@@ -668,7 +704,10 @@ fn lot_c_summary(
     let mut constraint_seconds = [0.0_f64; 5];
     for pair in route.samples.windows(2) {
         let sample = &pair[0];
-        if sample.phase != "D4_xyz_route" {
+        if !["D4_", "D5_"]
+            .iter()
+            .any(|prefix| sample.phase.starts_with(prefix))
+        {
             continue;
         }
         let elapsed = (pair[1].elapsed_ms - sample.elapsed_ms).max(0) as f64 / 1000.0;
@@ -691,6 +730,10 @@ fn lot_c_summary(
         "d2_alignment_duration_s":route.alignment_duration_ms as f64/1000.0,
         "d3_transition_duration_s":route.departure_transition_duration_ms as f64/1000.0,
         "d4_transit_approach_duration_s":(route.duration_ms-route.departure_lift_duration_ms-route.alignment_duration_ms-route.departure_transition_duration_ms) as f64/1000.0,
+        "d5_descent_duration_s":phase_duration_s(route,"D5_"),
+        "d6_braking_duration_s":phase_duration_s(route,"D6_"),
+        "d7_stabilization_duration_s":phase_duration_s(route,"D7_"),
+        "d8_final_descent_duration_s":phase_duration_s(route,"D8_"),
         "d4_propulsion_limited_sampled_s":constraint_seconds[0],
         "d4_curvature_limited_sampled_s":constraint_seconds[1],
         "d4_jerk_limited_sampled_s":constraint_seconds[2],
@@ -741,6 +784,10 @@ fn write_lot_c_summary_csv(path: &Path, rows: &[Value]) -> io::Result<()> {
         "d2_alignment_duration_s",
         "d3_transition_duration_s",
         "d4_transit_approach_duration_s",
+        "d5_descent_duration_s",
+        "d6_braking_duration_s",
+        "d7_stabilization_duration_s",
+        "d8_final_descent_duration_s",
         "d4_propulsion_limited_sampled_s",
         "d4_curvature_limited_sampled_s",
         "d4_jerk_limited_sampled_s",

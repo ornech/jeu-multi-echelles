@@ -85,7 +85,7 @@ mod zero_state;
 pub use local_3d::{Local3dDiagnostic, Local3dSample};
 #[cfg(feature = "local-3d-experiment")]
 pub use native_3d::{
-    D4Timing, Native3dDiagnostic, Native3dSample, TerminalApproachCalibration,
+    D4Timing, Native3dDiagnostic, Native3dSample, TerminalApproach, TerminalApproachCalibration,
     TerminalApproachObservation, TerminalPhase, TerminalPhaseTracker,
 };
 

@@ -1172,6 +1172,7 @@ impl Space {
             false,
             None,
             crate::D4Timing::LocalCaps,
+            None,
         )
     }
 
@@ -1195,6 +1196,7 @@ impl Space {
         corrected_d4: bool,
         jerk_limit_m_s3: Option<f64>,
         d4_timing: crate::D4Timing,
+        terminal: Option<crate::TerminalApproach>,
     ) -> Result<Native3dDiagnostic, SpaceError> {
         let first = self.attached(from.0, from.1)?;
         let last = self.attached(to.0, to.1)?;
@@ -1238,6 +1240,7 @@ impl Space {
             corrected_d4,
             jerk_limit_m_s3,
             d4_timing,
+            terminal,
         }
         .build()
     }
