@@ -9156,7 +9156,7 @@ impl Kernel {
                     .next_precise_due(world_ms, &state.around_flight())
             };
             let Some(mut due) = due else { break };
-            due.tick = due.tick.max(self.log.last_tick().unwrap_or(0));
+            due.tick = due.tick.max(self.log.first_open_tick());
             let arrival = due.fact.clone();
             let at = due.tick;
             self.record_component_and_apply(&registry, due)
@@ -9186,7 +9186,7 @@ impl Kernel {
                     .next_precise_due(through, &state.around_flight())
             })
             .map(|mut due| {
-                due.tick = due.tick.max(self.log.last_tick().unwrap_or(0));
+                due.tick = due.tick.max(self.log.first_open_tick());
                 due
             });
         match (precise, legacy) {

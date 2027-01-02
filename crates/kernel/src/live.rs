@@ -981,6 +981,14 @@ impl LiveLog {
         self.facts.facts().last().map(Fact::tick)
     }
 
+    /// The earliest tick a fact can still be written at: a checkpoint closes its own.
+    pub(crate) fn first_open_tick(&self) -> u64 {
+        self.facts.facts().last().map_or(0, |last| {
+            let closed = last.payload().as_checkpoint().is_some();
+            last.tick().saturating_add(u64::from(closed))
+        })
+    }
+
     /// A recorded fact a write of the test support hands back.
     #[cfg(feature = "test-support")]
     pub(crate) fn fact(&self, position: usize) -> &Fact {
